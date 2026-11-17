@@ -82,3 +82,16 @@ File format is not supported in file"C:\gitcode\stellar-era-works\resource\探�
 写文档。写到：stellar-era-works\docs\可行性方案
 然后方案可以的话这部分的代码就可以提交，art的话我看了你中间的过程，我认为只有gif需要提交，剩下的全都移动到归档文件夹，就是art/归档（英文名称哦）/20261117
 然后注意归档这个文件夹要配置到ignore里面，还有所有的归档和废弃都要配置ignore，然后把code和art以及文档提交git，但是resource过大不要提交。提交git要参考我之前的提交风格
+
+## blender Mcp 研究
+
+你现在研究一下Blender的MCP，上网查询资料，看看如果我们现在的电脑接入Blender的MCP是不是就比我直接让你建图效果更好效率更高，当然我也可也直接让AI去建图，我没试过Blender的MCP建图，我现在想要看看是否会提效。所以需要你研究一下，研究文档写在：stellar-era-works\docs\可行性方案
+还有就是现在Unity的的星球相机这两个文档我认为你应该写道对应的文件夹，同理，这次探索也要创建一个文件夹，我建议叫做blender_mcp探索
+
+## 项目规范
+
+现在帮我确认一下项目规范，首先就是我很少进行Unity开发，我基本只进行SpringBoot或者Android的开发，我不知道现在的文件应该怎么分类，项目怎么分层分模块比较好，我希望便于维护便于排查bug，我需要你编写文档，写在 stellar-era-works\docs\可行性方案 同理也要创建一个 文件夹，就是设计规范。
+上述说的是代码规范，还有其他规范，
+比如说：
+1. art是给我的交付产物，不是资源，交付按照当前名称交付就行了yyyymmdd；还有就是一次任务可能有大量的任务，很多中间产物我都是不需要的，就比如最后提交我只需要一个，那么剩下的就要加入到归档或者废弃，这些文档是gitignore的。
+2. resource是资源文件，比较大，不要提交要加入gitignore，但是我对资源要精细分类，内部要保留gitkeep，保留分类文件夹。归档/废弃也是直接按照yyyymmdd分文件夹就行了。
