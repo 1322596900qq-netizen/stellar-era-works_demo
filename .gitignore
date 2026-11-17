@@ -14,7 +14,10 @@ __pycache__/
 venv/
 
 # --- Large hand-carried resources (do not commit) ---
-resource/
+# 只入库分类骨架 .gitkeep；真实 blend/fbx/贴图等全部忽略
+resource/**
+!resource/**/
+!resource/**/.gitkeep
 resource.zip
 *.zip
 *.7z
@@ -24,9 +27,13 @@ temp/
 
 # --- Archive / discarded local dumps ---
 art/archive/
+art/废弃/
 **/archive/
 **/废弃/
 code/demo/废弃/
+# resource 分类骨架（含 归档/废弃 空目录）仍要入库
+!resource/**/
+!resource/**/.gitkeep
 
 # --- Unity / 团结 demo project local generated ---
 code/demo/stellar-era-works-demo/[Ll]ibrary/
