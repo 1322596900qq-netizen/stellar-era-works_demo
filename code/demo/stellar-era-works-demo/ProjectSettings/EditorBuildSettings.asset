@@ -11,6 +11,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/PlanetPreview.unity
     guid: 5160331be2c90a24085fac194de0146c
+  - enabled: 1
+    path: Assets/Scenes/PlanetOrbitCamera.unity
+    guid: cee56127fed7e5447825091a126e935b
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

@@ -12,9 +12,13 @@
 ## 打开
 
 ```powershell
-& "C:\Program Files\Tuanjie\Hub\Editor\2022.3.62t16\Editor\Tuanjie.exe" `
-  -projectPath "C:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo"
+& "D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Tuanjie.exe" `
+  -projectPath "D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo"
 ```
+
+戴森球式视角 Demo：菜单 →「星球视角 · 戴森球式缩放倾斜」；或编辑器菜单  
+`StellarEra/Setup Planet Orbit Camera Scene` / `StellarEra/Record Planet Orbit Demo Video`。  
+交付样片：`art/20261117/planet_orbit_camera_zoom_rotate.mp4`。
 
 首次或换机：先把 `resource/探索/m0_little_planet_r1000.fbx` 拷到 `Assets/Models/`（与已有 `.meta` 同名同目录），再打开工程，避免 Unity 另生成新 GUID。
 

@@ -1,0 +1,61 @@
+# --- OS / editor ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- Large hand-carried resources (do not commit) ---
+resource/
+resource.zip
+*.zip
+*.7z
+*.rar
+temp/
+**/Downloads/
+
+# --- Archive / discarded local dumps ---
+art/archive/
+**/archive/
+**/废弃/
+code/demo/废弃/
+
+# --- Unity / 团结 demo project local generated ---
+code/demo/stellar-era-works-demo/[Ll]ibrary/
+code/demo/stellar-era-works-demo/[Tt]emp/
+code/demo/stellar-era-works-demo/[Oo]bj/
+code/demo/stellar-era-works-demo/[Bb]uild/
+code/demo/stellar-era-works-demo/[Bb]uilds/
+code/demo/stellar-era-works-demo/[Ll]ogs/
+code/demo/stellar-era-works-demo/[Uu]ser[Ss]ettings/
+code/demo/stellar-era-works-demo/MemoryCaptures/
+code/demo/stellar-era-works-demo/Recordings/
+
+# FBX 本体不入库（保留 .meta）；权威副本在 resource/探索
+code/demo/stellar-era-works-demo/Assets/Models/*.fbx
+
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.pidb
+*.booproj
+
+# Blender autosave
+*.blend1
+*.blend2
+*.blend3
+*.blend4
+*.blend5
+*.crash.txt
+
+**/*.tmp

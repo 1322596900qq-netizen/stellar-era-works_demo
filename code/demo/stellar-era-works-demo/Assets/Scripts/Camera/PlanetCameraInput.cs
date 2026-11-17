@@ -1,0 +1,71 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// 滚轮改缩放 t；右键/中键拖动环视；Esc 回主菜单。
+/// </summary>
+[RequireComponent(typeof(PlanetCameraRig))]
+public class PlanetCameraInput : MonoBehaviour
+{
+    public PlanetCameraRig rig;
+    public KeyCode backKey = KeyCode.Escape;
+    public string mainMenuScene = "MainMenu";
+
+    bool _dragging;
+    int _dragButton = -1;
+
+    void Awake()
+    {
+        if (rig == null) rig = GetComponent<PlanetCameraRig>();
+    }
+
+    void Update()
+    {
+        if (rig == null || rig.config == null) return;
+
+        float scroll = Input.mouseScrollDelta.y;
+        if (Mathf.Abs(scroll) > 0.01f)
+            rig.SetZoomDelta(-scroll * rig.config.zoomScrollStep);
+
+        if (!_dragging)
+        {
+            if (Input.GetMouseButtonDown(1)) { _dragging = true; _dragButton = 1; }
+            else if (Input.GetMouseButtonDown(2)) { _dragging = true; _dragButton = 2; }
+        }
+        else if (!Input.GetMouseButton(_dragButton))
+        {
+            _dragging = false;
+            _dragButton = -1;
+        }
+
+        if (_dragging)
+        {
+            float dx = Input.GetAxisRaw("Mouse X");
+            float dy = Input.GetAxisRaw("Mouse Y");
+            float sens = rig.config.dragDegreesPerPixel * 18f; // Axis 已是近似像素比例
+            float t = rig.ZoomT;
+
+            // 远距：拖动主要转星球兴趣点；近距：改 yaw + 俯仰偏移
+            if (t > 0.55f)
+            {
+                float w = Mathf.InverseLerp(0.55f, 1f, t);
+                rig.AddOrbitDegrees(-dx * sens, dy * sens * w, -dx * sens * (1f - w) * 0.35f, -dy * sens * (1f - w));
+            }
+            else
+            {
+                rig.AddOrbitDegrees(-dx * sens * 0.35f, 0f, -dx * sens, -dy * sens);
+            }
+        }
+
+        if (Input.GetKeyDown(backKey))
+            GoMainMenu();
+    }
+
+    void GoMainMenu()
+    {
+        if (Application.CanStreamedLevelBeLoaded(mainMenuScene))
+            SceneManager.LoadScene(mainMenuScene);
+        else
+            Debug.LogWarning("[PlanetCamera] MainMenu not in Build Settings");
+    }
+}
