@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEditor;
@@ -10,12 +10,29 @@ using UnityEngine;
 /// </summary>
 public static class PlanetPreviewCapture
 {
-    const string ExploreDir = @"C:\gitcode\stellar-era-works\resource\探索";
+    // 仓库根：优先从工程目录推导，其次本机 D 盘，最后远端 C 盘；逐个试，存在即用
+    static readonly string RepoRoot = FindRepoRoot();
+    static readonly string ExploreDir = Path.Combine(RepoRoot, "resource", "探索");
+    static readonly string OutTemp = Path.Combine(RepoRoot, "temp", "planet_unity_r1000.png");
+    static readonly string OutArt = Path.Combine(RepoRoot, "art", "2026-11-16", "planet_unity_r1000.png");
+
+    static string FindRepoRoot()
+    {
+        string[] candidates =
+        {
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "..")),
+            @"D:\gitcode\stellar-era-works",
+            @"C:\gitcode\stellar-era-works"
+        };
+        foreach (var root in candidates)
+        {
+            if (Directory.Exists(Path.Combine(root, "resource"))) return root;
+        }
+        return candidates[0];
+    }
     const string FbxName = "m0_little_planet_r1000.fbx";
     const string FbxPath = "Assets/Models/m0_little_planet_r1000.fbx";
     const string ScenePath = "Assets/Scenes/PlanetPreview.unity";
-    const string OutTemp = @"C:\gitcode\stellar-era-works\temp\planet_unity_r1000.png";
-    const string OutArt = @"C:\gitcode\stellar-era-works\art\2026-11-16\planet_unity_r1000.png";
 
     /// <summary>半径 1km / 直径 2km 星球预览（从 resource/探索 同步 FBX）。</summary>
     public static void RunR1000() => Run();

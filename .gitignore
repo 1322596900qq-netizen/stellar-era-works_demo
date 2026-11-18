@@ -27,9 +27,6 @@ resource/**
 !resource/**/
 !resource/**/.gitkeep
 !resource/**/README.md
-!resource/探索/**/*.blend
-!resource/探索/**/*.fbx
-!resource/探索/**/*.FBX
 
 # --- Archive / discarded local dumps (never commit contents) ---
 art/archive/

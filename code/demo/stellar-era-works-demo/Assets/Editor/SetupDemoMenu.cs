@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -11,7 +11,24 @@ public static class SetupDemoMenu
     const string MenuScene = "Assets/Scenes/MainMenu.unity";
     const string PreviewScene = "Assets/Scenes/PlanetPreview.unity";
     const string ModelDir = "Assets/Models";
-    const string ExploreDir = @"C:\gitcode\stellar-era-works\resource\探索";
+    // 仓库根：优先从工程目录推导，其次本机 D 盘，最后远端 C 盘；逐个试，存在即用
+    static readonly string RepoRoot = FindRepoRoot();
+    static readonly string ExploreDir = Path.Combine(RepoRoot, "resource", "探索");
+
+    static string FindRepoRoot()
+    {
+        string[] candidates =
+        {
+            Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "..")),
+            @"D:\gitcode\stellar-era-works",
+            @"C:\gitcode\stellar-era-works"
+        };
+        foreach (var root in candidates)
+        {
+            if (Directory.Exists(Path.Combine(root, "resource"))) return root;
+        }
+        return candidates[0];
+    }
 
     [MenuItem("StellarEra/Setup Demo Menu + Sync FBX")]
     public static void Run()
