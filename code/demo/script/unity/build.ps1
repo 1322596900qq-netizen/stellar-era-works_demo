@@ -56,7 +56,8 @@ New-Item -ItemType Directory -Force -Path (Split-Path $logPath) | Out-Null
 .SYNOPSIS
     查找团结引擎编辑器可执行文件。
 .DESCRIPTION
-    依次尝试：显式参数 → 常见安装位置 → 常见 Hub 目录递归查找（取最近修改的一个）。
+    依次尝试：显式参数 → 候选完整路径（本机在前、远端保留）→ 遍历安装根目录下的版本子目录（取最近修改的一个）。
+    本机与远端只是候选路径不同，互不影响：谁存在就用谁。
 #>
 function Find-EditorExe {
     param([string]$Explicit)
@@ -66,37 +67,42 @@ function Find-EditorExe {
         return $null
     }
 
-    $precise = @(
-        'C:\Program Files\Tuanjie\Hub\Editor\2022.3.62t16\Editor\Tuanjie.exe',
-        'D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Tuanjie.exe',
+    # 候选完整路径：本机（D 盘）在前，远端及其它常见安装位置在后，命中即用
+    $editorCandidates = @(
+        'D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Tuanjie.exe',   # 本机
+        'C:\Program Files\Tuanjie\Hub\Editor\2022.3.62t16\Editor\Tuanjie.exe',  # 远端
         'C:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Tuanjie.exe',
         'E:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Tuanjie.exe',
         'D:\Program Files\Tuanjie\Hub\Editor\2022.3.62t16\Editor\Tuanjie.exe',
         'E:\Program Files\Tuanjie\Hub\Editor\2022.3.62t16\Editor\Tuanjie.exe',
         'C:\Program Files\Unity\Hub\Editor\2022.3.62t16\Editor\Unity.exe'
     )
-    foreach ($p in $precise) {
+    foreach ($p in $editorCandidates) {
         if (Test-Path $p) { return (Resolve-Path $p).Path }
     }
 
-    # 兜底：在常见 Hub 根目录下找任意版本的编辑器，取最近修改的
+    # 兜底：遍历每个安装根目录（含版本子目录）找任意版本的编辑器，取最近修改的
     $hubRoots = @(
+        'D:\Program Files\Tuanjie Hub',
+        'D:\Program Files\Tuanjie\Hub\Editor',
         'C:\Program Files\Tuanjie\Hub\Editor',
         'C:\Program Files\Tuanjie Hub',
-        'D:\Program Files\Tuanjie Hub',
         'E:\Program Files\Tuanjie Hub',
-        'D:\Program Files\Tuanjie\Hub\Editor',
         'E:\Program Files\Tuanjie\Hub\Editor',
-        'C:\Program Files\Unity\Hub\Editor'
+        'C:\Program Files\Unity\Hub\Editor',
+        'D:\Program Files\Unity\Hub\Editor',
+        'E:\Program Files\Unity\Hub\Editor'
     )
     $hits = @()
     foreach ($root in $hubRoots) {
         if (-not (Test-Path $root)) { continue }
-        $hits += @(Get-ChildItem -Path $root -Recurse -Filter 'Tuanjie.exe' -ErrorAction SilentlyContinue |
-            Where-Object { $_.DirectoryName -like '*\Editor' })
-        if ($hits.Count -eq 0) {
-            $hits += @(Get-ChildItem -Path $root -Recurse -Filter 'Unity.exe' -ErrorAction SilentlyContinue |
+        foreach ($exeName in @('Tuanjie.exe', 'Unity.exe')) {
+            $found = @(Get-ChildItem -Path $root -Recurse -Filter $exeName -ErrorAction SilentlyContinue |
                 Where-Object { $_.DirectoryName -like '*\Editor' })
+            if ($found.Count -gt 0) {
+                $hits += $found
+                break
+            }
         }
     }
     if ($hits.Count -gt 0) {
