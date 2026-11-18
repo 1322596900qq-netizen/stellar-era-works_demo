@@ -20,6 +20,24 @@
 `StellarEra/Setup Planet Orbit Camera Scene` / `StellarEra/Record Planet Orbit Demo Video`。  
 交付样片：`art/20261117/planet_orbit_camera_zoom_rotate.mp4`。
 
+## 命令行打包 / 运行
+
+```powershell
+# 打包：输出 Build\Windows\StellarEraWorksDemo.exe，日志 Build\build-windows.log
+powershell -ExecutionPolicy Bypass -File code\demo\script\unity\build.ps1
+
+# 运行已打包的 exe
+powershell -ExecutionPolicy Bypass -File code\demo\script\unity\run.ps1
+
+# 打包成功后立即运行
+powershell -ExecutionPolicy Bypass -File code\demo\script\unity\build-run.ps1
+```
+
+- 打包前必须关闭团结编辑器（脚本检测到 `Tuanjie.exe` 会直接中止）。
+- 构建入口是 `Assets/Editor/BuildPlayerTool.cs` 的 `BuildPlayerTool.BuildWin64`（显式 `BuildPipeline.BuildPlayer`）。
+- 移动/重命名脚本后报 `error CS2001` 时，加 `-Clean` 清理 `Library\Bee` 与 `Library\ScriptAssemblies` 再重跑。
+- 玩家日志：`%USERPROFILE%\AppData\LocalLow\StellarEraWorks\StellarEraWorksDemo\Player.log`。
+
 首次或换机：先把 `resource/探索/m0_little_planet_r1000.fbx` 拷到 `Assets/Models/`（与已有 `.meta` 同名同目录），再打开工程，避免 Unity 另生成新 GUID。
 
 ## 目录结构（维护用）
