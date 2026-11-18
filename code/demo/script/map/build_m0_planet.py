@@ -27,7 +27,17 @@ import hydrology_m0
 import mountains_m0
 import forests_m0
 import poles_m0
-import clouds_m0
+# clouds script deprecated → code/demo/废弃/clouds_m0.py (ugly / unused at planet scale)
+clouds_m0 = None
+try:
+    import importlib.util
+    _cloud_path = os.path.normpath(os.path.join(SCRIPTS_DIR_BOOT, "..", "..", "废弃", "clouds_m0.py"))
+    if os.path.isfile(_cloud_path):
+        _spec = importlib.util.spec_from_file_location("clouds_m0_deprecated", _cloud_path)
+        clouds_m0 = importlib.util.module_from_spec(_spec)
+        _spec.loader.exec_module(clouds_m0)
+except Exception as _cloud_imp_e:
+    print("CLOUDS_IMPORT_SKIP", _cloud_imp_e, flush=True)
 # 草已迁到 code/demo/废弃/grass_m0.py（宇宙尺度不铺草）
 try:
     _废弃 = os.path.normpath(os.path.join(SCRIPTS_DIR_BOOT, "..", "..", "废弃"))
@@ -43,13 +53,15 @@ GEO = RADIUS / 2000.0  # 地貌级米制比例（湖/山尺寸与间距）；树
 MAP_NAME = os.environ.get("LP_MAP", "v1_default")
 SUF = os.environ.get("LP_SUFFIX", "")
 ENABLE_FORESTS = True  # I2e: coverage fill + resource R
-ENABLE_CLOUDS = os.environ.get("LP_SKIP_CLOUDS", "0") != "1"  # m0-clouds-i1 procedural
+# Default OFF — cloud puffs look bad at planet scale; set LP_SKIP_CLOUDS=0 to force on
+ENABLE_CLOUDS = os.environ.get("LP_SKIP_CLOUDS", "1") != "1" and clouds_m0 is not None
 # 默认关草；仅当显式 LP_ENABLE_GRASS=1 且 grass_m0 可导入时开启
 ENABLE_GRASS = os.environ.get("LP_ENABLE_GRASS", "0") == "1" and grass_m0 is not None
 # 城建 demo：树冠真实感约 4–8 m（原 pine 12–22，默认再乘 0.45）
 TREE_SCALE = float(os.environ.get("LP_TREE_SCALE", "0.45"))
 # 珊瑚/海星可视缩放：直径 2km 轨道预览下 1m 道具看不见，默认放大便于验收
-REEF_SCALE = float(os.environ.get("LP_REEF_SCALE", "3.5"))
+# Match little-planet christmas-gift reef prop size (1.0). Oversized 3.5 was R=1000 trial only.
+REEF_SCALE = float(os.environ.get("LP_REEF_SCALE", "1.0"))
 
 def progress(pct, phase, detail=""):
     """机器可读进度行：PROGRESS 42% |||||..... phase detail"""
@@ -110,7 +122,7 @@ PALETTE = {
     "ice_blue": (0.82, 0.90, 0.96, 1.0),   # polar ice tint
     "tundra": (0.52, 0.55, 0.40, 1.0),     # 冻土灰绿褐
     "tundra_dry": (0.62, 0.58, 0.46, 1.0),
-    "water": (0.07, 0.58, 0.72, 1.0),  # concept teal/cyan
+    "water": (0.22, 0.42, 0.58, 1.0),  # lake-style opaque mid blue (planet-readable)
     "tree_leaf": (0.08, 0.30, 0.14, 1.0),
     "tree_leaf_b": (0.14, 0.38, 0.16, 1.0),
     "tree_leaf_c": (0.06, 0.24, 0.12, 1.0),
@@ -3790,11 +3802,13 @@ def main():
     mats = {}
     mats["land_vc"] = make_mat_vertex_color("land_vc", "Col", roughness=0.96, specular=0.03)
     mats["rock_vc"] = make_mat_vertex_color("rock_vc", "Col", roughness=0.94, specular=0.05)
-    mats["water"] = make_mat_water("water", PALETTE["water"], alpha=0.10, roughness=0.14,
-                                   transmission=0.35, wave_scale=1.7, wave_strength=0.085,
-                                   alpha_attr="WAlpha")
-    mats["river"] = make_mat_water("river", PALETTE["water"], alpha=0.40, roughness=0.12,
-                                   transmission=0.20, wave_scale=2.4, wave_strength=0.10)
+    # little-planet christmas clear-water: Alpha/WAlpha blend, not muddy transmission
+    # Lake-readable opaque mid-blue (planet scale); not clear/transmissive
+    mats["water"] = make_mat_water("water", PALETTE["water"], alpha=0.92, roughness=0.28,
+                                   transmission=0.0, wave_scale=1.4, wave_strength=0.06,
+                                   alpha_attr=None)
+    mats["river"] = make_mat_water("river", PALETTE["water"], alpha=0.92, roughness=0.26,
+                                   transmission=0.0, wave_scale=1.8, wave_strength=0.07)
     mats["foam"] = make_mat_plain("foam", (0.93, 0.97, 1.0, 1.0), roughness=0.88, specular=0.05)
     mats["tree_leaf"] = make_mat_plain("tree_leaf", PALETTE["tree_leaf"], roughness=0.96, specular=0.03)
     mats["tree_leaf_b"] = make_mat_plain("tree_leaf_b", PALETTE["tree_leaf_b"], roughness=0.96, specular=0.03)

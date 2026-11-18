@@ -13,11 +13,7 @@ __pycache__/
 .venv/
 venv/
 
-# --- Large hand-carried resources (do not commit) ---
-# 只入库分类骨架 .gitkeep；真实 blend/fbx/贴图等全部忽略
-resource/**
-!resource/**/
-!resource/**/.gitkeep
+# --- Large archives / temp ---
 resource.zip
 *.zip
 *.7z
@@ -25,15 +21,27 @@ resource.zip
 temp/
 **/Downloads/
 
-# --- Archive / discarded local dumps ---
-art/archive/
-art/废弃/
-**/archive/
-**/废弃/
-code/demo/废弃/
-# resource 分类骨架（含 归档/废弃 空目录）仍要入库
+# --- Resource modeling assets ---
+# 骨架 .gitkeep 入库；本阶段允许探索目录 blend/fbx 入库便于审核
+resource/**
 !resource/**/
 !resource/**/.gitkeep
+!resource/**/README.md
+!resource/探索/**/*.blend
+!resource/探索/**/*.fbx
+!resource/探索/**/*.FBX
+
+# --- Archive / discarded local dumps (never commit contents) ---
+art/archive/
+art/废弃/
+art/generated/
+**/archive/
+**/归档/**
+!**/归档/
+!**/归档/.gitkeep
+**/废弃/**
+!**/废弃/
+!**/废弃/.gitkeep
 
 # --- Unity / 团结 demo project local generated ---
 code/demo/stellar-era-works-demo/[Ll]ibrary/
@@ -48,14 +56,25 @@ code/demo/stellar-era-works-demo/Recordings/
 
 # FBX 本体不入库（保留 .meta）；权威副本在 resource/探索
 code/demo/stellar-era-works-demo/Assets/Models/*.fbx
+code/demo/stellar-era-works-demo/Assets/Models/**/*.fbx
 
 *.csproj
 *.unityproj
 *.sln
 *.suo
 *.user
+*.userprefs
 *.pidb
 *.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.apk
+*.aab
+*.unitypackage
+*.app
 
 # Blender autosave
 *.blend1
@@ -65,4 +84,8 @@ code/demo/stellar-era-works-demo/Assets/Models/*.fbx
 *.blend5
 *.crash.txt
 
+code/*.log
+code/**/*-pid.txt
+**/tripo_cache/
+**/meshy_cache/
 **/*.tmp
