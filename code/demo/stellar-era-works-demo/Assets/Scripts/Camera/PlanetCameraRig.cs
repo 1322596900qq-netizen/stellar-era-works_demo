@@ -39,9 +39,6 @@ public class PlanetCameraRig : MonoBehaviour
         ResolvePlanetBounds();
         SnapState();
         ApplyPose(true);
-        Debug.Log(string.Format("[RigDebug] zoomT={0} cur={1} radius={2} alt={3} cam={4} fov={5}",
-            zoomT, _zoomCurrent, _radius, config.LogAltitude(zoomT),
-            targetCamera.transform.position, targetCamera.fieldOfView));
     }
 
     void LateUpdate()

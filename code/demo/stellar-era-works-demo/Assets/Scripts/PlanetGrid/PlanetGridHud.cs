@@ -48,12 +48,26 @@ public class PlanetGridHud : MonoBehaviour
 
         if (grid == null) return;
 
-        GUI.Label(new Rect(18, 76, 760, 22), string.Format(
-            "星球直径 {0:0.#} km   纬带 {1} 条   标准格 {2:0} m   经线 {3} 条",
-            grid.radius * 2f / 1000f, grid.bandCount, grid.cellSize, grid.totalLongitudeLines), _style);
-        GUI.Label(new Rect(18, 100, 760, 22), string.Format(
-            "格数约 {0:0.0} 万   环向格数随 cos(纬度) 变化，带边界为断层线", grid.totalCells / 10000f), _style);
-        GUI.Label(new Rect(18, 124, 900, 20),
-            "远景自动淡出细格线；带边界与 20 条子午线常显（戴森球蓝图式网格）", _panel);
+        GUI.Label(new Rect(18, 76, 800, 22), string.Format(
+            "星球直径 {0:0.#} km   赤道 {1} 列（列数 N/2^k 逐带减半）   细格 {2:0.#} m   极区 {3} 扇形",
+            grid.radius * 2f / 1000f, grid.equatorLongitudeCount, grid.fineCellSize, grid.minLongitudeCount), _style);
+        GUI.Label(new Rect(18, 100, 800, 22), string.Format(
+            "中格 {0}×{0} = {1:0} m   大格 {2}×{2} = {3:0} m   纬带 {4} 条   行数 {5}（行高一致）",
+            grid.blockSize, grid.fineCellSize * grid.blockSize,
+            grid.superBlockSize, grid.fineCellSize * grid.superBlockSize,
+            grid.bandCount, grid.totalLatitudeRows), _style);
+        GUI.Label(new Rect(18, 124, 900, 22), string.Format(
+            "全球细格约 {0:0.#} 千   分带：{1}", grid.totalCells / 1000f, grid.bandSummary), _panel);
+        GUI.Label(new Rect(18, 146, 900, 20), string.Format(
+            "相机离地 {0:0} m（细格 ≤{1:0}，中格 ≤{2:0}）   zoomT {3:0.00}",
+            CameraAltitude(), grid.fineVisibleAltitude, grid.midVisibleAltitude,
+            rig != null ? rig.ZoomT : 0f), _panel);
+    }
+
+    float CameraAltitude()
+    {
+        Camera cam = Camera.main;
+        if (cam == null || grid == null) return 0f;
+        return Vector3.Distance(cam.transform.position, grid.transform.position) - grid.radius;
     }
 }

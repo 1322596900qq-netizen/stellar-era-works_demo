@@ -25,9 +25,9 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _FadeEnd: 20000
-    - _FadeStart: 10000
-    - _Intensity: 1.6
+    - _FadeEnd: 40000
+    - _FadeStart: 20000
+    - _Intensity: 1.9
     m_Colors:
-    - _Color: {r: 0.56, g: 1, b: 0.72, a: 1}
+    - _Color: {r: 0.72, g: 1, b: 0.84, a: 1}
   m_BuildTextureStacks: []

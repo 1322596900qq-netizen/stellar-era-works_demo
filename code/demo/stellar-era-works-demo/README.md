@@ -20,6 +20,12 @@
 `StellarEra/Setup Planet Orbit Camera Scene` / `StellarEra/Record Planet Orbit Demo Video`。  
 交付样片：`art/20261117/planet_orbit_camera_zoom_rotate.mp4`。
 
+Demo3 星球网格：菜单 →「Demo3 · 星球网格建造」；或编辑器菜单 `StellarEra/Setup Demo3 Planet Grid Scene`
+（批处理 `-executeMethod SetupPlanetGridDemo.RunBatch`）。
+网格规则（`PlanetGridBuilder`）：赤道 64 条经线（格宽约 98m）；纬向每行等高，
+环向经线数取 cos(纬度) 对应的 2 的幂，逐级减半，极区收敛为 8 个扇形；
+相邻行经线数突变的纬线作为断层主网格线，8 条 45° 主经线常显。
+
 ## 命令行打包 / 运行
 
 ```powershell
@@ -60,6 +66,11 @@ stellar-era-works-demo/
 |------|------|
 | `Assets/Scenes/MainMenu.unity` | 启动场景；标题 Stellar Era Works Demo |
 | `Assets/Scenes/PlanetPreview.unity` | 星球预览场景（截图脚本可重建） |
+| `Assets/Scenes/Demo3PlanetGrid.unity` | Demo3 星球网格场景（一个 2km 球体 + 建造网格 + 轨道相机） |
+| `Assets/Scripts/PlanetGrid/PlanetGridBuilder.cs` | 生成球体与极区扇形 / 纬向方格网格（MeshTopology.Lines） |
+| `Assets/Scripts/PlanetGrid/PlanetGridHud.cs` | Demo3 左上角标题、操作提示与网格参数 |
+| `Assets/Editor/SetupPlanetGridDemo.cs` | 批处理搭建 Demo3 场景、材质与 Build Settings |
+| `Assets/Shaders/PlanetGridLine.shader` | 网格线发光材质（按相机距离淡出） |
 | `Assets/Scripts/UI/DemoMenuHud.cs` | 主菜单 + Demo 用例网格（IMGUI） |
 | `Assets/Editor/SetupDemoMenu.cs` | 编辑器侧菜单/场景辅助 |
 | `Assets/Editor/PlanetPreviewCapture.cs` | 从 `resource/探索` 同步 FBX → 导入 → 对齐 Blender 机位截图 |

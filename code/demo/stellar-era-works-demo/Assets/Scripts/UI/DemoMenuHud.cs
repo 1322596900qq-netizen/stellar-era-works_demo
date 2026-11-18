@@ -120,7 +120,7 @@ public class DemoMenuHud : MonoBehaviour
                 () => OpenPreview()),
             new Case("星球视角 · 戴森球式缩放倾斜", "滚轮远近联动俯仰；近距右键环视", "打开",
                 () => OpenOrbitCamera()),
-            new Case("Demo3 · 星球网格建造", "直径 2km · 21 条纬带 · 标准格 10m · 戴森球蓝图式网格", "打开",
+            new Case("Demo3 · 星球网格建造", "直径 2km · 赤道 512 列 · 细/中/大三级格 · 高纬分区加密", "打开",
                 () => OpenPlanetGrid()),
             new Case("地图脚本", "地形生成 Python：code/demo/script/map/build_m0_planet.py", "返回菜单",
                 () => { _screen = MenuScreen.Main; }),

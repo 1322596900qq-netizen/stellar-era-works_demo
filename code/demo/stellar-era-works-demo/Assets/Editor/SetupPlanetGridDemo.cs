@@ -38,9 +38,11 @@ public static class SetupPlanetGridDemo
 
             var bodyMat = LoadOrCreateBodyMaterial();
             var minorMat = LoadOrCreateLineMaterial("PlanetGridMinor.mat", gridShader,
-                new Color(0.36f, 1f, 0.56f, 0.55f), 1.25f, 1600f, 3200f);
+                new Color(0.30f, 0.88f, 0.50f, 0.26f), 1f, 900f, 1600f);
+            var mediumMat = LoadOrCreateLineMaterial("PlanetGridMedium.mat", gridShader,
+                new Color(0.42f, 1f, 0.62f, 0.62f), 1.3f, 3200f, 6000f);
             var majorMat = LoadOrCreateLineMaterial("PlanetGridMajor.mat", gridShader,
-                new Color(0.56f, 1f, 0.72f, 1f), 1.6f, 10000f, 20000f);
+                new Color(0.72f, 1f, 0.84f, 1f), 1.9f, 20000f, 40000f);
 
             var config = AssetDatabase.LoadAssetAtPath<PlanetCameraConfig>(ConfigPath);
             if (config == null)
@@ -59,14 +61,20 @@ public static class SetupPlanetGridDemo
 
             var builder = root.AddComponent<PlanetGridBuilder>();
             builder.radius = 1000f;
-            builder.cellSize = 10f;
-            builder.bandCount = 21;
-            builder.longitudeQuantum = 20;
-            builder.minorLineLift = 1.2f;
-            builder.majorLineLift = 1.8f;
+            builder.equatorLongitudeCount = 512;
+            builder.rowsPerHemisphere = 128;
+            builder.minLongitudeCount = 8;
+            builder.blockSize = 4;
+            builder.superBlockSize = 16;
+            builder.fineLineLift = 1.2f;
+            builder.midLineLift = 1.5f;
+            builder.bigLineLift = 1.8f;
+            builder.fineVisibleAltitude = 260f;
+            builder.midVisibleAltitude = 1400f;
             builder.bodyMaterial = bodyMat;
-            builder.minorLineMaterial = minorMat;
-            builder.majorLineMaterial = majorMat;
+            builder.fineLineMaterial = minorMat;
+            builder.midLineMaterial = mediumMat;
+            builder.bigLineMaterial = majorMat;
             builder.buildOnAwake = true;
 
             Camera cam = Camera.main;
@@ -89,9 +97,9 @@ public static class SetupPlanetGridDemo
             rig.targetCamera = cam;
             rig.zoomT = 0.55f;
             rig.focusLonDeg = 28f;
-            rig.focusLatDeg = 18f;
+            rig.focusLatDeg = 38f;
             rig.yawDeg = 0f;
-            rig.pitchUserDeg = -20f;
+            rig.pitchUserDeg = -18f;
             rig.ForceSnapApply();
             PlaceLights(cam);
 
