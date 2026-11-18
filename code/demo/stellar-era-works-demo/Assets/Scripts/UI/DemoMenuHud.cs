@@ -41,7 +41,8 @@ public class DemoMenuHud : MonoBehaviour
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         // 进星球 Demo 场景时藏菜单；回主菜单再显示
-        _visible = scene.name != "PlanetPreview" && scene.name != "PlanetOrbitCamera";
+        _visible = scene.name != "PlanetPreview" && scene.name != "PlanetOrbitCamera"
+            && scene.name != "Demo3PlanetGrid";
         if (_visible) _screen = MenuScreen.Main;
     }
 
@@ -119,6 +120,8 @@ public class DemoMenuHud : MonoBehaviour
                 () => OpenPreview()),
             new Case("星球视角 · 戴森球式缩放倾斜", "滚轮远近联动俯仰；近距右键环视", "打开",
                 () => OpenOrbitCamera()),
+            new Case("Demo3 · 星球网格建造", "直径 2km · 21 条纬带 · 标准格 10m · 戴森球蓝图式网格", "打开",
+                () => OpenPlanetGrid()),
             new Case("地图脚本", "地形生成 Python：code/demo/script/map/build_m0_planet.py", "返回菜单",
                 () => { _screen = MenuScreen.Main; }),
         };
@@ -172,6 +175,17 @@ public class DemoMenuHud : MonoBehaviour
             return;
         }
         Debug.LogWarning("[DemoMenu] PlanetOrbitCamera 未加入 Build Settings。可先执行 StellarEra/Setup Planet Orbit Camera Scene");
+    }
+
+    void OpenPlanetGrid()
+    {
+        if (Application.CanStreamedLevelBeLoaded("Demo3PlanetGrid"))
+        {
+            _visible = false;
+            SceneManager.LoadScene("Demo3PlanetGrid");
+            return;
+        }
+        Debug.LogWarning("[DemoMenu] Demo3PlanetGrid 未加入 Build Settings。可先执行 StellarEra/Setup Demo3 Planet Grid Scene");
     }
 
     static void QuitApp()
