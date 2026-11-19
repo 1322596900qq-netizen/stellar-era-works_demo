@@ -198,3 +198,25 @@ File format is not supported in file"C:\gitcode\stellar-era-works\resource\探�
 不过我在想是不是我要求有问题，因为我想了一下，《工业巨头》这种这种游戏的地形可能根本就不是Blender渲染好之后再去Unity里面修改，
 我查了资料他们的做法好像是不是用Unity提前渲染好地形，而是采用GPU在Unity动态运行时用GPU进行渲染的。你看我的猜想对不对，
 然后把反思和我的问题整理到：stellar-era-works\docs\可行性方案\数字孪生
+
+
+
+上面164行道200行是之前我要求另外一个AI完成的任务，它完成的在
+stellar-era-works\art\探索\20261119
+我非常不满意，这个数字孪生太丑了，我希望至少保留我之前blend的样子，我的之前给它的blend在：\stellar-era-works\m0_planet_sphere_river.zip
+
+现在我想通了，如果地形要能够编辑，那么地形就不能用blender做，只有建筑等才是Blender做好放上去，而地表山体等都是unity动态做。所以现在我要求你用unity实现我blend文件中的样子。
+
+还有我之前上面的聊天也说道了，其实blend也是用脚本做的，脚本在stellar-era-works\code\demo\script\map
+你可以参考，便于你绘制正确的unity效果。
+
+现在我需要你新增一个unity demo就是完成这个任务。
+然后验收也是跟上面一样要六视图。截图完成要放在stellar-era-works\art\探索\20261119
+然后关闭unity避免浪费CPU资源
+
+对了在做之前你需要先看stellar-era-works\code\demo\script\map脚本，看blend建模的样子，看上个AI生成在stellar-era-works\art\探索\20261119 的图片并反思它的问题避免发生。这些也要写在文档。
+
+你需要整理我要求的任务以及你的计划道/temp
+然后直接开始任务，如果计划有问题我会打断你，如果没问题我会让你继续。
+
+
