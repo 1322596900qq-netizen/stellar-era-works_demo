@@ -27,6 +27,18 @@ resource/**
 !resource/**/
 !resource/**/.gitkeep
 !resource/**/README.md
+!resource/探索/**/*.blend
+!resource/探索/**/*.fbx
+!resource/探索/**/*.FBX
+
+# PlanetTwin 二进制（可重建，不入库）
+*.planet.bin
+code/demo/script/探索/**/数字孪生/out/
+
+# 参考 blend 体积过大（7~180MB），仅本机保留，不入库
+resource/探索/20261119/
+# 根目录构建日志
+/Build/
 
 # --- Archive / discarded local dumps (never commit contents) ---
 art/archive/

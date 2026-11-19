@@ -42,7 +42,7 @@ public class DemoMenuHud : MonoBehaviour
     {
         // 进星球 Demo 场景时藏菜单；回主菜单再显示
         _visible = scene.name != "PlanetPreview" && scene.name != "PlanetOrbitCamera"
-            && scene.name != "Demo3PlanetGrid";
+            && scene.name != "Demo3PlanetGrid" && scene.name != "Demo4PlanetTerrain";
         if (_visible) _screen = MenuScreen.Main;
     }
 
@@ -122,6 +122,8 @@ public class DemoMenuHud : MonoBehaviour
                 () => OpenOrbitCamera()),
             new Case("Demo3 · 星球网格建造", "直径 2km · 赤道 512 列 · 细/中/大三级格 · 高纬分区加密", "打开",
                 () => OpenPlanetGrid()),
+            new Case("Demo4 · 动态星球地形", "Unity 运行时程序化 · 可编辑高度场 · 半透明海湖 · 森林与低山", "打开",
+                () => OpenPlanetTerrain()),
             new Case("地图脚本", "地形生成 Python：code/demo/script/map/build_m0_planet.py", "返回菜单",
                 () => { _screen = MenuScreen.Main; }),
         };
@@ -186,6 +188,17 @@ public class DemoMenuHud : MonoBehaviour
             return;
         }
         Debug.LogWarning("[DemoMenu] Demo3PlanetGrid 未加入 Build Settings。可先执行 StellarEra/Setup Demo3 Planet Grid Scene");
+    }
+
+    void OpenPlanetTerrain()
+    {
+        if (Application.CanStreamedLevelBeLoaded("Demo4PlanetTerrain"))
+        {
+            _visible = false;
+            SceneManager.LoadScene("Demo4PlanetTerrain");
+            return;
+        }
+        Debug.LogWarning("[DemoMenu] Demo4PlanetTerrain 未加入 Build Settings。可先执行 StellarEra/Setup Demo4 Planet Terrain Scene");
     }
 
     static void QuitApp()
