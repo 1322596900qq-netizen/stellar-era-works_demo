@@ -40,6 +40,11 @@ public static class SetupPlanetTerrainDemo
 
             var landMat = LoadOrCreateVertexColorMaterial("PlanetTerrainLand.mat", 0.12f);
             var treeMat = LoadOrCreateVertexColorMaterial("PlanetTerrainTrees.mat", 0.06f);
+            // 树冠多为背光斜面，只吃环境光会发黑；用材质色微提亮，接近戴森球的明亮针叶林
+            treeMat.SetColor("_Color", new Color(2.0f, 2.0f, 2.0f, 1f));
+            // 树的尺寸小、轮廓占比高，开大气边缘光会整棵发蓝，这里关掉
+            treeMat.SetFloat("_RimStrength", 0f);
+            EditorUtility.SetDirty(treeMat);
             var waterMat = LoadOrCreateWaterMaterial("PlanetTerrainWater.mat");
 
             var config = AssetDatabase.LoadAssetAtPath<PlanetCameraConfig>(ConfigPath);
@@ -78,19 +83,19 @@ public static class SetupPlanetTerrainDemo
             planet.waterMaterial = waterMat;
             planet.treeMaterial = treeMat;
 
-            // v1.2：地表着色器逐像素算岸线，需要球半径与水面高度；沙滩/浅水色与 C# 调色板一致
+            // v3.0：地表着色器按孪生烘焙的“离岸距离”做窄沙滩 → 鲜绿草地渐变
             landMat.SetFloat("_Radius", planet.radius);
             landMat.SetFloat("_WaterLevel", planet.waterLevel);
-            landMat.SetFloat("_ShoreWidth", 3.2f);
-            landMat.SetFloat("_ShoreWarp", 1.0f);
-            landMat.SetColor("_SandColor", new Color(0.93f, 0.85f, 0.66f));
-            landMat.SetColor("_ShallowColor", new Color(0.50f, 0.68f, 0.66f));
+            landMat.SetFloat("_SandWidth", 14f);
+            landMat.SetColor("_SandColor", new Color(0.98f, 0.86f, 0.48f, 1f));
+            landMat.SetColor("_ShallowColor", new Color(0.28f, 0.90f, 0.86f, 1f));
+            landMat.SetFloat("_RimStrength", 1f);
             EditorUtility.SetDirty(landMat);
 
             // v1.2：岸线泡沫带
-            waterMat.SetColor("_FoamColor", new Color(0.82f, 0.94f, 0.95f));
-            waterMat.SetFloat("_FoamStrength", 0.16f);
-            waterMat.SetFloat("_FoamWidth", 1.8f);
+            waterMat.SetColor("_FoamColor", new Color(0.90f, 0.97f, 0.98f));
+            waterMat.SetFloat("_FoamStrength", 0.50f);
+            waterMat.SetFloat("_FoamWidth", 0.15f);
             EditorUtility.SetDirty(waterMat);
 
             Camera cam = Camera.main;
@@ -127,14 +132,15 @@ public static class SetupPlanetTerrainDemo
             hud.planet = planet;
             hud.rig = rig;
 
+            // v3.0：总曝光控制在 ~1.0，避免高光被裁切成发白的“死色”
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.26f, 0.28f, 0.32f);
+            RenderSettings.ambientLight = new Color(0.24f, 0.30f, 0.38f);
 
             // 纵深：轻雾与背景同色，避免“贴图球”观感
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.00012f;
-            RenderSettings.fogColor = new Color(0.43f, 0.45f, 0.47f);
+            RenderSettings.fogDensity = 0.00004f;
+            RenderSettings.fogColor = new Color(0.58f, 0.72f, 0.86f);
 
             // 2km 星球：六视图相机距地表约 1800m，阴影距离必须覆盖到
             QualitySettings.shadows = ShadowQuality.All;
@@ -188,15 +194,19 @@ public static class SetupPlanetTerrainDemo
         }
         mat.shader = shader;
         mat.SetFloat("_UseVertexColor", 0f);
-        // 热带青蓝：浅处可见底，深处变蓝变浊
-        mat.SetColor("_Color", new Color(0.08f, 0.50f, 0.62f, 1f));
-        mat.SetColor("_DeepColor", new Color(0.03f, 0.22f, 0.48f, 1f));
-        mat.SetFloat("_Glossiness", 0.92f);
-        mat.SetFloat("_FresnelPower", 3.0f);
-        mat.SetFloat("_FresnelBoost", 0.08f);
-        mat.SetFloat("_ShallowAlpha", 0.48f);
-        mat.SetFloat("_DeepAlpha", 0.70f);
-        mat.SetFloat("_DepthFade", 9f);
+        // v3.0：水下颜色由地表着色器按水深直接吸收出来；水面只做高光、波纹与泡沫
+        mat.SetColor("_Color", new Color(0.12f, 0.76f, 0.80f, 1f));
+        mat.SetColor("_DeepColor", new Color(0.02f, 0.28f, 0.58f, 1f));
+        mat.SetFloat("_MinAlpha", 0.05f);
+        mat.SetFloat("_MaxAlpha", 0.45f);
+        mat.SetFloat("_DepthFade", 16f);
+        mat.SetFloat("_FresnelPower", 3.5f);
+        mat.SetFloat("_FresnelBoost", 0.12f);
+        mat.SetFloat("_SpecPower", 120f);
+        mat.SetFloat("_SpecStrength", 0.55f);
+        mat.SetFloat("_Ripple", 0.28f);
+        mat.SetFloat("_WaveScale", 0.032f);
+        mat.SetFloat("_WaveSpeed", 0.11f);
         EditorUtility.SetDirty(mat);
         return mat;
     }
@@ -204,19 +214,21 @@ public static class SetupPlanetTerrainDemo
     static void PlaceLights()
     {
         // 固定世界方向的主光 + 补光，保证六个视角都能看清地形
+        // v3.0：更亮的暖白阳光 + 天蓝环境光，做出戴森球那种明快、通透的户外感
         var sunGo = new GameObject("Sun");
         var sun = sunGo.AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(1f, 0.97f, 0.92f);
-        sun.intensity = 1.05f;
+        sun.color = new Color(1f, 0.97f, 0.88f);
+        sun.intensity = 0.88f;
         sun.shadows = LightShadows.Soft;
-        sunGo.transform.rotation = Quaternion.LookRotation(new Vector3(-0.45f, -0.62f, -0.65f));
+        sun.shadowStrength = 0.55f;
+        sunGo.transform.rotation = Quaternion.LookRotation(new Vector3(0.34f, -0.48f, -0.81f));
 
         var fillGo = new GameObject("Fill");
         var fill = fillGo.AddComponent<Light>();
         fill.type = LightType.Directional;
-        fill.color = new Color(0.72f, 0.82f, 1f);
-        fill.intensity = 0.12f;
+        fill.color = new Color(0.72f, 0.86f, 1f);
+        fill.intensity = 0.15f;
         fill.shadows = LightShadows.None;
         fillGo.transform.rotation = Quaternion.LookRotation(new Vector3(0.55f, -0.18f, 0.62f));
     }
@@ -237,3 +249,23 @@ public static class SetupPlanetTerrainDemo
         EditorBuildSettings.scenes = list.ToArray();
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

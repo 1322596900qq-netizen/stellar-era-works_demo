@@ -7,7 +7,7 @@ using UnityEngine;
 /// <summary>
 /// Demo4 截图：v1.2 六视图 + 浅水特写 + 可挖掘演示（挖坑 + 旁边堆土）。
 /// 六视图：正面[0,0]、左[-90,0]、右[90,0]、后[180,0]、上[0,90]、下[0,-90]。
-/// 输出到 stellar-era-works/art/探索/数字孪生v2/，完成后退出编辑器。
+/// 输出到 stellar-era-works/art/探索/数字孪生v3.0/，完成后退出编辑器。
 /// 批处理：-batchmode -executeMethod PlanetTerrainCapture.CaptureAll
 /// </summary>
 public static class PlanetTerrainCapture
@@ -39,11 +39,12 @@ public static class PlanetTerrainCapture
             ApplyLightingQuality();
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
-            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v1.2");
+            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v3.0");
             Directory.CreateDirectory(_outDir);
 
             _cam.clearFlags = CameraClearFlags.SolidColor;
-            _cam.backgroundColor = new Color(0.43f, 0.45f, 0.47f);
+            // 深空背景：冷调近黑，衬托明亮的星球（戴森球式观感）
+            _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
             _cam.fieldOfView = CameraFov;
             _cam.nearClipPlane = 0.5f;
             _cam.farClipPlane = 160000f;
@@ -89,6 +90,24 @@ public static class PlanetTerrainCapture
                 // v1.2：低空斜视岸线，验证草/沙/水边界是否圆润（无阶梯/菱形）
                 LookOblique(planet, wd, 220f, 24f, 40f);
                 Shoot("closeup_shore");
+            }
+
+            // ---- 2b. 深海特写（v2.0）：检查海沟/海岭与水体吸收 ----
+            int di = FindDeepWaterVertex(planet);
+            if (di >= 0)
+            {
+                LookFromAbove(planet, planet.Directions[di], 900f, 45f);
+                Shoot("closeup_deep_sea");
+
+                // 诊断：隐藏水面，单独看海床着色（确认水下吸收色是否生效）
+                var water = planet.transform.Find("Water");
+                if (water != null)
+                {
+                    water.gameObject.SetActive(false);
+                    LookFromAbove(planet, planet.Directions[di], 900f, 45f);
+                    Shoot("debug_deep_nowater");
+                    water.gameObject.SetActive(true);
+                }
             }
 
             // ---- 3. 可挖掘演示：抬成台地 → 挖干坑 → 旁边堆土 ----
@@ -195,6 +214,20 @@ public static class PlanetTerrainCapture
         return best;
     }
 
+    static int FindDeepWaterVertex(ProceduralPlanet planet)
+    {
+        int best = -1;
+        float bestDepth = 0f;
+        for (int i = 0; i < planet.Directions.Length; i++)
+        {
+            if (!planet.Wet[i]) continue;
+            if (planet.Directions[i].z < 0.35f) continue;
+            float depth = planet.waterLevel - planet.Elevation[i];
+            if (depth > bestDepth) { bestDepth = depth; best = i; }
+        }
+        return best;
+    }
+
     static int FindLowLandVertex(ProceduralPlanet planet)
     {
         // 低平陆地：地形起伏小，垫高后挖坑形态最清楚
@@ -246,4 +279,5 @@ public static class PlanetTerrainCapture
         public ViewSpec(string n, float h, float v) { name = n; horizontalDeg = h; verticalDeg = v; }
     }
 }
+
 

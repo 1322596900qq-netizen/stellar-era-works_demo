@@ -48,25 +48,34 @@ public class ProceduralPlanet : MonoBehaviour
     // 挖填痕迹：0=原始地表，1=完全露出土壤
     float[] _soil;
 
+    // v2.1：每个顶点到海岸线的近似测地距离（米），水下顶点为 0。
+    // 沙滩带与近岸水深都按这个距离铺开，而不是按高度——高度判定会让整块平原都变成沙黄。
+    float[] _shoreDist;
+
     // 参考 map 脚本的调色板
-    static readonly Color GrassLight = new Color(0.55f, 0.72f, 0.42f);
-    static readonly Color GrassDark = new Color(0.24f, 0.45f, 0.24f);
-    static readonly Color Sand = new Color(0.93f, 0.85f, 0.66f);
-    static readonly Color SandWet = new Color(0.80f, 0.70f, 0.52f);
-    static readonly Color SoilBrown = new Color(0.70f, 0.56f, 0.40f);
-    static readonly Color SoilTan = new Color(0.84f, 0.72f, 0.54f);
-    static readonly Color Rock = new Color(0.34f, 0.34f, 0.36f);
-    static readonly Color RockDark = new Color(0.18f, 0.18f, 0.20f);
+    // v3.0 戴森球风格：明快鲜绿草地 + 暖黄沙滩 + 饱和青绿海水；彻底去掉卡其/土褐等“死色”
+    static readonly Color GrassLight = new Color(0.42f, 0.74f, 0.26f);
+    static readonly Color GrassDark = new Color(0.20f, 0.52f, 0.16f);
+    static readonly Color Sand = new Color(0.97f, 0.90f, 0.64f);
+    // 黄绿色斑（不再是卡其），只用于大面积区域色差，保持生动
+    static readonly Color Steppe = new Color(0.58f, 0.72f, 0.26f);
+    static readonly Color SoilBrown = new Color(0.66f, 0.62f, 0.36f);
+    static readonly Color SoilTan = new Color(0.80f, 0.80f, 0.50f);
+    static readonly Color Rock = new Color(0.36f, 0.35f, 0.36f);
+    static readonly Color RockDark = new Color(0.20f, 0.19f, 0.20f);
     static readonly Color Snow = new Color(0.95f, 0.96f, 0.98f);
-    static readonly Color Tundra = new Color(0.52f, 0.55f, 0.40f);
-    static readonly Color ShallowSea = new Color(0.50f, 0.68f, 0.66f);
-    static readonly Color SeabedDeep = new Color(0.16f, 0.32f, 0.46f);
+    static readonly Color Tundra = new Color(0.72f, 0.74f, 0.52f);
+    // 海床：浅处亮沙、稍深即转青绿、深海转蓝——让水即使半透也不发浑
+    static readonly Color SandWet = new Color(0.92f, 0.94f, 0.74f);
+    static readonly Color ShallowSea = new Color(0.22f, 0.86f, 0.84f);
+    static readonly Color SeabedDeep = new Color(0.04f, 0.36f, 0.60f);
     static readonly Color SoilCut = new Color(0.36f, 0.25f, 0.17f);
-    static readonly Color PineA = new Color(0.14f, 0.38f, 0.19f);
-    static readonly Color PineB = new Color(0.20f, 0.46f, 0.22f);
-    static readonly Color PineC = new Color(0.10f, 0.31f, 0.15f);
-    static readonly Color LeafA = new Color(0.27f, 0.55f, 0.22f);
-    static readonly Color LeafB = new Color(0.21f, 0.48f, 0.18f);
+    // 树也要“阳光感”：避免近黑色针叶林压住整片地形
+    static readonly Color PineA = new Color(0.20f, 0.50f, 0.24f);
+    static readonly Color PineB = new Color(0.28f, 0.60f, 0.28f);
+    static readonly Color PineC = new Color(0.15f, 0.42f, 0.20f);
+    static readonly Color LeafA = new Color(0.38f, 0.70f, 0.28f);
+    static readonly Color LeafB = new Color(0.30f, 0.60f, 0.24f);
     static readonly Color Trunk = new Color(0.40f, 0.26f, 0.14f);
 
     // map/build_m0_planet.py 的 12 个大区域色块
@@ -143,12 +152,11 @@ public class ProceduralPlanet : MonoBehaviour
         Elevation = new float[n];
         Wet = new bool[n];
         _soil = new float[n];
-        for (int i = 0; i < n; i++)
-        {
-            float fv = _field[i];
-            Wet[i] = fv < _threshold;
-            Elevation[i] = ElevationFor(_icoDirs[i], fv);
-        }
+        for (int i = 0; i < n; i++) Wet[i] = _field[i] < _threshold;
+
+        // v2.1：先算离岸距离，再据此塑造地形——近岸水深随距离平缓加深，水面边缘不再出现深色“护城河”
+        _shoreDist = ComputeShoreDistance(Wet);
+        for (int i = 0; i < n; i++) Elevation[i] = ElevationFor(_icoDirs[i], _field[i], _shoreDist[i]);
 
         // v1.2：岸线圆润——近水扰动 + 局部平滑，做出被水冲刷的自然边界
         ErodeShores();
@@ -204,6 +212,85 @@ public class ProceduralPlanet : MonoBehaviour
         for (int i = 0; i < n; i++) Wet[i] = Elevation[i] <= waterLevel;
     }
 
+    /// <summary>
+    /// v2.1：从所有湿顶点出发做一次图上的 BFS，得到每个顶点到海岸的近似测地距离（米）。
+    /// 顶点间距约 8m，用“跳数 × 平均边长”近似，足够驱动沙滩带和近岸水深。
+    /// </summary>
+    float[] ComputeShoreDistance(bool[] wet)
+    {
+        int n = Directions.Length;
+        var dist = new float[n];
+
+        // 邻接表（CSR 风格）：冰球网格每个顶点最多 6 个邻居
+        var adj = new int[n * 7];
+        var deg = new byte[n];
+        float edgeSum = 0f;
+        int edgeCnt = 0;
+
+        void AddNeighbor(int a, int b)
+        {
+            int o = a * 7;
+            for (int k = 0; k < deg[a]; k++) if (adj[o + k] == b) return;
+            if (deg[a] >= 7) return;
+            adj[o + deg[a]] = b;
+            deg[a]++;
+        }
+
+        for (int t = 0; t < _icoTris.Length; t += 3)
+        {
+            int a = _icoTris[t], b = _icoTris[t + 1], c = _icoTris[t + 2];
+            AddNeighbor(a, b); AddNeighbor(b, a);
+            AddNeighbor(b, c); AddNeighbor(c, b);
+            AddNeighbor(c, a); AddNeighbor(a, c);
+        }
+        for (int i = 0; i < n; i++)
+        {
+            int o = i * 7;
+            for (int k = 0; k < deg[i]; k++)
+            {
+                edgeSum += Vector3.Distance(Directions[i], Directions[adj[o + k]]);
+                edgeCnt++;
+            }
+        }
+        // Directions 是单位向量，边长需换算回米
+        float avgEdge = (edgeCnt > 0 ? edgeSum / edgeCnt : 0.008f) * radius;
+
+        var hops = new int[n];
+        var queue = new Queue<int>(n);
+
+        // v2.1：种子取“跨水线的岸线顶点”（自身与邻居干湿状态不同），
+        // 这样水下顶点拿到的是离岸距离，而不是 0——否则近岸限深会把整个海洋压成浅滩。
+        for (int i = 0; i < n; i++)
+        {
+            hops[i] = -1;
+            int o = i * 7;
+            for (int k = 0; k < deg[i]; k++)
+            {
+                if (wet[adj[o + k]] != wet[i]) { hops[i] = 0; queue.Enqueue(i); break; }
+            }
+        }
+        // 兜底：若整片干/湿连成一体（无岸线），用湿顶点做种子
+        if (queue.Count == 0)
+        {
+            for (int i = 0; i < n; i++) if (wet[i]) { hops[i] = 0; queue.Enqueue(i); }
+        }
+        while (queue.Count > 0)
+        {
+            int v = queue.Dequeue();
+            int o = v * 7;
+            int nh = hops[v] + 1;
+            for (int k = 0; k < deg[v]; k++)
+            {
+                int u = adj[o + k];
+                if (hops[u] >= 0) continue;
+                hops[u] = nh;
+                dist[u] = nh * avgEdge;
+                queue.Enqueue(u);
+            }
+        }
+        return dist;
+    }
+
     /// <summary>对外暴露的地形编辑入口：以球面方向为中心，在半径范围内抬高/下挖（米）。</summary>
     public void ApplyHeightDelta(Vector3 worldDir, float radiusMeters, float deltaMeters, bool paintSoil = true)
     {
@@ -236,6 +323,8 @@ public class ProceduralPlanet : MonoBehaviour
     {
         if (!IsBuilt) return;
         UpdateLandGeometry(true);
+        // 水面顶点色存水深，挖填后需要同步更新
+        BuildWaterObject();
     }
 
     // ------------------------------------------------------------------ 噪声（对齐 hydrology_m0.py）
@@ -337,23 +426,79 @@ public class ProceduralPlanet : MonoBehaviour
         return sorted[idx];
     }
 
-    float ElevationFor(Vector3 d, float fv)
+    float ElevationFor(Vector3 d, float fv, float shoreDist = -1f)
     {
         if (fv < _threshold)
         {
             // 海底必须始终低于水面，否则近岸“湿顶点”会露出水面，渲染成一块块浅蓝台阶
             float t = Mathf.Clamp01((_threshold - fv) / 0.28f);
-            float depth = Mathf.Lerp(0.45f, basinDepth, Mathf.Pow(t, 0.60f));
+
+            // 深度分层：近岸浅滩 → 大陆架 → 海盆 → 海沟（v2.0）
+            // 近岸过渡刻意放缓，避免水面边缘出现一圈突兀的深色“护城河”
+            float shelf = Mathf.Lerp(0.6f, 6f, Mathf.SmoothStep(0f, 0.75f, t));
+            float basin = Mathf.Lerp(0f, 34f, Mathf.SmoothStep(0.55f, 1f, t));
+            float depth = shelf + basin;
+
+            // 海底起伏：波长 ≥300m，避免 8.8m 顶点间距下出现尖刺/星芒
+            float rw = Mathf.SmoothStep(0f, 0.32f, t);
+            float rel = (Fbm(d * 18f, seed + 611f, 3) - 0.5f) * 6f
+                      + (Fbm(d * 46f, seed + 613f, 2) - 0.5f) * 1.8f;
+
+            // 海岭：ridged noise 抬升，形成海底山脉
+            float ridge = 1f - Mathf.Abs(Fbm(d * 14f, seed + 619f, 2) * 2f - 1f);
+            rel += Mathf.Pow(Mathf.Clamp01(ridge), 3f) * 8f - 3.2f;
+
+            depth += rel * rw;
+
+            // 海沟：沿一条蜿蜒的等值带刻蚀，越深海越明显（加宽过渡避免垂直崖壁）
+            float tr = Mathf.Abs(Fbm(d * 6.5f, seed + 701f, 2) - 0.5f);
+            float trench = Mathf.SmoothStep(0f, 1f, 1f - Mathf.Clamp01(tr / 0.075f));
+            depth += trench * 70f * Mathf.SmoothStep(0f, 0.45f, t);
+
+            // 湖泊不按海洋分层：湖心 12m、湖边 1.4m（v2.0）
+            depth = Mathf.Min(depth, LakeDepthCap(d));
+
+            // v3.0：近岸深度按真实离岸距离铺开，但坡度更缓——0m→0.3m，100m→~1.85m，300m→~7m，600m→~20m。
+            // 这样每座岛、每段海岸外围都有足够宽的明亮浅滩，不会几步就翻成深蓝形成“黑环”。
+            if (shoreDist >= 0f)
+            {
+                float byDist = 0.30f + shoreDist * 0.012f + shoreDist * shoreDist * 0.000035f;
+                depth = Mathf.Min(depth, byDist);
+            }
+
+            depth = Mathf.Clamp(depth, 0.35f, 180f);
             return waterLevel - depth;
         }
         float hBase = Mathf.Max(0f, (fv - _threshold) * 8f);
         float relief = (Fbm(d * 7.3f, seed + 211f, 2) - 0.5f) * 1.4f
                      + (Fbm(d * 13f, seed + 311f, 2) - 0.5f) * 0.5f;
         relief += Mathf.Max(0f, ValueNoise(d * 40f, seed + 411f) - 0.74f) * 2.0f;
+
+        // v3.0：海岸带缓抬升——内陆平原几乎水平，和水面近乎平行，交线会在几十米内来回抖，
+        // 渲染出水线斑驳。在离岸 30m 内抬 1.4m，形成真实滩坡，水线立刻变干净。
+        if (shoreDist >= 0f)
+            hBase += 1.4f * (1f - Mathf.Exp(-shoreDist / 16f));
+
         return Mathf.Max(0f, hBase + relief) + MountainHeight(d);
     }
 
     // ------------------------------------------------------------------ 湖泊 / 山脉 / 树
+
+    /// <summary>v2.0：湖泊深度上限，湖心 12m、湖边 1.4m；不在湖内返回极大值。</summary>
+    float LakeDepthCap(Vector3 d)
+    {
+        for (int k = 0; k < _lakes.Count; k++)
+        {
+            var lk = _lakes[k];
+            float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, lk.dir), -1f, 1f));
+            float wobble = 0.78f + 0.44f * Fbm(d * 11f, seed + 907f + k * 31f, 3);
+            float rAng = lk.radiusM * wobble / radius;
+            if (ang >= rAng) continue;
+            float u = Mathf.Clamp01(ang / Mathf.Max(1e-9f, rAng));
+            return Mathf.Lerp(7f, 1.0f, u);
+        }
+        return 1e9f;
+    }
 
     struct LakeSpec { public Vector3 dir; public float radiusM; }
 
@@ -517,9 +662,9 @@ public class ProceduralPlanet : MonoBehaviour
                 if (!free) continue;
 
                 grid.Add(key);
-                float ht = Mathf.Lerp(55f, 105f, Hash01(d.x, d.y, d.z, seed + 43f));
+                float ht = Mathf.Lerp(26f, 46f, Hash01(d.x, d.y, d.z, seed + 43f));
                 bool broad = Hash01(d.x, d.y, d.z, seed + 44f) > 0.88f;
-                if (broad) ht = Mathf.Lerp(34f, 62f, Hash01(d.x, d.y, d.z, seed + 45f));
+                if (broad) ht = Mathf.Lerp(16f, 28f, Hash01(d.x, d.y, d.z, seed + 45f));
                 _trees.Add(new TreeSpec { dir = d, height = ht, broadleaf = broad });
                 placed++;
             }
@@ -546,7 +691,7 @@ public class ProceduralPlanet : MonoBehaviour
             if (grid.Contains(key)) continue;
             grid.Add(key);
 
-            float ht = Mathf.Lerp(34f, 62f, Hash01(d.x, d.y, d.z, seed + 46f));
+            float ht = Mathf.Lerp(16f, 28f, Hash01(d.x, d.y, d.z, seed + 46f));
             _trees.Add(new TreeSpec { dir = d, height = ht, broadleaf = true });
             plainPlaced++;
         }
@@ -677,6 +822,10 @@ public class ProceduralPlanet : MonoBehaviour
         for (int i = 0; i < n; i++) verts[i] = Directions[i] * (radius + Elevation[i]);
         _landMesh.vertices = verts;
         _landMesh.RecalculateNormals();
+
+        // v2.1：挖填后水面线会变，重新求离岸距离；着色器从顶点色 alpha 读取（0~160m 归一化）
+        _shoreDist = ComputeShoreDistance(Wet);
+
         if (recolor) _landMesh.colors = BuildColors(_landMesh.normals);
         else if (_landMesh.colors == null || _landMesh.colors.Length != n) _landMesh.colors = BuildColors(_landMesh.normals);
     }
@@ -706,20 +855,31 @@ public class ProceduralPlanet : MonoBehaviour
 
             if (wet)
             {
-                float depth = Mathf.Clamp01((waterLevel - elev) / Mathf.Max(0.01f, basinDepth));
-                Color c = Color.Lerp(ShallowSea, SeabedDeep, Mathf.SmoothStep(0f, 1f, depth));
+                // v2.0：海床按真实深度分带（沙底 → 浅海 → 深海），供半透水体透视
+                float depth = Mathf.Max(0f, waterLevel - elev);
+                Color c;
+                if (depth < 6f)
+                {
+                    c = Color.Lerp(SandWet, ShallowSea, Mathf.Clamp01(depth / 6f));
+                }
+                else
+                {
+                    float t = Mathf.Clamp01((depth - 6f) / 74f);
+                    c = Color.Lerp(ShallowSea, SeabedDeep, Mathf.SmoothStep(0f, 1f, t));
+                }
+                c.a = 0f;   // v2.1：水下顶点离岸距离记 0，着色器据此不画岸沙
                 cols[i] = c;
                 continue;
             }
-
             // 大块区域色（草/深草/沙地）
             Color col = RegionColor(d);
 
             // 低水草土交替：低频土壤斑块（只占小部分，保持草地为主）
             float soilMask = Fbm(d * 2.7f, seed + 501f, 3);
-            if (soilMask > 0.585f)
+            if (soilMask > 0.72f)
             {
-                float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.585f, 0.76f, soilMask)) * 0.38f;
+                // v3.0：进一步压缩黄斑，避免整块大陆显得干枯
+                float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 0.79f, soilMask)) * 0.18f;
                 Color soil = Color.Lerp(SoilTan, Sand, Fbm(d * 6.1f, seed + 502f, 2));
                 col = Color.Lerp(col, soil, w);
             }
@@ -746,10 +906,11 @@ public class ProceduralPlanet : MonoBehaviour
             }
 
             // 谷地/坑缘压暗（顶点 AO）：低于邻域越多越暗，陡坡再压一档
+            // v2.1：AO 减半，避免整片陆地灰暗“死气沉沉”
             float nbAvg = nbCnt[i] > 0 ? nbSum[i] / nbCnt[i] : elev;
             float dip = Mathf.Clamp01((nbAvg - elev) / 7f);
-            float ao = Mathf.Lerp(1f, 0.74f, dip)
-                     * Mathf.Lerp(1f, 0.86f, Mathf.Clamp01((slope - 0.18f) / 0.50f));
+            float ao = Mathf.Lerp(1f, 0.86f, dip)
+                     * Mathf.Lerp(1f, 0.93f, Mathf.Clamp01((slope - 0.18f) / 0.50f));
             col.r *= ao; col.g *= ao; col.b *= ao;
 
             // 挖填痕迹：露出土壤色
@@ -761,7 +922,8 @@ public class ProceduralPlanet : MonoBehaviour
             col.r = Mathf.Clamp01(col.r + nse);
             col.g = Mathf.Clamp01(col.g + nse * 0.5f);
             col.b = Mathf.Clamp01(col.b + nse * 0.25f);
-            col.a = 1f;
+            // v2.1：alpha 存归一化离岸距离（0~160m），供着色器做沙滩→草地渐变
+            col.a = _shoreDist != null ? Mathf.Clamp01(_shoreDist[i] / 160f) : 1f;
             cols[i] = col;
         }
         return cols;
@@ -778,14 +940,15 @@ public class ProceduralPlanet : MonoBehaviour
             float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, center), -1f, 1f));
             float halfAng = halfDeg * Mathf.Deg2Rad;
             // hard: 0=大范围柔和, 1=中等, 2=核心稍实；所有档位都保留柔和边缘，避免出现多边形硬边
-            float coreFrac = Mathf.Lerp(0.10f, 0.52f, Mathf.Clamp01(hard / 2f));
+            // v1.2.1：核心区扩大（0.45~0.80），边界收窄，色块之间不再互相渗透成一片
+            float coreFrac = Mathf.Lerp(0.45f, 0.80f, Mathf.Clamp01(hard / 2f));
             float core = halfAng * coreFrac;
             float w;
             if (ang <= core) w = 1f;
             else if (ang >= halfAng) w = 0f;
             else w = 1f - SmoothStep01((ang - core) / Mathf.Max(1e-9f, halfAng - core));
             if (w <= 0f) continue;
-            Color c = RegionSpecs[k, 3] < 0.5f ? GrassLight : (RegionSpecs[k, 3] < 1.5f ? GrassDark : Sand);
+            Color c = RegionSpecs[k, 3] < 0.5f ? GrassLight : (RegionSpecs[k, 3] < 1.5f ? GrassDark : Color.Lerp(GrassDark, Steppe, 0.25f));
             accR += c.r * w; accG += c.g * w; accB += c.b * w; wsum += w;
         }
         if (wsum < 1e-6f) return GrassLight;
@@ -825,9 +988,17 @@ public class ProceduralPlanet : MonoBehaviour
             mr.receiveShadows = false;
         }
 
-        BuildIcosphere(Mathf.Max(4, subdivisions - 1), out Vector3[] wd, out int[] wt);
-        var verts = new Vector3[wd.Length];
-        for (int i = 0; i < wd.Length; i++) verts[i] = wd[i] * (radius + waterLevel);
+        // v2.1：水面直接复用孪生网格拓扑，每个顶点色 r 通道存该处水深（0~120m 归一化）。
+        // 这样着色器不需要读深度纹理（批处理/离屏渲染下深度纹理经常拿不到），水面高光与透明度也稳定。
+        int vn = Directions.Length;
+        var verts = new Vector3[vn];
+        var cols = new Color[vn];
+        for (int i = 0; i < vn; i++)
+        {
+            verts[i] = Directions[i] * (radius + waterLevel);
+            float depth = Mathf.Max(0f, waterLevel - Elevation[i]);
+            cols[i] = new Color(Mathf.Clamp01(depth / 120f), 0f, 0f, 1f);
+        }
         var mesh = _waterGo.GetComponent<MeshFilter>().sharedMesh;
         if (mesh == null)
         {
@@ -838,7 +1009,8 @@ public class ProceduralPlanet : MonoBehaviour
         mesh.Clear();
         mesh.indexFormat = IndexFormat.UInt32;
         mesh.vertices = verts;
-        mesh.triangles = wt;
+        mesh.triangles = _icoTris;
+        mesh.colors = cols;
         mesh.RecalculateNormals();
         mesh.bounds = new Bounds(Vector3.zero, Vector3.one * (radius * 2.2f));
     }
@@ -966,3 +1138,8 @@ public class ProceduralPlanet : MonoBehaviour
         AddCone(v, c, t, 0.62f, 0.38f, 0.16f, LeafB, 8);
     }
 }
+
+
+
+
+
