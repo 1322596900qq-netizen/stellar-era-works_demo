@@ -27,7 +27,13 @@ Material:
     m_Floats:
     - _Glossiness: 0.06
     - _Metallic: 0
+    - _Radius: 1000
+    - _ShoreWarp: 1
+    - _ShoreWidth: 3.2
     - _UseVertexColor: 1
+    - _WaterLevel: -2.6
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _SandColor: {r: 0.78, g: 0.71, b: 0.52, a: 1}
+    - _ShallowColor: {r: 0.2, g: 0.62, b: 0.66, a: 1}
   m_BuildTextureStacks: []

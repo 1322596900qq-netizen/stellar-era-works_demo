@@ -150,12 +150,58 @@ public class ProceduralPlanet : MonoBehaviour
             Elevation[i] = ElevationFor(_icoDirs[i], fv);
         }
 
+        // v1.2：岸线圆润——近水扰动 + 局部平滑，做出被水冲刷的自然边界
+        ErodeShores();
+
         if (enableTrees) BuildTreeSpecs();
 
         BuildLandObject();
         BuildWaterObject();
         BuildTreeObject();
         IsBuilt = true;
+    }
+
+    /// <summary>v1.2 岸线圆润：水线附近叠加噪声扰动，再做两遍局部拉普拉斯平滑，磨掉三角网尖角。</summary>
+    void ErodeShores()
+    {
+        int n = Directions.Length;
+
+        // 1) 只在近水区（±2m 权重衰减）加低频扰动，让岸线自然弯曲出海湾与小沙嘴
+        var wob = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            float d = Mathf.Abs(Elevation[i] - waterLevel);
+            float near = Mathf.Exp(-d / 2.2f);
+            if (near < 0.02f) continue;
+            wob[i] = (Fbm(Directions[i] * 46f, seed + 907f, 3) - 0.5f) * 2.4f * near;
+        }
+        for (int i = 0; i < n; i++) Elevation[i] += wob[i];
+
+        // 2) 两遍邻域平均（仅近水区），把尖锐的三角折角磨圆，模拟水流冲刷
+        var sum = new float[n];
+        var cnt = new int[n];
+        for (int pass = 0; pass < 2; pass++)
+        {
+            System.Array.Clear(sum, 0, n);
+            System.Array.Clear(cnt, 0, n);
+            for (int t = 0; t < _icoTris.Length; t += 3)
+            {
+                int a = _icoTris[t], b = _icoTris[t + 1], c = _icoTris[t + 2];
+                sum[a] += Elevation[b] + Elevation[c]; cnt[a] += 2;
+                sum[b] += Elevation[a] + Elevation[c]; cnt[b] += 2;
+                sum[c] += Elevation[a] + Elevation[b]; cnt[c] += 2;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                if (cnt[i] == 0) continue;
+                float d = Mathf.Abs(Elevation[i] - waterLevel);
+                float w = Mathf.Clamp01(1f - d / 5f);
+                if (w <= 0f) continue;
+                Elevation[i] = Mathf.Lerp(Elevation[i], sum[i] / cnt[i], w * 0.6f);
+            }
+        }
+
+        for (int i = 0; i < n; i++) Wet[i] = Elevation[i] <= waterLevel;
     }
 
     /// <summary>对外暴露的地形编辑入口：以球面方向为中心，在半径范围内抬高/下挖（米）。</summary>
@@ -175,6 +221,7 @@ public class ProceduralPlanet : MonoBehaviour
                 ? Mathf.Pow(Mathf.Clamp01(1f - t), 1.4f)
                 : 1f - t * t * (3f - 2f * t);
             Elevation[i] = Mathf.Clamp(Elevation[i] + deltaMeters * w, -basinDepth - 6f, 90f);
+            Wet[i] = Elevation[i] <= waterLevel;
             // 挖方露出土壤、堆方覆盖土，让改造痕迹可辨认
             if (paintSoil && _soil != null)
             {
@@ -653,8 +700,7 @@ public class ProceduralPlanet : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             Vector3 d = Directions[i];
-            float fv = _field[i];
-            bool wet = fv < _threshold;
+            bool wet = Wet[i];   // v1.2：以最终高程为准（岸线扰动后会有顶点跨过水线）
             float elev = Elevation[i];
             Vector3 nrm = normals != null && i < normals.Length ? normals[i] : d;
 
@@ -678,16 +724,8 @@ public class ProceduralPlanet : MonoBehaviour
                 col = Color.Lerp(col, soil, w);
             }
 
-            // 岸线：草被水冲刷成沙地（窄带 + 噪声，避免出现一圈粗褐边）
-            float noiseEdge = (Fbm(d * 26f, seed + 7f, 2) - 0.5f) * 0.012f;
-            float dh = fv - _threshold + noiseEdge;
-            const float shoreBand = 0.016f;
-            if (dh < shoreBand)
-            {
-                float w = Mathf.SmoothStep(0f, 1f, 1f - Mathf.Clamp01(dh / shoreBand));
-                Color shore = Color.Lerp(SandWet, Sand, Mathf.Clamp01(dh / shoreBand));
-                col = Color.Lerp(col, shore, Mathf.Clamp01(w * 1.1f));
-            }
+            // v1.2：岸线沙带不再逐顶点涂色（会沿三角网出现阶梯/菱形），
+            // 改由 VertexColorLit 用逐像素 SDF + 噪声混合，见 shader 中 _ShoreWidth。
 
             // 山体岩石（只在高山顶部轻微过渡，参考 blend 整体以草地为主）
             float slope = 1f - Mathf.Clamp01(Vector3.Dot(nrm, d));

@@ -78,6 +78,21 @@ public static class SetupPlanetTerrainDemo
             planet.waterMaterial = waterMat;
             planet.treeMaterial = treeMat;
 
+            // v1.2：地表着色器逐像素算岸线，需要球半径与水面高度；沙滩/浅水色与 C# 调色板一致
+            landMat.SetFloat("_Radius", planet.radius);
+            landMat.SetFloat("_WaterLevel", planet.waterLevel);
+            landMat.SetFloat("_ShoreWidth", 3.2f);
+            landMat.SetFloat("_ShoreWarp", 1.0f);
+            landMat.SetColor("_SandColor", new Color(0.93f, 0.85f, 0.66f));
+            landMat.SetColor("_ShallowColor", new Color(0.50f, 0.68f, 0.66f));
+            EditorUtility.SetDirty(landMat);
+
+            // v1.2：岸线泡沫带
+            waterMat.SetColor("_FoamColor", new Color(0.82f, 0.94f, 0.95f));
+            waterMat.SetFloat("_FoamStrength", 0.16f);
+            waterMat.SetFloat("_FoamWidth", 1.8f);
+            EditorUtility.SetDirty(waterMat);
+
             Camera cam = Camera.main;
             if (cam == null)
             {

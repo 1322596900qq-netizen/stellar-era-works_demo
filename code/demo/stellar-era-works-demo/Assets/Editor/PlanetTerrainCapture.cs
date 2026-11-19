@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Demo4 截图：v1.1 六视图 + 浅水特写 + 可挖掘演示（挖坑 + 旁边堆土）。
+/// Demo4 截图：v1.2 六视图 + 浅水特写 + 可挖掘演示（挖坑 + 旁边堆土）。
 /// 六视图：正面[0,0]、左[-90,0]、右[90,0]、后[180,0]、上[0,90]、下[0,-90]。
 /// 输出到 stellar-era-works/art/探索/数字孪生v2/，完成后退出编辑器。
 /// 批处理：-batchmode -executeMethod PlanetTerrainCapture.CaptureAll
@@ -39,7 +39,7 @@ public static class PlanetTerrainCapture
             ApplyLightingQuality();
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
-            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2");
+            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v1.2");
             Directory.CreateDirectory(_outDir);
 
             _cam.clearFlags = CameraClearFlags.SolidColor;
@@ -85,6 +85,10 @@ public static class PlanetTerrainCapture
                 Vector3 wd = planet.Directions[wi];
                 LookFromAbove(planet, wd, 600f, 42f);
                 Shoot("closeup_water_shallow");
+
+                // v1.2：低空斜视岸线，验证草/沙/水边界是否圆润（无阶梯/菱形）
+                LookOblique(planet, wd, 220f, 24f, 40f);
+                Shoot("closeup_shore");
             }
 
             // ---- 3. 可挖掘演示：抬成台地 → 挖干坑 → 旁边堆土 ----
@@ -242,3 +246,4 @@ public static class PlanetTerrainCapture
         public ViewSpec(string n, float h, float v) { name = n; horizontalDeg = h; verticalDeg = v; }
     }
 }
+
