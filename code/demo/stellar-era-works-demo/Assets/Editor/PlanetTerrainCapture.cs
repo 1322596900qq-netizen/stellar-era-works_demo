@@ -7,7 +7,7 @@ using UnityEngine;
 /// <summary>
 /// Demo4 截图：v1.2 六视图 + 浅水特写 + 可挖掘演示（挖坑 + 旁边堆土）。
 /// 六视图：正面[0,0]、左[-90,0]、右[90,0]、后[180,0]、上[0,90]、下[0,-90]。
-/// 输出到 stellar-era-works/art/探索/数字孪生v3.0/，完成后退出编辑器。
+/// 输出到 stellar-era-works/art/探索/数字孪生v2.2/，完成后退出编辑器。
 /// 批处理：-batchmode -executeMethod PlanetTerrainCapture.CaptureAll
 /// </summary>
 public static class PlanetTerrainCapture
@@ -41,7 +41,7 @@ public static class PlanetTerrainCapture
             ApplyLightingQuality();
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
-            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v3.0");
+            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.2");
             Directory.CreateDirectory(_outDir);
 
             _cam.clearFlags = CameraClearFlags.SolidColor;
