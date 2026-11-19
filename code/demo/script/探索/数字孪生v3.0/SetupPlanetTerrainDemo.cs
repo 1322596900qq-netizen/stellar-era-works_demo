@@ -86,9 +86,8 @@ public static class SetupPlanetTerrainDemo
             // v3.0：地表着色器按孪生烘焙的“离岸距离”做窄沙滩 → 鲜绿草地渐变
             landMat.SetFloat("_Radius", planet.radius);
             landMat.SetFloat("_WaterLevel", planet.waterLevel);
-            landMat.SetFloat("_SandWidth", 14f);
+            landMat.SetFloat("_SandWidth", 12f);
             landMat.SetColor("_SandColor", new Color(0.98f, 0.86f, 0.48f, 1f));
-            landMat.SetColor("_ShallowColor", new Color(0.28f, 0.90f, 0.86f, 1f));
             landMat.SetFloat("_RimStrength", 1f);
             EditorUtility.SetDirty(landMat);
 
@@ -134,7 +133,7 @@ public static class SetupPlanetTerrainDemo
 
             // v3.0：总曝光控制在 ~1.0，避免高光被裁切成发白的“死色”
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.24f, 0.30f, 0.38f);
+            RenderSettings.ambientLight = new Color(0.28f, 0.34f, 0.42f);
 
             // 纵深：轻雾与背景同色，避免“贴图球”观感
             RenderSettings.fog = true;
@@ -194,12 +193,15 @@ public static class SetupPlanetTerrainDemo
         }
         mat.shader = shader;
         mat.SetFloat("_UseVertexColor", 0f);
-        // v3.0：水下颜色由地表着色器按水深直接吸收出来；水面只做高光、波纹与泡沫
-        mat.SetColor("_Color", new Color(0.12f, 0.76f, 0.80f, 1f));
-        mat.SetColor("_DeepColor", new Color(0.02f, 0.28f, 0.58f, 1f));
-        mat.SetFloat("_MinAlpha", 0.05f);
-        mat.SetFloat("_MaxAlpha", 0.45f);
-        mat.SetFloat("_DepthFade", 16f);
+        // v3.2：浅海必须通透——大陆架透出亮沙底，只有深海才是不透明的饱和蓝
+        mat.SetColor("_Color", new Color(0.12f, 0.94f, 0.90f, 1f));
+        mat.SetColor("_DeepColor", new Color(0.01f, 0.30f, 0.72f, 1f));
+        mat.SetFloat("_MinAlpha", 0.35f);
+        mat.SetFloat("_MaxAlpha", 0.97f);
+        mat.SetFloat("_ShelfDepth", 2f);
+        mat.SetFloat("_DepthFade", 20f);
+        mat.SetColor("_RimColor", new Color(0.55f, 0.95f, 0.90f, 1f));
+        mat.SetFloat("_RimBand", 0.40f);
         mat.SetFloat("_FresnelPower", 3.5f);
         mat.SetFloat("_FresnelBoost", 0.12f);
         mat.SetFloat("_SpecPower", 120f);
@@ -219,7 +221,7 @@ public static class SetupPlanetTerrainDemo
         var sun = sunGo.AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = new Color(1f, 0.97f, 0.88f);
-        sun.intensity = 0.88f;
+        sun.intensity = 0.85f;
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.55f;
         sunGo.transform.rotation = Quaternion.LookRotation(new Vector3(0.34f, -0.48f, -0.81f));
@@ -228,7 +230,7 @@ public static class SetupPlanetTerrainDemo
         var fill = fillGo.AddComponent<Light>();
         fill.type = LightType.Directional;
         fill.color = new Color(0.72f, 0.86f, 1f);
-        fill.intensity = 0.15f;
+        fill.intensity = 0.32f;
         fill.shadows = LightShadows.None;
         fillGo.transform.rotation = Quaternion.LookRotation(new Vector3(0.55f, -0.18f, 0.62f));
     }

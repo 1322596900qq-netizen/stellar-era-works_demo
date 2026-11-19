@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -22,6 +22,7 @@ public static class PlanetTerrainCapture
     static Camera _cam;
     static RenderTexture _rt;
     static string _outDir;
+    static Light _sun;
 
     public static void CaptureAll()
     {
@@ -30,6 +31,7 @@ public static class PlanetTerrainCapture
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             var planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
             _cam = Camera.main;
+            _sun = GameObject.Find("Sun") != null ? GameObject.Find("Sun").GetComponent<Light>() : null;
             if (planet == null) throw new Exception("ProceduralPlanet not found in " + ScenePath);
             if (_cam == null) throw new Exception("Main Camera not found");
 
@@ -76,6 +78,7 @@ public static class PlanetTerrainCapture
                 _cam.transform.position = dir * dist;
                 _cam.transform.rotation = Quaternion.LookRotation(-dir, up);
                 _cam.fieldOfView = CameraFov;
+                AimSun(dir);
                 Shoot($"unity_view_{v.name}_{Mathf.RoundToInt(v.horizontalDeg)}_{Mathf.RoundToInt(v.verticalDeg)}");
             }
 
@@ -160,6 +163,14 @@ public static class PlanetTerrainCapture
         }
     }
 
+    /// <summary>截图时把主光固定到当前视角的左上方，六个方向都能看到“阳光面”，避免背面死黑。</summary>
+    static void AimSun(Vector3 dir)
+    {
+        if (_sun == null) return;
+        Vector3 sunPos = (dir + _cam.transform.right * -0.55f + _cam.transform.up * 0.70f).normalized;
+        _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
+    }
+
     static void ApplyLightingQuality()
     {
         QualitySettings.shadows = ShadowQuality.All;
@@ -177,6 +188,7 @@ public static class PlanetTerrainCapture
         _cam.fieldOfView = fov;
         _cam.nearClipPlane = 0.5f;
         _cam.farClipPlane = 160000f;
+        AimSun(dir);
     }
 
     /// <summary>斜俯视：用局部切平面定位，避免球心抬升导致相机过远。</summary>
@@ -194,6 +206,7 @@ public static class PlanetTerrainCapture
         _cam.fieldOfView = fov;
         _cam.nearClipPlane = 0.5f;
         _cam.farClipPlane = 160000f;
+        AimSun(dir);
     }
 
     static int FindShallowWaterVertex(ProceduralPlanet planet)

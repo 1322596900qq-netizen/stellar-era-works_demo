@@ -30,7 +30,7 @@ Material:
     - _Metallic: 0
     - _Radius: 1000
     - _RimStrength: 1
-    - _SandWidth: 14
+    - _SandWidth: 12
     - _ShoreWarp: 1
     - _ShoreWidth: 4
     - _UseVertexColor: 1

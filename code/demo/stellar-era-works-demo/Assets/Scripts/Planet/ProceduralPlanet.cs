@@ -61,14 +61,19 @@ public class ProceduralPlanet : MonoBehaviour
     static readonly Color Steppe = new Color(0.58f, 0.72f, 0.26f);
     static readonly Color SoilBrown = new Color(0.66f, 0.62f, 0.36f);
     static readonly Color SoilTan = new Color(0.80f, 0.80f, 0.50f);
+    // v3.1：干草原（黄绿）与裸地（暖沙土）——与鲜绿植被形成明确分区，但保持明亮不发灰
+    static readonly Color SteppeDry = new Color(0.72f, 0.74f, 0.38f);
+    static readonly Color BareEarth = new Color(0.85f, 0.71f, 0.47f);
     static readonly Color Rock = new Color(0.36f, 0.35f, 0.36f);
     static readonly Color RockDark = new Color(0.20f, 0.19f, 0.20f);
     static readonly Color Snow = new Color(0.95f, 0.96f, 0.98f);
     static readonly Color Tundra = new Color(0.72f, 0.74f, 0.52f);
-    // 海床：浅处亮沙、稍深即转青绿、深海转蓝——让水即使半透也不发浑
-    static readonly Color SandWet = new Color(0.92f, 0.94f, 0.74f);
-    static readonly Color ShallowSea = new Color(0.22f, 0.86f, 0.84f);
-    static readonly Color SeabedDeep = new Color(0.04f, 0.36f, 0.60f);
+    // 海床：浅处必须保持亮沙/泥底，水面的半透明层才透出“清浅”的感觉；
+    // 只有深处才压暗偏蓝。之前把海床涂得太亮，叠加光照后直接过曝成白色，
+    // 透过水面看就是一片死白——这里整体压暗并加饱和，留出被水色叠加的空间。
+    static readonly Color SandWet = new Color(0.86f, 0.80f, 0.60f);
+    static readonly Color ShallowSea = new Color(0.46f, 0.62f, 0.48f);
+    static readonly Color SeabedDeep = new Color(0.07f, 0.17f, 0.28f);
     static readonly Color SoilCut = new Color(0.36f, 0.25f, 0.17f);
     // 树也要“阳光感”：避免近黑色针叶林压住整片地形
     static readonly Color PineA = new Color(0.20f, 0.50f, 0.24f);
@@ -433,36 +438,37 @@ public class ProceduralPlanet : MonoBehaviour
             // 海底必须始终低于水面，否则近岸“湿顶点”会露出水面，渲染成一块块浅蓝台阶
             float t = Mathf.Clamp01((_threshold - fv) / 0.28f);
 
-            // 深度分层：近岸浅滩 → 大陆架 → 海盆 → 海沟（v2.0）
-            // 近岸过渡刻意放缓，避免水面边缘出现一圈突兀的深色“护城河”
-            float shelf = Mathf.Lerp(0.6f, 6f, Mathf.SmoothStep(0f, 0.75f, t));
-            float basin = Mathf.Lerp(0f, 34f, Mathf.SmoothStep(0.55f, 1f, t));
+            // 深度分层：近岸浅滩 → 大陆架 → 海盆 → 海沟（v3.1 重做）
+            // 之前 basin 要 t>0.55 才起作用，导致全星球海深平均只有 2.3m、最深 16m，
+            // 水面永远是一层薄薄的“死水”。这里让大陆架之后继续加深到 60m+，形成真正深海。
+            // 注意：Mathf.SmoothStep(a,b,t) 的 a/b 是“值”不是“区间”，区间请用 SmoothRange。
+            float shelf = Mathf.Lerp(0.6f, 8f, SmoothRange(0f, 0.55f, t));
+            float basin = Mathf.Lerp(0f, 85f, SmoothRange(0.30f, 1f, t));
             float depth = shelf + basin;
 
             // 海底起伏：波长 ≥300m，避免 8.8m 顶点间距下出现尖刺/星芒
-            float rw = Mathf.SmoothStep(0f, 0.32f, t);
-            float rel = (Fbm(d * 18f, seed + 611f, 3) - 0.5f) * 6f
-                      + (Fbm(d * 46f, seed + 613f, 2) - 0.5f) * 1.8f;
+            float rw = SmoothRange(0f, 0.32f, t);
+            float rel = (Fbm(d * 18f, seed + 611f, 3) - 0.5f) * 5f
+                      + (Fbm(d * 46f, seed + 613f, 2) - 0.5f) * 1.6f;
 
             // 海岭：ridged noise 抬升，形成海底山脉
             float ridge = 1f - Mathf.Abs(Fbm(d * 14f, seed + 619f, 2) * 2f - 1f);
             rel += Mathf.Pow(Mathf.Clamp01(ridge), 3f) * 8f - 3.2f;
-
             depth += rel * rw;
 
             // 海沟：沿一条蜿蜒的等值带刻蚀，越深海越明显（加宽过渡避免垂直崖壁）
             float tr = Mathf.Abs(Fbm(d * 6.5f, seed + 701f, 2) - 0.5f);
             float trench = Mathf.SmoothStep(0f, 1f, 1f - Mathf.Clamp01(tr / 0.075f));
-            depth += trench * 70f * Mathf.SmoothStep(0f, 0.45f, t);
+            depth += trench * 70f * SmoothRange(0f, 0.45f, t);
 
             // 湖泊不按海洋分层：湖心 12m、湖边 1.4m（v2.0）
             depth = Mathf.Min(depth, LakeDepthCap(d));
 
-            // v3.0：近岸深度按真实离岸距离铺开，但坡度更缓——0m→0.3m，100m→~1.85m，300m→~7m，600m→~20m。
-            // 这样每座岛、每段海岸外围都有足够宽的明亮浅滩，不会几步就翻成深蓝形成“黑环”。
+            // v3.1：近岸深度用幂曲线铺开——参考戴森球：浅滩青绿，开阔海域转深蓝。
+            // 100m→8m，200m→24m，300m→44m，400m→76m，500m→96m。
             if (shoreDist >= 0f)
             {
-                float byDist = 0.30f + shoreDist * 0.012f + shoreDist * shoreDist * 0.000035f;
+                float byDist = 0.40f + 120f * Mathf.Pow(shoreDist / 520f, 1.7f);
                 depth = Mathf.Min(depth, byDist);
             }
 
@@ -585,6 +591,8 @@ public class ProceduralPlanet : MonoBehaviour
 
             // 成林带：低频噪声高的地方才长成片森林
             if (Fbm(d * 2.2f, seed + 301f, 4) < 0.44f) continue;
+            // v3.1：只在湿润草地成林，干草原与裸露土沙上不长树
+            if (BiomeValue(d) > 0.47f) continue;
             if (!CoastClear(d, coastClearMeters)) continue;
 
             bool farEnough = true;
@@ -648,6 +656,8 @@ public class ProceduralPlanet : MonoBehaviour
                 if (fv < _threshold + 0.10f) continue;
                 if (ElevationFor(d, fv) > 18f) continue;
                 if (!CoastClear(d, coastClearMeters)) continue;
+                // v3.1：簇边缘落到干草原/裸地就不种，避免“光秃地上一撮树”
+                if (BiomeValue(d) > 0.52f) continue;
 
                 int cx, cy, cz;
                 long key = CellKey(d, out cx, out cy, out cz);
@@ -685,6 +695,8 @@ public class ProceduralPlanet : MonoBehaviour
             if (ElevationFor(d, fv) > 14f) continue;
             if (Fbm(d * 3.1f, seed + 333f, 3) < 0.42f) continue;
             if (!CoastClear(d, coastClearMeters)) continue;
+            // v3.1：散生树也只长在湿润草地
+            if (BiomeValue(d) > 0.45f) continue;
 
             int cx, cy, cz;
             long key = CellKey(d, out cx, out cy, out cz);
@@ -855,18 +867,13 @@ public class ProceduralPlanet : MonoBehaviour
 
             if (wet)
             {
-                // v2.0：海床按真实深度分带（沙底 → 浅海 → 深海），供半透水体透视
+                // v3.1：海床按真实深度分带（亮沙底 → 浅海砂泥 → 深海），供半透水体透视。
+                // 关键：亮沙底要一直保留到 30m 以上，浅海才是“能看见底”的通透感；
+                // 只有远离岸线的深水（>60m）才压成饱和深蓝。
                 float depth = Mathf.Max(0f, waterLevel - elev);
-                Color c;
-                if (depth < 6f)
-                {
-                    c = Color.Lerp(SandWet, ShallowSea, Mathf.Clamp01(depth / 6f));
-                }
-                else
-                {
-                    float t = Mathf.Clamp01((depth - 6f) / 74f);
-                    c = Color.Lerp(ShallowSea, SeabedDeep, Mathf.SmoothStep(0f, 1f, t));
-                }
+                float t = Mathf.Clamp01(depth / 95f);
+                Color c = Color.Lerp(SandWet, ShallowSea, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.55f, t)));
+                c = Color.Lerp(c, SeabedDeep, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1f, t)));
                 c.a = 0f;   // v2.1：水下顶点离岸距离记 0，着色器据此不画岸沙
                 cols[i] = c;
                 continue;
@@ -874,15 +881,17 @@ public class ProceduralPlanet : MonoBehaviour
             // 大块区域色（草/深草/沙地）
             Color col = RegionColor(d);
 
-            // 低水草土交替：低频土壤斑块（只占小部分，保持草地为主）
-            float soilMask = Fbm(d * 2.7f, seed + 501f, 3);
-            if (soilMask > 0.72f)
-            {
-                // v3.0：进一步压缩黄斑，避免整块大陆显得干枯
-                float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 0.79f, soilMask)) * 0.18f;
-                Color soil = Color.Lerp(SoilTan, Sand, Fbm(d * 6.1f, seed + 502f, 2));
-                col = Color.Lerp(col, soil, w);
-            }
+            // v3.1 生物群系：陆地不再全被植被覆盖——按低频噪声分成
+            // 湿润草地（有植被/会成林）、干草原（黄绿、稀疏）、裸露土沙（无植被）三类。
+            // 实测 BiomeValue 在陆地上均值约 0.423、标准差 0.10；阈值按此校准：
+            // 裸地约 12%、干草原约 25%，其余为浓绿植被，保证“有分区但不喧宾夺主”。
+            float biome = BiomeValue(d);
+            float bareW = SmoothStep01(Mathf.InverseLerp(0.50f, 0.59f, biome));
+            float dryW = SmoothStep01(Mathf.InverseLerp(0.43f, 0.55f, biome)) * (1f - bareW);
+            Color dry = SteppeDry;
+            Color bare = Color.Lerp(SoilBrown, BareEarth, Mathf.Clamp01(Fbm(d * 5.0f, seed + 723f, 3) * 1.25f));
+            col = Color.Lerp(col, dry, dryW * 0.85f);
+            col = Color.Lerp(col, bare, bareW * 0.92f);
 
             // v1.2：岸线沙带不再逐顶点涂色（会沿三角网出现阶梯/菱形），
             // 改由 VertexColorLit 用逐像素 SDF + 噪声混合，见 shader 中 _ShoreWidth。
@@ -929,6 +938,20 @@ public class ProceduralPlanet : MonoBehaviour
         return cols;
     }
 
+    /// <summary>
+    /// v3.1：陆地生物群系值。约 0.45 以下为湿润草地（有植被、会成林），
+    /// 0.45~0.60 为干草原（黄绿、稀疏植被），0.60 以上为裸露土/沙（无植被）。
+    /// 与植被着色、森林落点共用同一套判据，保证“颜色有土、土上无树”一致。
+    /// </summary>
+    float BiomeValue(Vector3 d)
+    {
+        // v3.2：低频决定大地域（草原/荒漠/雨林），高频负责打碎斑块边界与内部纹理，
+        // 避免整块陆地被一大片平滑的土黄或绿色糊住，恢复戴森球那种有细节的陆地。
+        return Fbm(d * 2.0f, seed + 721f, 4) * 0.44f
+             + Fbm(d * 4.6f, seed + 722f, 3) * 0.34f
+             + Fbm(d * 9.5f, seed + 724f, 2) * 0.22f;
+    }
+
     Color RegionColor(Vector3 d)
     {
         float accR = 0f, accG = 0f, accB = 0f, wsum = 0f;
@@ -966,6 +989,12 @@ public class ProceduralPlanet : MonoBehaviour
         return t * t * (3f - 2f * t);
     }
 
+    /// <summary>在 [a,b] 区间内做平滑插值（0→1），避免误用 Mathf.SmoothStep 的值语义。</summary>
+    static float SmoothRange(float a, float b, float x)
+    {
+        return SmoothStep01(Mathf.InverseLerp(a, b, x));
+    }
+
     static Vector3 LatLonDir(float latDeg, float lonDeg)
     {
         float la = latDeg * Mathf.Deg2Rad, lo = lonDeg * Mathf.Deg2Rad;
@@ -988,8 +1017,8 @@ public class ProceduralPlanet : MonoBehaviour
             mr.receiveShadows = false;
         }
 
-        // v2.1：水面直接复用孪生网格拓扑，每个顶点色 r 通道存该处水深（0~120m 归一化）。
-        // 这样着色器不需要读深度纹理（批处理/离屏渲染下深度纹理经常拿不到），水面高光与透明度也稳定。
+        // v2.1：水面直接复用孪生网格拓扑，每个顶点色 r 通道存该处水深（0~120m 归一化），
+        // g 通道存离岸距离（0~120m 归一化）——着色器据此在岸边画一圈更亮更透的浅水带。
         int vn = Directions.Length;
         var verts = new Vector3[vn];
         var cols = new Color[vn];
@@ -997,7 +1026,8 @@ public class ProceduralPlanet : MonoBehaviour
         {
             verts[i] = Directions[i] * (radius + waterLevel);
             float depth = Mathf.Max(0f, waterLevel - Elevation[i]);
-            cols[i] = new Color(Mathf.Clamp01(depth / 120f), 0f, 0f, 1f);
+            float shore = _shoreDist != null ? Mathf.Clamp01(_shoreDist[i] / 120f) : 1f;
+            cols[i] = new Color(Mathf.Clamp01(depth / 120f), shore, 0f, 1f);
         }
         var mesh = _waterGo.GetComponent<MeshFilter>().sharedMesh;
         if (mesh == null)

@@ -78,41 +78,45 @@ Shader "LittlePlanet/VertexColorLit"
             // 关键：用孪生烘焙的“离岸距离”而不是高度，否则整块低平原都会被判成沙滩
             float landMask = smoothstep(-0.20, 0.20, s);
             float dist = IN.color.a * 160.0;
-            dist += (vnoise(objPos * 0.018) - 0.5) * 22.0;   // 打断规则等距环，岸线更自然
+            dist += (vnoise(objPos * 0.018) - 0.5) * 12.0;   // 打断规则等距环，岸线更自然
             dist = max(dist, 0.0);
             float wSand = 1.0 - smoothstep(_SandWidth * 0.45, _SandWidth * 1.5, dist);
             c.rgb = lerp(c.rgb, _SandColor.rgb, wSand * landMask);
 
-            // 水下：三条干净色带（极浅青绿 → 礁湖绿松石 → 深海饱和蓝）。
-            // 0.35m 就完全转青绿，水线处不会残留一层“沙+水”混出来的灰绿过渡带。
-            float wd = saturate(-s);
-            float3 wShallow = float3(0.12, 0.76, 0.80);
-            float3 wLagoon = float3(0.06, 0.62, 0.82);
-            float3 wDeepCol = float3(0.02, 0.24, 0.58);
-            float kShallow = smoothstep(0.02, 0.35, wd);
-            float kLagoon = smoothstep(0.5, 3.5, wd);
-            float kDeep = smoothstep(5.0, 22.0, wd);
-            c.rgb = lerp(c.rgb, wShallow, kShallow * 0.96);
-            c.rgb = lerp(c.rgb, wLagoon, kLagoon * 0.90);
-            c.rgb = lerp(c.rgb, wDeepCol, kDeep * 0.95);
+            // 水下：这里不再把地面涂成青绿色，只做“光在水中衰减”——
+            // v3.1：衰减范围拉长到 40m，浅海几乎完整保留亮沙底（通透见底），
+            // 只有真正深海（>45m）才逐渐压成深蓝；颜色层次交给半透明水面叠加。
+            // 注意：wd 必须保留真实米数，之前用 saturate 把它夹到 1，导致整个水下衰减/深蓝渐变全部失效。
+            float wd = max(0.0, -s);
+            float atten = smoothstep(1.5, 40.0, wd);
+            c.rgb *= lerp(1.0, 0.82, atten);
+            // 深水海床：与本行星 0~20m 的浅海尺度匹配，>8m 开始压暗、>30m 全深蓝
+            float deepT = smoothstep(8.0, 30.0, wd);
+            c.rgb = lerp(c.rgb, float3(0.03, 0.13, 0.30), deepT * 0.90);
 
-            // 焦散：降低频率与强度，避免远景水面出现一片白色颗粒噪点
+            // 焦散：只在水下浅中层，低频低幅，避免远景出现白色颗粒噪点
             float ca1 = vnoise(objPos * 1.45 + float3(_Time.y * 0.06, 0.0, _Time.y * 0.04));
             float ca2 = vnoise(objPos * 1.18 - float3(_Time.y * 0.05, _Time.y * 0.03, 0.0));
             float caus = pow(saturate(1.0 - abs(ca1 - ca2) * 3.4), 4.0);
-            float causMask = saturate((wd - 0.5) / 1.0) * saturate(1.0 - wd / 9.0);
-            c.rgb += caus * 0.05 * causMask;
+            float causMask = saturate((wd - 0.5) / 1.0) * saturate(1.0 - wd / 30.0);
+            c.rgb += caus * 0.045 * causMask;
 
-            // 草地色斑：三级尺度叠加，既有大块深浅分区，也有细碎变化（戴森球那种有层次的草地）
+            // 草地/海床色斑：三级尺度叠加，既有大块深浅分区，也有细碎变化（戴森球那种有层次的表面）
+            // 上限压到 1.06，避免亮沙海床被乘法推过 1 直接削顶成死白
             float mott = vnoise(objPos * 0.011) * 0.5
                        + vnoise(objPos * 0.055) * 0.3
                        + vnoise(objPos * 0.16) * 0.2;
-            c.rgb *= lerp(0.82, 1.12, mott);
+            c.rgb *= lerp(0.84, 1.06, mott);
+
+            // 水底沙纹：透过半透明水面能看见底部细碎纹理，水才有“可透视”的实感
+            float sandDetail = vnoise(objPos * 0.14 + float3(0.0, 0.0, objPos.x * 0.03));
+            c.rgb *= 1.0 + (sandDetail - 0.5) * 0.14 * (1.0 - landMask);
 
             // v1.2.1 陡坡露岩：用插值法线算坡度，山脊清晰且不依赖顶点色分辨率
+            // v3.1：只对露出水面的陆地生效。之前水下也混入岩灰，整片海床被染成灰色死水。
             float slope = 1.0 - saturate(dot(normalize(IN.worldNormal), normalize(objPos)));
             float rock = smoothstep(0.34, 0.56, slope);
-            c.rgb = lerp(c.rgb, float3(0.34, 0.34, 0.36), rock * 0.55);
+            c.rgb = lerp(c.rgb, float3(0.34, 0.34, 0.36), rock * 0.55 * landMask);
 
             // v3.0 大气边缘光：正面几乎为 0，掠射角越强越亮，模拟贴着一层淡蓝大气
             // 这是“戴森球行星”最标志性的一笔，不用后处理、不用第二套 Pass

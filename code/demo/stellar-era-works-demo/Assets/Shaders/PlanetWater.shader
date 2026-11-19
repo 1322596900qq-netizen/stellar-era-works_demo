@@ -5,11 +5,12 @@ Shader "LittlePlanet/PlanetWater"
     //  - 自带简易光照（主方向光 + 高光 + 菲涅尔 + 泡沫），避免被环境灰色调冲淡成“死水”
     Properties
     {
-        _Color ("Shallow Tint", Color) = (0.20, 0.86, 0.88, 1)
-        _DeepColor ("Deep Tint", Color) = (0.03, 0.32, 0.62, 1)
-        _MinAlpha ("Min Alpha", Range(0,1)) = 0.05
-        _MaxAlpha ("Max Alpha", Range(0,1)) = 0.45
-        _DepthFade ("Deep Fade (m)", Float) = 45
+        _Color ("Shallow Tint", Color) = (0.12, 0.94, 0.90, 1)
+        _DeepColor ("Deep Tint", Color) = (0.01, 0.30, 0.72, 1)
+        _MinAlpha ("Shallow Alpha", Range(0,1)) = 0.35
+        _MaxAlpha ("Deep Alpha", Range(0,1)) = 0.97
+        _ShelfDepth ("Shelf Depth (m)", Float) = 2
+        _DepthFade ("Deep Fade (m)", Float) = 20
         _FresnelPower ("Fresnel Power", Range(0.5,8)) = 3.5
         _FresnelBoost ("Fresnel Alpha Boost", Range(0,1)) = 0.12
         _SpecPower ("Spec Power", Float) = 120
@@ -20,6 +21,9 @@ Shader "LittlePlanet/PlanetWater"
         _FoamColor ("Foam Color", Color) = (0.90, 0.97, 0.98, 1)
         _FoamStrength ("Foam Strength", Range(0,2)) = 0.35
         _FoamWidth ("Foam Width (m)", Float) = 1.4
+        // 近岸亮浅水带：g 通道存归一化离岸距离，岸边一圈水色明显更亮更透
+        _RimColor ("Shallow Rim Color", Color) = (0.55, 0.95, 0.90, 1)
+        _RimBand ("Shallow Rim Band (0~1)", Range(0,1)) = 0.40
     }
     SubShader
     {
@@ -45,6 +49,7 @@ Shader "LittlePlanet/PlanetWater"
             fixed4 _DeepColor;
             half _MinAlpha;
             half _MaxAlpha;
+            float _ShelfDepth;
             float _DepthFade;
             half _FresnelPower;
             half _FresnelBoost;
@@ -56,12 +61,14 @@ Shader "LittlePlanet/PlanetWater"
             fixed4 _FoamColor;
             half _FoamStrength;
             float _FoamWidth;
+            fixed4 _RimColor;
+            half _RimBand;
 
             struct appdata
             {
                 float4 vertex : POSITION;
                 float3 normal : NORMAL;
-                float4 color : COLOR;   // r = 归一化水深（0~120m）
+                float4 color : COLOR;   // r = 归一化水深（0~120m），g = 归一化离岸距离（0~120m）
             };
 
             struct v2f
@@ -71,6 +78,7 @@ Shader "LittlePlanet/PlanetWater"
                 float3 wn : TEXCOORD1;
                 float3 view : TEXCOORD2;
                 float depth : TEXCOORD3;
+                float shore : TEXCOORD5;
                 UNITY_FOG_COORDS(4)
             };
 
@@ -82,6 +90,7 @@ Shader "LittlePlanet/PlanetWater"
                 o.wn = UnityObjectToWorldNormal(v.normal);
                 o.view = WorldSpaceViewDir(v.vertex);
                 o.depth = v.color.r * 120.0;
+                o.shore = v.color.g;
                 UNITY_TRANSFER_FOG(o, o.pos);
                 return o;
             }
@@ -122,10 +131,16 @@ Shader "LittlePlanet/PlanetWater"
                 float ndl = saturate(dot(N, L));
 
                 float depthT = saturate(depth / _DepthFade);
+                // v3.2：色相按水深过渡——本行星海域多为 0~20m 的浅海陆架，
+                // 渐变尺度必须贴合真实深度分布，浅海大片亮青、外围才翻成饱和蓝。
                 float3 tint = lerp(_Color.rgb, _DeepColor.rgb, depthT);
 
+                // 近岸亮浅水带：离岸越近水色越亮、越透，形成“岸边一圈清浅亮青”的戴森球观感
+                float rimT = 1.0 - smoothstep(0.0, _RimBand, i.shore);
+                tint = lerp(tint, _RimColor.rgb, rimT * 0.60);
+
                 // 自身颜色随光照变化：受光面亮、背光面押暗，但保留足够基色（不变成灰）
-                float3 lit = tint * (_LightColor0.rgb * (0.72 + 0.50 * ndl));
+                float3 lit = tint * (_LightColor0.rgb * (0.95 + 0.45 * ndl));
 
                 // 太阳高光：紧 + 柔，两级
                 float spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecStrength
@@ -138,10 +153,13 @@ Shader "LittlePlanet/PlanetWater"
 
                 fixed3 col = lit + _LightColor0.rgb * spec + foam;
 
-                // 透明度：浅水几乎全透（水下地表着色器已给出饱和青绿），深水更饱和
-                float a = lerp(0.05, _MaxAlpha, smoothstep(0.5, 30.0, depth));
-                a = saturate(a + fres * _FresnelBoost + foamMask * 0.5);
-                a = max(a, _MinAlpha * 0.5);
+                // 透明度按水深：大陆架浅海几乎透明（透出亮沙底），随着水深增加逐渐变实，
+                // 只有深海才是近乎不透明的饱和蓝——这是戴森球海水的层次感来源。
+                float a = lerp(_MinAlpha, _MaxAlpha, smoothstep(_ShelfDepth, _DepthFade, depth));
+                // 近岸更透，透过亮沙底直接看到水下地形细节
+                a = lerp(a, _MinAlpha * 0.55, rimT * 0.45);
+                a = saturate(a + fres * _FresnelBoost + foamMask * 0.45);
+                a = max(a, _MinAlpha * 0.45);
 
                 UNITY_APPLY_FOG(i.fogCoord, col);
                 return fixed4(col, a);
