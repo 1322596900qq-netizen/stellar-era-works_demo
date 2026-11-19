@@ -25,13 +25,16 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _FresnelBoost: 0.1
-    - _FresnelPower: 4
-    - _Glossiness: 0.85
+    - _DeepAlpha: 0.7
+    - _DepthFade: 9
+    - _FresnelBoost: 0.08
+    - _FresnelPower: 3
+    - _Glossiness: 0.92
     - _MaxAlpha: 0.85
     - _MinAlpha: 0.62
+    - _ShallowAlpha: 0.48
     - _UseVertexColor: 0
     m_Colors:
-    - _Color: {r: 0.68, g: 0.8, b: 0.85, a: 1}
-    - _DeepColor: {r: 0.38, g: 0.54, b: 0.66, a: 1}
+    - _Color: {r: 0.08, g: 0.5, b: 0.62, a: 1}
+    - _DeepColor: {r: 0.03, g: 0.22, b: 0.48, a: 1}
   m_BuildTextureStacks: []

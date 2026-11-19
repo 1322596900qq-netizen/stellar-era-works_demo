@@ -5,8 +5,9 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Demo4 六视图批量截图：正面[0,0]、左[-90,0]、右[90,0]、后[180,0]、上[0,90]、下[0,-90]。
-/// 输出到 stellar-era-works/art/探索/20261119/unity_view_*.png，完成后退出编辑器。
+/// Demo4 截图：v1.1 六视图 + 浅水特写 + 可挖掘演示（挖坑 + 旁边堆土）。
+/// 六视图：正面[0,0]、左[-90,0]、右[90,0]、后[180,0]、上[0,90]、下[0,-90]。
+/// 输出到 stellar-era-works/art/探索/数字孪生v2/，完成后退出编辑器。
 /// 批处理：-batchmode -executeMethod PlanetTerrainCapture.CaptureAll
 /// </summary>
 public static class PlanetTerrainCapture
@@ -18,35 +19,44 @@ public static class PlanetTerrainCapture
     const float CameraDistanceFactor = 2.8f;
     const float CameraFov = 39.6f;
 
+    static Camera _cam;
+    static RenderTexture _rt;
+    static string _outDir;
+
     public static void CaptureAll()
     {
         try
         {
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             var planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
-            var cam = Camera.main;
+            _cam = Camera.main;
             if (planet == null) throw new Exception("ProceduralPlanet not found in " + ScenePath);
-            if (cam == null) throw new Exception("Main Camera not found");
+            if (_cam == null) throw new Exception("Main Camera not found");
 
             // 编辑器非运行态需要显式重建
             planet.Rebuild();
 
+            ApplyLightingQuality();
+
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
-            string outDir = Path.Combine(repoRoot, "art", "探索", "20261119");
-            Directory.CreateDirectory(outDir);
+            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2");
+            Directory.CreateDirectory(_outDir);
 
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.43f, 0.45f, 0.47f);
-            cam.fieldOfView = CameraFov;
-            cam.nearClipPlane = 0.5f;
-            cam.farClipPlane = 160000f;
+            _cam.clearFlags = CameraClearFlags.SolidColor;
+            _cam.backgroundColor = new Color(0.43f, 0.45f, 0.47f);
+            _cam.fieldOfView = CameraFov;
+            _cam.nearClipPlane = 0.5f;
+            _cam.farClipPlane = 160000f;
+            // 水色渐变依赖深度纹理
+            _cam.depthTextureMode |= DepthTextureMode.Depth;
 
+            _rt = new RenderTexture(ImageSize, ImageSize, 24, RenderTextureFormat.ARGB32);
+            _rt.antiAliasing = 4;
+            _rt.Create();
+            _cam.targetTexture = _rt;
+
+            // ---- 1. 六视图（干净地表，先拍） ----
             float dist = planet.radius * CameraDistanceFactor;
-            var rt = new RenderTexture(ImageSize, ImageSize, 24, RenderTextureFormat.ARGB32);
-            rt.antiAliasing = 4;
-            rt.Create();
-            cam.targetTexture = rt;
-
             var views = new[]
             {
                 new ViewSpec("front", 0f, 0f),
@@ -56,32 +66,67 @@ public static class PlanetTerrainCapture
                 new ViewSpec("top", 0f, 90f),
                 new ViewSpec("bottom", 0f, -90f),
             };
-
             foreach (var v in views)
             {
                 float h = v.horizontalDeg * Mathf.Deg2Rad;
                 float p = v.verticalDeg * Mathf.Deg2Rad;
                 Vector3 dir = new Vector3(Mathf.Cos(p) * Mathf.Sin(h), Mathf.Sin(p), Mathf.Cos(p) * Mathf.Cos(h));
                 Vector3 up = Mathf.Abs(dir.y) > 0.98f ? new Vector3(0f, 0f, 1f) : new Vector3(0f, 1f, 0f);
-                cam.transform.position = dir * dist;
-                cam.transform.rotation = Quaternion.LookRotation(-dir, up);
-
-                cam.Render();
-
-                RenderTexture.active = rt;
-                var tex = new Texture2D(ImageSize, ImageSize, TextureFormat.RGB24, false, false);
-                tex.ReadPixels(new Rect(0, 0, ImageSize, ImageSize), 0, 0);
-                tex.Apply();
-                string file = Path.Combine(outDir, $"unity_view_{v.name}_{Mathf.RoundToInt(v.horizontalDeg)}_{Mathf.RoundToInt(v.verticalDeg)}.png");
-                File.WriteAllBytes(file, tex.EncodeToPNG());
-                UnityEngine.Object.DestroyImmediate(tex);
-                RenderTexture.active = null;
-                Debug.Log("[PlanetTerrainCapture] saved " + file);
+                _cam.transform.position = dir * dist;
+                _cam.transform.rotation = Quaternion.LookRotation(-dir, up);
+                _cam.fieldOfView = CameraFov;
+                Shoot($"unity_view_{v.name}_{Mathf.RoundToInt(v.horizontalDeg)}_{Mathf.RoundToInt(v.verticalDeg)}");
             }
 
-            cam.targetTexture = null;
-            rt.Release();
-            UnityEngine.Object.DestroyImmediate(rt);
+            // ---- 2. 浅水特写：验证“能看到水底但不过透” ----
+            int wi = FindShallowWaterVertex(planet);
+            if (wi >= 0)
+            {
+                Vector3 wd = planet.Directions[wi];
+                LookFromAbove(planet, wd, 600f, 42f);
+                Shoot("closeup_water_shallow");
+            }
+
+            // ---- 3. 可挖掘演示：抬成台地 → 挖干坑 → 旁边堆土 ----
+            int li = FindLowLandVertex(planet);
+            if (li >= 0)
+            {
+                Vector3 dir = planet.Directions[li];
+                float elev = planet.Elevation[li];
+
+                // 近景只看地形形变，先隐藏树木避免树浮在坑里
+                var trees = planet.transform.Find("Trees");
+                if (trees != null) trees.gameObject.SetActive(false);
+
+                LookOblique(planet, dir, 420f, 42f, 50f);
+                Shoot("closeup_dig_before");
+
+                // 先垫高成缓丘，再在顶部挖坑，保证坑底高于水面（干坑）
+                planet.ApplyHeightDelta(dir, 300f, 34f, false);
+                float pitDepth = 30f;
+                planet.ApplyHeightDelta(dir, 85f, -pitDepth);
+
+                // 堆土：在坑的东侧紧邻处，独立成堆便于辨认
+                Vector3 axis = Vector3.Cross(dir, Vector3.up);
+                if (axis.sqrMagnitude < 1e-6f) axis = Vector3.right;
+                Vector3 moundDir = (Quaternion.AngleAxis(15f, axis.normalized) * dir).normalized;
+                planet.ApplyHeightDelta(moundDir, 55f, 24f);
+
+                LookOblique(planet, dir, 420f, 42f, 50f);
+                Shoot("closeup_dig_after");
+
+                Vector3 mid = (dir + moundDir).normalized;
+                LookOblique(planet, mid, 760f, 32f, 46f);
+                Shoot("closeup_dig_wide");
+
+                if (trees != null) trees.gameObject.SetActive(true);
+
+                Debug.Log($"[PlanetTerrainCapture] dig pit base={elev:F1} depth={pitDepth:F1} centerNow={planet.Elevation[li]:F1}");
+            }
+
+            _cam.targetTexture = null;
+            _rt.Release();
+            UnityEngine.Object.DestroyImmediate(_rt);
             AssetDatabase.Refresh();
             EditorApplication.Exit(0);
         }
@@ -90,6 +135,103 @@ public static class PlanetTerrainCapture
             Debug.LogError("[PlanetTerrainCapture] EXCEPTION " + ex);
             EditorApplication.Exit(1);
         }
+    }
+
+    static void ApplyLightingQuality()
+    {
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowDistance = 3200f;
+        QualitySettings.shadowCascades = 4;
+        QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+    }
+
+    /// <summary>相机沿 dir 抬到离地表 height 米处，俯视该点。</summary>
+    static void LookFromAbove(ProceduralPlanet planet, Vector3 dir, float height, float fov)
+    {
+        Vector3 up = Mathf.Abs(dir.y) > 0.98f ? new Vector3(0f, 0f, 1f) : new Vector3(0f, 1f, 0f);
+        _cam.transform.position = dir * (planet.radius + height);
+        _cam.transform.rotation = Quaternion.LookRotation(-dir, up);
+        _cam.fieldOfView = fov;
+        _cam.nearClipPlane = 0.5f;
+        _cam.farClipPlane = 160000f;
+    }
+
+    /// <summary>斜俯视：用局部切平面定位，避免球心抬升导致相机过远。</summary>
+    static void LookOblique(ProceduralPlanet planet, Vector3 dir, float height, float tiltDeg, float fov)
+    {
+        Vector3 n = dir.normalized;
+        Vector3 t = Vector3.Cross(Vector3.up, n);
+        if (t.sqrMagnitude < 1e-6f) t = Vector3.right;
+        t.Normalize();
+        float tilt = tiltDeg * Mathf.Deg2Rad;
+        Vector3 surface = n * planet.radius;
+        Vector3 target = surface - n * 6f;
+        _cam.transform.position = surface + n * height + t * (height * Mathf.Tan(tilt));
+        _cam.transform.rotation = Quaternion.LookRotation((target - _cam.transform.position).normalized, n);
+        _cam.fieldOfView = fov;
+        _cam.nearClipPlane = 0.5f;
+        _cam.farClipPlane = 160000f;
+    }
+
+    static int FindShallowWaterVertex(ProceduralPlanet planet)
+    {
+        int best = -1;
+        float bestScore = float.MaxValue;
+        for (int i = 0; i < planet.Directions.Length; i++)
+        {
+            if (!planet.Wet[i]) continue;
+            float depth = planet.waterLevel - planet.Elevation[i];
+            if (depth < 0.25f || depth > 1.1f) continue;
+            // 优先朝向 +Z 的可见半球
+            float front = planet.Directions[i].z;
+            if (front < 0.35f) continue;
+            float score = depth + (1f - front);
+            if (score < bestScore) { bestScore = score; best = i; }
+        }
+        return best;
+    }
+
+    static int FindLowLandVertex(ProceduralPlanet planet)
+    {
+        // 低平陆地：地形起伏小，垫高后挖坑形态最清楚
+        int best = -1;
+        float bestScore = float.MaxValue;
+        for (int i = 0; i < planet.Directions.Length; i++)
+        {
+            if (planet.Wet[i]) continue;
+            Vector3 d = planet.Directions[i];
+            float elev = planet.Elevation[i];
+            if (elev < 2.5f || elev > 7f) continue;
+            if (d.z < 0.50f) continue;
+            float score = Mathf.Abs(elev - 4f) + (1f - d.z) * 2f;
+            if (score < bestScore) { bestScore = score; best = i; }
+        }
+        if (best >= 0) return best;
+
+        // 退路：任意陆地
+        bestScore = float.MaxValue;
+        for (int i = 0; i < planet.Directions.Length; i++)
+        {
+            if (planet.Wet[i]) continue;
+            float elev = planet.Elevation[i];
+            float score = Mathf.Abs(elev - 5f);
+            if (score < bestScore) { bestScore = score; best = i; }
+        }
+        return best;
+    }
+
+    static void Shoot(string name)
+    {
+        _cam.Render();
+        RenderTexture.active = _rt;
+        var tex = new Texture2D(ImageSize, ImageSize, TextureFormat.RGB24, false, false);
+        tex.ReadPixels(new Rect(0, 0, ImageSize, ImageSize), 0, 0);
+        tex.Apply();
+        string file = Path.Combine(_outDir, name + ".png");
+        File.WriteAllBytes(file, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+        RenderTexture.active = null;
+        Debug.Log("[PlanetTerrainCapture] saved " + file);
     }
 
     struct ViewSpec

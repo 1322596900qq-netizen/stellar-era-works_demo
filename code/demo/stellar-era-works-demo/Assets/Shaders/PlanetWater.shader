@@ -1,15 +1,16 @@
-﻿Shader "LittlePlanet/PlanetWater"
+Shader "LittlePlanet/PlanetWater"
 {
     Properties
     {
-        _Color ("Tint", Color) = (0.30, 0.78, 0.84, 0.32)
-        _DeepColor ("Deep Tint", Color) = (0.03, 0.20, 0.45, 0.55)
-        _Glossiness ("Smoothness", Range(0,1)) = 0.85
-        _FresnelPower ("Fresnel Power", Range(0.5,8)) = 2.5
-        _FresnelBoost ("Fresnel Alpha Boost", Range(0,1)) = 0.35
-        _UseVertexColor ("Use Vertex Color", Float) = 1
-        _MinAlpha ("Min Alpha", Range(0,1)) = 0.18
-        _MaxAlpha ("Max Alpha", Range(0,1)) = 0.62
+        _Color ("Shallow Tint", Color) = (0.18, 0.62, 0.72, 1)
+        _DeepColor ("Deep Tint", Color) = (0.04, 0.24, 0.50, 1)
+        _Glossiness ("Smoothness", Range(0,1)) = 0.92
+        _FresnelPower ("Fresnel Power", Range(0.5,8)) = 3.0
+        _FresnelBoost ("Fresnel Alpha Boost", Range(0,1)) = 0.08
+        _ShallowAlpha ("Shallow Alpha", Range(0,1)) = 0.30
+        _DeepAlpha ("Deep Alpha", Range(0,1)) = 0.62
+        _DepthFade ("Depth Fade (m)", Float) = 12
+        _UseVertexColor ("Use Vertex Color", Float) = 0
     }
     SubShader
     {
@@ -28,6 +29,7 @@
             float4 color : COLOR;
             float3 viewDir;
             float3 worldNormal;
+            float4 screenPos;
         };
 
         fixed4 _Color;
@@ -35,27 +37,37 @@
         half _Glossiness;
         half _FresnelPower;
         half _FresnelBoost;
+        half _ShallowAlpha;
+        half _DeepAlpha;
+        float _DepthFade;
         float _UseVertexColor;
-        half _MinAlpha;
-        half _MaxAlpha;
+
+        UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
 
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
-            fixed3 tint = _Color.rgb;
-            if (_UseVertexColor > 0.5)
-                tint = IN.color.rgb;
+            fixed3 tint = _UseVertexColor > 0.5 ? IN.color.rgb : _Color.rgb;
 
             float ndv = saturate(dot(normalize(IN.worldNormal), normalize(IN.viewDir)));
             float fres = pow(1.0 - ndv, _FresnelPower);
-            fixed3 col = lerp(tint, _DeepColor.rgb, fres * 0.55);
-            float a = lerp(_MinAlpha, _MaxAlpha, fres);
+
+            // 水体厚度：场景深度 - 水面深度（透视下 screenPos.w 即线性眼深）
+            float sceneZ = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_PROJ(_CameraDepthTexture, UNITY_PROJ_COORD(IN.screenPos)));
+            float surfaceZ = IN.screenPos.w;
+            float thickness = max(0.0, sceneZ - surfaceZ);
+            float depthT = saturate(thickness / max(_DepthFade, 0.01));
+
+            // 浅处偏青、可见底；深处偏蓝、变浊
+            fixed3 col = lerp(tint, _DeepColor.rgb, depthT * 0.85);
+            float a = lerp(_ShallowAlpha, _DeepAlpha, depthT);
             a = saturate(a + fres * _FresnelBoost);
+            a = lerp(a, max(a, _DeepAlpha), fres * 0.35);
 
             o.Albedo = col;
-            o.Metallic = 0.05;
+            o.Metallic = 0.0;
             o.Smoothness = _Glossiness;
             o.Alpha = a;
-            o.Emission = col * 0.04;
+            o.Emission = col * 0.02;
         }
         ENDCG
     }

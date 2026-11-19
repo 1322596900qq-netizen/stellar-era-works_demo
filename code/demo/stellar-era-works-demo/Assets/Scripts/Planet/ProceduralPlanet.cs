@@ -45,6 +45,9 @@ public class ProceduralPlanet : MonoBehaviour
     public Vector3[] Directions { get; private set; }
     public bool IsBuilt { get; private set; }
 
+    // 挖填痕迹：0=原始地表，1=完全露出土壤
+    float[] _soil;
+
     // 参考 map 脚本的调色板
     static readonly Color GrassLight = new Color(0.55f, 0.72f, 0.42f);
     static readonly Color GrassDark = new Color(0.24f, 0.45f, 0.24f);
@@ -56,8 +59,9 @@ public class ProceduralPlanet : MonoBehaviour
     static readonly Color RockDark = new Color(0.18f, 0.18f, 0.20f);
     static readonly Color Snow = new Color(0.95f, 0.96f, 0.98f);
     static readonly Color Tundra = new Color(0.52f, 0.55f, 0.40f);
-    static readonly Color ShallowSea = new Color(0.48f, 0.60f, 0.63f);
-    static readonly Color SeabedDeep = new Color(0.34f, 0.48f, 0.56f);
+    static readonly Color ShallowSea = new Color(0.50f, 0.68f, 0.66f);
+    static readonly Color SeabedDeep = new Color(0.16f, 0.32f, 0.46f);
+    static readonly Color SoilCut = new Color(0.36f, 0.25f, 0.17f);
     static readonly Color PineA = new Color(0.14f, 0.38f, 0.19f);
     static readonly Color PineB = new Color(0.20f, 0.46f, 0.22f);
     static readonly Color PineC = new Color(0.10f, 0.31f, 0.15f);
@@ -138,6 +142,7 @@ public class ProceduralPlanet : MonoBehaviour
 
         Elevation = new float[n];
         Wet = new bool[n];
+        _soil = new float[n];
         for (int i = 0; i < n; i++)
         {
             float fv = _field[i];
@@ -154,7 +159,7 @@ public class ProceduralPlanet : MonoBehaviour
     }
 
     /// <summary>对外暴露的地形编辑入口：以球面方向为中心，在半径范围内抬高/下挖（米）。</summary>
-    public void ApplyHeightDelta(Vector3 worldDir, float radiusMeters, float deltaMeters)
+    public void ApplyHeightDelta(Vector3 worldDir, float radiusMeters, float deltaMeters, bool paintSoil = true)
     {
         if (!IsBuilt || Elevation == null) return;
         Vector3 center = worldDir.normalized;
@@ -165,8 +170,17 @@ public class ProceduralPlanet : MonoBehaviour
             if (Vector3.Dot(Directions[i], center) < cosCut) continue;
             float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(Directions[i], center), -1f, 1f));
             float t = ang / Mathf.Max(1e-9f, rAng);
-            float w = 1f - t * t * (3f - 2f * t);
+            // 挖方用更陡的剖面，坑壁清晰；堆方保持平滑
+            float w = deltaMeters < 0f
+                ? Mathf.Pow(Mathf.Clamp01(1f - t), 1.4f)
+                : 1f - t * t * (3f - 2f * t);
             Elevation[i] = Mathf.Clamp(Elevation[i] + deltaMeters * w, -basinDepth - 6f, 90f);
+            // 挖方露出土壤、堆方覆盖土，让改造痕迹可辨认
+            if (paintSoil && _soil != null)
+            {
+                float soil = deltaMeters < 0f ? w * 0.90f : w * 0.55f;
+                if (soil > _soil[i]) _soil[i] = soil;
+            }
         }
         RebuildLandMesh();
     }
@@ -624,6 +638,18 @@ public class ProceduralPlanet : MonoBehaviour
     {
         int n = Directions.Length;
         var cols = new Color[n];
+
+        // 邻域平均高程：低于邻域即谷地/坑缘，用它烘焙廉价顶点 AO（无后处理也能有暗部）
+        var nbSum = new float[n];
+        var nbCnt = new int[n];
+        for (int t = 0; t < _icoTris.Length; t += 3)
+        {
+            int a = _icoTris[t], b = _icoTris[t + 1], c = _icoTris[t + 2];
+            nbSum[a] += Elevation[b] + Elevation[c]; nbCnt[a] += 2;
+            nbSum[b] += Elevation[a] + Elevation[c]; nbCnt[b] += 2;
+            nbSum[c] += Elevation[a] + Elevation[b]; nbCnt[c] += 2;
+        }
+
         for (int i = 0; i < n; i++)
         {
             Vector3 d = Directions[i];
@@ -680,6 +706,17 @@ public class ProceduralPlanet : MonoBehaviour
                 float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(68f, 82f, Mathf.Abs(lat)));
                 col = Color.Lerp(col, Tundra, w * 0.7f);
             }
+
+            // 谷地/坑缘压暗（顶点 AO）：低于邻域越多越暗，陡坡再压一档
+            float nbAvg = nbCnt[i] > 0 ? nbSum[i] / nbCnt[i] : elev;
+            float dip = Mathf.Clamp01((nbAvg - elev) / 7f);
+            float ao = Mathf.Lerp(1f, 0.74f, dip)
+                     * Mathf.Lerp(1f, 0.86f, Mathf.Clamp01((slope - 0.18f) / 0.50f));
+            col.r *= ao; col.g *= ao; col.b *= ao;
+
+            // 挖填痕迹：露出土壤色
+            if (_soil != null && _soil[i] > 0f)
+                col = Color.Lerp(col, SoilCut, Mathf.Clamp01(_soil[i]));
 
             // 极轻微噪声，避免纯色
             float nse = (Hash01(d.x * 0.8f, d.y * 0.8f, d.z * 0.8f, 3f) - 0.5f) * 0.018f;
