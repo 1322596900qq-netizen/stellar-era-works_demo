@@ -13,9 +13,10 @@ public class PlanetAtmosphere : MonoBehaviour
     public Color dayColor = new Color(0.35f, 0.66f, 1.0f);
     public Color nightColor = new Color(0.05f, 0.12f, 0.35f);
     public Color sunsetColor = new Color(1.0f, 0.66f, 0.36f);
-    public float shellScale = 1.05f;
-    public float shellIntensity = 1.25f;
-    [Range(0.5f, 8f)] public float rimPower = 2.6f;
+    public float shellIntensity = 1.15f;
+    [Tooltip("辉光向外延伸的宽度（以行星角半径为 1 倍）")]
+    [Range(0.05f, 1.5f)] public float glowWidth = 0.40f;
+    [Range(0.5f, 6f)] public float glowPower = 2.2f;
 
     [Header("地面视角（天空穹顶）")]
     public Color zenithColor = new Color(0.10f, 0.32f, 0.78f);
@@ -49,9 +50,19 @@ public class PlanetAtmosphere : MonoBehaviour
 
         float R = body.radius;
 
+        // 清理 v2.1 第一版遗留的球形壳层，并复用已存在的子物体
+        var legacy = transform.Find("AtmosphereShell");
+        if (legacy != null)
+        {
+            if (Application.isPlaying) Destroy(legacy.gameObject);
+            else DestroyImmediate(legacy.gameObject);
+        }
+        if (_shell == null) _shell = transform.Find("AtmosphereGlow");
+        if (_sky == null) _sky = transform.Find("SkyDome");
+
         if (_shell == null)
         {
-            _shell = MakeSphere("AtmosphereShell", R * shellScale * 2f);
+            _shell = MakePrimitive("AtmosphereGlow", PrimitiveType.Quad);
             var mr = _shell.GetComponent<MeshRenderer>();
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
@@ -63,11 +74,10 @@ public class PlanetAtmosphere : MonoBehaviour
             _shellMat = new Material(Shader.Find("LittlePlanet/AtmosphereShell"));
             _shell.GetComponent<MeshRenderer>().sharedMaterial = _shellMat;
         }
-        _shell.localScale = Vector3.one * (R * shellScale * 2f);
 
         if (_sky == null)
         {
-            _sky = MakeSphere("SkyDome", R * 1.8f);
+            _sky = MakePrimitive("SkyDome", PrimitiveType.Sphere);
             var mr = _sky.GetComponent<MeshRenderer>();
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
@@ -92,7 +102,8 @@ public class PlanetAtmosphere : MonoBehaviour
             _shellMat.SetColor("_NightColor", nightColor);
             _shellMat.SetColor("_SunsetColor", sunsetColor);
             _shellMat.SetFloat("_Intensity", shellIntensity);
-            _shellMat.SetFloat("_Power", rimPower);
+            _shellMat.SetFloat("_Width", glowWidth);
+            _shellMat.SetFloat("_Power", glowPower);
         }
         if (_skyMat != null)
         {
@@ -116,14 +127,43 @@ public class PlanetAtmosphere : MonoBehaviour
         Vector3 center = transform.position;
         Vector3 camPos = cam.transform.position;
         Vector3 up = (camPos - center).sqrMagnitude > 1e-6f ? (camPos - center).normalized : Vector3.up;
-        float altitude = Vector3.Distance(camPos, center) - body.radius;
+        float distance = Vector3.Distance(camPos, center);
+        float altitude = distance - body.radius;
         float fade = Mathf.Clamp01(1f - altitude / Mathf.Max(1f, skyHeight));
+
+        Vector3 sunDir = sun != null ? -sun.transform.forward : up;
+
+        // ---- 太空辉光：面向相机的公告板，从行星边缘向外平滑衰减 ----
+        if (_shell != null)
+        {
+            var mr = _shell.GetComponent<MeshRenderer>();
+            bool outside = distance > body.radius * 1.6f;
+            if (mr != null) mr.enabled = outside;
+            if (outside)
+            {
+                float theta = Mathf.Asin(Mathf.Clamp(body.radius / distance, 0f, 1f));
+                float half = distance * Mathf.Tan(theta * (1f + glowWidth));
+                half = Mathf.Max(half, body.radius * 1.01f);
+                _shell.position = center;
+                _shell.rotation = Quaternion.LookRotation(camPos - center);
+                _shell.localScale = new Vector3(half * 2f, half * 2f, 1f);
+
+                if (_shellMat != null)
+                {
+                    _shellMat.SetVector("_PlanetCenter", center);
+                    _shellMat.SetFloat("_PlanetRadius", body.radius);
+                    _shellMat.SetVector("_SunDir", sunDir);
+                    _shellMat.SetFloat("_Intensity", shellIntensity);
+                    _shellMat.SetFloat("_Width", glowWidth);
+                    _shellMat.SetFloat("_Power", glowPower);
+                }
+            }
+        }
 
         // 穹顶始终包住相机
         _sky.position = camPos;
         _sky.rotation = Quaternion.identity;
 
-        Vector3 sunDir = sun != null ? -sun.transform.forward : up;
         _skyMat.SetVector("_UpDir", up);
         _skyMat.SetVector("_SunDir", sunDir);
         _skyMat.SetFloat("_Fade", fade);
@@ -136,14 +176,14 @@ public class PlanetAtmosphere : MonoBehaviour
         UpdateView(targetCamera, RenderSettings.sun);
     }
 
-    Transform MakeSphere(string name, float diameter)
+    Transform MakePrimitive(string name, PrimitiveType type)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var go = GameObject.CreatePrimitive(type);
         go.name = name;
         go.transform.SetParent(transform, false);
         go.transform.localPosition = Vector3.zero;
         go.transform.localRotation = Quaternion.identity;
-        go.transform.localScale = Vector3.one * diameter;
+        go.transform.localScale = Vector3.one;
         var col = go.GetComponent<Collider>();
         if (col != null)
         {

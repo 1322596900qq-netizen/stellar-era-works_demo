@@ -129,9 +129,9 @@ public static class SetupPlanetTerrainDemo
             if (atmo == null) atmo = root.AddComponent<PlanetAtmosphere>();
             atmo.body = planet;
             // 参数显式写进场景，避免代码默认值改动后场景仍是旧值
-            atmo.shellScale = 1.05f;
-            atmo.shellIntensity = 1.05f;
-            atmo.rimPower = 6.0f;
+            atmo.shellIntensity = 1.15f;
+            atmo.glowWidth = 0.40f;
+            atmo.glowPower = 2.2f;
             atmo.skyHeight = 600f;
             atmo.horizonColor = new Color(0.55f, 0.75f, 0.92f);
             atmo.hazeColor = new Color(0.70f, 0.80f, 0.88f);

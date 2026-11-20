@@ -15,8 +15,8 @@ public static class PlanetTerrainCapture
     const string ScenePath = "Assets/Scenes/Demo4PlanetTerrain.unity";
     const int ImageSize = 1024;
 
-    // 与参考 blend 六视图一致：距离 2.8R，竖直 FOV 约 39.6°
-    const float CameraDistanceFactor = 2.8f;
+    // 与参考 blend 六视图一致：距离 3.6R，竖直 FOV 约 39.6°（留出边缘看大气辉光）
+    const float CameraDistanceFactor = 3.6f;
     const float CameraFov = 39.6f;
 
     static Camera _cam;
