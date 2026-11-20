@@ -33,6 +33,12 @@ public class DemoMenuHud : MonoBehaviour
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
+    void Start()
+    {
+        // Boot 在场景加载之后才创建，sceneLoaded 不会触发；这里补一次初始状态
+        OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
     void OnDisable()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -40,9 +46,10 @@ public class DemoMenuHud : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        // 进星球 Demo 场景时藏菜单；回主菜单再显示
+        // 进星球 Demo 场景时藏菜单；回主菜单再显示；草地实验室（性能测试）不显示菜单
         _visible = scene.name != "PlanetPreview" && scene.name != "PlanetOrbitCamera"
-            && scene.name != "Demo3PlanetGrid" && scene.name != "Demo4PlanetTerrain";
+            && scene.name != "Demo3PlanetGrid" && scene.name != "Demo4PlanetTerrain"
+            && scene.name != "GrassLab";
         if (_visible) _screen = MenuScreen.Main;
     }
 
