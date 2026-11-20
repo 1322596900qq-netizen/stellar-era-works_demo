@@ -5,12 +5,12 @@ Shader "LittlePlanet/PlanetWater"
     //  - 自带简易光照（主方向光 + 高光 + 菲涅尔 + 泡沫），避免被环境灰色调冲淡成“死水”
     Properties
     {
-        _Color ("Shallow Tint", Color) = (0.12, 0.94, 0.90, 1)
-        _DeepColor ("Deep Tint", Color) = (0.01, 0.30, 0.72, 1)
-        _MinAlpha ("Shallow Alpha", Range(0,1)) = 0.35
-        _MaxAlpha ("Deep Alpha", Range(0,1)) = 0.97
+        _Color ("Shallow Tint", Color) = (0.12, 0.78, 0.92, 1)
+        _DeepColor ("Deep Tint", Color) = (0.14, 0.50, 0.74, 1)
+        _MinAlpha ("Shallow Alpha", Range(0,1)) = 0.36
+        _MaxAlpha ("Deep Alpha", Range(0,1)) = 0.82
         _ShelfDepth ("Shelf Depth (m)", Float) = 2
-        _DepthFade ("Deep Fade (m)", Float) = 20
+        _DepthFade ("Deep Fade (m)", Float) = 36
         _FresnelPower ("Fresnel Power", Range(0.5,8)) = 3.5
         _FresnelBoost ("Fresnel Alpha Boost", Range(0,1)) = 0.12
         _SpecPower ("Spec Power", Float) = 120

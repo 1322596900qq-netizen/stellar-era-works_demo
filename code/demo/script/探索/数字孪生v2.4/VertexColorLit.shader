@@ -90,11 +90,12 @@ Shader "LittlePlanet/VertexColorLit"
             // 只有真正深海（>45m）才逐渐压成深蓝；颜色层次交给半透明水面叠加。
             // 注意：wd 必须保留真实米数，之前用 saturate 把它夹到 1，导致整个水下衰减/深蓝渐变全部失效。
             float wd = max(0.0, -s);
-            float atten = smoothstep(1.5, 40.0, wd);
-            c.rgb *= lerp(1.0, 0.82, atten);
-            // 深水海床：与本行星 0~20m 的浅海尺度匹配，>8m 开始压暗、>30m 全深蓝
-            float deepT = smoothstep(8.0, 30.0, wd);
-            c.rgb = lerp(c.rgb, float3(0.03, 0.13, 0.30), deepT * 0.90);
+            float atten = smoothstep(1.5, 25.0, wd);
+            c.rgb *= lerp(1.0, 0.88, atten);
+            // 深水海床：v2.4.1 只做轻微偏青的衰减，不再压成深藏青——
+            // 海面看起来发黑发蓝的根因是海床 + 水体两层深蓝叠加，这里先把海床放亮。
+            float deepT = smoothstep(4.0, 20.0, wd);
+            c.rgb = lerp(c.rgb, float3(0.10, 0.28, 0.38), deepT * 0.60);
 
             // 焦散：只在水下浅中层，低频低幅，避免远景出现白色颗粒噪点
             float ca1 = vnoise(objPos * 1.45 + float3(_Time.y * 0.06, 0.0, _Time.y * 0.04));
@@ -108,7 +109,7 @@ Shader "LittlePlanet/VertexColorLit"
             float mott = vnoise(objPos * 0.011) * 0.5
                        + vnoise(objPos * 0.055) * 0.3
                        + vnoise(objPos * 0.16) * 0.2;
-            c.rgb *= lerp(0.82, 1.08, mott);
+            c.rgb *= lerp(0.90, 1.05, mott);
 
             // 水底沙纹：透过半透明水面能看见底部细碎纹理，水才有“可透视”的实感
             float sandDetail = vnoise(objPos * 0.14 + float3(0.0, 0.0, objPos.x * 0.03));
@@ -135,8 +136,8 @@ Shader "LittlePlanet/VertexColorLit"
                     float2 g = float2(n1 - n0, n2 - n0);
                     float2 l = float2(dot(Lw, T1), dot(Lw, T2));
                     float shade = dot(g, l) * 7.0;
-                    c.rgb *= 1.0 + shade * 0.30 * microFade;        // 凹凸明暗
-                    c.rgb *= 1.0 + (n0 - 0.5) * 0.15 * microFade;   // 细颗粒色差
+                    c.rgb *= 1.0 + shade * 0.12 * microFade;        // 凹凸明暗（压低，避免地面视角出现斜向条纹）
+                    c.rgb *= 1.0 + (n0 - 0.5) * 0.05 * microFade;   // 细颗粒色差
                 }
             }
 

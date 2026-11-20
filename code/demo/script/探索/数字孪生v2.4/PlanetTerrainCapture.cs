@@ -25,6 +25,7 @@ public static class PlanetTerrainCapture
     static string _outDir;
     static Light _sun;
     static PlanetAtmosphere _atmo;
+    static Material _captureLandMat;   // v2.4：临时材质实例，避免把 4km 半径写回 .mat 资产
 
     /// <summary>v2.4：2km 直径版本（半径 1000m，7 级细分，约 8.2m 顶点间距）。</summary>
     public static void CaptureAll2km() { CaptureAll(1000f, 7, "2km"); }
@@ -46,13 +47,16 @@ public static class PlanetTerrainCapture
             if (planet == null) throw new Exception("ProceduralPlanet not found in " + ScenePath);
             if (_cam == null) throw new Exception("Main Camera not found");
 
-            // v2.4：出图前把星球切换到目标尺度，材质里的绝对半径也要同步
+            // v2.4：出图前把星球切换到目标尺度。材质用临时实例改绝对半径，
+            // 否则 4km 的 _Radius 会被编辑器存回 .mat 资产，影响正常 2km 运行。
             planet.radius = radius;
             planet.subdivisions = subdiv;
             if (planet.landMaterial != null)
             {
-                planet.landMaterial.SetFloat("_Radius", radius);
-                planet.landMaterial.SetFloat("_WaterLevel", planet.waterLevel);
+                _captureLandMat = new Material(planet.landMaterial);
+                _captureLandMat.SetFloat("_Radius", radius);
+                _captureLandMat.SetFloat("_WaterLevel", planet.waterLevel);
+                planet.landMaterial = _captureLandMat;
             }
 
             // 编辑器非运行态需要显式重建
@@ -228,6 +232,7 @@ public static class PlanetTerrainCapture
             _cam.targetTexture = null;
             _rt.Release();
             UnityEngine.Object.DestroyImmediate(_rt);
+            if (_captureLandMat != null) UnityEngine.Object.DestroyImmediate(_captureLandMat);
             AssetDatabase.Refresh();
             EditorApplication.Exit(0);
         }

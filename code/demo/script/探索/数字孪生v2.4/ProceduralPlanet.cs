@@ -49,27 +49,24 @@ public class ProceduralPlanet : CelestialBody
     /// <summary>v2.3：每个顶点的微地形修正量（米），供取景脚本挑选丘陵/小山位置。</summary>
     public float[] Relief => _relief;
 
-    // v2.4：沙地 / 土壤 / 草地三级地表的分位数阈值（按陆地顶点统计，保证 25/25/50）
-    float _soilCut;
-    float _sandCut;
-    float[] _soilVal;
-    float[] _sandVal;
-    int _sandCount, _soilCount, _grassCount;
+    // v2.4.1：只保留「沙石 / 草地」两类地表。用低频域扭曲噪声定荒漠分布，
+    // 阈值取陆地 70 分位（约 30% 荒漠），边界带很宽，形成云团状草原而不是迷彩。
+    float _aridCut;
+    float[] _aridVal;
+    int _sandCount, _grassCount;
     bool _loggedColorShare;
     int _landCount;
 
     // 参考 map 脚本的调色板
     // v3.0 戴森球风格：明快鲜绿草地 + 暖黄沙滩 + 饱和青绿海水；彻底去掉卡其/土褐等“死色”
-    static readonly Color GrassLight = new Color(0.54f, 0.86f, 0.31f);
-    static readonly Color GrassDark = new Color(0.32f, 0.70f, 0.22f);
+    static readonly Color GrassLight = new Color(0.55f, 0.86f, 0.32f);
+    static readonly Color GrassDark = new Color(0.36f, 0.72f, 0.26f);
     static readonly Color Sand = new Color(1.0f, 0.93f, 0.66f);
-    // 黄绿色斑（不再是卡其），只用于大面积区域色差，保持生动
-    static readonly Color Steppe = new Color(0.68f, 0.84f, 0.34f);
-    // v2.4：内陆沙地——参考戴森球左图的浅暖沙，比沙滩略深、比土壤浅，形成第三种地表
-    static readonly Color SandPatch = new Color(0.97f, 0.88f, 0.60f);
-    static readonly Color SoilBrown = new Color(0.72f, 0.58f, 0.35f);
-    // 裸地（暖沙土）：与戴森球参考对齐，暖而亮，不发灰不发绿
-    static readonly Color BareEarth = new Color(0.88f, 0.74f, 0.46f);
+    // 黄绿色斑：只做很轻微的冷暖差，避免出现橄榄色/卡其色的“迷彩色块”
+    static readonly Color Steppe = new Color(0.60f, 0.83f, 0.32f);
+    // v2.4.1：荒漠沙石——对齐戴森球左图的暖沙地，比沙滩深一档、偏土黄而不是灰白
+    static readonly Color DesertBase = new Color(0.85f, 0.78f, 0.60f);
+    static readonly Color DesertLight = new Color(0.92f, 0.87f, 0.70f);
     static readonly Color Rock = new Color(0.36f, 0.35f, 0.36f);
     static readonly Color RockDark = new Color(0.20f, 0.19f, 0.20f);
     static readonly Color Snow = new Color(0.95f, 0.96f, 0.98f);
@@ -78,8 +75,10 @@ public class ProceduralPlanet : CelestialBody
     // 只有深处才压暗偏蓝。之前把海床涂得太亮，叠加光照后直接过曝成白色，
     // 透过水面看就是一片死白——这里整体压暗并加饱和，留出被水色叠加的空间。
     static readonly Color SandWet = new Color(0.86f, 0.80f, 0.60f);
-    static readonly Color ShallowSea = new Color(0.46f, 0.62f, 0.48f);
-    static readonly Color SeabedDeep = new Color(0.07f, 0.17f, 0.28f);
+    // v2.4.1：海床不再用藏青，改成偏青的深水色；海面的“亮蓝”由大气层负责。
+    // 浅海床保持青蓝而不是草绿，否则透上来会把整片海染成薄荷绿。
+    static readonly Color ShallowSea = new Color(0.30f, 0.58f, 0.64f);
+    static readonly Color SeabedDeep = new Color(0.16f, 0.34f, 0.44f);
     static readonly Color SoilCut = new Color(0.36f, 0.25f, 0.17f);
     // 树也要“阳光感”：避免近黑色针叶林压住整片地形
     static readonly Color PineA = new Color(0.20f, 0.50f, 0.24f);
@@ -148,7 +147,7 @@ public class ProceduralPlanet : CelestialBody
 
         // v2.4：每次重建都重新统计一次地表配比（2km / 4km 两次出图各要看一次日志）
         _loggedColorShare = false;
-        _landCount = 0; _sandCount = 0; _soilCount = 0; _grassCount = 0;
+        _landCount = 0; _sandCount = 0; _grassCount = 0;
 
         // 先用未挖湖的场求一个粗略阈值，用来挑选海拔较高的湖心
         _field = new float[n];
@@ -933,11 +932,12 @@ public class ProceduralPlanet : CelestialBody
             {
                 // v3.1：海床按真实深度分带（亮沙底 → 浅海砂泥 → 深海），供半透水体透视。
                 // 关键：亮沙底要一直保留到 30m 以上，浅海才是“能看见底”的通透感；
-                // 只有远离岸线的深水（>60m）才压成饱和深蓝。
+                // v2.4.1：本行星海域多为 0~20m 浅海，色阶按 45m 收口——
+                // 近岸留一圈湿沙，其余迅速转成青绿海床，避免半透水透出大面积卡其色（看着发脏）。
                 float depth = Mathf.Max(0f, waterLevel - elev);
-                float t = Mathf.Clamp01(depth / 95f);
-                Color c = Color.Lerp(SandWet, ShallowSea, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.55f, t)));
-                c = Color.Lerp(c, SeabedDeep, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1f, t)));
+                float t = Mathf.Clamp01(depth / 45f);
+                Color c = Color.Lerp(SandWet, ShallowSea, SmoothRange(0f, 0.35f, t));
+                c = Color.Lerp(c, SeabedDeep, SmoothRange(0.35f, 1f, t));
                 c.a = 0f;   // v2.1：水下顶点离岸距离记 0，着色器据此不画岸沙
                 cols[i] = c;
                 continue;
@@ -945,19 +945,16 @@ public class ProceduralPlanet : CelestialBody
             // 大块区域色（草/深草/沙地）
             Color col = RegionColor(d);
 
-            // v2.4 三级地表：草地 50% / 沙地 25% / 土壤 25%。
-            // 沙、土用两套独立的低频噪声（各自域扭曲），互相咬合而不是同心圆环；
-            // 土壤优先，沙地取剩余陆地里沙分最高的 1/3，面积由分位数保证。
-            float soilW, sandW;
-            SurfaceWeights(i, d, elev, out soilW, out sandW);
-            Color sandCol = Color.Lerp(SandPatch, Sand, Mathf.Clamp01(0.25f + Fbm(d * 7.0f, seed + 751f, 3) * 1.2f));
-            Color soilCol = Color.Lerp(SoilBrown, BareEarth, Mathf.Clamp01(0.35f + Fbm(d * 5.0f, seed + 723f, 3) * 1.1f));
-            col = Color.Lerp(col, sandCol, sandW);
-            col = Color.Lerp(col, soilCol, soilW);
+            // v2.4.1 两类地表：草地（底） + 荒漠沙石（约 30%）。
+            // 荒漠权重来自低频场 + 宽过渡带，所以草地上浮着大团云状的沙地，
+            // 边界是几十米的渐变；不再有第三种土壤色，也不会逐顶点碎斑。
+            float sandW = SandWeight(i, d, elev);
+            Color desertCol = Color.Lerp(DesertBase, DesertLight,
+                Mathf.Clamp01(0.30f + Fbm(d * 2.6f, seed + 751f, 2) * 1.0f));
+            col = Color.Lerp(col, desertCol, sandW);
             if (!_loggedColorShare)
             {
-                if (soilW >= 0.5f) _soilCount++;
-                else if (sandW >= 0.5f) _sandCount++;
+                if (sandW >= 0.5f) _sandCount++;
                 else _grassCount++;
                 _landCount++;
             }
@@ -1009,82 +1006,57 @@ public class ProceduralPlanet : CelestialBody
         {
             _loggedColorShare = true;
             Debug.Log($"[Color] land={_landCount} grass={_grassCount * 100f / _landCount:F1}% " +
-                      $"sand={_sandCount * 100f / _landCount:F1}% soil={_soilCount * 100f / _landCount:F1}%");
+                      $"desert={_sandCount * 100f / _landCount:F1}%");
         }
         return cols;
     }
 
-    // ------------------------------------------------------------------ v2.4 沙地 / 土壤 / 草地
-
-    /// <summary>土壤场：域扭曲 + 双频 fBm，中高地更易成土（自然斑块，非同心圆）。</summary>
-    float SoilValue(Vector3 d, float elev)
-    {
-        Vector3 w = DomainWarp(d * 3.0f, seed + 731f, 0.75f);
-        float v = Fbm(w, seed + 733f, 4) * 0.62f + Fbm(w * 2.6f, seed + 737f, 2) * 0.38f;
-        v += Mathf.Clamp01((elev - 5f) / 26f) * 0.10f;
-        return v;
-    }
-
-    /// <summary>沙地场：独立噪声（不同种子/频率），低地更易积沙，与土壤斑块互相咬合。</summary>
-    float SandValue(Vector3 d, float elev)
-    {
-        Vector3 w = DomainWarp(d * 3.6f, seed + 741f, 0.90f);
-        float v = Fbm(w, seed + 743f, 4) * 0.62f + Fbm(w * 2.2f, seed + 747f, 2) * 0.38f;
-        v -= Mathf.Clamp01((elev - 5f) / 30f) * 0.12f;
-        return v;
-    }
+    // ------------------------------------------------------------------ v2.4.1 沙石 / 草地
 
     /// <summary>
-    /// v2.4：按陆地顶点分位数定阈值——土壤取前 25%，剩余陆地中再取沙地最高的 1/3（=全陆地 25%），
-    /// 余下 50% 为草地。用分位数而不是硬编码，保证面积比例达标。
+    /// 荒漠场：低频（d*1.55）+ 域扭曲 + 3/2 个八度，只保留大尺度起伏。
+    /// 高地更绿（-0.10），低地更易积沙；没有高频层，所以荒漠是大团云雾状，
+    /// 而不是逐顶点的高频碎斑（上一版 25/25/50 三色混合看起来像迷彩的根因）。
     /// </summary>
+    float AridValue(Vector3 d, float elev)
+    {
+        Vector3 w = DomainWarp(d * 1.55f, seed + 731f, 0.90f);
+        float v = Fbm(w, seed + 733f, 3) * 0.75f + Fbm(w * 2.1f, seed + 737f, 2) * 0.25f;
+        v -= Mathf.Clamp01((elev - 4f) / 40f) * 0.10f;
+        return v;
+    }
+
+    /// <summary>荒漠阈值取陆地 70 分位：约 30% 荒漠、70% 草地，面积由分位数保证不随种子漂移。</summary>
     void ComputeSurfaceCuts()
     {
         int n = Directions.Length;
-        _soilVal = new float[n];
-        _sandVal = new float[n];
-
-        var soilVals = new List<float>(n);
+        _aridVal = new float[n];
+        var land = new List<float>(n);
         for (int i = 0; i < n; i++)
         {
             if (Wet[i]) continue;
-            _soilVal[i] = SoilValue(Directions[i], Elevation[i]);
-            _sandVal[i] = SandValue(Directions[i], Elevation[i]);
-            soilVals.Add(_soilVal[i]);
+            _aridVal[i] = AridValue(Directions[i], Elevation[i]);
+            land.Add(_aridVal[i]);
         }
-        if (soilVals.Count < 16) { _soilCut = 0.5f; _sandCut = 0.5f; return; }
-        soilVals.Sort();
-        _soilCut = QuantileSorted(soilVals, 0.75f);
-
-        var sandVals = new List<float>(n);
-        for (int i = 0; i < n; i++)
-        {
-            if (Wet[i] || _soilVal[i] >= _soilCut) continue;
-            sandVals.Add(_sandVal[i]);
-        }
-        sandVals.Sort();
-        _sandCut = sandVals.Count > 0 ? QuantileSorted(sandVals, 2f / 3f) : 0.5f;
-
-        Debug.Log($"[Surface] soilCut={_soilCut:F4} sandCut={_sandCut:F4} land={soilVals.Count}");
+        if (land.Count < 16) { _aridCut = 0.5f; return; }
+        land.Sort();
+        _aridCut = QuantileSorted(land, 0.70f);
+        Debug.Log($"[Surface] aridCut={_aridCut:F4} land={land.Count}");
     }
 
-    /// <summary>沙/土权重（软边），草地 = 1 - soilW - sandW。</summary>
-    void SurfaceWeights(int i, Vector3 d, float elev, out float soilW, out float sandW)
+    /// <summary>荒漠权重：±0.055 的宽过渡带，边界跨几十米，颜色是渐变而不是硬边。</summary>
+    float SandWeight(int i, Vector3 d, float elev)
     {
-        const float band = 0.020f;
-        float soilN = _soilVal != null ? _soilVal[i] : SoilValue(d, elev);
-        float sandN = _sandVal != null ? _sandVal[i] : SandValue(d, elev);
-        soilW = SmoothStep01(Mathf.InverseLerp(_soilCut - band, _soilCut + band, soilN));
-        sandW = SmoothStep01(Mathf.InverseLerp(_sandCut - band, _sandCut + band, sandN)) * (1f - soilW);
+        const float band = 0.055f;
+        float v = (_aridVal != null && i >= 0 && i < _aridVal.Length) ? _aridVal[i] : AridValue(d, elev);
+        return SmoothStep01(Mathf.InverseLerp(_aridCut - band, _aridCut + band, v));
     }
 
-    /// <summary>树的门禁：沙地/土壤上不长树（含软边的一半以上）。</summary>
+    /// <summary>树只长在草地上：离荒漠阈值留 0.02 余量，避免树站在沙边。</summary>
     bool IsGrassGround(Vector3 d)
     {
         float elev = ElevationFor(d, FinalField(d));
-        float soilW = SmoothStep01(Mathf.InverseLerp(_soilCut - 0.02f, _soilCut + 0.02f, SoilValue(d, elev)));
-        float sandW = SmoothStep01(Mathf.InverseLerp(_sandCut - 0.02f, _sandCut + 0.02f, SandValue(d, elev))) * (1f - soilW);
-        return soilW + sandW < 0.5f;
+        return AridValue(d, elev) < _aridCut - 0.02f;
     }
 
     Color RegionColor(Vector3 d)

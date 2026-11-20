@@ -132,10 +132,10 @@ public static class SetupPlanetTerrainDemo
             atmo.body = planet;
             // 参数显式写进场景，避免代码默认值改动后场景仍是旧值
             // v2.4：更亮更蓝、范围约 +30% 的戴森球式大气
-            atmo.shellIntensity = 1.40f;
-            atmo.glowWidth = 0.55f;
-            atmo.glowPower = 1.9f;
-            atmo.dayColor = new Color(0.42f, 0.72f, 1.0f);
+            atmo.shellIntensity = 1.50f;
+            atmo.glowWidth = 0.60f;
+            atmo.glowPower = 1.75f;
+            atmo.dayColor = new Color(0.46f, 0.78f, 1.0f);
             atmo.zenithColor = new Color(0.13f, 0.40f, 0.88f);
             atmo.horizonColor = new Color(0.68f, 0.87f, 1.0f);
             atmo.hazeColor = new Color(0.80f, 0.90f, 0.97f);
@@ -211,13 +211,14 @@ public static class SetupPlanetTerrainDemo
         }
         mat.shader = shader;
         mat.SetFloat("_UseVertexColor", 0f);
-        // v3.2：浅海必须通透——大陆架透出亮沙底，只有深海才是不透明的饱和蓝
-        mat.SetColor("_Color", new Color(0.12f, 0.94f, 0.90f, 1f));
-        mat.SetColor("_DeepColor", new Color(0.01f, 0.30f, 0.72f, 1f));
-        mat.SetFloat("_MinAlpha", 0.35f);
-        mat.SetFloat("_MaxAlpha", 0.97f);
+        // v2.4.1：海水回到“半透明青蓝”，深蓝只留一点点；亮蓝交给大气，不再由海水承担。
+        // 浅水色偏蓝而不是偏绿，否则透出暖沙底会变成薄荷绿。
+        mat.SetColor("_Color", new Color(0.12f, 0.78f, 0.92f, 1f));
+        mat.SetColor("_DeepColor", new Color(0.14f, 0.50f, 0.74f, 1f));
+        mat.SetFloat("_MinAlpha", 0.36f);
+        mat.SetFloat("_MaxAlpha", 0.82f);
         mat.SetFloat("_ShelfDepth", 2f);
-        mat.SetFloat("_DepthFade", 20f);
+        mat.SetFloat("_DepthFade", 36f);
         mat.SetColor("_RimColor", new Color(0.55f, 0.95f, 0.90f, 1f));
         mat.SetFloat("_RimBand", 0.40f);
         mat.SetFloat("_FresnelPower", 3.5f);
