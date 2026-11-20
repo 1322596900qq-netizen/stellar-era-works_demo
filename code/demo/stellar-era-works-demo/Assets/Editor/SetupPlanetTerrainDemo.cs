@@ -19,6 +19,7 @@ public static class SetupPlanetTerrainDemo
     const string GridScene = "Assets/Scenes/Demo3PlanetGrid.unity";
     const string ConfigPath = "Assets/Settings/PlanetCameraConfig.asset";
     const string MaterialDir = "Assets/Materials";
+    const string GrassMatPath = "Assets/Materials/GrassBlade.mat";
 
     [MenuItem("Stellar Era/Setup Demo4 Planet Terrain Scene")]
     public static void Run()
@@ -31,7 +32,19 @@ public static class SetupPlanetTerrainDemo
         Setup(true);
     }
 
-    static void Setup(bool exitWhenDone)
+    /// <summary>v3.0：4km 直径星球 + 球面草地（草只长在草地生物群系），供星球级草地出图。</summary>
+    [MenuItem("Stellar Era/Setup Demo4 Planet Grass (v3.0)")]
+    public static void RunV3()
+    {
+        Setup(false, 2000f, 8, true);
+    }
+
+    public static void RunBatchV3()
+    {
+        Setup(true, 2000f, 8, true);
+    }
+
+    static void Setup(bool exitWhenDone, float planetRadius = 1000f, int planetSubdiv = 7, bool withGrass = false)
     {
         try
         {
@@ -54,7 +67,7 @@ public static class SetupPlanetTerrainDemo
                 config = ScriptableObject.CreateInstance<PlanetCameraConfig>();
                 AssetDatabase.CreateAsset(config, ConfigPath);
             }
-            config.planetRadius = 1000f;
+            config.planetRadius = planetRadius;
             config.fieldOfView = 35f;
             EditorUtility.SetDirty(config);
 
@@ -66,8 +79,8 @@ public static class SetupPlanetTerrainDemo
             root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 
             var planet = root.AddComponent<ProceduralPlanet>();
-            planet.radius = 1000f;
-            planet.subdivisions = 7;
+            planet.radius = planetRadius;
+            planet.subdivisions = planetSubdiv;
             planet.seed = 20261119;
             planet.buildOnAwake = true;
             planet.waterLevel = -2.6f;
@@ -125,6 +138,35 @@ public static class SetupPlanetTerrainDemo
             rig.ForceSnapApply();
 
             PlaceLights();
+
+            // v3.0：球面草地——草场跟着相机走，只长在草地生物群系上
+            if (withGrass)
+            {
+                var grassMat = AssetDatabase.LoadAssetAtPath<Material>(GrassMatPath);
+                if (grassMat == null)
+                {
+                    var grassShader = Shader.Find("LittlePlanet/GrassBlade");
+                    if (grassShader == null) throw new System.Exception("shader not found: LittlePlanet/GrassBlade");
+                    grassMat = new Material(grassShader);
+                    AssetDatabase.CreateAsset(grassMat, GrassMatPath);
+                }
+                var grassGo = new GameObject("GrassField");
+                grassGo.transform.SetParent(root.transform, false);
+                var grass = grassGo.AddComponent<GrassField>();
+                grass.planetMode = true;
+                grass.planet = planet;
+                grass.followTarget = cam.transform;
+                grass.grassMaterial = grassMat;   // 资源引用，避免独立播放器剔除着色器
+                grass.patchTextureSize = 160;
+                grass.heightMin = 0.18f;
+                grass.heightMax = 0.34f;
+                grass.widthRatio = 0.060f;
+                // 与场景主光同步，草叶受光方向才不会和地表相反
+                var sunTr = GameObject.Find("Sun");
+                if (sunTr != null) grass.sunDirection = -sunTr.transform.forward;
+                grass.sunColor = new Color(1f, 0.97f, 0.88f);
+                grass.ambientColor = new Color(0.40f, 0.46f, 0.46f);
+            }
 
             // v2.1：大气层是独立组件，与星球本体解耦；月球这类无大气星体不挂即可
             var atmo = root.GetComponent<PlanetAtmosphere>();

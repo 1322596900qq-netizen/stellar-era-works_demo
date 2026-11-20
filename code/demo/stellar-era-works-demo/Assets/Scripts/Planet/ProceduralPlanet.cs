@@ -49,6 +49,9 @@ public class ProceduralPlanet : CelestialBody
     /// <summary>v2.3：每个顶点的微地形修正量（米），供取景脚本挑选丘陵/小山位置。</summary>
     public float[] Relief => _relief;
 
+    /// <summary>v3.0：每个顶点到海岸线的近似测地距离（米），水下为 0。</summary>
+    public float[] ShoreDistance => _shoreDist;
+
     // v2.4.1：只保留「沙石 / 草地」两类地表。用低频域扭曲噪声定荒漠分布，
     // 阈值取陆地 70 分位（约 30% 荒漠），边界带很宽，形成云团状草原而不是迷彩。
     float _aridCut;
@@ -124,6 +127,10 @@ public class ProceduralPlanet : CelestialBody
         public bool broadleaf;
     }
 
+    /// <summary>v3.0：取景脚本挑“没有树遮挡的草原”用。</summary>
+    public int TreeCount => _trees != null ? _trees.Count : 0;
+    public Vector3 TreeDirection(int i) => _trees[i].dir;
+
     void Awake()
     {
         if (buildOnAwake) Rebuild();
@@ -143,6 +150,7 @@ public class ProceduralPlanet : CelestialBody
     {
         BuildIcosphere(subdivisions, out _icoDirs, out _icoTris);
         Directions = _icoDirs;
+        _vhHead = null;   // v3.0：顶点索引随方向数组重建
         int n = _icoDirs.Length;
 
         // v2.4：每次重建都重新统计一次地表配比（2km / 4km 两次出图各要看一次日志）
@@ -1057,6 +1065,110 @@ public class ProceduralPlanet : CelestialBody
     {
         float elev = ElevationFor(d, FinalField(d));
         return AridValue(d, elev) < _aridCut - 0.02f;
+    }
+
+    // ------------------------------------------------------------------ v3.0 草地地表采样
+
+    /// <summary>v3.0 草地需要的地表信息（按最近顶点近似，平面精度约 1 个顶点间距）。</summary>
+    public struct GroundSample
+    {
+        public float elevation;   // 高程（米，相对基准半径）
+        public float grass;       // 草地遮罩 0~1（已含离岸/荒漠/水下衰减）
+        public float shoreDist;   // 离岸距离（米），水下为 -1
+        public bool wet;
+        public bool valid;
+    }
+
+    const int VHGrid = 48;
+    int[] _vhHead;
+    int[] _vhNext;
+
+    /// <summary>v3.0：方向 → 最近顶点的均匀网格索引（只依赖方向，与高度无关）。</summary>
+    void BuildVertexHash()
+    {
+        if (_vhHead != null || Directions == null) return;
+        int n = Directions.Length;
+        _vhHead = new int[VHGrid * VHGrid * VHGrid];
+        for (int i = 0; i < _vhHead.Length; i++) _vhHead[i] = -1;
+        _vhNext = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 d = Directions[i];
+            int k = CellIndex(d);
+            _vhNext[i] = _vhHead[k];
+            _vhHead[k] = i;
+        }
+    }
+
+    static int CellIndex(Vector3 d)
+    {
+        int x = Mathf.Clamp((int)((d.x * 0.5f + 0.5f) * VHGrid), 0, VHGrid - 1);
+        int y = Mathf.Clamp((int)((d.y * 0.5f + 0.5f) * VHGrid), 0, VHGrid - 1);
+        int z = Mathf.Clamp((int)((d.z * 0.5f + 0.5f) * VHGrid), 0, VHGrid - 1);
+        return (z * VHGrid + y) * VHGrid + x;
+    }
+
+    /// <summary>返回球面方向上最近的网格顶点下标（-1 表示未生成）。</summary>
+    public int FindNearestVertex(Vector3 dir)
+    {
+        BuildVertexHash();
+        if (_vhHead == null || Directions == null || Directions.Length == 0) return -1;
+        dir = dir.normalized;
+        int cx = Mathf.Clamp((int)((dir.x * 0.5f + 0.5f) * VHGrid), 0, VHGrid - 1);
+        int cy = Mathf.Clamp((int)((dir.y * 0.5f + 0.5f) * VHGrid), 0, VHGrid - 1);
+        int cz = Mathf.Clamp((int)((dir.z * 0.5f + 0.5f) * VHGrid), 0, VHGrid - 1);
+
+        int best = -1;
+        float bestDot = -2f;
+        for (int dz = -1; dz <= 1; dz++)
+        {
+            int z = cz + dz;
+            if (z < 0 || z >= VHGrid) continue;
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                int y = cy + dy;
+                if (y < 0 || y >= VHGrid) continue;
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int x = cx + dx;
+                    if (x < 0 || x >= VHGrid) continue;
+                    for (int i = _vhHead[(z * VHGrid + y) * VHGrid + x]; i >= 0; i = _vhNext[i])
+                    {
+                        float dot = Vector3.Dot(Directions[i], dir);
+                        if (dot > bestDot) { bestDot = dot; best = i; }
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /// <summary>v3.0：给草地渲染提供“这里地表多高、能不能长草”。</summary>
+    public GroundSample SampleGround(Vector3 dir)
+    {
+        var g = new GroundSample { shoreDist = -1f };
+        int i = FindNearestVertex(dir);
+        if (i < 0) return g;
+        g.valid = true;
+        g.elevation = Elevation[i];
+        g.wet = Wet != null && Wet[i];
+        g.shoreDist = _shoreDist != null ? _shoreDist[i] : -1f;
+
+        if (g.wet || g.elevation <= waterLevel + 0.35f || g.shoreDist < 14f) return g;
+        float arid = (_aridVal != null && i < _aridVal.Length) ? _aridVal[i] : 1f;
+        float a = 1f - SmoothStep01(Mathf.InverseLerp(_aridCut - 0.035f, _aridCut + 0.01f, arid));
+        a *= SmoothRange(14f, 45f, g.shoreDist);   // 沙滩带留空，草从离岸 14m 起渐入
+        g.grass = Mathf.Clamp01(a);
+        return g;
+    }
+
+    /// <summary>v3.0：取景脚本挑草地用的顶点级判定（与 SampleGround 同规则）。</summary>
+    public bool IsGrassVertex(int i)
+    {
+        if (Wet == null || _aridVal == null || i < 0 || i >= Wet.Length) return false;
+        if (Wet[i] || Elevation[i] <= waterLevel + 0.35f) return false;
+        if (_shoreDist != null && _shoreDist[i] < 45f) return false;
+        return _aridVal[i] < _aridCut - 0.035f;
     }
 
     Color RegionColor(Vector3 d)

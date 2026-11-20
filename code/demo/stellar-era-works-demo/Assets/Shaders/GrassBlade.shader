@@ -55,6 +55,15 @@ Shader "LittlePlanet/GrassBlade"
             float _LodShade;            // LOD：远处压暗倍数，让草叶能从同色地面读出来
             float4 _NoGrassRects[4];    // xy = 中心 xz，zw = 半尺寸；被挖过的地方不长草
 
+            // v3.0 星球模式：草叶贴到球面上，高度/草地遮罩来自运行时生成的采样贴图
+            float _PlanetMode;
+            float4 _PatchDir;           // 草场中心方向（单位向量）
+            float _PlanetRadius;        // 星球基准半径（米）
+            float _GroundElev;          // 草场中心高程（米，相对基准半径）
+            float _PatchSize;           // 采样贴图覆盖的边长（米）
+            float _HeightRange;         // 贴图 R 通道编码的高程范围（±米）
+            sampler2D _PatchTex;
+
             struct appdata
             {
                 uint vid : SV_VertexID;
@@ -127,45 +136,82 @@ Shader "LittlePlanet/GrassBlade"
                 float bf = (float)blade;
                 float2 rnd = hash21(bf + _Seed);
 
-                // 环内均匀分布（面积均匀 → sqrt）
+                // 切平面上的偏移（米）：环内面积均匀 → sqrt
                 float rad = sqrt(lerp(_Inner * _Inner, _Outer * _Outer, rnd.x));
                 float ang = rnd.y * 6.2831853;
-                float2 rootXZ = _Center.xz + float2(cos(ang), sin(ang)) * rad;
+                float2 off = float2(cos(ang), sin(ang)) * rad;
 
                 // 每根草独立参数
                 float h = lerp(_HeightMin, _HeightMax, hash11(bf * 1.37 + _Seed));
                 float w = h * _WidthRatio * (0.80 + 0.40 * hash11(bf * 2.19 + _Seed)) * _LodWidth;
                 float yaw = hash11(bf * 3.71 + _Seed) * 6.2831853;
 
-                // 人为挖掘过的地方不再长草（矩形遮罩，覆盖坑口与土堆）
-                [unroll]
-                for (int mi = 0; mi < 4; mi++)
+                float3 upDir;
+                float3 baseX;
+                float3 baseZ;
+                float3 rootPos;
+
+                if (_PlanetMode > 0.5)
                 {
-                    float4 r = _NoGrassRects[mi];
-                    if (r.z > 0.0 && r.w > 0.0 && abs(rootXZ.x - r.x) < r.z && abs(rootXZ.y - r.y) < r.w)
+                    // 球面：切平面偏移 → 球面方向，再按高程贴图把草根抬到真实地表
+                    float3 pd = normalize(_PatchDir.xyz);
+                    float3 reference = abs(pd.y) > 0.98 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
+                    float3 t0 = normalize(cross(reference, pd));
+                    float3 b0 = normalize(cross(pd, t0));
+                    float3 rootDir = normalize(pd * _PlanetRadius + t0 * off.x + b0 * off.y);
+
+                    float4 hm = tex2Dlod(_PatchTex, float4(off / _PatchSize + 0.5, 0.0, 0.0));
+                    // 只长在草地上：遮罩低的叶片按随机数剔除，边界是自然变稀而不是一条硬边
+                    if (hm.g * 0.999 < hash11(bf * 9.13 + _Seed * 1.7))
                     {
                         h = 0.0;
                         w = 0.0;
                     }
-                }
 
-                // 注意：不要按环做外圈淡出——每圈都淡一次会在草地上留下同心“缺失带”。
-                // 环与环之间靠平滑的密度梯度衔接，草叶保持完整高度直到草场最外缘。
+                    float elev = _GroundElev + (hm.r * 2.0 - 1.0) * _HeightRange;
+                    rootPos = rootDir * (_PlanetRadius + elev);
+                    upDir = rootDir;
+                    baseX = t0;
+                    baseZ = b0;
+                }
+                else
+                {
+                    // 平原模式：直接用 xz 平面
+                    float2 rootXZ = _Center.xz + off;
+
+                    // 人为挖掘过的地方不再长草（矩形遮罩，覆盖坑口与土堆）
+                    [unroll]
+                    for (int mi = 0; mi < 4; mi++)
+                    {
+                        float4 r = _NoGrassRects[mi];
+                        if (r.z > 0.0 && r.w > 0.0 && abs(rootXZ.x - r.x) < r.z && abs(rootXZ.y - r.y) < r.w)
+                        {
+                            h = 0.0;
+                            w = 0.0;
+                        }
+                    }
+
+                    // 注意：不要按环做外圈淡出——每圈都淡一次会在草地上留下同心“缺失带”。
+                    // 环与环之间靠平滑的密度梯度衔接，草叶保持完整高度直到草场最外缘。
+                    rootPos = float3(rootXZ.x, _Center.y, rootXZ.y);
+                    upDir = float3(0.0, 1.0, 0.0);
+                    baseX = float3(1.0, 0.0, 0.0);
+                    baseZ = float3(0.0, 0.0, 1.0);
+                }
 
                 float2 lv = BladeLocal(li);
                 float3 lp = float3(lv.x * w, lv.y * h, 0.0);
 
                 // 风摆：越靠近叶尖摆幅越大
-                float wind = sin(_Time.y * _WindSpeed + rootXZ.x * 0.35 + rootXZ.y * 0.27);
+                float wind = sin(_Time.y * _WindSpeed + dot(rootPos, float3(0.35, 0.0, 0.27)));
                 lp.x += wind * _WindStrength * h * lv.y * lv.y;
                 lp.z += wind * _WindStrength * 0.35 * h * lv.y * lv.y;
 
                 float cy = cos(yaw);
                 float sy = sin(yaw);
-                float3 wpos = float3(
-                    rootXZ.x + lp.x * cy - lp.z * sy,
-                    _Center.y + lp.y,
-                    rootXZ.y + lp.x * sy + lp.z * cy);
+                float3 bx = baseX * cy + baseZ * sy;
+                float3 bz = -baseX * sy + baseZ * cy;
+                float3 wpos = rootPos + bx * lp.x + upDir * lp.y + bz * lp.z;
 
                 o.pos = mul(UNITY_MATRIX_VP, float4(wpos, 1.0));
 
