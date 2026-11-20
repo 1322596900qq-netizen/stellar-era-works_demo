@@ -124,6 +124,19 @@ public static class SetupPlanetTerrainDemo
 
             PlaceLights();
 
+            // v2.1：大气层是独立组件，与星球本体解耦；月球这类无大气星体不挂即可
+            var atmo = root.GetComponent<PlanetAtmosphere>();
+            if (atmo == null) atmo = root.AddComponent<PlanetAtmosphere>();
+            atmo.body = planet;
+            // 参数显式写进场景，避免代码默认值改动后场景仍是旧值
+            atmo.shellScale = 1.05f;
+            atmo.shellIntensity = 1.05f;
+            atmo.rimPower = 6.0f;
+            atmo.skyHeight = 600f;
+            atmo.horizonColor = new Color(0.55f, 0.75f, 0.92f);
+            atmo.hazeColor = new Color(0.70f, 0.80f, 0.88f);
+            atmo.Build();
+
             if (cam.gameObject.GetComponent<PlanetCameraInput>() == null)
                 cam.gameObject.AddComponent<PlanetCameraInput>();
             var hud = cam.gameObject.GetComponent<PlanetTerrainHud>();

@@ -7,7 +7,7 @@ using UnityEngine;
 /// <summary>
 /// Demo4 截图：v1.2 六视图 + 浅水特写 + 可挖掘演示（挖坑 + 旁边堆土）。
 /// 六视图：正面[0,0]、左[-90,0]、右[90,0]、后[180,0]、上[0,90]、下[0,-90]。
-/// 输出到 stellar-era-works/art/探索/数字孪生v2.2/，完成后退出编辑器。
+/// 输出到 stellar-era-works/art/探索/数字孪生v2.1/，完成后退出编辑器。
 /// 批处理：-batchmode -executeMethod PlanetTerrainCapture.CaptureAll
 /// </summary>
 public static class PlanetTerrainCapture
@@ -23,6 +23,7 @@ public static class PlanetTerrainCapture
     static RenderTexture _rt;
     static string _outDir;
     static Light _sun;
+    static PlanetAtmosphere _atmo;
 
     public static void CaptureAll()
     {
@@ -32,16 +33,22 @@ public static class PlanetTerrainCapture
             var planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
             _cam = Camera.main;
             _sun = GameObject.Find("Sun") != null ? GameObject.Find("Sun").GetComponent<Light>() : null;
+            _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
             if (planet == null) throw new Exception("ProceduralPlanet not found in " + ScenePath);
             if (_cam == null) throw new Exception("Main Camera not found");
 
             // 编辑器非运行态需要显式重建
             planet.Rebuild();
+            if (_atmo != null)
+            {
+                _atmo.body = planet;
+                _atmo.Build();
+            }
 
             ApplyLightingQuality();
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
-            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.2");
+            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.1");
             Directory.CreateDirectory(_outDir);
 
             _cam.clearFlags = CameraClearFlags.SolidColor;
@@ -80,6 +87,33 @@ public static class PlanetTerrainCapture
                 _cam.fieldOfView = CameraFov;
                 AimSun(dir);
                 Shoot($"unity_view_{v.name}_{Mathf.RoundToInt(v.horizontalDeg)}_{Mathf.RoundToInt(v.verticalDeg)}");
+            }
+
+            // ---- 1b. 地面视角：站在地表抬头看，应是蓝色天空而不是黑太空 ----
+            int gi = FindLowLandVertex(planet);
+            if (gi >= 0)
+            {
+                Vector3 gd = planet.Directions[gi];
+                Vector3 gUp = gd;
+                Vector3 gPos = gd * (planet.radius + planet.Elevation[gi] + 4f);
+                _cam.transform.position = gPos;
+                AimSun(gUp);
+                Vector3 sunDirWorld = _sun != null ? -_sun.transform.forward : gUp;
+                Vector3 tangent = Vector3.ProjectOnPlane(sunDirWorld, gUp);
+                if (tangent.sqrMagnitude < 1e-6f) tangent = Vector3.Cross(gUp, Vector3.right);
+                tangent.Normalize();
+                Vector3 forward = (tangent + gUp * 0.20f).normalized; // 略微抬头看天
+                _cam.transform.rotation = Quaternion.LookRotation(forward, gUp);
+                _cam.fieldOfView = 70f;
+                _cam.nearClipPlane = 0.1f;
+                // 地面视角单独压低太阳高度，让太阳圆盘/光晕进入画面，同时避免地面过曝
+                if (_sun != null)
+                {
+                    Vector3 sunPos = (gUp * 0.45f + tangent * 0.88f).normalized;
+                    _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
+                }
+                Shoot("ground_sky");
+                _cam.nearClipPlane = 0.5f;
             }
 
             // ---- 2. 浅水特写：验证“能看到水底但不过透” ----
@@ -272,6 +306,7 @@ public static class PlanetTerrainCapture
 
     static void Shoot(string name)
     {
+        if (_atmo != null) _atmo.UpdateView(_cam, _sun);
         _cam.Render();
         RenderTexture.active = _rt;
         var tex = new Texture2D(ImageSize, ImageSize, TextureFormat.RGB24, false, false);

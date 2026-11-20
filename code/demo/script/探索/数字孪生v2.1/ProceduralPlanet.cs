@@ -8,18 +8,13 @@ using UnityEngine.Rendering;
 /// 地形高度保存在 Elevation[] 中，编辑后调用 RebuildLandMesh() 即可重建，供后续挖掘/堆叠系统使用。
 /// </summary>
 [DisallowMultipleComponent]
-public class ProceduralPlanet : MonoBehaviour
+public class ProceduralPlanet : CelestialBody
 {
-    [Header("形状")]
-    public float radius = 1000f;
-    [Range(4, 7)] public int subdivisions = 7;
-    public int seed = 20261119;
+    [Header("生成")]
     public bool buildOnAwake = true;
 
     [Header("海洋 / 湖泊")]
-    public float waterLevel = -2.6f;
     public float basinDepth = 4.0f;
-    [Range(0.05f, 0.6f)] public float waterFraction = 0.34f;
 
     [Header("山脉")]
     public int mountainCount = 2;
@@ -38,12 +33,7 @@ public class ProceduralPlanet : MonoBehaviour
     public Material treeMaterial;
 
     // ---- 可编辑地形数据 ----
-    /// <summary>每个顶点相对基准半径的高程（米），负值即海底/湖底。</summary>
-    public float[] Elevation { get; private set; }
-    /// <summary>每个顶点是否在水面以下。</summary>
-    public bool[] Wet { get; private set; }
-    public Vector3[] Directions { get; private set; }
-    public bool IsBuilt { get; private set; }
+    // v2.1：Elevation / Wet / Directions / IsBuilt 已上移到 CelestialBody 基类
 
     // 挖填痕迹：0=原始地表，1=完全露出土壤
     float[] _soil;
@@ -134,7 +124,7 @@ public class ProceduralPlanet : MonoBehaviour
 
     // ------------------------------------------------------------------ 生成
 
-    public void Rebuild()
+    public override void Rebuild()
     {
         BuildIcosphere(subdivisions, out _icoDirs, out _icoTris);
         Directions = _icoDirs;
@@ -732,69 +722,6 @@ public class ProceduralPlanet : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ 网格
-
-    static void BuildIcosphere(int subdiv, out Vector3[] dirs, out int[] tris)
-    {
-        float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
-        var verts = new List<Vector3>
-        {
-            new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
-            new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
-            new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1)
-        };
-        var faces = new List<int>
-        {
-            0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11,
-            1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
-            3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9,
-            4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1
-        };
-        var cache = new Dictionary<long, int>();
-        for (int s = 0; s < subdiv; s++)
-        {
-            var next = new List<int>(faces.Count * 4);
-            for (int f = 0; f < faces.Count; f += 3)
-            {
-                int a = faces[f], b = faces[f + 1], c = faces[f + 2];
-                int ab = Midpoint(a, b, verts, cache);
-                int bc = Midpoint(b, c, verts, cache);
-                int ca = Midpoint(c, a, verts, cache);
-                next.Add(a); next.Add(ab); next.Add(ca);
-                next.Add(ab); next.Add(b); next.Add(bc);
-                next.Add(ca); next.Add(bc); next.Add(c);
-                next.Add(ab); next.Add(bc); next.Add(ca);
-            }
-            faces = next;
-        }
-
-        dirs = new Vector3[verts.Count];
-        for (int i = 0; i < verts.Count; i++) dirs[i] = verts[i].normalized;
-        tris = faces.ToArray();
-
-        // 统一朝外绕序
-        for (int f = 0; f < tris.Length; f += 3)
-        {
-            int a = tris[f], b = tris[f + 1], c = tris[f + 2];
-            Vector3 nrm = Vector3.Cross(dirs[b] - dirs[a], dirs[c] - dirs[a]);
-            if (Vector3.Dot(nrm, dirs[a] + dirs[b] + dirs[c]) < 0f)
-            {
-                tris[f + 1] = c;
-                tris[f + 2] = b;
-            }
-        }
-    }
-
-    static int Midpoint(int a, int b, List<Vector3> verts, Dictionary<long, int> cache)
-    {
-        int lo = Mathf.Min(a, b), hi = Mathf.Max(a, b);
-        long key = ((long)lo << 32) | (uint)hi;
-        if (cache.TryGetValue(key, out int idx)) return idx;
-        Vector3 mid = ((verts[a] + verts[b]) * 0.5f).normalized;
-        idx = verts.Count;
-        verts.Add(mid);
-        cache[key] = idx;
-        return idx;
-    }
 
     void EnsureLandObject()
     {
