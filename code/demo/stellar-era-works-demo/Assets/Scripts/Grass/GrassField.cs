@@ -43,11 +43,20 @@ public class GrassField : MonoBehaviour
     [Range(0f, 5f)] public float densityScale = 1f;
     public Ring[] rings = new Ring[]
     {
-        new Ring { inner = 0f,  outer = 4f,  density = 40f },
-        new Ring { inner = 4f,  outer = 10f, density = 18f },
-        new Ring { inner = 10f, outer = 22f, density = 7f  },
-        new Ring { inner = 22f, outer = 45f, density = 2.5f },
-        new Ring { inner = 45f, outer = 85f, density = 0.8f },
+        // 平滑衰减的密度剖面（160/(1+(r/8)^2)，建筑级），环间密度差 ≤1.5 倍。
+        // 不要用少量大环——环密度突变 + 每环边缘淡出会让草地出现同心“缺失带”。
+        new Ring { inner = 0f,    outer = 1.5f,  density = 39.7f },
+        new Ring { inner = 1.5f,  outer = 3f,    density = 37.1f },
+        new Ring { inner = 3f,    outer = 4.5f,  density = 32.8f },
+        new Ring { inner = 4.5f,  outer = 6.5f,  density = 27.2f },
+        new Ring { inner = 6.5f,  outer = 9f,    density = 20.6f },
+        new Ring { inner = 9f,    outer = 12.5f, density = 14.3f },
+        new Ring { inner = 12.5f, outer = 17f,   density = 9.1f  },
+        new Ring { inner = 17f,   outer = 23f,   density = 5.5f  },
+        new Ring { inner = 23f,   outer = 31f,   density = 3.2f  },
+        new Ring { inner = 31f,   outer = 42f,   density = 1.84f },
+        new Ring { inner = 42f,   outer = 58f,   density = 1.0f  },
+        new Ring { inner = 58f,   outer = 85f,   density = 0.495f },
     };
 
     [Header("四层 LOD（由细到粗）")]
@@ -56,7 +65,7 @@ public class GrassField : MonoBehaviour
     {
         new LodConfig { name = "建筑级", maxHeight = 7f,   fadeIn = 1.5f,  trisPerBlade = 3, radius = 85f,  density = 4.0f,  widthBoost = 1.0f, shade = 1.00f },
         new LodConfig { name = "城市级", maxHeight = 70f,  fadeIn = 12f,   trisPerBlade = 2, radius = 120f, density = 1.2f,  widthBoost = 1.6f, shade = 0.88f },
-        new LodConfig { name = "大陆级", maxHeight = 900f, fadeIn = 150f,  trisPerBlade = 1, radius = 600f, density = 0.35f, widthBoost = 2.2f, shade = 0.80f },
+        new LodConfig { name = "大陆级", maxHeight = 900f, fadeIn = 150f,  trisPerBlade = 1, radius = 600f, density = 0.40f, widthBoost = 2.2f, shade = 0.80f },
     };
 
     [Tooltip("四档合计三角形上限（GTX 1650 实测约 0.85ms/百万，留余量取 80 万）")]

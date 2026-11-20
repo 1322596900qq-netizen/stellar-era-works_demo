@@ -17,7 +17,6 @@ Shader "LittlePlanet/GrassBlade"
         _SunDir ("太阳方向", Vector) = (0.35, 0.82, 0.45, 0)
         _SunColor ("阳光颜色", Color) = (1.00, 0.98, 0.90, 1)
         _Ambient ("环境光", Color) = (0.36, 0.40, 0.36, 1)
-        _EdgeFade ("外圈淡出比例", Range(0.01, 0.5)) = 0.14
     }
 
     SubShader
@@ -46,7 +45,6 @@ Shader "LittlePlanet/GrassBlade"
             float4 _SunDir;
             fixed4 _SunColor;
             fixed4 _Ambient;
-            half _EdgeFade;
 
             float4 _Center;     // xz = 草场中心，y = 地面高度
             float _Inner;       // 环内半径
@@ -151,10 +149,8 @@ Shader "LittlePlanet/GrassBlade"
                     }
                 }
 
-                // 外圈高度淡出，避免环边界出现清晰圆边
-                float fade = saturate((_Outer - rad) / max(_Outer * _EdgeFade, 1e-4));
-                h *= fade;
-                w *= fade;
+                // 注意：不要按环做外圈淡出——每圈都淡一次会在草地上留下同心“缺失带”。
+                // 环与环之间靠平滑的密度梯度衔接，草叶保持完整高度直到草场最外缘。
 
                 float2 lv = BladeLocal(li);
                 float3 lp = float3(lv.x * w, lv.y * h, 0.0);

@@ -79,7 +79,7 @@ public static class GrassLabCapture
     public static void CaptureZoomVideo()
     {
         const int frames = 300;          // 30fps × 10s
-        const float hHigh = 1400f;
+        const float hHigh = 120f;
         const float hLow = 1.15f;
 
         try

@@ -340,5 +340,7 @@ stellar-era-works\art\探索\20261119
 - 交付：`art/探索/数字孪生v2.5/4km/` 下 `lod0_planet / lod1_continent / lod2_city / lod3_building`、
   `dig_overview / dig_rim / dig_inside / dig_mound`、`grass_zoom_10s.mp4`、
   `grass_bench_lod.md`；性能分析见 `docs/可行性方案/探索/数字孪生/v2.5/20261120-数字孪生v2.5-草原四层LOD性能表.md`。
-- 实测（独立播放器 GTX 1650 / 1080p / VSync off）：大陆级 704k tri → 0.414ms；城市级 193k tri → 0.063ms；
-  建筑级 484k tri → 0.478ms，四档均在 1ms 预算内。
+- 实测（独立播放器 GTX 1650 / 1080p / VSync off）：大陆级 756k tri → 0.413ms；城市级 182k tri → 0.068ms；
+  建筑级 455k tri → 0.464ms，四档均在 1ms 预算内。
+- 修复「草地同心缺失带」：移除着色器里每环 `_EdgeFade`，并把 5 个大环改为 12 个细环、
+  密度按 160/(1+(r/8)^2) 平滑衰减，环边界不再可见（详见性能表文档第 4 节）。
