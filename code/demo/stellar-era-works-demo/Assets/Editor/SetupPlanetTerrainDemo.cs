@@ -44,6 +44,7 @@ public static class SetupPlanetTerrainDemo
             treeMat.SetColor("_Color", new Color(2.0f, 2.0f, 2.0f, 1f));
             // 树的尺寸小、轮廓占比高，开大气边缘光会整棵发蓝，这里关掉
             treeMat.SetFloat("_RimStrength", 0f);
+            treeMat.SetFloat("_MicroRelief", 0f);   // v2.3：微起伏只作用于地表，别把树冠弄成噪点
             EditorUtility.SetDirty(treeMat);
             var waterMat = LoadOrCreateWaterMaterial("PlanetTerrainWater.mat");
 
@@ -86,9 +87,10 @@ public static class SetupPlanetTerrainDemo
             // v3.0：地表着色器按孪生烘焙的“离岸距离”做窄沙滩 → 鲜绿草地渐变
             landMat.SetFloat("_Radius", planet.radius);
             landMat.SetFloat("_WaterLevel", planet.waterLevel);
-            landMat.SetFloat("_SandWidth", 12f);
-            landMat.SetColor("_SandColor", new Color(0.98f, 0.86f, 0.48f, 1f));
+            landMat.SetFloat("_SandWidth", 8f);
+            landMat.SetColor("_SandColor", new Color(0.96f, 0.90f, 0.70f, 1f));
             landMat.SetFloat("_RimStrength", 1f);
+            landMat.SetFloat("_MicroRelief", 1f);   // v2.3：地表近景开启 5~10cm 伪微起伏
             EditorUtility.SetDirty(landMat);
 
             // v1.2：岸线泡沫带

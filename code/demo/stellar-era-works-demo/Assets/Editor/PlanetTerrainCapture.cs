@@ -7,7 +7,7 @@ using UnityEngine;
 /// <summary>
 /// Demo4 截图：v1.2 六视图 + 浅水特写 + 可挖掘演示（挖坑 + 旁边堆土）。
 /// 六视图：正面[0,0]、左[-90,0]、右[90,0]、后[180,0]、上[0,90]、下[0,-90]。
-/// 输出到 stellar-era-works/art/探索/数字孪生v2.1/，完成后退出编辑器。
+/// 输出到 stellar-era-works/art/探索/数字孪生v2.3/，完成后退出编辑器。
 /// 批处理：-batchmode -executeMethod PlanetTerrainCapture.CaptureAll
 /// </summary>
 public static class PlanetTerrainCapture
@@ -48,7 +48,7 @@ public static class PlanetTerrainCapture
             ApplyLightingQuality();
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
-            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.1");
+            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.3");
             Directory.CreateDirectory(_outDir);
 
             _cam.clearFlags = CameraClearFlags.SolidColor;
@@ -114,6 +114,28 @@ public static class PlanetTerrainCapture
                 }
                 Shoot("ground_sky");
                 _cam.nearClipPlane = 0.5f;
+            }
+
+            // ---- 1c. 近景地面：验证 5~10cm 微起伏的凹凸明暗（v2.3）----
+            int ri = FindReliefVertex(planet);
+            if (ri >= 0)
+            {
+                Vector3 rd = planet.Directions[ri];
+                _cam.transform.position = rd * (planet.radius + planet.Elevation[ri] + 2.6f);
+                AimSun(rd);
+                Vector3 rSun = _sun != null ? -_sun.transform.forward : rd;
+                Vector3 rTan = Vector3.ProjectOnPlane(rSun, rd);
+                if (rTan.sqrMagnitude < 1e-6f) rTan = Vector3.Cross(rd, Vector3.right);
+                rTan.Normalize();
+                _cam.transform.rotation = Quaternion.LookRotation((rTan - rd * 0.05f).normalized, rd);
+                _cam.fieldOfView = 75f;
+                _cam.nearClipPlane = 0.1f;
+                Shoot("ground_relief");
+                _cam.nearClipPlane = 0.5f;
+
+                // 俯视丘陵/小山区：看褶皱边界与起伏轮廓
+                LookFromAbove(planet, rd, 200f, 45f);
+                Shoot("closeup_relief");
             }
 
             // ---- 2. 浅水特写：验证“能看到水底但不过透” ----
@@ -271,6 +293,23 @@ public static class PlanetTerrainCapture
             if (planet.Directions[i].z < 0.35f) continue;
             float depth = planet.waterLevel - planet.Elevation[i];
             if (depth > bestDepth) { bestDepth = depth; best = i; }
+        }
+        return best;
+    }
+
+    /// <summary>v2.3：挑一个丘陵/小山区顶点（起伏最高的朝 +Z 陆地），用于近景起伏验证。</summary>
+    static int FindReliefVertex(ProceduralPlanet planet)
+    {
+        int best = -1;
+        float bestRelief = 0f;
+        var relief = planet.Relief;
+        if (relief == null) return -1;
+        for (int i = 0; i < planet.Directions.Length; i++)
+        {
+            if (planet.Wet[i]) continue;
+            Vector3 d = planet.Directions[i];
+            if (d.z < 0.35f) continue;
+            if (relief[i] > bestRelief) { bestRelief = relief[i]; best = i; }
         }
         return best;
     }

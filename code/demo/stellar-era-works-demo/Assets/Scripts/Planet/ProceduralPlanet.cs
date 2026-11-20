@@ -42,6 +42,16 @@ public class ProceduralPlanet : CelestialBody
     // 沙滩带与近岸水深都按这个距离铺开，而不是按高度——高度判定会让整块平原都变成沙黄。
     float[] _shoreDist;
 
+    // v2.3：陆地微地形修正量（米）与 70/90 分位的分区阈值（平原/丘陵/小山）
+    float[] _relief;
+    float _zonePlainCut;
+    float _zoneHillCut;
+    /// <summary>v2.3：每个顶点的微地形修正量（米），供取景脚本挑选丘陵/小山位置。</summary>
+    public float[] Relief => _relief;
+    bool _loggedColorShare;
+    int _bareCount, _dryCount, _landCount;
+    readonly List<float> _biomeSamples = new List<float>();
+
     // 参考 map 脚本的调色板
     // v3.0 戴森球风格：明快鲜绿草地 + 暖黄沙滩 + 饱和青绿海水；彻底去掉卡其/土褐等“死色”
     static readonly Color GrassLight = new Color(0.42f, 0.74f, 0.26f);
@@ -49,11 +59,12 @@ public class ProceduralPlanet : CelestialBody
     static readonly Color Sand = new Color(0.97f, 0.90f, 0.64f);
     // 黄绿色斑（不再是卡其），只用于大面积区域色差，保持生动
     static readonly Color Steppe = new Color(0.58f, 0.72f, 0.26f);
-    static readonly Color SoilBrown = new Color(0.66f, 0.62f, 0.36f);
+    static readonly Color SoilBrown = new Color(0.80f, 0.68f, 0.44f);
     static readonly Color SoilTan = new Color(0.80f, 0.80f, 0.50f);
-    // v3.1：干草原（黄绿）与裸地（暖沙土）——与鲜绿植被形成明确分区，但保持明亮不发灰
-    static readonly Color SteppeDry = new Color(0.72f, 0.74f, 0.38f);
-    static readonly Color BareEarth = new Color(0.85f, 0.71f, 0.47f);
+    // v3.1 / v2.3：干草原（黄褐）与裸地（暖沙土）——与戴森球参考对齐：
+    // 土色系整体偏暖、偏亮，不能是发灰发绿的卡其，否则远看整颗星球只剩一片绿。
+    static readonly Color SteppeDry = new Color(0.85f, 0.76f, 0.43f);
+    static readonly Color BareEarth = new Color(0.93f, 0.80f, 0.52f);
     static readonly Color Rock = new Color(0.36f, 0.35f, 0.36f);
     static readonly Color RockDark = new Color(0.20f, 0.19f, 0.20f);
     static readonly Color Snow = new Color(0.95f, 0.96f, 0.98f);
@@ -156,6 +167,12 @@ public class ProceduralPlanet : CelestialBody
         // v1.2：岸线圆润——近水扰动 + 局部平滑，做出被水冲刷的自然边界
         ErodeShores();
 
+        // v2.3：陆地微地形——平原 70% / 丘陵 20% / 小山 10%，边缘带褶皱，近岸淡出
+        var swRelief = System.Diagnostics.Stopwatch.StartNew();
+        ApplyRelief();
+        swRelief.Stop();
+        Debug.Log($"[Perf] ApplyRelief {swRelief.ElapsedMilliseconds} ms");
+
         if (enableTrees) BuildTreeSpecs();
 
         BuildLandObject();
@@ -205,6 +222,111 @@ public class ProceduralPlanet : CelestialBody
         }
 
         for (int i = 0; i < n; i++) Wet[i] = Elevation[i] <= waterLevel;
+    }
+
+    // ------------------------------------------------------------------ v2.3 陆地微地形
+
+    /// <summary>
+    /// v2.3：给陆地叠加三级微地形——平原 70%（±5cm）、丘陵 20%（峰谷 0.5~2m）、小山 10%（2~5m）。
+    /// 分区阈值取陆地区域的分位数，保证统计面积达标；分区噪声先做域扭曲，
+    /// 边界自然带褶皱，不会出现圆形铺开的大色块。
+    /// 所有起伏在近岸 18~90m 内平滑淡出，沙滩与水线保持干净。
+    /// </summary>
+    void ApplyRelief()
+    {
+        int n = Directions.Length;
+        _relief = new float[n];
+
+        var zone = new float[n];
+        var landZone = new List<float>(n);
+        for (int i = 0; i < n; i++)
+        {
+            zone[i] = ZoneField(Directions[i]);
+            if (!Wet[i]) landZone.Add(zone[i]);
+        }
+        if (landZone.Count < 16)
+        {
+            _zonePlainCut = 0.5f;
+            _zoneHillCut = 0.6f;
+            return;
+        }
+        landZone.Sort();
+        _zonePlainCut = QuantileSorted(landZone, 0.70f);
+        _zoneHillCut = QuantileSorted(landZone, 0.90f);
+
+        int plainCnt = 0, hillCnt = 0, knollCnt = 0;
+        for (int i = 0; i < n; i++)
+        {
+            if (Wet[i]) continue;
+            float shore = _shoreDist != null ? _shoreDist[i] : -1f;
+            float r = ReliefFor(Directions[i], zone[i], shore);
+            _relief[i] = r;
+            Elevation[i] += r;
+            if (zone[i] < _zonePlainCut) plainCnt++;
+            else if (zone[i] < _zoneHillCut) hillCnt++;
+            else knollCnt++;
+        }
+
+        int land = plainCnt + hillCnt + knollCnt;
+        float minR = 0f, maxR = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            if (Wet[i]) continue;
+            if (_relief[i] < minR) minR = _relief[i];
+            if (_relief[i] > maxR) maxR = _relief[i];
+        }
+        Debug.Log($"[Relief] land={land} plain={plainCnt * 100f / land:F1}% " +
+                  $"hill={hillCnt * 100f / land:F1}% knoll={knollCnt * 100f / land:F1}% " +
+                  $"cut={_zonePlainCut:F4}/{_zoneHillCut:F4} range={minR:F2}..{maxR:F2}m");
+    }
+
+    /// <summary>分区噪声：域扭曲后取 fBm，再叠一层高频打碎边界，避免出现圆滑的团块轮廓。</summary>
+    float ZoneField(Vector3 d)
+    {
+        Vector3 w = DomainWarp(d * 2.4f, seed + 941f, 0.85f);
+        float f = Fbm(w, seed + 947f, 3);
+        f += (Fbm(w * 2.7f, seed + 953f, 2) - 0.5f) * 0.22f;
+        return f;
+    }
+
+    float ReliefFor(Vector3 d, float zone, float shoreDist)
+    {
+        // 近岸淡出：沙滩带与水线保持干净，18m 内完全不动，90m 外满幅
+        float fade = shoreDist >= 0f ? SmoothRange(18f, 90f, shoreDist) : 1f;
+        if (fade <= 0f) return 0f;
+
+        float hillW = SmoothRange(_zonePlainCut - 0.035f, _zonePlainCut + 0.035f, zone);
+        float knollW = SmoothRange(_zoneHillCut - 0.030f, _zoneHillCut + 0.030f, zone);
+        hillW *= 1f - knollW;
+
+        // 平原：±5cm、波长约 60m 的细微起伏（视觉上不再是一块光滑三角面，对建筑无影响）
+        float plain = (Fbm(d * 17f, seed + 961f, 2) - 0.5f) * 0.10f;
+
+        if (hillW > 0.001f)
+        {
+            // 丘陵：峰谷 0.5~2m，主波长约 200m → 最大坡度 ≈ 2πA/λ ≈ 3.6°，满足 ≤5°
+            float amp = Mathf.Lerp(0.25f, 1.0f, Fbm(d * 1.6f, seed + 965f, 2));
+            float hill = (Fbm(d * 5.0f, seed + 963f, 3) - 0.5f) * 2f * amp;
+            // 叠中频扰动：丘体不对称、边缘带褶皱，而不是规则的圆包
+            hill *= 0.72f + 0.56f * Fbm(d * 9.0f, seed + 971f, 2);
+            plain += hill * hillW;
+        }
+        if (knollW > 0.001f)
+        {
+            // 小山：峰高 8~20m（约占半径 1~2%），ridged 噪声生成带脊线的不规则丘体；
+            // 这是六视图里唯一能看出“球面不平”的尺度，同时坡度约 15~20°，不做建筑用地
+            float amp = Mathf.Lerp(8.0f, 20.0f, Fbm(d * 1.2f, seed + 967f, 2));
+            float ridge = 1f - Mathf.Abs(Fbm(d * 2.6f, seed + 969f, 3) * 2f - 1f);
+            float knoll = Mathf.Pow(Mathf.Clamp01(ridge * 1.15f - 0.15f), 1.35f) * amp;
+            plain += knoll * knollW;
+        }
+        return plain * fade;
+    }
+
+    static float QuantileSorted(List<float> sorted, float fraction)
+    {
+        int idx = Mathf.Clamp(Mathf.RoundToInt(fraction * (sorted.Count - 1)), 0, sorted.Count - 1);
+        return sorted[idx];
     }
 
     /// <summary>
@@ -809,16 +931,22 @@ public class ProceduralPlanet : CelestialBody
             Color col = RegionColor(d);
 
             // v3.1 生物群系：陆地不再全被植被覆盖——按低频噪声分成
-            // 湿润草地（有植被/会成林）、干草原（黄绿、稀疏）、裸露土沙（无植被）三类。
-            // 实测 BiomeValue 在陆地上均值约 0.423、标准差 0.10；阈值按此校准：
-            // 裸地约 12%、干草原约 25%，其余为浓绿植被，保证“有分区但不喧宾夺主”。
+            // 湿润草地（有植被/会成林）、干草原（黄褐、稀疏）、裸露土沙（无植被）三类。
+            // v2.3：对齐戴森球参考——土色（干草原+裸地）合计约 35%，绿色约 65%。
             float biome = BiomeValue(d);
-            float bareW = SmoothStep01(Mathf.InverseLerp(0.50f, 0.59f, biome));
-            float dryW = SmoothStep01(Mathf.InverseLerp(0.43f, 0.55f, biome)) * (1f - bareW);
+            float bareW = SmoothStep01(Mathf.InverseLerp(0.515f, 0.595f, biome));
+            float dryW = SmoothStep01(Mathf.InverseLerp(0.440f, 0.555f, biome)) * (1f - bareW);
             Color dry = SteppeDry;
-            Color bare = Color.Lerp(SoilBrown, BareEarth, Mathf.Clamp01(Fbm(d * 5.0f, seed + 723f, 3) * 1.25f));
-            col = Color.Lerp(col, dry, dryW * 0.85f);
-            col = Color.Lerp(col, bare, bareW * 0.92f);
+            Color bare = Color.Lerp(SoilBrown, BareEarth, Mathf.Clamp01(0.35f + Fbm(d * 5.0f, seed + 723f, 3) * 1.1f));
+            col = Color.Lerp(col, dry, dryW * 0.95f);
+            col = Color.Lerp(col, bare, bareW);
+            if (!_loggedColorShare)
+            {
+                if (bareW > 0.5f) _bareCount++;
+                else if (dryW > 0.5f) _dryCount++;
+                _landCount++;
+                _biomeSamples.Add(biome);
+            }
 
             // v1.2：岸线沙带不再逐顶点涂色（会沿三角网出现阶梯/菱形），
             // 改由 VertexColorLit 用逐像素 SDF + 噪声混合，见 shader 中 _ShoreWidth。
@@ -861,6 +989,16 @@ public class ProceduralPlanet : CelestialBody
             // v2.1：alpha 存归一化离岸距离（0~160m），供着色器做沙滩→草地渐变
             col.a = _shoreDist != null ? Mathf.Clamp01(_shoreDist[i] / 160f) : 1f;
             cols[i] = col;
+        }
+
+        if (!_loggedColorShare && _landCount > 0)
+        {
+            _loggedColorShare = true;
+            _biomeSamples.Sort();
+            float P(float q) => _biomeSamples[Mathf.Clamp(Mathf.RoundToInt(q * (_biomeSamples.Count - 1)), 0, _biomeSamples.Count - 1)];
+            Debug.Log($"[Color] land={_landCount} bare={_bareCount * 100f / _landCount:F1}% " +
+                      $"dry={_dryCount * 100f / _landCount:F1}% tan={(_bareCount + _dryCount) * 100f / _landCount:F1}% " +
+                      $"biome p35={P(0.35f):F3} p50={P(0.50f):F3} p65={P(0.65f):F3} p75={P(0.75f):F3} p85={P(0.85f):F3}");
         }
         return cols;
     }
@@ -996,7 +1134,8 @@ public class ProceduralPlanet : CelestialBody
         for (int i = 0; i < _trees.Count; i++)
         {
             var t = _trees[i];
-            float elev = ElevationFor(t.dir, FinalField(t.dir));
+            // v2.3：树根要落在微地形上，否则丘陵/小山区的树会浮空或埋进土里
+            float elev = ElevationFor(t.dir, FinalField(t.dir)) + ReliefFor(t.dir, ZoneField(t.dir), -1f);
             float ground = radius + Mathf.Max(elev, 0.5f);
             Vector3 pos = t.dir * (ground - 0.4f);
             Quaternion rot = Quaternion.FromToRotation(Vector3.up, t.dir)

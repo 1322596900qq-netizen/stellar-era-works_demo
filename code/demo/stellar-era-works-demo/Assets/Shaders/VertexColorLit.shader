@@ -12,6 +12,7 @@ Shader "LittlePlanet/VertexColorLit"
         _SandColor ("Sand Color", Color) = (0.97, 0.90, 0.66, 1)
         _ShallowColor ("Shallow Water Tint", Color) = (0.28, 0.90, 0.86, 1)
         _RimStrength ("Atmosphere Rim", Range(0,2)) = 1
+        _MicroRelief ("Micro Relief (0=off)", Float) = 0
     }
     SubShader
     {
@@ -39,6 +40,7 @@ Shader "LittlePlanet/VertexColorLit"
         float _WaterLevel;
         float _SandWidth;
         float _RimStrength;
+        float _MicroRelief;
 
         // 3D value noise：只用于岸线扰动，无需额外贴图资源（每像素约 8 次 hash）
         float hash31(float3 p)
@@ -102,15 +104,41 @@ Shader "LittlePlanet/VertexColorLit"
             c.rgb += caus * 0.045 * causMask;
 
             // 草地/海床色斑：三级尺度叠加，既有大块深浅分区，也有细碎变化（戴森球那种有层次的表面）
-            // 上限压到 1.06，避免亮沙海床被乘法推过 1 直接削顶成死白
+            // 上限压到 1.08，避免亮沙海床被乘法推过 1 直接削顶成死白
             float mott = vnoise(objPos * 0.011) * 0.5
                        + vnoise(objPos * 0.055) * 0.3
                        + vnoise(objPos * 0.16) * 0.2;
-            c.rgb *= lerp(0.84, 1.06, mott);
+            c.rgb *= lerp(0.82, 1.08, mott);
 
             // 水底沙纹：透过半透明水面能看见底部细碎纹理，水才有“可透视”的实感
             float sandDetail = vnoise(objPos * 0.14 + float3(0.0, 0.0, objPos.x * 0.03));
             c.rgb *= 1.0 + (sandDetail - 0.5) * 0.14 * (1.0 - landMask);
+
+            // ---- v2.3 近景微起伏（5~10cm 级）----
+            // 顶点间距 8.8m 表达不了厘米级起伏，这里用高频噪声的二维梯度伪造凹凸法线：
+            // 只算明暗（不动真实法线，也不加贴图/顶点/绘制批次），近景地面立刻有密集凹凸；
+            // 远处按像素尺寸自动淡出，星球全景视角零开销、零闪烁。
+            if (_MicroRelief > 0.5)
+            {
+                float px = max(length(fwidth(objPos)) * 0.5, 1e-4);   // 单像素覆盖米数
+                float microFade = saturate(1.0 - (px - 0.08) / 0.55) * landMask;
+                if (microFade > 0.002)
+                {
+                    float3 Nw = normalize(IN.worldNormal);
+                    float3 Lw = normalize(_WorldSpaceLightPos0.xyz);
+                    float3 T1 = normalize(cross(Nw, abs(Nw.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));
+                    float3 T2 = cross(Nw, T1);
+                    float3 p = objPos * 7.0;
+                    float n0 = vnoise(p);
+                    float n1 = vnoise(p + T1 * 0.35);
+                    float n2 = vnoise(p + T2 * 0.35);
+                    float2 g = float2(n1 - n0, n2 - n0);
+                    float2 l = float2(dot(Lw, T1), dot(Lw, T2));
+                    float shade = dot(g, l) * 7.0;
+                    c.rgb *= 1.0 + shade * 0.30 * microFade;        // 凹凸明暗
+                    c.rgb *= 1.0 + (n0 - 0.5) * 0.15 * microFade;   // 细颗粒色差
+                }
+            }
 
             // v1.2.1 陡坡露岩：用插值法线算坡度，山脊清晰且不依赖顶点色分辨率
             // v3.1：只对露出水面的陆地生效。之前水下也混入岩灰，整片海床被染成灰色死水。
@@ -120,13 +148,18 @@ Shader "LittlePlanet/VertexColorLit"
 
             // v3.0 大气边缘光：正面几乎为 0，掠射角越强越亮，模拟贴着一层淡蓝大气
             // 这是“戴森球行星”最标志性的一笔，不用后处理、不用第二套 Pass
+            // v2.3：地面视角整片地形都处于掠射角，若不按相机高度淡出，会把地面洗成一片蓝白
+            //       （这就是“地面土地难看”的根因）。只在太空/高空视角才启用。
             float3 viewDir = normalize(_WorldSpaceCameraPos - IN.worldPos);
             float rim = pow(1.0 - saturate(dot(normalize(IN.worldNormal), viewDir)), 5.0);
+            float3 camObj = mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1.0)).xyz;
+            float camAlt = length(camObj) - _Radius;
+            float rimFade = smoothstep(150.0, 800.0, camAlt);
 
             o.Albedo = c.rgb;
             o.Metallic = _Metallic;
             o.Smoothness = _Glossiness;
-            o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength;
+            o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength * rimFade;
             o.Alpha = c.a;
         }
         ENDCG

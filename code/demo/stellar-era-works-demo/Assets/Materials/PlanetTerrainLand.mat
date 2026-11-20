@@ -28,16 +28,17 @@ Material:
     - _Glossiness: 0.12
     - _GrassWidth: 65
     - _Metallic: 0
+    - _MicroRelief: 1
     - _Radius: 1000
     - _RimStrength: 1
-    - _SandWidth: 12
+    - _SandWidth: 8
     - _ShoreWarp: 1
     - _ShoreWidth: 4
     - _UseVertexColor: 1
     - _WaterLevel: -2.6
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _SandColor: {r: 0.98, g: 0.86, b: 0.48, a: 1}
+    - _SandColor: {r: 0.96, g: 0.9, b: 0.7, a: 1}
     - _ShallowColor: {r: 0.28, g: 0.9, b: 0.86, a: 1}
     - _SteppeColor: {r: 0.8, g: 0.74, b: 0.38, a: 1}
   m_BuildTextureStacks: []

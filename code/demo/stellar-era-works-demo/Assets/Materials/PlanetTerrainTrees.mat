@@ -28,6 +28,7 @@ Material:
     - _Glossiness: 0.06
     - _GrassWidth: 120
     - _Metallic: 0
+    - _MicroRelief: 0
     - _Radius: 1000
     - _RimStrength: 0
     - _SandWidth: 30
