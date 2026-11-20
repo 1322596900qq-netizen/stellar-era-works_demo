@@ -11,7 +11,8 @@ public abstract class CelestialBody : MonoBehaviour
 {
     [Header("天体通用")]
     public float radius = 1000f;
-    [Range(4, 7)] public int subdivisions = 7;
+    // v2.4：4km 直径版本用 8 级细分，才能维持约 8.2m 的顶点间距（与 2km/7 级一致）
+    [Range(4, 8)] public int subdivisions = 7;
     public int seed = 20261119;
     [Tooltip("水面相对基准半径的高度（米）")]
     public float waterLevel = -2.6f;

@@ -10,18 +10,19 @@ using UnityEngine;
 public class PlanetAtmosphere : MonoBehaviour
 {
     [Header("太空视角（轮廓辉光）")]
-    public Color dayColor = new Color(0.35f, 0.66f, 1.0f);
-    public Color nightColor = new Color(0.05f, 0.12f, 0.35f);
-    public Color sunsetColor = new Color(1.0f, 0.66f, 0.36f);
-    public float shellIntensity = 1.15f;
+    // v2.4：对齐戴森球——更大更亮的蓝色大气晕（宽度 +约30%，亮度与蓝度上调）
+    public Color dayColor = new Color(0.42f, 0.72f, 1.0f);
+    public Color nightColor = new Color(0.06f, 0.15f, 0.40f);
+    public Color sunsetColor = new Color(1.0f, 0.70f, 0.42f);
+    public float shellIntensity = 1.40f;
     [Tooltip("辉光向外延伸的宽度（以行星角半径为 1 倍）")]
-    [Range(0.05f, 1.5f)] public float glowWidth = 0.40f;
-    [Range(0.5f, 6f)] public float glowPower = 2.2f;
+    [Range(0.05f, 1.5f)] public float glowWidth = 0.55f;
+    [Range(0.5f, 6f)] public float glowPower = 1.9f;
 
     [Header("地面视角（天空穹顶）")]
-    public Color zenithColor = new Color(0.10f, 0.32f, 0.78f);
-    public Color horizonColor = new Color(0.62f, 0.82f, 0.95f);
-    public Color hazeColor = new Color(0.78f, 0.86f, 0.90f);
+    public Color zenithColor = new Color(0.13f, 0.40f, 0.88f);
+    public Color horizonColor = new Color(0.68f, 0.87f, 1.0f);
+    public Color hazeColor = new Color(0.80f, 0.90f, 0.97f);
     public Color sunGlowColor = new Color(1.0f, 0.94f, 0.78f);
     [Tooltip("天空完全消失的高度（米），超过即纯黑太空")]
     public float skyHeight = 600f;

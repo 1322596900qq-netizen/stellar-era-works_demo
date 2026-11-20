@@ -5,10 +5,11 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Demo4 截图：v1.2 六视图 + 浅水特写 + 可挖掘演示（挖坑 + 旁边堆土）。
-/// 六视图：正面[0,0]、左[-90,0]、右[90,0]、后[180,0]、上[0,90]、下[0,-90]。
-/// 输出到 stellar-era-works/art/探索/数字孪生v2.3/，完成后退出编辑器。
-/// 批处理：-batchmode -executeMethod PlanetTerrainCapture.CaptureAll
+/// Demo4 截图：六视图 + 地面视角 + 微地形/岸线/浅水/深海特写 + 可挖掘演示。
+/// v2.4：同一套取景分别输出 2km（半径 1000 / 7 级）与 4km（半径 2000 / 8 级）两版。
+/// 批处理：-batchmode -executeMethod PlanetTerrainCapture.CaptureAll2km
+///         -batchmode -executeMethod PlanetTerrainCapture.CaptureAll4km
+/// 输出到 stellar-era-works/art/探索/数字孪生v2.4/{2km,4km}/，完成后退出编辑器。
 /// </summary>
 public static class PlanetTerrainCapture
 {
@@ -24,8 +25,17 @@ public static class PlanetTerrainCapture
     static string _outDir;
     static Light _sun;
     static PlanetAtmosphere _atmo;
+    static Material _captureLandMat;   // v2.4：临时材质实例，避免把 4km 半径写回 .mat 资产
 
-    public static void CaptureAll()
+    /// <summary>v2.4：2km 直径版本（半径 1000m，7 级细分，约 8.2m 顶点间距）。</summary>
+    public static void CaptureAll2km() { CaptureAll(1000f, 7, "2km"); }
+
+    /// <summary>v2.4：4km 直径版本（半径 2000m，8 级细分，保持同样的 8.2m 顶点间距）。</summary>
+    public static void CaptureAll4km() { CaptureAll(2000f, 8, "4km"); }
+
+    public static void CaptureAll() { CaptureAll2km(); }
+
+    static void CaptureAll(float radius, int subdiv, string subDir)
     {
         try
         {
@@ -37,18 +47,31 @@ public static class PlanetTerrainCapture
             if (planet == null) throw new Exception("ProceduralPlanet not found in " + ScenePath);
             if (_cam == null) throw new Exception("Main Camera not found");
 
+            // v2.4：出图前把星球切换到目标尺度。材质用临时实例改绝对半径，
+            // 否则 4km 的 _Radius 会被编辑器存回 .mat 资产，影响正常 2km 运行。
+            planet.radius = radius;
+            planet.subdivisions = subdiv;
+            if (planet.landMaterial != null)
+            {
+                _captureLandMat = new Material(planet.landMaterial);
+                _captureLandMat.SetFloat("_Radius", radius);
+                _captureLandMat.SetFloat("_WaterLevel", planet.waterLevel);
+                planet.landMaterial = _captureLandMat;
+            }
+
             // 编辑器非运行态需要显式重建
             planet.Rebuild();
             if (_atmo != null)
             {
                 _atmo.body = planet;
+                _atmo.skyHeight = radius * 0.6f;   // 4km 版天空穹顶也要按比例放大
                 _atmo.Build();
             }
 
-            ApplyLightingQuality();
+            ApplyLightingQuality(radius);
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
-            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.3");
+            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.4", subDir);
             Directory.CreateDirectory(_outDir);
 
             _cam.clearFlags = CameraClearFlags.SolidColor;
@@ -209,6 +232,7 @@ public static class PlanetTerrainCapture
             _cam.targetTexture = null;
             _rt.Release();
             UnityEngine.Object.DestroyImmediate(_rt);
+            if (_captureLandMat != null) UnityEngine.Object.DestroyImmediate(_captureLandMat);
             AssetDatabase.Refresh();
             EditorApplication.Exit(0);
         }
@@ -227,10 +251,11 @@ public static class PlanetTerrainCapture
         _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
     }
 
-    static void ApplyLightingQuality()
+    static void ApplyLightingQuality(float radius)
     {
         QualitySettings.shadows = ShadowQuality.All;
-        QualitySettings.shadowDistance = 3200f;
+        // 六视图相机距地表约 2.6R，阴影距离必须覆盖到（4km 版相应放大）
+        QualitySettings.shadowDistance = radius * 3.2f;
         QualitySettings.shadowCascades = 4;
         QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
     }
