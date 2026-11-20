@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: GrassBlade
+  m_Shader: {fileID: 4800000, guid: 836262d0f3537a740a1f55eef813e431, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _DryMix: 0.1
+    - _EdgeFade: 0.14
+    - _HeightMax: 0.62
+    - _HeightMin: 0.3
+    - _WidthRatio: 0.075
+    - _WindSpeed: 1.35
+    - _WindStrength: 0.14
+    m_Colors:
+    - _Ambient: {r: 0.36, g: 0.4, b: 0.36, a: 1}
+    - _DryColor: {r: 0.72, g: 0.82, b: 0.36, a: 1}
+    - _RootColor: {r: 0.26, g: 0.56, b: 0.19, a: 1}
+    - _SunColor: {r: 1, g: 0.98, b: 0.9, a: 1}
+    - _SunDir: {r: 0.35, g: 0.82, b: 0.45, a: 0}
+    - _TipColor: {r: 0.62, g: 0.93, b: 0.4, a: 1}
+  m_BuildTextureStacks: []
