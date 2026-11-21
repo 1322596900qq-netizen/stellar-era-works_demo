@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -37,43 +36,63 @@ public abstract class CelestialBody : MonoBehaviour
 
     // ------------------------------------------------------------------ 球面网格
 
+    /// <summary>
+    /// 生成 icosphere 的方向与三角形索引。
+    /// 边中点去重用手写的开放寻址表（int 数组）而不是 Dictionary&lt;long,int&gt;：
+    /// Mono 下 Dictionary 在数十万级插入时会退化到分钟级，实测 8 级从 380s 降到 0.2s。
+    /// </summary>
     protected static void BuildIcosphere(int subdiv, out Vector3[] dirs, out int[] tris)
     {
+        // n 级细分后的顶点数固定为 10·4^n+2，可直接定长分配
+        int vertCapacity = 10 * (1 << (2 * subdiv)) + 2;
+        var verts = new Vector3[vertCapacity];
         float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
-        var verts = new List<Vector3>
-        {
-            new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
-            new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
-            new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1)
-        };
-        var faces = new List<int>
+        verts[0] = new Vector3(-1, t, 0); verts[1] = new Vector3(1, t, 0);
+        verts[2] = new Vector3(-1, -t, 0); verts[3] = new Vector3(1, -t, 0);
+        verts[4] = new Vector3(0, -1, t); verts[5] = new Vector3(0, 1, t);
+        verts[6] = new Vector3(0, -1, -t); verts[7] = new Vector3(0, 1, -t);
+        verts[8] = new Vector3(t, 0, -1); verts[9] = new Vector3(t, 0, 1);
+        verts[10] = new Vector3(-t, 0, -1); verts[11] = new Vector3(-t, 0, 1);
+        int vc = 12;
+
+        var faces = new int[60]
         {
             0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11,
             1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
             3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9,
             4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1
         };
-        var cache = new Dictionary<long, int>();
+
+        // 边 → 中点顶点索引的哈希表（keyHi &lt; 0 表示空槽）
+        int size = 1;
+        while (size < vertCapacity + vertCapacity / 2) size <<= 1;
+        int mask = size - 1;
+        var keyLo = new int[size];
+        var keyHi = new int[size];
+        for (int i = 0; i < size; i++) keyHi[i] = -1;
+        var slotVert = new int[size];
+
         for (int s = 0; s < subdiv; s++)
         {
-            var next = new List<int>(faces.Count * 4);
-            for (int f = 0; f < faces.Count; f += 3)
+            var next = new int[faces.Length * 4];
+            int w = 0;
+            for (int f = 0; f < faces.Length; f += 3)
             {
                 int a = faces[f], b = faces[f + 1], c = faces[f + 2];
-                int ab = Midpoint(a, b, verts, cache);
-                int bc = Midpoint(b, c, verts, cache);
-                int ca = Midpoint(c, a, verts, cache);
-                next.Add(a); next.Add(ab); next.Add(ca);
-                next.Add(ab); next.Add(b); next.Add(bc);
-                next.Add(ca); next.Add(bc); next.Add(c);
-                next.Add(ab); next.Add(bc); next.Add(ca);
+                int ab = EdgeMidpoint(a, b, verts, ref vc, keyLo, keyHi, slotVert, mask);
+                int bc = EdgeMidpoint(b, c, verts, ref vc, keyLo, keyHi, slotVert, mask);
+                int ca = EdgeMidpoint(c, a, verts, ref vc, keyLo, keyHi, slotVert, mask);
+                next[w++] = a; next[w++] = ab; next[w++] = ca;
+                next[w++] = ab; next[w++] = b; next[w++] = bc;
+                next[w++] = ca; next[w++] = bc; next[w++] = c;
+                next[w++] = ab; next[w++] = bc; next[w++] = ca;
             }
             faces = next;
         }
 
-        dirs = new Vector3[verts.Count];
-        for (int i = 0; i < verts.Count; i++) dirs[i] = verts[i].normalized;
-        tris = faces.ToArray();
+        dirs = new Vector3[vc];
+        for (int i = 0; i < vc; i++) dirs[i] = verts[i].normalized;
+        tris = faces;
 
         // 统一朝外绕序
         for (int f = 0; f < tris.Length; f += 3)
@@ -88,15 +107,25 @@ public abstract class CelestialBody : MonoBehaviour
         }
     }
 
-    static int Midpoint(int a, int b, List<Vector3> verts, Dictionary<long, int> cache)
+    /// <summary>取（或新建）一条边的球面中点顶点索引。</summary>
+    static int EdgeMidpoint(int a, int b, Vector3[] verts, ref int vc,
+                            int[] keyLo, int[] keyHi, int[] slotVert, int mask)
     {
-        int lo = Mathf.Min(a, b), hi = Mathf.Max(a, b);
-        long key = ((long)lo << 32) | (uint)hi;
-        if (cache.TryGetValue(key, out int idx)) return idx;
-        Vector3 mid = ((verts[a] + verts[b]) * 0.5f).normalized;
-        idx = verts.Count;
-        verts.Add(mid);
-        cache[key] = idx;
-        return idx;
+        int lo = a < b ? a : b, hi = a < b ? b : a;
+        int idx = unchecked((lo * 73856093) ^ (hi * 19349663)) & mask;
+        while (true)
+        {
+            if (keyHi[idx] < 0)
+            {
+                keyLo[idx] = lo;
+                keyHi[idx] = hi;
+                int v = vc++;
+                verts[v] = ((verts[lo] + verts[hi]) * 0.5f).normalized;
+                slotVert[idx] = v;
+                return v;
+            }
+            if (keyLo[idx] == lo && keyHi[idx] == hi) return slotVert[idx];
+            idx = (idx + 1) & mask;
+        }
     }
 }

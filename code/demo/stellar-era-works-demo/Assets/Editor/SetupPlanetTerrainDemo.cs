@@ -19,34 +19,34 @@ public static class SetupPlanetTerrainDemo
     const string MaterialDir = "Assets/Materials";
     const string GrassMatPath = "Assets/Materials/GrassBlade.mat";
 
+    /// <summary>Demo4 = v3.0：4km 星球 + 球面草地 + 连续大气。菜单与批处理入口都按 v3.0 搭场景。</summary>
     [MenuItem("Stellar Era/Setup Demo4 Planet Terrain Scene")]
     public static void Run()
-    {
-        Setup(false);
-    }
-
-    public static void RunBatch()
-    {
-        Setup(true);
-    }
-
-    /// <summary>v3.0：4km 直径星球 + 球面草地（草只长在草地生物群系），供星球级草地出图。</summary>
-    [MenuItem("Stellar Era/Setup Demo4 Planet Grass (v3.0)")]
-    public static void RunV3()
     {
         Setup(false, 2000f, 8, true);
     }
 
-    public static void RunBatchV3()
+    public static void RunBatch()
     {
         Setup(true, 2000f, 8, true);
     }
 
+    /// <summary>v3.0 别名（出图管线沿用 RunBatchV3 入口）。</summary>
+    [MenuItem("Stellar Era/Setup Demo4 Planet Grass (v3.0)")]
+    public static void RunV3()
+    {
+        Run();
+    }
+
+    public static void RunBatchV3()
+    {
+        RunBatch();
+    }
+
     /// <summary>
-    /// Demo4 统一使用 4km 星球（半径 2000m）。
-    /// 交互版用 7 级细分（顶点间距 ≈16.4m，加载约 1 分钟）；8 级 ≈8.2m 仅留给离线出图（RunBatchV3）。
+    /// Demo4 统一使用 4km 星球（半径 2000m）、8 级细分（顶点间距 ≈8.2m）与星球草地。
     /// </summary>
-    static void Setup(bool exitWhenDone, float planetRadius = 2000f, int planetSubdiv = 7, bool withGrass = false)
+    static void Setup(bool exitWhenDone, float planetRadius = 2000f, int planetSubdiv = 8, bool withGrass = true)
     {
         try
         {
