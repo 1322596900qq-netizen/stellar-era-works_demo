@@ -252,7 +252,10 @@ public class ProceduralPlanet : CelestialBody
         SetStage("构建球面网格", 2);
         BuildIcosphere(subdivisions, out _icoDirs, out _icoTris);
         Directions = _icoDirs;
-        _vhHead = null;   // v3.0：顶点索引随方向数组重建
+        // v3.3：方向数组一变就重建顶点哈希（放在这里，运行时是后台线程，
+        // 不会把 12MB 索引的构建成本压到主线程第一帧）。
+        _vhHead = null;
+        BuildVertexHash();
         int n = _icoDirs.Length;
         Debug.Log($"[Perf] icosphere {swAll.ElapsedMilliseconds} ms ({n} verts)");
         SetStage("塑造地形", 10);
@@ -1233,7 +1236,9 @@ public class ProceduralPlanet : CelestialBody
         public bool valid;
     }
 
-    const int VHGrid = 48;
+    // v3.3：48 → 144。草皮采样一次要查 25600 个方向，48 的格子太粗（每格约 90 个顶点），
+    // 每帧同步重建高度贴图时会直接卡 0.4~0.8 秒；144 的格子每格约 10 个顶点，查询快一个数量级。
+    const int VHGrid = 144;
     int[] _vhHead;
     int[] _vhNext;
 

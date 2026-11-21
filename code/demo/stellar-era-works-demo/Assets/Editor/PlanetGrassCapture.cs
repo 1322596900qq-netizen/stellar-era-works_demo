@@ -169,6 +169,255 @@ public static class PlanetGrassCapture
         }
     }
 
+    /// <summary>
+    /// 诊断：模拟从太空连续下降到地面（不锁草场），逐帧记录渲染耗时 + 采样贴图重建耗时，
+    /// 用来定位「每次缩放卡 1 秒」的真实来源。产物是日志，不出图。
+    /// </summary>
+    public static void DiagZoom()
+    {
+        try { RunDiagZoom(); }
+        catch (Exception ex)
+        {
+            Debug.LogError("[DiagZoom] EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void RunDiagZoom()
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _cam = Camera.main;
+        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
+
+        var rig = _cam.GetComponent<PlanetCameraRig>();
+        if (rig != null) rig.enabled = false;
+
+        _planet.radius = 2000f;
+        _planet.subdivisions = 8;
+        _planet.landMaterial.SetFloat("_Radius", _planet.radius);
+        _planet.landMaterial.SetFloat("_WaterLevel", _planet.waterLevel);
+        _planet.Rebuild();
+        if (_atmo != null) { _atmo.body = _planet; _atmo.Build(); }
+
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
+        _cam.farClipPlane = 200000f;
+
+        _grass.grassShadow = true;
+        _grass.windEnabled = true;
+        _grass.windStrength = 0.24f;
+        // 关键：关掉锁定，模拟真实移动/缩放（贴图会因相机移动而重建）
+        _grass.lockPatchDirection = false;
+        GrassField.logPatchStats = true;
+
+        int gi = FindGrassPatchVertex(_planet);
+        if (gi < 0) throw new Exception("no grass vertex");
+        _up = _planet.Directions[gi].normalized;
+        _groundElev = _planet.Elevation[gi];
+        _fwd = FindSeawardTangent(_planet, _up);
+
+        var rt = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32);
+        rt.Create();
+        _cam.targetTexture = rt;
+
+        Vector3 ground = _up * (_planet.radius + _groundElev);
+        var sw = new System.Diagnostics.Stopwatch();
+        float prevH = -1f;
+        int frames = 160;
+        for (int i = 0; i < frames; i++)
+        {
+            float t = i / (frames - 1f);
+            float u = Mathf.SmoothStep(0f, 1f, t);
+            float alt = Mathf.Exp(Mathf.Lerp(Mathf.Log(5200f), Mathf.Log(1.2f), u));
+            float tilt = Mathf.Lerp(2f, 78f, u);
+            float fov = Mathf.Lerp(39.6f, 62f, u);
+            float back = alt * Mathf.Tan(tilt * Mathf.Deg2Rad);
+            SetCam(ground + _up * alt - _fwd * back, ground + _up * (alt * 0.35f), _up, fov,
+                   Mathf.Clamp(alt * 0.02f, 0.05f, 3f));
+            if (_atmo != null) _atmo.UpdateView(_cam, _sun);
+
+            sw.Restart();
+            _cam.Render();
+            sw.Stop();
+            double ms = sw.Elapsed.TotalMilliseconds;
+
+            float h = _grass.CameraHeight;
+            if (ms > 40.0 || (prevH > 0f && Mathf.Abs(h - prevH) > 30f && h < 200f))
+                Debug.Log($"[DiagZoom] frame={i} alt={alt:F1}m grassH={h:F1}m frame={ms:F1}ms lod={_grass.CurrentLodName}");
+            prevH = h;
+        }
+
+        _cam.targetTexture = null;
+        rt.Release();
+        UnityEngine.Object.DestroyImmediate(rt);
+        Debug.Log("[DiagZoom] done");
+        EditorApplication.Exit(0);
+    }
+
+    // ---------------- 验证：草地世界锚定 / 不长在水里 ----------------
+
+    public static void DiagGrass()
+    {
+        try { RunDiagGrass(); }
+        catch (Exception ex)
+        {
+            Debug.LogError("[DiagGrass] EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void RunDiagGrass()
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _cam = Camera.main;
+        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        var sunGo = GameObject.Find("Sun");
+        _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
+        if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
+
+        var rig = _cam.GetComponent<PlanetCameraRig>();
+        if (rig != null) rig.enabled = false;
+
+        _planet.radius = 2000f;
+        _planet.subdivisions = 8;
+        _planet.landMaterial.SetFloat("_Radius", _planet.radius);
+        _planet.landMaterial.SetFloat("_WaterLevel", _planet.waterLevel);
+        _planet.Rebuild();
+        if (_atmo != null) { _atmo.body = _planet; _atmo.Build(); }
+
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
+        _cam.farClipPlane = 200000f;
+
+        // 关掉风和草影：画面固定，才好判断草是不是钉在地面上
+        _grass.grassShadow = false;
+        _grass.windEnabled = false;
+        GrassField.windTimeOverride = 0f;
+        GrassField.logPatchStats = true;
+        _grass.lockPatchDirection = false;   // 不锁定：模拟真实移动
+
+        int gi = FindGrassPatchVertex(_planet);
+        if (gi < 0) throw new Exception("no grass vertex");
+        _up = _planet.Directions[gi].normalized;
+        _groundElev = _planet.Elevation[gi];
+        _fwd = FindSeawardTangent(_planet, _up);
+
+        // 只固定太阳，不锁草场（锚定测试必须让草场跟着相机走）
+        Vector3 side = Vector3.Cross(_up, _fwd).normalized;
+        Vector3 sunPos = (_up * 0.72f - _fwd * 0.45f + side * 0.20f).normalized;
+        if (_sun != null) _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
+        _grass.sunDirection = sunPos;
+
+        string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+        string outDir = Path.Combine(repoRoot, "Build", "diag_grass");
+        Directory.CreateDirectory(outDir);
+
+        _rt = new RenderTexture(1200, 1200, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        _rt.Create();
+        _cam.targetTexture = _rt;
+
+        // 1) 同朝向、相机沿前进方向挪 0 / 2 / 6 米：草必须跟着地面走，不能钉在屏幕上
+        DiagGroundCam(0f, 1.55f, 32f, 52f);
+        _cam.Render();                                   // 暖机一帧，等后台贴图上传
+        System.Threading.Thread.Sleep(600);
+        ShootTo(outDir, "anchor_0m");
+        DiagGroundCam(2f, 1.55f, 32f, 52f);
+        ShootTo(outDir, "anchor_2m");
+        DiagGroundCam(6f, 1.55f, 32f, 52f);
+        ShootTo(outDir, "anchor_6m");
+
+        // 2) 世界锚定数值断言：相机完全不动，只把「草场中心」平移 2m。
+        //    草叶挂在经纬格上，所以画面应该几乎不变；若草跟着草场中心走（旧实现），整片草会平移。
+        DiagGroundCam(0f, 1.55f, 32f, 52f);
+        Vector3 groundPt = _up * (_planet.radius + _groundElev);
+        Vector3 dirA = (groundPt - _planet.transform.position).normalized;
+        Vector3 dirB = (groundPt + _fwd * 2f - _planet.transform.position).normalized;
+        SetLockedDir(dirA);
+        var pa = ShootPixels(outDir, "lock_a");
+        SetLockedDir(dirB);
+        var pb = ShootPixels(outDir, "lock_b");
+        SetLockedDir(dirA);
+        var pa2 = ShootPixels(outDir, "lock_a2");
+        Debug.Log($"[DiagGrass] anchorDiff A~B={Diff01(pa, pb):P2} A~A2={Diff01(pa, pa2):P2}");
+        _grass.lockPatchDirection = false;
+
+        // 3) 平视草尖：看草高随机与边界高度
+        DiagGroundCam(0f, 0.72f, 4f, 58f);
+        ShootTo(outDir, "look_flat");
+
+        // 4) 30m 高空朝海看：水面/沙滩上不允许有草
+        DiagGroundCam(0f, 30f, 18f, 55f);
+        ShootTo(outDir, "shore_30m");
+
+        _cam.targetTexture = null;
+        _rt.Release();
+        UnityEngine.Object.DestroyImmediate(_rt);
+        GrassField.windTimeOverride = -1f;
+        AssetDatabase.Refresh();
+        Debug.Log("[DiagGrass] done");
+        EditorApplication.Exit(0);
+    }
+
+    /// <summary>站在草场上空看前方：offsetFwd 让整个机位沿 _fwd 平移（模拟走动）。</summary>
+    static void DiagGroundCam(float offsetFwd, float height, float pitchDeg, float fov)
+    {
+        Vector3 ground = _up * (_planet.radius + _groundElev);
+        float pitch = pitchDeg * Mathf.Deg2Rad;
+        float back = height / Mathf.Tan(pitch);
+        Vector3 camPos = ground + _up * height - _fwd * (back - offsetFwd);
+        Vector3 lookDir = (_fwd * Mathf.Cos(pitch) - _up * Mathf.Sin(pitch)).normalized;
+        SetCam(camPos, camPos + lookDir * 5000f, _up, fov, Mathf.Clamp(height * 0.02f, 0.05f, 3f));
+    }
+
+    static void ShootTo(string dir, string name)
+    {
+        ShootPixels(dir, name);
+    }
+
+    static void SetLockedDir(Vector3 dir)
+    {
+        _grass.lockPatchDirection = true;
+        _grass.lockedPatchDirection = dir;
+    }
+
+    /// <summary>两个画面的差异像素占比（每通道差值合计 > 24 记为不同）。</summary>
+    static float Diff01(Color32[] a, Color32[] b)
+    {
+        if (a == null || b == null || a.Length != b.Length) return 1f;
+        int diff = 0;
+        for (int i = 0; i < a.Length; i++)
+        {
+            int d = Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b);
+            if (d > 24) diff++;
+        }
+        return diff / (float)a.Length;
+    }
+
+    static Color32[] ShootPixels(string dir, string name)
+    {
+        if (_atmo != null) _atmo.UpdateView(_cam, _sun);
+        _cam.Render();
+        RenderTexture.active = _rt;
+        var tex = new Texture2D(_rt.width, _rt.height, TextureFormat.RGB24, false, false);
+        tex.ReadPixels(new Rect(0, 0, _rt.width, _rt.height), 0, 0);
+        tex.Apply();
+        if (!string.IsNullOrEmpty(name))
+        {
+            string file = Path.Combine(dir, name + ".png");
+            File.WriteAllBytes(file, tex.EncodeToPNG());
+            Debug.Log("[DiagGrass] saved " + file);
+        }
+        var px = tex.GetPixels32();
+        UnityEngine.Object.DestroyImmediate(tex);
+        RenderTexture.active = null;
+        return px;
+    }
+
     static void RunV32(bool withVideo)
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);

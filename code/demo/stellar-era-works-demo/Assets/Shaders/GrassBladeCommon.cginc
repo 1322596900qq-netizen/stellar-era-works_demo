@@ -31,11 +31,22 @@ float4 _NoGrassRects[4];    // xy = 中心 xz，zw = 半尺寸；被挖过的地
 // v3.0 星球模式：草叶贴到球面上，高度/草地遮罩来自运行时生成的采样贴图
 float _PlanetMode;
 float4 _PatchDir;           // 草场中心方向（单位向量）
+float4 _PatchTexDir;        // 采样贴图自己的世界中心（异步重建时可能略旧于 _PatchDir）
 float _PlanetRadius;        // 星球基准半径（米）
 float _GroundElev;          // 草场中心高程（米，相对基准半径）
 float _PatchSize;           // 采样贴图覆盖的边长（米）
 float _HeightRange;         // 贴图 R 通道编码的高程范围（±米）
 sampler2D _PatchTex;
+
+// v3.3 世界锚定：叶片挂在「经纬网格的格子」上，而不是相机切平面。
+// 相机移动时格子不跟着动，草才真正长在地面上；格子位置只与世界坐标有关。
+float4 _CellCam;            // xy = 相机脚下所在的经纬格索引（整数部分有效）
+float _CellLatStep;         // 纬度方向每格角度（弧度）
+float _CellLonStep;         // 经度方向每格角度（弧度）
+float _CellSide;            // 本环带方格边长（格数，奇数）
+float4 _Meridian;           // xyz = 经度 0 / 赤道方向（世界单位向量）
+float _GrassFade;           // LOD 交界处的密度渐入（0~1，按叶片哈希剔除）
+float _BandFade;            // 相邻环带的交叉淡入宽度（米），避免走路时环带边界“换一批草”
 
 // v3.2：地球三圈环流风场
 float4 _PlanetCenter;       // 星球中心（世界坐标）
@@ -156,6 +167,16 @@ struct GrassVertexOut
     fixed3 col;     // 叶片颜色（阴影 Pass 不用）
 };
 
+/// 格子哈希：一个整数格坐标 → [0,1)。用整数混合，避免大经纬索引在 float 里丢精度。
+float CellHash(int ix, int iy, int ik)
+{
+    uint h = ((uint)ix * 73856093u) ^ ((uint)iy * 19349663u) ^ ((uint)ik * 83492791u);
+    h ^= h >> 13;
+    h *= 1274126177u;
+    h ^= h >> 16;
+    return (float)(h & 0x00FFFFFFu) * (1.0 / 16777216.0);
+}
+
 GrassVertexOut GrassBuildVertex(uint vid)
 {
     GrassVertexOut g;
@@ -188,13 +209,33 @@ GrassVertexOut GrassBuildVertex(uint vid)
         else li = 4;
     }
 
-    float bf = (float)blade;
-    float2 rnd = hash21(bf + _Seed);
+    // ---- v3.3 世界锚定：叶片所属的格子只由「世界经纬索引」决定，与相机位置无关 ----
+    // 相机移动只会让窗口边缘整格进出，叶子本身不会跟着相机游泳。
+    float bf;
+    float lat = 0.0;
+    float lon = 0.0;
+    float clat = 1.0;
+    float slat = 0.0;
 
-    // 切平面上的偏移（米）：环内面积均匀 → sqrt
-    float rad = sqrt(lerp(_Inner * _Inner, _Outer * _Outer, rnd.x));
-    float ang = rnd.y * 6.2831853;
-    float2 off = float2(cos(ang), sin(ang)) * rad;
+    if (_PlanetMode > 0.5)
+    {
+        int side = max((int)(_CellSide + 0.5), 1);
+        int cells = side * side;
+        int s = (int)(blade % (uint)cells);        // 格子在本环带方格里的序号
+        int k = (int)(blade / (uint)cells);        // 格内第几根草
+        int2 pcam = int2((int)floor(_CellCam.x + 0.5), (int)floor(_CellCam.y + 0.5));
+        int2 pcell = pcam + int2(s % side - side / 2, s / side - side / 2);
+
+        bf = CellHash(pcell.x, pcell.y, k);
+        lat = (float)pcell.y * _CellLatStep;
+        lon = (float)pcell.x * _CellLonStep;
+        clat = cos(lat);
+        slat = sin(lat);
+    }
+    else
+    {
+        bf = (float)blade;
+    }
 
     // 每根草独立参数
     // v3.2 草高随机：最高与最低相差不超过 30%（0.70~1.00 × _HeightMax）。
@@ -211,14 +252,73 @@ GrassVertexOut GrassBuildVertex(uint vid)
 
     if (_PlanetMode > 0.5)
     {
-        // 球面：切平面偏移 → 球面方向，再按高程贴图把草根抬到真实地表
-        float3 pd = normalize(_PatchDir.xyz);
-        float3 reference = abs(pd.y) > 0.98 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
-        float3 t0 = normalize(cross(reference, pd));
-        float3 b0 = normalize(cross(pd, t0));
-        float3 rootDir = normalize(pd * _PlanetRadius + t0 * off.x + b0 * off.y);
+        // 经纬网格 → 球面：格中心方向 + 格内抖动
+        float3 axis = normalize(_PlanetAxis.xyz);
+        float3 M = _Meridian.xyz;                   // 经度 0 方向（已单位、已垂直轴）
+        float3 E0 = cross(axis, M);
 
-        float4 hm = tex2Dlod(_PatchTex, float4(off / _PatchSize + 0.5, 0.0, 0.0));
+        float cL = cos(lon);
+        float sL = sin(lon);
+        float3 radialL = M * cL + E0 * sL;          // 该经度的水平方向
+        float3 cdir = axis * slat + radialL * clat; // 格中心方向
+        float3 east = -M * sL + E0 * cL;            // 沿纬线向东
+        float3 north = axis * clat - radialL * slat; // 沿经线向北
+
+        float2 j = hash21(bf + _Seed * 3.17) * 2.0 - 1.0;
+        float cellLatM = _CellLatStep * _PlanetRadius;
+        float cellLonM = _CellLonStep * _PlanetRadius * clat;
+        float3 rootDir = normalize(cdir * _PlanetRadius
+                                 + east * (j.x * cellLonM * 0.5)
+                                 + north * (j.y * cellLatM * 0.5));
+
+        // 环带裁剪：以草场中心（相机脚下）为圆心，按真实米距切环。
+        // 边界做交叉淡入：相邻两带在交界附近同时存在、各自按哈希随机剔除，
+        // 否则相机一移动，整条环带边界就“换一批草”（各带格宽不同 → 叶片位置整体跳变）。
+        // 两带哈希互相独立，期望密度互补，过渡区内总密度仍然守恒。
+        float3 pd = normalize(_PatchDir.xyz);
+        float3 relC = rootDir * _PlanetRadius - pd * _PlanetRadius;
+        float distC = length(relC);
+        float bandW = max(_BandFade, 1e-3);
+        float bandFade = 1.0;
+        if (_Inner > 0.01)
+            bandFade *= smoothstep(_Inner - bandW * 0.5, _Inner + bandW * 0.5, distC);
+        bandFade *= 1.0 - smoothstep(_Outer - bandW * 0.5, _Outer + bandW * 0.5, distC);
+        if (hash11(bf * 31.7 + _Seed * 2.03) > bandFade)
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        // 高纬补偿：经线收敛后每格面积变小，按 cos(lat) 概率剔除以保持每平方米密度一致
+        if (hash11(bf * 17.31 + _Seed * 0.77) > saturate(clat / max(_CellCam.z, 1e-3)))
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        // LOD 交界处的密度渐入（用叶片哈希剔除，几何不变）
+        if (hash11(bf * 23.17 + _Seed * 1.31) > _GrassFade)
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        // 采样贴图的 UV 必须由「世界位置」反算：贴图中心可能落后于草场中心（异步重建），
+        // 用世界坐标算 UV 才能保证草根永远对得上地面（之前按相机切平面算，草会长到湖里）。
+        float3 td = normalize(_PatchTexDir.xyz);
+        float3 tref = abs(td.y) > 0.98 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
+        float3 tt = normalize(cross(tref, td));
+        float3 tb = normalize(cross(td, tt));
+        float3 relT = rootDir * _PlanetRadius - td * _PlanetRadius;
+        float2 uv = float2(dot(relT, tt), dot(relT, tb)) / max(_PatchSize, 1.0) + 0.5;
+
+        if (uv.x < 0.002 || uv.x > 0.998 || uv.y < 0.002 || uv.y > 0.998)
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        float4 hm = tex2Dlod(_PatchTex, float4(uv, 0.0, 0.0));
         // 只长在草地上：遮罩低的叶片按随机数剔除，边界是自然变稀而不是一条硬边
         if (hm.g * 0.999 < hash11(bf * 9.13 + _Seed * 1.7))
         {
@@ -229,8 +329,8 @@ GrassVertexOut GrassBuildVertex(uint vid)
         float elev = _GroundElev + (hm.r * 2.0 - 1.0) * _HeightRange;
         rootPos = rootDir * (_PlanetRadius + elev);
         upDir = rootDir;
-        baseX = t0;
-        baseZ = b0;
+        baseX = east;
+        baseZ = north;
 
         // v3.2 高度分层：
         //   B 通道 = 富饶度 → 富饶土壤上的草额外长高 30%；
@@ -241,7 +341,11 @@ GrassVertexOut GrassBuildVertex(uint vid)
     }
     else
     {
-        // 平原模式：直接用 xz 平面
+        // 平原模式：切平面上的偏移（米），环内面积均匀 → sqrt
+        float2 rnd = hash21(bf + _Seed);
+        float rad = sqrt(lerp(_Inner * _Inner, _Outer * _Outer, rnd.x));
+        float ang = rnd.y * 6.2831853;
+        float2 off = float2(cos(ang), sin(ang)) * rad;
         float2 rootXZ = _Center.xz + off;
 
         // 人为挖掘过的地方不再长草（矩形遮罩，覆盖坑口与土堆）

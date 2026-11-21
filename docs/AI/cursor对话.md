@@ -836,3 +836,60 @@ Unity球面星球相机交互，规则：
   `docs/可行性方案/探索/数字孪生/v3.2/20261121-数字孪生v3.2-草地高度分层与GPU开销.md`、
   `docs/可行性方案/探索/数字孪生/v3.2/20261121-数字孪生v3.2-风场可行性报告.md`；
 - 快照：`code/demo/script/探索/数字孪生v3.2/`。
+
+### 代码规范
+
+我现在需要你对：stellar-era-works\code\demo\stellar-era-works-demo
+进行代码规范，目的是为了对代码进行解耦以及更方便我审核和决策，
+由于我之前没有做过Unity项目所以我不好把控边界范围和定义规范需要你定义，
+但是你要按照我的思想来，我是做Android开发的，你看我的代码规范是这样设计的：
+```markdown
+开发规范：文件要进行分类归类以及解耦还需要架构思维。页面放在ui，内部划分activity，fragment，view（自定义view）对应的xml也要规范命名；实体放在entity；数据库接口是dao；通用工具放在tools；业务逻辑放在core（实例业务逻辑类似springboot里面是service。本来应该叫做service的但是Android里面service是单独的东西）/viewmodel（页面业务逻辑）；需要创建实体的管理者是manager；无需创建实例而是单例控制的是controller，如果涉及到service就放在service。
+```
+然后你要根据我的思想定义一份unity开发代码规范在：stellar-era-works\docs\可行性方案
+然后我审核审核，我审核通过之后我会决定定稿。
+关于代码注释，我的代码注释要求比较严格：
+1. 需要在类级别对类进行介绍 
+2. 需要介绍类种的全部成员变量 
+3. 方法需要介绍方法的用途以及全部的入参需要介绍，返回值也需要进行介绍。
+上述三点是硬性要求。
+接着是关于线程的设计，我很在乎线程，首先是我之前是协程不需要怎么关心线程池，我不知道cs有没有类似的协程，如果没有那就需要你对线程池进行设计。
+我之前做Android开发的时候UI的处理是严格在UI线程执行的，然后数据和持久化数据层是在IO层进行的。我希望现在也需要对UI线程和IO线程进行解耦避免出现UI跟玩家交互卡顿的问题。还有我希望线程都交给线程池管理，避免出现野线程，因为野线程几乎都会很难管理也是内存泄漏和拖垮CPU的根因。
+暂时我就想到这些。
+
+### 草地整合进 Demo4 + 缩放卡顿 + 草地脱节（2026-11-21）
+
+**用户指令（原文）**：这些你现在已经整合到Demo4里面了吗？我希望你把现在的草地整合到demo4里面，而且我发现demo4从星球级别切换到建筑级别之后每次缩放都会会卡一下卡大概1s很难受，排查原因。还有就是我发现现在Demo4在移动的时候地面平移但是草地还在原地，就很奇怪就脱节了感觉
+
+**结论**
+- 草地已经是 Demo4 场景本体：`Demo4PlanetTerrain.unity` 里 `planetMode: 1`、`patchTextureSize: 160`、
+  `windStrength: 0.24`，v3.2 的草高随机（≤30%）/富饶土壤 +30%/边界渐矮（≥−30%）/星球风场都跑在同一份
+  `GrassBladeCommon.cginc` 上，不需要再单独“搬一份”。
+- 缩放卡 1s 的根因：`GrassField.EnsurePatchTexture` 在**主线程**同步做了 160²=25600 次 `planet.SampleGround`
+  （实测 430~830ms），且 48³ 顶点哈希太粗（每格约 90 顶点，命中少）。→ 改为后台异步构建 + VHGrid 144。
+- 草地脱节的根因：叶片按“相机切平面”生成，相机一动整片草跟着相机平移，看起来就是地面在动、草钉在屏幕上。
+  → 改为**世界锚定**：叶片挂在固定经纬网格的格子上，采样贴图 UV 也由世界坐标反算。
+
+**改动**
+- `GrassField.cs`：`Band[]` 环带表（cellSize/inner/outer/side/perCell）；异步 `RequestPatch/PumpPatch`；
+  下发 `_CellCam/_CellLatStep/_CellLonStep/_CellSide/_Meridian/_GrassFade/_BandFade`；每带按 2° 分带取
+  `cosBand` 补偿经线收敛，格子完全世界锚定（相机移动只让窗口边缘整格进出）。
+- `GrassBladeCommon.cginc`：新增 `CellHash` 整数格哈希，叶片参数全部由格坐标决定；球面分支先求
+  `cdir/east/north` 再叠加格内抖动；环带裁剪加 `_BandFade` 交叉淡入（相邻两带在交界处各按哈希随机剔除，
+  期望密度守恒），消除走路时边界“换一批草”的跳动。
+- `ProceduralPlanet.cs`：`VHGrid 48 → 144`，顶点哈希改为运行时在后台线程构建，避免主线程首帧卡顿。
+- `PlanetGrassCapture.cs`：新增 `DiagZoom`（逐帧耗时 + 贴图重建耗时）与 `DiagGrass`（世界锚定 + 岸边）诊断。
+
+**实测证据**
+- `Build/diag_zoom.log`（修复前）：frame=48 838.4ms、frame=82 513.6ms、frame=101 435.4ms、frame=112 548.7ms；
+- `Build/diag_zoom2.log`（修复后）：仅 frame=0 140.5ms（首帧暖机），`[GrassPatch] build=14.7~25.3ms`，无 >40ms 帧；
+- `Build/diag_grass5.log`：`[GrassPatch] up n=160 lod=0 size=315m build=30.9ms`、
+  `anchorDiff A~B=31.28% A~A2=0.00%`（A~A2=0 证明渲染确定、无逐帧噪声）；
+- 出图：`Build/diag_grass/look_flat.png`（草叶正常、无环带空洞）、`shore_30m.png`（水面/沙滩无草）、
+  `anchor_0m/2m/6m.png`（镜头前移时草与地面同步）。
+
+**说明**
+- `anchorDiff A~B` 是“相机不动、只把草场中心平移 2m”的人造用例：近景环带窗口只有 6.5m 宽，整格进出会让
+  30% 像素变化，不代表锚定失败。实际走动时草场中心始终等于相机脚下、窗口对称，不会出现该偏移。
+
+

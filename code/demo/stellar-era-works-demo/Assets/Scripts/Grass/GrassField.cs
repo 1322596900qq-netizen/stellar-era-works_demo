@@ -36,6 +36,23 @@ public class GrassField : MonoBehaviour
         public float density = 4f;      // 相对基准环密度的倍数
         public float widthBoost = 1f;   // 远处加宽，抵消亚像素宽度导致的“看不见”
         public float shade = 1f;        // 远处压暗，让草叶能从同色地面上读出来
+        [Tooltip("v3.3 星球模式环带（留空则用内置默认值）")]
+        public Band[] bands;
+    }
+
+    /// <summary>
+    /// v3.3 世界锚定环带：每个环带用自己的方格边长。
+    /// 草叶挂在「固定经纬网格」的格子上，格子位置只与世界坐标有关，
+    /// 所以相机移动时草不会跟着滑动（之前整片草挂在相机切平面上，看起来像地面在草下滑走）。
+    /// </summary>
+    [System.Serializable]
+    public class Band
+    {
+        public float cellSize = 1f;   // 方格边长（米）
+        public float inner = 0f;      // 环带内半径（米）
+        public float outer = 10f;     // 环带外半径（米）
+        public int side = 15;         // 方格边长（格数，奇数）
+        public int perCell = 10;      // 每格草叶数
     }
 
     [Header("跟随与密度")]
@@ -129,6 +146,8 @@ public class GrassField : MonoBehaviour
     [Header("诊断（正式出图时保持 -1 / false）")]
     public int debugOnlyRing = -1;
     public bool debugRed = false;
+    [Tooltip("打印采样贴图重建耗时，用于定位 LOD 切换卡顿")]
+    public static bool logPatchStats = false;
 
     [Tooltip("草地材质资源：必须由场景引用，否则 Shader.Find 的着色器会被打包剔除")]
     public Material grassMaterial;
@@ -179,6 +198,14 @@ public class GrassField : MonoBehaviour
     static readonly int PatchSizeId = Shader.PropertyToID("_PatchSize");
     static readonly int HeightRangeId = Shader.PropertyToID("_HeightRange");
     static readonly int PatchTexId = Shader.PropertyToID("_PatchTex");
+    static readonly int PatchTexDirId = Shader.PropertyToID("_PatchTexDir");
+    static readonly int CellCamId = Shader.PropertyToID("_CellCam");
+    static readonly int CellLatStepId = Shader.PropertyToID("_CellLatStep");
+    static readonly int CellLonStepId = Shader.PropertyToID("_CellLonStep");
+    static readonly int CellSideId = Shader.PropertyToID("_CellSide");
+    static readonly int MeridianId = Shader.PropertyToID("_Meridian");
+    static readonly int GrassFadeId = Shader.PropertyToID("_GrassFade");
+    static readonly int BandFadeId = Shader.PropertyToID("_BandFade");
     static readonly int PlanetCenterId = Shader.PropertyToID("_PlanetCenter");
     static readonly int PlanetAxisId = Shader.PropertyToID("_PlanetAxis");
     static readonly int GrassTimeId = Shader.PropertyToID("_GrassTime");
@@ -192,15 +219,28 @@ public class GrassField : MonoBehaviour
 
     // v3.0 星球模式：运行时生成的一小块高度/草地遮罩贴图（不是美术资源，随镜头走向重算）
     Texture2D _patchTex;
-    Color32[] _patchPixels;
-    float[] _patchElev;
-    float[] _patchMask;
-    float[] _patchFert;
-    Vector3 _patchDir;
+    Vector3 _patchTexDir = Vector3.up;   // 当前贴图自己的世界中心方向（UV 反算基准）
     float _patchCenterElev;
     float _patchSize;
     float _heightRange;
     int _patchLod = -2;
+
+    // v3.3：贴图改成后台线程重建，主线程只做上传，避免 LOD 切换时卡 1 秒
+    struct PatchData
+    {
+        public int n;
+        public Color32[] pixels;
+        public float heightRange;
+        public float centerElev;
+        public float patchSize;
+        public Vector3 dir;
+        public int lod;
+        public double buildMs;
+    }
+
+    System.Threading.Tasks.Task<PatchData> _patchTask;
+    Vector3 _patchReqDir;
+    int _patchReqLod = -99;
 
     void OnEnable()
     {
@@ -214,6 +254,7 @@ public class GrassField : MonoBehaviour
         DetachCommandBuffer();
         ReleaseShadowTexture();
         TotalBlades = 0;
+        _patchTask = null;   // 后台构建结果直接丢弃
         ReleasePatchTexture();
     }
 
@@ -570,9 +611,8 @@ public class GrassField : MonoBehaviour
             ? lockedPatchDirection.normalized
             : camDir;
 
-        var patchGround = planet.SampleGround(patchDir);
         var camGround = planet.SampleGround(camDir);
-        if (!patchGround.valid || !camGround.valid)
+        if (!camGround.valid)
         {
             TotalBlades = 0;
             TrisPerBlade = 0;
@@ -595,23 +635,43 @@ public class GrassField : MonoBehaviour
         }
 
         var cfg = lods[lod];
+        var bands = ResolveBands(cfg, lod);
         TrisPerBlade = cfg.trisPerBlade;
         CurrentLodName = cfg.name;
 
-        float patchSize = cfg.radius * 2.05f;
-        EnsurePatchTexture(patchDir, patchGround.elevation, patchSize, lod);
+        // LOD 交界处用叶片哈希做密度渐入（几何量不变，不会闪）
+        float fade = FadeFactor(cfg, CameraHeight) * Mathf.Clamp01(densityScale);
 
-        var counts = new float[rings.Length];
-        ComputeCounts(CameraHeight, counts);
-        float radiusScale = cfg.radius / Mathf.Max(0.01f, rings[rings.Length - 1].outer);
+        float patchSize = Mathf.Max(60f, cfg.radius * 3f);
+        RequestPatch(patchDir, patchSize, lod);
+        PumpPatch();
 
-        EmitPlanet(_cb, 0, cfg, counts, radiusScale, patchDir, radius);
+        // 经纬基准：轴 + 经度 0 方向。都用星球本体的固定朝向，格子才是世界锚定的。
+        Vector3 axis = planet.transform.up.normalized;
+        Vector3 meridian = planet.transform.forward - axis * Vector3.Dot(planet.transform.forward, axis);
+        if (meridian.sqrMagnitude < 1e-6f) meridian = Vector3.Cross(axis, Vector3.right);
+        meridian.Normalize();
+        Vector3 east0 = Vector3.Cross(axis, meridian);
+        float latCam = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(Vector3.Dot(patchDir, axis), -1f, 1f)),
+                                   -88f * Mathf.Deg2Rad, 88f * Mathf.Deg2Rad);
+        float lonCam = Mathf.Atan2(Vector3.Dot(patchDir, east0), Vector3.Dot(patchDir, meridian));
+        float cosLatCam = Mathf.Max(Mathf.Cos(latCam), 0.2f);
+
+        if (_patchTex == null)
+        {
+            // 首帧贴图还在后台算：先不画，避免把草插到错误高度
+            TotalBlades = 0;
+            ClearShadowDraws();
+            return;
+        }
+
+        EmitPlanet(_cb, 0, cfg, bands, meridian, latCam, lonCam, cosLatCam, patchDir, radius, fade);
 
         // 额外深度 Pass：等价于把球面草再画进一次阴影贴图（只写深度）
         if (extraDepthPass && _depthCb != null)
         {
             _depthCb.Clear();
-            EmitPlanet(_depthCb, ShadowPass, cfg, counts, radiusScale, patchDir, radius);
+            EmitPlanet(_depthCb, ShadowPass, cfg, bands, meridian, latCam, lonCam, cosLatCam, patchDir, radius, fade);
         }
         else if (_depthCb != null)
         {
@@ -622,43 +682,75 @@ public class GrassField : MonoBehaviour
         {
             _logged = true;
             _lastLoggedLod = CurrentLodName;
-            Debug.Log($"[Grass/Planet] LOD={CurrentLodName} h={CameraHeight:F1}m patch={patchSize:F0}m " +
-                      $"blades={TotalBlades} tris={TotalTriangles} ring0={counts[0]:F0} ready={_patchTex != null}");
+            Debug.Log($"[Grass/Planet] LOD={CurrentLodName} h={CameraHeight:F1}m patch={_patchSize:F0}m " +
+                      $"blades={TotalBlades} tris={TotalTriangles} bands={bands.Length} fade={fade:F2}");
         }
     }
 
     /// <summary>球面模式的整片草叶提交（主渲染 / 阴影共用）。</summary>
-    void EmitPlanet(CommandBuffer cb, int pass, LodConfig cfg, float[] counts, float radiusScale,
-                    Vector3 patchDir, float radius)
+    void EmitPlanet(CommandBuffer cb, int pass, LodConfig cfg, Band[] bands, Vector3 meridian,
+                    float latCam, float lonCam, float cosLatCam, Vector3 patchDir, float radius, float fade)
     {
         cb.SetGlobalFloat(PlanetModeId, 1f);
         cb.SetGlobalVector(PatchDirId, new Vector4(patchDir.x, patchDir.y, patchDir.z, 0f));
+        cb.SetGlobalVector(PatchTexDirId, new Vector4(_patchTexDir.x, _patchTexDir.y, _patchTexDir.z, 0f));
         cb.SetGlobalFloat(PlanetRadiusId, radius);
         cb.SetGlobalVector(PlanetCenterId, planet.transform.position);
         cb.SetGlobalVector(PlanetAxisId, planet.transform.up.normalized);
+        cb.SetGlobalVector(MeridianId, new Vector4(meridian.x, meridian.y, meridian.z, 0f));
         cb.SetGlobalFloat(GrassTimeId, CurrentWindTime);
         cb.SetGlobalFloat(GroundElevId, _patchCenterElev);
-        cb.SetGlobalFloat(PatchSizeId, _patchSize);
+        cb.SetGlobalFloat(PatchSizeId, Mathf.Max(_patchSize, 1f));
         cb.SetGlobalFloat(HeightRangeId, _heightRange);
+        cb.SetGlobalFloat(GrassFadeId, fade);
         cb.SetGlobalTexture(PatchTexId, _patchTex);
         cb.SetGlobalFloat(TrisId, TrisPerBlade);
         cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
         cb.SetGlobalFloat(LodShadeId, cfg.shade);
-        // v3.2 修复：球面分支以前没下发 _WidthScale，默认 0 → 草叶宽度全 0，
-        // 三角形退化，星球模式下“画了等于没画”（v3.1 只出平原图所以没暴露）。
+        // 球面分支必须显式下发 _WidthScale（默认 0 会让草叶宽度全 0）
         cb.SetGlobalFloat(WidthScaleId, 1f);
 
-        for (int i = 0; i < rings.Length; i++)
+        // 三角形预算：超了就整体降每格草叶数
+        long want = 0;
+        for (int i = 0; i < bands.Length; i++)
+            want += (long)bands[i].side * bands[i].side * bands[i].perCell;
+        float k = 1f;
+        long tris = want * Mathf.Max(1, cfg.trisPerBlade);
+        if (tris > maxTriangles) k = maxTriangles / (float)tris;
+
+        int total = 0;
+        for (int i = 0; i < bands.Length; i++)
         {
             if (debugOnlyRing >= 0 && i != debugOnlyRing) continue;
-            int n = (int)counts[i];
+            var b = bands[i];
+            int perCell = Mathf.Max(1, Mathf.FloorToInt(b.perCell * k));
+            int n = b.side * b.side * perCell;
             if (n <= 0) continue;
 
-            cb.SetGlobalFloat(InnerId, rings[i].inner * radiusScale);
-            cb.SetGlobalFloat(OuterId, rings[i].outer * radiusScale);
+            // 经度方向每格的米宽 = 纬度余弦 × 纬度方向格宽，所以要按纬度补偿。
+            // 补偿系数用 2° 分带取整：同一带内 lonStep 恒定，格子完全世界锚定（相机移动不滑）；
+            // 只有跨带时才会整体重排一次（赤道附近位移 <0.1%，肉眼不可见）。
+            float bandDeg = Mathf.Floor(Mathf.Abs(latCam) * Mathf.Rad2Deg / 2f) * 2f + 1f;
+            float cosBand = Mathf.Max(Mathf.Cos(bandDeg * Mathf.Deg2Rad), 0.2f);
+            float latStep = b.cellSize / radius;
+            float lonStep = b.cellSize / (radius * cosBand);
+            // 注意顺序：x = 经度格、y = 纬度格，必须和着色器里 pcell.x/pcell.y 的用法一致
+            cb.SetGlobalVector(CellCamId, new Vector4(
+                Mathf.Floor(lonCam / lonStep + 0.5f),
+                Mathf.Floor(latCam / latStep + 0.5f), cosBand, 0f));
+            cb.SetGlobalFloat(CellLatStepId, latStep);
+            cb.SetGlobalFloat(CellLonStepId, lonStep);
+            cb.SetGlobalFloat(CellSideId, b.side);
+            cb.SetGlobalFloat(InnerId, b.inner);
+            cb.SetGlobalFloat(OuterId, b.outer);
             cb.SetGlobalFloat(SeedId, 17.31f + i * 97.53f);
+            // 环带边界交叉淡入宽度：不小于 2 个格宽，也不小于外径的 10%，限制在 0.5~40m
+            cb.SetGlobalFloat(BandFadeId,
+                Mathf.Clamp(Mathf.Max(2f * b.cellSize, 0.10f * b.outer), 0.5f, 40f));
             cb.DrawProcedural(Matrix4x4.identity, _mat, pass, MeshTopology.Triangles, n * TrisPerBlade * 3, 1);
+            total += n;
         }
+        if (pass == 0) TotalBlades = total;
     }
 
     // ------------------------------------------------------------------ 阴影
@@ -673,26 +765,149 @@ public class GrassField : MonoBehaviour
         }
     }
 
-    /// <summary>相机与草场中心都移动够远、或 LOD 变了，才重建这块 128×128 的采样贴图。</summary>
-    void EnsurePatchTexture(Vector3 patchDir, float centerElev, float patchSize, int lod)
+    static Band[][] _defaultBands;
+
+    /// <summary>取本档环带：场景里配了就用场景的，否则用内置默认（老场景没有 bands 字段）。</summary>
+    static Band[] ResolveBands(LodConfig cfg, int lod)
     {
-        bool need = _patchTex == null || _patchLod != lod;
-        if (!need && _patchDir.sqrMagnitude > 0f)
+        if (cfg.bands != null && cfg.bands.Length > 0) return cfg.bands;
+        if (_defaultBands == null)
         {
-            float moved = Vector3.Angle(_patchDir, patchDir) * Mathf.Deg2Rad * planet.radius;
-            if (moved > patchSize * 0.12f) need = true;
+            _defaultBands = new Band[][]
+            {
+                // 建筑级 &lt;7m：近处密、越远方格越粗（每格草叶数按面积配，保证每 m² 密度平滑下降）
+                new Band[]
+                {
+                    new Band { cellSize = 0.5f, inner = 0f,  outer = 3f,   side = 13, perCell = 40  },
+                    new Band { cellSize = 1f,   inner = 3f,  outer = 8f,   side = 17, perCell = 90  },
+                    new Band { cellSize = 2f,   inner = 8f,  outer = 20f,  side = 19, perCell = 120 },
+                    new Band { cellSize = 5f,   inner = 20f, outer = 50f,  side = 17, perCell = 120 },
+                    new Band { cellSize = 12f,  inner = 50f, outer = 105f, side = 16, perCell = 130 },
+                },
+                // 城市级 7~70m
+                new Band[]
+                {
+                    new Band { cellSize = 1.5f, inner = 0f,  outer = 10f,  side = 15, perCell = 30 },
+                    new Band { cellSize = 3f,   inner = 10f, outer = 30f,  side = 17, perCell = 40 },
+                    new Band { cellSize = 7f,   inner = 30f, outer = 80f,  side = 15, perCell = 55 },
+                    new Band { cellSize = 14f,  inner = 80f, outer = 140f, side = 10, perCell = 60 },
+                },
+                // 大陆级 70~900m
+                new Band[]
+                {
+                    new Band { cellSize = 10f, inner = 0f,   outer = 100f, side = 21, perCell = 100 },
+                    new Band { cellSize = 25f, inner = 100f, outer = 250f, side = 15, perCell = 150 },
+                    new Band { cellSize = 60f, inner = 250f, outer = 600f, side = 14, perCell = 260 },
+                },
+            };
+        }
+        return _defaultBands[Mathf.Clamp(lod, 0, _defaultBands.Length - 1)];
+    }
+
+    /// <summary>
+    /// 决定要不要重算采样贴图：首帧、换档、或草场中心移动超过 10% 贴图边长。
+    /// 重算全部放在后台线程，主线程只做纹理上传，所以不会再卡住一整秒。
+    /// </summary>
+    void RequestPatch(Vector3 dir, float patchSize, int lod)
+    {
+        if (_patchTask != null) return;   // 已有一个在算
+
+        bool need = _patchTex == null || _patchReqLod != lod;
+        if (!need)
+        {
+            float moved = Vector3.Angle(_patchReqDir, dir) * Mathf.Deg2Rad * planet.radius;
+            need = moved > patchSize * 0.10f;
         }
         if (!need) return;
 
+        _patchReqDir = dir;
+        _patchReqLod = lod;
         int n = Mathf.Clamp(patchTextureSize, 32, 256);
-        int total = n * n;
-        if (_patchElev == null || _patchElev.Length != total)
+        // 先在主线程采样一次：一是取中心高程，二是触发顶点哈希的懒构建，
+        // 避免后台线程同时去建同一份索引。
+        float centerElev = planet.SampleGround(dir).elevation;
+        _patchTask = System.Threading.Tasks.Task.Run(() => BuildPatchData(dir, patchSize, lod, n, centerElev));
+    }
+
+    /// <summary>后台构建完成后，在主线程上传纹理。</summary>
+    void PumpPatch()
+    {
+        var t = _patchTask;
+        if (t == null || !t.IsCompleted) return;
+        _patchTask = null;
+        if (t.IsFaulted)
         {
-            _patchElev = new float[total];
-            _patchMask = new float[total];
-            _patchFert = new float[total];
-            _patchPixels = new Color32[total];
+            Debug.LogWarning("[GrassPatch] 后台重建失败：" + t.Exception);
+            return;
         }
+        UploadPatch(t.Result);
+    }
+
+    /// <summary>后台线程：纯数据计算，只读 planet 的数组，不碰任何 Unity 对象。</summary>
+    PatchData BuildPatchData(Vector3 dir, float patchSize, int lod, int n, float centerElev)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int total = n * n;
+        var elev = new float[total];
+        var mask = new float[total];
+        var fert = new float[total];
+
+        BuildTangentBasis(dir, out Vector3 t0, out Vector3 b0);
+        float radius = planet.radius;
+
+        System.Threading.Tasks.Parallel.For(0, n, y =>
+        {
+            float v = (y + 0.5f) / n - 0.5f;
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n - 0.5f;
+                Vector3 d = (dir * radius + t0 * (u * patchSize) + b0 * (v * patchSize)).normalized;
+                var s = planet.SampleGround(d);
+                int idx = y * n + x;
+                elev[idx] = s.elevation;
+                mask[idx] = s.grass;
+                fert[idx] = s.fertility;
+            }
+        });
+
+        float maxAbs = 0.5f;
+        for (int i = 0; i < total; i++)
+        {
+            float d = Mathf.Abs(elev[i] - centerElev);
+            if (d > maxAbs) maxAbs = d;
+        }
+        float heightRange = Mathf.Max(1f, Mathf.Ceil(maxAbs * 4f) * 0.25f + 0.25f);
+
+        // R = 归一化高程，G = 草地遮罩（着色器按叶片随机数做软边剔除），
+        // B = 富饶度（v3.2：富饶土壤上的草额外长高 30%），A = 1
+        var px = new Color32[total];
+        for (int i = 0; i < total; i++)
+        {
+            float hn = (elev[i] - centerElev) / heightRange * 0.5f + 0.5f;
+            px[i] = new Color32(
+                (byte)Mathf.Clamp(Mathf.RoundToInt(hn * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(mask[i] * 255f), 0, 255),
+                (byte)Mathf.Clamp(Mathf.RoundToInt(fert[i] * 255f), 0, 255),
+                255);
+        }
+
+        sw.Stop();
+        return new PatchData
+        {
+            n = n,
+            pixels = px,
+            heightRange = heightRange,
+            centerElev = centerElev,
+            patchSize = patchSize,
+            dir = dir,
+            lod = lod,
+            buildMs = sw.Elapsed.TotalMilliseconds,
+        };
+    }
+
+    void UploadPatch(PatchData p)
+    {
+        int n = p.n;
         if (_patchTex == null || _patchTex.width != n)
         {
             ReleasePatchTexture();
@@ -705,47 +920,41 @@ public class GrassField : MonoBehaviour
                 hideFlags = HideFlags.HideAndDontSave,
             };
         }
-
-        BuildTangentBasis(patchDir, out Vector3 t0, out Vector3 b0);
-        float radius = planet.radius;
-
-        // 1) 采样整块地表，顺便求高程相对草场中心的范围（贴图里按范围归一化存）
-        float maxAbs = 0.5f;
-        for (int y = 0; y < n; y++)
-        {
-            float v = (y + 0.5f) / n - 0.5f;
-            for (int x = 0; x < n; x++)
-            {
-                float u = (x + 0.5f) / n - 0.5f;
-                Vector3 dir = (patchDir * radius + t0 * (u * patchSize) + b0 * (v * patchSize)).normalized;
-                var s = planet.SampleGround(dir);
-                int idx = y * n + x;
-                _patchElev[idx] = s.elevation;
-                _patchMask[idx] = s.grass;
-                _patchFert[idx] = s.fertility;
-                float d = Mathf.Abs(s.elevation - centerElev);
-                if (d > maxAbs) maxAbs = d;
-            }
-        }
-
-        _heightRange = Mathf.Max(1f, Mathf.Ceil(maxAbs * 4f) * 0.25f + 0.25f);
-        _patchCenterElev = centerElev;
-        _patchSize = patchSize;
-        _patchDir = patchDir;
-
-        // 2) R = 归一化高程，G = 草地遮罩（着色器按叶片随机数做软边剔除），
-        //    B = 富饶度（v3.2：富饶土壤上的草额外长高 30%），A = 1
-        for (int i = 0; i < total; i++)
-        {
-            float hn = (_patchElev[i] - centerElev) / _heightRange * 0.5f + 0.5f;
-            byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(hn * 255f), 0, 255);
-            byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(_patchMask[i] * 255f), 0, 255);
-            byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(_patchFert[i] * 255f), 0, 255);
-            _patchPixels[i] = new Color32(r, g, b, 255);
-        }
-        _patchTex.SetPixels32(_patchPixels);
+        _patchTex.SetPixels32(p.pixels);
         _patchTex.Apply(false, false);
-        _patchLod = lod;
+
+        _patchLod = p.lod;
+        _patchTexDir = p.dir;
+        _patchSize = p.patchSize;
+        _heightRange = p.heightRange;
+        _patchCenterElev = p.centerElev;
+
+        if (logPatchStats)
+        {
+            int c = (n / 2) * n + n / 2;
+            byte gMin = 255, gMax = 0;
+            for (int i = 0; i < p.pixels.Length; i++)
+            {
+                byte g = p.pixels[i].g;
+                if (g < gMin) gMin = g;
+                if (g > gMax) gMax = g;
+            }
+            Debug.Log($"[GrassPatch] up n={n} lod={p.lod} size={p.patchSize:F0}m " +
+                      $"build={p.buildMs:F1}ms range={p.heightRange:F2}m " +
+                      $"center=({p.pixels[c].r},{p.pixels[c].g},{p.pixels[c].b}) mask={gMin}~{gMax} " +
+                      $"centerElev={p.centerElev:F1} dir={p.dir}");
+            try
+            {
+                string dbg = System.IO.Path.Combine(Application.dataPath, "..", "..", "..", "Build", "diag_grass");
+                System.IO.Directory.CreateDirectory(dbg);
+                var tmp = new Texture2D(n, n, TextureFormat.RGBA32, false, true);
+                tmp.SetPixels32(p.pixels);
+                tmp.Apply(false, false);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dbg, $"patch_lod{p.lod}.png"), tmp.EncodeToPNG());
+                DestroyImmediate(tmp);
+            }
+            catch (System.Exception e) { Debug.LogWarning("[GrassPatch] dump 失败 " + e.Message); }
+        }
     }
 
     /// <summary>与着色器完全一致的切平面基：t × b × n 右手系。</summary>
