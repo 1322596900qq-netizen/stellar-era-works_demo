@@ -131,9 +131,35 @@ public class ProceduralPlanet : CelestialBody
     public int TreeCount => _trees != null ? _trees.Count : 0;
     public Vector3 TreeDirection(int i) => _trees[i].dir;
 
+    /// <summary>是否正在生成（HUD 显示加载层用）。</summary>
+    public bool IsGenerating { get; private set; }
+    /// <summary>当前生成阶段名，后台线程写入。</summary>
+    public string BuildStage => System.Threading.Volatile.Read(ref _stage);
+    /// <summary>生成进度 0~100，后台线程写入。</summary>
+    public int BuildProgress => System.Threading.Volatile.Read(ref _progress);
+
+    string _stage = "";
+    int _progress;
+    bool _workerDone;
+    System.Exception _workerError;
+
+    void SetStage(string stage, int progress)
+    {
+        System.Threading.Volatile.Write(ref _stage, stage);
+        System.Threading.Volatile.Write(ref _progress, progress);
+    }
+
     void Awake()
     {
-        if (buildOnAwake) Rebuild();
+        if (buildOnAwake) StartCoroutine(BuildRoutine());
+    }
+
+    /// <summary>运行时异步重建：地形计算放后台线程，主线程只画进度并在最后建网格。</summary>
+    public void RebuildAsync()
+    {
+        if (IsGenerating) return;
+        StopAllCoroutines();
+        StartCoroutine(BuildRoutine());
     }
 
     void OnDestroy()
@@ -146,12 +172,84 @@ public class ProceduralPlanet : CelestialBody
 
     // ------------------------------------------------------------------ 生成
 
+    /// <summary>同步重建（编辑器 / 批处理出图用）。</summary>
     public override void Rebuild()
     {
+        IsGenerating = true;
+        IsBuilt = false;
+        try
+        {
+            GenerateData();
+            SetStage("生成地表网格", 93);
+            BuildLandObject();
+            SetStage("生成水体", 96);
+            BuildWaterObject();
+            SetStage("生成树木", 99);
+            BuildTreeObject();
+            IsBuilt = true;
+            SetStage("", 100);
+        }
+        finally
+        {
+            IsGenerating = false;
+        }
+    }
+
+    /// <summary>运行时异步重建：地形计算放到后台线程，主线程只画进度并在最后建网格。</summary>
+    System.Collections.IEnumerator BuildRoutine()
+    {
+        IsGenerating = true;
+        IsBuilt = false;
+        SetStage("准备", 0);
+        yield return null;
+
+        _workerError = null;
+        System.Threading.Volatile.Write(ref _workerDone, false);
+        var worker = new System.Threading.Thread(GenerateThread) { IsBackground = true };
+        worker.Start();
+        while (!System.Threading.Volatile.Read(ref _workerDone)) yield return null;
+        worker.Join();
+
+        if (_workerError != null)
+        {
+            Debug.LogError("[Planet] 生成失败：" + _workerError);
+            SetStage("", 0);
+            IsGenerating = false;
+            yield break;
+        }
+
+        SetStage("生成地表网格", 93);
+        yield return null;
+        BuildLandObject();
+        SetStage("生成水体", 96);
+        yield return null;
+        BuildWaterObject();
+        SetStage("生成树木", 99);
+        yield return null;
+        BuildTreeObject();
+        IsBuilt = true;
+        IsGenerating = false;
+        SetStage("", 100);
+    }
+
+    void GenerateThread()
+    {
+        try { GenerateData(); }
+        catch (System.Exception e) { _workerError = e; }
+        finally { System.Threading.Volatile.Write(ref _workerDone, true); }
+    }
+
+    /// <summary>纯数据计算（不创建 Unity 对象），可在后台线程执行。</summary>
+    void GenerateData()
+    {
+        var swAll = System.Diagnostics.Stopwatch.StartNew();
+        SetStage("构建球面网格", 2);
         BuildIcosphere(subdivisions, out _icoDirs, out _icoTris);
         Directions = _icoDirs;
         _vhHead = null;   // v3.0：顶点索引随方向数组重建
         int n = _icoDirs.Length;
+        Debug.Log($"[Perf] icosphere {swAll.ElapsedMilliseconds} ms ({n} verts)");
+        SetStage("塑造地形", 10);
 
         // v2.4：每次重建都重新统计一次地表配比（2km / 4km 两次出图各要看一次日志）
         _loggedColorShare = false;
@@ -182,25 +280,27 @@ public class ProceduralPlanet : CelestialBody
 
         // v1.2：岸线圆润——近水扰动 + 局部平滑，做出被水冲刷的自然边界
         ErodeShores();
+        Debug.Log($"[Perf] field+lakes+shore {swAll.ElapsedMilliseconds} ms");
+        SetStage("微地形", 45);
 
         // v2.3：陆地微地形——平原 70% / 丘陵 20% / 小山 10%，边缘带褶皱，近岸淡出
         var swRelief = System.Diagnostics.Stopwatch.StartNew();
         ApplyRelief();
         swRelief.Stop();
         Debug.Log($"[Perf] ApplyRelief {swRelief.ElapsedMilliseconds} ms");
+        SetStage("地表配色", 62);
 
         // v2.4：沙地/土壤/草地的分位数阈值（25/25/50），在树与配色之前定好
         var swSurf = System.Diagnostics.Stopwatch.StartNew();
         ComputeSurfaceCuts();
         swSurf.Stop();
         Debug.Log($"[Perf] ComputeSurfaceCuts {swSurf.ElapsedMilliseconds} ms");
+        SetStage("森林分布", 74);
 
         if (enableTrees) BuildTreeSpecs();
-
-        BuildLandObject();
-        BuildWaterObject();
-        BuildTreeObject();
-        IsBuilt = true;
+        Debug.Log($"[Perf] trees {swAll.ElapsedMilliseconds} ms");
+        SetStage("整理数据", 92);
+        Debug.Log($"[Perf] rebuild data {swAll.ElapsedMilliseconds} ms");
     }
 
     /// <summary>v1.2 岸线圆润：水线附近叠加噪声扰动，再做两遍局部拉普拉斯平滑，磨掉三角网尖角。</summary>
@@ -1141,6 +1241,14 @@ public class ProceduralPlanet : CelestialBody
             }
         }
         return best;
+    }
+
+    /// <summary>相机防穿地用：返回方向（本地坐标）上最近顶点的地表高程；未生成时返回 0。</summary>
+    public override float SampleElevation(Vector3 dir)
+    {
+        if (!IsBuilt || Directions == null || Elevation == null) return 0f;
+        int i = FindNearestVertex(dir);
+        return i >= 0 ? Elevation[i] : 0f;
     }
 
     /// <summary>v3.0：给草地渲染提供“这里地表多高、能不能长草”。</summary>

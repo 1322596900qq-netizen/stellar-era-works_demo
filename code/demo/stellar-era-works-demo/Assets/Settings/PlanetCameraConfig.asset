@@ -13,13 +13,7 @@ MonoBehaviour:
   m_Name: PlanetCameraConfig
   m_EditorClassIdentifier: 
   planetRadius: 2000
-  altMin: 55
-  altMax: 3200
   fieldOfView: 35
-  pitchNear: 32
-  pitchFar: 84
-  pitchUserNearMax: 28
-  pitchUserFarMax: 6
   focusBlendStartT: 0.45
   focusBlendStrength: 0.9
   zoomSmoothTime: 0.18

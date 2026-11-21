@@ -16,15 +16,31 @@
   -projectPath "D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo"
 ```
 
-戴森球式视角 Demo：菜单 →「星球视角 · 戴森球式缩放倾斜」；或编辑器菜单  
-`StellarEra/Setup Planet Orbit Camera Scene` / `StellarEra/Record Planet Orbit Demo Video`。  
-交付样片：`art/20261117/planet_orbit_camera_zoom_rotate.mp4`。
-
 Demo3 星球网格：菜单 →「Demo3 · 星球网格建造」；或编辑器菜单 `StellarEra/Setup Demo3 Planet Grid Scene`
 （批处理 `-executeMethod SetupPlanetGridDemo.RunBatch`）。
-网格规则（`PlanetGridBuilder`）：赤道 64 条经线（格宽约 98m）；纬向每行等高，
-环向经线数取 cos(纬度) 对应的 2 的幂，逐级减半，极区收敛为 8 个扇形；
-相邻行经线数突变的纬线作为断层主网格线，8 条 45° 主经线常显。
+网格规则（`PlanetGridBuilder`）：赤道 512 列（细格 12.3m），每半球 128 行且行高一致；
+列数按 cos(纬度) 减半（512→256→…→8），分带边界约 60° / 75.5° / 82.8°，极区收敛为 8 扇形；
+三级格子同源取子集：细格 / 中格 4×4（49m）/ 大格 16×16（196m），细格与中格按相机离地高度显示。
+列数必须取 2 的幂且每带能被整除，否则主经线会与格线错开半格，出现「很窄的格子」。
+
+Demo4 动态星球地形：菜单 →「Demo4 · 动态星球地形」；或编辑器菜单 `StellarEra/Setup Demo4 Planet Terrain Scene`
+（批处理 `-executeMethod SetupPlanetTerrainDemo.RunBatch`）。
+交互场景用 2km 直径 / 7 级细分（约 16 万顶点、8.2m 间距），进场景后 HUD 显示「生成中… + 当前阶段」，
+主线程分阶段生成地形、森林与网格，本机实测约 24 秒（icosphere 7.7s、地形/湖/岸线 14.4s、森林 9.3s），
+生成期间窗口会短暂无响应属正常。4km / 8 级 + 球面草地的 v3.0 版本只用于批处理出图
+（`-executeMethod SetupPlanetTerrainDemo.RunBatchV3` + `PlanetGrassCapture`），
+65 万顶点地形 + 80 万三角草叶在运行时同步生成会长时间无响应，不作为可交互 Demo。
+
+> 旧的「星球预览」与「星球视角」两个 Demo 已删除（对应 `PlanetPreview` / `PlanetOrbitCamera` 场景），
+> 需要时可再用 `StellarEra/Setup Planet Orbit Camera Scene` 重新生成。
+
+## 视角操作（所有 Demo 共用 `PlanetCameraRig` + `PlanetCameraInput`）
+
+| 操作 | 行为 |
+| --- | --- |
+| 滚轮 | 缩放；远距抬高俯仰、近距贴近地表 |
+| 右键拖动 | 平移地面（移动兴趣点），地面跟随鼠标 |
+| 中键拖动 | 以屏幕中心为支点旋转星球本体，相机不动 |
 
 ## 命令行打包 / 运行
 
@@ -53,7 +69,7 @@ stellar-era-works-demo/
 ├── Assets/                 # 唯一要长期维护的内容根
 │   ├── Editor/             # 编辑器工具（批处理截图、菜单搭建）
 │   ├── Models/             # 星球 FBX（本地大文件）+ .meta（入库）
-│   ├── Scenes/             # 主菜单 / 星球预览
+│   ├── Scenes/             # 主菜单 / Demo3 / Demo4
 │   ├── Scripts/UI/         # 运行时 UI（IMGUI 主菜单）
 │   └── Shaders/            # 水质 / 大气 / 冰 / 顶点色
 ├── Packages/               # manifest（当前几乎只有内置 modules）
@@ -65,15 +81,15 @@ stellar-era-works-demo/
 | 路径 | 作用 |
 |------|------|
 | `Assets/Scenes/MainMenu.unity` | 启动场景；标题 Stellar Era Works Demo |
-| `Assets/Scenes/PlanetPreview.unity` | 星球预览场景（截图脚本可重建） |
 | `Assets/Scenes/Demo3PlanetGrid.unity` | Demo3 星球网格场景（一个 2km 球体 + 建造网格 + 轨道相机） |
+| `Assets/Scenes/Demo4PlanetTerrain.unity` | Demo4 程序化星球地形（2km / 7 级，可交互） |
 | `Assets/Scripts/PlanetGrid/PlanetGridBuilder.cs` | 生成球体与极区扇形 / 纬向方格网格（MeshTopology.Lines） |
 | `Assets/Scripts/PlanetGrid/PlanetGridHud.cs` | Demo3 左上角标题、操作提示与网格参数 |
 | `Assets/Editor/SetupPlanetGridDemo.cs` | 批处理搭建 Demo3 场景、材质与 Build Settings |
 | `Assets/Shaders/PlanetGridLine.shader` | 网格线发光材质（按相机距离淡出） |
 | `Assets/Scripts/UI/DemoMenuHud.cs` | 主菜单 + Demo 用例网格（IMGUI） |
 | `Assets/Editor/SetupDemoMenu.cs` | 编辑器侧菜单/场景辅助 |
-| `Assets/Editor/PlanetPreviewCapture.cs` | 从 `resource/探索` 同步 FBX → 导入 → 对齐 Blender 机位截图 |
+| `Assets/Editor/PlanetPreviewCapture.cs` | 从 `resource/探索` 同步 FBX → 导入（旧「星球预览」场景已删除，保留作图工具） |
 | `Assets/Shaders/PlanetWater.shader` | 半透海水 |
 | `Assets/Shaders/ThinAtmosphere.shader` | 薄大气 |
 | `Assets/Shaders/IceGlass.shader` | 冰/玻璃感 |

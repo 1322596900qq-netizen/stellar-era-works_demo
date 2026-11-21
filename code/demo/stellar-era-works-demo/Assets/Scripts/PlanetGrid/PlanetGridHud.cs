@@ -44,7 +44,7 @@ public class PlanetGridHud : MonoBehaviour
         EnsureStyles();
 
         GUI.Label(new Rect(18, 14, 720, 30), "Demo3 · 星球网格建造", _title);
-        GUI.Label(new Rect(18, 48, 760, 24), "滚轮：拉近/拉远   右键/中键拖动：环视   Esc：返回主菜单", _style);
+        GUI.Label(new Rect(18, 48, 800, 24), "滚轮：拉近/拉远   右键拖动：平移地面   中键拖动：旋转星球   Esc：返回主菜单", _style);
 
         if (grid == null) return;
 
@@ -59,15 +59,7 @@ public class PlanetGridHud : MonoBehaviour
         GUI.Label(new Rect(18, 124, 900, 22), string.Format(
             "全球细格约 {0:0.#} 千   分带：{1}", grid.totalCells / 1000f, grid.bandSummary), _panel);
         GUI.Label(new Rect(18, 146, 900, 20), string.Format(
-            "相机离地 {0:0} m（细格 ≤{1:0}，中格 ≤{2:0}）   zoomT {3:0.00}",
-            CameraAltitude(), grid.fineVisibleAltitude, grid.midVisibleAltitude,
-            rig != null ? rig.ZoomT : 0f), _panel);
-    }
-
-    float CameraAltitude()
-    {
-        Camera cam = Camera.main;
-        if (cam == null || grid == null) return 0f;
-        return Vector3.Distance(cam.transform.position, grid.transform.position) - grid.radius;
+            "细格 ≤{0:0}m、中格 ≤{1:0}m 离地高度时显示，拉远只剩大格 + tropic",
+            grid.fineVisibleAltitude, grid.midVisibleAltitude), _panel);
     }
 }

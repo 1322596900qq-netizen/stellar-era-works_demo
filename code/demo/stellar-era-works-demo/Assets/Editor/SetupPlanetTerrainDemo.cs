@@ -14,8 +14,6 @@ public static class SetupPlanetTerrainDemo
 {
     const string ScenePath = "Assets/Scenes/Demo4PlanetTerrain.unity";
     const string MenuScene = "Assets/Scenes/MainMenu.unity";
-    const string PreviewScene = "Assets/Scenes/PlanetPreview.unity";
-    const string OrbitScene = "Assets/Scenes/PlanetOrbitCamera.unity";
     const string GridScene = "Assets/Scenes/Demo3PlanetGrid.unity";
     const string ConfigPath = "Assets/Settings/PlanetCameraConfig.asset";
     const string MaterialDir = "Assets/Materials";
@@ -44,7 +42,11 @@ public static class SetupPlanetTerrainDemo
         Setup(true, 2000f, 8, true);
     }
 
-    static void Setup(bool exitWhenDone, float planetRadius = 1000f, int planetSubdiv = 7, bool withGrass = false)
+    /// <summary>
+    /// Demo4 统一使用 4km 星球（半径 2000m）。
+    /// 交互版用 7 级细分（顶点间距 ≈16.4m，加载约 1 分钟）；8 级 ≈8.2m 仅留给离线出图（RunBatchV3）。
+    /// </summary>
+    static void Setup(bool exitWhenDone, float planetRadius = 2000f, int planetSubdiv = 7, bool withGrass = false)
     {
         try
         {
@@ -129,6 +131,7 @@ public static class SetupPlanetTerrainDemo
             if (rig == null) rig = cam.gameObject.AddComponent<PlanetCameraRig>();
             rig.config = config;
             rig.planetRoot = root.transform;
+            rig.body = planet;
             rig.targetCamera = cam;
             rig.zoomT = 0.62f;
             rig.focusLonDeg = 20f;
@@ -200,9 +203,9 @@ public static class SetupPlanetTerrainDemo
             RenderSettings.fogDensity = 0.00004f;
             RenderSettings.fogColor = new Color(0.58f, 0.72f, 0.86f);
 
-            // 2km 星球：六视图相机距地表约 1800m，阴影距离必须覆盖到
+            // 4km 星球：六视图相机距地表约 3600m，阴影距离按半径 3.2R 覆盖
             QualitySettings.shadows = ShadowQuality.All;
-            QualitySettings.shadowDistance = 3200f;
+            QualitySettings.shadowDistance = planet.radius * 3.2f;
             QualitySettings.shadowCascades = 4;
             QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
 
@@ -304,8 +307,6 @@ public static class SetupPlanetTerrainDemo
                 list.Add(new EditorBuildSettingsScene(path, true));
         }
         Add(MenuScene);
-        Add(PreviewScene);
-        Add(OrbitScene);
         Add(GridScene);
         Add(ScenePath);
         EditorBuildSettings.scenes = list.ToArray();

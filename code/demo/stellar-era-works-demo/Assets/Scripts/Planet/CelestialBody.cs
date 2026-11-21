@@ -29,6 +29,12 @@ public abstract class CelestialBody : MonoBehaviour
     /// <summary>重建整个天体（子类实现）。</summary>
     public abstract void Rebuild();
 
+    /// <summary>
+    /// 给定球面方向（本地坐标系）的地表高程（米，相对基准半径）。
+    /// 相机用它做防穿地判定；没有高度场的天体（如真空月球）默认返回 0。
+    /// </summary>
+    public virtual float SampleElevation(Vector3 dir) => 0f;
+
     // ------------------------------------------------------------------ 球面网格
 
     protected static void BuildIcosphere(int subdiv, out Vector3[] dirs, out int[] tris)
