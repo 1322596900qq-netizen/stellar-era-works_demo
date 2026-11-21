@@ -88,6 +88,12 @@ public class GrassField : MonoBehaviour
     [Range(0.02f, 0.30f)] public float widthRatio = 0.060f;
     [Range(0f, 1f)] public float windStrength = 0.14f;
     public float windSpeed = 1.35f;
+    [Tooltip("关闭后着色器会跳过风摆顶点计算（几何量不变），用于性能对比")]
+    public bool windEnabled = true;
+
+    [Header("光影（v2.6 实验）")]
+    [Tooltip("额外深度 Pass：把整片草再画一遍（只写深度），等价于一次阴影贴图绘制的顶点/光栅开销")]
+    public bool extraDepthPass = false;
 
     [Header("配色（与星球地表青色一致）")]
     public Color rootColor = new Color(0.26f, 0.56f, 0.19f, 1f);
@@ -117,6 +123,12 @@ public class GrassField : MonoBehaviour
     // CommandBuffer 里的 SetGlobal* 与 DrawProcedural 严格按顺序执行，编辑器和播放器行为一致。
     CommandBuffer _cb;
     Camera _cbCam;
+
+    // 额外深度 Pass：在相机前向不透明绘制之前，用 ShadowCaster Pass（pass 1）再画一遍草。
+    // 顶点/三角形数量与主绘制完全相同，用于测量“草投影”的 GPU 开销。
+    CommandBuffer _depthCb;
+    const int ShadowPass = 1;
+    const string WindOffKeyword = "GRASS_WIND_OFF";
 
     /// <summary>当前档位实际绘制的草叶总数与三角形总数（性能表用）。</summary>
     public int TotalBlades { get; private set; }
@@ -189,13 +201,17 @@ public class GrassField : MonoBehaviour
         DetachCommandBuffer();
         _cb = new CommandBuffer { name = "GrassField" };
         cam.AddCommandBuffer(CameraEvent.AfterForwardOpaque, _cb);
+        _depthCb = new CommandBuffer { name = "GrassFieldDepth" };
+        cam.AddCommandBuffer(CameraEvent.BeforeForwardOpaque, _depthCb);
         _cbCam = cam;
     }
 
     void DetachCommandBuffer()
     {
         if (_cbCam != null && _cb != null) _cbCam.RemoveCommandBuffer(CameraEvent.AfterForwardOpaque, _cb);
+        if (_cbCam != null && _depthCb != null) _cbCam.RemoveCommandBuffer(CameraEvent.BeforeForwardOpaque, _depthCb);
         _cb = null;
+        _depthCb = null;
         _cbCam = null;
     }
 
@@ -250,6 +266,10 @@ public class GrassField : MonoBehaviour
         _mat.SetVector("_SunDir", sunDirection.normalized);
         _mat.SetColor("_SunColor", sunColor);
         _mat.SetColor("_Ambient", ambientColor);
+
+        // 风场编译变体开关（几何量不变，只影响顶点 ALU）
+        if (windEnabled) _mat.DisableKeyword(WindOffKeyword);
+        else _mat.EnableKeyword(WindOffKeyword);
     }
 
     // ---------------- LOD ----------------
@@ -355,7 +375,6 @@ public class GrassField : MonoBehaviour
 
         CameraHeight = cam.transform.position.y - transform.position.y;
         _cb.Clear();
-        _cb.SetGlobalFloat(PlanetModeId, 0f);
 
         int lod = ResolveLodIndex(CameraHeight);
         if (lod < 0)
@@ -364,6 +383,7 @@ public class GrassField : MonoBehaviour
             TotalBlades = 0;
             TrisPerBlade = 0;
             CurrentLodName = "星球级";
+            ClearShadowDraws();
             return;
         }
         var cfg = lods[lod];
@@ -375,13 +395,31 @@ public class GrassField : MonoBehaviour
 
         var counts = new float[rings.Length];
         ComputeCounts(CameraHeight, counts);
-
-        _cb.SetGlobalFloat(TrisId, TrisPerBlade);
-        _cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
-        _cb.SetGlobalFloat(LodShadeId, cfg.shade);
-        _cb.SetGlobalVectorArray(NoGrassId, noGrassRects);
-
         float radiusScale = cfg.radius / Mathf.Max(0.01f, rings[rings.Length - 1].outer);
+
+        EmitFlat(_cb, 0, cfg, counts, radiusScale, center, groundY);
+
+        // 额外深度 Pass：等价于把草再画进一次阴影贴图（只写深度）
+        if (extraDepthPass && _depthCb != null)
+        {
+            _depthCb.Clear();
+            EmitFlat(_depthCb, ShadowPass, cfg, counts, radiusScale, center, groundY);
+        }
+        else if (_depthCb != null)
+        {
+            _depthCb.Clear();
+        }
+    }
+
+    /// <summary>把整片草叶提交到指定 CommandBuffer 的指定 Pass（0=主渲染，1=阴影）。</summary>
+    void EmitFlat(CommandBuffer cb, int pass, LodConfig cfg, float[] counts, float radiusScale,
+                  Vector3 center, float groundY)
+    {
+        cb.SetGlobalFloat(PlanetModeId, 0f);
+        cb.SetGlobalFloat(TrisId, TrisPerBlade);
+        cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
+        cb.SetGlobalFloat(LodShadeId, cfg.shade);
+        cb.SetGlobalVectorArray(NoGrassId, noGrassRects);
 
         for (int i = 0; i < rings.Length; i++)
         {
@@ -390,23 +428,23 @@ public class GrassField : MonoBehaviour
             if (n <= 0) continue;
 
             // 每条命令按顺序执行，参数不会像共享材质那样串味
-            _cb.SetGlobalVector(CenterId, new Vector4(center.x, groundY, center.z, 0f));
-            _cb.SetGlobalFloat(InnerId, rings[i].inner * radiusScale);
-            _cb.SetGlobalFloat(OuterId, rings[i].outer * radiusScale);
-            _cb.SetGlobalFloat(SeedId, 17.31f + i * 97.53f);
+            cb.SetGlobalVector(CenterId, new Vector4(center.x, groundY, center.z, 0f));
+            cb.SetGlobalFloat(InnerId, rings[i].inner * radiusScale);
+            cb.SetGlobalFloat(OuterId, rings[i].outer * radiusScale);
+            cb.SetGlobalFloat(SeedId, 17.31f + i * 97.53f);
 
             float size = Mathf.Max(1f, rings[i].outer * radiusScale * 2.2f);
             _bounds = new Bounds(new Vector3(center.x, groundY + 2f, center.z), new Vector3(size, 12f, size));
 
             // 顶点着色器自己算世界坐标，矩阵传单位阵即可
-            _cb.DrawProcedural(Matrix4x4.identity, _mat, 0, MeshTopology.Triangles, n * TrisPerBlade * 3, 1);
+            cb.DrawProcedural(Matrix4x4.identity, _mat, pass, MeshTopology.Triangles, n * TrisPerBlade * 3, 1);
 
-            if (!_logged)
+            if (pass == 0 && !_logged)
             {
                 Debug.Log($"[Grass] LOD={CurrentLodName} ring{i} inner={rings[i].inner * radiusScale:F1} outer={rings[i].outer * radiusScale:F1} blades={n} tris={n * TrisPerBlade}");
             }
         }
-        _logged = true;
+        if (pass == 0) _logged = true;
     }
 
     // ------------------------------------------------------------------ v3.0 星球模式
@@ -434,6 +472,7 @@ public class GrassField : MonoBehaviour
             TotalBlades = 0;
             TrisPerBlade = 0;
             CurrentLodName = "星球级";
+            ClearShadowDraws();
             return;
         }
 
@@ -446,6 +485,7 @@ public class GrassField : MonoBehaviour
             TotalBlades = 0;
             TrisPerBlade = 0;
             CurrentLodName = "星球级";
+            ClearShadowDraws();
             return;
         }
 
@@ -458,29 +498,19 @@ public class GrassField : MonoBehaviour
 
         var counts = new float[rings.Length];
         ComputeCounts(CameraHeight, counts);
-
-        _cb.SetGlobalFloat(PlanetModeId, 1f);
-        _cb.SetGlobalVector(PatchDirId, new Vector4(patchDir.x, patchDir.y, patchDir.z, 0f));
-        _cb.SetGlobalFloat(PlanetRadiusId, radius);
-        _cb.SetGlobalFloat(GroundElevId, _patchCenterElev);
-        _cb.SetGlobalFloat(PatchSizeId, _patchSize);
-        _cb.SetGlobalFloat(HeightRangeId, _heightRange);
-        _cb.SetGlobalTexture(PatchTexId, _patchTex);
-        _cb.SetGlobalFloat(TrisId, TrisPerBlade);
-        _cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
-        _cb.SetGlobalFloat(LodShadeId, cfg.shade);
-
         float radiusScale = cfg.radius / Mathf.Max(0.01f, rings[rings.Length - 1].outer);
-        for (int i = 0; i < rings.Length; i++)
-        {
-            if (debugOnlyRing >= 0 && i != debugOnlyRing) continue;
-            int n = (int)counts[i];
-            if (n <= 0) continue;
 
-            _cb.SetGlobalFloat(InnerId, rings[i].inner * radiusScale);
-            _cb.SetGlobalFloat(OuterId, rings[i].outer * radiusScale);
-            _cb.SetGlobalFloat(SeedId, 17.31f + i * 97.53f);
-            _cb.DrawProcedural(Matrix4x4.identity, _mat, 0, MeshTopology.Triangles, n * TrisPerBlade * 3, 1);
+        EmitPlanet(_cb, 0, cfg, counts, radiusScale, patchDir, radius);
+
+        // 额外深度 Pass：等价于把球面草再画进一次阴影贴图（只写深度）
+        if (extraDepthPass && _depthCb != null)
+        {
+            _depthCb.Clear();
+            EmitPlanet(_depthCb, ShadowPass, cfg, counts, radiusScale, patchDir, radius);
+        }
+        else if (_depthCb != null)
+        {
+            _depthCb.Clear();
         }
 
         if (!_logged || _lastLoggedLod != CurrentLodName)
@@ -490,6 +520,42 @@ public class GrassField : MonoBehaviour
             Debug.Log($"[Grass/Planet] LOD={CurrentLodName} h={CameraHeight:F1}m patch={patchSize:F0}m " +
                       $"blades={TotalBlades} tris={TotalTriangles}");
         }
+    }
+
+    /// <summary>球面模式的整片草叶提交（主渲染 / 阴影共用）。</summary>
+    void EmitPlanet(CommandBuffer cb, int pass, LodConfig cfg, float[] counts, float radiusScale,
+                    Vector3 patchDir, float radius)
+    {
+        cb.SetGlobalFloat(PlanetModeId, 1f);
+        cb.SetGlobalVector(PatchDirId, new Vector4(patchDir.x, patchDir.y, patchDir.z, 0f));
+        cb.SetGlobalFloat(PlanetRadiusId, radius);
+        cb.SetGlobalFloat(GroundElevId, _patchCenterElev);
+        cb.SetGlobalFloat(PatchSizeId, _patchSize);
+        cb.SetGlobalFloat(HeightRangeId, _heightRange);
+        cb.SetGlobalTexture(PatchTexId, _patchTex);
+        cb.SetGlobalFloat(TrisId, TrisPerBlade);
+        cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
+        cb.SetGlobalFloat(LodShadeId, cfg.shade);
+
+        for (int i = 0; i < rings.Length; i++)
+        {
+            if (debugOnlyRing >= 0 && i != debugOnlyRing) continue;
+            int n = (int)counts[i];
+            if (n <= 0) continue;
+
+            cb.SetGlobalFloat(InnerId, rings[i].inner * radiusScale);
+            cb.SetGlobalFloat(OuterId, rings[i].outer * radiusScale);
+            cb.SetGlobalFloat(SeedId, 17.31f + i * 97.53f);
+            cb.DrawProcedural(Matrix4x4.identity, _mat, pass, MeshTopology.Triangles, n * TrisPerBlade * 3, 1);
+        }
+    }
+
+    // ------------------------------------------------------------------ 阴影
+
+    /// <summary>本帧不画草时清空额外绘制，避免残留上一帧的几何。</summary>
+    void ClearShadowDraws()
+    {
+        if (_depthCb != null) _depthCb.Clear();
     }
 
     /// <summary>相机与草场中心都移动够远、或 LOD 变了，才重建这块 128×128 的采样贴图。</summary>

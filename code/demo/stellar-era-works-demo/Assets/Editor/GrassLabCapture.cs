@@ -19,6 +19,7 @@ public static class GrassLabCapture
     static RenderTexture _rt;
     static string _outDir;
     static GrassField _grass;
+    static MeshRenderer _groundReceiver;
 
     public static void CaptureAll()
     {
@@ -137,6 +138,118 @@ public static class GrassLabCapture
         catch (Exception ex)
         {
             UnityEngine.Debug.LogError("[GrassLabCapture] VIDEO EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    /// <summary>
+    /// 光影验证出图：方向光照明下的草（受光面 / 逆光面）+ 引擎阴影可用性参照。
+    /// 批处理：-batchmode -quit -executeMethod GrassLabCapture.CaptureShadows
+    ///
+    /// 注意：DrawProcedural 提交的草写不进引擎阴影贴图（实测无输出），
+    /// 所以这里拍到的是“光照”而不是“草影”；shadow_ref_std 那张用来证明
+    /// 同一条渲染路径下、方柱的引擎阴影是正常的。
+    /// </summary>
+    public static void CaptureShadows()
+    {
+        try
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            _cam = Camera.main;
+            _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+            if (_cam == null) throw new Exception("Main Camera not found");
+            if (_grass == null) throw new Exception("GrassField not found");
+
+            // 这些是工程级设置，出完图必须还原，否则会被批处理退出时写回 ProjectSettings
+            var prevShadows = QualitySettings.shadows;
+            var prevCascades = QualitySettings.shadowCascades;
+            var prevDistance = QualitySettings.shadowDistance;
+            var prevResolution = QualitySettings.shadowResolution;
+            QualitySettings.shadows = ShadowQuality.All;
+            QualitySettings.shadowCascades = 2;
+            QualitySettings.shadowDistance = 60f;
+            QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+            Light mainLight = null;
+            float maxIntensity = -1f;
+            foreach (var l in UnityEngine.Object.FindObjectsOfType<Light>())
+            {
+                if (l.type != LightType.Directional) continue;
+                // 场景里的光原本是 Baked，永远不会生成阴影贴图；这里改成实时光
+                l.lightmapBakeType = LightmapBakeType.Realtime;
+                l.shadows = LightShadows.Hard;
+                if (l.intensity > maxIntensity) { maxIntensity = l.intensity; mainLight = l; }
+            }
+            if (mainLight != null) RenderSettings.sun = mainLight;
+
+            var groundGo = GameObject.Find("GrassGround");
+            if (groundGo != null)
+            {
+                var mr = groundGo.GetComponent<MeshRenderer>();
+                if (mr != null) { mr.receiveShadows = true; _groundReceiver = mr; }
+            }
+
+            _grass.extraDepthPass = false;
+            _grass.windEnabled = true;
+
+            string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+            _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.5", "4km");
+            Directory.CreateDirectory(_outDir);
+
+            _rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
+            _rt.antiAliasing = 1;
+            _rt.Create();
+            _cam.targetTexture = _rt;
+            _cam.fieldOfView = 60f;
+            _cam.nearClipPlane = 0.05f;
+            _cam.farClipPlane = 6000f;
+
+            // 光照：侧光 / 逆光（草叶明暗方向感）
+            Shoot("grass_light_eye", new Vector3(0f, 1.70f, -8f), new Vector3(0f, 0.35f, 6f), 60f);
+            Shoot("grass_light_back", new Vector3(0f, 0.85f, 3.2f), new Vector3(0f, 0.20f, -12f), 45f);
+
+            // 诊断：Standard 地面 + 新建实时光，排除场景光源与自定义地面着色器
+            var groundMr = GameObject.Find("GrassGround");
+            if (groundMr != null)
+                groundMr.GetComponent<MeshRenderer>().sharedMaterial = new Material(Shader.Find("Standard"));
+            var freshGo = new GameObject("FreshSun");
+            var fresh = freshGo.AddComponent<Light>();
+            fresh.type = LightType.Directional;
+            fresh.intensity = 1.0f;
+            fresh.color = Color.white;
+            fresh.shadows = LightShadows.Hard;
+            fresh.lightmapBakeType = LightmapBakeType.Realtime;
+            freshGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            foreach (var l in UnityEngine.Object.FindObjectsOfType<Light>())
+                if (l != fresh && l.type == LightType.Directional) l.enabled = false;
+            RenderSettings.sun = fresh;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.35f, 0.35f, 0.35f);
+            var cube2 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube2.transform.position = new Vector3(2.5f, 2.5f, 2.5f);
+            cube2.transform.localScale = new Vector3(1.2f, 5f, 1.2f);
+            Shoot("shadow_ref_std", new Vector3(0f, 1.70f, -8f), new Vector3(0f, 0.35f, 6f), 60f);
+            UnityEngine.Object.DestroyImmediate(cube2);
+            UnityEngine.Object.DestroyImmediate(freshGo);
+
+            UnityEngine.Debug.Log($"[ShadowProbe] sun={(RenderSettings.sun != null ? RenderSettings.sun.name : "null")} " +
+                                  $"shadows={QualitySettings.shadows} lightShadows={(RenderSettings.sun != null ? RenderSettings.sun.shadows.ToString() : "-")} " +
+                                  $"dist={QualitySettings.shadowDistance} cascades={QualitySettings.shadowCascades} " +
+                                  $"groundRecv={(_groundReceiver != null ? _groundReceiver.receiveShadows.ToString() : "null")}");
+
+            QualitySettings.shadows = prevShadows;
+            QualitySettings.shadowCascades = prevCascades;
+            QualitySettings.shadowDistance = prevDistance;
+            QualitySettings.shadowResolution = prevResolution;
+
+            _cam.targetTexture = null;
+            _rt.Release();
+            UnityEngine.Object.DestroyImmediate(_rt);
+            AssetDatabase.Refresh();
+            EditorApplication.Exit(0);
+        }
+        catch (Exception ex)
+        {
+            UnityEngine.Debug.LogError("[GrassLabCapture] SHADOW EXCEPTION " + ex);
             EditorApplication.Exit(1);
         }
     }
