@@ -1,0 +1,446 @@
+#ifndef GRASS_BLADE_COMMON_INCLUDED
+#define GRASS_BLADE_COMMON_INCLUDED
+
+// v2.6 草地：顶点生成逻辑的唯一来源。
+// 主渲染 Pass 与 ShadowCaster Pass 必须用完全相同的顶点公式，
+// 否则草影会与草叶本体错位（尤其在风摆时）。
+
+fixed4 _RootColor;
+fixed4 _TipColor;
+fixed4 _DryColor;
+half _DryMix;
+half _HeightMin;
+half _HeightMax;
+half _WidthRatio;
+half _WindStrength;
+half _WindSpeed;
+float4 _SunDir;
+fixed4 _SunColor;
+fixed4 _Ambient;
+
+float4 _Center;     // xz = 草场中心，y = 地面高度
+float _Inner;       // 环内半径
+float _Outer;       // 环外半径
+float _Seed;        // 每环不同种子，避免各环草完全重合
+float _TrisPerBlade;        // LOD：每根草 1 / 2 / 3 个三角形
+float _LodWidth;            // LOD：远处加宽倍数
+float _LodShade;            // LOD：远处压暗倍数，让草叶能从同色地面读出来
+float _WidthScale;          // 投影贴图用：把草叶加宽，避免细叶在阴影图上消失
+float _PixelSize;           // 距离 1 米处一个像素对应的世界尺寸（米），用于最小叶宽
+float4 _NoGrassRects[4];    // xy = 中心 xz，zw = 半尺寸；被挖过的地方不长草
+
+// v3.0 星球模式：草叶贴到球面上，高度/草地遮罩来自运行时生成的采样贴图
+float _PlanetMode;
+float4 _PatchDir;           // 草场中心方向（单位向量）
+float4 _PatchTexDir;        // 采样贴图自己的世界中心（异步重建时可能略旧于 _PatchDir）
+float _PlanetRadius;        // 星球基准半径（米）
+float _GroundElev;          // 草场中心高程（米，相对基准半径）
+float _PatchSize;           // 采样贴图覆盖的边长（米）
+float _HeightRange;         // 贴图 R 通道编码的高程范围（±米）
+float _WaterLevel;          // 数据层水位（米，相对基准半径）：低于水面的位置不长草
+sampler2D _PatchTex;
+
+// v3.3 世界锚定：叶片挂在「经纬网格的格子」上，而不是相机切平面。
+// 相机移动时格子不跟着动，草才真正长在地面上；格子位置只与世界坐标有关。
+float4 _CellCam;            // xy = 相机脚下所在的经纬格索引（整数部分有效）
+float _CellLatStep;         // 纬度方向每格角度（弧度）
+float _CellLonStep;         // 经度方向每格角度（弧度）
+float _CellSide;            // 本环带方格边长（格数，奇数）
+float4 _Meridian;           // xyz = 经度 0 / 赤道方向（世界单位向量）
+float _GrassFade;           // LOD 交界处的密度渐入（0~1，按叶片哈希剔除）
+float _BandFade;            // 相邻环带的交叉淡入宽度（米），避免走路时环带边界“换一批草”
+
+// v3.2：地球三圈环流风场
+float4 _PlanetCenter;       // 星球中心（世界坐标）
+float4 _PlanetAxis;         // 自转轴（世界坐标，单位向量）
+float _GrassTime;           // 风场时间（出视频时由取景脚本按固定步长写入）
+
+// v3.1 草地投影（草影）：沿太阳方向把草正交投影到一张贴图。
+// 用显式的两个平面轴 + 中心点算 UV，不依赖 UNITY_MATRIX_VP 的平台翻转，
+// 保证“画进贴图”和“地面采样”用的是同一套坐标，影子不会镜像或错位。
+float4 _GrassShadowRight;   // xyz = 投影平面右轴（单位向量）
+float4 _GrassShadowFwd;     // xyz = 投影平面前轴（单位向量）
+float4 _GrassShadowCenter;  // xyz = 草场中心，w = 2 / 覆盖边长
+float _GrassShadowVFlip;    // 纹理原点在顶部 +1 / 底部 -1
+
+float hash11(float p)
+{
+    p = frac(p * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return frac(p);
+}
+
+float2 hash21(float p)
+{
+    float3 p3 = frac(float3(p, p, p) * float3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.xx + p3.yz) * p3.zy);
+}
+
+// ---- 草簇明暗斑（草与地面共用同一套公式，保证两者光影一致） ----
+float hash21v(float2 p)
+{
+    float3 p3 = frac(float3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
+float vnoise2(float2 p)
+{
+    float2 i = floor(p);
+    float2 f = frac(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21v(i);
+    float b = hash21v(i + float2(1.0, 0.0));
+    float c = hash21v(i + float2(0.0, 1.0));
+    float d = hash21v(i + float2(1.0, 1.0));
+    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+}
+
+/// 草簇阴影：大斑 ~6m + 中斑 ~1.6m + 细斑 ~0.4m。
+/// 真实草原在阳光下不是一片均匀绿，而是被草簇切出一块块明暗，这一层就是那个“光落下来”的层次。
+float GrassClumpShadow(float2 xz)
+{
+    // 沿太阳方位拉长 → 亮暗斑块像是被斜阳拖出来的，不是一团团圆形噪点
+    float az = atan2(_SunDir.z, _SunDir.x);
+    float cs = cos(az);
+    float sn = sin(az);
+    float2 r = float2(xz.x * cs + xz.y * sn, -xz.x * sn + xz.y * cs);
+    r.y *= 0.80;
+
+    float n = vnoise2(r * 0.13) * 0.55
+            + vnoise2(r * 0.47 + 13.7) * 0.30
+            + vnoise2(r * 1.80 + 51.3) * 0.15;
+    return lerp(0.68, 1.05, smoothstep(0.34, 0.66, n));
+}
+
+// ---- v3.2 地球三圈环流风场 ----
+// 按真实环流分带：0~30° 信风（自东向西）、30~60° 西风（自西向东）、60~90° 极地东风（自东向西）。
+// 周期同样分带：信风 12s、西风 15s、极地 18s；同一纬度带内再按经度做 ±55% 的快慢差（最低 12s），
+// 这样既有“有的地方快、有的地方慢”，又不会为了风场多烧 GPU。
+// 返回切线方向（单位向量）乘摆幅，摆幅直接是 tan(最大倾角)，峰值对应约 10~15°。
+float3 PlanetWindVector(float3 radial, float t)
+{
+    float3 axis = normalize(_PlanetAxis.xyz);
+    float latSin = clamp(dot(radial, axis), -1.0, 1.0);
+    float latAbs = degrees(asin(abs(latSin)));
+
+    // 东向 = 沿纬线、自西向东；三带的权重之间留 12° 过渡，避免草叶在 30°/60° 突然换向
+    float3 east = normalize(cross(radial, axis));
+    float3 north = normalize(cross(east, radial));
+    float trade = 1.0 - smoothstep(24.0, 36.0, latAbs);
+    float west = smoothstep(24.0, 36.0, latAbs) * (1.0 - smoothstep(54.0, 66.0, latAbs));
+    float polar = smoothstep(54.0, 66.0, latAbs);
+
+    // 信风/极地东风向西（-1），西风带向东（+1）；经向分量：信风偏赤道、西风偏极地
+    float zonal = west - trade - polar;
+    float meridional = (west * 0.22 - trade * 0.28 - polar * 0.18) * sign(latSin);
+    float3 dir = normalize(east * zonal + north * meridional + radial * 0.0 + float3(0.0, 0.0, 1e-6));
+
+    // 周期（秒）：分带基础周期 × 经度上的大尺度快慢差，下限 12s
+    float lon = degrees(atan2(radial.z, radial.x));
+    float period = trade * 12.0 + west * 15.0 + polar * 18.0;
+    period *= 1.0 + 0.55 * vnoise2(float2(lon * 0.055, latSin * 4.0));
+    period = max(period, 12.0);
+
+    // 沿风向行波（波长约 30m）+ 慢阵风，整片草不会像梳子一样同相位摆动
+    float wave = sin(dot(radial * _PlanetRadius, dir) * 0.21 - t * 6.2831853 / period);
+    float gust = 0.90 + 0.10 * sin(t * 0.70 + lon * 0.11);
+
+    // 峰值倾角：信风约 12°、西风约 15°、极地约 10°
+    float amp = _WindStrength * (trade * 0.90 + west * 1.12 + polar * 0.82);
+    return dir * (amp * gust * wave);
+}
+
+// 一片草叶的局部轮廓（x = 半宽方向，y = 高度方向）
+float2 BladeLocal(int li)
+{
+    if (li == 0) return float2(-1.0, 0.0);
+    if (li == 1) return float2( 1.0, 0.0);
+    if (li == 2) return float2(-0.55, 0.62);
+    if (li == 3) return float2( 0.55, 0.62);
+    return float2(0.0, 1.0);
+}
+
+struct GrassVertexOut
+{
+    float3 wpos;    // 世界坐标
+    fixed3 col;     // 叶片颜色（阴影 Pass 不用）
+};
+
+/// 格子哈希：一个整数格坐标 → [0,1)。用整数混合，避免大经纬索引在 float 里丢精度。
+float CellHash(int ix, int iy, int ik)
+{
+    uint h = ((uint)ix * 73856093u) ^ ((uint)iy * 19349663u) ^ ((uint)ik * 83492791u);
+    h ^= h >> 13;
+    h *= 1274126177u;
+    h ^= h >> 16;
+    return (float)(h & 0x00FFFFFFu) * (1.0 / 16777216.0);
+}
+
+GrassVertexOut GrassBuildVertex(uint vid)
+{
+    GrassVertexOut g;
+    uint vpb = (uint)max(_TrisPerBlade, 1.0) * 3u;   // 每根草的顶点数
+    uint blade = vid / vpb;
+    uint corner = vid % vpb;
+
+    int li;
+    if (vpb == 3u)
+    {
+        // 极简剪影：根部两点 + 叶尖
+        li = corner == 0u ? 0 : (corner == 1u ? 1 : 4);
+    }
+    else if (vpb == 6u)
+    {
+        // 两个三角形：(0,1,4) 整片剪影 + (2,3,4) 中段到叶尖
+        li = corner == 0u ? 0 : (corner == 1u ? 1 : (corner == 2u ? 4 : (corner == 3u ? 2 : (corner == 4u ? 3 : 4))));
+    }
+    else
+    {
+        // 9 个顶点 → 3 个三角形：[v0,v1,v2] [v1,v3,v2] [v2,v3,v4]
+        if (corner == 0) li = 0;
+        else if (corner == 1) li = 1;
+        else if (corner == 2) li = 2;
+        else if (corner == 3) li = 1;
+        else if (corner == 4) li = 3;
+        else if (corner == 5) li = 2;
+        else if (corner == 6) li = 2;
+        else if (corner == 7) li = 3;
+        else li = 4;
+    }
+
+    // ---- v3.3 世界锚定：叶片所属的格子只由「世界经纬索引」决定，与相机位置无关 ----
+    // 相机移动只会让窗口边缘整格进出，叶子本身不会跟着相机游泳。
+    float bf;
+    float lat = 0.0;
+    float lon = 0.0;
+    float clat = 1.0;
+    float slat = 0.0;
+
+    if (_PlanetMode > 0.5)
+    {
+        int side = max((int)(_CellSide + 0.5), 1);
+        int cells = side * side;
+        int s = (int)(blade % (uint)cells);        // 格子在本环带方格里的序号
+        int k = (int)(blade / (uint)cells);        // 格内第几根草
+        int2 pcam = int2((int)floor(_CellCam.x + 0.5), (int)floor(_CellCam.y + 0.5));
+        int2 pcell = pcam + int2(s % side - side / 2, s / side - side / 2);
+
+        bf = CellHash(pcell.x, pcell.y, k);
+        lat = (float)pcell.y * _CellLatStep;
+        lon = (float)pcell.x * _CellLonStep;
+        clat = cos(lat);
+        slat = sin(lat);
+    }
+    else
+    {
+        bf = (float)blade;
+    }
+
+    // 每根草独立参数
+    // v3.2 草高随机：最高与最低相差不超过 30%（0.70~1.00 × _HeightMax）。
+    // 之前用 0.18~0.34 的固定区间，视觉上是一片整齐切面；改成围绕最大值做窄幅随机后，
+    // 每根草自身就有高低差，才看得出“草海”的层次。
+    float h = _HeightMax * lerp(0.70, 1.0, hash11(bf * 1.37 + _Seed));
+    float w = h * _WidthRatio * (0.80 + 0.40 * hash11(bf * 2.19 + _Seed)) * _LodWidth * _WidthScale;
+    float yaw = hash11(bf * 3.71 + _Seed) * 6.2831853;
+
+    float3 upDir;
+    float3 baseX;
+    float3 baseZ;
+    float3 rootPos;
+
+    if (_PlanetMode > 0.5)
+    {
+        // 经纬网格 → 球面：格中心方向 + 格内抖动
+        float3 axis = normalize(_PlanetAxis.xyz);
+        float3 M = _Meridian.xyz;                   // 经度 0 方向（已单位、已垂直轴）
+        float3 E0 = cross(axis, M);
+
+        float cL = cos(lon);
+        float sL = sin(lon);
+        float3 radialL = M * cL + E0 * sL;          // 该经度的水平方向
+        float3 cdir = axis * slat + radialL * clat; // 格中心方向
+        float3 east = -M * sL + E0 * cL;            // 沿纬线向东
+        float3 north = axis * clat - radialL * slat; // 沿经线向北
+
+        float2 j = hash21(bf + _Seed * 3.17) * 2.0 - 1.0;
+        float cellLatM = _CellLatStep * _PlanetRadius;
+        float cellLonM = _CellLonStep * _PlanetRadius * clat;
+        float3 rootDir = normalize(cdir * _PlanetRadius
+                                 + east * (j.x * cellLonM * 0.5)
+                                 + north * (j.y * cellLatM * 0.5));
+
+        // 环带裁剪：以草场中心（相机脚下）为圆心，按真实米距切环。
+        // 边界做交叉淡入：相邻两带在交界附近同时存在、各自按哈希随机剔除，
+        // 否则相机一移动，整条环带边界就“换一批草”（各带格宽不同 → 叶片位置整体跳变）。
+        // 两带哈希互相独立，期望密度互补，过渡区内总密度仍然守恒。
+        float3 pd = normalize(_PatchDir.xyz);
+        float3 relC = rootDir * _PlanetRadius - pd * _PlanetRadius;
+        float distC = length(relC);
+        float bandW = max(_BandFade, 1e-3);
+        float bandFade = 1.0;
+        if (_Inner > 0.01)
+            bandFade *= smoothstep(_Inner - bandW * 0.5, _Inner + bandW * 0.5, distC);
+        bandFade *= 1.0 - smoothstep(_Outer - bandW * 0.5, _Outer + bandW * 0.5, distC);
+        if (hash11(bf * 31.7 + _Seed * 2.03) > bandFade)
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        // 高纬补偿：经线收敛后每格面积变小，按 cos(lat) 概率剔除以保持每平方米密度一致
+        if (hash11(bf * 17.31 + _Seed * 0.77) > saturate(clat / max(_CellCam.z, 1e-3)))
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        // LOD 交界处的密度渐入（用叶片哈希剔除，几何不变）
+        if (hash11(bf * 23.17 + _Seed * 1.31) > _GrassFade)
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        // 采样贴图的 UV 必须由「世界位置」反算：贴图中心可能落后于草场中心（异步重建），
+        // 用世界坐标算 UV 才能保证草根永远对得上地面（之前按相机切平面算，草会长到湖里）。
+        float3 td = normalize(_PatchTexDir.xyz);
+        float3 tref = abs(td.y) > 0.98 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
+        float3 tt = normalize(cross(tref, td));
+        float3 tb = normalize(cross(td, tt));
+        float3 relT = rootDir * _PlanetRadius - td * _PlanetRadius;
+        float2 uv = float2(dot(relT, tt), dot(relT, tb)) / max(_PatchSize, 1.0) + 0.5;
+
+        if (uv.x < 0.002 || uv.x > 0.998 || uv.y < 0.002 || uv.y > 0.998)
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        float4 hm = tex2Dlod(_PatchTex, float4(uv, 0.0, 0.0));
+        // 只长在草地上：遮罩低的叶片按随机数剔除，边界是自然变稀而不是一条硬边
+        if (hm.g * 0.999 < hash11(bf * 9.13 + _Seed * 1.7))
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+
+        float elev = _GroundElev + (hm.r * 2.0 - 1.0) * _HeightRange;
+        // 数据层水位裁剪：草根必须站在数据层的地表高程上，低于水面（湖/海）一律不长草。
+        // 只靠采样贴图的 G 通道不够——贴图是有限分辨率的，岸线附近会被双线性插值抹过去，
+        // 出现「草长在水里」。这里用高程硬裁一刀，保证任何水深 > 0.35m 的位置绝对无草。
+        if (elev <= _WaterLevel + 0.35)
+        {
+            h = 0.0;
+            w = 0.0;
+        }
+        rootPos = rootDir * (_PlanetRadius + elev);
+        upDir = rootDir;
+        baseX = east;
+        baseZ = north;
+
+        // v3.2 高度分层：
+        //   B 通道 = 富饶度 → 富饶土壤上的草额外长高 30%；
+        //   G 通道 = 草地遮罩 → 越靠近草原/普通土壤边界，草越矮，
+        //   但只矮到 -30%（0.70 倍），不会变成贴地的一层皮；稀疏清理由上面的随机剔除负责。
+        float edgeH = lerp(0.70, 1.0, smoothstep(0.55, 1.0, hm.g));
+        h *= edgeH * (1.0 + 0.30 * hm.b);
+    }
+    else
+    {
+        // 平原模式：切平面上的偏移（米），环内面积均匀 → sqrt
+        float2 rnd = hash21(bf + _Seed);
+        float rad = sqrt(lerp(_Inner * _Inner, _Outer * _Outer, rnd.x));
+        float ang = rnd.y * 6.2831853;
+        float2 off = float2(cos(ang), sin(ang)) * rad;
+        float2 rootXZ = _Center.xz + off;
+
+        // 人为挖掘过的地方不再长草（矩形遮罩，覆盖坑口与土堆）
+        [unroll]
+        for (int mi = 0; mi < 4; mi++)
+        {
+            float4 r = _NoGrassRects[mi];
+            if (r.z > 0.0 && r.w > 0.0 && abs(rootXZ.x - r.x) < r.z && abs(rootXZ.y - r.y) < r.w)
+            {
+                h = 0.0;
+                w = 0.0;
+            }
+        }
+
+        // 注意：不要按环做外圈淡出——每圈都淡一次会在草地上留下同心“缺失带”。
+        // 环与环之间靠平滑的密度梯度衔接，草叶保持完整高度直到草场最外缘。
+        rootPos = float3(rootXZ.x, _Center.y, rootXZ.y);
+        upDir = float3(0.0, 1.0, 0.0);
+        baseX = float3(1.0, 0.0, 0.0);
+        baseZ = float3(0.0, 0.0, 1.0);
+    }
+
+    // 屏幕最小叶宽：远处叶片不足 1 像素会退化成黑点（之前「绿地上像撒了黑芝麻」的根因）。
+    // _PixelSize = 距离 1 米处一个像素对应的世界尺寸，由 CPU 按相机 fov/屏幕高下发。
+    if (h > 0.0001 && _PixelSize > 0.0)
+    {
+        float dcam = distance(_WorldSpaceCameraPos, rootPos);
+        w = max(w, 1.6 * dcam * _PixelSize);
+    }
+
+    float2 lv = BladeLocal(li);
+    float3 lp = float3(lv.x * w, lv.y * h, 0.0);
+
+    float cy = cos(yaw);
+    float sy = sin(yaw);
+    float3 bx = baseX * cy + baseZ * sy;
+    float3 bz = -baseX * sy + baseZ * cy;
+    g.wpos = rootPos + bx * lp.x + upDir * lp.y + bz * lp.z;
+
+    // 风摆：越靠近叶尖摆幅越大，位移方向取“真实风向”而不是每根草自己的朝向。
+    // GRASS_WIND_OFF 由 Benchmark 打开，用来单独测量风场顶点开销（几何量完全不变）。
+#ifndef GRASS_WIND_OFF
+    float bend = h * lv.y * lv.y;
+    if (_PlanetMode > 0.5)
+    {
+        // 球面：按纬度带取地球环流风向与周期，幅度已经写成 tan(倾角)
+        float3 radial = normalize(g.wpos - _PlanetCenter.xyz);
+        g.wpos += PlanetWindVector(radial, _GrassTime) * bend;
+    }
+    else
+    {
+        // 平原（GrassLab）：保留原来的行波，供实验室对比用
+        float wind = sin(_GrassTime * _WindSpeed + dot(rootPos, float3(0.35, 0.0, 0.27)));
+        g.wpos += float3(wind, 0.0, wind * 0.35) * (_WindStrength * bend);
+    }
+#endif
+
+    // 颜色：根深尖浅 + 每根草亮度扰动 + 少量枯叶
+    float shade = 0.86 + 0.16 * hash11(bf * 5.11 + _Seed);
+    fixed3 col = lerp(_RootColor.rgb, _TipColor.rgb, lv.y);
+    col = lerp(col, _DryColor.rgb, _DryMix * hash11(bf * 7.73 + _Seed));
+
+    // 光照：草叶是竖直薄片，法线基本沿叶片朝向（bx），再明显往上抬。
+    // 往上抬是因为看草大多是俯视、阳光也来自上方，法线完全不抬会让整片草偏暗。
+    // 法线必须「每根草一个方向」——不能带 lv.x，否则同一片叶子左右顶点法线相反，
+    // 插值到中间正好垂直于太阳，整片草会大面积变黑。
+    float3 nrm = normalize(bx + upDir * 1.25);
+    float3 sunDir = normalize(_SunDir.xyz);
+    half ndl = saturate(dot(nrm, sunDir));
+    // 草叶很薄，阳光会透过来：背面不是纯黑，而是透过来的暖光（背光草叶不发蓝）
+    half nak = saturate(-dot(nrm, sunDir));
+
+    // 冷色天光 + 暖色直射（正面强、背面透射弱）。正对太阳的草叶亮、背对的暗绿，
+    // 整片草地才有“光扫过去”的层次；上限压在 1 以内，叶尖不会过曝发白。
+    half3 lit = _Ambient.rgb * 0.70 + _SunColor.rgb * (0.18 + ndl * 0.86 + nak * 0.40);
+
+    // 根部自遮挡：越靠近地面越暗，草叶才有扎根感
+    half ao = lerp(0.48, 1.0, pow(saturate(lv.y), 0.55));
+    // 草簇明暗斑：阳光穿过草簇形成的块状亮/暗
+    half clump = GrassClumpShadow(rootPos.xz);
+
+    col *= lit * ao * clump * shade * _LodShade;
+
+    g.col = col;
+    return g;
+}
+
+#endif

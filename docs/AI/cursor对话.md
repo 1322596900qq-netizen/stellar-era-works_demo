@@ -958,3 +958,20 @@ Unity球面星球相机交互，规则：
 - 注释：按规范第 3 节补齐 20 个运行时脚本的类级四要素（层 / 职责边界 / 依赖 / 线程约束）与成员、方法的 `<param>`/`<returns>`。
 - 验证：`build.ps1 -Clean` 全量重编通过（无 `error CS`），新 exe 时间戳与 `Assembly-CSharp.dll` 刷新；运行 14 秒无异常、`Player.log` 无 Exception。
 - 未做（后续阶段）：Demo5 拆 Dao/ViewModel/Panel、`ThreadService`、`PlanetManager`/`GrassManager` 内部拆 Core、`.asmdef` 与命名空间。
+
+### 版本归档补齐：art / code 缺 v3.3、v3.4（2026-11-21）
+
+**用户要求（原文）**：「为什么我看art和code都只有v3.2?v3.4呢？
+`d:\gitcode/stellar-era-works/art/探索``d:\gitcode/stellar-era-works/code/demo/script/探索`」
+
+**原因**：v3.3 / v3.4 只提交了 `Assets` 下的运行时代码，没有按「每次迭代都要在 script / resource / art / docs 的探索目录下建对应版本目录归档」的规范落盘，所以 art 与 code 的探索目录仍停在 v3.2。
+
+**补齐内容**：
+- `art/探索/数字孪生v3.3/4km/`：`v33_anchor_0m/2m/6m.png`、`v33_look_flat.png`、`v33_shore_30m.png`（取自 `Build/diag_grass`）。
+- `art/探索/数字孪生v3.4/4km/`：`v34_eye_1.6m.png`、`v34_ground_3.1m/8.4m/29m.png`、`v34_planet_1032m.png`、`v34_shore_water.png`、`v34_对比_草地毯开启/关闭_1032m.png`（取自 `Build/diag_demo4`）。
+- `code/demo/script/探索/数字孪生v3.3/`：6 个源码 + `README.md`，文件取自提交 `aa6de52` 的历史版本。
+- `code/demo/script/探索/数字孪生v3.4/`：10 个源码 + `README.md`，对应提交 `0e363c8`（文件名沿用 v3.5 分层重构后的新命名，重构只改名与补注释，不改逻辑）。
+- `resource/探索/` 自 v2.4 起只有空目录占位（v3.x 为全程序化生成，无新增二进制资源）；`docs/探索/` 下只有 v1.0 复盘，故本次只补 art 与 code 两处。
+
+**提交**：`feat: 数字孪生v3.3/v3.4 归档补齐（art 出图 + code 快照）`。
+
