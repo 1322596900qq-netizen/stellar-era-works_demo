@@ -66,6 +66,7 @@ code/demo/stellar-era-works-demo/Recordings/
 # FBX 本体不入库（保留 .meta）；权威副本在 resource/探索
 code/demo/stellar-era-works-demo/Assets/Models/*.fbx
 code/demo/stellar-era-works-demo/Assets/Models/**/*.fbx
+*.fbx
 
 *.csproj
 *.unityproj
@@ -86,12 +87,19 @@ code/demo/stellar-era-works-demo/Assets/Models/**/*.fbx
 *.app
 
 # Blender autosave
+*.blend
 *.blend1
 *.blend2
 *.blend3
 *.blend4
 *.blend5
 *.crash.txt
+
+# 视频大文件不入库（交付物走网盘/发布页，避免撑爆仓库）
+*.mp4
+*.mov
+*.avi
+*.mkv
 
 code/*.log
 code/**/*-pid.txt
