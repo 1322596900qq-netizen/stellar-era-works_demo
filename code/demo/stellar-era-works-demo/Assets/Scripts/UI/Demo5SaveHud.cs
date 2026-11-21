@@ -26,6 +26,12 @@ public class Demo5SaveHud : MonoBehaviour
     bool _importing;
     Rect _panelRect;
 
+    // 导出进度（导出同样是耗时操作：采集 → 序列化 → 写文件 → 校验）
+    bool _exporting;
+    string _exportStage = "";
+    float _exportShown;
+    float _exportTarget;
+
     GUIStyle _title, _sub, _info, _rowTitle, _rowSub, _btn, _tabOn, _tabOff, _small, _stage, _percent;
     Texture2D _spinner;
     float _spin;
@@ -40,8 +46,25 @@ public class Demo5SaveHud : MonoBehaviour
 
     void Start()
     {
-        _tab = Demo5Session.Mode == Demo5Session.EntryMode.Load ? Tab.Import : Tab.Export;
         RefreshList();
+
+        if (Demo5Session.HasPending)
+        {
+            // 选择页已选好存档：先套数据再生成，避免「先生成默认星球、再重建」的双倍等待
+            _tab = Tab.Import;
+            var data = Demo5Session.TakePending();
+            string label = data.meta != null && !string.IsNullOrEmpty(data.meta.createdAt)
+                ? "存档 " + data.meta.createdAt : "所选存档";
+            StartCoroutine(BuildRoutine(data, label));
+            return;
+        }
+
+        _tab = Demo5Session.Mode == Demo5Session.EntryMode.Load ? Tab.Import : Tab.Export;
+        if (planet != null)
+        {
+            _shown = 0f;
+            planet.RebuildAsync();
+        }
     }
 
     void OnDestroy()
@@ -59,18 +82,72 @@ public class Demo5SaveHud : MonoBehaviour
 
     void ExportCurrent()
     {
-        if (planet == null || planet.IsGenerating) return;
+        if (planet == null || planet.IsGenerating || _exporting) return;
+        StartCoroutine(ExportRoutine());
+    }
+
+    /// <summary>导出分阶段推进：采集 → 序列化 → 写文件 → 校验，全程显示进度条。</summary>
+    IEnumerator ExportRoutine()
+    {
+        _exporting = true;
+        _exportShown = 0f;
+        _exportTarget = 0f;
+        PlanetCameraInput.SuspendCameraControls = true;
+
+        SetExportStage("采集数据层（地图 + 玩家状态）", 12f);
+        yield return null;
         var data = SaveService.Capture(planet, rig);
-        string path = SaveService.Write(data);
-        if (path != null)
+        yield return WaitExportShown(0.08f);
+
+        SetExportStage("序列化 JSON", 40f);
+        yield return null;
+        string json = JsonUtility.ToJson(data, true);
+        yield return WaitExportShown(0.08f);
+
+        SetExportStage("写入存档文件", 65f);
+        yield return null;
+        string path = SaveService.WriteSerialized(json);
+        yield return WaitExportShown(0.08f);
+
+        if (path == null)
         {
-            SetStatus("已导出：" + Path.GetFileName(path));
-            RefreshList();
-        }
-        else
-        {
+            EndExport();
             SetStatus("导出失败，详见 Player.log");
+            yield break;
         }
+
+        SetExportStage("校验文件", 90f);
+        yield return null;
+        SaveData check;
+        string err;
+        bool ok = SaveService.TryLoad(path, out check, out err);
+        yield return WaitExportShown(0.08f);
+
+        SetExportStage(ok ? "导出完成" : "已写入，但校验失败", 100f);
+        yield return WaitExportShown(0.45f);
+
+        EndExport();
+        RefreshList();
+        SetStatus((ok ? "已导出：" : "已导出（校验失败 " + err + "）：") + Path.GetFileName(path));
+    }
+
+    void SetExportStage(string stage, float percent)
+    {
+        _exportStage = stage;
+        _exportTarget = percent;
+    }
+
+    IEnumerator WaitExportShown(float minSeconds)
+    {
+        float t0 = Time.unscaledTime;
+        while (Time.unscaledTime - t0 < minSeconds || _exportShown < _exportTarget - 0.5f)
+            yield return null;
+    }
+
+    void EndExport()
+    {
+        _exporting = false;
+        PlanetCameraInput.SuspendCameraControls = false;
     }
 
     void Import(string path, string fileName)
@@ -90,22 +167,31 @@ public class Demo5SaveHud : MonoBehaviour
 
     IEnumerator ImportRoutine(SaveData data, string fileName)
     {
-        _importing = true;
-        SetStatus("正在导入：" + fileName);
+        yield return BuildRoutine(data, fileName);
+        SetStatus("导入完成：" + fileName);
+    }
 
-        SaveService.ApplyMap(data.map, planet);
-        // 半径可能变化：大气穹顶按新半径重建，否则边缘辉光厚度不同步
-        var atmo = planet.GetComponent<PlanetAtmosphere>();
-        if (atmo != null) atmo.Build();
+    /// <summary>套用数据层 → 重建星球 → 恢复视角；进入页和导入按钮共用。</summary>
+    IEnumerator BuildRoutine(SaveData data, string label)
+    {
+        _importing = true;
+        SetStatus("正在加载：" + label);
+
+        if (data != null)
+        {
+            SaveService.ApplyMap(data.map, planet);
+            // 半径可能变化：大气穹顶按新半径重建，否则边缘辉光厚度不同步
+            var atmo = planet.GetComponent<PlanetAtmosphere>();
+            if (atmo != null) atmo.Build();
+        }
 
         _shown = 0f;
         planet.RebuildAsync();
         while (planet.IsGenerating || !planet.IsBuilt) yield return null;
 
-        SaveService.ApplyPlayer(data.player, rig);
+        if (data != null) SaveService.ApplyPlayer(data.player, rig);
 
         _importing = false;
-        SetStatus("导入完成：" + fileName);
     }
 
     void Delete(string path, string fileName)
@@ -197,6 +283,15 @@ public class Demo5SaveHud : MonoBehaviour
     {
         if (planet == null) return;
 
+        if (_exporting)
+        {
+            float dt = Time.unscaledDeltaTime;
+            _spin -= dt * 260f;
+            // 进度条平滑逼近目标值，避免阶段跳跃时数字瞬变
+            _exportShown = Mathf.MoveTowards(_exportShown, _exportTarget, dt * 90f);
+            return;
+        }
+
         if (!planet.IsBuilt)
         {
             float dt = Time.unscaledDeltaTime;
@@ -216,7 +311,17 @@ public class Demo5SaveHud : MonoBehaviour
         if (building)
         {
             PlanetCameraInput.SuspendCameraControls = true;
-            DrawLoading();
+            DrawOverlay(_importing ? "正在根据数据层生成星球…" : "正在生成星球…",
+                planet != null ? planet.BuildStage : "", _shown,
+                "星球只保存数据层，每次进入或导入都会按数据重新生成（约 30 秒）\nEsc 返回主菜单");
+            return;
+        }
+
+        if (_exporting)
+        {
+            PlanetCameraInput.SuspendCameraControls = true;
+            DrawOverlay("正在导出存档…", _exportStage, _exportShown,
+                "导出只写「地图数据层 + 玩家状态」JSON，不含网格与贴图\n完成后自动刷新存档列表");
             return;
         }
 
@@ -329,7 +434,8 @@ public class Demo5SaveHud : MonoBehaviour
             Delete(f.path, f.fileName);
     }
 
-    void DrawLoading()
+    /// <summary>加载 / 导出共用的全屏进度层（转圈 + 阶段 + 百分比）。</summary>
+    void DrawOverlay(string title, string stage, float percent, string hint)
     {
         float w = Screen.width;
         float h = Screen.height;
@@ -344,19 +450,18 @@ public class Demo5SaveHud : MonoBehaviour
         GUI.DrawTexture(new Rect(cx - spinSize * 0.5f, spinY - spinSize * 0.5f, spinSize, spinSize), _spinner);
         GUI.matrix = Matrix4x4.identity;
 
-        GUI.Label(new Rect(cx - 320f, cy - 42f, 640f, 36f),
-            _importing ? "正在根据数据层生成星球…" : "正在生成星球…", _stage);
-        GUI.Label(new Rect(cx - 320f, cy - 2f, 640f, 22f), planet != null ? planet.BuildStage : "", _percent);
+        GUI.Label(new Rect(cx - 320f, cy - 42f, 640f, 36f), title, _stage);
+        GUI.Label(new Rect(cx - 320f, cy - 2f, 640f, 22f), stage, _percent);
 
         float bw = Mathf.Min(520f, w * 0.46f);
         const float bh = 16f;
         float bx = cx - bw * 0.5f;
         float by = cy + 34f;
         DrawRect(new Rect(bx, by, bw, bh), new Color(1f, 1f, 1f, 0.09f));
-        DrawRect(new Rect(bx, by, bw * Mathf.Clamp01(_shown / 100f), bh), new Color(0.32f, 0.76f, 0.92f, 0.92f));
-        GUI.Label(new Rect(bx, by, bw, bh), Mathf.RoundToInt(_shown) + "%", _percent);
-        GUI.Label(new Rect(cx - 260f, by + bh + 16f, 520f, 40f),
-            "星球只保存数据层，每次进入或导入都会按数据重新生成（约 30 秒）\nEsc 返回主菜单", _percent);
+        DrawRect(new Rect(bx, by, bw * Mathf.Clamp01(percent / 100f), bh), new Color(0.32f, 0.76f, 0.92f, 0.92f));
+        // 百分比放在进度条下方，避免和填充条叠在一起看不清
+        GUI.Label(new Rect(bx, by + bh + 4f, bw, 20f), Mathf.RoundToInt(percent) + "%", _percent);
+        GUI.Label(new Rect(cx - 260f, by + bh + 26f, 520f, 40f), hint, _percent);
     }
 
     static void DrawRect(Rect r, Color c)

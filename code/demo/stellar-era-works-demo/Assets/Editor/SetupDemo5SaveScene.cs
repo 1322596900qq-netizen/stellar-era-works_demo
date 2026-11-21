@@ -49,6 +49,11 @@ public static class SetupDemo5SaveScene
             if (planet == null || rig == null)
                 throw new System.Exception("Demo4 场景里找不到 ProceduralPlanet / PlanetCameraRig");
 
+            // 由 Demo5SaveHud 主动开始生成（可能先套用选择页传来的存档再生成），
+            // 关闭 Awake 自动生成，避免「先按默认参数生成、再按存档重建」的双倍等待
+            planet.buildOnAwake = false;
+            EditorUtility.SetDirty(planet);
+
             GameObject hudGo = rig.targetCamera != null ? rig.targetCamera.gameObject : rig.gameObject;
             var hud = hudGo.GetComponent<Demo5SaveHud>();
             if (hud == null) hud = hudGo.AddComponent<Demo5SaveHud>();

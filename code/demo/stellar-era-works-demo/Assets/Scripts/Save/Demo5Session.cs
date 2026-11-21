@@ -1,6 +1,6 @@
 /// <summary>
-/// Demo5 两次进入方式（相当于 Android 的两个 Activity 之间传的 Intent）：
-/// 选择页写入，星球页读取；只存活于一次跳转，不做持久化。
+/// Demo5 两个场景之间的传参（相当于 Android 的 Intent）：
+/// 选择页写入进入方式 / 选中的存档，星球页读取一次后清空，不做持久化。
 /// </summary>
 public static class Demo5Session
 {
@@ -14,8 +14,21 @@ public static class Demo5Session
 
     public static EntryMode Mode = EntryMode.New;
 
+    /// <summary>选择页选中的存档；星球页在首次生成前套用，避免先生成默认星球再重建。</summary>
+    public static SaveData Pending;
+
+    public static bool HasPending => Pending != null;
+
+    public static SaveData TakePending()
+    {
+        var d = Pending;
+        Pending = null;
+        return d;
+    }
+
     public static void Reset()
     {
         Mode = EntryMode.New;
+        Pending = null;
     }
 }

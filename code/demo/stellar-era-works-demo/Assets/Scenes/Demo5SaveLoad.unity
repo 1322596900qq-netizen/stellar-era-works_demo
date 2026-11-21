@@ -538,7 +538,7 @@ MonoBehaviour:
   seed: 20261119
   waterLevel: -2.6
   waterFraction: 0.34
-  buildOnAwake: 1
+  buildOnAwake: 0
   basinDepth: 4
   mountainCount: 2
   mountainHeight: {x: 34, y: 56}

@@ -598,3 +598,17 @@ Demo5 标题必须带「持续更新」和最后更新时间；后续会持续�
 **验证**：CLI 打包 + 运行 exe：Demo5 → 选择页（不生成星球）→ 加载存档 → 导入后地表恢复绿/沙/水配色，视角按存档恢复。
 
 **提交**：随本次修复一起提交（未推送）。
+
+### Demo5 导入导出进度条 + 选择页先选存档（2026-11-21）
+
+**任务**：导入、导出都是耗时操作，都要有进度条；选择页点「加载存档」不应立刻进入第二层，而要先在本页选择具体存档文件，选完再加载。
+
+**实现**：
+- `Assets/Scripts/UI/Demo5SaveHud.cs`：新增 `ExportRoutine`（采集 → 序列化 → 写文件 → 回读校验 → 完成，进度 12/40/65/90/100），OnGUI 在 `_exporting` 时绘制全屏进度层；`DrawLoading` 抽成通用 `DrawOverlay(title, stage, percent, hint)`，加载与导出共用；百分比文字移到进度条下方避免与填充条重叠。
+- `Assets/Scripts/UI/Demo5EntryHud.cs`：两屏结构，「加载存档」先进入存档文件列表（选中高亮 + 加载所选存档/刷新/返回），确认后才 `Demo5Session.Pending = data` 并跳 `Demo5SaveLoad`。
+- `Demo5SaveHud.Start()`：有 `Pending` 时先 `ApplyMap` + `Atmosphere.Build()` 再 `RebuildAsync`，只生成一次。
+- `Assets/Editor/SetupDemo5SaveScene.cs`：生成 Demo5 场景时设 `planet.buildOnAwake = false`，由 HUD 主动开始生成，避免「先生成默认星球再重建」的双倍等待。
+
+**验证**：CLI 打包 + 运行 exe：选择页点「加载存档」停留本页并列出 4 个存档 → 选中加载后直接按该存档生成（缩放 0.50 / 经 20° / 纬 26°，与文件一致）→ 加载页显示阶段 + 百分比 → 导出页「导出当前数据」出现「正在导出存档… 写入存档文件 45%」进度条，结束后列表多出 `planet_20261121_131024.json`；地表颜色正常。
+
+**提交**：已提交（未推送，等用户确认后再 push）。

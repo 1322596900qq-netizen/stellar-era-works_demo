@@ -56,10 +56,17 @@ public static class SaveService
         return data;
     }
 
-    /// <summary>写入 JSON，返回完整路径；失败返回 null。</summary>
+    /// <summary>序列化并写入，返回完整路径；失败返回 null。</summary>
     public static string Write(SaveData data)
     {
         if (data == null) return null;
+        return WriteSerialized(JsonUtility.ToJson(data, true));
+    }
+
+    /// <summary>把已序列化的 JSON 写入新存档文件（导出进度条分步用）。</summary>
+    public static string WriteSerialized(string json)
+    {
+        if (string.IsNullOrEmpty(json)) return null;
         try
         {
             Directory.CreateDirectory(SaveDir);
@@ -68,7 +75,7 @@ public static class SaveService
             for (int i = 2; File.Exists(path); i++)
                 path = Path.Combine(SaveDir, baseName + "_" + i + ".json");
 
-            File.WriteAllText(path, JsonUtility.ToJson(data, true), new UTF8Encoding(false));
+            File.WriteAllText(path, json, new UTF8Encoding(false));
             Debug.Log("[Save] 已导出 " + path);
             return path;
         }
