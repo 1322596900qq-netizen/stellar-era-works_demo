@@ -58,22 +58,30 @@ public class PlanetCameraInput : MonoBehaviour
             float dx = Input.GetAxisRaw("Mouse X");
             float dy = Input.GetAxisRaw("Mouse Y");
             float sens = rig.config.dragDegreesPerPixel * 18f; // Axis 已是近似像素比例
-            float t = rig.ZoomT;
 
             if (_dragButton == 2)
             {
                 // 中键：直接旋转星球本体（屏幕中心为支点），地面跟随鼠标转动
                 rig.SpinPlanet(dx * sens * 0.4f, dy * sens * 0.4f);
             }
-            else if (t > 0.55f)
-            {
-                // 远距：拖动主要转星球兴趣点；近距：改 yaw + 俯仰偏移
-                float w = Mathf.InverseLerp(0.55f, 1f, t);
-                rig.AddOrbitDegrees(dx * sens, dy * sens * w, dx * sens * (1f - w) * 0.35f, -dy * sens * (1f - w));
-            }
             else
             {
-                rig.AddOrbitDegrees(dx * sens * 0.35f, 0f, dx * sens, -dy * sens);
+                // 模式由「缩放导出的有效倾角」决定（倾角 >45° 全局、≤45° 地表），
+                // 45°±3° 之间按权重混合两套手势，切换点连续、无跳变。
+                float wFar = rig.PlanetModeWeight;
+                float wNear = 1f - wFar;
+
+                // 全局模式（枢轴=球心）：星球内容跟随鼠标同向移动 —— 鼠标右移画面右移、
+                // 下移画面下移，等价于兴趣点向反方向移动。
+                float dLon = -dx * sens * wFar;
+                float dLat = -dy * sens * wFar;
+
+                // 地表模式（主轴=地心-P 连线，上下拖拽不改变主轴）：
+                // 左右 = 相机绕主轴旋转（鼠标右移为逆时针），上下 = 只改相机俯仰（不低于 20°）。
+                float dYaw = -dx * sens * wNear;
+                float dPitchUser = -dy * sens * wNear;
+
+                rig.AddOrbitDegrees(dLon, dLat, dYaw, dPitchUser);
             }
         }
     }

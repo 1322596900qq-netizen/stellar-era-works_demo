@@ -31,6 +31,9 @@ public class PlanetCameraRig : MonoBehaviour
     float _pitchUserCurrent;
     float _lonVel, _latVel, _yawVel, _pitchVel;
 
+    /// <summary>最近一次 ApplyPose 实际使用的倾角（度，相对地平向下为正），供输入层判定当前处于哪种拖拽模式。</summary>
+    float _pitchEffective;
+
     Vector3 _center;
     float _radius = 2000f;
 
@@ -38,6 +41,18 @@ public class PlanetCameraRig : MonoBehaviour
     public Vector3 PlanetCenter => _center;
     public float PlanetRadius => _radius;
     public PlanetZoomProfile ZoomProfile => zoomProfile;
+
+    /// <summary>当前实际倾角（度，相对当地水平向下为正）：20°=贴地，90°=直视球心。</summary>
+    public float EffectivePitchDeg => _pitchEffective;
+
+    /// <summary>
+    /// 由缩放导出的基准倾角（度）：20°（贴地）→ 90°（星球视角）。
+    /// 模式切换只看它，不受上下拖拽的俯仰偏移影响，保证地表模式的主轴不会因为拖拽丢失。
+    /// </summary>
+    public float BasePitchDeg => zoomProfile != null ? zoomProfile.DefaultPitch(_zoomCurrent) : 45f;
+
+    /// <summary>「星球全局模式」权重：1=枢轴为球心，0=主轴为地心-P 连线，中间为平滑过渡带。</summary>
+    public float PlanetModeWeight => zoomProfile != null ? zoomProfile.PlanetModeWeight(BasePitchDeg) : 0f;
 
     void Awake()
     {
@@ -193,6 +208,7 @@ public class PlanetCameraRig : MonoBehaviour
         float dist = altitude + blend * _radius * 0.2f;
 
         float pitch = Mathf.Clamp(zoomProfile.DefaultPitch(t) + pitchUser, zoomProfile.pitchMin, zoomProfile.pitchMax);
+        _pitchEffective = pitch;
 
         Vector3 east = Vector3.Cross(Vector3.up, up);
         if (east.sqrMagnitude < 1e-6f) east = Vector3.Cross(Vector3.right, up);
@@ -203,6 +219,9 @@ public class PlanetCameraRig : MonoBehaviour
         Vector3 fwdHoriz = yawRot * (-north); // 默认从北侧看向焦点
         Vector3 lookDir = (Mathf.Sin(pitch * Mathf.Deg2Rad) * (-up) + Mathf.Cos(pitch * Mathf.Deg2Rad) * fwdHoriz).normalized;
 
+        // 焦点 P 始终在「地心-P」主轴上；相机沿倾角方向后退 dist：
+        // 水平偏移 = dist·cos(倾角)、抬升 = dist·sin(倾角)，即水平 = 抬升 / tan(倾角)，
+        // 因此 P 到相机的水平距离完全由当前倾角决定，不硬编码固定距离。
         Vector3 camPos = focus - lookDir * dist;
 
         // 防穿地：按相机所在方向的真实地表高程抬升。

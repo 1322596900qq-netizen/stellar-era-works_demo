@@ -23,13 +23,21 @@ public class PlanetZoomProfile
     public float farAltitudeMax = 120000f;
 
     [Header("俯仰（相对当地水平，向下为正）")]
-    public float pitchNear = 32f;
-    public float pitchFar = 84f;
-    [Tooltip("近景也不低于该俯仰，避免相机贴着地表擦行")]
-    public float pitchMin = 12f;
+    [Tooltip("最近（贴地）倾角：对齐规格 20°")]
+    public float pitchNear = 20f;
+    [Tooltip("最远（星球视角）倾角：对齐规格 90°，实际使用时会夹到 pitchMax 避免 LookRotation 退化")]
+    public float pitchFar = 90f;
+    [Tooltip("近景也不低于该俯仰：最大缩放时锁死 20°，继续上拖不会更平")]
+    public float pitchMin = 20f;
     public float pitchMax = 89.5f;
     public float pitchUserNearMax = 28f;
     public float pitchUserFarMax = 6f;
+
+    [Header("模式切换")]
+    [Tooltip("倾角大于该值走「星球全局模式」（枢轴=球心），小于等于走「地表旋转模式」（主轴=地心-P）")]
+    public float planetModePitch = 45f;
+    [Tooltip("切换过渡带的半宽（度）：45°±该值之间混合两套手势，避免临界跳变")]
+    public float modeBlendHalfWidth = 3f;
 
     [Header("防穿地间隙（相对半径，米）")]
     [Tooltip("最小球心距 = R + max(0, 地表高程) + clamp(R × ratio, min, max)")]
@@ -68,6 +76,19 @@ public class PlanetZoomProfile
     {
         t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
         return Mathf.Lerp(pitchNear, pitchFar, t);
+    }
+
+    /// <summary>
+    /// 当前缩放对应的倾角（度，向下为正）上，落在「星球全局模式」的权重。
+    /// 1 = 完全全局（枢轴球心），0 = 完全地表（主轴=地心-P 连线），中间按过渡带平滑混合。
+    /// </summary>
+    /// <param name="pitchDeg">由缩放导出的有效倾角，单位度，通常取 DefaultPitch(t)。</param>
+    /// <returns>0~1 的权重：倾角越大越接近 1。</returns>
+    public float PlanetModeWeight(float pitchDeg)
+    {
+        float half = Mathf.Max(0.01f, modeBlendHalfWidth);
+        return Mathf.SmoothStep(0f, 1f,
+            Mathf.InverseLerp(planetModePitch - half, planetModePitch + half, pitchDeg));
     }
 
     public float PitchUserMax(float t)
