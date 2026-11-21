@@ -23,13 +23,12 @@ Demo3 星球网格：菜单 →「Demo3 · 星球网格建造」；或编辑器�
 三级格子同源取子集：细格 / 中格 4×4（49m）/ 大格 16×16（196m），细格与中格按相机离地高度显示。
 列数必须取 2 的幂且每带能被整除，否则主经线会与格线错开半格，出现「很窄的格子」。
 
-Demo4 动态星球地形：菜单 →「Demo4 · 动态星球地形」；或编辑器菜单 `StellarEra/Setup Demo4 Planet Terrain Scene`
+Demo4 动态星球地形（= v3.0）：菜单 →「Demo4 · 动态星球地形」；或编辑器菜单 `StellarEra/Setup Demo4 Planet Terrain Scene`
 （批处理 `-executeMethod SetupPlanetTerrainDemo.RunBatch`）。
-交互场景用 2km 直径 / 7 级细分（约 16 万顶点、8.2m 间距），进场景后 HUD 显示「生成中… + 当前阶段」，
-主线程分阶段生成地形、森林与网格，本机实测约 24 秒（icosphere 7.7s、地形/湖/岸线 14.4s、森林 9.3s），
-生成期间窗口会短暂无响应属正常。4km / 8 级 + 球面草地的 v3.0 版本只用于批处理出图
-（`-executeMethod SetupPlanetTerrainDemo.RunBatchV3` + `PlanetGrassCapture`），
-65 万顶点地形 + 80 万三角草叶在运行时同步生成会长时间无响应，不作为可交互 Demo。
+交互场景与 v3.0 出图口径一致：4km 星球（半径 2000m）/ 8 级细分（65.5 万顶点、8.2m 间距）+ 球面草地 + 唯一连续大气。
+进场景后 HUD 显示「生成中… + 当前阶段」，后台线程按 CPU 核数并行生成地形/森林，本机实测数据生成约 25 秒
+（icosphere 0.4s、地形/湖/岸线 6s、微地形 2.4s、地表配色 1.5s、森林 14s），加建网格共约 30 秒，
+生成期间窗口会短暂无响应属正常。
 
 > 旧的「星球预览」与「星球视角」两个 Demo 已删除（对应 `PlanetPreview` / `PlanetOrbitCamera` 场景），
 > 需要时可再用 `StellarEra/Setup Planet Orbit Camera Scene` 重新生成。
@@ -82,7 +81,7 @@ stellar-era-works-demo/
 |------|------|
 | `Assets/Scenes/MainMenu.unity` | 启动场景；标题 Stellar Era Works Demo |
 | `Assets/Scenes/Demo3PlanetGrid.unity` | Demo3 星球网格场景（一个 2km 球体 + 建造网格 + 轨道相机） |
-| `Assets/Scenes/Demo4PlanetTerrain.unity` | Demo4 程序化星球地形（2km / 7 级，可交互） |
+| `Assets/Scenes/Demo4PlanetTerrain.unity` | Demo4 程序化星球地形（4km / 8 级 + 球面草地，可交互） |
 | `Assets/Scripts/PlanetGrid/PlanetGridBuilder.cs` | 生成球体与极区扇形 / 纬向方格网格（MeshTopology.Lines） |
 | `Assets/Scripts/PlanetGrid/PlanetGridHud.cs` | Demo3 左上角标题、操作提示与网格参数 |
 | `Assets/Editor/SetupPlanetGridDemo.cs` | 批处理搭建 Demo3 场景、材质与 Build Settings |

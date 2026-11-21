@@ -256,13 +256,14 @@ public class ProceduralPlanet : CelestialBody
         _landCount = 0; _sandCount = 0; _grassCount = 0;
 
         // 先用未挖湖的场求一个粗略阈值，用来挑选海拔较高的湖心
+        // 每个顶点彼此独立，按 CPU 核数并行（Mono 下 Mathf.Sin 是主要开销）
         _field = new float[n];
-        for (int i = 0; i < n; i++) _field[i] = BaseField(_icoDirs[i]);
+        System.Threading.Tasks.Parallel.For(0, n, i => _field[i] = BaseField(_icoDirs[i]));
         float roughThreshold = Quantile(_field, waterFraction);
 
         // 内陆湖盆：从高地中挑 2 湖 + 1 池，给水体制造内陆形态
         _lakes = PickLakeCenters(roughThreshold);
-        for (int i = 0; i < n; i++) _field[i] = ApplyLakes(_icoDirs[i], _field[i]);
+        System.Threading.Tasks.Parallel.For(0, n, i => _field[i] = ApplyLakes(_icoDirs[i], _field[i]));
 
         // 按目标水面占比取分位数阈值
         _threshold = Quantile(_field, waterFraction);
@@ -272,11 +273,11 @@ public class ProceduralPlanet : CelestialBody
         Elevation = new float[n];
         Wet = new bool[n];
         _soil = new float[n];
-        for (int i = 0; i < n; i++) Wet[i] = _field[i] < _threshold;
+        System.Threading.Tasks.Parallel.For(0, n, i => Wet[i] = _field[i] < _threshold);
 
         // v2.1：先算离岸距离，再据此塑造地形——近岸水深随距离平缓加深，水面边缘不再出现深色“护城河”
         _shoreDist = ComputeShoreDistance(Wet);
-        for (int i = 0; i < n; i++) Elevation[i] = ElevationFor(_icoDirs[i], _field[i], _shoreDist[i]);
+        System.Threading.Tasks.Parallel.For(0, n, i => Elevation[i] = ElevationFor(_icoDirs[i], _field[i], _shoreDist[i]));
 
         // v1.2：岸线圆润——近水扰动 + 局部平滑，做出被水冲刷的自然边界
         ErodeShores();
@@ -310,13 +311,13 @@ public class ProceduralPlanet : CelestialBody
 
         // 1) 只在近水区（±2m 权重衰减）加低频扰动，让岸线自然弯曲出海湾与小沙嘴
         var wob = new float[n];
-        for (int i = 0; i < n; i++)
+        System.Threading.Tasks.Parallel.For(0, n, i =>
         {
             float d = Mathf.Abs(Elevation[i] - waterLevel);
             float near = Mathf.Exp(-d / 2.2f);
-            if (near < 0.02f) continue;
+            if (near < 0.02f) return;
             wob[i] = (Fbm(Directions[i] * 46f, seed + 907f, 3) - 0.5f) * 2.4f * near;
-        }
+        });
         for (int i = 0; i < n; i++) Elevation[i] += wob[i];
 
         // 2) 两遍邻域平均（仅近水区），把尖锐的三角折角磨圆，模拟水流冲刷
@@ -360,10 +361,10 @@ public class ProceduralPlanet : CelestialBody
         _relief = new float[n];
 
         var zone = new float[n];
+        System.Threading.Tasks.Parallel.For(0, n, i => zone[i] = ZoneField(Directions[i]));
         var landZone = new List<float>(n);
         for (int i = 0; i < n; i++)
         {
-            zone[i] = ZoneField(Directions[i]);
             if (!Wet[i]) landZone.Add(zone[i]);
         }
         if (landZone.Count < 16)
@@ -376,27 +377,28 @@ public class ProceduralPlanet : CelestialBody
         _zonePlainCut = QuantileSorted(landZone, 0.70f);
         _zoneHillCut = QuantileSorted(landZone, 0.90f);
 
-        int plainCnt = 0, hillCnt = 0, knollCnt = 0;
-        for (int i = 0; i < n; i++)
+        System.Threading.Tasks.Parallel.For(0, n, i =>
         {
-            if (Wet[i]) continue;
+            if (Wet[i]) return;
             float shore = _shoreDist != null ? _shoreDist[i] : -1f;
             float r = ReliefFor(Directions[i], zone[i], shore);
             _relief[i] = r;
             Elevation[i] += r;
-            if (zone[i] < _zonePlainCut) plainCnt++;
-            else if (zone[i] < _zoneHillCut) hillCnt++;
-            else knollCnt++;
-        }
+        });
 
-        int land = plainCnt + hillCnt + knollCnt;
+        int plainCnt = 0, hillCnt = 0, knollCnt = 0;
         float minR = 0f, maxR = 0f;
         for (int i = 0; i < n; i++)
         {
             if (Wet[i]) continue;
+            if (zone[i] < _zonePlainCut) plainCnt++;
+            else if (zone[i] < _zoneHillCut) hillCnt++;
+            else knollCnt++;
             if (_relief[i] < minR) minR = _relief[i];
             if (_relief[i] > maxR) maxR = _relief[i];
         }
+
+        int land = plainCnt + hillCnt + knollCnt;
         Debug.Log($"[Relief] land={land} plain={plainCnt * 100f / land:F1}% " +
                   $"hill={hillCnt * 100f / land:F1}% knoll={knollCnt * 100f / land:F1}% " +
                   $"cut={_zonePlainCut:F4}/{_zoneHillCut:F4} range={minR:F2}..{maxR:F2}m");
@@ -645,6 +647,9 @@ public class ProceduralPlanet : CelestialBody
         {
             var lk = _lakes[k];
             float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, lk.dir), -1f, 1f));
+            // wobble 上限 1.22，超出这个角度必然落在湖外，跳过噪声计算（结果完全不变）
+            float maxAng = 1.22f * lk.radiusM / radius;
+            if (ang >= maxAng) continue;
             // 让湖岸变成不规则自然轮廓，而不是正圆
             float wobble = 0.78f + 0.44f * Fbm(d * 11f, seed + 907f + k * 31f, 3);
             float rAng = lk.radiusM * wobble / radius;
@@ -731,6 +736,7 @@ public class ProceduralPlanet : CelestialBody
         {
             var lk = _lakes[k];
             float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, lk.dir), -1f, 1f));
+            if (ang >= 1.22f * lk.radiusM / radius) continue;   // 必然在湖外，省掉噪声
             float wobble = 0.78f + 0.44f * Fbm(d * 11f, seed + 907f + k * 31f, 3);
             float rAng = lk.radiusM * wobble / radius;
             if (ang >= rAng) continue;
@@ -813,21 +819,29 @@ public class ProceduralPlanet : CelestialBody
         var centerSpread = new List<float>();
         var centerCount = new List<int>();
         const int centerCandidates = 5000;
-        for (int c = 0; c < centerCandidates && centers.Count < forestClusterCount; c++)
+        // 候选筛选是纯函数且互不依赖，先并行算完资格，再按原顺序做间距去重（结果与串行一致）
+        var centerOk = new bool[centerCandidates];
+        System.Threading.Tasks.Parallel.For(0, centerCandidates, c =>
         {
             Vector3 d = FibonacciDir(c, centerCandidates);
             float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) > 72f) continue;
+            if (Mathf.Abs(lat) > 72f) return;
 
             float fv = FinalField(d);
-            if (fv < _threshold + 0.12f) continue;
-            if (ElevationFor(d, fv) > 16f) continue;
+            if (fv < _threshold + 0.12f) return;
+            if (ElevationFor(d, fv) > 16f) return;
 
             // 成林带：低频噪声高的地方才长成片森林
-            if (Fbm(d * 2.2f, seed + 301f, 4) < 0.44f) continue;
+            if (Fbm(d * 2.2f, seed + 301f, 4) < 0.44f) return;
             // v2.4：只在草地上成林，沙地/土壤上不长树
-            if (!IsGrassGround(d)) continue;
-            if (!CoastClear(d, coastClearMeters)) continue;
+            if (!IsGrassGround(d)) return;
+            if (!CoastClear(d, coastClearMeters)) return;
+            centerOk[c] = true;
+        });
+        for (int c = 0; c < centerCandidates && centers.Count < forestClusterCount; c++)
+        {
+            if (!centerOk[c]) continue;
+            Vector3 d = FibonacciDir(c, centerCandidates);
 
             bool farEnough = true;
             for (int i = 0; i < centers.Count; i++)
@@ -918,19 +932,27 @@ public class ProceduralPlanet : CelestialBody
         int plainTarget = Mathf.RoundToInt(treeCount * 0.08f);
         int plainPlaced = 0;
         const int plainCandidates = 9000;
-        for (int c = 0; c < plainCandidates && plainPlaced < plainTarget; c++)
+        // 同样先并行筛资格，再按原顺序做 12m 网格去重
+        var plainOk = new bool[plainCandidates];
+        System.Threading.Tasks.Parallel.For(0, plainCandidates, c =>
         {
             Vector3 d = FibonacciDir(c, plainCandidates);
             float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) > 70f) continue;
+            if (Mathf.Abs(lat) > 70f) return;
 
             float fv = FinalField(d);
-            if (fv < _threshold + 0.14f) continue;
-            if (ElevationFor(d, fv) > 14f) continue;
-            if (Fbm(d * 3.1f, seed + 333f, 3) < 0.42f) continue;
-            if (!CoastClear(d, coastClearMeters)) continue;
+            if (fv < _threshold + 0.14f) return;
+            if (ElevationFor(d, fv) > 14f) return;
+            if (Fbm(d * 3.1f, seed + 333f, 3) < 0.42f) return;
+            if (!CoastClear(d, coastClearMeters)) return;
             // v2.4：散生树也只长在草地
-            if (!IsGrassGround(d)) continue;
+            if (!IsGrassGround(d)) return;
+            plainOk[c] = true;
+        });
+        for (int c = 0; c < plainCandidates && plainPlaced < plainTarget; c++)
+        {
+            if (!plainOk[c]) continue;
+            Vector3 d = FibonacciDir(c, plainCandidates);
 
             int cx, cy, cz;
             long key = CellKey(d, out cx, out cy, out cz);
@@ -1139,12 +1161,14 @@ public class ProceduralPlanet : CelestialBody
     {
         int n = Directions.Length;
         _aridVal = new float[n];
+        System.Threading.Tasks.Parallel.For(0, n, i =>
+        {
+            if (!Wet[i]) _aridVal[i] = AridValue(Directions[i], Elevation[i]);
+        });
         var land = new List<float>(n);
         for (int i = 0; i < n; i++)
         {
-            if (Wet[i]) continue;
-            _aridVal[i] = AridValue(Directions[i], Elevation[i]);
-            land.Add(_aridVal[i]);
+            if (!Wet[i]) land.Add(_aridVal[i]);
         }
         if (land.Count < 16) { _aridCut = 0.5f; return; }
         land.Sort();
