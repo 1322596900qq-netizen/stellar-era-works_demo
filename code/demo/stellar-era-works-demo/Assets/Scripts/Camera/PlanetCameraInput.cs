@@ -45,15 +45,20 @@ public class PlanetCameraInput : MonoBehaviour
             float sens = rig.config.dragDegreesPerPixel * 18f; // Axis 已是近似像素比例
             float t = rig.ZoomT;
 
-            // 远距：拖动主要转星球兴趣点；近距：改 yaw + 俯仰偏移
-            if (t > 0.55f)
+            if (_dragButton == 2)
             {
+                // 中键：直接旋转星球本体（屏幕中心为支点），地面跟随鼠标转动
+                rig.SpinPlanet(dx * sens * 0.4f, dy * sens * 0.4f);
+            }
+            else if (t > 0.55f)
+            {
+                // 远距：拖动主要转星球兴趣点；近距：改 yaw + 俯仰偏移
                 float w = Mathf.InverseLerp(0.55f, 1f, t);
-                rig.AddOrbitDegrees(-dx * sens, dy * sens * w, -dx * sens * (1f - w) * 0.35f, -dy * sens * (1f - w));
+                rig.AddOrbitDegrees(dx * sens, dy * sens * w, dx * sens * (1f - w) * 0.35f, -dy * sens * (1f - w));
             }
             else
             {
-                rig.AddOrbitDegrees(-dx * sens * 0.35f, 0f, -dx * sens, -dy * sens);
+                rig.AddOrbitDegrees(dx * sens * 0.35f, 0f, dx * sens, -dy * sens);
             }
         }
 

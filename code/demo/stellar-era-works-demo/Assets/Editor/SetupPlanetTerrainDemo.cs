@@ -14,8 +14,6 @@ public static class SetupPlanetTerrainDemo
 {
     const string ScenePath = "Assets/Scenes/Demo4PlanetTerrain.unity";
     const string MenuScene = "Assets/Scenes/MainMenu.unity";
-    const string PreviewScene = "Assets/Scenes/PlanetPreview.unity";
-    const string OrbitScene = "Assets/Scenes/PlanetOrbitCamera.unity";
     const string GridScene = "Assets/Scenes/Demo3PlanetGrid.unity";
     const string ConfigPath = "Assets/Settings/PlanetCameraConfig.asset";
     const string MaterialDir = "Assets/Materials";
@@ -305,8 +303,6 @@ public static class SetupPlanetTerrainDemo
                 list.Add(new EditorBuildSettingsScene(path, true));
         }
         Add(MenuScene);
-        Add(PreviewScene);
-        Add(OrbitScene);
         Add(GridScene);
         Add(ScenePath);
         EditorBuildSettings.scenes = list.ToArray();

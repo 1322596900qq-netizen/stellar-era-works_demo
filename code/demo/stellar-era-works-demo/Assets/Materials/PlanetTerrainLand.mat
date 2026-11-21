@@ -29,7 +29,7 @@ Material:
     - _GrassWidth: 65
     - _Metallic: 0
     - _MicroRelief: 1
-    - _Radius: 2000
+    - _Radius: 1000
     - _RimStrength: 1
     - _SandWidth: 8
     - _ShoreWarp: 1

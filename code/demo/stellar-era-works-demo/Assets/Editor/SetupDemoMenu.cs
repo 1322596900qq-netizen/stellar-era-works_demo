@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,7 +9,6 @@ using UnityEngine;
 public static class SetupDemoMenu
 {
     const string MenuScene = "Assets/Scenes/MainMenu.unity";
-    const string PreviewScene = "Assets/Scenes/PlanetPreview.unity";
     const string ModelDir = "Assets/Models";
     // 仓库根：优先从工程目录推导，其次本机 D 盘，最后远端 C 盘；逐个试，存在即用
     static readonly string RepoRoot = FindRepoRoot();
@@ -50,8 +49,6 @@ public static class SetupDemoMenu
         {
             new EditorBuildSettingsScene(MenuScene, true)
         };
-        if (File.Exists(Path.GetFullPath(PreviewScene)) || AssetDatabase.LoadAssetAtPath<Object>(PreviewScene) != null)
-            scenes.Add(new EditorBuildSettingsScene(PreviewScene, true));
         EditorBuildSettings.scenes = scenes.ToArray();
 
         AssetDatabase.SaveAssets();

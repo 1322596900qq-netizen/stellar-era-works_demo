@@ -47,8 +47,7 @@ public class DemoMenuHud : MonoBehaviour
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         // 进星球 Demo 场景时藏菜单；回主菜单再显示；草地实验室（性能测试）不显示菜单
-        _visible = scene.name != "PlanetPreview" && scene.name != "PlanetOrbitCamera"
-            && scene.name != "Demo3PlanetGrid" && scene.name != "Demo4PlanetTerrain"
+        _visible = scene.name != "Demo3PlanetGrid" && scene.name != "Demo4PlanetTerrain"
             && scene.name != "GrassLab";
         if (_visible) _screen = MenuScreen.Main;
     }
@@ -123,10 +122,6 @@ public class DemoMenuHud : MonoBehaviour
 
         var cases = new[]
         {
-            new Case("星球预览 · 直径 2km", "resource/探索/m0_little_planet_r1000 · 半径 1000m", "打开",
-                () => OpenPreview()),
-            new Case("星球视角 · 戴森球式缩放倾斜", "滚轮远近联动俯仰；近距右键环视", "打开",
-                () => OpenOrbitCamera()),
             new Case("Demo3 · 星球网格建造", "直径 2km · 赤道 512 列 · 细/中/大三级格 · 高纬分区加密", "打开",
                 () => OpenPlanetGrid()),
             new Case("Demo4 · 动态星球地形", "Unity 运行时程序化 · 可编辑高度场 · 半透明海湖 · 森林与低山", "打开",
@@ -162,28 +157,6 @@ public class DemoMenuHud : MonoBehaviour
         GUI.Label(new Rect(r.x + 16, r.y + 58, r.width - 32, 50), c.subtitle, _cardSub);
         if (GUI.Button(new Rect(r.xMax - 150, r.yMax - 50, 130, 36), c.button, _btnStyle))
             c.onClick();
-    }
-
-    void OpenPreview()
-    {
-        if (Application.CanStreamedLevelBeLoaded("PlanetPreview"))
-        {
-            _visible = false;
-            SceneManager.LoadScene("PlanetPreview");
-            return;
-        }
-        Debug.LogWarning("[DemoMenu] PlanetPreview 未加入 Build Settings。可先执行 StellarEra/Setup Demo Menu + Sync FBX");
-    }
-
-    void OpenOrbitCamera()
-    {
-        if (Application.CanStreamedLevelBeLoaded("PlanetOrbitCamera"))
-        {
-            _visible = false;
-            SceneManager.LoadScene("PlanetOrbitCamera");
-            return;
-        }
-        Debug.LogWarning("[DemoMenu] PlanetOrbitCamera 未加入 Build Settings。可先执行 StellarEra/Setup Planet Orbit Camera Scene");
     }
 
     void OpenPlanetGrid()

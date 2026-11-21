@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e63745f36658a34c8b1ae1c8d2ae018, type: 3}
   m_Name: PlanetCameraConfig
   m_EditorClassIdentifier: 
-  planetRadius: 2000
+  planetRadius: 1000
   altMin: 55
   altMax: 3200
   fieldOfView: 35

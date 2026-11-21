@@ -75,6 +75,20 @@ public class PlanetCameraRig : MonoBehaviour
         pitchUserDeg = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
     }
 
+    /// <summary>
+    /// 中键拖拽：以球心为支点绕屏幕视线轴 / 屏幕水平轴旋转星球本体。
+    /// 相机不动、屏幕中心的点基本不动，地面跟着鼠标转——与右键「移动兴趣点」的平移区分开。
+    /// </summary>
+    public void SpinPlanet(float dYawDeg, float dPitchDeg)
+    {
+        if (planetRoot == null || targetCamera == null) return;
+        Transform cam = targetCamera.transform;
+        if (Mathf.Abs(dYawDeg) > 1e-4f)
+            planetRoot.RotateAround(_center, cam.forward, dYawDeg);
+        if (Mathf.Abs(dPitchDeg) > 1e-4f)
+            planetRoot.RotateAround(_center, cam.right, dPitchDeg);
+    }
+
     public void ResolvePlanetBounds()
     {
         _center = planetRoot != null ? planetRoot.position : Vector3.zero;
