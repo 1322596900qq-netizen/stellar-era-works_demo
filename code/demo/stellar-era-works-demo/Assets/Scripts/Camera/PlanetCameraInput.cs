@@ -71,10 +71,11 @@ public class PlanetCameraInput : MonoBehaviour
                 float wFar = rig.PlanetModeWeight;
                 float wNear = 1f - wFar;
 
-                // 全局模式（枢轴=球心）：星球内容跟随鼠标同向移动 —— 鼠标右移画面右移、
-                // 下移画面下移，等价于兴趣点向反方向移动。
-                float dLon = -dx * sens * wFar;
-                float dLat = -dy * sens * wFar;
+                // 全局模式（枢轴=球心）：拖拽方向 = 相机绕地心移动的方向。
+                // 左→右 = 相机向东（经度增大，从北极上方看为逆时针），星球视觉上逆时针；
+                // 上→下 = 相机向南（纬度减小），星球视觉上同为逆时针；反向拖拽即顺时针。
+                float dLon = dx * sens * wFar;
+                float dLat = dy * sens * wFar;
 
                 // 地表模式（主轴=地心-P 连线，上下拖拽不改变主轴）：
                 // 左右 = 相机绕主轴旋转（鼠标右移为逆时针），上下 = 只改相机俯仰（不低于 20°）。
