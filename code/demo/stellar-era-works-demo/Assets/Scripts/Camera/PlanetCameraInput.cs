@@ -57,32 +57,30 @@ public class PlanetCameraInput : MonoBehaviour
         {
             float dx = Input.GetAxisRaw("Mouse X");
             float dy = Input.GetAxisRaw("Mouse Y");
-            float sens = rig.config.dragDegreesPerPixel * 18f; // Axis 已是近似像素比例
+            // Axis 已是近似像素比例，换算成「度」
+            float sens = rig.config.dragDegreesPerPixel * PlanetCameraConstants.MouseAxisToPixels;
 
             if (_dragButton == 2)
             {
-                // 中键：直接旋转星球本体（屏幕中心为支点），地面跟随鼠标转动
-                rig.SpinPlanet(dx * sens * 0.4f, dy * sens * 0.4f);
+                // 中键：星球绕自身轴心自转，不参与任何平移（竖直拖拽不产生效果）
+                rig.SpinPlanet(dx * sens * PlanetCameraConstants.MiddleDragScale);
             }
             else
             {
-                // 模式由「缩放导出的有效倾角」决定（倾角 >45° 全局、≤45° 地表），
-                // 45°±3° 之间按权重混合两套手势，切换点连续、无跳变。
-                float wFar = rig.PlanetModeWeight;
-                float wNear = 1f - wFar;
+                // 模式由「缩放导出的基准倾角」决定：> 分界角（默认 60°）为星球全局，
+                // 分界角 ± 过渡带内按权重混合两套手势，切换点连续、无跳变。
+                float wGlobe = rig.PlanetModeWeight;
+                float wSurface = 1f - wGlobe;
 
-                // 全局模式（枢轴=球心）：拖拽方向 = 相机绕地心移动的方向。
-                // 左→右 = 相机向东（经度增大，从北极上方看为逆时针），星球视觉上逆时针；
-                // 上→下 = 相机向南（纬度减小），星球视觉上同为逆时针；反向拖拽即顺时针。
-                float dLon = dx * sens * wFar;
-                float dLat = dy * sens * wFar;
+                // 星球全局（Google Earth 世界拖拽）：把屏幕上的点锁在鼠标下，
+                // 星球绕球心按屏幕轴跟随鼠标旋转，任意角度可无限转，不受纬度夹取。
+                if (wGlobe > 0f)
+                    rig.DragGlobe(dx * sens * wGlobe, dy * sens * wGlobe);
 
                 // 地表模式（主轴=地心-P 连线，上下拖拽不改变主轴）：
                 // 左右 = 相机绕主轴旋转（鼠标右移为逆时针），上下 = 只改相机俯仰（不低于 20°）。
-                float dYaw = -dx * sens * wNear;
-                float dPitchUser = -dy * sens * wNear;
-
-                rig.AddOrbitDegrees(dLon, dLat, dYaw, dPitchUser);
+                if (wSurface > 0f)
+                    rig.AddSurfaceDrag(-dx * sens * wSurface, -dy * sens * wSurface);
             }
         }
     }

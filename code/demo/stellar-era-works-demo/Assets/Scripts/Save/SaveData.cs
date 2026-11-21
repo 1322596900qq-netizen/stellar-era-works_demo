@@ -71,6 +71,12 @@ public class PlayerData
     public float focusLatDeg = 26f;
     public float yawDeg = 0f;
     public float pitchUserDeg = -10f;
+    /// <summary>星球本体朝向 X（世界欧拉角，度）：右键世界拖拽 / 中键自转会改变它。</summary>
+    public float planetEulerX = 0f;
+    /// <summary>星球本体朝向 Y（世界欧拉角，度）。</summary>
+    public float planetEulerY = 0f;
+    /// <summary>星球本体朝向 Z（世界欧拉角，度）。</summary>
+    public float planetEulerZ = 0f;
 }
 
 /// <summary>

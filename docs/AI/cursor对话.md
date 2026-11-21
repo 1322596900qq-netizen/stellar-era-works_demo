@@ -729,3 +729,36 @@ Unity球面星球相机交互，规则：
 **验证**：CLI 打包 + 运行 exe（Demo4，R=2000/8 级）：最远视角下右键左→右，星球逆时针转动；上→下逆时针；地表模式左右绕主轴、上下只改俯仰，表现与改动前一致；无异常日志。
 
 **提交**：已提交（未推送）。
+
+
+### 旋转问题反馈
+
+1. 我发现问题：就是我发现星球级别绕地心旋转，旋转到某个角度之后就不能再旋转了，貌似你的设计不是无限旋转，而是旋转到某个角度后就固定了不能旋转了，排查解决这个问题。
+2. 我发现如星球如果地星旋转之后再轴旋转然后再地星旋转之后，我的右键拖拽旋转就失灵了，是不是因为你的代码是锁定北方朝上然后支持我右键各个旋转方向，只要不是朝上就出现问题？现在改发很简单，就是不管任意角度，我只关心用户，只要用户右键拖拽往右旋转那么就是星球往右旋转，同理用户当前右键按住拖拽从上往下就是往下旋转，我只关心用户，这就跟Google Earth一样的。反正星球级别就是希望你做一个google Earth。你可以理解为世界拖拽，右键按住之后相当与把选中的点锁在右键下面， 然后往任意地方拖拽星球那个点都会跟着右键的方向走，从而实现世界拖拽。
+3. stellar-era-works\docs\可行性方案\设计规范\Unity开发代码规范.md
+这个你把分层规范和开发规范写在一起，我没让你分开不然到时候我让AI遵守它比知道看哪个。
+然后现在在开发规范里面新增一条，就是创建common，里面写枚举值和常量，禁止使用魔法值，必须使用枚举值。
+然后你把星球什么时候开始切换为绕轴旋转，以及最大缩放的时候相对地面的角度是多少要记录到common的config去。然后接下来我就要说调整的，我发现45度切换根本不够，你现在改成60度试试。
+4. 更新设计文档，这些常量要更新到设计文档，然后我的要求也要按照你的理解更新到设计文档，最后怎么实现Google Earth。还有我发现中间的中轴好像也有旋转效果，现在中轴暂时改成无论如何都是进行绕轴心旋转，不参与任何平移，这样就合理多了，不然鼠标中间中轴滚轮很奇怪。
+
+### Google Earth 世界拖拽 + Common 常量 + 规范合并（2026-11-21）
+
+**用户要求**：
+- 星球级绕地心旋转不能有角度上限（现在转到某个角度就卡住），排查修复。
+- 右侧拖拽改成 Google Earth：按住右键把选中的点锁在鼠标下，往任意方向拖那个点都跟着走；不再锁「北方朝上」，中键旋转后右键也不能失灵。
+- `Unity开发代码规范.md` 把分层规范与开发规范写在一起（不要两份）；新增 Common 层放枚举与常量，禁止魔法值；把「星球何时切换为绕轴旋转」「最大缩放相对地面角度」记到 Common/config；45° 切换改成 60°。
+- 更新设计文档：常量、要求、Google Earth 实现；中键改为无论如何都只绕轴心旋转、不参与平移。
+
+**实现**：
+- 新增 `Assets/Scripts/Common/PlanetCameraConstants.cs`：`ModeSwitchPitchDeg=60`、`ModeBlendHalfWidthDeg=3`、`MaxZoomGroundPitchDeg=20`、`MinPitchDeg/MaxPitchDeg/LatitudeLimitDeg/MouseAxisToPixels/MiddleDragScale`；新增 `PlanetDragMode.cs`（`Globe` / `SurfaceAxis`）。`PlanetZoomProfile` 默认值改为引用常量，逻辑里去掉 45/18/0.4 等裸数字。
+- `PlanetCameraRig`：远景右键改为 `DragGlobe(dx,dy)` —— 绕球心旋转 `planetRoot`，轴取 `cam.up` / `cam.right`（屏幕轴），因此跟手、无限旋转、不受星球此前朝向影响；`AddSurfaceDrag` 保留近景绕主轴 + 俯仰；`SpinPlanet(dx)` 改为只绕星球自身极轴自转、竖直拖拽不生效；新增 `CurrentDragMode`、`PlanetEuler`、`SetPlanetEuler`。
+- `PlanetCameraInput`：按 `PlanetModeWeight` 把右键分发给 `DragGlobe` 与 `AddSurfaceDrag`；中键只调 `SpinPlanet(dx)`。
+- 存档：`PlayerData` 新增 `planetEulerX/Y/Z`（世界拖拽/中键自转后的星球朝向），`SaveService.Capture/ApplyPlayer` 同步读写，旧存档缺字段填 0 不影响加载。
+- 场景：`Demo4PlanetTerrain.unity` / `Demo5SaveLoad.unity` 的 `planetModePitch` 由 45 改为 60。
+- 文档：`docs/代码设计/10-星球视角交互设计.md` 升到 v2.0（60° 分界、Google Earth 实现原理、中键语义、Common 常量、planetEuler 存档字段）；`20261121-不同星球半径的缩放视角方案.md` 的 4.2.1 表与参数同步为 60°；`docs/可行性方案/设计规范/Unity开发代码规范.md` 合并原《Unity代码分层规范》（新增 Common 层与「禁止魔法值」硬性条目、资源与 Git、查 bug 路径），旧文件删除。
+- HUD：`PlanetOrbitHud` 增加当前模式（世界拖拽 / 绕轴旋转）读数与新的操作提示。
+
+**验证**：CLI 打包 + 运行 exe（Demo4，R=2000/8 级）：远景右键任意方向拖动星球跟手、连续同向拖可无限旋转；先中键自转再右键仍跟手；中键只做水平自转；近景绕主轴/俯仰行为不变；无报错日志。
+
+**提交**：已提交（未推送）。
+

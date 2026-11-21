@@ -1,9 +1,10 @@
-# Unity / 团结 开发代码规范（分层 · 命名 · 注释 · 线程）
+# Unity / 团结 开发代码规范（分层 · 命名 · 注释 · 线程 · 资源 · Git）
 
-> 状态：**草案 v0.1（待审核定稿）**　最后更新：2026-11-21
+> 状态：**草案 v0.2（待审核定稿）**　最后更新：2026-11-21
 > 适用工程：`code/demo/stellar-era-works-demo`（Demo3/4/5、GrassLab 都按本规范）
+> **本文是唯一的代码规范**：分层、命名、注释、线程、工程与资源、Git 全部写在一起，人和 AI 都只看这一份。
+> （原《Unity代码分层规范.md》已合并进本文并删除，避免两个文件各说一套、AI 不知道看哪个。）
 > 参照思想：Android 分层（ui / entity / dao / tools / core / viewmodel / manager / controller / service），映射到 Unity 的「场景 + 文件夹 + 组件」。
-> 与旧文档关系：[Unity代码分层规范.md](./Unity代码分层规范.md) 里「按域分包、不要按技术层拆」的建议由本文取代；其中 Unity 资源 / `.meta` / Git 常识仍然有效。
 
 ---
 
@@ -24,6 +25,9 @@
 Assets/
 ├── Scenes/                        # 场景 = 可启动的「Activity」
 ├── Scripts/
+│   ├── Common/                    # 全局枚举与常量（无逻辑、无 Unity 依赖，所有层可引用）
+│   │   ├── PlanetDragMode.cs
+│   │   └── PlanetCameraConstants.cs
 │   ├── Config/                    # 可调参数（ScriptableObject 资产 + 数据类）
 │   │   └── Camera/PlanetCameraConfig.cs
 │   ├── Entity/                    # 纯数据实体，无逻辑、无 Unity 依赖
@@ -65,6 +69,7 @@ Assets/
 | `Dao/` | `dao/` | **持久化接口 + 实现**：只做「读进来 / 写出去」，不含业务判断 | `ISaveDao`、`FileSaveDao`（`persistentDataPath/saves/*.json`） |
 | `Entity/` | `entity/` | **纯数据**：公共字段、`[Serializable]`、默认值；无方法（最多 `Clone`/`Validate`） | `SaveData`、`MapData`、`PlayerData` |
 | `Config/` | 资源里的配置 | **可调参数**：`ScriptableObject` 资产 + 对应的参数类 | `PlanetCameraConfig`、草密度参数 |
+| `Common/` | 全局常量 / 枚举 | **枚举与常量**：跨层共享的语义名与固定阈值；禁止魔法值，必须从这里取 | `PlanetDragMode`（Globe / SurfaceAxis）、`PlanetCameraConstants`（模式分界 60°、最大缩放地面角 20°） |
 | `Tools/` | `tools/` | 通用、无状态、与业务无关 | 经纬度换算、路径拼接、时间格式化 |
 
 ### 1.2 依赖方向（单向，禁止反向）
@@ -76,6 +81,8 @@ UI ──▶ ViewModel ──▶ Core ──▶ Entity
  │         └─────▶ Service（线程 / 文件 / 日志）
  └───────────────▶ Controller（只做页面跳转/会话参数）
 Manager ◀── 由 ViewModel / Core 调用（Manager 内部可持有 Entity 与 Unity 对象）
+
+Common（枚举 + 常量）──▶ 以上所有层都可以只读引用，禁止反向依赖任何层
 ```
 
 硬性规则：
@@ -85,8 +92,28 @@ Manager ◀── 由 ViewModel / Core 调用（Manager 内部可持有 Entity �
 3. `Dao` 只处理「文件 ↔ Entity」，不得为了 UI 方便返回 `SaveFileInfo` 之外的展示字段（展示字段在 VM 里组装）。
 4. 跨层只能通过**接口或公开方法**，禁止 `FindObjectOfType` 到处抓对象（场景入口一次性注入，见第 6 节）。
 5. 同一功能不允许出现两份实现（例如导出逻辑只准在 `SaveCore`/`SaveViewModel` 里，UI 不得再写一遍）。
+6. `Common` 只能放 `enum`、`const`、纯静态常量表；不得持有运行时状态、不得引用 `UnityEngine` 场景对象，也不得被别的层反向依赖。
 
-### 1.3 场景与页面的对应
+### 1.3 Common 层：枚举与常量（禁止魔法值）
+
+**硬性要求**：新功能先建 `Scripts/Common/`，把所有跨方法/跨类共享的枚举值与固定阈值放进去，业务代码只引用名字。
+
+| 规则 | 说明 |
+|------|------|
+| 枚举代替布尔/数字 | 有多种语义的状态一律用 `enum`，禁止 `if (mode == 1)`、`bool isGlobe` 这种靠约定记忆的写法 |
+| 阈值进常量 | 角度、比例、灵敏度、时间等固定值写进 `XxxConstants`，逻辑里不出现裸数字 |
+| 一个文件一个类型 | 枚举与常量分文件（`PlanetDragMode.cs` / `PlanetCameraConstants.cs`），文件名 = 类型名 |
+| 注释写清来由 | 每个常量注释写明「含义 + 单位 + 取值依据/调整记录」，被用户改过要记日期 |
+| 运行时可调参数不进 Common | 需要策划/用户在 Inspector 调的（FOV、灵敏度）仍放 `Config/`；Common 只放**不该随手改**的语义阈值 |
+
+已落地示例（星球相机）：
+
+- `PlanetDragMode`：`Globe`（星球全局 / Google Earth 世界拖拽）、`SurfaceAxis`（地表绕轴旋转）。
+- `PlanetCameraConstants.ModeSwitchPitchDeg = 60`：缩放导出的基准倾角大于 60° 走世界拖拽，≤ 60° 切绕轴旋转（2026-11-21 由 45° 调为 60°）。
+- `PlanetCameraConstants.MaxZoomGroundPitchDeg = 20`：最大缩放（贴地）时视线相对地面的角度。
+- 其余：`ModeBlendHalfWidthDeg`、`MinPitchDeg`、`MaxPitchDeg`、`LatitudeLimitDeg`、`MouseAxisToPixels`、`MiddleDragScale`。
+
+### 1.4 场景与页面的对应
 
 | 场景（≈Activity） | 入口组件（UI 层） | 页面业务逻辑 |
 |-------------------|-------------------|--------------|
@@ -274,7 +301,7 @@ UI / ViewModel（主线程）  ──提交任务──▶  ThreadService（Serv
 ## 5. 编码与工程约定
 
 1. 一个方法不超过约 60 行；一个文件不超过约 800 行，超了就拆 Core/View。
-2. 魔法数进 `Config` 或 `const`，不在逻辑中间写字面量；
+2. **禁止魔法值**：所有固定阈值先进 `Common/XxxConstants`（语义枚举进 `Common/*.cs`），运行时可调参数进 `Config`；逻辑中间不出现裸数字/裸字符串。
 3. 公开字段只给 `Entity`；其余用 `[SerializeField] private` + 属性；
 4. 事件用 `event Action<T>`，订阅方必须在 `OnDisable/OnDestroy` 里退订（防止场景卸载后回调）；
 5. 场景引用一律在入口组件（Page）`Awake` 里一次性解析并注入下层，禁止下层 `FindObjectOfType`；
@@ -329,6 +356,7 @@ UI / ViewModel（主线程）  ──提交任务──▶  ThreadService（Serv
 
 - [ ] 文件放在正确的层与域目录，类名后缀符合第 2 节
 - [ ] 依赖方向单向（第 1.2 节），UI 里没有 `File.` / `new Thread` / `ThreadPool`
+- [ ] 固定阈值/语义状态没有魔法值：枚举在 `Common/`，常量在 `Common/*Constants`（第 1.3 节）
 - [ ] 类注释、**全部**成员变量注释、**全部**方法（含私有）的用途 + 参数 + 返回值齐全
 - [ ] 重活走 `ThreadService`，后台线程没碰 Unity 对象，进度用 Volatile/回调回主线程
 - [ ] 没有重复实现（同一业务只有一处）
@@ -350,7 +378,70 @@ UI / ViewModel（主线程）  ──提交任务──▶  ThreadService（Serv
 
 ---
 
-## 9. 附：Android → Unity 速查
+## 9. 工程、资源与 Git（原《Unity代码分层规范》合并）
+
+### 9.1 Runtime 与 Editor
+
+| | 放哪 | 类比 |
+|--|------|------|
+| 玩家/运行时会跑的 | `Assets/Scripts/**` | `main` |
+| 只在编辑器点菜单、批处理、搭场景、离线录屏 | `Assets/Editor/**` | `test` / 内部工具，不进包体 |
+
+查 bug 先分清是 **Play 模式逻辑** 还是 **Editor 工具** 弄脏了场景。
+
+### 9.2 仓库里 code 与资源的边界
+
+```text
+resource/探索/*.fbx|.blend     ← 权威大文件（本机）
+        │ Sync / 拷贝
+        ▼
+Assets/Models/*.fbx            ← 引擎导入用（gitignore 本体）
+Assets/Models/*.fbx.meta       ← GUID（必须提交）
+        │ 场景引用
+        ▼
+Assets/Scenes/*.unity
+```
+
+| 问题 | 去哪查 |
+|------|--------|
+| 模型形状不对 | Blender / `resource` + 生成脚本 |
+| Unity 里 Missing 引用 | `.meta` GUID、是否空开工程重生了 meta |
+| 相机手感不对 | `Scripts/Camera` + `Settings` |
+| 菜单进不去场景 | `EditorBuildSettings` + `DemoMenuHud` |
+| 截图和 Blender 不一致 | `Assets/Editor` 下的预览/截图工具 |
+
+### 9.3 Git 提交边界（Unity 特有）
+
+| 提交 | 不提交 |
+|------|--------|
+| `.cs` `.shader` `.unity` `.asset` **所有 `.meta`** | `Library/` `Temp/` `Logs/` `obj/` `UserSettings/` |
+| `ProjectSettings/` `Packages/manifest.json` | `Assets/Models/*.fbx` 本体（大文件走本地资源目录） |
+| 文档与 Demo README | 打包产物 `Build/` |
+
+**丢 `.meta` = Android 丢了资源 id 映射**，场景会大面积粉红 Missing；移动/改名脚本必须连同 `.meta` 一起移动。
+
+### 9.4 Commit 文风
+
+```text
+feat: …
+docs: …
+fix: …
+todo: …
+```
+
+中文短句说明「为什么」，与现有 `feat: 新增戴森球式星球相机 Demo` 一致。
+
+### 9.5 查 bug 路径（实用）
+
+1. **能复现的场景？** → 打开对应 `Scenes/*.unity` Play。
+2. **是输入还是位姿？** → `*Input` vs `*Rig`；相机问题先看 `docs/代码设计/10-星球视角交互设计.md`。
+3. **是资源还是逻辑？** → 换占位球还坏 = 逻辑；只有真 FBX 坏 = 资源/导入。
+4. **只有 Editor 菜单坏？** → 看 `Assets/Editor`，别改 Runtime。
+5. **Console 报缺场景** → Build Settings 是否包含该 scene。
+
+---
+
+## 10. 附：Android → Unity 速查
 
 | Android | 本规范 |
 |---------|--------|

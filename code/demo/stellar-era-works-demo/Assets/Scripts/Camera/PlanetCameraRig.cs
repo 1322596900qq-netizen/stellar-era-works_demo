@@ -49,10 +49,17 @@ public class PlanetCameraRig : MonoBehaviour
     /// 由缩放导出的基准倾角（度）：20°（贴地）→ 90°（星球视角）。
     /// 模式切换只看它，不受上下拖拽的俯仰偏移影响，保证地表模式的主轴不会因为拖拽丢失。
     /// </summary>
-    public float BasePitchDeg => zoomProfile != null ? zoomProfile.DefaultPitch(_zoomCurrent) : 45f;
+    public float BasePitchDeg => zoomProfile != null ? zoomProfile.DefaultPitch(_zoomCurrent) : PlanetCameraConstants.MaxPitchDeg;
 
-    /// <summary>「星球全局模式」权重：1=枢轴为球心，0=主轴为地心-P 连线，中间为平滑过渡带。</summary>
+    /// <summary>「星球全局模式」权重：1=世界拖拽（枢轴为球心），0=绕主轴旋转，中间为平滑过渡带。</summary>
     public float PlanetModeWeight => zoomProfile != null ? zoomProfile.PlanetModeWeight(BasePitchDeg) : 0f;
+
+    /// <summary>当前右键拖拽模式枚举：只由缩放导出的基准倾角判定，供输入层与 HUD 分支使用。</summary>
+    public PlanetDragMode CurrentDragMode =>
+        BasePitchDeg > PlanetCameraConstants.ModeSwitchPitchDeg ? PlanetDragMode.Globe : PlanetDragMode.SurfaceAxis;
+
+    /// <summary>星球本体当前朝向（欧拉角，度）：世界拖拽 / 中键自转会改变它，导出存档时写入 player 段。</summary>
+    public Vector3 PlanetEuler => planetRoot != null ? planetRoot.eulerAngles : Vector3.zero;
 
     void Awake()
     {
@@ -73,7 +80,7 @@ public class PlanetCameraRig : MonoBehaviour
 
         _zoomCurrent = Mathf.SmoothDamp(_zoomCurrent, Mathf.Clamp01(zoomT), ref _zoomVel, zSmooth, Mathf.Infinity, dt);
         _lonCurrent = Mathf.SmoothDampAngle(_lonCurrent, focusLonDeg, ref _lonVel, oSmooth, Mathf.Infinity, dt);
-        _latCurrent = Mathf.SmoothDamp(_latCurrent, Mathf.Clamp(focusLatDeg, -89.5f, 89.5f), ref _latVel, oSmooth, Mathf.Infinity, dt);
+        _latCurrent = Mathf.SmoothDampAngle(_latCurrent, Mathf.Clamp(focusLatDeg, -PlanetCameraConstants.LatitudeLimitDeg, PlanetCameraConstants.LatitudeLimitDeg), ref _latVel, oSmooth, Mathf.Infinity, dt);
         _yawCurrent = Mathf.SmoothDampAngle(_yawCurrent, yawDeg, ref _yawVel, oSmooth, Mathf.Infinity, dt);
 
         float pitchMax = zoomProfile.PitchUserMax(_zoomCurrent);
@@ -88,28 +95,59 @@ public class PlanetCameraRig : MonoBehaviour
         zoomT = Mathf.Clamp01(zoomT + deltaT);
     }
 
-    public void AddOrbitDegrees(float dLon, float dLat, float dYaw, float dPitchUser)
+    /// <summary>
+    /// 星球全局模式（Google Earth 世界拖拽）：把屏幕上的点锁在鼠标下，绕球心旋转星球本体。
+    /// 旋转轴取相机自身的屏幕轴，因此不受星球此前朝向影响、也不存在纬度夹取，可无限旋转；
+    /// 拖右 → 中心地表点向屏幕右侧跟手，拖下 → 向下跟手。
+    /// </summary>
+    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
+    /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
+    public void DragGlobe(float dxDeg, float dyDeg)
     {
-        focusLonDeg += dLon;
-        focusLatDeg = Mathf.Clamp(focusLatDeg + dLat, -89.5f, 89.5f);
-        yawDeg += dYaw;
-        pitchUserDeg += dPitchUser;
+        if (planetRoot == null || targetCamera == null) return;
+        Transform cam = targetCamera.transform;
+
+        // 水平：绕屏幕竖直轴旋转（轴 = 相机 up，角度取反 = 内容向屏幕右侧移动）
+        if (Mathf.Abs(dxDeg) > 1e-4f)
+            planetRoot.RotateAround(_center, cam.up, -dxDeg);
+
+        // 竖直：绕屏幕水平轴旋转（轴 = 相机 right，正值 = 内容向屏幕上方移动）
+        if (Mathf.Abs(dyDeg) > 1e-4f)
+            planetRoot.RotateAround(_center, cam.right, dyDeg);
+    }
+
+    /// <summary>
+    /// 地表旋转模式：左右绕主轴旋转、上下只改相机俯仰偏移（主轴与焦点 P 不变）。
+    /// </summary>
+    /// <param name="dYawDeg">绕主轴的方位增量（度，正 = 逆时针）。</param>
+    /// <param name="dPitchUserDeg">俯仰偏移增量（度，负值让视线更贴近地面）。</param>
+    public void AddSurfaceDrag(float dYawDeg, float dPitchUserDeg)
+    {
+        yawDeg += dYawDeg;
+        pitchUserDeg += dPitchUserDeg;
         float pitchMax = zoomProfile != null ? zoomProfile.PitchUserMax(zoomT) : 25f;
         pitchUserDeg = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
     }
 
     /// <summary>
-    /// 中键拖拽：以球心为支点绕屏幕视线轴 / 屏幕水平轴旋转星球本体。
-    /// 相机不动、屏幕中心的点基本不动，地面跟着鼠标转——与右键「移动兴趣点」的平移区分开。
+    /// 中键拖拽：星球绕自身轴心自转（轴心与球心不动，不参与任何平移）。
+    /// 只消费水平拖拽量，竖直拖拽不改变任何状态。
     /// </summary>
-    public void SpinPlanet(float dYawDeg, float dPitchDeg)
+    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右，星球内容向屏幕右侧转动）。</param>
+    public void SpinPlanet(float dxDeg)
     {
-        if (planetRoot == null || targetCamera == null) return;
-        Transform cam = targetCamera.transform;
-        if (Mathf.Abs(dYawDeg) > 1e-4f)
-            planetRoot.RotateAround(_center, cam.forward, dYawDeg);
-        if (Mathf.Abs(dPitchDeg) > 1e-4f)
-            planetRoot.RotateAround(_center, cam.right, dPitchDeg);
+        if (planetRoot == null || Mathf.Abs(dxDeg) < 1e-4f) return;
+        Vector3 axis = planetRoot.rotation * Vector3.up;
+        planetRoot.RotateAround(_center, axis, -dxDeg);
+    }
+
+    /// <summary>
+    /// 恢复星球本体朝向（世界欧拉角，度）；存档导入时直接赋值，不做平滑。
+    /// </summary>
+    /// <param name="euler">目标欧拉角（x/y/z，度），对应导出时 PlanetEuler。</param>
+    public void SetPlanetEuler(Vector3 euler)
+    {
+        if (planetRoot != null) planetRoot.rotation = Quaternion.Euler(euler);
     }
 
     public void ResolvePlanetBounds()
@@ -172,7 +210,7 @@ public class PlanetCameraRig : MonoBehaviour
     {
         zoomT = Mathf.Clamp01(t);
         focusLonDeg = lon;
-        focusLatDeg = Mathf.Clamp(lat, -89.5f, 89.5f);
+        focusLatDeg = Mathf.Clamp(lat, -PlanetCameraConstants.LatitudeLimitDeg, PlanetCameraConstants.LatitudeLimitDeg);
         yawDeg = yaw;
         pitchUserDeg = pitchUser;
         ForceSnapApply();

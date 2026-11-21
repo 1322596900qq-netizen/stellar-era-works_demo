@@ -23,21 +23,21 @@ public class PlanetZoomProfile
     public float farAltitudeMax = 120000f;
 
     [Header("俯仰（相对当地水平，向下为正）")]
-    [Tooltip("最近（贴地）倾角：对齐规格 20°")]
-    public float pitchNear = 20f;
+    [Tooltip("最近（贴地）倾角：对齐规格 20°（PlanetCameraConstants.MaxZoomGroundPitchDeg）")]
+    public float pitchNear = PlanetCameraConstants.MaxZoomGroundPitchDeg;
     [Tooltip("最远（星球视角）倾角：对齐规格 90°，实际使用时会夹到 pitchMax 避免 LookRotation 退化")]
     public float pitchFar = 90f;
     [Tooltip("近景也不低于该俯仰：最大缩放时锁死 20°，继续上拖不会更平")]
-    public float pitchMin = 20f;
-    public float pitchMax = 89.5f;
+    public float pitchMin = PlanetCameraConstants.MinPitchDeg;
+    public float pitchMax = PlanetCameraConstants.MaxPitchDeg;
     public float pitchUserNearMax = 28f;
     public float pitchUserFarMax = 6f;
 
     [Header("模式切换")]
-    [Tooltip("倾角大于该值走「星球全局模式」（枢轴=球心），小于等于走「地表旋转模式」（主轴=地心-P）")]
-    public float planetModePitch = 45f;
-    [Tooltip("切换过渡带的半宽（度）：45°±该值之间混合两套手势，避免临界跳变")]
-    public float modeBlendHalfWidth = 3f;
+    [Tooltip("倾角大于该值走「星球全局模式」（枢轴=球心，Google Earth 世界拖拽），小于等于走「地表旋转模式」（主轴=地心-P）")]
+    public float planetModePitch = PlanetCameraConstants.ModeSwitchPitchDeg;
+    [Tooltip("切换过渡带的半宽（度）：分界角±该值之间混合两套手势，避免临界跳变")]
+    public float modeBlendHalfWidth = PlanetCameraConstants.ModeBlendHalfWidthDeg;
 
     [Header("防穿地间隙（相对半径，米）")]
     [Tooltip("最小球心距 = R + max(0, 地表高程) + clamp(R × ratio, min, max)")]

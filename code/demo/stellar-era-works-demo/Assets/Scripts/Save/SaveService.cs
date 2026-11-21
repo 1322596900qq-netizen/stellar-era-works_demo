@@ -51,6 +51,10 @@ public static class SaveService
             p.focusLatDeg = rig.focusLatDeg;
             p.yawDeg = rig.yawDeg;
             p.pitchUserDeg = rig.pitchUserDeg;
+            Vector3 planetEuler = rig.PlanetEuler;
+            p.planetEulerX = planetEuler.x;
+            p.planetEulerY = planetEuler.y;
+            p.planetEulerZ = planetEuler.z;
         }
 
         return data;
@@ -183,6 +187,7 @@ public static class SaveService
     {
         if (p == null || rig == null) return;
         rig.ResolvePlanetBounds();
+        rig.SetPlanetEuler(new Vector3(p.planetEulerX, p.planetEulerY, p.planetEulerZ));
         rig.SetPoseImmediate(p.zoomT, p.focusLonDeg, p.focusLatDeg, p.yawDeg, p.pitchUserDeg);
     }
 
