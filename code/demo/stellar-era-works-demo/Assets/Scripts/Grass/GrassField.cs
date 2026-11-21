@@ -95,6 +95,17 @@ public class GrassField : MonoBehaviour
     [Tooltip("额外深度 Pass：把整片草再画一遍（只写深度），等价于一次阴影贴图绘制的顶点/光栅开销")]
     public bool extraDepthPass = false;
 
+    [Header("草地投影（v3.1）")]
+    [Tooltip("把草沿太阳方向投影到一张贴图，地面着色器采样后就能看到草影")]
+    public bool grassShadow = true;
+    [Tooltip("投影覆盖的边长（米），跟随相机；越大越糊、越小越锐")]
+    [Range(20f, 160f)] public float shadowAreaSize = 24f;
+    public int shadowResolution = 1024;
+    [Tooltip("草影在地面上的浓度")]
+    [Range(0f, 1f)] public float shadowStrength = 0.50f;
+    [Tooltip("投影时把草叶加宽，细叶才不会被 1024² 的贴图吃掉")]
+    [Range(1f, 5f)] public float shadowWidthBoost = 2.6f;
+
     [Header("配色（与星球地表青色一致）")]
     public Color rootColor = new Color(0.26f, 0.56f, 0.19f, 1f);
     public Color tipColor = new Color(0.62f, 0.93f, 0.40f, 1f);
@@ -102,9 +113,12 @@ public class GrassField : MonoBehaviour
     [Range(0f, 1f)] public float dryMix = 0.10f;
 
     [Header("光照（与 Demo4 场景一致）")]
-    public Vector3 sunDirection = new Vector3(0.35f, 0.82f, 0.45f);
-    public Color sunColor = new Color(1.0f, 0.98f, 0.90f, 1f);
-    public Color ambientColor = new Color(0.36f, 0.40f, 0.36f, 1f);
+    public Vector3 sunDirection = new Vector3(0.52f, 0.72f, 0.45f);
+    public Color sunColor = new Color(1.0f, 0.95f, 0.84f, 1f);
+    public Color ambientColor = new Color(0.34f, 0.42f, 0.50f, 1f);
+
+    /// <summary>调试用：上一帧的草地投影贴图（alpha = 覆盖遮罩）。</summary>
+    public RenderTexture ShadowMap => _shadowRT;
 
     [Header("诊断（正式出图时保持 -1 / false）")]
     public int debugOnlyRing = -1;
@@ -128,7 +142,11 @@ public class GrassField : MonoBehaviour
     // 顶点/三角形数量与主绘制完全相同，用于测量“草投影”的 GPU 开销。
     CommandBuffer _depthCb;
     const int ShadowPass = 1;
+    const int ShadowGlyphPass = 2;
     const string WindOffKeyword = "GRASS_WIND_OFF";
+
+    // 自建草地投影：沿太阳方向把草正交投影到一张 RT，地面着色器按世界坐标采样。
+    RenderTexture _shadowRT;
 
     /// <summary>当前档位实际绘制的草叶总数与三角形总数（性能表用）。</summary>
     public int TotalBlades { get; private set; }
@@ -152,6 +170,13 @@ public class GrassField : MonoBehaviour
     static readonly int PatchSizeId = Shader.PropertyToID("_PatchSize");
     static readonly int HeightRangeId = Shader.PropertyToID("_HeightRange");
     static readonly int PatchTexId = Shader.PropertyToID("_PatchTex");
+    static readonly int WidthScaleId = Shader.PropertyToID("_WidthScale");
+    static readonly int ShadowTexId = Shader.PropertyToID("_GrassShadowTex");
+    static readonly int ShadowStrengthId = Shader.PropertyToID("_GrassShadowStrength");
+    static readonly int RightId = Shader.PropertyToID("_GrassShadowRight");
+    static readonly int FwdId = Shader.PropertyToID("_GrassShadowFwd");
+    static readonly int ShadowCenterId = Shader.PropertyToID("_GrassShadowCenter");
+    static readonly int VFlipId = Shader.PropertyToID("_GrassShadowVFlip");
 
     // v3.0 星球模式：运行时生成的一小块高度/草地遮罩贴图（不是美术资源，随镜头走向重算）
     Texture2D _patchTex;
@@ -174,6 +199,7 @@ public class GrassField : MonoBehaviour
     {
         Camera.onPreRender -= OnPreRenderCallback;
         DetachCommandBuffer();
+        ReleaseShadowTexture();
         TotalBlades = 0;
         ReleasePatchTexture();
     }
@@ -266,6 +292,11 @@ public class GrassField : MonoBehaviour
         _mat.SetVector("_SunDir", sunDirection.normalized);
         _mat.SetColor("_SunColor", sunColor);
         _mat.SetColor("_Ambient", ambientColor);
+
+        // 地面着色器与草共用同一套光照参数，保证草和地面的明暗、色温一致
+        Shader.SetGlobalVector("_SunDir", sunDirection.normalized);
+        Shader.SetGlobalColor("_SunColor", sunColor);
+        Shader.SetGlobalColor("_Ambient", ambientColor);
 
         // 风场编译变体开关（几何量不变，只影响顶点 ALU）
         if (windEnabled) _mat.DisableKeyword(WindOffKeyword);
@@ -397,18 +428,74 @@ public class GrassField : MonoBehaviour
         ComputeCounts(CameraHeight, counts);
         float radiusScale = cfg.radius / Mathf.Max(0.01f, rings[rings.Length - 1].outer);
 
+        EmitShadowProjection(cfg, counts, radiusScale, center, groundY);
         EmitFlat(_cb, 0, cfg, counts, radiusScale, center, groundY);
 
         // 额外深度 Pass：等价于把草再画进一次阴影贴图（只写深度）
         if (extraDepthPass && _depthCb != null)
         {
-            _depthCb.Clear();
             EmitFlat(_depthCb, ShadowPass, cfg, counts, radiusScale, center, groundY);
         }
-        else if (_depthCb != null)
+    }
+
+    /// <summary>
+    /// 自建草地投影：沿太阳方向把整片草正交投影到 1024² 贴图（只写 alpha），
+    /// 地面着色器采样后即可看到草影。命令放在相机前向不透明之前，避免地面读到上一帧。
+    /// </summary>
+    void EmitShadowProjection(LodConfig cfg, float[] counts, float radiusScale,
+                              Vector3 center, float groundY)
+    {
+        if (_depthCb == null) return;
+        _depthCb.Clear();
+
+        if (!grassShadow || !EnsureShadowTexture())
         {
-            _depthCb.Clear();
+            _depthCb.SetGlobalFloat(ShadowStrengthId, 0f);
+            return;
         }
+
+        Vector3 sun = sunDirection.sqrMagnitude > 1e-6f ? sunDirection.normalized : Vector3.up;
+
+        // 以太阳方向为法线建一个正交投影平面：right/fwd 是平面内的两根轴。
+        // 投影坐标只由这两根轴 + 中心点决定，不经过相机 VP，所以不会出现平台 Y 翻转导致的镜像。
+        Vector3 refUp = Mathf.Abs(Vector3.Dot(sun, Vector3.up)) > 0.98f ? Vector3.forward : Vector3.up;
+        Vector3 right = Vector3.Cross(refUp, sun).normalized;
+        Vector3 fwd = Vector3.Cross(sun, right).normalized;
+
+        _depthCb.SetGlobalVector(RightId, right);
+        _depthCb.SetGlobalVector(FwdId, fwd);
+        // w = 2 / 覆盖边长，把 [-half, half] 映射到 [-1, 1]
+        _depthCb.SetGlobalVector(ShadowCenterId, new Vector4(center.x, center.y, center.z, 2f / shadowAreaSize));
+        _depthCb.SetGlobalFloat(VFlipId, SystemInfo.graphicsUVStartsAtTop ? 1f : -1f);
+
+        _depthCb.SetGlobalTexture(ShadowTexId, _shadowRT);
+        _depthCb.SetGlobalFloat(ShadowStrengthId, shadowStrength);
+
+        _depthCb.SetRenderTarget(_shadowRT);
+        _depthCb.ClearRenderTarget(true, true, new Color(0f, 0f, 0f, 0f));
+        EmitFlat(_depthCb, ShadowGlyphPass, cfg, counts, radiusScale, center, groundY);
+        _depthCb.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
+    }
+
+    bool EnsureShadowTexture()
+    {
+        int res = Mathf.Clamp(shadowResolution, 128, 2048);
+        if (_shadowRT != null && _shadowRT.width == res && _shadowRT.IsCreated()) return true;
+        ReleaseShadowTexture();
+        _shadowRT = new RenderTexture(res, res, 16, RenderTextureFormat.ARGB32);
+        _shadowRT.filterMode = FilterMode.Bilinear;
+        _shadowRT.wrapMode = TextureWrapMode.Clamp;
+        _shadowRT.Create();
+        return _shadowRT.IsCreated();
+    }
+
+    void ReleaseShadowTexture()
+    {
+        if (_shadowRT == null) return;
+        _shadowRT.Release();
+        if (Application.isPlaying) Destroy(_shadowRT);
+        else DestroyImmediate(_shadowRT);
+        _shadowRT = null;
     }
 
     /// <summary>把整片草叶提交到指定 CommandBuffer 的指定 Pass（0=主渲染，1=阴影）。</summary>
@@ -419,6 +506,7 @@ public class GrassField : MonoBehaviour
         cb.SetGlobalFloat(TrisId, TrisPerBlade);
         cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
         cb.SetGlobalFloat(LodShadeId, cfg.shade);
+        cb.SetGlobalFloat(WidthScaleId, pass == ShadowGlyphPass ? shadowWidthBoost : 1f);
         cb.SetGlobalVectorArray(NoGrassId, noGrassRects);
 
         for (int i = 0; i < rings.Length; i++)
@@ -456,6 +544,8 @@ public class GrassField : MonoBehaviour
     void DrawPlanet(Camera cam)
     {
         _cb.Clear();
+        // 球面模式暂不做草地投影（星球地表着色器还没接），直接关掉，避免读到上一帧的旧贴图
+        Shader.SetGlobalFloat(ShadowStrengthId, 0f);
 
         Vector3 center = planet.transform.position;
         float radius = planet.radius;
@@ -555,7 +645,11 @@ public class GrassField : MonoBehaviour
     /// <summary>本帧不画草时清空额外绘制，避免残留上一帧的几何。</summary>
     void ClearShadowDraws()
     {
-        if (_depthCb != null) _depthCb.Clear();
+        if (_depthCb != null)
+        {
+            _depthCb.Clear();
+            _depthCb.SetGlobalFloat(ShadowStrengthId, 0f);
+        }
     }
 
     /// <summary>相机与草场中心都移动够远、或 LOD 变了，才重建这块 128×128 的采样贴图。</summary>

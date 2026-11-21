@@ -28,5 +28,5 @@ Material:
     - _AmbientBoost: 0.35
     - _LightScale: 0.7
     m_Colors:
-    - _Color: {r: 0.55, g: 0.86, b: 0.32, a: 1}
+    - _Color: {r: 0.42, g: 0.64, b: 0.26, a: 1}
   m_BuildTextureStacks: []

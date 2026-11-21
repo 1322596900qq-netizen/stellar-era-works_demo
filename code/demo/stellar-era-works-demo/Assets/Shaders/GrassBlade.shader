@@ -111,6 +111,56 @@ Shader "LittlePlanet/GrassBlade"
             }
             ENDCG
         }
+
+        // ---- 自建草地投影 ----
+        // 由 GrassField 把草再画进一张 1024² 的投影贴图（沿太阳方向正交投影），
+        // 地面着色器采样后就能看到草影。草叶在这里会被加宽，否则细叶在阴影图上会消失。
+        Pass
+        {
+            Name "GrassShadowGlyph"
+            Tags { "LightMode"="Always" }
+            Cull Off
+            ZTest Always
+            ZWrite Off
+            ColorMask RGBA
+
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 4.0
+            #pragma multi_compile _ GRASS_WIND_OFF
+            #include "UnityCG.cginc"
+            #include "GrassBladeCommon.cginc"
+
+            struct appdata
+            {
+                uint vid : SV_VertexID;
+            };
+
+            struct v2f
+            {
+                float4 pos : SV_POSITION;
+            };
+
+            v2f vert(appdata v)
+            {
+                v2f o;
+                GrassVertexOut g = GrassBuildVertex(v.vid);
+                // 直接输出到“以太阳方向为法线”的正交投影平面，不经过相机 VP，
+                // 避免 UNITY_MATRIX_VP 在渲染到贴图时的平台 Y 翻转把影子镜像掉。
+                float3 d = g.wpos - _GrassShadowCenter.xyz;
+                float2 clipXY = float2(dot(d, _GrassShadowRight.xyz), dot(d, _GrassShadowFwd.xyz)) * _GrassShadowCenter.w;
+                o.pos = float4(clipXY.x, clipXY.y, 0.5, 1.0);
+                return o;
+            }
+
+            fixed4 frag(v2f i) : SV_Target
+            {
+                // 只把 alpha 当作“这里有草”的遮罩，地面按它压暗
+                return fixed4(0.0, 0.0, 0.0, 1.0);
+            }
+            ENDCG
+        }
     }
     FallBack Off
 }
