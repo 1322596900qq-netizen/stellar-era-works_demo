@@ -32,7 +32,8 @@ float4 _NoGrassRects[4];    // xy = 中心 xz，zw = 半尺寸；被挖过的地
 // v3.0 星球模式：草叶贴到球面上，高度/草地遮罩来自运行时生成的采样贴图
 float _PlanetMode;
 float4 _PatchDir;           // 草场中心方向（单位向量）
-float4 _PatchTexDir;        // 采样贴图自己的世界中心（异步重建时可能略旧于 _PatchDir）
+float4 _PatchTexDir;        // 采样贴图自己的中心方向（星球本地空间；异步重建时可能略旧于 _PatchDir）
+float4x4 _PlanetWorldToLocal; // 世界方向 → 星球本地方向的旋转矩阵（贴图里的高程/遮罩按本地方向存储）
 float _PlanetRadius;        // 星球基准半径（米）
 float _GroundElev;          // 草场中心高程（米，相对基准半径）
 float _PatchSize;           // 采样贴图覆盖的边长（米）
@@ -307,11 +308,15 @@ GrassVertexOut GrassBuildVertex(uint vid)
 
         // 采样贴图的 UV 必须由「世界位置」反算：贴图中心可能落后于草场中心（异步重建），
         // 用世界坐标算 UV 才能保证草根永远对得上地面（之前按相机切平面算，草会长到湖里）。
+        // v3.5 修复：贴图内容存的是星球本地方向（高程数组按本地方向生成），
+        // rootDir 是世界方向，必须先乘世界→本地旋转再查表；否则星球一被拖拽/中键旋转，
+        // 草根就会套用「转过去之前那块地形」的高度，整片草地悬空或埋进地里。
+        float3 rootDirL = mul(_PlanetWorldToLocal, float4(rootDir, 0.0)).xyz;
         float3 td = normalize(_PatchTexDir.xyz);
         float3 tref = abs(td.y) > 0.98 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
         float3 tt = normalize(cross(tref, td));
         float3 tb = normalize(cross(td, tt));
-        float3 relT = rootDir * _PlanetRadius - td * _PlanetRadius;
+        float3 relT = (rootDirL - td) * _PlanetRadius;
         float2 uv = float2(dot(relT, tt), dot(relT, tb)) / max(_PatchSize, 1.0) + 0.5;
 
         if (uv.x < 0.002 || uv.x > 0.998 || uv.y < 0.002 || uv.y > 0.998)
@@ -337,7 +342,7 @@ GrassVertexOut GrassBuildVertex(uint vid)
             h = 0.0;
             w = 0.0;
         }
-        rootPos = rootDir * (_PlanetRadius + elev);
+        rootPos = _PlanetCenter.xyz + rootDir * (_PlanetRadius + elev);
         upDir = rootDir;
         baseX = east;
         baseZ = north;

@@ -4,6 +4,19 @@
 对应提交：`0e363c8 feat: 数字孪生v3.4 草地铺满草原、地表三角面投影与草毯修正`
 （文件名沿用 v3.5 分层重构后的新命名，内容对应 `0e363c8`；重构只做分层改名与注释，不改逻辑）
 
+## v3.5 修复（2026-11-21）
+
+v3.4 落地后暴露两个缺陷，已在 `Assets` 与快照同步修复，详见
+`docs/问题修复及反思/20261121-v3.4缩放进地穿模与草地悬空.md`：
+
+1. **缩放进地（穿模）**：`FocusBlend(t)` 把注视点拉向球心时下沉 `blend × (R + 地表高程)`，
+   旧式 `dist = h(t) + blend × 0.2R` 补偿不足；近景高度压到 1.6m 后中段缩放相机会被拖到地表以下，
+   再被防穿地硬顶回地面。改为 `dist = h(t) + sink`（`sink = blend × (R + focusGround)`）。
+2. **草地悬空**：贴图用世界方向去查本地方向的地形数据，星球一旋转就整体错位；
+   现在生成端 `ToLocalDir`、着色器端 `_PlanetWorldToLocal` 统一换算到星球本地空间，
+   `rootPos` 补上 `_PlanetCenter`。
+
+
 ## 本版改动
 
 1. **建筑级视角真正可达（关键）**
@@ -58,9 +71,11 @@
 
 | 文件 | 作用 |
 |---|---|
-| `GrassManager.cs` | 四层 LOD、环带、世界经纬锚定、异步采样贴图、`_PixelSize` 下发 |
+| `GrassManager.cs` | 四层 LOD、环带、世界经纬锚定、异步采样贴图（按星球本地空间采样）、`_PixelSize` 下发 |
 | `PlanetManager.cs` | 地形数据、顶点哈希、`InterpolatedElevation` 三角面插值 |
-| `GrassBladeCommon.cginc` | 经纬格叶片生成、最小叶宽、水位裁剪、风场、光照 |
+| `GrassBladeCommon.cginc` | 经纬格叶片生成、`_PlanetWorldToLocal` 本地空间查表、最小叶宽、水位裁剪、风场、光照 |
+| `PlanetCameraManager.cs` | 相机姿态闭式（v3.5 修复焦点下沉补偿）、防穿地、世界拖拽、中键绕地心旋转 |
+| `ZoomProfileCore.cs` | 按星球半径推导的缩放方案（高度/俯仰/防穿地间隙） |
 | `GrassBlade.shader` | 草叶材质（引用 `GrassBladeCommon.cginc`） |
 | `VertexColorLit.shader` | 地表着色 + 草毯兜底层（按像素覆盖淡出） |
 | `PlanetWater.shader` | 半透明水体（分通道吸收 + 浅水提亮 + 波纹法线） |

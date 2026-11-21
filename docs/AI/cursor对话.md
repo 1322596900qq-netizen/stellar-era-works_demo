@@ -975,3 +975,38 @@ Unity球面星球相机交互，规则：
 
 **提交**：`feat: 数字孪生v3.3/v3.4 归档补齐（art 出图 + code 快照）`。
 
+
+
+### 修复v3.4穿模问题
+
+我之前让另一个Agent做了V3.4是做的草地，大概就是放大之后后出现草地。
+但是现在却出现了问题。
+1. 就是我现在放大视角会穿过星球，但是我之前要求你做过，放缩视角相关的代码是要根据星球半径来的，实现避免穿模。现在你排查这个问题，然后编写反思在：stellar-era-works\docs\问题修复及反思。看看为什么会出现这种问题，是因为它修改了你的放缩视角代码吗？如果有需要可能还要更新stellar-era-works\docs\代码设计\10-星球视角交互设计.md
+2. 现在的草地并没有贴在地面上，而是浮空的，不符合我的设计：stellar-era-works\docs\代码设计\04-物体高度取决于到地星相对于地面的投影.md；我的期望是任何物体包括树木和草原都要紧贴地面，帮我思考一下为什么会出现现在悬浮草地的问题，看看代码是不是不符合我要求的设计。然后尝试修复。并把反思写在：stellar-era-works\docs\问题修复及反思。
+
+上述内容要更新v3.4：stellar-era-works\code\demo\script\探索\数字孪生v3.4 和demo4：stellar-era-works\code\demo\stellar-era-works-demo
+
+**排查结论（2026-11-21）**：
+
+1. **缩放穿模不是「没按半径推导」**：`ZoomProfileCore` 的高度/间隙仍按 R 推导，没被改。
+   真因是 `ApplyPose` 里 `focus = lerp(surface, 球心, blend)` 把注视点往球心拖，下沉了
+   `blend × (R + 地表高程)`（最大约 1818m），而 `dist` 只补了 `blend × 0.2R`。
+   v3.3 近景高度 220m 时高度项压得住；v3.4 压到 1.6m 后，`t≈0.55~0.85` 相机整段在地表以下，
+   只靠防穿地顶回地面，表现就是滚轮一放大相机扎进星球再弹出来。
+   修复：`sink = blend × (R + focusGround)`，`dist = h(t) + sink`；顺带与文档里「3.2R = 画面 79%」对齐（旧式 t=1 是 95%）。
+2. **草地悬空是坐标空间用错**：`SampleGround` 只接受星球本地方向，`GrassManager` 三处（`DrawPlanet` / `RequestPatch` / `BuildPatchData`）
+   都直接传了世界方向；草叶格子是世界锚定的（跟着 `planet.transform` 转），旋转星球后贴图高程仍来自转之前的地形 → 草根整体悬空/埋地。
+   且 `RequestPatch` 只按中心方向变化重建，相机不动只转星球时贴图不重建，错位不会自愈。
+   v3.4 之前镜头 220m 高看不出，压到 1.6m 后 1m 错位就满屏飘。
+   修复：新增 `ToLocalDir`，生成端全部换算本地；着色器用 `_PlanetWorldToLocal` 把叶片世界方向转本地再查表；`rootPos` 补 `_PlanetCenter`。
+
+**改动文件**：`Manager/Camera/PlanetCameraManager.cs`、`Manager/Grass/GrassManager.cs`、`Shaders/GrassBladeCommon.cginc`；
+文档 `docs/代码设计/10-星球视角交互设计.md`（v2.2，姿态闭式 + 焦点下沉补偿）、`docs/代码设计/04-...投影.md`（本地空间采样规则）；
+反思 `docs/问题修复及反思/20261121-v3.4缩放进地穿模与草地悬空.md`；
+快照 `code/demo/script/探索/数字孪生v3.4`（同步 4 个源码 + README）。
+
+**验证**：`build.ps1` 打包 Succeeded（`Assembly-CSharp.dll` 已重写，`LittlePlanet/GrassBlade` 全 Pass 编译通过），
+`run.ps1` 运行无异常；视觉部分（中段缩放是否还穿地、转星球后草根是否贴地）由用户实机核对。
+
+
+

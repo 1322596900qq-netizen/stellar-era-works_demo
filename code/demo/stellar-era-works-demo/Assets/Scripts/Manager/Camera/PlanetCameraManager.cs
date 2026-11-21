@@ -335,7 +335,12 @@ public class PlanetCameraManager : MonoBehaviour
         Vector3 focus = Vector3.Lerp(surface, _center, blend);
 
         float altitude = zoomProfile.LogAltitude(t);
-        float dist = altitude + blend * _radius * 0.2f;
+        // 焦点被 FocusBlend 拉向球心时，注视点会下沉 blend × (R + 地表高程)；
+        // 相机必须沿同一方向后退相同的下沉量，否则相机会跟着焦点一起沉进星球：
+        // 旧式只补 blend × 0.2R，近景高度压到 1.6m 后高度项压不住下沉量，
+        // 相机在中段缩放会被防穿地逻辑硬顶到地面，表现为「缩放进地/穿过星球」。
+        float focusSink = blend * (_radius + focusGround);
+        float dist = altitude + focusSink;
 
         float pitch = Mathf.Clamp(zoomProfile.DefaultPitch(t) + pitchUser, zoomProfile.pitchMin, zoomProfile.pitchMax);
         _pitchEffective = pitch;

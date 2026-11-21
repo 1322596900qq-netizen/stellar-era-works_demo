@@ -297,8 +297,10 @@ public class GrassManager : MonoBehaviour
     static readonly int WaterLevelId = Shader.PropertyToID("_WaterLevel");
     /// <summary>着色器参数 _PatchTex 的 ID（高程/草地遮罩采样贴图）。</summary>
     static readonly int PatchTexId = Shader.PropertyToID("_PatchTex");
-    /// <summary>着色器参数 _PatchTexDir 的 ID（当前采样贴图自身的世界中心方向）。</summary>
+    /// <summary>着色器参数 _PatchTexDir 的 ID（当前采样贴图自身的中心方向，星球本地空间）。</summary>
     static readonly int PatchTexDirId = Shader.PropertyToID("_PatchTexDir");
+    /// <summary>着色器参数 _PlanetWorldToLocal 的 ID（世界→星球本地旋转矩阵，用于把草叶世界方向换算成本地方向查贴图）。</summary>
+    static readonly int PlanetWorldToLocalId = Shader.PropertyToID("_PlanetWorldToLocal");
     /// <summary>着色器参数 _CellCam 的 ID（相机所在经纬格坐标 xz + 纬度余弦补偿）。</summary>
     static readonly int CellCamId = Shader.PropertyToID("_CellCam");
     /// <summary>着色器参数 _CellLatStep 的 ID（纬度方向每格弧度，rad）。</summary>
@@ -339,8 +341,8 @@ public class GrassManager : MonoBehaviour
     // v3.0 星球模式：运行时生成的一小块高度/草地遮罩贴图（不是美术资源，随镜头走向重算）
     /// <summary>球面模式采样贴图（RGBA32，R=高程、G=草地遮罩、B=富饶度）；由主线程 UploadPatch 创建与上传。</summary>
     Texture2D _patchTex;
-    /// <summary>当前采样贴图自身的世界中心方向（单位向量，UV 反算基准）；由 UploadPatch 写入。</summary>
-    Vector3 _patchTexDir = Vector3.up;   // 当前贴图自己的世界中心方向（UV 反算基准）
+    /// <summary>当前采样贴图自身的方向（单位向量，星球本地空间；UV 反算基准）；由 UploadPatch 写入。</summary>
+    Vector3 _patchTexDir = Vector3.up;   // 当前贴图自己的方向（本地空间，UV 反算基准）
     /// <summary>采样贴图中心处的地表高程（米）；由 UploadPatch 写入，绘制时上传给着色器。</summary>
     float _patchCenterElev;
     /// <summary>采样贴图覆盖边长（米，≥60）；由 UploadPatch 写入。</summary>
@@ -364,7 +366,7 @@ public class GrassManager : MonoBehaviour
         public float centerElev;
         /// <summary>贴图覆盖边长（米）。</summary>
         public float patchSize;
-        /// <summary>贴图中心的世界方向（单位向量）。</summary>
+        /// <summary>贴图中心方向（单位向量，星球本地空间）。</summary>
         public Vector3 dir;
         /// <summary>构建时使用的 LOD 索引。</summary>
         public int lod;
@@ -805,6 +807,17 @@ public class GrassManager : MonoBehaviour
     // ------------------------------------------------------------------ v3.0 星球模式
 
     /// <summary>
+    /// 世界方向 → 星球本地方向：地形高程/草地遮罩数组都存的是本地方向，采样前必须换算。
+    /// 星球本体一旦被拖拽/中键旋转，直接用世界方向采样就会取到错位的地形，草根随之悬空或埋地。
+    /// </summary>
+    /// <param name="worldDir">世界空间方向（无需归一化）。</param>
+    /// <returns>星球本地空间方向；planet 为空时原样返回。</returns>
+    Vector3 ToLocalDir(Vector3 worldDir)
+    {
+        return planet != null ? planet.transform.InverseTransformDirection(worldDir) : worldDir;
+    }
+
+    /// <summary>
     /// 球面模式：草场中心取相机脚下的球面点（或锁定点），
     /// 运行时生成一小块「高程 + 草地遮罩」贴图，顶点着色器把草叶贴到球面上。
     /// </summary>
@@ -824,7 +837,7 @@ public class GrassManager : MonoBehaviour
             ? lockedPatchDirection.normalized
             : camDir;
 
-        var camGround = planet.SampleGround(camDir);
+        var camGround = planet.SampleGround(ToLocalDir(camDir));
         if (!camGround.valid)
         {
             TotalBlades = 0;
@@ -926,6 +939,8 @@ public class GrassManager : MonoBehaviour
         cb.SetGlobalFloat(PlanetModeId, 1f);
         cb.SetGlobalVector(PatchDirId, new Vector4(patchDir.x, patchDir.y, patchDir.z, 0f));
         cb.SetGlobalVector(PatchTexDirId, new Vector4(_patchTexDir.x, _patchTexDir.y, _patchTexDir.z, 0f));
+        // 贴图内容是本地空间的（高程数组按本地方向存），草叶方向是世界空间的，查表前先转本地
+        cb.SetGlobalMatrix(PlanetWorldToLocalId, Matrix4x4.Rotate(Quaternion.Inverse(planet.transform.rotation)));
         cb.SetGlobalFloat(PlanetRadiusId, radius);
         cb.SetGlobalVector(PlanetCenterId, planet.transform.position);
         cb.SetGlobalVector(PlanetAxisId, planet.transform.up.normalized);
@@ -1065,10 +1080,13 @@ public class GrassManager : MonoBehaviour
         _patchReqDir = dir;
         _patchReqLod = lod;
         int n = Mathf.Clamp(patchTextureSize, 32, 256);
+        // 高程/遮罩采样只接受星球本地方向：世界方向先换算一次，
+        // 否则星球一转，草根就按「转过之前那块地形」的高度抬高或下沉，表现为草地整片悬空/埋地。
+        Vector3 localDir = ToLocalDir(dir);
         // 先在主线程采样一次：一是取中心高程，二是触发顶点哈希的懒构建，
         // 避免后台线程同时去建同一份索引。
-        float centerElev = planet.SampleGround(dir).elevation;
-        _patchTask = System.Threading.Tasks.Task.Run(() => BuildPatchData(dir, patchSize, lod, n, centerElev));
+        float centerElev = planet.SampleGround(localDir).elevation;
+        _patchTask = System.Threading.Tasks.Task.Run(() => BuildPatchData(localDir, patchSize, lod, n, centerElev));
     }
 
     /// <summary>后台构建完成后，在主线程上传纹理。</summary>
@@ -1087,7 +1105,7 @@ public class GrassManager : MonoBehaviour
     }
 
     /// <summary>后台线程：纯数据计算，只读 planet 的数组，不碰任何 Unity 对象。</summary>
-    /// <param name="dir">贴图中心方向（世界空间单位向量），不能为零向量。</param>
+    /// <param name="dir">贴图中心方向（星球本地空间单位向量），不能为零向量。</param>
     /// <param name="patchSize">覆盖边长（米，&gt;0）。</param>
     /// <param name="lod">构建使用的 LOD 索引。</param>
     /// <param name="n">贴图边长（像素，32~256）。</param>
