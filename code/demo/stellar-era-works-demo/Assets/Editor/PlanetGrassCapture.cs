@@ -29,9 +29,9 @@ public static class PlanetGrassCapture
     static RenderTexture _rt;
     static string _outDir;
     static Light _sun;
-    static PlanetAtmosphere _atmo;
-    static ProceduralPlanet _planet;
-    static GrassField _grass;
+    static AtmosphereManager _atmo;
+    static PlanetManager _planet;
+    static GrassManager _grass;
 
     static Vector3 _up;      // 草场中心径向
     static Vector3 _fwd;     // 镜头朝向（切平面）
@@ -50,17 +50,17 @@ public static class PlanetGrassCapture
     static void Run()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
         _cam = Camera.main;
-        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
-        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
         var sunGo = GameObject.Find("Sun");
         _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
-        if (_planet == null) throw new Exception("ProceduralPlanet not found in " + ScenePath);
+        if (_planet == null) throw new Exception("PlanetManager not found in " + ScenePath);
         if (_cam == null) throw new Exception("Main Camera not found");
-        if (_grass == null) throw new Exception("GrassField not found（先跑 SetupPlanetTerrainDemo.RunBatchV3）");
+        if (_grass == null) throw new Exception("GrassManager not found（先跑 SetupPlanetTerrainDemo.RunBatchV3）");
 
-        var rig = _cam.GetComponent<PlanetCameraRig>();
+        var rig = _cam.GetComponent<PlanetCameraManager>();
         if (rig != null) rig.enabled = false;
 
         // 4km：半径 2000 / 8 级细分（场景已是这个尺度，这里再保底一次）
@@ -186,13 +186,13 @@ public static class PlanetGrassCapture
     static void RunDiagZoom()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
         _cam = Camera.main;
-        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
-        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
         if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
 
-        var rig = _cam.GetComponent<PlanetCameraRig>();
+        var rig = _cam.GetComponent<PlanetCameraManager>();
         if (rig != null) rig.enabled = false;
 
         _planet.radius = 2000f;
@@ -211,7 +211,7 @@ public static class PlanetGrassCapture
         _grass.windStrength = 0.24f;
         // 关键：关掉锁定，模拟真实移动/缩放（贴图会因相机移动而重建）
         _grass.lockPatchDirection = false;
-        GrassField.logPatchStats = true;
+        GrassManager.logPatchStats = true;
 
         int gi = FindGrassPatchVertex(_planet);
         if (gi < 0) throw new Exception("no grass vertex");
@@ -272,15 +272,15 @@ public static class PlanetGrassCapture
     static void RunDiagGrass()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
         _cam = Camera.main;
-        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
-        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
         var sunGo = GameObject.Find("Sun");
         _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
         if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
 
-        var rig = _cam.GetComponent<PlanetCameraRig>();
+        var rig = _cam.GetComponent<PlanetCameraManager>();
         if (rig != null) rig.enabled = false;
 
         _planet.radius = 2000f;
@@ -297,8 +297,8 @@ public static class PlanetGrassCapture
         // 关掉风和草影：画面固定，才好判断草是不是钉在地面上
         _grass.grassShadow = false;
         _grass.windEnabled = false;
-        GrassField.windTimeOverride = 0f;
-        GrassField.logPatchStats = true;
+        GrassManager.windTimeOverride = 0f;
+        GrassManager.logPatchStats = true;
         _grass.lockPatchDirection = false;   // 不锁定：模拟真实移动
 
         int gi = FindGrassPatchVertex(_planet);
@@ -357,7 +357,7 @@ public static class PlanetGrassCapture
         _cam.targetTexture = null;
         _rt.Release();
         UnityEngine.Object.DestroyImmediate(_rt);
-        GrassField.windTimeOverride = -1f;
+        GrassManager.windTimeOverride = -1f;
         AssetDatabase.Refresh();
         Debug.Log("[DiagGrass] done");
         EditorApplication.Exit(0);
@@ -380,15 +380,15 @@ public static class PlanetGrassCapture
     static void RunDiagDemoView()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
         _cam = Camera.main;
-        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
-        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
         var sunGo = GameObject.Find("Sun");
         _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
         if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
 
-        var rig = _cam.GetComponent<PlanetCameraRig>();
+        var rig = _cam.GetComponent<PlanetCameraManager>();
         if (rig != null) rig.enabled = false;
 
         _planet.radius = 2000f;
@@ -407,8 +407,8 @@ public static class PlanetGrassCapture
 
         _grass.grassShadow = true;
         _grass.windEnabled = false;
-        GrassField.windTimeOverride = 0f;
-        GrassField.logPatchStats = true;
+        GrassManager.windTimeOverride = 0f;
+        GrassManager.logPatchStats = true;
         _grass.lockPatchDirection = false;
 
         int gi = FindGrassPatchVertex(_planet);
@@ -432,7 +432,7 @@ public static class PlanetGrassCapture
         _cam.Render();
         System.Threading.Thread.Sleep(800);
 
-        var rigZoom = rig != null ? rig.ZoomProfile : new PlanetZoomProfile(_planet.radius);
+        var rigZoom = rig != null ? rig.ZoomProfile : new ZoomProfileCore(_planet.radius);
         rigZoom.RefreshRadius(_planet.radius);
         var pitchUser = rig != null ? rig.pitchUserDeg : 0f;
         float[] ts = { 0f, 0.08f, 0.20f, 0.35f, 0.78f };
@@ -458,7 +458,7 @@ public static class PlanetGrassCapture
         _cam.targetTexture = null;
         _rt.Release();
         UnityEngine.Object.DestroyImmediate(_rt);
-        GrassField.windTimeOverride = -1f;
+        GrassManager.windTimeOverride = -1f;
         AssetDatabase.Refresh();
         Debug.Log("[DiagDemoView] done");
         EditorApplication.Exit(0);
@@ -481,15 +481,15 @@ public static class PlanetGrassCapture
     static void RunDiagDeepGreen()
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
         _cam = Camera.main;
-        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
-        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
         var sunGo = GameObject.Find("Sun");
         _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
         if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
 
-        var rig = _cam.GetComponent<PlanetCameraRig>();
+        var rig = _cam.GetComponent<PlanetCameraManager>();
         if (rig != null) rig.enabled = false;
 
         _planet.radius = 2000f;
@@ -510,7 +510,7 @@ public static class PlanetGrassCapture
 
         _grass.grassShadow = true;
         _grass.windEnabled = false;
-        GrassField.windTimeOverride = 0f;
+        GrassManager.windTimeOverride = 0f;
         _grass.lockPatchDirection = false;
 
         int gi = FindGrassPatchVertex(_planet);
@@ -534,7 +534,7 @@ public static class PlanetGrassCapture
         _cam.Render();
         System.Threading.Thread.Sleep(800);
 
-        var rigZoom = rig != null ? rig.ZoomProfile : new PlanetZoomProfile(_planet.radius);
+        var rigZoom = rig != null ? rig.ZoomProfile : new ZoomProfileCore(_planet.radius);
         rigZoom.RefreshRadius(_planet.radius);
         var mat = _planet.landMaterial;
         float rim0 = mat.GetFloat("_RimStrength");
@@ -585,7 +585,7 @@ public static class PlanetGrassCapture
         _cam.targetTexture = null;
         _rt.Release();
         UnityEngine.Object.DestroyImmediate(_rt);
-        GrassField.windTimeOverride = -1f;
+        GrassManager.windTimeOverride = -1f;
         AssetDatabase.Refresh();
         Debug.Log("[DiagDeepGreen] done");
         EditorApplication.Exit(0);
@@ -649,17 +649,17 @@ public static class PlanetGrassCapture
     static void RunV32(bool withVideo)
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
         _cam = Camera.main;
-        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
-        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
         var sunGo = GameObject.Find("Sun");
         _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
-        if (_planet == null) throw new Exception("ProceduralPlanet not found");
+        if (_planet == null) throw new Exception("PlanetManager not found");
         if (_cam == null) throw new Exception("Main Camera not found");
-        if (_grass == null) throw new Exception("GrassField not found");
+        if (_grass == null) throw new Exception("GrassManager not found");
 
-        var rig = _cam.GetComponent<PlanetCameraRig>();
+        var rig = _cam.GetComponent<PlanetCameraManager>();
         if (rig != null) rig.enabled = false;
 
         _planet.radius = 2000f;
@@ -879,7 +879,7 @@ public static class PlanetGrassCapture
                    origin + _up * height + (_fwd * Mathf.Cos(pitch) - _up * Mathf.Sin(pitch)) * 5000f,
                    _up, 55f, 0.05f);
 
-            GrassField.windTimeOverride = t;            // 固定步长：450 帧正好 15 秒
+            GrassManager.windTimeOverride = t;            // 固定步长：450 帧正好 15 秒
             if (_atmo != null) _atmo.UpdateView(_cam, _sun);
             _cam.Render();
             RenderTexture.active = _rt;
@@ -889,7 +889,7 @@ public static class PlanetGrassCapture
             RenderTexture.active = null;
         }
 
-        GrassField.windTimeOverride = -1f;
+        GrassManager.windTimeOverride = -1f;
         UnityEngine.Object.DestroyImmediate(tex);
         _cam.targetTexture = null;
         _rt.Release();
@@ -968,9 +968,9 @@ public static class PlanetGrassCapture
     }
 
     /// <summary>草场处切平面朝海的方向（切平面若干方向里 240m 外离水最近的那个）。</summary>
-    static Vector3 FindSeawardTangent(ProceduralPlanet planet, Vector3 up) => FindSeawardTangent(planet, up, 24);
+    static Vector3 FindSeawardTangent(PlanetManager planet, Vector3 up) => FindSeawardTangent(planet, up, 24);
 
-    static Vector3 FindSeawardTangent(ProceduralPlanet planet, Vector3 up, int count)
+    static Vector3 FindSeawardTangent(PlanetManager planet, Vector3 up, int count)
     {
         Vector3 t = Vector3.Cross(Vector3.up, up);
         if (t.sqrMagnitude < 1e-4f) t = Vector3.right;
@@ -992,7 +992,7 @@ public static class PlanetGrassCapture
     }
 
     /// <summary>沿某个切向找第一个水面（数据层 wet / 高程≤水位），返回距离（米）。</summary>
-    static float FindShoreDistance(ProceduralPlanet planet, Vector3 up, Vector3 fwd, float maxD)
+    static float FindShoreDistance(PlanetManager planet, Vector3 up, Vector3 fwd, float maxD)
     {
         for (float d = 10f; d <= maxD; d += 5f)
         {
@@ -1009,7 +1009,7 @@ public static class PlanetGrassCapture
     /// 关键约束：镜头看向海的方向 150m 内不能有松树（否则近景全被树挡住，看不到草原和海岸）。
     /// 树太密时会按 2 档放宽离岸要求，保证一定能选到点。
     /// </summary>
-    static int FindGrassPatchVertex(ProceduralPlanet planet)
+    static int FindGrassPatchVertex(PlanetManager planet)
     {
         int n = planet.Directions.Length;
         int stride = Mathf.Max(1, n / 6000);
@@ -1143,6 +1143,6 @@ public static class PlanetGrassCapture
         }
         Debug.Log($"[AtmoCheck] {shotName} limbR={rPix:F0}px haloMaxB={maxB:F3} haloMaxR={maxR:F3}");
         if (maxB < 0.08f || maxB < maxR * 1.15f)
-            throw new Exception($"[AtmoCheck] {shotName} 大气辉光缺失（maxB={maxB:F3} maxR={maxR:F3}）：检查 PlanetAtmosphere.UpdateView 是否在 Render 前被调用");
+            throw new Exception($"[AtmoCheck] {shotName} 大气辉光缺失（maxB={maxB:F3} maxR={maxR:F3}）：检查 AtmosphereManager.UpdateView 是否在 Render 前被调用");
     }
 }

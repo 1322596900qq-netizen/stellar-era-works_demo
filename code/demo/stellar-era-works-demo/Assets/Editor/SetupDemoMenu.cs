@@ -42,7 +42,7 @@ public static class SetupDemoMenu
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.03f, 0.05f, 0.09f);
         }
-        // DemoMenuHud 由 RuntimeInitialize 自动挂载；这里只保证场景可进
+        // DemoMenuPage 由 RuntimeInitialize 自动挂载；这里只保证场景可进
         EditorSceneManager.SaveScene(scene, MenuScene);
 
         var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>

@@ -80,7 +80,7 @@ public static class SetupPlanetTerrainDemo
             var root = new GameObject("PlanetTerrainDemo");
             root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 
-            var planet = root.AddComponent<ProceduralPlanet>();
+            var planet = root.AddComponent<PlanetManager>();
             planet.radius = planetRadius;
             planet.subdivisions = planetSubdiv;
             planet.seed = 20261119;
@@ -127,8 +127,8 @@ public static class SetupPlanetTerrainDemo
             cam.nearClipPlane = 0.5f;
             cam.farClipPlane = 160000f;
 
-            var rig = cam.gameObject.GetComponent<PlanetCameraRig>();
-            if (rig == null) rig = cam.gameObject.AddComponent<PlanetCameraRig>();
+            var rig = cam.gameObject.GetComponent<PlanetCameraManager>();
+            if (rig == null) rig = cam.gameObject.AddComponent<PlanetCameraManager>();
             rig.config = config;
             rig.planetRoot = root.transform;
             rig.body = planet;
@@ -153,9 +153,9 @@ public static class SetupPlanetTerrainDemo
                     grassMat = new Material(grassShader);
                     AssetDatabase.CreateAsset(grassMat, GrassMatPath);
                 }
-                var grassGo = new GameObject("GrassField");
+                var grassGo = new GameObject("GrassManager");
                 grassGo.transform.SetParent(root.transform, false);
-                var grass = grassGo.AddComponent<GrassField>();
+                var grass = grassGo.AddComponent<GrassManager>();
                 grass.planetMode = true;
                 grass.planet = planet;
                 grass.followTarget = cam.transform;
@@ -172,8 +172,8 @@ public static class SetupPlanetTerrainDemo
             }
 
             // v2.1：大气层是独立组件，与星球本体解耦；月球这类无大气星体不挂即可
-            var atmo = root.GetComponent<PlanetAtmosphere>();
-            if (atmo == null) atmo = root.AddComponent<PlanetAtmosphere>();
+            var atmo = root.GetComponent<AtmosphereManager>();
+            if (atmo == null) atmo = root.AddComponent<AtmosphereManager>();
             atmo.body = planet;
             // 参数显式写进场景，避免代码默认值改动后场景仍是旧值
             // v3.0.1：唯一连续大气——同一套光学厚度公式同时给出太空边缘蓝环与地面蓝天
@@ -186,10 +186,10 @@ public static class SetupPlanetTerrainDemo
             atmo.sunsetColor = new Color(1.0f, 0.70f, 0.42f);
             atmo.Build();
 
-            if (cam.gameObject.GetComponent<PlanetCameraInput>() == null)
-                cam.gameObject.AddComponent<PlanetCameraInput>();
-            var hud = cam.gameObject.GetComponent<PlanetTerrainHud>();
-            if (hud == null) hud = cam.gameObject.AddComponent<PlanetTerrainHud>();
+            if (cam.gameObject.GetComponent<PlanetCameraInputController>() == null)
+                cam.gameObject.AddComponent<PlanetCameraInputController>();
+            var hud = cam.gameObject.GetComponent<Demo4PlanetPage>();
+            if (hud == null) hud = cam.gameObject.AddComponent<Demo4PlanetPage>();
             hud.planet = planet;
             hud.rig = rig;
 

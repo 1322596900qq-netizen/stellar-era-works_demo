@@ -934,3 +934,27 @@ Unity球面星球相机交互，规则：
   2. 新增最小叶宽：`w = max(w, 1.6 * dist * _PixelSize)`，`_PixelSize` 由 CPU 按相机 fov/像素高下发（`UNITY_MATRIX_P` 在 CommandBuffer 程序化绘制里不可靠，实测会算出几十米宽的巨型草片）。
   3. `planetHeight 7 → 20`、`planetFadeOut 2 → 10`，城市级密度上调（45/70/55/30 每格），0~20m 都有 3D 草叶；20m 以上交给干净的草毯。
 - 交付图：`Build/diag_demo4/demo_t0_00|08|20|35|78.png`。
+
+### 拉取远端并把整体 Unity 代码按之前的要求重构
+
+现在拉取一下远端的代码。然后把整体的unity代码按照我之前的要求重构。
+
+### 问题整理与修复
+
+- 拉取：`git pull --rebase origin dev` 快进到 `0e363c8`（v3.2～v3.4 草地与投影修复），无冲突。
+- 范围（已确认）：本轮只做「分层归类 + 改名」，逻辑一律不动；不引入命名空间；注释先覆盖本次改动文件。
+- 目录重构（`.cs` 与 `.meta` 同步 `git mv`，场景 GUID 引用不丢）：
+  - `Camera/PlanetCameraConfig` → `Config/Camera/`；`PlanetZoomProfile` → `Core/Camera/ZoomProfileCore`；
+    `PlanetCameraRig` → `Manager/Camera/PlanetCameraManager`；`PlanetCameraInput` → `Controller/Camera/PlanetCameraInputController`；
+    `PlanetOrbitHud` → `UI/Camera/PlanetOrbitPage`。
+  - `Planet/ProceduralPlanet` → `Manager/Planet/PlanetManager`；`PlanetAtmosphere` → `Manager/Planet/AtmosphereManager`；
+    `CelestialBody` → `Manager/Planet/`。
+  - `Grass/GrassField` → `Manager/Grass/GrassManager`；`Grass/GrassBenchmark` → `Editor/Benchmark/GrassBenchmarkTool`（GrassLab 不在 Build Settings，移入 Editor）。
+  - `PlanetGrid/PlanetGridBuilder` → `Core/Grid/PlanetGridCore`；`PlanetGridHud` → `UI/Grid/PlanetGridPage`。
+  - `Save/SaveService` → `Core/Save/SaveCore`；`Save/SaveData` → `Entity/Save/`；`Save/Demo5Session` → `Controller/Save/SaveSessionController`。
+  - `UI/Demo5EntryHud` → `UI/Save/Demo5EntryPage`；`UI/Demo5SaveHud` → `UI/Save/Demo5SavePage`；`UI/DemoMenuHud` → `UI/Menu/DemoMenuPage`；
+    `UI/PlanetTerrainHud` → `UI/Planet/Demo4PlanetPage`；旧目录（Camera/Grass/Planet/PlanetGrid/Save）连同 `.meta` 删除。
+- 引用同步：`Assets/**/*.cs` 全量替换类名（含 10 个 Editor 脚本）；存档磁盘字段 `bodyType = "ProceduralPlanet"` 保持原字符串不变（不能随类名改）。
+- 注释：按规范第 3 节补齐 20 个运行时脚本的类级四要素（层 / 职责边界 / 依赖 / 线程约束）与成员、方法的 `<param>`/`<returns>`。
+- 验证：`build.ps1 -Clean` 全量重编通过（无 `error CS`），新 exe 时间戳与 `Assembly-CSharp.dll` 刷新；运行 14 秒无异常、`Player.log` 无 Exception。
+- 未做（后续阶段）：Demo5 拆 Dao/ViewModel/Panel、`ThreadService`、`PlanetManager`/`GrassManager` 内部拆 Core、`.asmdef` 与命名空间。

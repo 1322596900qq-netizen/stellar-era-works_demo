@@ -55,7 +55,7 @@ public static class SetupGrassLab
                 AssetDatabase.CreateAsset(groundMat, GroundMatPath);
             }
             groundMat.shader = groundShader;
-            // 与 ProceduralPlanet.GrassLight 完全一致，便于判断草叶是否“长在地里”
+            // 与 PlanetManager.GrassLight 完全一致，便于判断草叶是否“长在地里”
             groundMat.SetColor("_Color", new Color(0.55f, 0.86f, 0.32f, 1f));
             groundMat.SetFloat("_LightScale", 0.70f);
             groundMat.SetFloat("_AmbientBoost", 0.35f);
@@ -142,8 +142,8 @@ public static class SetupGrassLab
             cam.transform.rotation = Quaternion.LookRotation(new Vector3(0f, -0.12f, 1f).normalized, Vector3.up);
 
             // ---- 草地 ----
-            var grassGo = new GameObject("GrassField");
-            var grass = grassGo.AddComponent<GrassField>();
+            var grassGo = new GameObject("GrassManager");
+            var grass = grassGo.AddComponent<GrassManager>();
             grass.followTarget = cam.transform;
             grass.densityScale = 1.0f;
             grass.sunDirection = sunDir;
@@ -158,8 +158,8 @@ public static class SetupGrassLab
             };
 
             // 独立播放器性能测试入口（编辑器内不运行）
-            var benchGo = new GameObject("GrassBenchmark");
-            var bench = benchGo.AddComponent<GrassBenchmark>();
+            var benchGo = new GameObject("GrassBenchmarkTool");
+            var bench = benchGo.AddComponent<GrassBenchmarkTool>();
             bench.grass = grass;
             bench.cam = cam;
 

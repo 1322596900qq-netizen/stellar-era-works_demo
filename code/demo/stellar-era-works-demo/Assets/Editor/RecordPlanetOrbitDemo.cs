@@ -28,15 +28,15 @@ public static class RecordPlanetOrbitDemo
                 SetupPlanetOrbitCamera.RunMenu();
 
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var rig = Object.FindObjectOfType<PlanetCameraRig>();
+            var rig = Object.FindObjectOfType<PlanetCameraManager>();
             var cam = Camera.main;
             if (rig == null || cam == null)
-                throw new System.Exception("PlanetCameraRig / Camera missing in " + ScenePath);
+                throw new System.Exception("PlanetCameraManager / Camera missing in " + ScenePath);
 
             // 录制时关掉 HUD
-            var hud = Object.FindObjectOfType<PlanetOrbitHud>();
+            var hud = Object.FindObjectOfType<PlanetOrbitPage>();
             if (hud != null) hud.enabled = false;
-            var input = Object.FindObjectOfType<PlanetCameraInput>();
+            var input = Object.FindObjectOfType<PlanetCameraInputController>();
             if (input != null) input.enabled = false;
 
             string repo = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));

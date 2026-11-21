@@ -57,7 +57,7 @@ public static class SetupPlanetGridDemo
             var root = new GameObject("PlanetGridDemo");
             root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 
-            var builder = root.AddComponent<PlanetGridBuilder>();
+            var builder = root.AddComponent<PlanetGridCore>();
             builder.radius = 1000f;
             builder.equatorLongitudeCount = 512;
             builder.rowsPerHemisphere = 128;
@@ -88,8 +88,8 @@ public static class SetupPlanetGridDemo
             cam.nearClipPlane = 0.5f;
             cam.farClipPlane = 160000f;
 
-            var rig = cam.gameObject.GetComponent<PlanetCameraRig>();
-            if (rig == null) rig = cam.gameObject.AddComponent<PlanetCameraRig>();
+            var rig = cam.gameObject.GetComponent<PlanetCameraManager>();
+            if (rig == null) rig = cam.gameObject.AddComponent<PlanetCameraManager>();
             rig.config = config;
             rig.planetRoot = root.transform;
             rig.targetCamera = cam;
@@ -101,10 +101,10 @@ public static class SetupPlanetGridDemo
             rig.ForceSnapApply();
             PlaceLights(cam);
 
-            if (cam.gameObject.GetComponent<PlanetCameraInput>() == null)
-                cam.gameObject.AddComponent<PlanetCameraInput>();
-            var hud = cam.gameObject.GetComponent<PlanetGridHud>();
-            if (hud == null) hud = cam.gameObject.AddComponent<PlanetGridHud>();
+            if (cam.gameObject.GetComponent<PlanetCameraInputController>() == null)
+                cam.gameObject.AddComponent<PlanetCameraInputController>();
+            var hud = cam.gameObject.GetComponent<PlanetGridPage>();
+            if (hud == null) hud = cam.gameObject.AddComponent<PlanetGridPage>();
             hud.rig = rig;
             hud.grid = builder;
 

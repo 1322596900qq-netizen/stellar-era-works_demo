@@ -1,0 +1,405 @@
+using UnityEngine;
+
+/// <summary>
+/// 星球相机管理器（Manager 层，原 PlanetCameraRig）。
+/// 职责：维护星球相机的目标状态（缩放 t、焦点经纬度、环绕 yaw、用户俯仰偏移），
+/// 在 LateUpdate 中平滑后求解并写入 targetCamera 的位置、朝向、FOV 与近远裁剪面；
+/// 同时对外提供星球本体旋转、球心/半径解析与防穿地能力。
+/// 不做：不读取输入（由 PlanetCameraInputController 驱动）、不定义缩放方案（由 ZoomProfileCore 提供）、
+/// 不负责存档序列化（SaveCore 读取本类公开状态，并通过 SetPoseImmediate 写回）。
+/// 依赖：PlanetCameraConfig（构图与平滑参数）、ZoomProfileCore（高度/俯仰/防穿地间隙）、
+/// CelestialBody（真实地表高程）、PlanetCameraConstants（公共常量）。
+/// 线程与生命周期：所有公开方法与 Unity 回调必须在主线程执行；Awake 初始化并首帧对齐位姿，
+/// LateUpdate 每帧平滑求解；存档导出读取相机状态、导入写回位姿同样只在主线程进行，
+/// 禁止在后台线程访问 Transform/Camera。
+/// </summary>
+[DisallowMultipleComponent]
+public class PlanetCameraManager : MonoBehaviour
+{
+    /// <summary>构图与平滑参数资源：可为空，为空时 Awake 用 PlanetCameraConfig.CreateRuntimeDefaults() 生成运行时默认值。</summary>
+    public PlanetCameraConfig config;
+    /// <summary>星球根节点 Transform：本体旋转与地表高程采样的参照；可为空，为空时球心退化为世界原点且不旋转本体。</summary>
+    public Transform planetRoot;
+    /// <summary>被驱动的相机：可为空，为空时 Awake 回退到 Camera.main；ApplyPose 每帧写入其位姿与裁剪参数。</summary>
+    public Camera targetCamera;
+
+    /// <summary>星球数据源（可选）：提供真实地表高程；为空时 ResolvePlanetBounds 会尝试从 planetRoot 子节点查找，仍为空则高程按 0 处理。</summary>
+    [Tooltip("星球数据源（可选）：用于按真实地表高程做 Focus 与防穿地判定")]
+    public CelestialBody body;
+    /// <summary>随星球半径伸缩的缩放方案；为 null 时 Awake 新建，ResolvePlanetBounds 会调用 RefreshRadius 同步半径。</summary>
+    [Tooltip("随星球半径伸缩的缩放方案；RefreshRadius 后自动套用")]
+    public ZoomProfileCore zoomProfile = new ZoomProfileCore();
+
+    /// <summary>目标缩放 t（0~1，0=最近贴地、1=最远整星）：由滚轮输入 SetZoomDelta、存档导入 SetPoseImmediate 或 Inspector 写入，LateUpdate 平滑为 _zoomCurrent。</summary>
+    [Header("State")]
+    [Range(0f, 1f)] public float zoomT = 0.62f;
+    /// <summary>目标焦点经度（度，世界 Y 轴起算的方位角，可为任意值）：由 Inspector 或存档导入 SetPoseImmediate 写入，LateUpdate 按角度平滑为 _lonCurrent。</summary>
+    public float focusLonDeg = 25f;
+    /// <summary>目标焦点纬度（度，范围 ±PlanetCameraConstants.LatitudeLimitDeg）：由 Inspector 或存档导入 SetPoseImmediate 写入，超限值在 LateUpdate 中夹取。</summary>
+    public float focusLatDeg = 12f;
+    /// <summary>目标环绕 yaw（度，绕当地 up 旋转，0=从北侧看向焦点）：由右键地表拖拽 AddSurfaceDrag、存档导入 SetPoseImmediate 写入。</summary>
+    public float yawDeg;
+    /// <summary>目标用户俯仰偏移（度，正=更接近正视球心、负=更贴近地面）：由右键地表拖拽 AddSurfaceDrag、存档导入 SetPoseImmediate 写入，上限由 ZoomProfileCore.PitchUserMax 决定。</summary>
+    public float pitchUserDeg;
+
+    /// <summary>平滑后的实际缩放 t（0~1），由 LateUpdate 用 SmoothDamp 从 zoomT 逼近，只在主线程读写。</summary>
+    float _zoomCurrent;
+    /// <summary>缩放平滑的速度缓存（SmoothDamp 内部使用，单位 1/秒），由 LateUpdate 维护。</summary>
+    float _zoomVel;
+    /// <summary>平滑后的实际焦点经度（度），由 LateUpdate 用 SmoothDampAngle 从 focusLonDeg 逼近。</summary>
+    float _lonCurrent;
+    /// <summary>平滑后的实际焦点纬度（度），由 LateUpdate 用 SmoothDampAngle 从 focusLatDeg 逼近。</summary>
+    float _latCurrent;
+    /// <summary>平滑后的实际环绕 yaw（度），由 LateUpdate 用 SmoothDampAngle 从 yawDeg 逼近。</summary>
+    float _yawCurrent;
+    /// <summary>平滑后的实际用户俯仰偏移（度），由 LateUpdate 用 SmoothDamp 从 pitchUserDeg 逼近。</summary>
+    float _pitchUserCurrent;
+    /// <summary>经度/纬度/环绕 yaw/俯仰偏移四路平滑的速度缓存（单位 1/秒），由 LateUpdate 维护。</summary>
+    float _lonVel, _latVel, _yawVel, _pitchVel;
+
+    /// <summary>最近一次 ApplyPose 实际使用的倾角（度，相对地平向下为正），供输入层判定当前处于哪种拖拽模式。</summary>
+    float _pitchEffective;
+
+    /// <summary>星球球心世界坐标（米），由 ResolvePlanetBounds 写入；无 planetRoot 时退化为 Vector3.zero。</summary>
+    Vector3 _center;
+    /// <summary>星球基准半径（米，不含地表起伏），由 ResolvePlanetBounds 依次按 CelestialBody.radius / 渲染包围盒 / config 推导，默认 2000。</summary>
+    float _radius = 2000f;
+
+    /// <summary>平滑后的实际缩放 t（0~1），供输入层与 HUD 读取，每帧由 LateUpdate 更新。</summary>
+    public float ZoomT => _zoomCurrent;
+    /// <summary>星球球心世界坐标（米），由 ResolvePlanetBounds 更新，供其他系统读取。</summary>
+    public Vector3 PlanetCenter => _center;
+    /// <summary>星球基准半径（米），由 ResolvePlanetBounds 更新。</summary>
+    public float PlanetRadius => _radius;
+    /// <summary>缩放方案实例（高度/俯仰/防穿地间隙的来源），由 Awake 保证非空。</summary>
+    public ZoomProfileCore ZoomProfile => zoomProfile;
+
+    /// <summary>当前实际倾角（度，相对当地水平向下为正）：20°=贴地，90°=直视球心。</summary>
+    public float EffectivePitchDeg => _pitchEffective;
+
+    /// <summary>
+    /// 由缩放导出的基准倾角（度）：20°（贴地）→ 90°（星球视角）。
+    /// 模式切换只看它，不受上下拖拽的俯仰偏移影响，保证地表模式的主轴不会因为拖拽丢失。
+    /// </summary>
+    public float BasePitchDeg => zoomProfile != null ? zoomProfile.DefaultPitch(_zoomCurrent) : PlanetCameraConstants.MaxPitchDeg;
+
+    /// <summary>「星球全局模式」权重：1=世界拖拽（枢轴为球心），0=绕主轴旋转，中间为平滑过渡带。</summary>
+    public float PlanetModeWeight => zoomProfile != null ? zoomProfile.PlanetModeWeight(BasePitchDeg) : 0f;
+
+    /// <summary>当前右键拖拽模式枚举：只由缩放导出的基准倾角判定，供输入层与 HUD 分支使用。</summary>
+    public PlanetDragMode CurrentDragMode =>
+        BasePitchDeg > PlanetCameraConstants.ModeSwitchPitchDeg ? PlanetDragMode.Globe : PlanetDragMode.SurfaceAxis;
+
+    /// <summary>星球本体当前朝向（欧拉角，度）：世界拖拽 / 中键自转会改变它，导出存档时写入 player 段。</summary>
+    public Vector3 PlanetEuler => planetRoot != null ? planetRoot.eulerAngles : Vector3.zero;
+
+    /// <summary>
+    /// 初始化：补全 config/targetCamera/zoomProfile，解析星球球心与半径，把平滑状态对齐到目标值并立即写一次相机位姿。
+    /// </summary>
+    /// <returns>void；会修改本类字段，并写入 targetCamera 的 Transform、FOV 与近远裁剪面。</returns>
+    void Awake()
+    {
+        if (config == null) config = PlanetCameraConfig.CreateRuntimeDefaults();
+        if (targetCamera == null) targetCamera = Camera.main;
+        if (zoomProfile == null) zoomProfile = new ZoomProfileCore();
+        ResolvePlanetBounds();
+        SnapState();
+        ApplyPose(true);
+    }
+
+    /// <summary>
+    /// 每帧平滑推进缩放 t、焦点经纬度、环绕 yaw 与用户俯仰偏移，再按平滑后的状态求解并写入相机位姿。
+    /// </summary>
+    /// <returns>void；会更新 _zoomCurrent 等平滑状态，并修改 targetCamera 的位置/朝向/FOV/近远裁剪面。</returns>
+    void LateUpdate()
+    {
+        if (config == null || targetCamera == null) return;
+        float dt = Time.deltaTime;
+        float zSmooth = Mathf.Max(0.01f, config.zoomSmoothTime);
+        float oSmooth = Mathf.Max(0.01f, config.orbitSmoothTime);
+
+        _zoomCurrent = Mathf.SmoothDamp(_zoomCurrent, Mathf.Clamp01(zoomT), ref _zoomVel, zSmooth, Mathf.Infinity, dt);
+        _lonCurrent = Mathf.SmoothDampAngle(_lonCurrent, focusLonDeg, ref _lonVel, oSmooth, Mathf.Infinity, dt);
+        _latCurrent = Mathf.SmoothDampAngle(_latCurrent, Mathf.Clamp(focusLatDeg, -PlanetCameraConstants.LatitudeLimitDeg, PlanetCameraConstants.LatitudeLimitDeg), ref _latVel, oSmooth, Mathf.Infinity, dt);
+        _yawCurrent = Mathf.SmoothDampAngle(_yawCurrent, yawDeg, ref _yawVel, oSmooth, Mathf.Infinity, dt);
+
+        float pitchMax = zoomProfile.PitchUserMax(_zoomCurrent);
+        float pitchWanted = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
+        _pitchUserCurrent = Mathf.SmoothDamp(_pitchUserCurrent, pitchWanted, ref _pitchVel, oSmooth, Mathf.Infinity, dt);
+
+        ApplyPose(false);
+    }
+
+    /// <summary>叠加缩放增量并把目标缩放 t 夹到 0~1，下一帧 LateUpdate 平滑生效。</summary>
+    /// <param name="deltaT">缩放增量（归一化，正=拉远、负=拉近），不能为空。</param>
+    /// <returns>void；只改 zoomT，不直接写相机。</returns>
+    public void SetZoomDelta(float deltaT)
+    {
+        zoomT = Mathf.Clamp01(zoomT + deltaT);
+    }
+
+    /// <summary>
+    /// 星球全局模式（Google Earth 世界拖拽）：把屏幕上的点锁在鼠标下，绕地心旋转星球本体。
+    /// 旋转轴取相机自身的屏幕轴，因此不受星球此前朝向影响、也不存在纬度夹取，可无限旋转；
+    /// 拖右 → 中心地表点向屏幕右侧跟手，拖下 → 向下跟手。
+    /// </summary>
+    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
+    /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
+    /// <returns>void；会旋转 planetRoot，不改变焦点与缩放状态。</returns>
+    public void DragGlobe(float dxDeg, float dyDeg)
+    {
+        RotatePlanetByScreenDrag(dxDeg, dyDeg);
+    }
+
+    /// <summary>
+    /// 中键拖拽：绕**地心**旋转星球本体（任意方向跟手，只转不平移）。
+    /// 与远景右键同一套屏幕轴旋转，但不受缩放模式限制，远近都能用。
+    /// </summary>
+    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
+    /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
+    /// <returns>void；会旋转 planetRoot，不改变焦点与缩放状态。</returns>
+    public void SpinPlanet(float dxDeg, float dyDeg)
+    {
+        RotatePlanetByScreenDrag(dxDeg, dyDeg);
+    }
+
+    /// <summary>
+    /// 绕地心旋转星球本体：水平绕相机 up、竖直绕相机 right，两轴叠加即任意方向跟手。
+    /// 枢轴固定为球心，星球只转不平移；旋转量为四元数累乘，无角度上限。
+    /// </summary>
+    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
+    /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
+    /// <returns>void；会绕球心旋转 planetRoot，不改变焦点与缩放状态。</returns>
+    private void RotatePlanetByScreenDrag(float dxDeg, float dyDeg)
+    {
+        if (planetRoot == null || targetCamera == null) return;
+        Transform cam = targetCamera.transform;
+
+        // 水平：绕屏幕竖直轴旋转（轴 = 相机 up，角度取反 = 内容向屏幕右侧移动）
+        if (Mathf.Abs(dxDeg) > 1e-4f)
+            planetRoot.RotateAround(_center, cam.up, -dxDeg);
+
+        // 竖直：绕屏幕水平轴旋转（轴 = 相机 right，正值 = 内容向屏幕上方移动）
+        if (Mathf.Abs(dyDeg) > 1e-4f)
+            planetRoot.RotateAround(_center, cam.right, dyDeg);
+    }
+
+    /// <summary>
+    /// 地表旋转模式：左右绕主轴旋转、上下只改相机俯仰偏移（主轴与焦点 P 不变）。
+    /// </summary>
+    /// <param name="dYawDeg">绕主轴的方位增量（度，正 = 逆时针）。</param>
+    /// <param name="dPitchUserDeg">俯仰偏移增量（度，负值让视线更贴近地面）。</param>
+    /// <returns>void；累加 yawDeg/pitchUserDeg，并把俯仰夹到当前缩放档位的上限内。</returns>
+    public void AddSurfaceDrag(float dYawDeg, float dPitchUserDeg)
+    {
+        yawDeg += dYawDeg;
+        pitchUserDeg += dPitchUserDeg;
+        float pitchMax = zoomProfile != null ? zoomProfile.PitchUserMax(zoomT) : 25f;
+        pitchUserDeg = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
+    }
+
+    /// <summary>
+    /// 中键拖拽：星球绕自身轴心自转（轴心与球心不动，不参与任何平移）。
+    /// 只消费水平拖拽量，竖直拖拽不改变任何状态。
+    /// </summary>
+    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右，星球内容向屏幕右侧转动）。</param>
+    /// <returns>void；只绕星球自身轴旋转 planetRoot，不改变焦点与缩放状态。</returns>
+    public void SpinPlanet(float dxDeg)
+    {
+        if (planetRoot == null || Mathf.Abs(dxDeg) < 1e-4f) return;
+        Vector3 axis = planetRoot.rotation * Vector3.up;
+        planetRoot.RotateAround(_center, axis, -dxDeg);
+    }
+
+    /// <summary>
+    /// 恢复星球本体朝向（世界欧拉角，度）；存档导入时直接赋值，不做平滑。
+    /// </summary>
+    /// <param name="euler">目标欧拉角（x/y/z，度），对应导出时 PlanetEuler；planetRoot 为空时忽略。</param>
+    /// <returns>void；直接改写 planetRoot.rotation，不做平滑。</returns>
+    public void SetPlanetEuler(Vector3 euler)
+    {
+        if (planetRoot != null) planetRoot.rotation = Quaternion.Euler(euler);
+    }
+
+    /// <summary>
+    /// 解析星球球心与基准半径：优先取 CelestialBody.radius，其次用排除恒星/极光后的渲染包围盒估算，最后回退 config.planetRadius；
+    /// 结果同步写入 config.planetRadius 并调用 zoomProfile.RefreshRadius。
+    /// </summary>
+    /// <returns>void；会更新 _center/_radius/config.planetRadius，并刷新缩放方案的派生参数。</returns>
+    public void ResolvePlanetBounds()
+    {
+        _center = planetRoot != null ? planetRoot.position : Vector3.zero;
+        if (body == null && planetRoot != null)
+            body = planetRoot.GetComponentInChildren<CelestialBody>(true);
+
+        float baseRadius = -1f;
+
+        // 有高度场的天体：基准半径取天体自身配置（地表起伏由采样单独叠加）
+        if (body != null && body.radius > 1f)
+        {
+            baseRadius = body.radius;
+        }
+        else if (planetRoot != null)
+        {
+            // 无高度场天体（如 Demo3 网格球）：用渲染包围盒估算
+            var rends = planetRoot.GetComponentsInChildren<Renderer>();
+            if (rends != null && rends.Length > 0)
+            {
+                Bounds b = default;
+                bool has = false;
+                for (int i = 0; i < rends.Length; i++)
+                {
+                    if (rends[i] == null || !rends[i].enabled) continue;
+                    string n = rends[i].gameObject.name.ToLowerInvariant();
+                    if (n.Contains("star") || n.Contains("polarglow")) continue;
+                    if (!has) { b = rends[i].bounds; has = true; }
+                    else b.Encapsulate(rends[i].bounds);
+                }
+                if (has)
+                {
+                    _center = b.center;
+                    baseRadius = Mathf.Max(b.extents.x, Mathf.Max(b.extents.y, b.extents.z));
+                }
+            }
+        }
+
+        if (baseRadius <= 1f)
+            baseRadius = config != null ? config.planetRadius : 2000f;
+
+        _radius = baseRadius;
+        if (config != null) config.planetRadius = _radius;
+        zoomProfile.RefreshRadius(_radius);
+    }
+
+    /// <summary>立刻跳到当前目标状态并写一次相机（离线录制用）。</summary>
+    /// <returns>void；会补全引用、重新解析球心/半径，并写入 targetCamera 的位姿与裁剪参数。</returns>
+    public void ForceSnapApply()
+    {
+        if (config == null) config = PlanetCameraConfig.CreateRuntimeDefaults();
+        if (targetCamera == null) targetCamera = Camera.main;
+        if (zoomProfile == null) zoomProfile = new ZoomProfileCore();
+        ResolvePlanetBounds();
+        SnapState();
+        ApplyPose(true);
+    }
+
+    /// <summary>一次性写入全部目标状态并立即跳到位姿（不做平滑，供存档导入使用）。</summary>
+    /// <param name="t">目标缩放 t，写入时夹到 0~1。</param>
+    /// <param name="lon">焦点经度（度），可为任意值。</param>
+    /// <param name="lat">焦点纬度（度），会夹到 ±PlanetCameraConstants.LatitudeLimitDeg。</param>
+    /// <param name="yaw">环绕 yaw（度）。</param>
+    /// <param name="pitchUser">用户俯仰偏移（度），最终在 ApplyPose 中按当前档位上限夹取。</param>
+    /// <returns>void；改写目标状态并调用 ForceSnapApply 立即写相机。</returns>
+    public void SetPoseImmediate(float t, float lon, float lat, float yaw, float pitchUser)
+    {
+        zoomT = Mathf.Clamp01(t);
+        focusLonDeg = lon;
+        focusLatDeg = Mathf.Clamp(lat, -PlanetCameraConstants.LatitudeLimitDeg, PlanetCameraConstants.LatitudeLimitDeg);
+        yawDeg = yaw;
+        pitchUserDeg = pitchUser;
+        ForceSnapApply();
+    }
+
+    /// <summary>把平滑状态与速度缓存直接对齐到当前目标值，实现无过渡瞬移。</summary>
+    /// <returns>void；改写 _zoomCurrent/_lonCurrent/_latCurrent/_yawCurrent/_pitchUserCurrent，并把四路速度清零。</returns>
+    void SnapState()
+    {
+        _zoomCurrent = Mathf.Clamp01(zoomT);
+        _lonCurrent = focusLonDeg;
+        _latCurrent = focusLatDeg;
+        _yawCurrent = yawDeg;
+        _pitchUserCurrent = pitchUserDeg;
+        _zoomVel = _lonVel = _latVel = _yawVel = _pitchVel = 0f;
+    }
+
+    /// <summary>
+    /// 按给定状态求解相机位姿并写回 targetCamera：焦点抬到真实地表、按缩放方案计算高度与倾角、
+    /// 两次防穿地抬升，最后写位置、朝向、FOV 与近远裁剪面。
+    /// </summary>
+    /// <param name="immediate">true=直接使用目标状态（瞬移）；false=使用 LateUpdate 平滑后的状态。</param>
+    /// <returns>void；会写入 _pitchEffective，并修改 targetCamera 的 Transform、FOV 与裁剪面。</returns>
+    void ApplyPose(bool immediate)
+    {
+        float t = immediate ? Mathf.Clamp01(zoomT) : _zoomCurrent;
+        float lon = immediate ? focusLonDeg : _lonCurrent;
+        float lat = immediate ? focusLatDeg : _latCurrent;
+        float yaw = immediate ? yawDeg : _yawCurrent;
+        float pitchUser = immediate ? pitchUserDeg : _pitchUserCurrent;
+
+        Vector3 up = LonLatToDir(lon, lat);
+        // Focus 抬到真实地表：否则基准球面上的点会落在山坡/丘陵内部，相机随之钻进星球
+        float focusGround = GroundElevation(up);
+        Vector3 surface = _center + up * (_radius + focusGround);
+
+        float blend = config.FocusBlend(t);
+        Vector3 focus = Vector3.Lerp(surface, _center, blend);
+
+        float altitude = zoomProfile.LogAltitude(t);
+        float dist = altitude + blend * _radius * 0.2f;
+
+        float pitch = Mathf.Clamp(zoomProfile.DefaultPitch(t) + pitchUser, zoomProfile.pitchMin, zoomProfile.pitchMax);
+        _pitchEffective = pitch;
+
+        Vector3 east = Vector3.Cross(Vector3.up, up);
+        if (east.sqrMagnitude < 1e-6f) east = Vector3.Cross(Vector3.right, up);
+        east.Normalize();
+        Vector3 north = Vector3.Cross(up, east).normalized;
+
+        Quaternion yawRot = Quaternion.AngleAxis(yaw, up);
+        Vector3 fwdHoriz = yawRot * (-north); // 默认从北侧看向焦点
+        Vector3 lookDir = (Mathf.Sin(pitch * Mathf.Deg2Rad) * (-up) + Mathf.Cos(pitch * Mathf.Deg2Rad) * fwdHoriz).normalized;
+
+        // 焦点 P 始终在「地心-P」主轴上；相机沿倾角方向后退 dist：
+        // 水平偏移 = dist·cos(倾角)、抬升 = dist·sin(倾角)，即水平 = 抬升 / tan(倾角)，
+        // 因此 P 到相机的水平距离完全由当前倾角决定，不硬编码固定距离。
+        Vector3 camPos = focus - lookDir * dist;
+
+        // 防穿地：按相机所在方向的真实地表高程抬升。
+        // 顶出后方向会变，再采样一次，避免相机的落脚点仍在山脊内部。
+        for (int i = 0; i < 2; i++)
+        {
+            Vector3 fromCenter = camPos - _center;
+            float len = fromCenter.magnitude;
+            if (len < 0.01f) break;
+            Vector3 dir = fromCenter / len;
+            float minCamR = zoomProfile.MinCameraRadius(GroundElevation(dir));
+            if (len >= minCamR) break;
+            camPos = _center + dir * minCamR;
+        }
+
+        Transform tr = targetCamera.transform;
+        tr.position = camPos;
+        Vector3 look = focus - camPos;
+        if (look.sqrMagnitude < 1e-6f) look = -up;
+        tr.rotation = Quaternion.LookRotation(look.normalized, up);
+
+        targetCamera.fieldOfView = config.fieldOfView;
+        float focusDist = Vector3.Distance(camPos, focus);
+        float near = Mathf.Clamp(focusDist * 0.02f, 0.3f, 20f);
+        float far = Mathf.Max(20000f, (_radius + altitude) * 8f);
+        targetCamera.nearClipPlane = near;
+        targetCamera.farClipPlane = far;
+    }
+
+    /// <summary>世界方向 → 星球本地方向，取真实地表高程（米）。</summary>
+    /// <param name="worldDir">世界空间的单位方向（从球心指向地表点），不能为零向量。</param>
+    /// <returns>真实地表高程（米）；body 为空时返回 0。</returns>
+    float GroundElevation(Vector3 worldDir)
+    {
+        if (body == null) return 0f;
+        Vector3 local = body.transform.InverseTransformDirection(worldDir);
+        return body.SampleElevation(local);
+    }
+
+    /// <summary>经纬度（度）转星球本地单位方向：经度绕 Y 轴、纬度决定 Y 分量。</summary>
+    /// <param name="lonDeg">经度（度，任意值）。</param>
+    /// <param name="latDeg">纬度（度，建议在 ±90 内）。</param>
+    /// <returns>归一化的星球本地方向向量。</returns>
+    static Vector3 LonLatToDir(float lonDeg, float latDeg)
+    {
+        float lon = lonDeg * Mathf.Deg2Rad;
+        float lat = latDeg * Mathf.Deg2Rad;
+        float cosLat = Mathf.Cos(lat);
+        return new Vector3(cosLat * Mathf.Cos(lon), Mathf.Sin(lat), cosLat * Mathf.Sin(lon)).normalized;
+    }
+}

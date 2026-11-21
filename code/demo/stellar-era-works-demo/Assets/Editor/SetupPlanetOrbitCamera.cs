@@ -81,8 +81,8 @@ public static class SetupPlanetOrbitCamera
             PlaceLights(cam);
 
             var rigGo = cam.gameObject;
-            var rig = rigGo.GetComponent<PlanetCameraRig>();
-            if (rig == null) rig = rigGo.AddComponent<PlanetCameraRig>();
+            var rig = rigGo.GetComponent<PlanetCameraManager>();
+            if (rig == null) rig = rigGo.AddComponent<PlanetCameraManager>();
             rig.config = config;
             rig.planetRoot = planet.transform;
             rig.targetCamera = cam;
@@ -93,10 +93,10 @@ public static class SetupPlanetOrbitCamera
             rig.pitchUserDeg = 0f;
             rig.ForceSnapApply();
 
-            if (rigGo.GetComponent<PlanetCameraInput>() == null)
-                rigGo.AddComponent<PlanetCameraInput>();
-            if (rigGo.GetComponent<PlanetOrbitHud>() == null)
-                rigGo.AddComponent<PlanetOrbitHud>();
+            if (rigGo.GetComponent<PlanetCameraInputController>() == null)
+                rigGo.AddComponent<PlanetCameraInputController>();
+            if (rigGo.GetComponent<PlanetOrbitPage>() == null)
+                rigGo.AddComponent<PlanetOrbitPage>();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EnsureBuildSettings();

@@ -18,7 +18,7 @@ public static class GrassLabCapture
     static Camera _cam;
     static RenderTexture _rt;
     static string _outDir;
-    static GrassField _grass;
+    static GrassManager _grass;
     static MeshRenderer _groundReceiver;
 
     public static void CaptureAll()
@@ -27,9 +27,9 @@ public static class GrassLabCapture
         {
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             _cam = Camera.main;
-            _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+            _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
             if (_cam == null) throw new Exception("Main Camera not found in " + ScenePath);
-            if (_grass == null) throw new Exception("GrassField not found in " + ScenePath);
+            if (_grass == null) throw new Exception("GrassManager not found in " + ScenePath);
 
             string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
             _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v2.5", "4km");
@@ -74,7 +74,7 @@ public static class GrassLabCapture
 
     /// <summary>
     /// 10 秒往返推进镜头：星球级（约 1400m，无草）→ 建筑级（1.15m，满密度）→ 回到星球级。
-    /// LOD 由 GrassField 按相机高度自动切换，这里不再手工改密度。
+    /// LOD 由 GrassManager 按相机高度自动切换，这里不再手工改密度。
     /// 帧序列写盘，由 PowerShell 调 ffmpeg 合成 mp4。
     /// </summary>
     public static void CaptureZoomVideo()
@@ -87,7 +87,7 @@ public static class GrassLabCapture
         {
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             _cam = Camera.main;
-            _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+            _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
             if (_cam == null || _grass == null) throw new Exception("camera/grass not found");
 
             string frameDir = @"D:\gitcode\grass_zoom_frames";
@@ -152,9 +152,9 @@ public static class GrassLabCapture
         {
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             _cam = Camera.main;
-            _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+            _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
             if (_cam == null) throw new Exception("Main Camera not found");
-            if (_grass == null) throw new Exception("GrassField not found");
+            if (_grass == null) throw new Exception("GrassManager not found");
 
             _grass.extraDepthPass = false;
             _grass.windEnabled = true;
@@ -218,7 +218,7 @@ public static class GrassLabCapture
         UnityEngine.Debug.Log($"[GrassLabCapture] saved {file} lod={_grass.CurrentLodName} h={_grass.CameraHeight:F1} tris={_grass.TotalTriangles}");
     }
 
-    /// <summary>把 GrassField 的投影贴图 alpha 通道导成灰度图，确认草影真的画进了贴图。</summary>
+    /// <summary>把 GrassManager 的投影贴图 alpha 通道导成灰度图，确认草影真的画进了贴图。</summary>
     static void DumpShadowMap(string name)
     {
         var src = _grass.ShadowMap;

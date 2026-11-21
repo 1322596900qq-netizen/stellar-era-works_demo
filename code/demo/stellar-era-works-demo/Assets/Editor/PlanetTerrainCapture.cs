@@ -24,7 +24,7 @@ public static class PlanetTerrainCapture
     static RenderTexture _rt;
     static string _outDir;
     static Light _sun;
-    static PlanetAtmosphere _atmo;
+    static AtmosphereManager _atmo;
     static Material _captureLandMat;   // v2.4：临时材质实例，避免把 4km 半径写回 .mat 资产
 
     /// <summary>v2.4：2km 直径版本（半径 1000m，7 级细分，约 8.2m 顶点间距）。</summary>
@@ -40,11 +40,11 @@ public static class PlanetTerrainCapture
         try
         {
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+            var planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
             _cam = Camera.main;
             _sun = GameObject.Find("Sun") != null ? GameObject.Find("Sun").GetComponent<Light>() : null;
-            _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
-            if (planet == null) throw new Exception("ProceduralPlanet not found in " + ScenePath);
+            _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+            if (planet == null) throw new Exception("PlanetManager not found in " + ScenePath);
             if (_cam == null) throw new Exception("Main Camera not found");
 
             // v2.4：出图前把星球切换到目标尺度。材质用临时实例改绝对半径，
@@ -260,7 +260,7 @@ public static class PlanetTerrainCapture
     }
 
     /// <summary>相机沿 dir 抬到离地表 height 米处，俯视该点。</summary>
-    static void LookFromAbove(ProceduralPlanet planet, Vector3 dir, float height, float fov)
+    static void LookFromAbove(PlanetManager planet, Vector3 dir, float height, float fov)
     {
         Vector3 up = Mathf.Abs(dir.y) > 0.98f ? new Vector3(0f, 0f, 1f) : new Vector3(0f, 1f, 0f);
         _cam.transform.position = dir * (planet.radius + height);
@@ -272,7 +272,7 @@ public static class PlanetTerrainCapture
     }
 
     /// <summary>斜俯视：用局部切平面定位，避免球心抬升导致相机过远。</summary>
-    static void LookOblique(ProceduralPlanet planet, Vector3 dir, float height, float tiltDeg, float fov)
+    static void LookOblique(PlanetManager planet, Vector3 dir, float height, float tiltDeg, float fov)
     {
         Vector3 n = dir.normalized;
         Vector3 t = Vector3.Cross(Vector3.up, n);
@@ -289,7 +289,7 @@ public static class PlanetTerrainCapture
         AimSun(dir);
     }
 
-    static int FindShallowWaterVertex(ProceduralPlanet planet)
+    static int FindShallowWaterVertex(PlanetManager planet)
     {
         int best = -1;
         float bestScore = float.MaxValue;
@@ -307,7 +307,7 @@ public static class PlanetTerrainCapture
         return best;
     }
 
-    static int FindDeepWaterVertex(ProceduralPlanet planet)
+    static int FindDeepWaterVertex(PlanetManager planet)
     {
         int best = -1;
         float bestDepth = 0f;
@@ -322,7 +322,7 @@ public static class PlanetTerrainCapture
     }
 
     /// <summary>v2.3：挑一个丘陵/小山区顶点（起伏最高的朝 +Z 陆地），用于近景起伏验证。</summary>
-    static int FindReliefVertex(ProceduralPlanet planet)
+    static int FindReliefVertex(PlanetManager planet)
     {
         int best = -1;
         float bestRelief = 0f;
@@ -338,7 +338,7 @@ public static class PlanetTerrainCapture
         return best;
     }
 
-    static int FindLowLandVertex(ProceduralPlanet planet)
+    static int FindLowLandVertex(PlanetManager planet)
     {
         // 低平陆地：地形起伏小，垫高后挖坑形态最清楚
         int best = -1;

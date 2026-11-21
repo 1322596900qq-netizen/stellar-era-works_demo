@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |----|----|
-| 当前版本 | **v3.3**（2026-11-21，星球视角 Google Earth 拖拽 + Common 常量） |
+| 当前版本 | **v3.5**（2026-11-21，脚本按 Common/Config/Entity/Core/Manager/Controller/UI 分层重构） |
 | 引擎 | 团结 / Unity **2022.3.62t16** |
 | 目标平台 | Windows Standalone（后续可加 Linux） |
 | 星球权威源 | `stellar-era-works/resource/探索/m0_little_planet_r1000.fbx`（直径 2km） |
@@ -42,7 +42,7 @@ Demo5 游戏数据导入与导出（持续更新，最后更新 2026-11-21）：
 > 旧的「星球预览」与「星球视角」两个 Demo 已删除（对应 `PlanetPreview` / `PlanetOrbitCamera` 场景），
 > 需要时可再用 `StellarEra/Setup Planet Orbit Camera Scene` 重新生成。
 
-## 视角操作（所有 Demo 共用 `PlanetCameraRig` + `PlanetCameraInput`）
+## 视角操作（所有 Demo 共用 `PlanetCameraManager` + `PlanetCameraInputController`）
 
 | 操作 | 行为 |
 | --- | --- |
@@ -79,11 +79,18 @@ powershell -ExecutionPolicy Bypass -File code\demo\script\unity\build-run.ps1
 ```
 stellar-era-works-demo/
 ├── Assets/                 # 唯一要长期维护的内容根
-│   ├── Editor/             # 编辑器工具（批处理截图、菜单搭建）
+│   ├── Editor/             # 编辑器工具（批处理截图、菜单搭建、Benchmark）
 │   ├── Models/             # 星球 FBX（本地大文件）+ .meta（入库）
-│   ├── Scenes/             # 主菜单 / Demo3 / Demo4
-│   ├── Scripts/UI/         # 运行时 UI（IMGUI 主菜单）
-│   └── Shaders/            # 水质 / 大气 / 冰 / 顶点色
+│   ├── Scenes/             # 主菜单 / Demo3 / Demo4 / Demo5
+│   ├── Scripts/            # 运行时脚本，先按层再按业务域
+│   │   ├── Common/         # 枚举 + 常量（禁止魔法值）
+│   │   ├── Config/         # 可调参数（ScriptableObject / 参数类）
+│   │   ├── Entity/         # 纯数据实体（存档 DTO）
+│   │   ├── Core/           # 业务逻辑（网格 / 存档 / 缩放曲线）
+│   │   ├── Manager/        # 实体生命周期（星球 / 草地 / 相机 / 大气）
+│   │   ├── Controller/     # 单例流程门面（输入 / 会话传参）
+│   │   └── UI/             # 页面（IMGUI 菜单 / Demo 页）
+│   └── Shaders/            # 水质 / 大气 / 冰 / 顶点色 / 草
 ├── Packages/               # manifest（当前几乎只有内置 modules）
 ├── ProjectSettings/        # 工程设置（需入库）
 ├── Library/ Temp/ Logs/    # 本地生成，已 ignore
@@ -97,14 +104,15 @@ stellar-era-works-demo/
 | `Assets/Scenes/Demo4PlanetTerrain.unity` | Demo4 程序化星球地形（4km / 8 级 + 球面草地，可交互） |
 | `Assets/Scenes/Demo5Entry.unity` | Demo5 选择页（新建世界 / 加载存档） |
 | `Assets/Scenes/Demo5SaveLoad.unity` | Demo5 存档页（地图数据层 + 玩家视角的导出/导入） |
-| `Assets/Scripts/Save/SaveService.cs` | JSON 存档：导出、枚举、读取、ApplyMap/ApplyPlayer |
+| `Assets/Scripts/Core/Save/SaveCore.cs` | JSON 存档：导出、枚举、读取、ApplyMap/ApplyPlayer |
 | `Assets/Scripts/Common/PlanetCameraConstants.cs` | 相机交互常量（模式分界 60°、贴地角 20° 等，禁止魔法值） |
-| `Assets/Scripts/Camera/PlanetCameraRig.cs` | 星球相机状态、闭式姿态、世界拖拽/绕轴旋转/地心翻滚 |
-| `Assets/Scripts/PlanetGrid/PlanetGridBuilder.cs` | 生成球体与极区扇形 / 纬向方格网格（MeshTopology.Lines） |
-| `Assets/Scripts/PlanetGrid/PlanetGridHud.cs` | Demo3 左上角标题、操作提示与网格参数 |
+| `Assets/Scripts/Manager/Camera/PlanetCameraManager.cs` | 星球相机状态、闭式姿态、世界拖拽/绕轴旋转/地心翻滚 |
+| `Assets/Scripts/Controller/Camera/PlanetCameraInputController.cs` | 滚轮缩放、右键/中键拖拽分发、Esc 回主菜单 |
+| `Assets/Scripts/Core/Grid/PlanetGridCore.cs` | 生成球体与极区扇形 / 纬向方格网格（MeshTopology.Lines） |
+| `Assets/Scripts/UI/Grid/PlanetGridPage.cs` | Demo3 左上角标题、操作提示与网格参数 |
 | `Assets/Editor/SetupPlanetGridDemo.cs` | 批处理搭建 Demo3 场景、材质与 Build Settings |
 | `Assets/Shaders/PlanetGridLine.shader` | 网格线发光材质（按相机距离淡出） |
-| `Assets/Scripts/UI/DemoMenuHud.cs` | 主菜单 + Demo 用例网格（IMGUI） |
+| `Assets/Scripts/UI/Menu/DemoMenuPage.cs` | 主菜单 + Demo 用例网格（IMGUI） |
 | `Assets/Editor/SetupDemoMenu.cs` | 编辑器侧菜单/场景辅助 |
 | `Assets/Editor/PlanetPreviewCapture.cs` | 从 `resource/探索` 同步 FBX → 导入（旧「星球预览」场景已删除，保留作图工具） |
 | `Assets/Shaders/PlanetWater.shader` | 半透海水 |
