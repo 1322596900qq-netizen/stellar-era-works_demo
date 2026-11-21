@@ -204,7 +204,6 @@ public static class PlanetGrassCapture
         Vector3 camPos = ground + _up * height - _fwd * back;
         Vector3 lookDir = (_fwd * Mathf.Cos(pitch) - _up * Mathf.Sin(pitch)).normalized;
         SetCam(camPos, camPos + lookDir * 5000f, _up, fov, Mathf.Clamp(height * 0.02f, 0.05f, 3f));
-        if (_atmo != null) _atmo.UpdateView(_cam, _sun);
         Shoot(name);
     }
 
@@ -317,17 +316,60 @@ public static class PlanetGrassCapture
         return best;
     }
 
+    /// <summary>
+    /// 唯一的出图入口：先把所有“依赖相机状态”的对象（大气壳层、天空穹顶）刷新到当前相机，
+    /// 再 Render。任何新增镜头都必须走这里，否则就会像 v3.0 全貌图那样把大气丢掉。
+    /// </summary>
     static void Shoot(string name)
     {
+        if (_atmo != null) _atmo.UpdateView(_cam, _sun);
         _cam.Render();
         RenderTexture.active = _rt;
         var tex = new Texture2D(ImageSize, ImageSize, TextureFormat.RGB24, false, false);
         tex.ReadPixels(new Rect(0, 0, ImageSize, ImageSize), 0, 0);
         tex.Apply();
+        VerifyAtmosphere(tex, name);
         string file = Path.Combine(_outDir, name + ".png");
         File.WriteAllBytes(file, tex.EncodeToPNG());
         UnityEngine.Object.DestroyImmediate(tex);
         RenderTexture.active = null;
         Debug.Log("[PlanetGrassCapture] saved " + file);
+    }
+
+    /// <summary>
+    /// 大气硬校验：只要星球完整落在画面内，行星边缘外 4%~10% 半径处必须出现明显蓝色辉光，
+    /// 否则直接抛异常终止出图——防止再次出现“大气忘了驱动、画面却照常产出”的静默失败。
+    /// </summary>
+    static void VerifyAtmosphere(Texture2D tex, string shotName)
+    {
+        Vector3 center = _planet.transform.position;
+        float d = Vector3.Distance(_cam.transform.position, center);
+        if (d < _planet.radius * 1.6f) return;      // 贴地镜头：星球占满画面，无从判定
+
+        Vector3 sp = _cam.WorldToScreenPoint(center);
+        if (sp.z <= 0f) return;
+        float theta = Mathf.Asin(Mathf.Clamp(_planet.radius / d, 0f, 1f));
+        float rPix = Mathf.Tan(theta) / Mathf.Tan(_cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * (tex.height * 0.5f);
+        if (rPix * 1.14f > tex.width * 0.5f) return; // 边缘被裁掉，判不了
+
+        float cx = sp.x;
+        float cy = sp.y;
+        float maxB = 0f, maxR = 0f;
+        for (float f = 1.04f; f <= 1.101f; f += 0.02f)
+        {
+            for (int k = 0; k < 16; k++)
+            {
+                float a = k * Mathf.PI * 2f / 16f;
+                int x = Mathf.RoundToInt(cx + Mathf.Cos(a) * rPix * f);
+                int y = Mathf.RoundToInt(cy + Mathf.Sin(a) * rPix * f);
+                if (x < 0 || y < 0 || x >= tex.width || y >= tex.height) continue;
+                Color c = tex.GetPixel(x, y);
+                maxB = Mathf.Max(maxB, c.b);
+                maxR = Mathf.Max(maxR, c.r);
+            }
+        }
+        Debug.Log($"[AtmoCheck] {shotName} limbR={rPix:F0}px haloMaxB={maxB:F3} haloMaxR={maxR:F3}");
+        if (maxB < 0.08f || maxB < maxR * 1.15f)
+            throw new Exception($"[AtmoCheck] {shotName} 大气辉光缺失（maxB={maxB:F3} maxR={maxR:F3}）：检查 PlanetAtmosphere.UpdateView 是否在 Render 前被调用");
     }
 }

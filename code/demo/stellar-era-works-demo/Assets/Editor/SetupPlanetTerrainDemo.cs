@@ -173,11 +173,13 @@ public static class SetupPlanetTerrainDemo
             if (atmo == null) atmo = root.AddComponent<PlanetAtmosphere>();
             atmo.body = planet;
             // 参数显式写进场景，避免代码默认值改动后场景仍是旧值
-            // v2.4：更亮更蓝、范围约 +30% 的戴森球式大气
-            atmo.shellIntensity = 1.50f;
-            atmo.glowWidth = 0.60f;
-            atmo.glowPower = 1.75f;
-            atmo.dayColor = new Color(0.46f, 0.78f, 1.0f);
+            // v3.0：戴森球式大气——贴边亮青窄芯 + 饱和蓝宽尾，厚度按半径比例（0.38R）
+            atmo.shellIntensity = 1.18f;
+            atmo.glowWidth = 0.38f;
+            atmo.glowPower = 1.55f;
+            atmo.dayColor = new Color(0.10f, 0.42f, 1.0f);
+            atmo.rimColor = new Color(0.60f, 0.86f, 1.0f);
+            atmo.nightColor = new Color(0.03f, 0.10f, 0.34f);
             atmo.zenithColor = new Color(0.13f, 0.40f, 0.88f);
             atmo.horizonColor = new Color(0.68f, 0.87f, 1.0f);
             atmo.hazeColor = new Color(0.80f, 0.90f, 0.97f);

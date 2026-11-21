@@ -10,14 +10,16 @@ using UnityEngine;
 public class PlanetAtmosphere : MonoBehaviour
 {
     [Header("太空视角（轮廓辉光）")]
-    // v2.4：对齐戴森球——更大更亮的蓝色大气晕（宽度 +约30%，亮度与蓝度上调）
-    public Color dayColor = new Color(0.46f, 0.78f, 1.0f);
-    public Color nightColor = new Color(0.06f, 0.15f, 0.40f);
+    // v3.0：对齐戴森球——贴边亮青色窄芯 + 向外铺开的饱和蓝宽尾。
+    // glowWidth = 大气厚度 / 行星半径，星球半径变大时大气自动同比例变厚。
+    public Color dayColor = new Color(0.10f, 0.42f, 1.0f);
+    public Color rimColor = new Color(0.60f, 0.86f, 1.0f);
+    public Color nightColor = new Color(0.03f, 0.10f, 0.34f);
     public Color sunsetColor = new Color(1.0f, 0.70f, 0.42f);
-    public float shellIntensity = 1.50f;
-    [Tooltip("辉光向外延伸的宽度（以行星角半径为 1 倍）")]
-    [Range(0.05f, 1.5f)] public float glowWidth = 0.60f;
-    [Range(0.5f, 6f)] public float glowPower = 1.75f;
+    public float shellIntensity = 1.18f;
+    [Tooltip("大气厚度 / 行星半径（0.38 = 大气向外延伸到 0.38R）")]
+    [Range(0.05f, 1.5f)] public float glowWidth = 0.38f;
+    [Range(0.5f, 6f)] public float glowPower = 1.55f;
 
     [Header("地面视角（天空穹顶）")]
     public Color zenithColor = new Color(0.13f, 0.40f, 0.88f);
@@ -100,6 +102,7 @@ public class PlanetAtmosphere : MonoBehaviour
         if (_shellMat != null)
         {
             _shellMat.SetColor("_DayColor", dayColor);
+            _shellMat.SetColor("_RimColor", rimColor);
             _shellMat.SetColor("_NightColor", nightColor);
             _shellMat.SetColor("_SunsetColor", sunsetColor);
             _shellMat.SetFloat("_Intensity", shellIntensity);
@@ -154,6 +157,10 @@ public class PlanetAtmosphere : MonoBehaviour
                     _shellMat.SetVector("_PlanetCenter", center);
                     _shellMat.SetFloat("_PlanetRadius", body.radius);
                     _shellMat.SetVector("_SunDir", sunDir);
+                    _shellMat.SetColor("_DayColor", dayColor);
+                    _shellMat.SetColor("_RimColor", rimColor);
+                    _shellMat.SetColor("_NightColor", nightColor);
+                    _shellMat.SetColor("_SunsetColor", sunsetColor);
                     _shellMat.SetFloat("_Intensity", shellIntensity);
                     _shellMat.SetFloat("_Width", glowWidth);
                     _shellMat.SetFloat("_Power", glowPower);
