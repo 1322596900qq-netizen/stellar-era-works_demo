@@ -13,6 +13,7 @@ Shader "LittlePlanet/VertexColorLit"
         _ShallowColor ("Shallow Water Tint", Color) = (0.28, 0.90, 0.86, 1)
         _RimStrength ("Atmosphere Rim", Range(0,2)) = 1
         _MicroRelief ("Micro Relief (0=off)", Float) = 0
+        _GrassCarpet ("Grass Carpet (0=off)", Float) = 1
     }
     SubShader
     {
@@ -41,6 +42,7 @@ Shader "LittlePlanet/VertexColorLit"
         float _SandWidth;
         float _RimStrength;
         float _MicroRelief;
+        float _GrassCarpet;
 
         // 3D value noise：只用于岸线扰动，无需额外贴图资源（每像素约 8 次 hash）
         float hash31(float3 p)
@@ -84,6 +86,27 @@ Shader "LittlePlanet/VertexColorLit"
             dist = max(dist, 0.0);
             float wSand = 1.0 - smoothstep(_SandWidth * 0.45, _SandWidth * 1.5, dist);
             c.rgb = lerp(c.rgb, _SandColor.rgb, wSand * landMask);
+
+            // ---- v3.3 草地毯：让「绿色地面」在任何距离都读成铺满的草原 ----
+            // 3D 草叶在远处必然退化成亚像素点，远景的「铺满感」由地表细节承担。
+            // 但细节尺度必须跟着像素覆盖走：一旦草纹小于 2~3 像素，采样不足就会混叠成
+            // 大片软斑（1032m 高空那一片「深绿色脏斑」就是这么来的），所以先按像素尺寸淡出。
+            float grassBiome = saturate((IN.color.g - IN.color.r) * 8.0) * landMask;
+            if (_GrassCarpet > 0.5 && grassBiome > 0.002)
+            {
+                float px = max(length(fwidth(objPos)), 1e-4);   // 一个像素覆盖的世界尺寸（米）
+                float gFade = saturate(1.0 - (px - 0.10) / 0.20);
+                if (gFade > 0.002)
+                {
+                    // 只用 0.3~0.4m 尺度的草簇颗粒，幅度压到 ±8%：读成草皮，不读成苔藓团
+                    float n1 = vnoise(objPos * 2.7);
+                    float n2 = vnoise(objPos * 6.1 + 7.3);
+                    float grain = (n1 - 0.5) * 0.11 + (n2 - 0.5) * 0.05;
+                    c.rgb *= 1.0 + grain * grassBiome * gFade;
+                    // 亮簇偏黄绿、暗簇偏冷绿：草原不是一个纯色面
+                    c.rgb += (n1 - 0.5) * float3(0.020, 0.028, -0.004) * grassBiome * gFade;
+                }
+            }
 
             // 水下：这里不再把地面涂成青绿色，只做“光在水中衰减”——
             // v3.1：衰减范围拉长到 40m，浅海几乎完整保留亮沙底（通透见底），

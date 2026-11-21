@@ -363,6 +363,234 @@ public static class PlanetGrassCapture
         EditorApplication.Exit(0);
     }
 
+    /// <summary>
+    /// 诊断：完全按 Demo4 相机实际可达的高度出图（nearAltitude=110m）。
+    /// 用来回答「为什么 Demo4 里草地又短又稀」——那是大陆级高度上的亚像素草叶。
+    /// </summary>
+    public static void DiagDemoView()
+    {
+        try { RunDiagDemoView(); }
+        catch (Exception ex)
+        {
+            Debug.LogError("[DiagDemoView] EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void RunDiagDemoView()
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _cam = Camera.main;
+        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        var sunGo = GameObject.Find("Sun");
+        _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
+        if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
+
+        var rig = _cam.GetComponent<PlanetCameraRig>();
+        if (rig != null) rig.enabled = false;
+
+        _planet.radius = 2000f;
+        _planet.subdivisions = 8;
+        _planet.landMaterial.SetFloat("_Radius", _planet.radius);
+        _planet.landMaterial.SetFloat("_WaterLevel", _planet.waterLevel);
+        _planet.Rebuild();
+        if (_atmo != null) { _atmo.body = _planet; _atmo.Build(); }
+
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowDistance = _planet.radius * 3.2f;
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
+        _cam.depthTextureMode |= DepthTextureMode.Depth;
+        _cam.farClipPlane = 200000f;
+
+        _grass.grassShadow = true;
+        _grass.windEnabled = false;
+        GrassField.windTimeOverride = 0f;
+        GrassField.logPatchStats = true;
+        _grass.lockPatchDirection = false;
+
+        int gi = FindGrassPatchVertex(_planet);
+        if (gi < 0) throw new Exception("no grass vertex");
+        _up = _planet.Directions[gi].normalized;
+        _groundElev = _planet.Elevation[gi];
+        _fwd = FindSeawardTangent(_planet, _up);
+
+        Vector3 side = Vector3.Cross(_up, _fwd).normalized;
+        Vector3 sunPos = (_up * 0.72f - _fwd * 0.45f + side * 0.20f).normalized;
+        if (_sun != null) _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
+        _grass.sunDirection = sunPos;
+
+        string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+        string outDir = Path.Combine(repoRoot, "Build", "diag_demo4");
+        Directory.CreateDirectory(outDir);
+
+        _rt = new RenderTexture(ImageSize, ImageSize, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        _rt.Create();
+        _cam.targetTexture = _rt;
+        _cam.Render();
+        System.Threading.Thread.Sleep(800);
+
+        var rigZoom = rig != null ? rig.ZoomProfile : new PlanetZoomProfile(_planet.radius);
+        rigZoom.RefreshRadius(_planet.radius);
+        var pitchUser = rig != null ? rig.pitchUserDeg : 0f;
+        float[] ts = { 0f, 0.08f, 0.20f, 0.35f, 0.78f };
+        for (int i = 0; i < ts.Length; i++)
+        {
+            float alt = rigZoom.LogAltitude(ts[i]);
+            float pitch = Mathf.Clamp(rigZoom.DefaultPitch(ts[i]) + pitchUser, rigZoom.pitchMin, rigZoom.pitchMax);
+            DiagGroundCam(0f, alt, pitch, 52f);
+            _cam.Render();
+            System.Threading.Thread.Sleep(400);      // 等换档后的采样贴图在后台建好
+            ShootTo(outDir, "demo_t" + ts[i].ToString("F2").Replace('.', '_'));
+            Debug.Log($"[DiagDemoView] t={ts[i]:F2} alt={alt:F1}m pitch={pitch:F1} lod={_grass.CurrentLodName}");
+        }
+
+        // 岸边：验证水面/湖底不长草（数据层水位裁剪）
+        float shoreD = FindShoreDistance(_planet, _up, _fwd, 3000f);
+        DiagGroundCam(Mathf.Max(0f, shoreD - 25f), 12f, 16f, 55f);
+        _cam.Render();
+        System.Threading.Thread.Sleep(400);
+        ShootTo(outDir, "demo_shore_water");
+        Debug.Log($"[DiagDemoView] shore d={shoreD:F0}m lod={_grass.CurrentLodName}");
+
+        _cam.targetTexture = null;
+        _rt.Release();
+        UnityEngine.Object.DestroyImmediate(_rt);
+        GrassField.windTimeOverride = -1f;
+        AssetDatabase.Refresh();
+        Debug.Log("[DiagDemoView] done");
+        EditorApplication.Exit(0);
+    }
+
+    /// <summary>
+    /// 诊断「深绿色是什么」：同一机位分别关掉 阴影 / 边缘光 / 顶点色 / 草毯，逐项排除。
+    /// 产物：Build/diag_demo4/dg_*.png
+    /// </summary>
+    public static void DiagDeepGreen()
+    {
+        try { RunDiagDeepGreen(); }
+        catch (Exception ex)
+        {
+            Debug.LogError("[DiagDeepGreen] EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void RunDiagDeepGreen()
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _cam = Camera.main;
+        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        var sunGo = GameObject.Find("Sun");
+        _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
+        if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
+
+        var rig = _cam.GetComponent<PlanetCameraRig>();
+        if (rig != null) rig.enabled = false;
+
+        _planet.radius = 2000f;
+        _planet.subdivisions = 8;
+        _planet.landMaterial.SetFloat("_Radius", _planet.radius);
+        _planet.landMaterial.SetFloat("_WaterLevel", _planet.waterLevel);
+        _planet.Rebuild();
+        if (_atmo != null) { _atmo.body = _planet; _atmo.Build(); }
+
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowDistance = _planet.radius * 3.2f;
+        QualitySettings.shadowCascades = 4;
+        QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
+        _cam.depthTextureMode |= DepthTextureMode.Depth;
+        _cam.farClipPlane = 200000f;
+
+        _grass.grassShadow = true;
+        _grass.windEnabled = false;
+        GrassField.windTimeOverride = 0f;
+        _grass.lockPatchDirection = false;
+
+        int gi = FindGrassPatchVertex(_planet);
+        if (gi < 0) throw new Exception("no grass vertex");
+        _up = _planet.Directions[gi].normalized;
+        _groundElev = _planet.Elevation[gi];
+        _fwd = FindSeawardTangent(_planet, _up);
+
+        Vector3 side = Vector3.Cross(_up, _fwd).normalized;
+        Vector3 sunPos = (_up * 0.72f - _fwd * 0.45f + side * 0.20f).normalized;
+        if (_sun != null) _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
+        _grass.sunDirection = sunPos;
+
+        string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+        string outDir = Path.Combine(repoRoot, "Build", "diag_demo4");
+        Directory.CreateDirectory(outDir);
+
+        _rt = new RenderTexture(ImageSize, ImageSize, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        _rt.Create();
+        _cam.targetTexture = _rt;
+        _cam.Render();
+        System.Threading.Thread.Sleep(800);
+
+        var rigZoom = rig != null ? rig.ZoomProfile : new PlanetZoomProfile(_planet.radius);
+        rigZoom.RefreshRadius(_planet.radius);
+        var mat = _planet.landMaterial;
+        float rim0 = mat.GetFloat("_RimStrength");
+        float vc0 = mat.GetFloat("_UseVertexColor");
+        float carpet0 = mat.GetFloat("_GrassCarpet");
+
+        // ---- A. 高空 1032m：逐项关掉一个贡献 ----
+        float t = 0.78f;
+        float alt = rigZoom.LogAltitude(t);
+        float pitch = rigZoom.DefaultPitch(t);
+        DiagGroundCam(0f, alt, pitch, 52f);
+        _cam.Render(); System.Threading.Thread.Sleep(400);
+        ShootTo(outDir, "dg_a_base_1032m");
+
+        QualitySettings.shadows = ShadowQuality.Disable;
+        _cam.Render(); System.Threading.Thread.Sleep(60);
+        ShootTo(outDir, "dg_b_noshadow");
+        QualitySettings.shadows = ShadowQuality.All;
+
+        mat.SetFloat("_RimStrength", 0f);
+        _cam.Render(); System.Threading.Thread.Sleep(60);
+        ShootTo(outDir, "dg_c_norim");
+        mat.SetFloat("_RimStrength", rim0);
+
+        mat.SetFloat("_UseVertexColor", 0f);
+        _cam.Render(); System.Threading.Thread.Sleep(60);
+        ShootTo(outDir, "dg_d_novertexcolor");
+        mat.SetFloat("_UseVertexColor", vc0);
+
+        // 草毯在 1032m 早已按 fwidth 淡出，这里只为确认
+        mat.SetFloat("_GrassCarpet", 0f);
+        _cam.Render(); System.Threading.Thread.Sleep(60);
+        ShootTo(outDir, "dg_e_nocarpet_1032m");
+        mat.SetFloat("_GrassCarpet", carpet0);
+
+        // ---- B. 近景 8.4m：草毯开 / 关 ----
+        float alt2 = rigZoom.LogAltitude(0.20f);
+        float pitch2 = rigZoom.DefaultPitch(0.20f);
+        DiagGroundCam(0f, alt2, pitch2, 52f);
+        _cam.Render(); System.Threading.Thread.Sleep(400);
+        ShootTo(outDir, "dg_f_base_8m");
+
+        mat.SetFloat("_GrassCarpet", 0f);
+        _cam.Render(); System.Threading.Thread.Sleep(60);
+        ShootTo(outDir, "dg_g_nocarpet_8m");
+        mat.SetFloat("_GrassCarpet", carpet0);
+
+        _cam.targetTexture = null;
+        _rt.Release();
+        UnityEngine.Object.DestroyImmediate(_rt);
+        GrassField.windTimeOverride = -1f;
+        AssetDatabase.Refresh();
+        Debug.Log("[DiagDeepGreen] done");
+        EditorApplication.Exit(0);
+    }
+
     /// <summary>站在草场上空看前方：offsetFwd 让整个机位沿 _fwd 平移（模拟走动）。</summary>
     static void DiagGroundCam(float offsetFwd, float height, float pitchDeg, float fov)
     {
@@ -761,6 +989,19 @@ public static class PlanetGrassCapture
             if (shore < bestShore) { bestShore = shore; bestDir = tangent; }
         }
         return bestDir;
+    }
+
+    /// <summary>沿某个切向找第一个水面（数据层 wet / 高程≤水位），返回距离（米）。</summary>
+    static float FindShoreDistance(ProceduralPlanet planet, Vector3 up, Vector3 fwd, float maxD)
+    {
+        for (float d = 10f; d <= maxD; d += 5f)
+        {
+            Vector3 dir = (up * planet.radius + fwd * d).normalized;
+            var g = planet.SampleGround(dir);
+            if (!g.valid) continue;
+            if (g.wet || g.elevation <= planet.waterLevel + 0.35f) return d;
+        }
+        return maxD;
     }
 
     /// <summary>

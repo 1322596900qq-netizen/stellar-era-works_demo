@@ -208,8 +208,8 @@ MonoBehaviour:
   body: {fileID: 850201004}
   zoomProfile:
     planetRadius: 2000
-    nearAltitudeRatio: 0.055
-    nearAltitudeMin: 12
+    nearAltitudeRatio: 0.0008
+    nearAltitudeMin: 1.2
     nearAltitudeMax: 400
     farAltitudeMultiplier: 3.2
     farAltitudeMin: 900
@@ -222,10 +222,10 @@ MonoBehaviour:
     pitchUserFarMax: 6
     planetModePitch: 60
     modeBlendHalfWidth: 3
-    clearanceRatio: 0.006
-    clearanceMin: 6
+    clearanceRatio: 0.0005
+    clearanceMin: 0.8
     clearanceMax: 400
-  zoomT: 0.62
+  zoomT: 0.78
   focusLonDeg: 20
   focusLatDeg: 26
   yawDeg: 0
@@ -653,13 +653,14 @@ MonoBehaviour:
   - inner: 58
     outer: 85
     density: 0.495
-  planetHeight: 900
+  planetHeight: 20
+  planetFadeOut: 10
   lods:
   - name: "\u5EFA\u7B51\u7EA7"
     maxHeight: 7
     fadeIn: 1.5
     trisPerBlade: 3
-    radius: 105
+    radius: 45
     density: 4
     widthBoost: 1
     shade: 1
@@ -669,16 +670,16 @@ MonoBehaviour:
     trisPerBlade: 2
     radius: 140
     density: 1
-    widthBoost: 6
-    shade: 0.86
+    widthBoost: 2
+    shade: 1
   - name: "\u5927\u9646\u7EA7"
     maxHeight: 900
     fadeIn: 150
     trisPerBlade: 1
     radius: 600
     density: 0.4
-    widthBoost: 6
-    shade: 0.72
+    widthBoost: 2
+    shade: 1
   maxTriangles: 800000
   noGrassRects:
   - {x: 0, y: 0, z: 0, w: 0}

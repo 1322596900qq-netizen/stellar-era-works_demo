@@ -13,8 +13,8 @@ public class PlanetZoomProfile
 
     [Header("高度（相对半径，米）")]
     [Tooltip("最近观测高度 = clamp(R × ratio, min, max)")]
-    public float nearAltitudeRatio = 0.055f;
-    public float nearAltitudeMin = 12f;
+    public float nearAltitudeRatio = 0.0008f;
+    public float nearAltitudeMin = 1.2f;
     public float nearAltitudeMax = 400f;
 
     [Tooltip("最远观测高度 = clamp(R × multiplier, min, max)；3.2R 在 35° FOV 下整星约占画面 79%")]
@@ -41,8 +41,8 @@ public class PlanetZoomProfile
 
     [Header("防穿地间隙（相对半径，米）")]
     [Tooltip("最小球心距 = R + max(0, 地表高程) + clamp(R × ratio, min, max)")]
-    public float clearanceRatio = 0.006f;
-    public float clearanceMin = 6f;
+    public float clearanceRatio = 0.0005f;
+    public float clearanceMin = 0.8f;
     public float clearanceMax = 400f;
 
     public float NearAltitude => Mathf.Clamp(planetRadius * nearAltitudeRatio, nearAltitudeMin, nearAltitudeMax);

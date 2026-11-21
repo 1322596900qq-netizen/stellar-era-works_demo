@@ -77,10 +77,12 @@ public class GrassField : MonoBehaviour
     };
 
     [Header("四层 LOD（由细到粗）")]
-    public float planetHeight = 900f;             // 高于此高度完全不长草
+    [Tooltip("高于此高度不再画草叶：更远的叶宽不足 1 像素，画出来就是黑点，铺满感交给地表草毯")]
+    public float planetHeight = 20f;              // 高于此高度完全不长草
+    public float planetFadeOut = 10f;             // 接近 planetHeight 时密度渐出（米），避免硬切
     public LodConfig[] lods = new LodConfig[]
     {
-        new LodConfig { name = "建筑级", maxHeight = 7f,   fadeIn = 1.5f,  trisPerBlade = 3, radius = 105f, density = 4.0f,  widthBoost = 1.0f, shade = 1.00f },
+        new LodConfig { name = "建筑级", maxHeight = 7f,   fadeIn = 1.5f,  trisPerBlade = 3, radius = 45f,  density = 4.0f,  widthBoost = 1.0f, shade = 1.00f },
         new LodConfig { name = "城市级", maxHeight = 70f,  fadeIn = 12f,   trisPerBlade = 2, radius = 140f, density = 1.0f,  widthBoost = 6.0f, shade = 0.86f },
         new LodConfig { name = "大陆级", maxHeight = 900f, fadeIn = 150f,  trisPerBlade = 1, radius = 600f, density = 0.40f, widthBoost = 6.0f, shade = 0.72f },
     };
@@ -197,6 +199,7 @@ public class GrassField : MonoBehaviour
     static readonly int GroundElevId = Shader.PropertyToID("_GroundElev");
     static readonly int PatchSizeId = Shader.PropertyToID("_PatchSize");
     static readonly int HeightRangeId = Shader.PropertyToID("_HeightRange");
+    static readonly int WaterLevelId = Shader.PropertyToID("_WaterLevel");
     static readonly int PatchTexId = Shader.PropertyToID("_PatchTex");
     static readonly int PatchTexDirId = Shader.PropertyToID("_PatchTexDir");
     static readonly int CellCamId = Shader.PropertyToID("_CellCam");
@@ -209,6 +212,7 @@ public class GrassField : MonoBehaviour
     static readonly int PlanetCenterId = Shader.PropertyToID("_PlanetCenter");
     static readonly int PlanetAxisId = Shader.PropertyToID("_PlanetAxis");
     static readonly int GrassTimeId = Shader.PropertyToID("_GrassTime");
+    static readonly int PixelSizeId = Shader.PropertyToID("_PixelSize");
     static readonly int WidthScaleId = Shader.PropertyToID("_WidthScale");
     static readonly int ShadowTexId = Shader.PropertyToID("_GrassShadowTex");
     static readonly int ShadowStrengthId = Shader.PropertyToID("_GrassShadowStrength");
@@ -553,12 +557,25 @@ public class GrassField : MonoBehaviour
         _shadowRT = null;
     }
 
+    /// <summary>
+    /// 「距离 1 米处的一个像素」对应的世界尺寸（米/像素/米）。
+    /// 着色器用它把叶宽夹到至少 1.6 像素，避免远处草叶退化成亚像素黑点。
+    /// 不能用 UNITY_MATRIX_P 现算：CommandBuffer 的程序化绘制里投影矩阵不可靠。
+    /// </summary>
+    static float PixelMeters(Camera cam)
+    {
+        float h = Mathf.Max(cam != null ? cam.pixelHeight : Screen.height, 1);
+        float fov = cam != null ? cam.fieldOfView : 60f;
+        return 2f * Mathf.Tan(Mathf.Deg2Rad * fov * 0.5f) / h;
+    }
+
     /// <summary>把整片草叶提交到指定 CommandBuffer 的指定 Pass（0=主渲染，1=阴影）。</summary>
     void EmitFlat(CommandBuffer cb, int pass, LodConfig cfg, float[] counts, float radiusScale,
                   Vector3 center, float groundY)
     {
         cb.SetGlobalFloat(PlanetModeId, 0f);
         cb.SetGlobalFloat(GrassTimeId, CurrentWindTime);
+        cb.SetGlobalFloat(PixelSizeId, PixelMeters(_cbCam != null ? _cbCam : Camera.current));
         cb.SetGlobalFloat(TrisId, TrisPerBlade);
         cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
         cb.SetGlobalFloat(LodShadeId, cfg.shade);
@@ -642,7 +659,14 @@ public class GrassField : MonoBehaviour
         // LOD 交界处用叶片哈希做密度渐入（几何量不变，不会闪）
         float fade = FadeFactor(cfg, CameraHeight) * Mathf.Clamp01(densityScale);
 
-        float patchSize = Mathf.Max(60f, cfg.radius * 3f);
+        // 接近 planetHeight 时整片草叶渐出：这个高度以上叶宽已经不足 1 像素，
+        // 再画只会得到一片黑点，所以干脆淡到 0，把铺满感交给地表草毯。
+        float topT = Mathf.Clamp01((planetHeight - CameraHeight) / Mathf.Max(planetFadeOut, 0.01f));
+        fade *= topT * topT * (3f - 2f * topT);
+
+        // 采样贴图边长：取覆盖半径的 2 倍（原来 3 倍，贴图分辨率在高程上对应的误差太大，
+        // 会出现草根浮空/埋进地里）。2 倍刚好把最外环带盖住。
+        float patchSize = Mathf.Max(60f, cfg.radius * 2f);
         RequestPatch(patchDir, patchSize, lod);
         PumpPatch();
 
@@ -699,9 +723,11 @@ public class GrassField : MonoBehaviour
         cb.SetGlobalVector(PlanetAxisId, planet.transform.up.normalized);
         cb.SetGlobalVector(MeridianId, new Vector4(meridian.x, meridian.y, meridian.z, 0f));
         cb.SetGlobalFloat(GrassTimeId, CurrentWindTime);
+        cb.SetGlobalFloat(PixelSizeId, PixelMeters(_cbCam != null ? _cbCam : Camera.current));
         cb.SetGlobalFloat(GroundElevId, _patchCenterElev);
         cb.SetGlobalFloat(PatchSizeId, Mathf.Max(_patchSize, 1f));
         cb.SetGlobalFloat(HeightRangeId, _heightRange);
+        cb.SetGlobalFloat(WaterLevelId, planet != null ? planet.waterLevel : 0f);
         cb.SetGlobalFloat(GrassFadeId, fade);
         cb.SetGlobalTexture(PatchTexId, _patchTex);
         cb.SetGlobalFloat(TrisId, TrisPerBlade);
@@ -775,29 +801,28 @@ public class GrassField : MonoBehaviour
         {
             _defaultBands = new Band[][]
             {
-                // 建筑级 &lt;7m：近处密、越远方格越粗（每格草叶数按面积配，保证每 m² 密度平滑下降）
+                // 建筑级 <7m：只铺到 30m。草叶在 30m 外只剩不到 1 像素宽，
+                // 再远就交给地表草毯，避免出现「稀疏黑点」。
                 new Band[]
                 {
                     new Band { cellSize = 0.5f, inner = 0f,  outer = 3f,   side = 13, perCell = 40  },
                     new Band { cellSize = 1f,   inner = 3f,  outer = 8f,   side = 17, perCell = 90  },
                     new Band { cellSize = 2f,   inner = 8f,  outer = 20f,  side = 19, perCell = 120 },
-                    new Band { cellSize = 5f,   inner = 20f, outer = 50f,  side = 17, perCell = 120 },
-                    new Band { cellSize = 12f,  inner = 50f, outer = 105f, side = 16, perCell = 130 },
+                    new Band { cellSize = 4f,   inner = 20f, outer = 30f,  side = 15, perCell = 80  },
                 },
-                // 城市级 7~70m
+                // 城市级 7~25m：60m 外不再画（更远的草叶只是亚像素黑点，铺满感交给地表草毯）
                 new Band[]
                 {
-                    new Band { cellSize = 1.5f, inner = 0f,  outer = 10f,  side = 15, perCell = 30 },
-                    new Band { cellSize = 3f,   inner = 10f, outer = 30f,  side = 17, perCell = 40 },
-                    new Band { cellSize = 7f,   inner = 30f, outer = 80f,  side = 15, perCell = 55 },
-                    new Band { cellSize = 14f,  inner = 80f, outer = 140f, side = 10, perCell = 60 },
+                    new Band { cellSize = 1.5f, inner = 0f,  outer = 10f,  side = 15, perCell = 45 },
+                    new Band { cellSize = 3f,   inner = 10f, outer = 25f,  side = 17, perCell = 70 },
+                    new Band { cellSize = 6f,   inner = 25f, outer = 45f,  side = 17, perCell = 55 },
+                    new Band { cellSize = 10f,  inner = 45f, outer = 60f,  side = 13, perCell = 30 },
                 },
-                // 大陆级 70~900m
+                // 大陆级：Demo4 的相机最近只到 110m，这一档正常游玩不可达；
+                // 保留极简配置只为极端情况兜底（真正铺满由地表草毯负责）。
                 new Band[]
                 {
-                    new Band { cellSize = 10f, inner = 0f,   outer = 100f, side = 21, perCell = 100 },
-                    new Band { cellSize = 25f, inner = 100f, outer = 250f, side = 15, perCell = 150 },
-                    new Band { cellSize = 60f, inner = 250f, outer = 600f, side = 14, perCell = 260 },
+                    new Band { cellSize = 10f, inner = 0f, outer = 60f, side = 13, perCell = 60 },
                 },
             };
         }
@@ -933,6 +958,17 @@ public class GrassField : MonoBehaviour
         {
             int c = (n / 2) * n + n / 2;
             byte gMin = 255, gMax = 0;
+            // v3.4：相邻格高程最大跳变（米）。>1m 说明高程仍被量化成顶点台阶，草根会浮空/埋地。
+            float maxStep = 0f;
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n - 1; x++)
+                {
+                    int i0 = y * n + x, i1 = i0 + 1;
+                    float d = Mathf.Abs(p.pixels[i0].r - p.pixels[i1].r) / 255f * 2f * p.heightRange;
+                    if (d > maxStep) maxStep = d;
+                }
+            }
             for (int i = 0; i < p.pixels.Length; i++)
             {
                 byte g = p.pixels[i].g;
@@ -940,7 +976,7 @@ public class GrassField : MonoBehaviour
                 if (g > gMax) gMax = g;
             }
             Debug.Log($"[GrassPatch] up n={n} lod={p.lod} size={p.patchSize:F0}m " +
-                      $"build={p.buildMs:F1}ms range={p.heightRange:F2}m " +
+                      $"build={p.buildMs:F1}ms range={p.heightRange:F2}m step={maxStep:F2}m " +
                       $"center=({p.pixels[c].r},{p.pixels[c].g},{p.pixels[c].b}) mask={gMin}~{gMax} " +
                       $"centerElev={p.centerElev:F1} dir={p.dir}");
             try

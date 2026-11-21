@@ -26,6 +26,7 @@ float _TrisPerBlade;        // LOD：每根草 1 / 2 / 3 个三角形
 float _LodWidth;            // LOD：远处加宽倍数
 float _LodShade;            // LOD：远处压暗倍数，让草叶能从同色地面读出来
 float _WidthScale;          // 投影贴图用：把草叶加宽，避免细叶在阴影图上消失
+float _PixelSize;           // 距离 1 米处一个像素对应的世界尺寸（米），用于最小叶宽
 float4 _NoGrassRects[4];    // xy = 中心 xz，zw = 半尺寸；被挖过的地方不长草
 
 // v3.0 星球模式：草叶贴到球面上，高度/草地遮罩来自运行时生成的采样贴图
@@ -36,6 +37,7 @@ float _PlanetRadius;        // 星球基准半径（米）
 float _GroundElev;          // 草场中心高程（米，相对基准半径）
 float _PatchSize;           // 采样贴图覆盖的边长（米）
 float _HeightRange;         // 贴图 R 通道编码的高程范围（±米）
+float _WaterLevel;          // 数据层水位（米，相对基准半径）：低于水面的位置不长草
 sampler2D _PatchTex;
 
 // v3.3 世界锚定：叶片挂在「经纬网格的格子」上，而不是相机切平面。
@@ -327,6 +329,14 @@ GrassVertexOut GrassBuildVertex(uint vid)
         }
 
         float elev = _GroundElev + (hm.r * 2.0 - 1.0) * _HeightRange;
+        // 数据层水位裁剪：草根必须站在数据层的地表高程上，低于水面（湖/海）一律不长草。
+        // 只靠采样贴图的 G 通道不够——贴图是有限分辨率的，岸线附近会被双线性插值抹过去，
+        // 出现「草长在水里」。这里用高程硬裁一刀，保证任何水深 > 0.35m 的位置绝对无草。
+        if (elev <= _WaterLevel + 0.35)
+        {
+            h = 0.0;
+            w = 0.0;
+        }
         rootPos = rootDir * (_PlanetRadius + elev);
         upDir = rootDir;
         baseX = east;
@@ -366,6 +376,14 @@ GrassVertexOut GrassBuildVertex(uint vid)
         upDir = float3(0.0, 1.0, 0.0);
         baseX = float3(1.0, 0.0, 0.0);
         baseZ = float3(0.0, 0.0, 1.0);
+    }
+
+    // 屏幕最小叶宽：远处叶片不足 1 像素会退化成黑点（之前「绿地上像撒了黑芝麻」的根因）。
+    // _PixelSize = 距离 1 米处一个像素对应的世界尺寸，由 CPU 按相机 fov/屏幕高下发。
+    if (h > 0.0001 && _PixelSize > 0.0)
+    {
+        float dcam = distance(_WorldSpaceCameraPos, rootPos);
+        w = max(w, 1.6 * dcam * _PixelSize);
     }
 
     float2 lv = BladeLocal(li);

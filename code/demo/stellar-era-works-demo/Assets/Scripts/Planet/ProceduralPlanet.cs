@@ -255,6 +255,8 @@ public class ProceduralPlanet : CelestialBody
         // v3.3：方向数组一变就重建顶点哈希（放在这里，运行时是后台线程，
         // 不会把 12MB 索引的构建成本压到主线程第一帧）。
         _vhHead = null;
+        _vtStart = null;
+        _vtTri = null;
         BuildVertexHash();
         int n = _icoDirs.Length;
         Debug.Log($"[Perf] icosphere {swAll.ElapsedMilliseconds} ms ({n} verts)");
@@ -1242,6 +1244,12 @@ public class ProceduralPlanet : CelestialBody
     int[] _vhHead;
     int[] _vhNext;
 
+    // v3.4 邻接三角：每个顶点所在一圈三角形的「首索引」紧凑表，用来做面内重心插值。
+    // 只取最近顶点的高程会让地表高度变成一块块 9.4m 的平台（顶点间距），
+    // 草根就会浮空或埋进地里；插值后草根才真正贴在渲染出来的三角面上。
+    int[] _vtStart;   // 长度 n+1
+    int[] _vtTri;     // 每项 = _icoTris 里该三角形的首下标
+
     /// <summary>v3.0：方向 → 最近顶点的均匀网格索引（只依赖方向，与高度无关）。</summary>
     void BuildVertexHash()
     {
@@ -1257,6 +1265,62 @@ public class ProceduralPlanet : CelestialBody
             _vhNext[i] = _vhHead[k];
             _vhHead[k] = i;
         }
+        BuildVertexTriangles(n);
+    }
+
+    /// <summary>v3.4：把三角网转成「每个顶点所在三角形表」，供面内重心插值使用。</summary>
+    void BuildVertexTriangles(int n)
+    {
+        if (_icoTris == null || _icoTris.Length == 0) return;
+        int triCount = _icoTris.Length / 3;
+        var count = new int[n + 1];
+        for (int t = 0; t < triCount; t++)
+        {
+            int b = t * 3;
+            count[_icoTris[b]]++;
+            count[_icoTris[b + 1]]++;
+            count[_icoTris[b + 2]]++;
+        }
+        _vtStart = new int[n + 1];
+        int sum = 0;
+        for (int i = 0; i < n; i++) { _vtStart[i] = sum; sum += count[i]; }
+        _vtStart[n] = sum;
+        _vtTri = new int[sum];
+        var cursor = new int[n];
+        System.Array.Copy(_vtStart, cursor, n);
+        for (int t = 0; t < triCount; t++)
+        {
+            int b = t * 3;
+            _vtTri[cursor[_icoTris[b]]++] = b;
+            _vtTri[cursor[_icoTris[b + 1]]++] = b;
+            _vtTri[cursor[_icoTris[b + 2]]++] = b;
+        }
+    }
+
+    /// <summary>
+    /// v3.4：按「方向所在三角面」做重心插值，返回真实地表高度。
+    /// 之前只取最近顶点，整个地面会被量化成 9.4m 的台阶，草根浮空/埋地都来自这里。
+    /// </summary>
+    float InterpolatedElevation(Vector3 dir, int nearest)
+    {
+        if (_vtStart == null || _vtTri == null) return Elevation[nearest];
+        int s0 = _vtStart[nearest], s1 = _vtStart[nearest + 1];
+        for (int k = s0; k < s1; k++)
+        {
+            int b = _vtTri[k];
+            int ia = _icoTris[b], ib = _icoTris[b + 1], ic = _icoTris[b + 2];
+            Vector3 A = Directions[ia], B = Directions[ib], C = Directions[ic];
+            float wa = Vector3.Dot(Vector3.Cross(B, C), dir);
+            float wb = Vector3.Dot(Vector3.Cross(C, A), dir);
+            float wc = Vector3.Dot(Vector3.Cross(A, B), dir);
+            float wsum = wa + wb + wc;
+            if (Mathf.Abs(wsum) < 1e-9f) continue;
+            float inv = 1f / wsum;
+            float na = wa * inv, nb = wb * inv, nc = wc * inv;
+            if (na >= -1e-4f && nb >= -1e-4f && nc >= -1e-4f)
+                return na * Elevation[ia] + nb * Elevation[ib] + nc * Elevation[ic];
+        }
+        return Elevation[nearest];
     }
 
     static int CellIndex(Vector3 d)
@@ -1302,22 +1366,26 @@ public class ProceduralPlanet : CelestialBody
         return best;
     }
 
-    /// <summary>相机防穿地用：返回方向（本地坐标）上最近顶点的地表高程；未生成时返回 0。</summary>
+    /// <summary>相机防穿地用：返回方向（本地坐标）上三角面插值后的地表高程；未生成时返回 0。</summary>
     public override float SampleElevation(Vector3 dir)
     {
         if (!IsBuilt || Directions == null || Elevation == null) return 0f;
         int i = FindNearestVertex(dir);
-        return i >= 0 ? Elevation[i] : 0f;
+        if (i < 0) return 0f;
+        return InterpolatedElevation(dir.normalized, i);
     }
 
     /// <summary>v3.0：给草地渲染提供“这里地表多高、能不能长草”。</summary>
     public GroundSample SampleGround(Vector3 dir)
     {
         var g = new GroundSample { shoreDist = -1f };
+        dir = dir.normalized;
         int i = FindNearestVertex(dir);
         if (i < 0) return g;
         g.valid = true;
-        g.elevation = Elevation[i];
+        // v3.4：高度必须取「三角面重心插值」，不能取最近顶点——
+        // 8 级细分顶点间距 9.4m，取顶点高程会把地表量化成 9.4m 台阶，草根就会浮空或埋地。
+        g.elevation = InterpolatedElevation(dir, i);
         g.wet = Wet != null && Wet[i];
         g.shoreDist = _shoreDist != null ? _shoreDist[i] : -1f;
         g.fertility = (_fertility != null && i < _fertility.Length) ? _fertility[i] : 0f;

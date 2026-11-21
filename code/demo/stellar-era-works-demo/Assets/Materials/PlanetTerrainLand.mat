@@ -26,6 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Glossiness: 0.12
+    - _GrassCarpet: 1
     - _GrassWidth: 65
     - _Metallic: 0
     - _MicroRelief: 1
