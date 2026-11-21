@@ -32,7 +32,8 @@ Demo4 动态星球地形（= v3.0）：菜单 →「Demo4 · 动态星球地形�
 
 Demo5 游戏数据导入与导出（持续更新，最后更新 2026-11-21）：菜单 →「Demo5 · 游戏数据导入与导出」；
 或编辑器菜单 `StellarEra/Setup Demo5 Save Load Scene`（批处理 `-executeMethod SetupDemo5SaveScene.RunBatch`）。
-场景由 Demo4 复制而来，只保存/恢复「地图数据层 + 玩家视角」：导出写
+分两层：选择页 `Demo5Entry` 先选「新建世界 / 加载存档」（此时不生成星球），进入 `Demo5SaveLoad` 后左侧面板常驻，
+可切换「导入存档 / 导出存档」。只保存/恢复「地图数据层 + 玩家视角」：导出写
 `%USERPROFILE%\AppData\LocalLow\StellarEraWorks\StellarEraWorksDemo\saves\planet_yyyyMMdd_HHmmss.json`，
 导入在场景内列表选文件后按数据层重新生成星球并恢复视角（约 30 秒）。
 格式与扩展流程见 `docs/可行性方案/探索/数字孪生/20261121-游戏数据导入与导出.md`。
@@ -89,6 +90,7 @@ stellar-era-works-demo/
 | `Assets/Scenes/MainMenu.unity` | 启动场景；标题 Stellar Era Works Demo |
 | `Assets/Scenes/Demo3PlanetGrid.unity` | Demo3 星球网格场景（一个 2km 球体 + 建造网格 + 轨道相机） |
 | `Assets/Scenes/Demo4PlanetTerrain.unity` | Demo4 程序化星球地形（4km / 8 级 + 球面草地，可交互） |
+| `Assets/Scenes/Demo5Entry.unity` | Demo5 选择页（新建世界 / 加载存档） |
 | `Assets/Scenes/Demo5SaveLoad.unity` | Demo5 存档页（地图数据层 + 玩家视角的导出/导入） |
 | `Assets/Scripts/Save/SaveService.cs` | JSON 存档：导出、枚举、读取、ApplyMap/ApplyPlayer |
 | `Assets/Scripts/PlanetGrid/PlanetGridBuilder.cs` | 生成球体与极区扇形 / 纬向方格网格（MeshTopology.Lines） |

@@ -5,7 +5,9 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// 生成 Demo5 存档场景：以 Demo4 星球场景为底复制一份，替换 HUD 为存档页。
+/// 生成 Demo5 的两个场景：
+/// - 选择页 Demo5Entry（新建世界 / 加载存档）；
+/// - 星球存档页 Demo5SaveLoad（以 Demo4 星球场景为底复制，替换 HUD 为存档页）。
 /// 星球本身仍是同一套数据层驱动的 ProceduralPlanet，导入存档时按数据重建。
 /// 菜单：Stellar Era/Setup Demo5 Save Load Scene
 /// 批处理：-executeMethod SetupDemo5SaveScene.RunBatch
@@ -14,6 +16,7 @@ public static class SetupDemo5SaveScene
 {
     const string Demo4Scene = "Assets/Scenes/Demo4PlanetTerrain.unity";
     const string ScenePath = "Assets/Scenes/Demo5SaveLoad.unity";
+    const string EntryScenePath = "Assets/Scenes/Demo5Entry.unity";
     const string MenuScene = "Assets/Scenes/MainMenu.unity";
     const string GridScene = "Assets/Scenes/Demo3PlanetGrid.unity";
 
@@ -53,6 +56,20 @@ public static class SetupDemo5SaveScene
             hud.rig = rig;
 
             EditorSceneManager.SaveScene(scene, ScenePath);
+
+            // 第二层之前的选择页：新建世界 / 加载存档
+            var entry = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            foreach (var cam in Object.FindObjectsOfType<Camera>())
+            {
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.03f, 0.05f, 0.09f);
+            }
+            var mainCam = Object.FindObjectOfType<Camera>();
+            if (mainCam == null) throw new System.Exception("Demo5 选择页缺少相机");
+            if (mainCam.gameObject.GetComponent<Demo5EntryHud>() == null)
+                mainCam.gameObject.AddComponent<Demo5EntryHud>();
+            EditorSceneManager.SaveScene(entry, EntryScenePath);
+
             EnsureBuildSettings();
             AssetDatabase.SaveAssets();
             Debug.Log("[Demo5] scene ready: " + ScenePath);
@@ -77,6 +94,7 @@ public static class SetupDemo5SaveScene
         Add(MenuScene);
         Add(GridScene);
         Add(Demo4Scene);
+        Add(EntryScenePath);
         Add(ScenePath);
         EditorBuildSettings.scenes = list.ToArray();
     }

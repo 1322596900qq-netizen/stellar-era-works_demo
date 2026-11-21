@@ -584,3 +584,17 @@ Demo5 标题必须带「持续更新」和最后更新时间；后续会持续�
 **验证**：CLI 打包 + 运行 exe 实测通过：进入 Demo5 → 生成完成 → 导出（`saves/planet_20261121_111624.json`，1.5KB）→ 滚轮改到缩放 0.44 → 点导入 → 加载页显示「正在根据数据层生成星球」→ 完成后视角恢复为 0.62 / 经 20° / 纬 26°；Player.log 无异常。
 
 **提交**：已提交（未推送，等用户确认后再 push）。
+
+### Demo5 导入后颜色丢失修复 + 选择页拆分（2026-11-21）
+
+**任务**：导入存档后星球颜色丢失（地表变白/沙色）要排查修复；Demo5 进去应先选择「加载存档 / 新建世界」，进入后保留左侧面板再切换导入/导出，相当于两层 Activity。
+
+**实现**：
+- 颜色丢失根因：`ProceduralPlanet.BuildLandObject()` 调 `UpdateLandGeometry(false)`，`Mesh.Clear()` 后 `colors` 仍可能返回旧长度，跳过顶点色重建导致白色地表；改为 `UpdateLandGeometry(true)` 强制重算。
+- 新增 `Assets/Scripts/Save/Demo5Session.cs`（进入方式：New/Load）与 `Assets/Scripts/UI/Demo5EntryHud.cs`（第一层选择页）。
+- `Demo5SaveHud` 改为左侧常驻面板 + 顶部「导入存档 / 导出存档」双页签；新建默认导出页，加载默认导入页；增加「返回选择页」。
+- `SetupDemo5SaveScene` 同时生成 `Demo5Entry.unity` 与 `Demo5SaveLoad.unity` 并注册 Build Settings；主菜单改为进入 `Demo5Entry`；两个 Demo5 场景都隐藏主菜单 HUD。
+
+**验证**：CLI 打包 + 运行 exe：Demo5 → 选择页（不生成星球）→ 加载存档 → 导入后地表恢复绿/沙/水配色，视角按存档恢复。
+
+**提交**：随本次修复一起提交（未推送）。

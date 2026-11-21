@@ -4,7 +4,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Demo5 存档页（IMGUI）：地图数据层 + 玩家状态的导出 / 列表选择 / 导入。
+/// Demo5 星球页（第二层，IMGUI）：左侧常驻面板，顶部切换「导入 / 导出」。
+/// 进入方式由 Demo5EntryHud 通过 Demo5Session 传入：新建世界→导出页，加载存档→导入页。
 /// 星球只导出数据层；导入后按数据层重新生成星球与视角，不读取任何网格或场景对象。
 /// 标题固定带「持续更新」与「最后更新」，新增字段时同步改 SaveService.LastUpdated。
 /// </summary>
@@ -13,8 +14,11 @@ public class Demo5SaveHud : MonoBehaviour
     public ProceduralPlanet planet;
     public PlanetCameraRig rig;
 
+    enum Tab { Import, Export }
+
     const float RowHeight = 92f;
 
+    Tab _tab = Tab.Export;
     SaveFileInfo[] _files = new SaveFileInfo[0];
     Vector2 _scroll;
     string _status = "";
@@ -22,7 +26,7 @@ public class Demo5SaveHud : MonoBehaviour
     bool _importing;
     Rect _panelRect;
 
-    GUIStyle _title, _sub, _info, _rowTitle, _rowSub, _btn, _small, _stage, _percent;
+    GUIStyle _title, _sub, _info, _rowTitle, _rowSub, _btn, _tabOn, _tabOff, _small, _stage, _percent;
     Texture2D _spinner;
     float _spin;
     float _shown;
@@ -36,6 +40,7 @@ public class Demo5SaveHud : MonoBehaviour
 
     void Start()
     {
+        _tab = Demo5Session.Mode == Demo5Session.EntryMode.Load ? Tab.Import : Tab.Export;
         RefreshList();
     }
 
@@ -116,8 +121,16 @@ public class Demo5SaveHud : MonoBehaviour
         _statusUntil = Time.unscaledTime + 6f;
     }
 
+    void BackToEntry()
+    {
+        Demo5Session.Reset();
+        if (Application.CanStreamedLevelBeLoaded("Demo5Entry"))
+            SceneManager.LoadScene("Demo5Entry");
+    }
+
     void BackToMenu()
     {
+        Demo5Session.Reset();
         if (Application.CanStreamedLevelBeLoaded("MainMenu"))
             SceneManager.LoadScene("MainMenu");
     }
@@ -159,6 +172,9 @@ public class Demo5SaveHud : MonoBehaviour
             normal = { textColor = new Color(0.70f, 0.78f, 0.88f) }
         };
         _btn = new GUIStyle(GUI.skin.button) { fontSize = 15 };
+        _tabOn = new GUIStyle(GUI.skin.button) { fontSize = 17, fontStyle = FontStyle.Bold };
+        _tabOn.normal.textColor = new Color(0.55f, 0.95f, 1f);
+        _tabOff = new GUIStyle(GUI.skin.button) { fontSize = 17 };
         _small = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true };
         _small.normal.textColor = new Color(0.55f, 0.64f, 0.74f);
         _stage = new GUIStyle(GUI.skin.label)
@@ -219,7 +235,20 @@ public class Demo5SaveHud : MonoBehaviour
         y += 66f;
         GUI.Label(new Rect(x, y, w, 22f),
             "最后更新 " + SaveService.LastUpdated + " · 存档格式 v" + SaveService.SchemaVersion + " · 地图数据层 + 玩家状态", _sub);
-        y += 28f;
+        y += 30f;
+
+        // 两层结构：顶部两个页签，左侧面板常驻
+        float tabW = 132f, tabH = 36f;
+        bool importing = _tab == Tab.Import;
+        if (GUI.Button(new Rect(x, y, tabW, tabH), "导入存档", importing ? _tabOn : _tabOff))
+            _tab = Tab.Import;
+        if (GUI.Button(new Rect(x + tabW + 10f, y, tabW, tabH), "导出存档", importing ? _tabOff : _tabOn))
+            _tab = Tab.Export;
+        if (GUI.Button(new Rect(x + (tabW + 10f) * 2f, y, 140f, tabH), "返回选择页", _btn))
+            BackToEntry();
+        if (GUI.Button(new Rect(x + (tabW + 10f) * 2f + 150f, y, 120f, tabH), "主菜单", _btn))
+            BackToMenu();
+        y += tabH + 14f;
 
         if (planet != null)
         {
@@ -232,19 +261,26 @@ public class Demo5SaveHud : MonoBehaviour
         }
         y += 52f;
 
-        float bh = 44f;
-        if (GUI.Button(new Rect(x, y, 210f, bh), "导出当前数据", _btn))
-            ExportCurrent();
-        if (GUI.Button(new Rect(x + 222f, y, 130f, bh), "刷新列表", _btn))
-            RefreshList();
-        if (GUI.Button(new Rect(x + 364f, y, 150f, bh), "返回主菜单", _btn))
-            BackToMenu();
-        y += bh + 16f;
+        if (!importing)
+        {
+            if (GUI.Button(new Rect(x, y, 210f, 44f), "导出当前数据", _btn))
+                ExportCurrent();
+            if (GUI.Button(new Rect(x + 222f, y, 130f, 44f), "刷新列表", _btn))
+                RefreshList();
+            y += 44f + 12f;
+            GUI.Label(new Rect(x, y, w, 20f), "存档列表（导出后生成新文件，可按需删除）", _sub);
+            y += 24f;
+        }
+        else
+        {
+            if (GUI.Button(new Rect(x, y, 130f, 44f), "刷新列表", _btn))
+                RefreshList();
+            y += 44f + 12f;
+            GUI.Label(new Rect(x, y, w, 20f), "选择一条存档，点右侧「导入」按数据层重建星球并恢复视角", _sub);
+            y += 24f;
+        }
 
-        GUI.Label(new Rect(x, y, w, 22f), "存档列表（选择文件后点「导入」）", _sub);
-        y += 26f;
-
-        float bottomReserve = 96f;
+        float bottomReserve = 110f;
         float listH = Mathf.Max(120f, _panelRect.yMax - y - bottomReserve);
         float viewW = w - 18f;
         _scroll = GUI.BeginScrollView(new Rect(x, y, w, listH), _scroll,
@@ -252,10 +288,11 @@ public class Demo5SaveHud : MonoBehaviour
 
         if (_files.Length == 0)
         {
-            GUI.Label(new Rect(0, 10, viewW, 40), "还没有存档。点上方「导出当前数据」生成第一个存档。", _rowSub);
+            GUI.Label(new Rect(0, 10, viewW, 40),
+                importing ? "还没有存档。先到「导出存档」页生成一个。" : "还没有存档。点「导出当前数据」生成第一个存档。", _rowSub);
         }
         for (int i = 0; i < _files.Length; i++)
-            DrawRow(new Rect(0, i * RowHeight, viewW, RowHeight - 10f), _files[i]);
+            DrawRow(new Rect(0, i * RowHeight, viewW, RowHeight - 10f), _files[i], importing);
 
         GUI.EndScrollView();
         y += listH + 8f;
@@ -266,12 +303,11 @@ public class Demo5SaveHud : MonoBehaviour
             GUI.Label(new Rect(x, y, w, 22f), _status, _info);
     }
 
-    void DrawRow(Rect r, SaveFileInfo f)
+    void DrawRow(Rect r, SaveFileInfo f, bool showImport)
     {
         DrawRect(r, new Color(0.10f, 0.14f, 0.21f, 0.96f));
 
-        float btnW = 96f;
-        float rightW = btnW + 92f + 24f;
+        float rightW = showImport ? (96f + 92f + 24f) : (92f + 16f);
         float tx = r.x + 12f;
         float tw = r.width - rightW;
 
@@ -280,11 +316,14 @@ public class Demo5SaveHud : MonoBehaviour
         GUI.Label(new Rect(tx, r.y + 52f, tw, 18f),
             (string.IsNullOrEmpty(f.savedAt) ? f.modifiedLocal : f.savedAt) + " · " + (f.sizeBytes / 1024f).ToString("0.0") + " KB", _small);
 
-        bool old = GUI.enabled;
-        GUI.enabled = f.valid && !_importing;
-        if (GUI.Button(new Rect(r.xMax - rightW + 8f, r.y + (r.height - 34f) * 0.5f, btnW, 34f), "导入", _btn))
-            Import(f.path, f.fileName);
-        GUI.enabled = old;
+        if (showImport)
+        {
+            bool old = GUI.enabled;
+            GUI.enabled = f.valid && !_importing;
+            if (GUI.Button(new Rect(r.xMax - rightW + 8f, r.y + (r.height - 34f) * 0.5f, 96f, 34f), "导入", _btn))
+                Import(f.path, f.fileName);
+            GUI.enabled = old;
+        }
 
         if (GUI.Button(new Rect(r.xMax - 88f, r.y + (r.height - 34f) * 0.5f, 76f, 34f), "删除", _btn))
             Delete(f.path, f.fileName);

@@ -1017,7 +1017,9 @@ public class ProceduralPlanet : CelestialBody
         _landMesh.RecalculateNormals();
         _landMesh.RecalculateBounds();
         _landMesh.bounds = new Bounds(Vector3.zero, Vector3.one * (radius * 2.2f));
-        UpdateLandGeometry(false);
+        // 重建时必须重算顶点色：Mesh.Clear() 后颜色流已失效，但 Unity 的 colors 属性
+        // 可能仍返回旧长度，走「长度相同就不重建」的分支会得到白色地表（导入存档后颜色丢失的根因）。
+        UpdateLandGeometry(true);
     }
 
     void UpdateLandGeometry(bool recolor)
