@@ -612,3 +612,33 @@ Demo5 标题必须带「持续更新」和最后更新时间；后续会持续�
 **验证**：CLI 打包 + 运行 exe：选择页点「加载存档」停留本页并列出 4 个存档 → 选中加载后直接按该存档生成（缩放 0.50 / 经 20° / 纬 26°，与文件一致）→ 加载页显示阶段 + 百分比 → 导出页「导出当前数据」出现「正在导出存档… 写入存档文件 45%」进度条，结束后列表多出 `planet_20261121_131024.json`；地表颜色正常。
 
 **提交**：已提交（未推送，等用户确认后再 push）。
+
+
+### 代码规范
+
+我现在需要你对：stellar-era-works\code\demo\stellar-era-works-demo
+进行代码规范，目的是为了对代码进行解耦以及更方便我审核和决策，
+由于我之前没有做过Unity项目所以我不好把控边界范围和定义规范需要你定义，
+但是你要按照我的思想来，我是做Android开发的，你看我的代码规范是这样设计的：
+```markdown
+开发规范：文件要进行分类归类以及解耦还需要架构思维。页面放在ui，内部划分activity，fragment，view（自定义view）对应的xml也要规范命名；实体放在entity；数据库接口是dao；通用工具放在tools；业务逻辑放在core（实例业务逻辑类似springboot里面是service。本来应该叫做service的但是Android里面service是单独的东西）/viewmodel（页面业务逻辑）；需要创建实体的管理者是manager；无需创建实例而是单例控制的是controller，如果涉及到service就放在service。
+```
+然后你要根据我的思想定义一份unity开发代码规范在：stellar-era-works\docs\可行性方案
+然后我审核审核，我审核通过之后我会决定定稿。
+关于代码注释，我的代码注释要求比较严格：
+1. 需要在类级别对类进行介绍 
+2. 需要介绍类种的全部成员变量 
+3. 方法需要介绍方法的用途以及全部的入参需要介绍，返回值也需要进行介绍。
+上述三点是硬性要求。
+接着是关于线程的设计，我很在乎线程，首先是我之前是协程不需要怎么关心线程池，我不知道cs有没有类似的协程，如果没有那就需要你对线程池进行设计。
+我之前做Android开发的时候UI的处理是严格在UI线程执行的，然后数据和持久化数据层是在IO层进行的。我希望现在也需要对UI线程和IO线程进行解耦避免出现UI跟玩家交互卡顿的问题。还有我希望线程都交给线程池管理，避免出现野线程，因为野线程几乎都会很难管理也是内存泄漏和拖垮CPU的根因。
+暂时我就想到这些。
+
+**产出（待审核）**：新增 `docs/可行性方案/设计规范/Unity开发代码规范.md`（草案 v0.1）。
+
+- 分层：`Assets/Scripts` 下先按层（Config/Entity/Dao/Service/Core/ViewModel/Manager/Controller/UI/Tools），层内再按业务域（Planet/Camera/Grass/Save/Grid/Menu）；给出与 Android 的 activity / fragment / view / viewmodel / service / manager / controller / dao 对照表，以及单向依赖图与禁止项。
+- 命名：`*Page`（场景级 ≈Activity）、`*Panel`（页签 ≈Fragment）、`*View`（自绘 ≈自定义 View）、`*ViewModel`、`*Core`、`*Manager`、`*Controller`、`*Service`、`IXxxDao`/`FileXxxDao`、`*Data/*Info/*State`；资源与 `.meta` 移动规则。
+- 注释（硬性三条）：类级（是什么/哪层/边界/依赖/线程）、全部成员变量（含义+单位+写入方）、全部方法（用途+每个参数+返回值，void 也写副作用），含模板代码。
+- 线程：明确 Unity 主线程=UI 线程、协程是主线程分帧（≠线程）、`Mesh/Transform/IMGUI` 只能主线程；唯一线程池 `ThreadService`（固定线程数、Run/Post/Schedule/Shutdown、异常与取消、回主线程统一 Post）；禁止 `new Thread`、直接 `Task.Run` 改 Unity 对象、UI 里直接读写文件；把「后台算纯数据 + 主线程建网格」的既有星球生成范式定为标准。
+- 整改映射：分三阶段（阶段 1 只改 Demo5 存档链路，阶段 2 星球/相机/草地/网格，阶段 3 asmdef + 命名空间），逐文件列出目标路径与拆分方式。
+- 另列「需你拍板的 5 个点」（分层顺序、Core 后缀、命名空间时机、JsonUtility 线程、落地顺序），并更新 `设计规范/README.md` 索引、在旧文档 `Unity代码分层规范.md` 顶部标注第 2 节已被取代。

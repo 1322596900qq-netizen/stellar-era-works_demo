@@ -1,5 +1,8 @@
 # Unity / 团结 Demo 代码分层规范
 
+> **注意**：本文第 2 节「按域分包、不要按技术层拆」的建议已由 [Unity开发代码规范.md](./Unity开发代码规范.md)（按 Android 分层：ui / entity / dao / core / viewmodel / manager / controller / service）取代。
+> 本文其余内容（资源与 `.meta`、Git 提交边界、查 bug 路径）仍然有效。
+
 > 读者假设：熟悉 SpringBoot 或 Android，较少写 Unity。  
 > 目标：**好找文件、好改、好查 bug**；先服务 `code/demo/stellar-era-works-demo`，以后正式游戏可同构放大。
 
