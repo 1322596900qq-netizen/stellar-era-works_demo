@@ -60,6 +60,12 @@ public class ProceduralPlanet : CelestialBody
     bool _loggedColorShare;
     int _landCount;
 
+    // v3.2：富饶土壤（肥沃度）。只在数据层使用——草地按富饶度额外长高 30%，UI 不展示。
+    // 成因取「不干旱 + 低海拔冲积平原 + 中尺度斑块噪声」，用数据层已有的场推导，不新增视觉色块。
+    float[] _fertility;
+    /// <summary>v3.2：每个顶点的富饶度 0~1（水下为 0）。</summary>
+    public float[] Fertility => _fertility;
+
     // 参考 map 脚本的调色板
     // v3.0 戴森球风格：明快鲜绿草地 + 暖黄沙滩 + 饱和青绿海水；彻底去掉卡其/土褐等“死色”
     static readonly Color GrassLight = new Color(0.55f, 0.86f, 0.32f);
@@ -1172,10 +1178,31 @@ public class ProceduralPlanet : CelestialBody
         {
             if (!Wet[i]) land.Add(_aridVal[i]);
         }
-        if (land.Count < 16) { _aridCut = 0.5f; return; }
-        land.Sort();
-        _aridCut = QuantileSorted(land, 0.70f);
+        if (land.Count < 16) _aridCut = 0.5f;
+        else
+        {
+            land.Sort();
+            _aridCut = QuantileSorted(land, 0.70f);
+        }
         Debug.Log($"[Surface] aridCut={_aridCut:F4} land={land.Count}");
+
+        // v3.2 富饶度：越不干旱、海拔越低（冲积平原）越肥，再叠一层中尺度斑块，
+        // 让“肥地”成片出现而不是整条纬线一样肥。全程只是数据，不改地表颜色。
+        _fertility = new float[n];
+        System.Threading.Tasks.Parallel.For(0, n, i =>
+        {
+            if (Wet[i]) { _fertility[i] = 0f; return; }
+            float moist = 1f - SmoothStep01(Mathf.InverseLerp(_aridCut - 0.22f, _aridCut - 0.01f, _aridVal[i]));
+            float lowland = 1f - SmoothStep01(Mathf.InverseLerp(6f, 30f, Elevation[i]));
+            float patch = Fbm(DomainWarp(Directions[i] * 7.0f, seed + 911f, 0.55f), seed + 917f, 3);
+            float f = moist * 0.40f + lowland * 0.22f + patch * 0.55f - 0.18f;
+            _fertility[i] = Mathf.Clamp01(f);
+        });
+
+        float fsum = 0f;
+        int fcnt = 0;
+        for (int i = 0; i < n; i++) { if (!Wet[i]) { fsum += _fertility[i]; fcnt++; } }
+        Debug.Log($"[Surface] fertility avg={(fcnt > 0 ? fsum / fcnt : 0f):F3} land={fcnt}");
     }
 
     /// <summary>荒漠权重：±0.055 的宽过渡带，边界跨几十米，颜色是渐变而不是硬边。</summary>
@@ -1200,6 +1227,7 @@ public class ProceduralPlanet : CelestialBody
     {
         public float elevation;   // 高程（米，相对基准半径）
         public float grass;       // 草地遮罩 0~1（已含离岸/荒漠/水下衰减）
+        public float fertility;   // v3.2 富饶度 0~1（只给草地高度用，UI 不展示）
         public float shoreDist;   // 离岸距离（米），水下为 -1
         public bool wet;
         public bool valid;
@@ -1287,6 +1315,7 @@ public class ProceduralPlanet : CelestialBody
         g.elevation = Elevation[i];
         g.wet = Wet != null && Wet[i];
         g.shoreDist = _shoreDist != null ? _shoreDist[i] : -1f;
+        g.fertility = (_fertility != null && i < _fertility.Length) ? _fertility[i] : 0f;
 
         if (g.wet || g.elevation <= waterLevel + 0.35f || g.shoreDist < 14f) return g;
         float arid = (_aridVal != null && i < _aridVal.Length) ? _aridVal[i] : 1f;

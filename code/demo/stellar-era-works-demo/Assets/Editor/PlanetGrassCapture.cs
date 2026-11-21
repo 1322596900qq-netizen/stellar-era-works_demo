@@ -20,6 +20,11 @@ public static class PlanetGrassCapture
     const int VideoFrames = 300;
     const string FrameDir = @"D:\gitcode\grass_planet_frames";
 
+    // v3.2：15 秒风场视频（30fps × 450 帧）
+    const int WindVideoFrames = 450;
+    const int WindVideoFps = 30;
+    const string WindFrameDir = @"D:\gitcode\grass_v32_wind_frames";
+
     static Camera _cam;
     static RenderTexture _rt;
     static string _outDir;
@@ -136,6 +141,283 @@ public static class PlanetGrassCapture
 
         AssetDatabase.Refresh();
         EditorApplication.Exit(0);
+    }
+
+    // ------------------------------------------------------------------ v3.2
+    // 草高随机化（≤30%）+ 富饶土壤 +30% + 边界渐矮（≥-30%）+ 保留稀疏渐变
+    // 出图：art/探索/数字孪生v3.2/4km/*.png
+    // 视频：D:\gitcode\grass_v32_wind_frames → 15s 风场
+
+    public static void CaptureV32()
+    {
+        try { RunV32(true); }
+        catch (Exception ex)
+        {
+            Debug.LogError("[PlanetGrassCapture] V32 EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    /// <summary>只出 5 张图，不录视频（先校验草高/边界，再花时间渲染 450 帧）。</summary>
+    public static void CaptureV32Stills()
+    {
+        try { RunV32(false); }
+        catch (Exception ex)
+        {
+            Debug.LogError("[PlanetGrassCapture] V32 EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void RunV32(bool withVideo)
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        _planet = UnityEngine.Object.FindObjectOfType<ProceduralPlanet>();
+        _cam = Camera.main;
+        _atmo = UnityEngine.Object.FindObjectOfType<PlanetAtmosphere>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassField>();
+        var sunGo = GameObject.Find("Sun");
+        _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
+        if (_planet == null) throw new Exception("ProceduralPlanet not found");
+        if (_cam == null) throw new Exception("Main Camera not found");
+        if (_grass == null) throw new Exception("GrassField not found");
+
+        var rig = _cam.GetComponent<PlanetCameraRig>();
+        if (rig != null) rig.enabled = false;
+
+        _planet.radius = 2000f;
+        _planet.subdivisions = 8;
+        _planet.landMaterial.SetFloat("_Radius", _planet.radius);
+        _planet.landMaterial.SetFloat("_WaterLevel", _planet.waterLevel);
+        _planet.Rebuild();
+        if (_atmo != null)
+        {
+            _atmo.body = _planet;
+            _atmo.glowWidth = 0.09f;
+            _atmo.densityScaleHeight = 0.20f;
+            _atmo.Build();
+        }
+
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowDistance = _planet.radius * 3.2f;
+        QualitySettings.shadowCascades = 4;
+        QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
+        _cam.depthTextureMode |= DepthTextureMode.Depth;
+        _cam.farClipPlane = 200000f;
+
+        // 草高改造 + 风场：打开草影与风，出图即最终形态
+        _grass.grassShadow = true;
+        _grass.windEnabled = true;
+        _grass.windStrength = 0.24f;
+
+        int gi = FindGrassPatchVertex(_planet);
+        if (gi < 0) throw new Exception("找不到连续草地顶点");
+        _up = _planet.Directions[gi].normalized;
+        _groundElev = _planet.Elevation[gi];
+        _fwd = FindSeawardTangent(_planet, _up);
+
+        _grass.lockPatchDirection = true;
+        _grass.lockedPatchDirection = _up;
+        LockGrassAndSun(_up, _fwd);
+
+        string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+        _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v3.2", "4km");
+        Directory.CreateDirectory(_outDir);
+
+        _rt = new RenderTexture(ImageSize, ImageSize, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        _rt.Create();
+        _cam.targetTexture = _rt;
+
+        var patch = _planet.SampleGround(_up);
+        Debug.Log($"[V32] patch elev={_groundElev:F1} grass={patch.grass:F2} fert={patch.fertility:F2} " +
+                  $"lat={Mathf.Asin(Mathf.Clamp(_up.y, -1f, 1f)) * Mathf.Rad2Deg:F1}");
+
+        // 1) 星球总预览：看草原大陆
+        Vector3 overviewPos = _up * (_planet.radius * 3.6f);
+        SetCam(overviewPos, Vector3.zero, _up, 39.6f, 0.5f);
+        Shoot("v32_planet_overview");
+
+        // 2) 草原平视：镜头在草尖上方一点、几乎水平，草尖高低差异在天空背景上更清楚
+        LookAtPatchV32(0.72f, 4f, 58f, "v32_grass_flat");
+
+        // 3) 两张近景：中近景看草叶高低 + 人眼高度俯看整片草的层次
+        LookAtPatchV32(0.95f, 18f, 58f, "v32_near_ground");
+        LookAtPatchV32(1.55f, 32f, 52f, "v32_near_eye");
+
+        // 4) 草原 / 普通土壤交界：逐渐变矮 + 逐渐稀疏
+        ShootBoundaryV32();
+
+        _cam.targetTexture = null;
+        _rt.Release();
+        UnityEngine.Object.DestroyImmediate(_rt);
+
+        // 5) 15 秒风场视频
+        if (withVideo) CaptureWindVideoV32();
+
+        AssetDatabase.Refresh();
+        EditorApplication.Exit(0);
+    }
+
+    /// <summary>v3.2 近景：和 LookAtPatch 相同，但草场锁定点可能不在镜头正下方，用锁定方向算地面。</summary>
+    static void LookAtPatchV32(float height, float pitchDeg, float fov, string name)
+    {
+        Vector3 ground = _up * (_planet.radius + _groundElev);
+        float pitch = pitchDeg * Mathf.Deg2Rad;
+        float back = height / Mathf.Tan(pitch);
+        Vector3 camPos = ground + _up * height - _fwd * back;
+        Vector3 lookDir = (_fwd * Mathf.Cos(pitch) - _up * Mathf.Sin(pitch)).normalized;
+        SetCam(camPos, camPos + lookDir * 5000f, _up, fov, Mathf.Clamp(height * 0.02f, 0.05f, 3f));
+        Shoot(name);
+    }
+
+    /// <summary>找一条草→土的过渡带，镜头站在草一侧、朝普通土壤方向平视。</summary>
+    static void ShootBoundaryV32()
+    {
+        int n = _planet.Directions.Length;
+        int stride = Mathf.Max(1, n / 1500);
+        int best = -1;
+        float bestScore = -1f;
+        Vector3 bestToward = Vector3.zero;
+        float bestGrass = 0f;
+        float bestSoilDist = 0f;
+
+        for (int i = 0; i < n; i += stride)
+        {
+            Vector3 d = _planet.Directions[i];
+            if (d.z < 0.10f) continue;
+            var s = _planet.SampleGround(d);
+            // 只找“草原→荒漠土”的边界，排除海岸线（离岸距离必须够远）
+            if (!s.valid || s.grass < 0.35f || s.grass > 0.62f || s.shoreDist < 220f) continue;
+
+            Vector3 t = Vector3.Cross(Vector3.up, d);
+            if (t.sqrMagnitude < 1e-4f) continue;
+            t.Normalize();
+            Vector3 b = Vector3.Cross(d, t).normalized;
+            float minG = 2f, maxG = -1f;
+            Vector3 toward = t;
+            bool coastal = false;
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI * 0.25f;
+                Vector3 tan = (t * Mathf.Cos(a) + b * Mathf.Sin(a)).normalized;
+                Vector3 nd = (d + tan * 0.015f).normalized;   // 约 30m 外
+                var ns = _planet.SampleGround(nd);
+                if (ns.shoreDist < 120f) coastal = true;
+                if (ns.grass < minG) { minG = ns.grass; toward = tan; }
+                if (ns.grass > maxG) maxG = ns.grass;
+            }
+            if (coastal) continue;
+
+            // 只接受“缓过渡”：从当前点走到完全无草需要 40~180m，
+            // 这样一张图里才能同时看到草变矮、变稀、最后露出裸土。
+            float soilDist = 0f;
+            for (float dd = 6f; dd <= 200f; dd += 6f)
+            {
+                Vector3 nd = (d + toward * (dd / _planet.radius)).normalized;
+                if (_planet.SampleGround(nd).grass < 0.06f) { soilDist = dd; break; }
+            }
+            if (soilDist < 40f || soilDist > 180f) continue;
+
+            float score = (maxG - minG) + (1f - Mathf.Abs(s.grass - 0.48f) * 4f) * 0.8f
+                        + Mathf.Min(soilDist, 120f) / 120f * 0.5f;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = i;
+                bestToward = toward;
+                bestGrass = s.grass;
+                bestSoilDist = soilDist;
+            }
+        }
+
+        if (best < 0)
+        {
+            Debug.LogWarning("[V32] 找不到草地/土壤交界，跳过边界图");
+            return;
+        }
+
+        Vector3 up = _planet.Directions[best].normalized;
+        float elev = _planet.Elevation[best];
+        Vector3 ground = up * (_planet.radius + elev);
+        Vector3 towardSoil = (bestToward - up * Vector3.Dot(bestToward, up)).normalized;
+
+        // 草场必须锁到这个交界点：否则草还留在原来的锁定草场，图上只剩地表颜色
+        LockGrassAndSun(up, towardSoil);
+
+        // 量一下沿这个方向走多远才彻底没有草，镜头就压在那之前 12m，草变矮变稀才看得清
+        float distToSoil = bestSoilDist;
+
+        // 站在过渡带靠草的一侧：近处草密而高，越往前越矮越稀，最后是裸土
+        float height = 0.90f;
+        float pitch = 8f * Mathf.Deg2Rad;
+        Vector3 soilPoint = ground + towardSoil * distToSoil;
+        Vector3 camPos = soilPoint - towardSoil * Mathf.Min(45f, distToSoil * 0.9f) + up * height;
+        Vector3 lookDir = (towardSoil * Mathf.Cos(pitch) - up * Mathf.Sin(pitch)).normalized;
+        SetCam(camPos, camPos + lookDir * 5000f, up, 62f, 0.05f);
+
+        Debug.Log($"[V32] boundary idx={best} grass={bestGrass:F2} score={bestScore:F2} " +
+                  $"soilDist={distToSoil:F1} lat={Mathf.Asin(Mathf.Clamp(up.y, -1f, 1f)) * Mathf.Rad2Deg:F1}");
+        Shoot("v32_grass_edge");
+
+        // 恢复草原主草场，后面录视频还用原取景
+        LockGrassAndSun(_up, _fwd);
+    }
+
+    /// <summary>把草场锁到指定球面点，并让阳光从镜头后上方来（每个镜头单独摆光，避免背光发黑）。</summary>
+    static void LockGrassAndSun(Vector3 up, Vector3 fwd)
+    {
+        _grass.lockPatchDirection = true;
+        _grass.lockedPatchDirection = up;
+        Vector3 side = Vector3.Cross(up, fwd).normalized;
+        Vector3 sunPos = (up * 0.72f - fwd * 0.45f + side * 0.20f).normalized;
+        if (_sun != null) _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
+        _grass.sunDirection = sunPos;
+    }
+
+    /// <summary>15 秒风场视频：低空缓慢前推，风场时间按固定步长推进（与渲染耗时无关）。</summary>
+    static void CaptureWindVideoV32()
+    {
+        Directory.CreateDirectory(WindFrameDir);
+        foreach (var f in Directory.GetFiles(WindFrameDir, "f_*.png")) File.Delete(f);
+
+        _rt = new RenderTexture(VideoWidth, VideoHeight, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        _rt.Create();
+        _cam.targetTexture = _rt;
+
+        Vector3 ground = _up * (_planet.radius + _groundElev);
+        var tex = new Texture2D(VideoWidth, VideoHeight, TextureFormat.RGB24, false, false);
+        float height = 1.0f;
+        float pitch = 8f * Mathf.Deg2Rad;
+        float back = height / Mathf.Tan(pitch);
+
+        for (int i = 0; i < WindVideoFrames; i++)
+        {
+            float t = i / (WindVideoFps - 0f);          // 0 ~ 15s
+            // 沿草场缓慢前推 6m，镜头不抖，风摆才是画面主动作
+            Vector3 origin = ground - _fwd * (back + Mathf.Lerp(0f, 6f, t / 15f));
+            SetCam(origin + _up * height,
+                   origin + _up * height + (_fwd * Mathf.Cos(pitch) - _up * Mathf.Sin(pitch)) * 5000f,
+                   _up, 55f, 0.05f);
+
+            GrassField.windTimeOverride = t;            // 固定步长：450 帧正好 15 秒
+            if (_atmo != null) _atmo.UpdateView(_cam, _sun);
+            _cam.Render();
+            RenderTexture.active = _rt;
+            tex.ReadPixels(new Rect(0, 0, VideoWidth, VideoHeight), 0, 0);
+            tex.Apply();
+            File.WriteAllBytes(Path.Combine(WindFrameDir, $"f_{i:0000}.png"), tex.EncodeToPNG());
+            RenderTexture.active = null;
+        }
+
+        GrassField.windTimeOverride = -1f;
+        UnityEngine.Object.DestroyImmediate(tex);
+        _cam.targetTexture = null;
+        _rt.Release();
+        UnityEngine.Object.DestroyImmediate(_rt);
+        Debug.Log("[V32] wind frames saved to " + WindFrameDir);
     }
 
     static void CaptureVideo()

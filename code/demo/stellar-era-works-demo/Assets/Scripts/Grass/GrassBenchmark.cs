@@ -41,6 +41,11 @@ public class GrassBenchmark : MonoBehaviour
     float _baseline = -1f;
     static bool _started;
 
+    // v3.2：星球模式基准。把相机放到锁定草地点的球面上，等价于玩家贴着地表跑。
+    bool PlanetMode => grass != null && grass.planetMode && grass.planet != null;
+    Vector3 _patchUp = Vector3.up;
+    float _patchElev;
+
     /// <summary>带 -grassbench 启动时自动挂载，避免依赖场景里的组件引用。</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AutoBoot()
@@ -79,6 +84,19 @@ public class GrassBenchmark : MonoBehaviour
         QualitySettings.shadows = ShadowQuality.Disable;
 
         cam.fieldOfView = 60f;
+        // 场景里的镜头控制器每帧会覆盖位置，基准必须自己接管相机
+        var rig = cam.GetComponent<PlanetCameraRig>();
+        if (rig != null) rig.enabled = false;
+
+        // 星球模式：等地形生成完，并把草场锁在一块连续草地上
+        if (PlanetMode)
+        {
+            float waitStart = Time.realtimeSinceStartup;
+            while (grass.planet != null && !grass.planet.IsBuilt && Time.realtimeSinceStartup - waitStart < 120f)
+                yield return null;
+            PickPlanetPatch();
+        }
+
         yield return new WaitForSeconds(2f);
 
         var variants = new[]
@@ -97,6 +115,8 @@ public class GrassBenchmark : MonoBehaviour
         sb.AppendLine($"- 引擎阴影: {QualitySettings.shadows}（草影为自建深度 Pass，不依赖引擎阴影贴图）");
         sb.AppendLine($"- 计时: FrameTimingManager 的 gpuFrameTime（每项采集 2 秒）");
         sb.AppendLine($"- 三角形上限: {grass.maxTriangles}");
+        sb.AppendLine($"- 场景: {(PlanetMode ? "4km 星球地表（半径 2000m / 8 级细分）" : "GrassLab 平原")}");
+        sb.AppendLine($"- 风场: {(PlanetMode ? "地球三圈环流，纬度带周期 12/15/18s，峰值倾角 10~15°" : "平原行波")}");
         sb.AppendLine("- 说明：「深度Pass」是把整片草再画一遍、只写深度，等于草影投影的成本下界；");
         sb.AppendLine("  若真要落地草影，还需 1024² 阴影贴图与地面采样，量级与这一遍重绘相当。");
         sb.AppendLine("- 相对增量为该档「空场（1500m 无草）」基线的差值，即草的净增量。");
@@ -125,8 +145,15 @@ public class GrassBenchmark : MonoBehaviour
         // 留一张玩家视角截图（开深度 Pass，视觉应与不开一致）
         ApplyVariant(variants[2]);
         yield return new WaitForSeconds(0.3f);
-        cam.transform.position = new Vector3(0f, 1.7f, -8f);
-        cam.transform.rotation = Quaternion.LookRotation(new Vector3(0f, -0.18f, 1f).normalized, Vector3.up);
+        if (!PlanetMode)
+        {
+            cam.transform.position = new Vector3(0f, 1.7f, -8f);
+            cam.transform.rotation = Quaternion.LookRotation(new Vector3(0f, -0.18f, 1f).normalized, Vector3.up);
+        }
+        else
+        {
+            PlaceCamera(1.7f, 6f);
+        }
         yield return new WaitForSeconds(0.6f);
         string shot = Path.Combine(Application.dataPath, "..", "grass_shadow_player.png");
         ScreenCapture.CaptureScreenshot(shot);
@@ -141,11 +168,55 @@ public class GrassBenchmark : MonoBehaviour
         grass.windEnabled = v.wind;
     }
 
+    /// <summary>在星球上挑一块连续草地，把草场锁在这里，四档高度都围着它测。</summary>
+    void PickPlanetPatch()
+    {
+        var p = grass.planet;
+        int n = p.Directions.Length;
+        int stride = Mathf.Max(1, n / 4000);
+        for (int i = 0; i < n; i += stride)
+        {
+            Vector3 d = p.Directions[i];
+            if (d.z < 0.10f) continue;
+            if (!p.IsGrassVertex(i)) continue;
+            _patchUp = d.normalized;
+            _patchElev = p.Elevation[i];
+            break;
+        }
+        grass.lockPatchDirection = true;
+        grass.lockedPatchDirection = _patchUp;
+        Debug.Log($"[GrassBenchPlayer] planet patch elev={_patchElev:F1} lat={Mathf.Asin(Mathf.Clamp(_patchUp.y, -1f, 1f)) * Mathf.Rad2Deg:F1}");
+    }
+
+    /// <summary>星球模式按球面切平面摆相机；平原模式沿用 y=height 的老位置。</summary>
+    void PlaceCamera(float height, float pitch)
+    {
+        if (!PlanetMode)
+        {
+            cam.transform.position = new Vector3(0f, height, -8f);
+            cam.transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
+            return;
+        }
+
+        var p = grass.planet;
+        Vector3 up = _patchUp;
+        Vector3 fwd = Vector3.Cross(Vector3.up, up);
+        if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+        fwd.Normalize();
+        Vector3 ground = p.transform.position + up * (p.radius + _patchElev);
+        float pr = pitch * Mathf.Deg2Rad;
+        float back = height / Mathf.Max(0.02f, Mathf.Tan(pr));
+        cam.transform.position = ground + up * height - fwd * back;
+        Vector3 lookDir = (fwd * Mathf.Cos(pr) - up * Mathf.Sin(pr)).normalized;
+        cam.transform.rotation = Quaternion.LookRotation(lookDir, up);
+        cam.nearClipPlane = 0.05f;
+        cam.farClipPlane = 200000f;
+    }
+
     IEnumerator MeasureConfig(StringBuilder sb, Variant v, float height, float pitch, string labelOverride,
                               bool isBaseline)
     {
-        cam.transform.position = new Vector3(0f, height, -8f);
-        cam.transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
+        PlaceCamera(height, pitch);
 
         // 预热，让降频先稳定；同时让 GrassField 在本帧完成 LOD 计算
         yield return new WaitForSeconds(1.0f);

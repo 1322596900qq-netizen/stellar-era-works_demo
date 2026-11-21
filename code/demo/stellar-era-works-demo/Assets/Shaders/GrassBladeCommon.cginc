@@ -37,6 +37,11 @@ float _PatchSize;           // 采样贴图覆盖的边长（米）
 float _HeightRange;         // 贴图 R 通道编码的高程范围（±米）
 sampler2D _PatchTex;
 
+// v3.2：地球三圈环流风场
+float4 _PlanetCenter;       // 星球中心（世界坐标）
+float4 _PlanetAxis;         // 自转轴（世界坐标，单位向量）
+float _GrassTime;           // 风场时间（出视频时由取景脚本按固定步长写入）
+
 // v3.1 草地投影（草影）：沿太阳方向把草正交投影到一张贴图。
 // 用显式的两个平面轴 + 中心点算 UV，不依赖 UNITY_MATRIX_VP 的平台翻转，
 // 保证“画进贴图”和“地面采样”用的是同一套坐标，影子不会镜像或错位。
@@ -97,6 +102,44 @@ float GrassClumpShadow(float2 xz)
     return lerp(0.68, 1.05, smoothstep(0.34, 0.66, n));
 }
 
+// ---- v3.2 地球三圈环流风场 ----
+// 按真实环流分带：0~30° 信风（自东向西）、30~60° 西风（自西向东）、60~90° 极地东风（自东向西）。
+// 周期同样分带：信风 12s、西风 15s、极地 18s；同一纬度带内再按经度做 ±55% 的快慢差（最低 12s），
+// 这样既有“有的地方快、有的地方慢”，又不会为了风场多烧 GPU。
+// 返回切线方向（单位向量）乘摆幅，摆幅直接是 tan(最大倾角)，峰值对应约 10~15°。
+float3 PlanetWindVector(float3 radial, float t)
+{
+    float3 axis = normalize(_PlanetAxis.xyz);
+    float latSin = clamp(dot(radial, axis), -1.0, 1.0);
+    float latAbs = degrees(asin(abs(latSin)));
+
+    // 东向 = 沿纬线、自西向东；三带的权重之间留 12° 过渡，避免草叶在 30°/60° 突然换向
+    float3 east = normalize(cross(radial, axis));
+    float3 north = normalize(cross(east, radial));
+    float trade = 1.0 - smoothstep(24.0, 36.0, latAbs);
+    float west = smoothstep(24.0, 36.0, latAbs) * (1.0 - smoothstep(54.0, 66.0, latAbs));
+    float polar = smoothstep(54.0, 66.0, latAbs);
+
+    // 信风/极地东风向西（-1），西风带向东（+1）；经向分量：信风偏赤道、西风偏极地
+    float zonal = west - trade - polar;
+    float meridional = (west * 0.22 - trade * 0.28 - polar * 0.18) * sign(latSin);
+    float3 dir = normalize(east * zonal + north * meridional + radial * 0.0 + float3(0.0, 0.0, 1e-6));
+
+    // 周期（秒）：分带基础周期 × 经度上的大尺度快慢差，下限 12s
+    float lon = degrees(atan2(radial.z, radial.x));
+    float period = trade * 12.0 + west * 15.0 + polar * 18.0;
+    period *= 1.0 + 0.55 * vnoise2(float2(lon * 0.055, latSin * 4.0));
+    period = max(period, 12.0);
+
+    // 沿风向行波（波长约 30m）+ 慢阵风，整片草不会像梳子一样同相位摆动
+    float wave = sin(dot(radial * _PlanetRadius, dir) * 0.21 - t * 6.2831853 / period);
+    float gust = 0.90 + 0.10 * sin(t * 0.70 + lon * 0.11);
+
+    // 峰值倾角：信风约 12°、西风约 15°、极地约 10°
+    float amp = _WindStrength * (trade * 0.90 + west * 1.12 + polar * 0.82);
+    return dir * (amp * gust * wave);
+}
+
 // 一片草叶的局部轮廓（x = 半宽方向，y = 高度方向）
 float2 BladeLocal(int li)
 {
@@ -154,7 +197,10 @@ GrassVertexOut GrassBuildVertex(uint vid)
     float2 off = float2(cos(ang), sin(ang)) * rad;
 
     // 每根草独立参数
-    float h = lerp(_HeightMin, _HeightMax, hash11(bf * 1.37 + _Seed));
+    // v3.2 草高随机：最高与最低相差不超过 30%（0.70~1.00 × _HeightMax）。
+    // 之前用 0.18~0.34 的固定区间，视觉上是一片整齐切面；改成围绕最大值做窄幅随机后，
+    // 每根草自身就有高低差，才看得出“草海”的层次。
+    float h = _HeightMax * lerp(0.70, 1.0, hash11(bf * 1.37 + _Seed));
     float w = h * _WidthRatio * (0.80 + 0.40 * hash11(bf * 2.19 + _Seed)) * _LodWidth * _WidthScale;
     float yaw = hash11(bf * 3.71 + _Seed) * 6.2831853;
 
@@ -185,6 +231,13 @@ GrassVertexOut GrassBuildVertex(uint vid)
         upDir = rootDir;
         baseX = t0;
         baseZ = b0;
+
+        // v3.2 高度分层：
+        //   B 通道 = 富饶度 → 富饶土壤上的草额外长高 30%；
+        //   G 通道 = 草地遮罩 → 越靠近草原/普通土壤边界，草越矮，
+        //   但只矮到 -30%（0.70 倍），不会变成贴地的一层皮；稀疏清理由上面的随机剔除负责。
+        float edgeH = lerp(0.70, 1.0, smoothstep(0.55, 1.0, hm.g));
+        h *= edgeH * (1.0 + 0.30 * hm.b);
     }
     else
     {
@@ -214,19 +267,29 @@ GrassVertexOut GrassBuildVertex(uint vid)
     float2 lv = BladeLocal(li);
     float3 lp = float3(lv.x * w, lv.y * h, 0.0);
 
-    // 风摆：越靠近叶尖摆幅越大。
-    // GRASS_WIND_OFF 由 Benchmark 打开，用来单独测量风场顶点开销（几何量完全不变）。
-#ifndef GRASS_WIND_OFF
-    float wind = sin(_Time.y * _WindSpeed + dot(rootPos, float3(0.35, 0.0, 0.27)));
-    lp.x += wind * _WindStrength * h * lv.y * lv.y;
-    lp.z += wind * _WindStrength * 0.35 * h * lv.y * lv.y;
-#endif
-
     float cy = cos(yaw);
     float sy = sin(yaw);
     float3 bx = baseX * cy + baseZ * sy;
     float3 bz = -baseX * sy + baseZ * cy;
     g.wpos = rootPos + bx * lp.x + upDir * lp.y + bz * lp.z;
+
+    // 风摆：越靠近叶尖摆幅越大，位移方向取“真实风向”而不是每根草自己的朝向。
+    // GRASS_WIND_OFF 由 Benchmark 打开，用来单独测量风场顶点开销（几何量完全不变）。
+#ifndef GRASS_WIND_OFF
+    float bend = h * lv.y * lv.y;
+    if (_PlanetMode > 0.5)
+    {
+        // 球面：按纬度带取地球环流风向与周期，幅度已经写成 tan(倾角)
+        float3 radial = normalize(g.wpos - _PlanetCenter.xyz);
+        g.wpos += PlanetWindVector(radial, _GrassTime) * bend;
+    }
+    else
+    {
+        // 平原（GrassLab）：保留原来的行波，供实验室对比用
+        float wind = sin(_GrassTime * _WindSpeed + dot(rootPos, float3(0.35, 0.0, 0.27)));
+        g.wpos += float3(wind, 0.0, wind * 0.35) * (_WindStrength * bend);
+    }
+#endif
 
     // 颜色：根深尖浅 + 每根草亮度扰动 + 少量枯叶
     float shade = 0.86 + 0.16 * hash11(bf * 5.11 + _Seed);

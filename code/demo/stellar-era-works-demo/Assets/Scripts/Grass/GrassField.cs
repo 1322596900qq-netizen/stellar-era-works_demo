@@ -120,6 +120,12 @@ public class GrassField : MonoBehaviour
     /// <summary>调试用：上一帧的草地投影贴图（alpha = 覆盖遮罩）。</summary>
     public RenderTexture ShadowMap => _shadowRT;
 
+    /// <summary>
+    /// v3.2：风场时间覆盖。<0 时用 Time.time；出视频时由取景脚本逐帧写入固定步长，
+    /// 保证 450 帧正好 15 秒，不受批处理渲染耗时影响。
+    /// </summary>
+    public static float windTimeOverride = -1f;
+
     [Header("诊断（正式出图时保持 -1 / false）")]
     public int debugOnlyRing = -1;
     public bool debugRed = false;
@@ -155,6 +161,9 @@ public class GrassField : MonoBehaviour
     public string CurrentLodName { get; private set; } = "星球级";
     public float CameraHeight { get; private set; }
 
+    /// <summary>风场当前时间：出视频时走固定步长覆盖，运行时跟 Time.time。</summary>
+    public static float CurrentWindTime => windTimeOverride >= 0f ? windTimeOverride : Time.time;
+
     static readonly int CenterId = Shader.PropertyToID("_Center");
     static readonly int InnerId = Shader.PropertyToID("_Inner");
     static readonly int OuterId = Shader.PropertyToID("_Outer");
@@ -170,6 +179,9 @@ public class GrassField : MonoBehaviour
     static readonly int PatchSizeId = Shader.PropertyToID("_PatchSize");
     static readonly int HeightRangeId = Shader.PropertyToID("_HeightRange");
     static readonly int PatchTexId = Shader.PropertyToID("_PatchTex");
+    static readonly int PlanetCenterId = Shader.PropertyToID("_PlanetCenter");
+    static readonly int PlanetAxisId = Shader.PropertyToID("_PlanetAxis");
+    static readonly int GrassTimeId = Shader.PropertyToID("_GrassTime");
     static readonly int WidthScaleId = Shader.PropertyToID("_WidthScale");
     static readonly int ShadowTexId = Shader.PropertyToID("_GrassShadowTex");
     static readonly int ShadowStrengthId = Shader.PropertyToID("_GrassShadowStrength");
@@ -183,6 +195,7 @@ public class GrassField : MonoBehaviour
     Color32[] _patchPixels;
     float[] _patchElev;
     float[] _patchMask;
+    float[] _patchFert;
     Vector3 _patchDir;
     float _patchCenterElev;
     float _patchSize;
@@ -292,6 +305,7 @@ public class GrassField : MonoBehaviour
         _mat.SetVector("_SunDir", sunDirection.normalized);
         _mat.SetColor("_SunColor", sunColor);
         _mat.SetColor("_Ambient", ambientColor);
+        _mat.SetFloat("_GrassTime", CurrentWindTime);
 
         // 地面着色器与草共用同一套光照参数，保证草和地面的明暗、色温一致
         Shader.SetGlobalVector("_SunDir", sunDirection.normalized);
@@ -503,6 +517,7 @@ public class GrassField : MonoBehaviour
                   Vector3 center, float groundY)
     {
         cb.SetGlobalFloat(PlanetModeId, 0f);
+        cb.SetGlobalFloat(GrassTimeId, CurrentWindTime);
         cb.SetGlobalFloat(TrisId, TrisPerBlade);
         cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
         cb.SetGlobalFloat(LodShadeId, cfg.shade);
@@ -608,7 +623,7 @@ public class GrassField : MonoBehaviour
             _logged = true;
             _lastLoggedLod = CurrentLodName;
             Debug.Log($"[Grass/Planet] LOD={CurrentLodName} h={CameraHeight:F1}m patch={patchSize:F0}m " +
-                      $"blades={TotalBlades} tris={TotalTriangles}");
+                      $"blades={TotalBlades} tris={TotalTriangles} ring0={counts[0]:F0} ready={_patchTex != null}");
         }
     }
 
@@ -619,6 +634,9 @@ public class GrassField : MonoBehaviour
         cb.SetGlobalFloat(PlanetModeId, 1f);
         cb.SetGlobalVector(PatchDirId, new Vector4(patchDir.x, patchDir.y, patchDir.z, 0f));
         cb.SetGlobalFloat(PlanetRadiusId, radius);
+        cb.SetGlobalVector(PlanetCenterId, planet.transform.position);
+        cb.SetGlobalVector(PlanetAxisId, planet.transform.up.normalized);
+        cb.SetGlobalFloat(GrassTimeId, CurrentWindTime);
         cb.SetGlobalFloat(GroundElevId, _patchCenterElev);
         cb.SetGlobalFloat(PatchSizeId, _patchSize);
         cb.SetGlobalFloat(HeightRangeId, _heightRange);
@@ -626,6 +644,9 @@ public class GrassField : MonoBehaviour
         cb.SetGlobalFloat(TrisId, TrisPerBlade);
         cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
         cb.SetGlobalFloat(LodShadeId, cfg.shade);
+        // v3.2 修复：球面分支以前没下发 _WidthScale，默认 0 → 草叶宽度全 0，
+        // 三角形退化，星球模式下“画了等于没画”（v3.1 只出平原图所以没暴露）。
+        cb.SetGlobalFloat(WidthScaleId, 1f);
 
         for (int i = 0; i < rings.Length; i++)
         {
@@ -669,6 +690,7 @@ public class GrassField : MonoBehaviour
         {
             _patchElev = new float[total];
             _patchMask = new float[total];
+            _patchFert = new float[total];
             _patchPixels = new Color32[total];
         }
         if (_patchTex == null || _patchTex.width != n)
@@ -700,6 +722,7 @@ public class GrassField : MonoBehaviour
                 int idx = y * n + x;
                 _patchElev[idx] = s.elevation;
                 _patchMask[idx] = s.grass;
+                _patchFert[idx] = s.fertility;
                 float d = Mathf.Abs(s.elevation - centerElev);
                 if (d > maxAbs) maxAbs = d;
             }
@@ -710,13 +733,15 @@ public class GrassField : MonoBehaviour
         _patchSize = patchSize;
         _patchDir = patchDir;
 
-        // 2) R = 归一化高程，G = 草地遮罩（着色器按叶片随机数做软边剔除）
+        // 2) R = 归一化高程，G = 草地遮罩（着色器按叶片随机数做软边剔除），
+        //    B = 富饶度（v3.2：富饶土壤上的草额外长高 30%），A = 1
         for (int i = 0; i < total; i++)
         {
             float hn = (_patchElev[i] - centerElev) / _heightRange * 0.5f + 0.5f;
             byte r = (byte)Mathf.Clamp(Mathf.RoundToInt(hn * 255f), 0, 255);
             byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(_patchMask[i] * 255f), 0, 255);
-            _patchPixels[i] = new Color32(r, g, 0, 255);
+            byte b = (byte)Mathf.Clamp(Mathf.RoundToInt(_patchFert[i] * 255f), 0, 255);
+            _patchPixels[i] = new Color32(r, g, b, 255);
         }
         _patchTex.SetPixels32(_patchPixels);
         _patchTex.Apply(false, false);

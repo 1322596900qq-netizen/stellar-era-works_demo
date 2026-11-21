@@ -740,7 +740,7 @@ MonoBehaviour:
   heightMin: 0.18
   heightMax: 0.34
   widthRatio: 0.06
-  windStrength: 0.14
+  windStrength: 0.24
   windSpeed: 1.35
   rootColor: {r: 0.26, g: 0.56, b: 0.19, a: 1}
   tipColor: {r: 0.62, g: 0.93, b: 0.4, a: 1}
