@@ -48,7 +48,7 @@ public class DemoMenuHud : MonoBehaviour
     {
         // 进星球 Demo 场景时藏菜单；回主菜单再显示；草地实验室（性能测试）不显示菜单
         _visible = scene.name != "Demo3PlanetGrid" && scene.name != "Demo4PlanetTerrain"
-            && scene.name != "GrassLab";
+            && scene.name != "Demo5SaveLoad" && scene.name != "GrassLab";
         if (_visible) _screen = MenuScreen.Main;
     }
 
@@ -126,6 +126,8 @@ public class DemoMenuHud : MonoBehaviour
                 () => OpenPlanetGrid()),
             new Case("Demo4 · 动态星球地形", "Unity 运行时程序化 · 可编辑高度场 · 半透明海湖 · 森林与低山", "打开",
                 () => OpenPlanetTerrain()),
+            new Case("Demo5 · 游戏数据导入与导出（持续更新）", "最后更新 2026-11-21 · 地图数据层 JSON 存档 · 玩家视角与状态 · 选择文件导入", "打开",
+                () => OpenSaveLoad()),
             new Case("地图脚本", "地形生成 Python：code/demo/script/map/build_m0_planet.py", "返回菜单",
                 () => { _screen = MenuScreen.Main; }),
         };
@@ -179,6 +181,17 @@ public class DemoMenuHud : MonoBehaviour
             return;
         }
         Debug.LogWarning("[DemoMenu] Demo4PlanetTerrain 未加入 Build Settings。可先执行 StellarEra/Setup Demo4 Planet Terrain Scene");
+    }
+
+    void OpenSaveLoad()
+    {
+        if (Application.CanStreamedLevelBeLoaded("Demo5SaveLoad"))
+        {
+            _visible = false;
+            SceneManager.LoadScene("Demo5SaveLoad");
+            return;
+        }
+        Debug.LogWarning("[DemoMenu] Demo5SaveLoad 未加入 Build Settings。可先执行 StellarEra/Setup Demo5 Save Load Scene");
     }
 
     static void QuitApp()

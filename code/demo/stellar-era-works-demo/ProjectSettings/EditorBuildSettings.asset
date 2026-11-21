@@ -14,6 +14,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Demo4PlanetTerrain.unity
     guid: 79bd0170baf3e1848b526c4ec52031e5
+  - enabled: 1
+    path: Assets/Scenes/Demo5SaveLoad.unity
+    guid: 7fdce2e25780061488532f14afc5c17d
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

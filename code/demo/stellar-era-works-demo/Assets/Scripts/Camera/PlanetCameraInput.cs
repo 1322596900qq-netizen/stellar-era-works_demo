@@ -11,6 +11,12 @@ public class PlanetCameraInput : MonoBehaviour
     public KeyCode backKey = KeyCode.Escape;
     public string mainMenuScene = "MainMenu";
 
+    /// <summary>
+    /// IMGUI 面板（如 Demo5 存档列表）正在接收鼠标时置 true：
+    /// 避免滚轮/拖动同时驱动星球，Esc 仍然有效。
+    /// </summary>
+    public static bool SuspendCameraControls;
+
     bool _dragging;
     int _dragButton = -1;
 
@@ -21,6 +27,15 @@ public class PlanetCameraInput : MonoBehaviour
 
     void Update()
     {
+        if (Input.GetKeyDown(backKey)) { GoMainMenu(); return; }
+
+        if (SuspendCameraControls)
+        {
+            _dragging = false;
+            _dragButton = -1;
+            return;
+        }
+
         if (rig == null || rig.config == null) return;
 
         float scroll = Input.mouseScrollDelta.y;
@@ -61,9 +76,6 @@ public class PlanetCameraInput : MonoBehaviour
                 rig.AddOrbitDegrees(dx * sens * 0.35f, 0f, dx * sens, -dy * sens);
             }
         }
-
-        if (Input.GetKeyDown(backKey))
-            GoMainMenu();
     }
 
     void GoMainMenu()

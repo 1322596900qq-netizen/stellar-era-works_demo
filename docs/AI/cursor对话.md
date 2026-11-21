@@ -562,3 +562,25 @@ R 从 1000→2000 时大气同步 380m→760m。
 
 **交付物**：`art/探索/数字孪生v3.1/4km/grass_sun_{eye,low,close,wide,back,noshadow}.png`、`grass_shadowmap.png`；
 文档 `docs/可行性方案/探索/数字孪生/v3.1/20261121-数字孪生v3.1-草地光影与风场性能结论.md`（新增第七节）。
+
+### Demo4 v3.0 同步与 Demo5 存档（2026-11-21）
+
+**任务**：先把 `code/demo/script/探索/数字孪生v3.0` 更新到 Demo4 并推送远端；再做 Demo5：把当前数据保存为存储文件并支持导入。
+Demo5 标题必须带「持续更新」和最后更新时间；后续会持续加数据，格式不支持时要能扩展。
+除游戏实体外还要导出玩家状态（所在世界/星球、视角、时间、轨道位置、光照角度），这套先写进文档。
+本轮只做：地图数据层导出 + 玩家交互数据封装导出，导入=选择文件后导入；星球只导出数据层，导入后由数据层重新渲染。
+另：以后每次任务都要记录到 `docs/AI/cursor对话.md`，并写一份记录规则给后续 AI；合并冲突优先拉远端、把自己未提交的记录补到末尾。
+
+**实现**：
+- Demo4 已切到 v3.0（4km/8 级/球面草地/连续大气），icosphere 顶点去重改手写开放寻址表，地形/森林并行；已提交 `1366695` 并推送 dev。
+- Demo5：`Assets/Scripts/Save/SaveData.cs`（meta/map/player/future 四段 DTO）、`SaveService.cs`
+  （`persistentDataPath/saves/planet_yyyyMMdd_HHmmss.json` 导出、枚举、读取、ApplyMap/ApplyPlayer）、
+  `Assets/Scripts/UI/Demo5SaveHud.cs`（导出、存档列表、导入/删除、加载进度页，标题含持续更新与最后更新时间）、
+  `Assets/Editor/SetupDemo5SaveScene.cs`（复制 Demo4 场景为 `Demo5SaveLoad.unity`、换 HUD、注册 Build Settings）。
+- 主菜单新增 Demo5 卡片；`PlanetCameraInput` 新增 `SuspendCameraControls`，面板/加载页存在时暂停镜头输入。
+- 文档：`docs/可行性方案/探索/数字孪生/20261121-游戏数据导入与导出.md`（v1 字段表、扩展 checklist、旧世界/新世界与轨道光照预留、踩坑）；
+  本规则文件 `docs/AI/cursor对话记录规则.md`。
+
+**验证**：CLI 打包 + 运行 exe 实测通过：进入 Demo5 → 生成完成 → 导出（`saves/planet_20261121_111624.json`，1.5KB）→ 滚轮改到缩放 0.44 → 点导入 → 加载页显示「正在根据数据层生成星球」→ 完成后视角恢复为 0.62 / 经 20° / 纬 26°；Player.log 无异常。
+
+**提交**：已提交（未推送，等用户确认后再 push）。
