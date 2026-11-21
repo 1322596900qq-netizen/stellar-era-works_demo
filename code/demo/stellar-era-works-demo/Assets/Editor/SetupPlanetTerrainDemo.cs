@@ -174,8 +174,8 @@ public static class SetupPlanetTerrainDemo
             atmo.body = planet;
             // 参数显式写进场景，避免代码默认值改动后场景仍是旧值
             // v3.0.1：唯一连续大气——同一套光学厚度公式同时给出太空边缘蓝环与地面蓝天
-            atmo.glowWidth = 0.06f;            // 大气厚度 = 0.06R，与戴森球一致的薄边
-            atmo.densityScaleHeight = 0.30f;
+            atmo.glowWidth = 0.09f;            // 0.09R：亮芯保持，外层 65% 用来渐隐进太空
+            atmo.densityScaleHeight = 0.20f;   // 标高 36m，亮芯宽度与 0.06R 版本一致
             atmo.intensity = 1.0f;
             atmo.zenithColor = new Color(0.13f, 0.40f, 0.88f);
             atmo.horizonColor = new Color(0.68f, 0.87f, 1.0f);

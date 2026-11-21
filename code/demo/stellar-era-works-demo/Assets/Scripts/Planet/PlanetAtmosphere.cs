@@ -20,10 +20,10 @@ public class PlanetAtmosphere : MonoBehaviour
     public Color sunsetColor = new Color(1.0f, 0.70f, 0.42f);
 
     [Header("厚度")]
-    [Tooltip("大气厚度 / 行星半径：戴森球约 0.02 亮芯 ~ 0.06 外晕，地球约 0.016")]
-    [Range(0.01f, 0.5f)] public float glowWidth = 0.06f;
+    [Tooltip("大气厚度 / 行星半径：亮芯约 0.03，外晕到 0.09 连续渐隐进太空")]
+    [Range(0.01f, 0.5f)] public float glowWidth = 0.09f;
     [Tooltip("密度标高占大气厚度的比例，越小大气越贴着地面、外晕越薄")]
-    [Range(0.05f, 1f)] public float densityScaleHeight = 0.30f;
+    [Range(0.05f, 1f)] public float densityScaleHeight = 0.20f;
     [Range(0f, 3f)] public float intensity = 1.0f;
 
     [Header("引用")]

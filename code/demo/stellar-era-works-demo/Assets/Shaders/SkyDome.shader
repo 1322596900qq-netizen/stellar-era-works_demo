@@ -16,7 +16,7 @@ Shader "LittlePlanet/SkyDome"
         _PlanetCenter ("Planet Center", Vector) = (0, 0, 0, 0)
         _PlanetRadius ("Planet Radius", Float) = 2000
         _AtmosphereHeight ("Atmosphere Height", Float) = 760
-        _DensityScale ("Density Scale Height (x atmosphere)", Range(0.05, 1)) = 0.35
+        _DensityScale ("Density Scale Height (x atmosphere)", Range(0.05, 1)) = 0.20
         _Intensity ("Intensity", Range(0, 3)) = 1.0
     }
     SubShader
@@ -103,7 +103,11 @@ Shader "LittlePlanet/SkyDome"
                     float t = t0 + dt * (k + 0.5);
                     float3 p = ro + rd * t;
                     float h = max(length(p - C) - R, 0.0);
-                    tau += exp(-h / H) * dt;
+                    // 顶部渐隐窗：密度在“大气顶”处平滑归零。
+                    // 直接截断时顶部仍有三四成密度，会在太空里结成生硬的一圈亮边；
+                    // 这里把外层 65% 的厚度用来做“亮蓝 → 深蓝 → 太空黑”的连续渐变。
+                    float taper = 1.0 - smoothstep(0.35, 1.0, h / _AtmosphereHeight);
+                    tau += exp(-h / H) * taper * dt;
                 }
                 float a = tau / H;
 
@@ -117,12 +121,15 @@ Shader "LittlePlanet/SkyDome"
                 float3 col = 1.0 - exp(-a * sig);
                 col = min(col, _ThickColor.rgb);
 
-                // 昼夜与晨昏暖色
+                // 昼夜只由太阳角度决定，不按区域写死任何配色
                 float lit = saturate(sd * 0.5 + 0.5);
                 float3 nightCol = _NightColor.rgb * saturate(a * 0.6);
                 col = lerp(nightCol, col, smoothstep(0.25, 0.75, lit));
-                float term = saturate(1.0 - abs(sd) / 0.25);
-                col = lerp(col, _SunsetColor.rgb * saturate(a * 0.8), term * 0.35);
+                // 晨昏暖色只留很窄的一条（±6°）且很淡：
+                // 之前 ±14° × 0.35 会把整段外晕染成灰紫，看起来像“同一层大气有两种底色”，
+                // 而真实/戴森球的色差只来自太阳高度角，所以这里收窄、压低，不让它盖过蓝色。
+                float term = saturate(1.0 - abs(sd) / 0.10);
+                col = lerp(col, _SunsetColor.rgb * saturate(a * 0.5), term * 0.18);
 
                 return fixed4(col * _Intensity, 1.0);
             }
