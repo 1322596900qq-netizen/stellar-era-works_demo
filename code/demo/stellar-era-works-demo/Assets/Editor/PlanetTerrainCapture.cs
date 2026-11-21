@@ -64,7 +64,6 @@ public static class PlanetTerrainCapture
             if (_atmo != null)
             {
                 _atmo.body = planet;
-                _atmo.skyHeight = radius * 0.6f;   // 4km 版天空穹顶也要按比例放大
                 _atmo.Build();
             }
 

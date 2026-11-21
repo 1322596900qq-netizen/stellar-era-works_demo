@@ -67,7 +67,6 @@ public static class PlanetGrassCapture
         if (_atmo != null)
         {
             _atmo.body = _planet;
-            _atmo.skyHeight = _planet.radius * 0.6f;
             _atmo.Build();
         }
 

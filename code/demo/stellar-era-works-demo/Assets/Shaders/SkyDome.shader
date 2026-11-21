@@ -1,18 +1,23 @@
 Shader "LittlePlanet/SkyDome"
 {
-    // 地面视角的天空穹顶：始终跟随相机、画在背景层，地形会盖住下半部分。
-    // 天顶深蓝 → 地平线浅青，太阳方向加一圈暖白光晕；随高度上升整体淡出到黑色太空。
+    // v3.0.1：整个大气只有这一套连续模型。
+    // 没有“太空模式 / 地面模式”，也没有任何按高度开关的分支：
+    // 每个像素的视线与行星、大气外球求交，沿视线按指数密度积分得到光学厚度，
+    // 再用瑞利式的分通道消光算出颜色。
+    // 太空里看到的是行星边缘向外连续衰减的蓝环；一路下降到地面，
+    // 同一个公式自然变成头顶的蓝天、地平线的亮青色，中间没有任何切换点。
     Properties
     {
-        _ZenithColor ("Zenith", Color) = (0.10, 0.32, 0.78, 1)
-        _HorizonColor ("Horizon", Color) = (0.62, 0.82, 0.95, 1)
-        _HazeColor ("Ground Haze", Color) = (0.78, 0.86, 0.90, 1)
-        _SunColor ("Sun Glow", Color) = (1.0, 0.94, 0.78, 1)
+        _SkyColor ("Thin Path (zenith / far from limb)", Color) = (0.13, 0.40, 0.88, 1)
+        _ThickColor ("Thick Path (horizon / limb)", Color) = (0.68, 0.87, 1.0, 1)
+        _NightColor ("Night Side", Color) = (0.03, 0.10, 0.34, 1)
+        _SunsetColor ("Sunset", Color) = (1.0, 0.70, 0.42, 1)
         _SunDir ("Sun Dir", Vector) = (0, 1, 0, 0)
-        _UpDir ("Planet Up", Vector) = (0, 1, 0, 0)
-        _Fade ("Fade", Range(0, 1)) = 1
-        _Exponent ("Zenith Exponent", Range(0.3, 3)) = 0.7
-        _SunHalo ("Sun Halo", Range(0, 3)) = 0.5
+        _PlanetCenter ("Planet Center", Vector) = (0, 0, 0, 0)
+        _PlanetRadius ("Planet Radius", Float) = 2000
+        _AtmosphereHeight ("Atmosphere Height", Float) = 760
+        _DensityScale ("Density Scale Height (x atmosphere)", Range(0.05, 1)) = 0.35
+        _Intensity ("Intensity", Range(0, 3)) = 1.0
     }
     SubShader
     {
@@ -20,7 +25,7 @@ Shader "LittlePlanet/SkyDome"
         Cull Front
         ZWrite Off
         ZTest Always
-        Blend SrcAlpha OneMinusSrcAlpha
+        Blend One One
 
         Pass
         {
@@ -30,15 +35,16 @@ Shader "LittlePlanet/SkyDome"
             #pragma target 3.0
             #include "UnityCG.cginc"
 
-            fixed4 _ZenithColor;
-            fixed4 _HorizonColor;
-            fixed4 _HazeColor;
-            fixed4 _SunColor;
+            fixed4 _SkyColor;
+            fixed4 _ThickColor;
+            fixed4 _NightColor;
+            fixed4 _SunsetColor;
             float4 _SunDir;
-            float4 _UpDir;
-            half _Fade;
-            half _Exponent;
-            half _SunHalo;
+            float4 _PlanetCenter;
+            float _PlanetRadius;
+            float _AtmosphereHeight;
+            float _DensityScale;
+            half _Intensity;
 
             struct appdata
             {
@@ -61,24 +67,64 @@ Shader "LittlePlanet/SkyDome"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                float3 dir = normalize(i.wpos - _WorldSpaceCameraPos);
-                float3 up = normalize(_UpDir.xyz);
-                float3 sun = normalize(_SunDir.xyz);
+                float3 ro = _WorldSpaceCameraPos;
+                float3 rd = normalize(i.wpos - ro);
+                float3 C = _PlanetCenter.xyz;
+                float R = _PlanetRadius;
+                float Ra = R + _AtmosphereHeight;
+                float3 oc = ro - C;
+                float b = dot(oc, rd);
 
-                float h = dot(dir, up);
-                // 天顶 ↔ 地平线
-                float t = pow(saturate(h), _Exponent);
-                float3 col = lerp(_HorizonColor.rgb, _ZenithColor.rgb, t);
-                // 地平线以下的地面霾（正常被地形盖住，低视角时防止露黑边）
-                col = lerp(_HazeColor.rgb, col, saturate(h * 8.0 + 0.10));
+                // 视线打到行星本体：大气在行星后方，不画（行星由不透明几何覆盖）
+                float c = dot(oc, oc) - R * R;
+                float disc = b * b - c;
+                if (disc > 0.0)
+                {
+                    float tHit = -b - sqrt(disc);
+                    if (tHit > 0.0) return fixed4(0.0, 0.0, 0.0, 1.0);
+                }
 
-                // 太阳圆盘 + 两层光晕
-                float sd = saturate(dot(dir, sun));
-                float disk = pow(sd, 900.0);
-                float halo = pow(sd, 24.0) * 0.22 + pow(sd, 6.0) * 0.06;
-                col += _SunColor.rgb * (disk * 2.2 + halo) * _SunHalo * saturate(_Fade);
+                // 与大气外球求交
+                float ca = dot(oc, oc) - Ra * Ra;
+                float discA = b * b - ca;
+                if (discA <= 0.0) return fixed4(0.0, 0.0, 0.0, 1.0);
+                float sq = sqrt(discA);
+                float t0 = max(-b - sq, 0.0);
+                float t1 = -b + sq;
+                if (t1 <= t0) return fixed4(0.0, 0.0, 0.0, 1.0);
 
-                return fixed4(col, _Fade);
+                // 指数密度积分（8 段中点法）：a = 密度积分 / 地面天顶柱密度
+                float H = max(_AtmosphereHeight * _DensityScale, 1e-3);
+                float dt = (t1 - t0) / 8.0;
+                float tau = 0.0;
+                [unroll]
+                for (int k = 0; k < 8; k++)
+                {
+                    float t = t0 + dt * (k + 0.5);
+                    float3 p = ro + rd * t;
+                    float h = max(length(p - C) - R, 0.0);
+                    tau += exp(-h / H) * dt;
+                }
+                float a = tau / H;
+
+                // 视线离行星最近的点：太阳光照 / 晨昏判断
+                float tc = clamp(-b, t0, t1);
+                float3 n = normalize(ro + rd * tc - C);
+                float sd = dot(n, normalize(_SunDir.xyz));
+
+                // 瑞利式分通道消光：薄路径正好等于 _SkyColor，厚路径收敛到 _ThickColor
+                float3 sig = -log(max(1.0 - _SkyColor.rgb, 1e-3));
+                float3 col = 1.0 - exp(-a * sig);
+                col = min(col, _ThickColor.rgb);
+
+                // 昼夜与晨昏暖色
+                float lit = saturate(sd * 0.5 + 0.5);
+                float3 nightCol = _NightColor.rgb * saturate(a * 0.6);
+                col = lerp(nightCol, col, smoothstep(0.25, 0.75, lit));
+                float term = saturate(1.0 - abs(sd) / 0.25);
+                col = lerp(col, _SunsetColor.rgb * saturate(a * 0.8), term * 0.35);
+
+                return fixed4(col * _Intensity, 1.0);
             }
             ENDCG
         }

@@ -173,17 +173,14 @@ public static class SetupPlanetTerrainDemo
             if (atmo == null) atmo = root.AddComponent<PlanetAtmosphere>();
             atmo.body = planet;
             // 参数显式写进场景，避免代码默认值改动后场景仍是旧值
-            // v3.0：戴森球式大气——贴边亮青窄芯 + 饱和蓝宽尾，厚度按半径比例（0.38R）
-            atmo.shellIntensity = 1.18f;
-            atmo.glowWidth = 0.38f;
-            atmo.glowPower = 1.55f;
-            atmo.dayColor = new Color(0.10f, 0.42f, 1.0f);
-            atmo.rimColor = new Color(0.60f, 0.86f, 1.0f);
-            atmo.nightColor = new Color(0.03f, 0.10f, 0.34f);
+            // v3.0.1：唯一连续大气——同一套光学厚度公式同时给出太空边缘蓝环与地面蓝天
+            atmo.glowWidth = 0.38f;            // 大气厚度 = 0.38R，星球放大时同比例变厚
+            atmo.densityScaleHeight = 0.35f;
+            atmo.intensity = 1.0f;
             atmo.zenithColor = new Color(0.13f, 0.40f, 0.88f);
             atmo.horizonColor = new Color(0.68f, 0.87f, 1.0f);
-            atmo.hazeColor = new Color(0.80f, 0.90f, 0.97f);
-            atmo.skyHeight = planet.radius * 0.6f;
+            atmo.nightColor = new Color(0.03f, 0.10f, 0.34f);
+            atmo.sunsetColor = new Color(1.0f, 0.70f, 0.42f);
             atmo.Build();
 
             if (cam.gameObject.GetComponent<PlanetCameraInput>() == null)
