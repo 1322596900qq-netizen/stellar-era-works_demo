@@ -32,7 +32,7 @@ public class PlanetOrbitHud : MonoBehaviour
         }
 
         GUI.Label(new Rect(18, 14, 640, 28), "星球视角 · 戴森球式缩放倾斜", _title);
-        GUI.Label(new Rect(18, 46, 900, 24), "滚轮：拉近/拉远（俯仰联动）  右键：远景世界拖拽 / 近景绕轴旋转  中键：绕星球轴自转  Esc：返回", _style);
+        GUI.Label(new Rect(18, 46, 900, 24), "滚轮：拉近/拉远（俯仰联动）  右键：远景世界拖拽 / 近景绕轴旋转  中键：绕地心翻滚  Esc：返回", _style);
         if (rig != null)
         {
             string mode = rig.CurrentDragMode == PlanetDragMode.Globe ? "世界拖拽" : "绕轴旋转";

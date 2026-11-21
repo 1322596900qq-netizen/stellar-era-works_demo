@@ -62,8 +62,8 @@ public class PlanetCameraInput : MonoBehaviour
 
             if (_dragButton == 2)
             {
-                // 中键：星球绕自身轴心自转，不参与任何平移（竖直拖拽不产生效果）
-                rig.SpinPlanet(dx * sens * PlanetCameraConstants.MiddleDragScale);
+                // 中键：绕地心旋转星球本体（任意方向跟手，只转不平移），远近模式都可用
+                rig.SpinPlanet(dx * sens * PlanetCameraConstants.MiddleDragScale, dy * sens * PlanetCameraConstants.MiddleDragScale);
             }
             else
             {

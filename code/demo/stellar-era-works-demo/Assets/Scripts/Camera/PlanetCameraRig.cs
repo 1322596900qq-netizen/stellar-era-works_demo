@@ -96,13 +96,35 @@ public class PlanetCameraRig : MonoBehaviour
     }
 
     /// <summary>
-    /// 星球全局模式（Google Earth 世界拖拽）：把屏幕上的点锁在鼠标下，绕球心旋转星球本体。
+    /// 星球全局模式（Google Earth 世界拖拽）：把屏幕上的点锁在鼠标下，绕地心旋转星球本体。
     /// 旋转轴取相机自身的屏幕轴，因此不受星球此前朝向影响、也不存在纬度夹取，可无限旋转；
     /// 拖右 → 中心地表点向屏幕右侧跟手，拖下 → 向下跟手。
     /// </summary>
     /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
     /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
     public void DragGlobe(float dxDeg, float dyDeg)
+    {
+        RotatePlanetByScreenDrag(dxDeg, dyDeg);
+    }
+
+    /// <summary>
+    /// 中键拖拽：绕**地心**旋转星球本体（任意方向跟手，只转不平移）。
+    /// 与远景右键同一套屏幕轴旋转，但不受缩放模式限制，远近都能用。
+    /// </summary>
+    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
+    /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
+    public void SpinPlanet(float dxDeg, float dyDeg)
+    {
+        RotatePlanetByScreenDrag(dxDeg, dyDeg);
+    }
+
+    /// <summary>
+    /// 绕地心旋转星球本体：水平绕相机 up、竖直绕相机 right，两轴叠加即任意方向跟手。
+    /// 枢轴固定为球心，星球只转不平移；旋转量为四元数累乘，无角度上限。
+    /// </summary>
+    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
+    /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
+    private void RotatePlanetByScreenDrag(float dxDeg, float dyDeg)
     {
         if (planetRoot == null || targetCamera == null) return;
         Transform cam = targetCamera.transform;

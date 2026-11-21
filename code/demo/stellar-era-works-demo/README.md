@@ -4,6 +4,7 @@
 
 | 项 | 值 |
 |----|----|
+| 当前版本 | **v3.3**（2026-11-21，星球视角 Google Earth 拖拽 + Common 常量） |
 | 引擎 | 团结 / Unity **2022.3.62t16** |
 | 目标平台 | Windows Standalone（后续可加 Linux） |
 | 星球权威源 | `stellar-era-works/resource/探索/m0_little_planet_r1000.fbx`（直径 2km） |
@@ -45,9 +46,13 @@ Demo5 游戏数据导入与导出（持续更新，最后更新 2026-11-21）：
 
 | 操作 | 行为 |
 | --- | --- |
-| 滚轮 | 缩放；远距抬高俯仰、近距贴近地表 |
-| 右键拖动 | 平移地面（移动兴趣点），地面跟随鼠标 |
-| 中键拖动 | 以屏幕中心为支点旋转星球本体，相机不动 |
+| 滚轮 | 缩放；远距倾角趋近 90°（直视球心）、近距 20°（贴地），最近时锁死 20° |
+| 右键拖动（远景，基准倾角 > 60°） | Google Earth 世界拖拽：按住的点锁在鼠标下，往任意方向拖都跟手，可无限旋转 |
+| 右键拖动（近景，≤ 60°） | 绕主轴（地心 ↔ 屏幕中心地表点）旋转；左右转、上下只改俯仰 |
+| 中键拖动 | 绕**地心**翻滚：任意方向跟手旋转星球本体，只转不平移，远近都可用 |
+
+> 模式分界 60°、最大缩放地面角 20° 等常量见 `Assets/Scripts/Common/PlanetCameraConstants.cs`；
+> 设计说明见 `docs/代码设计/10-星球视角交互设计.md`。
 
 ## 命令行打包 / 运行
 
@@ -93,6 +98,8 @@ stellar-era-works-demo/
 | `Assets/Scenes/Demo5Entry.unity` | Demo5 选择页（新建世界 / 加载存档） |
 | `Assets/Scenes/Demo5SaveLoad.unity` | Demo5 存档页（地图数据层 + 玩家视角的导出/导入） |
 | `Assets/Scripts/Save/SaveService.cs` | JSON 存档：导出、枚举、读取、ApplyMap/ApplyPlayer |
+| `Assets/Scripts/Common/PlanetCameraConstants.cs` | 相机交互常量（模式分界 60°、贴地角 20° 等，禁止魔法值） |
+| `Assets/Scripts/Camera/PlanetCameraRig.cs` | 星球相机状态、闭式姿态、世界拖拽/绕轴旋转/地心翻滚 |
 | `Assets/Scripts/PlanetGrid/PlanetGridBuilder.cs` | 生成球体与极区扇形 / 纬向方格网格（MeshTopology.Lines） |
 | `Assets/Scripts/PlanetGrid/PlanetGridHud.cs` | Demo3 左上角标题、操作提示与网格参数 |
 | `Assets/Editor/SetupPlanetGridDemo.cs` | 批处理搭建 Demo3 场景、材质与 Build Settings |
