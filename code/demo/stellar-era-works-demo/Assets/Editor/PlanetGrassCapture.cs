@@ -67,6 +67,8 @@ public static class PlanetGrassCapture
         if (_atmo != null)
         {
             _atmo.body = _planet;
+            _atmo.glowWidth = 0.06f;             // 与戴森球一致的薄大气（0.06R）
+            _atmo.densityScaleHeight = 0.30f;
             _atmo.Build();
         }
 

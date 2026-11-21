@@ -570,7 +570,7 @@ MonoBehaviour:
   nightColor: {r: 0.03, g: 0.1, b: 0.34, a: 1}
   sunsetColor: {r: 1, g: 0.7, b: 0.42, a: 1}
   shellIntensity: 1.18
-  glowWidth: 0.38
+  glowWidth: 0.06
   glowPower: 1.55
   zenithColor: {r: 0.13, g: 0.4, b: 0.88, a: 1}
   horizonColor: {r: 0.68, g: 0.87, b: 1, a: 1}
