@@ -124,7 +124,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &201442522
+--- !u!1 &343849722
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -132,105 +132,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 7
   m_Component:
-  - component: {fileID: 201442524}
-  - component: {fileID: 201442523}
-  m_Layer: 0
-  m_HasEditorInfo: 1
-  m_Name: Fill
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!108 &201442523
-Light:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 201442522}
-  m_Enabled: 1
-  serializedVersion: 10
-  m_Type: 1
-  m_Shape: 0
-  m_Color: {r: 0.72, g: 0.86, b: 1, a: 1}
-  m_Intensity: 0.32
-  m_Range: 10
-  m_SpotAngle: 30
-  m_InnerSpotAngle: 21.80208
-  m_CookieSize: 10
-  m_Shadows:
-    m_Type: 0
-    m_Resolution: -1
-    m_CustomResolution: -1
-    m_Strength: 1
-    m_Bias: 0.05
-    m_NormalBias: 0.4
-    m_NearPlane: 0.2
-    m_CullingMatrixOverride:
-      e00: 1
-      e01: 0
-      e02: 0
-      e03: 0
-      e10: 0
-      e11: 1
-      e12: 0
-      e13: 0
-      e20: 0
-      e21: 0
-      e22: 1
-      e23: 0
-      e30: 0
-      e31: 0
-      e32: 0
-      e33: 1
-    m_UseCullingMatrixOverride: 0
-  m_Cookie: {fileID: 0}
-  m_DrawHalo: 0
-  m_Flare: {fileID: 0}
-  m_RenderMode: 0
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingLayerMask: 1
-  m_Lightmapping: 4
-  m_LightShadowCasterMode: 0
-  m_AreaSize: {x: 1, y: 1}
-  m_BounceIntensity: 1
-  m_ColorTemperature: 6570
-  m_UseColorTemperature: 0
-  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
-  m_UseBoundingSphereOverride: 0
-  m_UseViewFrustumForShadowCasterCull: 1
-  m_ShadowRadius: 0
-  m_ShadowAngle: 0
-  m_UseOcclusionCulling: 1
---- !u!4 &201442524
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 201442522}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.099779226, y: 0.35288507, z: -0.037878793, w: 0.9295598}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &273526209
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 7
-  m_Component:
-  - component: {fileID: 273526210}
-  - component: {fileID: 273526212}
-  - component: {fileID: 273526211}
+  - component: {fileID: 343849723}
+  - component: {fileID: 343849725}
+  - component: {fileID: 343849724}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: AtmosphereGlow
@@ -239,28 +143,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &273526210
+--- !u!4 &343849723
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 273526209}
+  m_GameObject: {fileID: 343849722}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 667821334}
+  m_Father: {fileID: 1672220234}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &273526211
+--- !u!23 &343849724
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 273526209}
+  m_GameObject: {fileID: 343849722}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 0
@@ -278,7 +182,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 1182655590}
+  - {fileID: 388186116}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -301,15 +205,15 @@ MeshRenderer:
   m_SortingOrder: 0
   m_AdditionalVertexStreams: {fileID: 0}
   m_MaskInteraction: 0
---- !u!33 &273526212
+--- !u!33 &343849725
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 273526209}
+  m_GameObject: {fileID: 343849722}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &667821331
+--- !u!1 &350523032
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -317,104 +221,12 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 7
   m_Component:
-  - component: {fileID: 667821334}
-  - component: {fileID: 667821333}
-  - component: {fileID: 667821332}
-  m_Layer: 0
-  m_HasEditorInfo: 1
-  m_Name: PlanetTerrainDemo
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &667821332
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 667821331}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 418c37daa2634da4d86b6213302ebcdd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  dayColor: {r: 0.46, g: 0.78, b: 1, a: 1}
-  nightColor: {r: 0.06, g: 0.15, b: 0.4, a: 1}
-  sunsetColor: {r: 1, g: 0.7, b: 0.42, a: 1}
-  shellIntensity: 1.5
-  glowWidth: 0.6
-  glowPower: 1.75
-  zenithColor: {r: 0.13, g: 0.4, b: 0.88, a: 1}
-  horizonColor: {r: 0.68, g: 0.87, b: 1, a: 1}
-  hazeColor: {r: 0.8, g: 0.9, b: 0.97, a: 1}
-  sunGlowColor: {r: 1, g: 0.94, b: 0.78, a: 1}
-  skyHeight: 600
-  skyExponent: 0.7
-  sunHalo: 0.55
-  body: {fileID: 667821333}
-  targetCamera: {fileID: 0}
---- !u!114 &667821333
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 667821331}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 15f03e0f26ab5f94eb22556ba7458cf1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 1000
-  subdivisions: 7
-  seed: 20261119
-  waterLevel: -2.6
-  waterFraction: 0.34
-  buildOnAwake: 1
-  basinDepth: 4
-  mountainCount: 2
-  mountainHeight: {x: 34, y: 56}
-  mountainBaseRadius: {x: 90, y: 140}
-  enableTrees: 1
-  forestClusterCount: 80
-  treeCount: 12000
-  coastClearMeters: 110
-  landMaterial: {fileID: 2100000, guid: 2e6799a4a7c78f146a8bfde5daf7bd7c, type: 2}
-  waterMaterial: {fileID: 2100000, guid: 454d9b2a65fc99e41929a196a8129b46, type: 2}
-  treeMaterial: {fileID: 2100000, guid: 5900bd3e7a6ac20458c9c877fc513671, type: 2}
---- !u!4 &667821334
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 667821331}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 273526210}
-  - {fileID: 988462752}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &697087088
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 7
-  m_Component:
-  - component: {fileID: 697087094}
-  - component: {fileID: 697087093}
-  - component: {fileID: 697087092}
-  - component: {fileID: 697087091}
-  - component: {fileID: 697087090}
-  - component: {fileID: 697087089}
+  - component: {fileID: 350523038}
+  - component: {fileID: 350523037}
+  - component: {fileID: 350523036}
+  - component: {fileID: 350523035}
+  - component: {fileID: 350523034}
+  - component: {fileID: 350523033}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: Main Camera
@@ -423,27 +235,27 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &697087089
+--- !u!114 &350523033
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 697087088}
+  m_GameObject: {fileID: 350523032}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 460e3a00d13863b43b97aa7505b1eb58, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  planet: {fileID: 667821333}
-  rig: {fileID: 697087091}
---- !u!114 &697087090
+  planet: {fileID: 1672220233}
+  rig: {fileID: 350523035}
+--- !u!114 &350523034
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 697087088}
+  m_GameObject: {fileID: 350523032}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6f9ea2548275e6245b8d7b01586a5ecb, type: 3}
@@ -452,41 +264,59 @@ MonoBehaviour:
   rig: {fileID: 0}
   backKey: 27
   mainMenuScene: MainMenu
---- !u!114 &697087091
+--- !u!114 &350523035
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 697087088}
+  m_GameObject: {fileID: 350523032}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 53b28f0fbfd61fa42ae8a1665f1e4b0d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   config: {fileID: 11400000, guid: b6b78e23c8244b44486a2166b8ee89a6, type: 2}
-  planetRoot: {fileID: 667821334}
-  targetCamera: {fileID: 697087093}
+  planetRoot: {fileID: 1672220234}
+  targetCamera: {fileID: 350523037}
+  body: {fileID: 1672220233}
+  zoomProfile:
+    planetRadius: 2000
+    nearAltitudeRatio: 0.055
+    nearAltitudeMin: 12
+    nearAltitudeMax: 400
+    farAltitudeMultiplier: 3.2
+    farAltitudeMin: 900
+    farAltitudeMax: 120000
+    pitchNear: 32
+    pitchFar: 84
+    pitchMin: 12
+    pitchMax: 89.5
+    pitchUserNearMax: 28
+    pitchUserFarMax: 6
+    clearanceRatio: 0.006
+    clearanceMin: 6
+    clearanceMax: 400
   zoomT: 0.62
   focusLonDeg: 20
   focusLatDeg: 26
   yawDeg: 0
   pitchUserDeg: -10
---- !u!81 &697087092
+--- !u!81 &350523036
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 697087088}
+  m_GameObject: {fileID: 350523032}
   m_Enabled: 1
---- !u!20 &697087093
+--- !u!20 &350523037
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 697087088}
+  m_GameObject: {fileID: 350523032}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -511,8 +341,8 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 13.663464
-  far clip plane: 20000
+  near clip plane: 20
+  far clip plane: 26930.771
   field of view: 35
   orthographic: 0
   orthographic size: 5
@@ -533,147 +363,22 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &697087094
+--- !u!4 &350523038
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 697087088}
+  m_GameObject: {fileID: 350523032}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7135874, y: 0.28165677, z: -0.49965924, w: 0.40224758}
-  m_LocalPosition: {x: 1023.9181, y: 968.12024, z: 372.67566}
+  m_LocalPosition: {x: 2047.8362, y: 1936.2405, z: 745.3513}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!21 &953129484
-Material:
-  serializedVersion: 8
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: LittlePlanet/SkyDome
-  m_Shader: {fileID: 4800000, guid: 46b9722eacf3af448ab5b51781d959bc, type: 3}
-  m_Parent: {fileID: 0}
-  m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
-  m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
-  m_DoubleSidedGI: 0
-  m_CustomRenderQueue: -1
-  stringTagMap: {}
-  disabledShaderPasses: []
-  m_LockedProperties: 
-  m_SavedProperties:
-    serializedVersion: 3
-    m_TexEnvs: []
-    m_Ints: []
-    m_Floats:
-    - _Exponent: 0.7
-    - _Fade: 1
-    - _SunHalo: 0.55
-    m_Colors:
-    - _HazeColor: {r: 0.8, g: 0.9, b: 0.97, a: 1}
-    - _HorizonColor: {r: 0.68, g: 0.87, b: 1, a: 1}
-    - _SunColor: {r: 1, g: 0.94, b: 0.78, a: 1}
-    - _SunDir: {r: 0, g: 1, b: 0, a: 0}
-    - _UpDir: {r: 0, g: 1, b: 0, a: 0}
-    - _ZenithColor: {r: 0.13, g: 0.4, b: 0.88, a: 1}
-  m_BuildTextureStacks: []
---- !u!1 &988462751
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 7
-  m_Component:
-  - component: {fileID: 988462752}
-  - component: {fileID: 988462754}
-  - component: {fileID: 988462753}
-  m_Layer: 0
-  m_HasEditorInfo: 1
-  m_Name: SkyDome
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &988462752
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 988462751}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1800, y: 1800, z: 1800}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 667821334}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &988462753
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 988462751}
-  m_Enabled: 1
-  m_CastShadows: 0
-  m_ReceiveShadows: 0
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_virtualGeometry: 0
-  m_ShadingRate: 0
-  m_ForceDisableGRD: 0
-  m_ForceDisableSmallMeshCull: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 953129484}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 1
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_AdditionalVertexStreams: {fileID: 0}
-  m_MaskInteraction: 0
---- !u!33 &988462754
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 988462751}
-  m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
---- !u!21 &1182655590
+--- !u!21 &388186116
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
@@ -706,7 +411,7 @@ Material:
     - _NightColor: {r: 0.06, g: 0.15, b: 0.4, a: 1}
     - _SunsetColor: {r: 1, g: 0.7, b: 0.42, a: 1}
   m_BuildTextureStacks: []
---- !u!1 &1803057758
+--- !u!1 &453183728
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -714,8 +419,97 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 7
   m_Component:
-  - component: {fileID: 1803057760}
-  - component: {fileID: 1803057759}
+  - component: {fileID: 453183729}
+  - component: {fileID: 453183731}
+  - component: {fileID: 453183730}
+  m_Layer: 0
+  m_HasEditorInfo: 1
+  m_Name: SkyDome
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &453183729
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 453183728}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 3600, y: 3600, z: 3600}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1672220234}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &453183730
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 453183728}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_virtualGeometry: 0
+  m_ShadingRate: 0
+  m_ForceDisableGRD: 0
+  m_ForceDisableSmallMeshCull: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 1749906181}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+  m_MaskInteraction: 0
+--- !u!33 &453183731
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 453183728}
+  m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1540682605
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 7
+  m_Component:
+  - component: {fileID: 1540682607}
+  - component: {fileID: 1540682606}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: Sun
@@ -724,13 +518,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &1803057759
+--- !u!108 &1540682606
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1803057758}
+  m_GameObject: {fileID: 1540682605}
   m_Enabled: 1
   serializedVersion: 10
   m_Type: 1
@@ -787,15 +581,239 @@ Light:
   m_ShadowRadius: 0
   m_ShadowAngle: 0
   m_UseOcclusionCulling: 1
---- !u!4 &1803057760
+--- !u!4 &1540682607
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1803057758}
+  m_GameObject: {fileID: 1540682605}
   serializedVersion: 2
   m_LocalRotation: {x: 0.04884628, y: 0.94983655, z: -0.24257416, w: 0.19126514}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1672220231
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 7
+  m_Component:
+  - component: {fileID: 1672220234}
+  - component: {fileID: 1672220233}
+  - component: {fileID: 1672220232}
+  m_Layer: 0
+  m_HasEditorInfo: 1
+  m_Name: PlanetTerrainDemo
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1672220232
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1672220231}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 418c37daa2634da4d86b6213302ebcdd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  dayColor: {r: 0.46, g: 0.78, b: 1, a: 1}
+  nightColor: {r: 0.06, g: 0.15, b: 0.4, a: 1}
+  sunsetColor: {r: 1, g: 0.7, b: 0.42, a: 1}
+  shellIntensity: 1.5
+  glowWidth: 0.6
+  glowPower: 1.75
+  zenithColor: {r: 0.13, g: 0.4, b: 0.88, a: 1}
+  horizonColor: {r: 0.68, g: 0.87, b: 1, a: 1}
+  hazeColor: {r: 0.8, g: 0.9, b: 0.97, a: 1}
+  sunGlowColor: {r: 1, g: 0.94, b: 0.78, a: 1}
+  skyHeight: 1200
+  skyExponent: 0.7
+  sunHalo: 0.55
+  body: {fileID: 1672220233}
+  targetCamera: {fileID: 0}
+--- !u!114 &1672220233
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1672220231}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 15f03e0f26ab5f94eb22556ba7458cf1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  radius: 2000
+  subdivisions: 7
+  seed: 20261119
+  waterLevel: -2.6
+  waterFraction: 0.34
+  buildOnAwake: 1
+  basinDepth: 4
+  mountainCount: 2
+  mountainHeight: {x: 34, y: 56}
+  mountainBaseRadius: {x: 90, y: 140}
+  enableTrees: 1
+  forestClusterCount: 80
+  treeCount: 12000
+  coastClearMeters: 110
+  landMaterial: {fileID: 2100000, guid: 2e6799a4a7c78f146a8bfde5daf7bd7c, type: 2}
+  waterMaterial: {fileID: 2100000, guid: 454d9b2a65fc99e41929a196a8129b46, type: 2}
+  treeMaterial: {fileID: 2100000, guid: 5900bd3e7a6ac20458c9c877fc513671, type: 2}
+--- !u!4 &1672220234
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1672220231}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 343849723}
+  - {fileID: 453183729}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!21 &1749906181
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: LittlePlanet/SkyDome
+  m_Shader: {fileID: 4800000, guid: 46b9722eacf3af448ab5b51781d959bc, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Exponent: 0.7
+    - _Fade: 1
+    - _SunHalo: 0.55
+    m_Colors:
+    - _HazeColor: {r: 0.8, g: 0.9, b: 0.97, a: 1}
+    - _HorizonColor: {r: 0.68, g: 0.87, b: 1, a: 1}
+    - _SunColor: {r: 1, g: 0.94, b: 0.78, a: 1}
+    - _SunDir: {r: 0, g: 1, b: 0, a: 0}
+    - _UpDir: {r: 0, g: 1, b: 0, a: 0}
+    - _ZenithColor: {r: 0.13, g: 0.4, b: 0.88, a: 1}
+  m_BuildTextureStacks: []
+--- !u!1 &1771263424
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 7
+  m_Component:
+  - component: {fileID: 1771263426}
+  - component: {fileID: 1771263425}
+  m_Layer: 0
+  m_HasEditorInfo: 1
+  m_Name: Fill
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!108 &1771263425
+Light:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1771263424}
+  m_Enabled: 1
+  serializedVersion: 10
+  m_Type: 1
+  m_Shape: 0
+  m_Color: {r: 0.72, g: 0.86, b: 1, a: 1}
+  m_Intensity: 0.32
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_CookieSize: 10
+  m_Shadows:
+    m_Type: 0
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 1
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.2
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 6570
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ShadowRadius: 0
+  m_ShadowAngle: 0
+  m_UseOcclusionCulling: 1
+--- !u!4 &1771263426
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1771263424}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.099779226, y: 0.35288507, z: -0.037878793, w: 0.9295598}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -806,7 +824,7 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 697087094}
-  - {fileID: 667821334}
-  - {fileID: 1803057760}
-  - {fileID: 201442524}
+  - {fileID: 350523038}
+  - {fileID: 1672220234}
+  - {fileID: 1540682607}
+  - {fileID: 1771263426}

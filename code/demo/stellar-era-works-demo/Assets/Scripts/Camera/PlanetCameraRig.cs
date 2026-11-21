@@ -2,6 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 球面兴趣点 + 缩放系数 t 驱动高度/默认俯仰；当地 up 作为 LookAt 上方向。
+/// 高度、俯仰、防穿地间隙由 PlanetZoomProfile 按星球半径推导；Focus 与穿地判定使用真实地表高程。
 /// </summary>
 [DisallowMultipleComponent]
 public class PlanetCameraRig : MonoBehaviour
@@ -9,6 +10,11 @@ public class PlanetCameraRig : MonoBehaviour
     public PlanetCameraConfig config;
     public Transform planetRoot;
     public Camera targetCamera;
+
+    [Tooltip("星球数据源（可选）：用于按真实地表高程做 Focus 与防穿地判定")]
+    public CelestialBody body;
+    [Tooltip("随星球半径伸缩的缩放方案；RefreshRadius 后自动套用")]
+    public PlanetZoomProfile zoomProfile = new PlanetZoomProfile();
 
     [Header("State")]
     [Range(0f, 1f)] public float zoomT = 0.62f;
@@ -26,16 +32,18 @@ public class PlanetCameraRig : MonoBehaviour
     float _lonVel, _latVel, _yawVel, _pitchVel;
 
     Vector3 _center;
-    float _radius = 1000f;
+    float _radius = 2000f;
 
     public float ZoomT => _zoomCurrent;
     public Vector3 PlanetCenter => _center;
     public float PlanetRadius => _radius;
+    public PlanetZoomProfile ZoomProfile => zoomProfile;
 
     void Awake()
     {
         if (config == null) config = PlanetCameraConfig.CreateRuntimeDefaults();
         if (targetCamera == null) targetCamera = Camera.main;
+        if (zoomProfile == null) zoomProfile = new PlanetZoomProfile();
         ResolvePlanetBounds();
         SnapState();
         ApplyPose(true);
@@ -53,7 +61,7 @@ public class PlanetCameraRig : MonoBehaviour
         _latCurrent = Mathf.SmoothDamp(_latCurrent, Mathf.Clamp(focusLatDeg, -89.5f, 89.5f), ref _latVel, oSmooth, Mathf.Infinity, dt);
         _yawCurrent = Mathf.SmoothDampAngle(_yawCurrent, yawDeg, ref _yawVel, oSmooth, Mathf.Infinity, dt);
 
-        float pitchMax = config.PitchUserMax(_zoomCurrent);
+        float pitchMax = zoomProfile.PitchUserMax(_zoomCurrent);
         float pitchWanted = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
         _pitchUserCurrent = Mathf.SmoothDamp(_pitchUserCurrent, pitchWanted, ref _pitchVel, oSmooth, Mathf.Infinity, dt);
 
@@ -71,7 +79,7 @@ public class PlanetCameraRig : MonoBehaviour
         focusLatDeg = Mathf.Clamp(focusLatDeg + dLat, -89.5f, 89.5f);
         yawDeg += dYaw;
         pitchUserDeg += dPitchUser;
-        float pitchMax = config != null ? config.PitchUserMax(zoomT) : 25f;
+        float pitchMax = zoomProfile != null ? zoomProfile.PitchUserMax(zoomT) : 25f;
         pitchUserDeg = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
     }
 
@@ -92,26 +100,46 @@ public class PlanetCameraRig : MonoBehaviour
     public void ResolvePlanetBounds()
     {
         _center = planetRoot != null ? planetRoot.position : Vector3.zero;
-        _radius = config != null ? config.planetRadius : 1000f;
+        if (body == null && planetRoot != null)
+            body = planetRoot.GetComponentInChildren<CelestialBody>(true);
 
-        if (planetRoot == null) return;
-        var rends = planetRoot.GetComponentsInChildren<Renderer>();
-        if (rends == null || rends.Length == 0) return;
+        float baseRadius = -1f;
 
-        Bounds b = default;
-        bool has = false;
-        for (int i = 0; i < rends.Length; i++)
+        // 有高度场的天体：基准半径取天体自身配置（地表起伏由采样单独叠加）
+        if (body != null && body.radius > 1f)
         {
-            if (rends[i] == null || !rends[i].enabled) continue;
-            string n = rends[i].gameObject.name.ToLowerInvariant();
-            if (n.Contains("star") || n.Contains("polarglow")) continue;
-            if (!has) { b = rends[i].bounds; has = true; }
-            else b.Encapsulate(rends[i].bounds);
+            baseRadius = body.radius;
         }
-        if (!has) return;
-        _center = b.center;
-        _radius = Mathf.Max(b.extents.x, Mathf.Max(b.extents.y, b.extents.z));
+        else if (planetRoot != null)
+        {
+            // 无高度场天体（如 Demo3 网格球）：用渲染包围盒估算
+            var rends = planetRoot.GetComponentsInChildren<Renderer>();
+            if (rends != null && rends.Length > 0)
+            {
+                Bounds b = default;
+                bool has = false;
+                for (int i = 0; i < rends.Length; i++)
+                {
+                    if (rends[i] == null || !rends[i].enabled) continue;
+                    string n = rends[i].gameObject.name.ToLowerInvariant();
+                    if (n.Contains("star") || n.Contains("polarglow")) continue;
+                    if (!has) { b = rends[i].bounds; has = true; }
+                    else b.Encapsulate(rends[i].bounds);
+                }
+                if (has)
+                {
+                    _center = b.center;
+                    baseRadius = Mathf.Max(b.extents.x, Mathf.Max(b.extents.y, b.extents.z));
+                }
+            }
+        }
+
+        if (baseRadius <= 1f)
+            baseRadius = config != null ? config.planetRadius : 2000f;
+
+        _radius = baseRadius;
         if (config != null) config.planetRadius = _radius;
+        zoomProfile.RefreshRadius(_radius);
     }
 
     /// <summary>立刻跳到当前 wanted 状态并写相机（离线录制用）。</summary>
@@ -119,6 +147,7 @@ public class PlanetCameraRig : MonoBehaviour
     {
         if (config == null) config = PlanetCameraConfig.CreateRuntimeDefaults();
         if (targetCamera == null) targetCamera = Camera.main;
+        if (zoomProfile == null) zoomProfile = new PlanetZoomProfile();
         ResolvePlanetBounds();
         SnapState();
         ApplyPose(true);
@@ -153,15 +182,17 @@ public class PlanetCameraRig : MonoBehaviour
         float pitchUser = immediate ? pitchUserDeg : _pitchUserCurrent;
 
         Vector3 up = LonLatToDir(lon, lat);
-        Vector3 surface = _center + up * _radius;
+        // Focus 抬到真实地表：否则基准球面上的点会落在山坡/丘陵内部，相机随之钻进星球
+        float focusGround = GroundElevation(up);
+        Vector3 surface = _center + up * (_radius + focusGround);
 
         float blend = config.FocusBlend(t);
         Vector3 focus = Vector3.Lerp(surface, _center, blend);
 
-        float altitude = config.LogAltitude(t);
+        float altitude = zoomProfile.LogAltitude(t);
         float dist = altitude + blend * _radius * 0.2f;
 
-        float pitch = Mathf.Clamp(config.DefaultPitch(t) + pitchUser, 5f, 89.5f);
+        float pitch = Mathf.Clamp(zoomProfile.DefaultPitch(t) + pitchUser, zoomProfile.pitchMin, zoomProfile.pitchMax);
 
         Vector3 east = Vector3.Cross(Vector3.up, up);
         if (east.sqrMagnitude < 1e-6f) east = Vector3.Cross(Vector3.right, up);
@@ -173,21 +204,40 @@ public class PlanetCameraRig : MonoBehaviour
         Vector3 lookDir = (Mathf.Sin(pitch * Mathf.Deg2Rad) * (-up) + Mathf.Cos(pitch * Mathf.Deg2Rad) * fwdHoriz).normalized;
 
         Vector3 camPos = focus - lookDir * dist;
-        // 避免穿地：保证在地表之上一点
-        Vector3 fromCenter = camPos - _center;
-        float minCamR = _radius + Mathf.Max(8f, altitude * 0.15f);
-        if (fromCenter.magnitude < minCamR)
-            camPos = _center + fromCenter.normalized * minCamR;
+
+        // 防穿地：按相机所在方向的真实地表高程抬升。
+        // 顶出后方向会变，再采样一次，避免相机的落脚点仍在山脊内部。
+        for (int i = 0; i < 2; i++)
+        {
+            Vector3 fromCenter = camPos - _center;
+            float len = fromCenter.magnitude;
+            if (len < 0.01f) break;
+            Vector3 dir = fromCenter / len;
+            float minCamR = zoomProfile.MinCameraRadius(GroundElevation(dir));
+            if (len >= minCamR) break;
+            camPos = _center + dir * minCamR;
+        }
 
         Transform tr = targetCamera.transform;
         tr.position = camPos;
-        tr.rotation = Quaternion.LookRotation((focus - camPos).normalized, up);
+        Vector3 look = focus - camPos;
+        if (look.sqrMagnitude < 1e-6f) look = -up;
+        tr.rotation = Quaternion.LookRotation(look.normalized, up);
 
         targetCamera.fieldOfView = config.fieldOfView;
-        float near = Mathf.Clamp(altitude * 0.02f, 0.5f, 20f);
+        float focusDist = Vector3.Distance(camPos, focus);
+        float near = Mathf.Clamp(focusDist * 0.02f, 0.3f, 20f);
         float far = Mathf.Max(20000f, (_radius + altitude) * 8f);
         targetCamera.nearClipPlane = near;
         targetCamera.farClipPlane = far;
+    }
+
+    /// <summary>世界方向 → 星球本地方向，取真实地表高程（米）；未生成时返回 0。</summary>
+    float GroundElevation(Vector3 worldDir)
+    {
+        if (body == null) return 0f;
+        Vector3 local = body.transform.InverseTransformDirection(worldDir);
+        return body.SampleElevation(local);
     }
 
     static Vector3 LonLatToDir(float lonDeg, float latDeg)

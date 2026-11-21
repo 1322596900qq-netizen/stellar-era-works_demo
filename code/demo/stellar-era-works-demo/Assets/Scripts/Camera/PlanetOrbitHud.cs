@@ -37,8 +37,8 @@ public class PlanetOrbitHud : MonoBehaviour
         {
             string s = string.Format("zoom t={0:0.00}  alt≈{1:0}m  pitch≈{2:0}°",
                 rig.ZoomT,
-                rig.config != null ? rig.config.LogAltitude(rig.ZoomT) : 0f,
-                rig.config != null ? rig.config.DefaultPitch(rig.ZoomT) + rig.pitchUserDeg : 0f);
+                rig.ZoomProfile != null ? rig.ZoomProfile.LogAltitude(rig.ZoomT) : 0f,
+                rig.ZoomProfile != null ? rig.ZoomProfile.DefaultPitch(rig.ZoomT) + rig.pitchUserDeg : 0f);
             GUI.Label(new Rect(18, 72, 720, 24), s, _style);
         }
     }

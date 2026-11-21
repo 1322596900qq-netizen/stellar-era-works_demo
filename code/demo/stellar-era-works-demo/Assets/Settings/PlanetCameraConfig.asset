@@ -12,14 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e63745f36658a34c8b1ae1c8d2ae018, type: 3}
   m_Name: PlanetCameraConfig
   m_EditorClassIdentifier: 
-  planetRadius: 1000
-  altMin: 55
-  altMax: 3200
+  planetRadius: 2000
   fieldOfView: 35
-  pitchNear: 32
-  pitchFar: 84
-  pitchUserNearMax: 28
-  pitchUserFarMax: 6
   focusBlendStartT: 0.45
   focusBlendStrength: 0.9
   zoomSmoothTime: 0.18

@@ -1243,6 +1243,14 @@ public class ProceduralPlanet : CelestialBody
         return best;
     }
 
+    /// <summary>相机防穿地用：返回方向（本地坐标）上最近顶点的地表高程；未生成时返回 0。</summary>
+    public override float SampleElevation(Vector3 dir)
+    {
+        if (!IsBuilt || Directions == null || Elevation == null) return 0f;
+        int i = FindNearestVertex(dir);
+        return i >= 0 ? Elevation[i] : 0f;
+    }
+
     /// <summary>v3.0：给草地渲染提供“这里地表多高、能不能长草”。</summary>
     public GroundSample SampleGround(Vector3 dir)
     {
