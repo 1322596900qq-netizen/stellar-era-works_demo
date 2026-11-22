@@ -16,6 +16,22 @@ v3.4 落地后暴露两个缺陷，已在 `Assets` 与快照同步修复，详�
    现在生成端 `ToLocalDir`、着色器端 `_PlanetWorldToLocal` 统一换算到星球本地空间，
    `rootPos` 补上 `_PlanetCenter`。
 
+## v3.5 输入与设置（2026-11-21）
+
+改 `docs/代码设计/10-星球视角交互设计.md` 到 v2.3 并同步代码：
+
+1. **右键像素级跟手**：旧实现固定 `dragDegreesPerPixel × MouseAxisToPixels ≈ 3.24°/px`，放大后
+   鼠标 100px 地面能飞 1000px。新增 `Core/Camera/CameraDragCore.cs`，按
+   `2·d·tan(FOV/2)/屏高 / R` 把像素折算成绕球心角度（`d` = 相机到焦点地表点的距离），
+   `PlanetCameraManager.DragGlobeByPixels` 调用后拖 100px 画面也走 100px。
+2. **两个旋转键拆分**：绕地心（默认右键）/ 绕视角中心轴（默认中键）独立绑定，
+   `Config/Camera/PlanetInputSettings.cs` 负责互斥（只接受右键 / 中键）与 PlayerPrefs 持久化。
+3. **删除按缩放切模式**：`PlanetDragMode.cs`、`ModeSwitchPitchDeg`、`ModeBlendHalfWidthDeg`、
+   `PlanetModeWeight` / `CurrentDragMode` 全部移除。
+4. **Esc 设置面板**：`UI/Settings/PlanetSettingsOverlay.cs` 自动挂载，左栏「控制 / 退出」；
+   控制页含两个按键下拉（右键 / 中键，互斥自动让键）、中轴灵敏度 10%~200%、滚轮方向下拉；
+   退出弹二次确认（退出到桌面 / 返回主页面）。打开时 `SettingsOpen = true` 屏蔽相机输入。
+
 
 ## 本版改动
 
@@ -74,8 +90,13 @@ v3.4 落地后暴露两个缺陷，已在 `Assets` 与快照同步修复，详�
 | `GrassManager.cs` | 四层 LOD、环带、世界经纬锚定、异步采样贴图（按星球本地空间采样）、`_PixelSize` 下发 |
 | `PlanetManager.cs` | 地形数据、顶点哈希、`InterpolatedElevation` 三角面插值 |
 | `GrassBladeCommon.cginc` | 经纬格叶片生成、`_PlanetWorldToLocal` 本地空间查表、最小叶宽、水位裁剪、风场、光照 |
-| `PlanetCameraManager.cs` | 相机姿态闭式（v3.5 修复焦点下沉补偿）、防穿地、世界拖拽、中键绕地心旋转 |
+| `PlanetCameraManager.cs` | 相机姿态闭式、防穿地、像素级世界拖拽（`DragGlobeByPixels`）、绕轴旋转（`AddSurfaceDrag`） |
 | `ZoomProfileCore.cs` | 按星球半径推导的缩放方案（高度/俯仰/防穿地间隙） |
+| `CameraDragCore.cs` | 像素 → 绕球心角度换算纯函数（按焦距与 FOV 自适应缩放级别） |
+| `PlanetCameraConstants.cs` | 相机交互固定阈值（贴地 20°、倾角上下限、鼠标轴换算、中轴基准系数） |
+| `PlanetInputSettings.cs` | 两个旋转键 / 中轴灵敏度 / 滚轮方向的玩家设置（互斥 + PlayerPrefs） |
+| `PlanetCameraInputController.cs` | 读设置分发滚轮与双键拖拽；`SettingsOpen` / `SuspendCameraControls` 门禁 |
+| `PlanetSettingsOverlay.cs` | Esc 设置面板（控制页 + 退出二次确认） |
 | `GrassBlade.shader` | 草叶材质（引用 `GrassBladeCommon.cginc`） |
 | `VertexColorLit.shader` | 地表着色 + 草毯兜底层（按像素覆盖淡出） |
 | `PlanetWater.shader` | 半透明水体（分通道吸收 + 浅水提亮 + 波纹法线） |

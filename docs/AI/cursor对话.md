@@ -1009,6 +1009,53 @@ Unity球面星球相机交互，规则：
 `run.ps1` 运行无异常；视觉部分（中段缩放是否还穿地、转星球后草根是否贴地）由用户实机核对。
 
 
+### 修复v3.4 右键灵敏度问题
+
+现在修改：stellar-era-works\docs\代码设计\10-星球视角交互设计.md 这个设计方案，
+1. 首先说明问题，现在我发现右键平移星球级别没问题，正常的星球跟随鼠标右键平移。
+   但是我发现放缩变大之后就会出现严重的问题，因为放大了之后屏幕变大了，但是我右键移动一段距离之后我发现星球旋转速度太快了，很明显你在不同缩放级别的位移量是写死的，我们不能这么做，我希望要跟当前视角的缩放级别相关。因为我最后其实右键拖拽希望右键按下的地方是跟随我鼠标走的，但是现在放大之后我去平移发现地面移动速度远远大于鼠标的移动速度，比如我鼠标只位移了100px，但是地面移动了1000px，很愚蠢，我希望不要这么做。我希望鼠标移动100px那么星球也移动100px，相当于需要你写计算函数而不是写死角速度。
+2. 修改：现在我决定做修改，绕地心旋转和绕视角中心进行轴旋转现在要拆分出来，然后并且ESC可以配置，现在要对ESC进行拦截，左边一栏是选项，最下面是退出，点击推出要再次弹窗询问推出到桌面还是推出到主页面。然后左边的一栏第一个就是控制，然后写上：绕地心旋转控制：右键；绕视角中心轴旋转：鼠标中轴；当然我的描述可能不对，要根据真实的电脑硬件来写。然后左键点击之后上面就显示按下对应鼠标键进行重新配置。只接受中轴或者右键。然后按下右键就配置为右键，按下中轴就配置中轴，要编写互斥逻辑。
+    然后下面第二行是对灵敏度进行配置，配置的是中轴旋转的灵敏度，默认是100%，往左可以拖拽到10%，往右也可以拖拽到200%。
+    再然后是对缩放进行配置，这个配置是一个下拉选择，滚轮上滚放大和滚轮下滚放大。默认是滚轮上滚放大。
+
+记得修改设计文档。
+
+**实现记录（2026-11-21，v3.5）**：
+
+1. **右键灵敏度写死**：根因在输入层固定 `dragDegreesPerPixel(0.18) × MouseAxisToPixels(18) ≈ 3.24°/px`，
+   与缩放无关。远景（约 4.2R）看着正常；放大后同样 100px 对应的地表范围变大，且旋转速度不变，
+   所以「鼠标 100px、地面 1000px」。修复：新增 `Core/Camera/CameraDragCore.DegreesPerPixel`
+   （`2·d·tan(FOV/2)/屏高 / R`），`PlanetCameraManager` 暴露 `FocusDistance`（= `dist = h(t) + sink`），
+   `DragGlobeByPixels(dxPx,dyPx)` 按当前焦距换算角度 → 拖 100px 画面也走 100px，缩放级别自适应。
+2. **双键拆分 + 设置面板**：新增 `Config/Camera/PlanetInputSettings`（右键=绕地心、中键=绕视角中心轴，
+   互斥只收 1/2，灵敏度 0.1~2.0，滚轮方向，PlayerPrefs `planet.input.*`）；
+   新增 `UI/Settings/PlanetSettingsOverlay`（`RuntimeInitializeOnLoadMethod` 自动挂载 + 单例，
+   Esc 逐级关闭：确认框→按键等待→下拉→面板；左栏「控制/退出」，控制页四行：
+   两个按键重绑、灵敏度 10%~200% 滑块、滚轮方向下拉；退出二次确认「退出到桌面 / 返回主页面」）。
+   面板打开时 `PlanetCameraInputController.SettingsOpen = true`，相机与滚轮全部屏蔽。
+3. **删除按缩放切模式**：`PlanetDragMode.cs`、`ModeSwitchPitchDeg`、`ModeBlendHalfWidthDeg`、
+   `ZoomProfileCore` 的模式权重字段、`CurrentDragMode` 一并移除；HUD 提示同步改为双键口径。
+
+**改动文件**：`Core/Camera/CameraDragCore.cs`（新）、`Config/Camera/PlanetInputSettings.cs`（新）、
+`UI/Settings/PlanetSettingsOverlay.cs`（新）、`Manager/Camera/PlanetCameraManager.cs`、
+`Controller/Camera/PlanetCameraInputController.cs`、`Common/PlanetCameraConstants.cs`、
+`Core/Camera/ZoomProfileCore.cs`、`UI/Camera/PlanetOrbitPage.cs`、`UI/Planet/Demo4PlanetPage.cs`，
+删除 `Common/PlanetDragMode.cs`；
+文档 `docs/代码设计/10-星球视角交互设计.md` 升到 v2.3；
+反思 `docs/问题修复及反思/20261121-v3.4右键灵敏度与按键拆分.md`；
+快照 `code/demo/script/探索/数字孪生v3.4` 同步 7 个源码 + README。
+
+**验证**：`build.ps1 -Clean` 全量重编 Succeeded（删脚本后必须清缓存，否则 CS2001），
+`run.ps1` 启动无 Exception / Shader error；拖拽跟手体感、设置面板交互与持久化由用户实机核对。
+
+**追加修改（2026-11-22）**：按用户要求，设置面板的两个旋转键由「点击后按下鼠标键录入」改为
+**下拉互斥选择**——第一项「绕地心旋转控制」默认鼠标右键，第二项「绕视角中心轴旋转」默认鼠标中键；
+每个下拉只有「鼠标右键 / 鼠标中键（滚轮按下）」两项，选中一项后另一项自动切到剩下的键，
+不再需要按键录入，也不会出现两项相同。改动文件：`UI/Settings/PlanetSettingsOverlay.cs`
+（删 `_awaiting` / `_awaitFrame` 与 `ApplyBinding`，新增 `_keyMenu` 与 `DrawKeyItems`，
+Esc 关闭顺序改为「确认框 → 收起下拉 → 关面板」；下拉项统一在四行之后绘制，避免被下一行遮挡）、
+设计文档第 6 节与 5.1、反思文档 3.2、v3.4 快照与 README。
+验证：增量打包 Succeeded（无 error CS），`run.ps1` 启动无异常。
 
 
 ### v3.5：山体与湖岸轮廓自然化（2026-11-21 ~ 11-22）

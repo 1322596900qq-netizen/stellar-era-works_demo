@@ -1,9 +1,8 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Demo4 动态星球地形页（UI 层，场景入口 Page，纯 IMGUI）。
-/// 职责：生成期间铺满全屏的加载页（转圈 + 阶段名 + 百分比进度条），生成完成后显示星球信息与操作提示；R 换种子重建、Esc 返回主菜单。
+/// 职责：生成期间铺满全屏的加载页（转圈 + 阶段名 + 百分比进度条），生成完成后显示星球信息与操作提示；R 换种子重建。
 /// 不做：不生成地形、不计算网格、不读写文件；进度只读 PlanetManager 交给主线程的快照。
 /// 依赖：PlanetManager（IsBuilt / BuildProgress / BuildStage / RebuildAsync）与 PlanetCameraManager（ForceSnapApply）。
 /// 线程：Update / OnGUI 均在主线程；进度来自后台线程写入的 Volatile 快照，Texture2D 只在主线程创建与销毁。
@@ -45,16 +44,11 @@ public class Demo4PlanetPage : MonoBehaviour
     }
 
     /// <summary>
-    /// 每帧处理 Esc 返回主菜单、平滑进度与 R 换种子重建。
+    /// 每帧平滑进度与 R 换种子重建；Esc 由设置面板（PlanetSettingsOverlay）统一拦截，本页不再处理。
     /// </summary>
-    /// <returns>void；副作用：写入 _shown / _spin；按 R 时修改 planet.seed 并触发 RebuildAsync，按 Esc 时切换场景。</returns>
+    /// <returns>void；副作用：写入 _shown / _spin；按 R 时修改 planet.seed 并触发 RebuildAsync。</returns>
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) && Application.CanStreamedLevelBeLoaded("MainMenu"))
-        {
-            SceneManager.LoadScene("MainMenu");
-            return;
-        }
         if (planet == null) return;
 
         if (!planet.IsBuilt)
@@ -98,7 +92,7 @@ public class Demo4PlanetPage : MonoBehaviour
             : "";
         GUI.Label(new Rect(24, 54, 760, 24), info, _tip);
         GUI.Label(new Rect(24, 78, 900, 24),
-            "滚轮缩放 · 右键/中键环视 · R 换种子重新生成 · Esc 返回主菜单", _tip);
+            "滚轮缩放 · 右键绕地心旋转 · 中键绕轴旋转（可在 Esc 设置里改键）· R 换种子重新生成 · Esc 设置", _tip);
     }
 
     /// <summary>
@@ -131,7 +125,7 @@ public class Demo4PlanetPage : MonoBehaviour
         DrawRect(new Rect(bx, by, bw, bh), new Color(1f, 1f, 1f, 0.09f));
         DrawRect(new Rect(bx, by, bw * Mathf.Clamp01(_shown / 100f), bh), new Color(0.32f, 0.76f, 0.92f, 0.92f));
         GUI.Label(new Rect(bx, by, bw, bh), Mathf.RoundToInt(_shown) + "%", _percentBar);
-        GUI.Label(new Rect(cx - 200f, by + bh + 16f, 400f, 20f), "Esc 返回主菜单", _percent);
+        GUI.Label(new Rect(cx - 200f, by + bh + 16f, 400f, 20f), "Esc 打开设置", _percent);
     }
 
     /// <summary>

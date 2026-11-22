@@ -6,7 +6,7 @@ using UnityEngine;
 ///
 /// 是什么：纯参数 + 派生曲线计算器，内部只做 Mathf 数学运算，不持有相机、Transform 等场景对象。
 /// 职责：按 planetRadius 计算 NearAltitude / FarAltitude / Clearance；给出缩放 t → 高度、t → 默认倾角、
-///       倾角 → 星球全局模式权重、t → 用户俯仰上限、地表高程 → 相机最小球心距。
+///       t → 用户俯仰上限、地表高程 → 相机最小球心距。
 /// 不做：不读输入、不做平滑插值（平滑由 PlanetCameraManager 用 SmoothDamp 完成），不修改相机位姿。
 /// 依赖：Common 层 PlanetCameraConstants 的固定阈值；被 PlanetCameraManager 作为序列化字段持有，
 ///       并由 PlanetOrbitPage 只读调用展示当前高度/倾角。
@@ -54,14 +54,6 @@ public class ZoomProfileCore
     public float pitchUserNearMax = 28f;
     /// <summary>远景（t=1）允许用户额外上拖的最大俯仰偏移（度），默认 6；由 Inspector 写入，远景限制更小以免脱离构图。</summary>
     public float pitchUserFarMax = 6f;
-
-    /// <summary>拖拽模式分界倾角（度，向下为正），默认取 ModeSwitchPitchDeg = 60；大于该值走星球全局模式，否则走地表绕轴模式。</summary>
-    [Header("模式切换")]
-    [Tooltip("倾角大于该值走「星球全局模式」（枢轴=球心，Google Earth 世界拖拽），小于等于走「地表旋转模式」（主轴=地心-P）")]
-    public float planetModePitch = PlanetCameraConstants.ModeSwitchPitchDeg;
-    /// <summary>模式切换过渡带半宽（度），默认取 ModeBlendHalfWidthDeg = 3；分界角 ± 该值内按权重混合两套手势。</summary>
-    [Tooltip("切换过渡带的半宽（度）：分界角±该值之间混合两套手势，避免临界跳变")]
-    public float modeBlendHalfWidth = PlanetCameraConstants.ModeBlendHalfWidthDeg;
 
     /// <summary>防穿地间隙系数（无量纲比例），默认 0.0005；由 Inspector 写入，与半径相乘得到原始安全间隙。</summary>
     [Header("防穿地间隙（相对半径，米）")]
@@ -118,19 +110,6 @@ public class ZoomProfileCore
     {
         t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
         return Mathf.Lerp(pitchNear, pitchFar, t);
-    }
-
-    /// <summary>
-    /// 当前缩放对应的倾角（度，向下为正）上，落在「星球全局模式」的权重。
-    /// 1 = 完全全局（枢轴球心），0 = 完全地表（主轴=地心-P 连线），中间按过渡带平滑混合。
-    /// </summary>
-    /// <param name="pitchDeg">由缩放导出的有效倾角，单位度，通常取 DefaultPitch(t)。</param>
-    /// <returns>0~1 的权重：倾角越大越接近 1。</returns>
-    public float PlanetModeWeight(float pitchDeg)
-    {
-        float half = Mathf.Max(0.01f, modeBlendHalfWidth);
-        return Mathf.SmoothStep(0f, 1f,
-            Mathf.InverseLerp(planetModePitch - half, planetModePitch + half, pitchDeg));
     }
 
     /// <summary>按缩放给出用户可上拖的俯仰上限（度），近端 pitchUserNearMax → 远端 pitchUserFarMax，SmoothStep 平滑。</summary>

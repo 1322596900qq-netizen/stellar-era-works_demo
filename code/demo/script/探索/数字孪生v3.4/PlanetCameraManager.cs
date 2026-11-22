@@ -60,6 +60,9 @@ public class PlanetCameraManager : MonoBehaviour
     /// <summary>最近一次 ApplyPose 实际使用的倾角（度，相对地平向下为正），供输入层判定当前处于哪种拖拽模式。</summary>
     float _pitchEffective;
 
+    /// <summary>最近一次 ApplyPose 算出的「相机到焦点地表点」距离（米），供像素级世界拖拽换算角度。</summary>
+    float _focusDistance;
+
     /// <summary>星球球心世界坐标（米），由 ResolvePlanetBounds 写入；无 planetRoot 时退化为 Vector3.zero。</summary>
     Vector3 _center;
     /// <summary>星球基准半径（米，不含地表起伏），由 ResolvePlanetBounds 依次按 CelestialBody.radius / 渲染包围盒 / config 推导，默认 2000。</summary>
@@ -77,18 +80,13 @@ public class PlanetCameraManager : MonoBehaviour
     /// <summary>当前实际倾角（度，相对当地水平向下为正）：20°=贴地，90°=直视球心。</summary>
     public float EffectivePitchDeg => _pitchEffective;
 
+    /// <summary>相机到焦点地表点的距离（米）：像素级世界拖拽用它折算「每像素转多少度」，近景/远景自动适配。</summary>
+    public float FocusDistance => _focusDistance;
+
     /// <summary>
-    /// 由缩放导出的基准倾角（度）：20°（贴地）→ 90°（星球视角）。
-    /// 模式切换只看它，不受上下拖拽的俯仰偏移影响，保证地表模式的主轴不会因为拖拽丢失。
+    /// 由缩放导出的基准倾角（度）：20°（贴地）→ 90°（星球视角），仅用于 HUD 展示与存档恢复。
     /// </summary>
     public float BasePitchDeg => zoomProfile != null ? zoomProfile.DefaultPitch(_zoomCurrent) : PlanetCameraConstants.MaxPitchDeg;
-
-    /// <summary>「星球全局模式」权重：1=世界拖拽（枢轴为球心），0=绕主轴旋转，中间为平滑过渡带。</summary>
-    public float PlanetModeWeight => zoomProfile != null ? zoomProfile.PlanetModeWeight(BasePitchDeg) : 0f;
-
-    /// <summary>当前右键拖拽模式枚举：只由缩放导出的基准倾角判定，供输入层与 HUD 分支使用。</summary>
-    public PlanetDragMode CurrentDragMode =>
-        BasePitchDeg > PlanetCameraConstants.ModeSwitchPitchDeg ? PlanetDragMode.Globe : PlanetDragMode.SurfaceAxis;
 
     /// <summary>星球本体当前朝向（欧拉角，度）：世界拖拽 / 中键自转会改变它，导出存档时写入 player 段。</summary>
     public Vector3 PlanetEuler => planetRoot != null ? planetRoot.eulerAngles : Vector3.zero;
@@ -149,6 +147,20 @@ public class PlanetCameraManager : MonoBehaviour
     public void DragGlobe(float dxDeg, float dyDeg)
     {
         RotatePlanetByScreenDrag(dxDeg, dyDeg);
+    }
+
+    /// <summary>
+    /// 星球全局模式（Google Earth 世界拖拽）：把屏幕上的点锁在鼠标下，绕地心旋转星球本体。
+    /// 角度由屏幕像素位移换算，位移量与当前缩放级别相关（近景转一点、远景转得多），保证「拖 100px 画面也走 100px」。
+    /// </summary>
+    /// <param name="dxPx">鼠标水平位移（像素，正 = 向右）。</param>
+    /// <param name="dyPx">鼠标竖直位移（像素，正 = 向上）。</param>
+    /// <returns>void；会旋转 planetRoot，不改变焦点与缩放状态。</returns>
+    public void DragGlobeByPixels(float dxPx, float dyPx)
+    {
+        if (targetCamera == null) return;
+        float degPerPx = CameraDragCore.DegreesPerPixel(_focusDistance, _radius, targetCamera.fieldOfView, Screen.height);
+        RotatePlanetByScreenDrag(dxPx * degPerPx, dyPx * degPerPx);
     }
 
     /// <summary>
@@ -341,6 +353,7 @@ public class PlanetCameraManager : MonoBehaviour
         // 相机在中段缩放会被防穿地逻辑硬顶到地面，表现为「缩放进地/穿过星球」。
         float focusSink = blend * (_radius + focusGround);
         float dist = altitude + focusSink;
+        _focusDistance = dist;
 
         float pitch = Mathf.Clamp(zoomProfile.DefaultPitch(t) + pitchUser, zoomProfile.pitchMin, zoomProfile.pitchMax);
         _pitchEffective = pitch;

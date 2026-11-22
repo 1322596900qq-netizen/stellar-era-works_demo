@@ -1,6 +1,6 @@
 /// <summary>
 /// 星球相机交互常量（Common 层）。
-/// 职责：集中存放「星球什么时候切换为绕轴旋转」「最大缩放时相对地面的角度」等固定阈值，
+/// 职责：集中存放「最大缩放时相对地面的角度」「倾角上下限」「鼠标轴换算」等固定阈值，
 /// 让 ZoomProfileCore / PlanetCameraManager / PlanetCameraInputController 只引用常量，逻辑代码里不写魔法值。
 /// 不做：不持有运行时状态、不依赖 Unity 场景对象（纯常量表）。
 /// 被谁用：相机三层（Profile / Rig / Input）与 HUD 展示。
@@ -8,19 +8,6 @@
 /// </summary>
 public static class PlanetCameraConstants
 {
-    /// <summary>
-    /// 拖拽模式分界角（度）：由缩放导出的基准倾角大于该值时，右键走「星球全局（Google Earth）世界拖拽」；
-    /// 小于等于该值时切换为「地表绕轴旋转」。2026-11-21 按用户要求由 45° 调整为 60°。
-    /// 取值依据：取 20°（贴地）~90°（星球视角）区间的偏上位置，保证远景才进世界拖拽、近景稳定在地表模式。
-    /// </summary>
-    public const float ModeSwitchPitchDeg = 60f;
-
-    /// <summary>
-    /// 两种拖拽模式的平滑过渡带半宽（度）：分界角 ± 该值内按权重混合两套手势，避免临界跳变。
-    /// 取值依据：取 3°，约为分界角到两端跨度（60°→20°/90°）的 1/13，只覆盖临界附近，不侵入两种模式的主体区间。
-    /// </summary>
-    public const float ModeBlendHalfWidthDeg = 3f;
-
     /// <summary>
     /// 最大缩放（t = 0，最贴近地表）时视线相对当地地面的角度（度）：贴地俯视 20°。
     /// 取值依据：按星球相机交互设计规格取 20°，兼顾「看到地面细节」与「保留地平线」，避免视线过平导致穿地。
@@ -53,8 +40,8 @@ public static class PlanetCameraConstants
     public const float MouseAxisToPixels = 18f;
 
     /// <summary>
-    /// 中键自转相对右键的灵敏度系数（无量纲，0~1）：只绕星球自身轴心旋转，不参与平移。
-    /// 取值依据：中键仅作辅助翻滚，取 0.4 约为右键的 40%，避免误触时转动过快。
+    /// 绕轴旋转（视角中心轴）相对「度/像素」基准的系数（无量纲，0~1）：100% 灵敏度时每像素转 dragDegreesPerPixel × 该值。
+    /// 取值依据：取 0.4，让默认中轴旋转比世界拖拽更细腻；玩家可在设置里用 10%~200% 灵敏度继续缩放。
     /// </summary>
-    public const float MiddleDragScale = 0.4f;
+    public const float AxisDragBaseScale = 0.4f;
 }
