@@ -1853,6 +1853,10 @@ public class PlanetManager : CelestialBody
         float arid = (_aridVal != null && i < _aridVal.Length) ? _aridVal[i] : 1f;
         float a = 1f - SmoothStep01(Mathf.InverseLerp(_aridCut - 0.035f, _aridCut + 0.01f, arid));
         a *= SmoothRange(14f, 45f, g.shoreDist);   // 沙滩带留空，草从离岸 14m 起渐入
+        // v3.9：矿脉是裸岩资源区，不长草。阈值与地表着色器的矿脉高亮一致（0.35~0.72），
+        // 保证「看得见橙色矿脉」的地方和「没有草」的地方是同一片区域。
+        float ore = (_oreMask != null && i < _oreMask.Length) ? _oreMask[i] : 0f;
+        a *= 1f - SmoothStep01(Mathf.InverseLerp(0.35f, 0.72f, ore));
         g.grass = Mathf.Clamp01(a);
         return g;
     }
@@ -1865,6 +1869,8 @@ public class PlanetManager : CelestialBody
         if (Wet == null || _aridVal == null || i < 0 || i >= Wet.Length) return false;
         if (Wet[i] || Elevation[i] <= waterLevel + 0.35f) return false;
         if (_shoreDist != null && _shoreDist[i] < 45f) return false;
+        // v3.9：矿脉区域不长草（与 SampleGround 同一阈值）
+        if (_oreMask != null && i < _oreMask.Length && _oreMask[i] >= 0.53f) return false;
         return _aridVal[i] < _aridCut - 0.035f;
     }
 

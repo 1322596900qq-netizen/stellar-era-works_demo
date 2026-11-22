@@ -26,7 +26,8 @@ float _TrisPerBlade;        // LOD：每根草 1 / 2 / 3 个三角形
 float _LodWidth;            // LOD：远处加宽倍数
 float _LodShade;            // LOD：远处压暗倍数，让草叶能从同色地面读出来
 float _WidthScale;          // 投影贴图用：把草叶加宽，避免细叶在阴影图上消失
-float _PixelSize;           // 距离 1 米处一个像素对应的世界尺寸（米），用于最小叶宽
+float _PixelSize;           // 距离 1 米处一个像素对应的世界尺寸（米），用于屏幕空间 LOD
+fixed4 _FlatColor;          // v3.8.2：远景草地色，亚像素叶片向它收敛，避免黑白噪点
 float4 _NoGrassRects[4];    // xy = 中心 xz，zw = 半尺寸；被挖过的地方不长草
 
 // v3.0 星球模式：草叶贴到球面上，高度/草地遮罩来自运行时生成的采样贴图
@@ -41,6 +42,14 @@ float _HeightRange;         // 贴图 R 通道编码的高程范围（±米）
 float _WaterLevel;          // 数据层水位（米，相对基准半径）：低于水面的位置不长草
 sampler2D _PatchTex;
 
+// v3.9 远景采样贴图：近贴图只管 0~360m，超出后改查远贴图（2000m），
+// 保证画面里所有青色地面都有草，不会在 360m 处出现「草没了」的硬圆边。
+sampler2D _FarPatchTex;
+float4 _FarPatchTexDir;     // 远景贴图自身中心方向（星球本地空间）
+float _FarPatchSize;        // 远景贴图覆盖边长（米）；≤0 表示尚未构建，跳过远景草
+float _FarGroundElev;       // 远景贴图中心高程（米，相对基准半径）
+float _FarHeightRange;      // 远景贴图 R 通道的高程半幅（米）
+
 // v3.3 世界锚定：叶片挂在「经纬网格的格子」上，而不是相机切平面。
 // 相机移动时格子不跟着动，草才真正长在地面上；格子位置只与世界坐标有关。
 float4 _CellCam;            // xy = 相机脚下所在的经纬格索引（整数部分有效）
@@ -49,12 +58,14 @@ float _CellLonStep;         // 经度方向每格角度（弧度）
 float _CellSide;            // 本环带方格边长（格数，奇数）
 float4 _Meridian;           // xyz = 经度 0 / 赤道方向（世界单位向量）
 float _GrassFade;           // LOD 交界处的密度渐入（0~1，按叶片哈希剔除）
-float _BandFade;            // 相邻环带的交叉淡入宽度（米），避免走路时环带边界“换一批草”
+float _BandFadeIn;          // 内边界交叉淡入宽度（米）：与上一带的外边界共用同一数值，概率互补
+float _BandFadeOut;         // 外边界交叉淡出宽度（米）：与下一带的内边界共用同一数值
 
 // v3.2：地球三圈环流风场
 float4 _PlanetCenter;       // 星球中心（世界坐标）
 float4 _PlanetAxis;         // 自转轴（世界坐标，单位向量）
 float _GrassTime;           // 风场时间（出视频时由取景脚本按固定步长写入）
+float _WindScale;           // v3.8 风摆强度：0=450m 远景不晃，1=100m 以下满摆
 
 // v3.1 草地投影（草影）：沿太阳方向把草正交投影到一张贴图。
 // 用显式的两个平面轴 + 中心点算 UV，不依赖 UNITY_MATRIX_VP 的平台翻转，
@@ -245,7 +256,11 @@ GrassVertexOut GrassBuildVertex(uint vid)
     // 之前用 0.18~0.34 的固定区间，视觉上是一片整齐切面；改成围绕最大值做窄幅随机后，
     // 每根草自身就有高低差，才看得出“草海”的层次。
     float h = _HeightMax * lerp(0.70, 1.0, hash11(bf * 1.37 + _Seed));
-    float w = h * _WidthRatio * (0.80 + 0.40 * hash11(bf * 2.19 + _Seed)) * _LodWidth * _WidthScale;
+    // v3.8.2：叶宽只跟高度成固定比例（宽/高 ≈ 0.085，约 10° 锐角）。
+    // 之前用「最小像素宽度」硬撑亚像素叶片，把 0.34m 高的草横向拉到 1m 宽，
+    // 变成用户看到的钝角大三角；现在亚像素问题只靠颜色收敛去噪，不再加宽、不再剔除。
+    float wRatio = _WidthRatio * (0.80 + 0.40 * hash11(bf * 2.19 + _Seed)) * _LodWidth * _WidthScale;
+    float w = h * wRatio;
     float yaw = hash11(bf * 3.71 + _Seed) * 6.2831853;
 
     float3 upDir;
@@ -281,11 +296,12 @@ GrassVertexOut GrassBuildVertex(uint vid)
         float3 pd = normalize(_PatchDir.xyz);
         float3 relC = rootDir * _PlanetRadius - pd * _PlanetRadius;
         float distC = length(relC);
-        float bandW = max(_BandFade, 1e-3);
+        float bandWIn = max(_BandFadeIn, 1e-3);
+        float bandWOut = max(_BandFadeOut, 1e-3);
         float bandFade = 1.0;
         if (_Inner > 0.01)
-            bandFade *= smoothstep(_Inner - bandW * 0.5, _Inner + bandW * 0.5, distC);
-        bandFade *= 1.0 - smoothstep(_Outer - bandW * 0.5, _Outer + bandW * 0.5, distC);
+            bandFade *= smoothstep(_Inner - bandWIn * 0.5, _Inner + bandWIn * 0.5, distC);
+        bandFade *= 1.0 - smoothstep(_Outer - bandWOut * 0.5, _Outer + bandWOut * 0.5, distC);
         if (hash11(bf * 31.7 + _Seed * 2.03) > bandFade)
         {
             h = 0.0;
@@ -319,13 +335,39 @@ GrassVertexOut GrassBuildVertex(uint vid)
         float3 relT = (rootDirL - td) * _PlanetRadius;
         float2 uv = float2(dot(relT, tt), dot(relT, tb)) / max(_PatchSize, 1.0) + 0.5;
 
-        if (uv.x < 0.002 || uv.x > 0.998 || uv.y < 0.002 || uv.y > 0.998)
+        float4 hm;
+        float elev;
+        bool inNear = uv.x >= 0.002 && uv.x <= 0.998 && uv.y >= 0.002 && uv.y <= 0.998;
+        if (inNear)
         {
-            h = 0.0;
-            w = 0.0;
+            hm = tex2Dlod(_PatchTex, float4(uv, 0.0, 0.0));
+            elev = _GroundElev + (hm.r * 2.0 - 1.0) * _HeightRange;
+        }
+        else
+        {
+            // v3.9：近贴图之外改查远贴图；远贴图没构建好就整根不画，避免插到错误高度
+            float3 ftd = normalize(_FarPatchTexDir.xyz);
+            float3 ftref = abs(ftd.y) > 0.98 ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
+            float3 ftt = normalize(cross(ftref, ftd));
+            float3 ftb = normalize(cross(ftd, ftt));
+            float3 frel = (rootDirL - ftd) * _PlanetRadius;
+            float2 fuv = float2(dot(frel, ftt), dot(frel, ftb)) / max(_FarPatchSize, 1.0) + 0.5;
+            bool inFar = _FarPatchSize > 0.0 &&
+                fuv.x >= 0.002 && fuv.x <= 0.998 && fuv.y >= 0.002 && fuv.y <= 0.998;
+            if (!inFar)
+            {
+                h = 0.0;
+                w = 0.0;
+                hm = 0.0;
+                elev = 0.0;
+            }
+            else
+            {
+                hm = tex2Dlod(_FarPatchTex, float4(fuv, 0.0, 0.0));
+                elev = _FarGroundElev + (hm.r * 2.0 - 1.0) * _FarHeightRange;
+            }
         }
 
-        float4 hm = tex2Dlod(_PatchTex, float4(uv, 0.0, 0.0));
         // 只长在草地上：遮罩低的叶片按随机数剔除，边界是自然变稀而不是一条硬边
         if (hm.g * 0.999 < hash11(bf * 9.13 + _Seed * 1.7))
         {
@@ -333,7 +375,6 @@ GrassVertexOut GrassBuildVertex(uint vid)
             w = 0.0;
         }
 
-        float elev = _GroundElev + (hm.r * 2.0 - 1.0) * _HeightRange;
         // 数据层水位裁剪：草根必须站在数据层的地表高程上，低于水面（湖/海）一律不长草。
         // 只靠采样贴图的 G 通道不够——贴图是有限分辨率的，岸线附近会被双线性插值抹过去，
         // 出现「草长在水里」。这里用高程硬裁一刀，保证任何水深 > 0.35m 的位置绝对无草。
@@ -383,13 +424,45 @@ GrassVertexOut GrassBuildVertex(uint vid)
         baseZ = float3(0.0, 0.0, 1.0);
     }
 
-    // 屏幕最小叶宽：远处叶片不足 1 像素会退化成黑点（之前「绿地上像撒了黑芝麻」的根因）。
-    // _PixelSize = 距离 1 米处一个像素对应的世界尺寸，由 CPU 按相机 fov/屏幕高下发。
+    // 分支里会按地形遮罩/富饶度修正高度，叶宽必须跟着重算，任何距离都保持锐角比例。
+    w = h * wRatio;
+
+    // v3.11：屏幕空间尺寸只算一次，叶宽下限 / 去噪 / 颜色收敛共用。
+    float dcam = 0.0;
+    float hPx = 0.0;
     if (h > 0.0001 && _PixelSize > 0.0)
     {
-        float dcam = distance(_WorldSpaceCameraPos, rootPos);
-        w = max(w, 1.6 * dcam * _PixelSize);
+        dcam = distance(_WorldSpaceCameraPos, rootPos);
+        hPx = h / max(dcam * _PixelSize, 1e-6);
+
+        // 0.34m 高的草在 40m 外只有约 1 像素宽，1080p 下会碎成一片黑白噪点。
+        // 屏幕高 ≥4px 的近景叶片把整叶宽补到约 1.8px：40m 处叶尖夹角约 13°，
+        // 仍然接近用户要求的「约 10° 锐角」，但覆盖率翻倍、成片而不是散点。
+        // 70m 以外（屏幕高 <4px）完全不补宽，远景仍是细锐角，不会出现宽幅钝角三角。
+        if (_WidthScale <= 1.001)
+        {
+            float wGate = smoothstep(3.5, 6.0, hPx);
+            w = max(w, 0.9 * dcam * _PixelSize * wGate);
+        }
     }
+
+    // v3.9 远景处理（关键纠偏）：
+    // 450~100m 的草必须一直在，不能因为「小于 1 像素」就删掉——用户要的是不抽稀、只降三角形。
+    // 这里只做颜色收敛：越远越向地表草色靠拢，消除黑白噪点，但最多收敛 62%，
+    // 保留一点明暗差，248m 俯视也能看出「地上有草」。
+    float farFlat = 0.0;
+    if (hPx > 0.0 && _WidthScale <= 1.001)
+    {
+        // v3.9.2：收敛系数 0.62→0.18。0.62 时远景草几乎与地面同色、1080p 下看不见；
+        // 只收敛不到两成，保留绝大部分草叶本色，远看才读得出一片草。
+        farFlat = saturate(1.0 - (hPx - 1.0) / 7.0) * 0.18;
+    }
+
+    // v3.12 远端压暗：原来靠「每个环带一个 _LodShade 常量」相乘，相邻环带常量不同（0.88/0.86/0.84…），
+    // 环带边界就留下 2~8% 的亮度台阶，60m 俯视时正好是三道同心圆环。
+    // 现在改成按「相机到这根草的真实距离」连续插值：同一根草的颜色只跟距离有关，
+    // 与它属于哪个环带无关，环带边界不再存在任何亮度突变。
+    float shadeFar = lerp(1.0, 0.80, saturate((dcam - 30.0) / 500.0));
 
     float2 lv = BladeLocal(li);
     float3 lp = float3(lv.x * w, lv.y * h, 0.0);
@@ -408,7 +481,7 @@ GrassVertexOut GrassBuildVertex(uint vid)
     {
         // 球面：按纬度带取地球环流风向与周期，幅度已经写成 tan(倾角)
         float3 radial = normalize(g.wpos - _PlanetCenter.xyz);
-        g.wpos += PlanetWindVector(radial, _GrassTime) * bend;
+        g.wpos += PlanetWindVector(radial, _GrassTime) * (bend * _WindScale);
     }
     else
     {
@@ -420,6 +493,10 @@ GrassVertexOut GrassBuildVertex(uint vid)
 
     // 颜色：根深尖浅 + 每根草亮度扰动 + 少量枯叶
     float shade = 0.86 + 0.16 * hash11(bf * 5.11 + _Seed);
+    // v3.11：只有屏幕高度够的草才配「一根一个样」；不足 10px 的叶片把亮度扰动与草簇明暗都收平，
+    // 否则 ±20% 的单根随机 + 草簇斑会碎成一地黑白噪点（用户反馈的「噪点圆环」就是它）。
+    float smallBlade = saturate(1.0 - (hPx - 2.0) / 8.0);
+    shade = lerp(shade, 0.96, smallBlade);
     fixed3 col = lerp(_RootColor.rgb, _TipColor.rgb, lv.y);
     col = lerp(col, _DryColor.rgb, _DryMix * hash11(bf * 7.73 + _Seed));
 
@@ -437,12 +514,20 @@ GrassVertexOut GrassBuildVertex(uint vid)
     // 整片草地才有“光扫过去”的层次；上限压在 1 以内，叶尖不会过曝发白。
     half3 lit = _Ambient.rgb * 0.70 + _SunColor.rgb * (0.18 + ndl * 0.86 + nak * 0.40);
 
-    // 根部自遮挡：越靠近地面越暗，草叶才有扎根感
+    // 根部自遮挡：越靠近地面越暗，草叶才有扎根感。
+    // v3.11：屏幕高不足 8px 的叶片逐步取消根部压暗 —— 这类叶片只有 1~2 像素宽，
+    // 压暗的根会变成满地黑点（远景噪点环），取消后是一片柔和的草色薄雾。
     half ao = lerp(0.48, 1.0, pow(saturate(lv.y), 0.55));
-    // 草簇明暗斑：阳光穿过草簇形成的块状亮/暗
-    half clump = GrassClumpShadow(rootPos.xz);
+    ao = lerp(ao, 1.0, saturate(1.0 - (hPx - 2.0) / 6.0) * 0.90);
+    // 草簇明暗斑：阳光穿过草簇形成的块状亮/暗（小叶片收平，见上）
+    half clump = lerp(GrassClumpShadow(rootPos.xz), 1.0, smallBlade);
 
-    col *= lit * ao * clump * shade * _LodShade;
+    col *= lit * ao * clump * shade * _LodShade * shadeFar;
+
+    // v3.8.2：远景收敛到地表草色。只保留光照与草簇明暗，去掉根尖渐变和根部自遮挡，
+    // 这样亚像素叶片不会在草毯上留下「黑白色噪点」；near 档 farFlat=0，完全不受影响。
+    fixed3 flatCol = _FlatColor.rgb * lit * clump * shade * shadeFar;
+    col = lerp(col, flatCol, farFlat);
 
     g.col = col;
     return g;

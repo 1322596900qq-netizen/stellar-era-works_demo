@@ -16,12 +16,15 @@ using UnityEngine.Rendering;
 /// CPU 只负责“在哪种”：按相机位置把若干同心环的中心传给着色器；
 /// GPU 顶点着色器用 SV_VertexID 直接生成每根草的三角形。
 ///
-/// 四层 LOD（按相机离地高度切换），总量守 maxTriangles：
-///   星球级  ≥900m   不画草，只留地表青色
-///   大陆级  70~900m 每根 1 个三角形（极简剪影）
-///   城市级  7~70m   每根 2 个三角形（稀疏）
-///   建筑级  &lt;7m    每根 3 个三角形（密集完整）
-/// 每档上界向下 fadeIn 米内密度 0→满，避免推进镜头时突然冒草。
+/// v3.9 星球草场分档（严格按「不抽稀只模糊」）：
+///   无草      ≥450m   不画草叶，铺满感交给地表草地毯
+///   远景模糊  450~100m 整屏草叶恒定 1 个三角形，不剔除、不减少根数；颜色只做去噪级收敛
+///   近景详细  &lt;100m   启用圆环：圆内（0~60m）每根 3 个三角形完全详细，圆外 1 个三角形模糊；
+///                     100~110m 为很窄的启用混合带，避免跨过 100m 时瞬间跳变
+/// 覆盖范围：近贴图 720m + 远贴图 2000m，环带按「本帧可见最远地面距离」启用，
+/// 因此画面里所有青色地面都有草，不会在 340m / 720m 处出现硬圆边。
+/// 叶宽严格 = 高度 × widthRatio（约 10° 锐角），任何距离都不横向加宽。
+/// 100m 附近为控制开销，近景带密度按高度从 0.5 平滑回到 1（下降到 60m 才补满）。
 /// </summary>
 [ExecuteAlways]
 [DisallowMultipleComponent]
@@ -82,6 +85,12 @@ public class GrassManager : MonoBehaviour
         public int side = 15;         // 方格边长（格数，奇数）
         /// <summary>每个方格内的草叶数（≥1，绘制量 = side² × perCell）；由 Inspector/内置默认值写入。</summary>
         public int perCell = 10;      // 每格草叶数
+        /// <summary>近景档（&lt;100m）该带的每根草三角形数（1~3）；远景档会按高度从 1 渐升到该值，由内置默认值写入。</summary>
+        public int trisNear = 3;      // 近景档每根草三角形数
+        /// <summary>该带的叶宽倍数（默认 1，保持约 10° 锐角）：只允许整体微调，禁止用来横向撑宽亚像素叶片；由内置默认值写入。</summary>
+        public float widthBoost = 1f; // 叶宽倍数（默认 1，保持锐角）
+        /// <summary>该带的亮度压暗系数（0~1），远处模糊层略压暗以从同色地面里读出来；由内置默认值写入。</summary>
+        public float shade = 1f;      // 亮度压暗
     }
 
     /// <summary>草场跟随目标 Transform（通常指向主相机）：提供绘制中心与离地高度；可为空，为空时回退 Camera.main 或自身位置。</summary>
@@ -108,12 +117,29 @@ public class GrassManager : MonoBehaviour
         new Ring { inner = 58f,   outer = 85f,   density = 0.495f },
     };
 
-    /// <summary>不画草的最高相机离地高度（米，默认 20）：高于它不再绘制草叶，只保留地表草毯；由 Inspector 写入。</summary>
-    [Header("四层 LOD（由细到粗）")]
-    [Tooltip("高于此高度不再画草叶：更远的叶宽不足 1 像素，画出来就是黑点，铺满感交给地表草毯")]
-    public float planetHeight = 20f;              // 高于此高度完全不长草
+    /// <summary>不画草的最高相机离地高度（米，默认 450）：高于它不再绘制草叶，只保留地表草毯；由 Inspector 写入。</summary>
+    [Header("v3.8 星球草场分档")]
+    [Tooltip("高于此高度不再画草叶：远景铺满感交给地表草地毯；450m 以下才开始出现模糊草")]
+    public float planetHeight = 450f;             // 高于此高度完全不长草
     /// <summary>接近 planetHeight 时的密度渐出区间（米，≥0.01）：避免高度到顶时草突然消失；由 Inspector 写入。</summary>
-    public float planetFadeOut = 10f;             // 接近 planetHeight 时密度渐出（米），避免硬切
+    public float planetFadeOut = 60f;             // 接近 planetHeight 时密度渐出（米），避免硬切
+    /// <summary>近景详细档的临界高度（米，默认 100）：低于它草叶达到满三角形数并满强度摆动；由 Inspector 写入。</summary>
+    [Tooltip("低于此高度进入近景详细档：每根 3 个三角形、风摆满强度")]
+    public float planetDetailHeight = 100f;       // 近景详细档临界高度
+    /// <summary>采样贴图覆盖边长（米，默认 720，覆盖半径 360m）：负责近景高精度高程与草地遮罩；由 Inspector 写入。</summary>
+    [Tooltip("近景采样贴图覆盖边长（米）：720 覆盖 0~360m 的高精度草场")]
+    public float patchSize = 720f;
+    /// <summary>远景采样贴图覆盖边长（米，默认 2000，覆盖半径 1000m）：负责 360m 以外直到地平线的青色地面；由 Inspector 写入。</summary>
+    [Tooltip("远景采样贴图覆盖边长（米）：2000 覆盖到 1000m，保证整屏青色地面都有草")]
+    public float farPatchSize = 2000f;
+    /// <summary>远景采样贴图边长（像素，64~512），比近景粗但只需覆盖远处亚像素草；由 Inspector 写入。</summary>
+    [Range(64, 512)] public int farPatchTextureSize = 512;
+    /// <summary>100m 圆环启用时的混合宽度（米，≥0）：100~110m 内三角形数从 1 过渡到满值，避免瞬间跳变；由 Inspector 写入。</summary>
+    [Tooltip("圆环启用混合带宽度（米）：0 = 100m 硬切，10 = 100~110m 平滑过渡")]
+    [Range(0f, 20f)] public float ringBlendHeight = 10f;
+    /// <summary>远景草地色（v3.8.2）：亚像素叶片向它收敛，避免远景出现黑白噪点；由 Inspector 写入。</summary>
+    [Tooltip("远景草地色：亚像素叶片收敛到该颜色，与地表草色接近即可")]
+    public Color flatColor = new Color(0.42f, 0.72f, 0.28f, 1f);
     /// <summary>LOD 档位数组（由细到粗，maxHeight 递增）；由 Inspector 写入，ResolveLodIndex 按高度选档。</summary>
     public LodConfig[] lods = new LodConfig[]
     {
@@ -122,9 +148,9 @@ public class GrassManager : MonoBehaviour
         new LodConfig { name = "大陆级", maxHeight = 900f, fadeIn = 150f,  trisPerBlade = 1, radius = 600f, density = 0.40f, widthBoost = 6.0f, shade = 0.72f },
     };
 
-    /// <summary>四档合计三角形硬上限（个，默认 80 万）：超出时按比例整体缩减草叶数；由 Inspector 写入。</summary>
-    [Tooltip("四档合计三角形上限（GTX 1650 实测约 0.85ms/百万，留余量取 80 万）")]
-    public int maxTriangles = 800000;
+    /// <summary>四档合计三角形硬上限（个，默认 130 万）：超出时按比例整体缩减草叶数；由 Inspector 写入。</summary>
+    [Tooltip("四档合计三角形上限（GTX 1050 实测约 1.0ms/百万，130 万约 1.4ms，仍在 2ms 阈值内）")]
+    public int maxTriangles = 1300000;
 
     /// <summary>不长草的矩形区域（最多 4 个）：xy=中心 xz，zw=半尺寸（米）；由 Inspector 或运行时代码写入，绘制时上传给着色器。</summary>
     [Header("不长草区域（挖掘坑 / 土堆）：xy = 中心 xz，zw = 半尺寸")]
@@ -135,8 +161,11 @@ public class GrassManager : MonoBehaviour
     public bool planetMode = false;
     /// <summary>星球数据源：球面模式下的地表高程、草地遮罩与半径来源；可为空，为空时退回相机切平面模式；由 Inspector 写入。</summary>
     public PlanetManager planet;
-    /// <summary>球面采样贴图边长（像素，64~256）：越大高程越精确、后台重建越慢；由 Inspector 写入。</summary>
-    [Range(64, 256)] public int patchTextureSize = 128;
+    /// <summary>球面采样贴图边长（像素，64~512）：越大高程越精确、后台重建越慢；由 Inspector 写入。</summary>
+    [Range(64, 512)] public int patchTextureSize = 320;
+    /// <summary>星球模式环带配置（可选）：留空使用内置 v3.8 分档；由 Inspector 写入，ResolveBands 只读。</summary>
+    [Tooltip("星球模式环带（留空用内置 v3.8 分档：0~60m 近景 + 60~340m 模糊层）")]
+    public Band[] planetBands;
     /// <summary>是否把草场锁在固定方向：出图/录视频时避免镜头下降反复重建高度图；由 Inspector 或出图脚本写入。</summary>
     [Tooltip("出图/录视频时把草场锁在固定点，避免镜头下降时反复重建高度图")]
     public bool lockPatchDirection = false;
@@ -149,7 +178,8 @@ public class GrassManager : MonoBehaviour
     /// <summary>单根草的最大高度（米，≥heightMin）；由 Inspector 写入，ApplyMaterialProperties 下发给材质。</summary>
     public float heightMax = 0.34f;
     /// <summary>草叶宽度与高度之比（0.02~0.30，无量纲）；由 Inspector 写入，ApplyMaterialProperties 下发给材质。</summary>
-    [Range(0.02f, 0.30f)] public float widthRatio = 0.060f;
+    [Tooltip("叶宽比（半宽/高）：0.085 ≈ 顶角 9.7°，保证小草是约 10° 的锐角")]
+    [Range(0.02f, 0.30f)] public float widthRatio = 0.085f;
     /// <summary>风摆强度（0~1，0=不摆）；由 Inspector 写入，ApplyMaterialProperties 下发给材质。</summary>
     [Range(0f, 1f)] public float windStrength = 0.14f;
     /// <summary>风场推进速度（无量纲比例，&gt;0 越快）；由 Inspector 写入，ApplyMaterialProperties 下发给材质。</summary>
@@ -227,6 +257,8 @@ public class GrassManager : MonoBehaviour
     bool _logged;
     /// <summary>上次打印日志时的 LOD 档位名，用于档位切换时再打印一次；由 DrawPlanet 写入。</summary>
     string _lastLoggedLod;
+    /// <summary>上次打印日志时的可见最远距离（米），变化超过 120m 再打印，避免刷屏。</summary>
+    float _lastLoggedDMax = -999f;
 
     // 用 CommandBuffer 画而不是 Graphics.DrawProcedural + MaterialPropertyBlock：
     // 独立播放器里 MPB 对 procedural draw 不可靠（参数没下发 → _Outer=0 → 叶片全退化 → 画了等于没画）。
@@ -253,10 +285,16 @@ public class GrassManager : MonoBehaviour
 
     /// <summary>当前档位实际绘制的草叶总数（根），每帧由 ComputeCounts/EmitFlat/EmitPlanet 写入；性能表只读。</summary>
     public int TotalBlades { get; private set; }
-    /// <summary>当前档位三角形总数（个）= 草叶总数 × 每根三角形数，供性能统计读取。</summary>
-    public int TotalTriangles => TotalBlades * TrisPerBlade;
-    /// <summary>当前档位每根草的三角形数（1/2/3），由 ComputeCounts/EmitFlat/EmitPlanet 写入。</summary>
+    /// <summary>当前一帧提交的三角形总数（个），逐带把「草叶数 × 该带每根三角形数」累加；性能统计与设计文档只读。</summary>
+    public int TotalTriangles { get; private set; }
+    /// <summary>近景带（0~60m，最高 3 三角形/根）本帧贡献的三角形数；由 EmitPlanet 写入，性能表只读。</summary>
+    public int NearTriangles { get; private set; }
+    /// <summary>模糊带（60~1000m，1 三角形/根）本帧贡献的三角形数；由 EmitPlanet 写入，性能表只读。</summary>
+    public int FarTriangles { get; private set; }
+    /// <summary>当前档位每根草的三角形数（1/2/3，档位内的代表值），由 ComputeCounts/EmitFlat/EmitPlanet 写入。</summary>
     public int TrisPerBlade { get; private set; }
+    /// <summary>当前采样贴图覆盖边长（米），由 UploadPatch 写入，性能报告与设计文档只读。</summary>
+    public float PatchSizeMeters => _patchSize;
     /// <summary>当前 LOD 档位显示名（如「建筑级」「星球级」），由 ComputeCounts/Draw 写入，日志与 HUD 只读。</summary>
     public string CurrentLodName { get; private set; } = "星球级";
     /// <summary>最近一次计算的相机离地高度（米，负值表示相机在地面以下），由 CurrentCameraHeight/Draw/DrawPlanet 写入。</summary>
@@ -313,16 +351,32 @@ public class GrassManager : MonoBehaviour
     static readonly int MeridianId = Shader.PropertyToID("_Meridian");
     /// <summary>着色器参数 _GrassFade 的 ID（整体密度渐入系数，0~1）。</summary>
     static readonly int GrassFadeId = Shader.PropertyToID("_GrassFade");
-    /// <summary>着色器参数 _BandFade 的 ID（环带边界交叉淡入宽度，米）。</summary>
-    static readonly int BandFadeId = Shader.PropertyToID("_BandFade");
+    /// <summary>着色器参数 _BandFadeIn 的 ID（环带内边界交叉淡入宽度，米）。</summary>
+    static readonly int BandFadeInId = Shader.PropertyToID("_BandFadeIn");
+    /// <summary>着色器参数 _BandFadeOut 的 ID（环带外边界交叉淡出宽度，米）。</summary>
+    static readonly int BandFadeOutId = Shader.PropertyToID("_BandFadeOut");
     /// <summary>着色器参数 _PlanetCenter 的 ID（星球球心世界坐标，米）。</summary>
     static readonly int PlanetCenterId = Shader.PropertyToID("_PlanetCenter");
     /// <summary>着色器参数 _PlanetAxis 的 ID（星球自转轴世界方向，单位向量）。</summary>
     static readonly int PlanetAxisId = Shader.PropertyToID("_PlanetAxis");
     /// <summary>着色器参数 _GrassTime 的 ID（风场当前时间，秒）。</summary>
     static readonly int GrassTimeId = Shader.PropertyToID("_GrassTime");
+    /// <summary>着色器参数 _WindScale 的 ID（风摆强度随高度渐入系数，0=不晃、1=满摆）。</summary>
+    static readonly int WindScaleId = Shader.PropertyToID("_WindScale");
+    /// <summary>着色器参数 _FarPatchTex 的 ID（远景高程/草地遮罩采样贴图，覆盖 360m 以外）。</summary>
+    static readonly int FarPatchTexId = Shader.PropertyToID("_FarPatchTex");
+    /// <summary>着色器参数 _FarPatchTexDir 的 ID（远景采样贴图自身的中心方向，星球本地空间）。</summary>
+    static readonly int FarPatchTexDirId = Shader.PropertyToID("_FarPatchTexDir");
+    /// <summary>着色器参数 _FarGroundElev 的 ID（远景采样贴图中心处的地表高程，米）。</summary>
+    static readonly int FarGroundElevId = Shader.PropertyToID("_FarGroundElev");
+    /// <summary>着色器参数 _FarPatchSize 的 ID（远景采样贴图覆盖边长，米）。</summary>
+    static readonly int FarPatchSizeId = Shader.PropertyToID("_FarPatchSize");
+    /// <summary>着色器参数 _FarHeightRange 的 ID（远景采样贴图归一化高程的半幅，米）。</summary>
+    static readonly int FarHeightRangeId = Shader.PropertyToID("_FarHeightRange");
     /// <summary>着色器参数 _PixelSize 的 ID（距离 1 米处单像素对应的世界尺寸，米/像素）。</summary>
     static readonly int PixelSizeId = Shader.PropertyToID("_PixelSize");
+    /// <summary>着色器参数 _FlatColor 的 ID（远景草地色，亚像素叶片向它收敛）。</summary>
+    static readonly int FlatColorId = Shader.PropertyToID("_FlatColor");
     /// <summary>着色器参数 _WidthScale 的 ID（绘制通道的叶宽倍率：主渲染 1、草影 shadowWidthBoost）。</summary>
     static readonly int WidthScaleId = Shader.PropertyToID("_WidthScale");
     /// <summary>着色器参数 _GrassShadowTex 的 ID（草地投影贴图）。</summary>
@@ -356,7 +410,7 @@ public class GrassManager : MonoBehaviour
     /// <summary>后台构建的采样贴图数据（纯值类型，不引用任何 Unity 对象，可安全跨线程传递）。</summary>
     struct PatchData
     {
-        /// <summary>贴图边长（像素，32~256）。</summary>
+        /// <summary>贴图边长（像素，32~512）。</summary>
         public int n;
         /// <summary>RGBA32 像素数组（长度 n²；R=归一化高程、G=草地遮罩、B=富饶度、A=255）。</summary>
         public Color32[] pixels;
@@ -381,6 +435,26 @@ public class GrassManager : MonoBehaviour
     /// <summary>最近一次请求的 LOD 索引（-99=尚未请求）；由 RequestPatch 写入。</summary>
     int _patchReqLod = -99;
 
+    // v3.9：远景采样贴图，负责 360m 以外直到地平线的青色地面，避免出现「草到 340m 就断掉」的圆边
+    /// <summary>远景采样贴图（覆盖 farPatchSize 米）；由 UploadPatch 写入，main-thread 独占。</summary>
+    Texture2D _farPatchTex;
+    /// <summary>远景采样贴图中心方向（星球本地空间单位向量）；由 UploadPatch 写入。</summary>
+    Vector3 _farPatchTexDir = Vector3.up;
+    /// <summary>远景采样贴图中心处地表高程（米）；由 UploadPatch 写入。</summary>
+    float _farPatchCenterElev;
+    /// <summary>远景采样贴图覆盖边长（米，≥60）；由 UploadPatch 写入。</summary>
+    float _farPatchSize;
+    /// <summary>远景采样贴图高程归一化半幅（米，≥1）；由 UploadPatch 写入。</summary>
+    float _farPatchHeightRange;
+    /// <summary>远景采样贴图对应的 LOD 索引（-2=无贴图）；由 UploadPatch/ReleasePatchTexture 写入。</summary>
+    int _farPatchLod = -2;
+    /// <summary>正在后台构建的远景采样贴图任务；null 表示无任务。</summary>
+    System.Threading.Tasks.Task<PatchData> _farPatchTask;
+    /// <summary>最近一次请求的远景采样贴图中心方向（世界单位向量），用于判断是否需要重建。</summary>
+    Vector3 _farPatchReqDir;
+    /// <summary>最近一次请求的远景 LOD 索引（-99=尚未请求）。</summary>
+    int _farPatchReqLod = -99;
+
     /// <summary>启用时补齐草地材质并注册相机预渲染回调（ExecuteAlways 下编辑模式也会执行）。</summary>
     /// <returns>void；会创建 _mat，并把 OnPreRenderCallback 挂到 Camera.onPreRender。</returns>
     void OnEnable()
@@ -397,19 +471,29 @@ public class GrassManager : MonoBehaviour
         DetachCommandBuffer();
         ReleaseShadowTexture();
         TotalBlades = 0;
-        _patchTask = null;   // 后台构建结果直接丢弃
+        _patchTask = null;       // 后台构建结果直接丢弃
+        _farPatchTask = null;    // 远景构建结果同样丢弃
         ReleasePatchTexture();
     }
 
-    /// <summary>释放球面采样贴图并复位档位记录（主线程调用）。</summary>
-    /// <returns>void；_patchTex 置空，下一次 PumpPatch 会重新创建。</returns>
+    /// <summary>释放球面采样贴图（近景 + 远景）并复位档位记录（主线程调用）。</summary>
+    /// <returns>void；_patchTex/_farPatchTex 置空，下一次 PumpPatch 会重新创建。</returns>
     void ReleasePatchTexture()
     {
-        if (_patchTex == null) return;
-        if (Application.isPlaying) Destroy(_patchTex);
-        else DestroyImmediate(_patchTex);
-        _patchTex = null;
+        if (_patchTex != null)
+        {
+            if (Application.isPlaying) Destroy(_patchTex);
+            else DestroyImmediate(_patchTex);
+            _patchTex = null;
+        }
+        if (_farPatchTex != null)
+        {
+            if (Application.isPlaying) Destroy(_farPatchTex);
+            else DestroyImmediate(_farPatchTex);
+            _farPatchTex = null;
+        }
         _patchLod = -2;
+        _farPatchLod = -2;
     }
 
     /// <summary>相机预渲染回调：只处理目标相机，确保 CommandBuffer 已挂载后提交本帧草叶绘制。</summary>
@@ -566,6 +650,9 @@ public class GrassManager : MonoBehaviour
         {
             for (int i = 0; i < outCounts.Length; i++) outCounts[i] = 0f;
             TotalBlades = 0;
+            TotalTriangles = 0;
+            NearTriangles = 0;
+            FarTriangles = 0;
             TrisPerBlade = 0;
             CurrentLodName = "星球级";
             return;
@@ -602,6 +689,9 @@ public class GrassManager : MonoBehaviour
 
         TotalBlades = total;
         TrisPerBlade = cfg.trisPerBlade;
+        TotalTriangles = total * cfg.trisPerBlade;
+        NearTriangles = TotalTriangles;
+        FarTriangles = 0;
         CurrentLodName = cfg.name;
     }
 
@@ -773,6 +863,8 @@ public class GrassManager : MonoBehaviour
         cb.SetGlobalFloat(PlanetModeId, 0f);
         cb.SetGlobalFloat(GrassTimeId, CurrentWindTime);
         cb.SetGlobalFloat(PixelSizeId, PixelMeters(_cbCam != null ? _cbCam : Camera.current));
+        // 切平面（GrassLab）保留原行为：远景只做颜色收敛，不剔除任何草
+        cb.SetGlobalColor(FlatColorId, flatColor);
         cb.SetGlobalFloat(TrisId, TrisPerBlade);
         cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
         cb.SetGlobalFloat(LodShadeId, cfg.shade);
@@ -834,50 +926,64 @@ public class GrassManager : MonoBehaviour
         float radius = planet.radius;
         Vector3 camOffset = cam.transform.position - center;
         Vector3 camDir = camOffset.normalized;
-        Vector3 patchDir = (lockPatchDirection && lockedPatchDirection.sqrMagnitude > 1e-6f)
-            ? lockedPatchDirection.normalized
-            : camDir;
 
         var camGround = planet.SampleGround(ToLocalDir(camDir));
         if (!camGround.valid)
         {
-            TotalBlades = 0;
-            TrisPerBlade = 0;
-            CurrentLodName = "星球级";
+            ResetPlanetStats("无草");
             ClearShadowDraws();
             return;
         }
 
         CameraHeight = camOffset.magnitude - (radius + camGround.elevation);
 
-        int lod = ResolveLodIndex(CameraHeight);
-        if (lod < 0)
+        // v3.11：草场中心改成「视线落点」（而不是相机正下方）。
+        // 俯角 33° / 离地 37m 时，画面下边缘已经在星下点外 18.9m，
+        // 以星下点为中心会让 0~20m 的 62~160 根/m² 高密度带整片落在画面外，
+        // 屏幕上只剩 20m 以外的稀薄层 —— 这就是「37m 了还没几根草」的直接原因。
+        // 落点距离限制在 2.5H 以内：俯视时自然退回星下点，平视时也不会甩到地平线外。
+        Vector3 viewDir = ViewCenterDirection(cam, camOffset, camDir, radius + camGround.elevation);
+        Vector3 patchDir = (lockPatchDirection && lockedPatchDirection.sqrMagnitude > 1e-6f)
+            ? lockedPatchDirection.normalized
+            : viewDir;
+
+        // v3.8：450m 以上不画草叶，铺满感交给地表青草毯
+        if (CameraHeight >= planetHeight)
         {
-            // 星球级：不画草，只露出地表青色
-            TotalBlades = 0;
-            TrisPerBlade = 0;
-            CurrentLodName = "星球级";
+            ResetPlanetStats("无草");
             ClearShadowDraws();
             return;
         }
 
-        var cfg = lods[lod];
-        var bands = ResolveBands(cfg, lod);
-        TrisPerBlade = cfg.trisPerBlade;
-        CurrentLodName = cfg.name;
+        // detail: 450m → 0（每根 1 三角形、不摆），100m 及以下 → 1（每根 3 三角形、满摆）
+        float detail = Mathf.SmoothStep(0f, 1f,
+            Mathf.InverseLerp(planetHeight, planetDetailHeight, CameraHeight));
 
-        // LOD 交界处用叶片哈希做密度渐入（几何量不变，不会闪）
-        float fade = FadeFactor(cfg, CameraHeight) * Mathf.Clamp01(densityScale);
-
-        // 接近 planetHeight 时整片草叶渐出：这个高度以上叶宽已经不足 1 像素，
-        // 再画只会得到一片黑点，所以干脆淡到 0，把铺满感交给地表草毯。
+        // 接近 planetHeight 时整片草叶渐出，避免镜头刚降到 450m 时突然冒出一整片草
         float topT = Mathf.Clamp01((planetHeight - CameraHeight) / Mathf.Max(planetFadeOut, 0.01f));
-        fade *= topT * topT * (3f - 2f * topT);
+        float fade = topT * topT * (3f - 2f * topT) * Mathf.Clamp01(densityScale);
 
-        // 采样贴图边长：取覆盖半径的 2 倍（原来 3 倍，贴图分辨率在高程上对应的误差太大，
-        // 会出现草根浮空/埋进地里）。2 倍刚好把最外环带盖住。
-        float patchSize = Mathf.Max(60f, cfg.radius * 2f);
-        RequestPatch(patchDir, patchSize, lod);
+        // 采样贴图固定 720m：必须完整盖住 340m 环带，否则超过贴图边缘的草会被裁掉，
+        // 远看就是一个硬圆边（v3.8 首版 400m 贴图正是 200m 外直接消失，导致圆形突兀）。
+        bool detailed = CameraHeight < planetDetailHeight;
+
+        // v3.9：圆环（内详外模）只在 100m 以下启用；100~110m 为很窄的启用混合带，避免瞬间跳变。
+        float ringBlend = Mathf.Max(ringBlendHeight, 0.01f);
+        float ringT = Mathf.Clamp01((planetDetailHeight + ringBlend - CameraHeight) / ringBlend);
+        // 100m 附近按比例抽稀近景带（用户要求：100m 超过 2ms 就减半，继续放大再补满）。
+        // v3.9.2：100m 实测约 2.0ms，抽稀下限由 0.5 降到 0.42，70m 以下恢复满密度。
+        // v3.12：远景密度提高后 100m 实测 2.01~2.03ms（贴着阈值），按用户规则继续按比例抽稀到 0.36。
+        float nearDensity = Mathf.Lerp(0.36f, 1f,
+            Mathf.Clamp01((planetDetailHeight - CameraHeight) / 30f));
+
+        // v3.9：本帧可见的最远地面距离，只启用落在视野内的环带，避免白画大量屏幕外三角形
+        float dMax = VisibleGroundDistance(cam, camDir, radius, camGround.elevation, CameraHeight);
+
+        // 采样贴图仍以星下点为中心：贴图 720m（±360m）本来就覆盖得到视线落点附近的草，
+        // 若跟着落点走，转动视角就会每 72m 触发一次重建（草会一阵阵跳）。环带中心与贴图中心是解耦的。
+        RequestPatch(camDir, patchSize, 0);
+        // 远景贴图负责 360m 以外：只有确实能看到那么远时才构建，覆盖到地平线附近的青色地面
+        if (dMax > patchSize * 0.45f) RequestFarPatch(camDir, 0);
         PumpPatch();
 
         // 经纬基准：轴 + 经度 0 方向。都用星球本体的固定朝向，格子才是世界锚定的。
@@ -891,41 +997,129 @@ public class GrassManager : MonoBehaviour
         float lonCam = Mathf.Atan2(Vector3.Dot(patchDir, east0), Vector3.Dot(patchDir, meridian));
         float cosLatCam = Mathf.Max(Mathf.Cos(latCam), 0.2f);
 
+        CurrentLodName = (detailed || ringT > 0.01f) ? "近景详细级" : "远景模糊级";
+        TrisPerBlade = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(1f, 3f, ringT)), 1, 3);
+
         if (_patchTex == null)
         {
-            // 首帧贴图还在后台算：先不画，避免把草插到错误高度
+            // 首帧 / 换档后贴图还在后台算：先不画，避免把草插到错误高度
             TotalBlades = 0;
+            TotalTriangles = 0;
+            NearTriangles = 0;
+            FarTriangles = 0;
             ClearShadowDraws();
             return;
         }
 
-        EmitPlanet(_cb, 0, cfg, bands, meridian, latCam, lonCam, cosLatCam, patchDir, radius, fade);
+        var bands = (planetBands != null && planetBands.Length > 0) ? planetBands : ResolveBands();
+        EmitPlanet(_cb, 0, bands, meridian, latCam, lonCam, cosLatCam, patchDir, radius,
+                   fade, detail, ringT, nearDensity, dMax);
 
         // 额外深度 Pass：等价于把球面草再画进一次阴影贴图（只写深度）
         if (extraDepthPass && _depthCb != null)
         {
             _depthCb.Clear();
-            EmitPlanet(_depthCb, ShadowPass, cfg, bands, meridian, latCam, lonCam, cosLatCam, patchDir, radius, fade);
+            EmitPlanet(_depthCb, ShadowPass, bands, meridian, latCam, lonCam, cosLatCam, patchDir, radius,
+                       fade, detail, ringT, nearDensity, dMax);
         }
         else if (_depthCb != null)
         {
             _depthCb.Clear();
         }
 
-        if (!_logged || _lastLoggedLod != CurrentLodName)
+        if (!_logged || _lastLoggedLod != CurrentLodName || Mathf.Abs(_lastLoggedDMax - dMax) > 120f)
         {
             _logged = true;
             _lastLoggedLod = CurrentLodName;
+            _lastLoggedDMax = dMax;
             Debug.Log($"[Grass/Planet] LOD={CurrentLodName} h={CameraHeight:F1}m patch={_patchSize:F0}m " +
-                      $"blades={TotalBlades} tris={TotalTriangles} bands={bands.Length} fade={fade:F2}");
+                      $"detail={detail:F2} ring={ringT:F2} nearDens={nearDensity:F2} dMax={dMax:F0}m " +
+                      $"blades={TotalBlades} tris={TotalTriangles} " +
+                      $"(near {NearTriangles} + far {FarTriangles}) fade={fade:F2}");
         }
+    }
+
+    /// <summary>
+    /// v3.11：求「视线落点」的球面方向，作为草场环带中心。
+    /// 用相机前向与地表近似球（半径 = 星球半径 + 星下点高程）求交；
+    /// 落点到星下点的弦长夹在 [1m, 2.5H]（上限 1000m）：俯视时几乎等于星下点，平视时也不会甩出远景贴图。
+    /// </summary>
+    /// <param name="cam">当前相机；为空时返回星下点方向。</param>
+    /// <param name="camOffset">相机相对星球中心的位置向量。</param>
+    /// <param name="camDir">相机正下方的单位方向。</param>
+    /// <param name="groundRadius">地表近似球半径（米）。</param>
+    /// <returns>草场中心单位方向（世界空间）。</returns>
+    Vector3 ViewCenterDirection(Camera cam, Vector3 camOffset, Vector3 camDir, float groundRadius)
+    {
+        if (cam == null || CameraHeight <= 1f) return camDir;
+
+        Vector3 rd = cam.transform.forward;
+        float b = Vector3.Dot(camOffset, rd);
+        float c = camOffset.sqrMagnitude - groundRadius * groundRadius;
+        float disc = b * b - c;
+        if (disc <= 0f) return camDir;
+
+        float t = -b - Mathf.Sqrt(disc);      // 取近端交点
+        if (t <= 0.5f) return camDir;
+        Vector3 hitDir = (camOffset + rd * t).normalized;
+
+        float chord = (hitDir - camDir).magnitude * groundRadius;
+        if (chord < 1f) return camDir;
+
+        float maxChord = Mathf.Clamp(CameraHeight * 2.5f, 40f, farPatchSize * 0.5f);
+        if (chord <= maxChord) return hitDir;
+
+        // 超上限：把落点沿大圆往星下点收回，保证环带仍落在贴图范围内
+        float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(camDir, hitDir), -1f, 1f));
+        float want = Mathf.Acos(Mathf.Clamp(
+            1f - maxChord * maxChord / (2f * groundRadius * groundRadius), -1f, 1f));
+        return Vector3.Slerp(camDir, hitDir, ang > 1e-5f ? Mathf.Clamp01(want / ang) : 0f).normalized;
+    }
+
+    /// <summary>
+    /// 估算本帧能看到的最远地面距离（米）。
+    /// 俯视时取「画面上边缘与地面的交点」；接近平视时取星球地平线距离。
+    /// 用来裁掉屏幕外的环带，避免为了覆盖地平线而把所有三角形都画一遍。
+    /// </summary>
+    /// <param name="cam">当前相机；可为空，为空时按 60° FOV 计算。</param>
+    /// <param name="camDir">相机正下方的星球方向（单位向量）。</param>
+    /// <param name="radius">星球基准半径（米）。</param>
+    /// <param name="groundElev">相机星下点地表高程（米）。</param>
+    /// <param name="height">相机离地高度（米）。</param>
+    /// <returns>可见最远地面距离（米），已加上 40m 余量并夹在 [120, farPatchSize/2+40]。</returns>
+    float VisibleGroundDistance(Camera cam, Vector3 camDir, float radius, float groundElev, float height)
+    {
+        float h = Mathf.Max(height, 0.1f);
+        float horizon = Mathf.Sqrt(2f * (radius + Mathf.Max(groundElev, 0f)) * h + h * h);
+        float halfFov = (cam != null ? cam.fieldOfView : 60f) * 0.5f;
+        float fwd = cam != null ? Vector3.Dot(cam.transform.forward, camDir) : -1f;
+        float pitchDown = Mathf.Asin(Mathf.Clamp(-fwd, -1f, 1f)) * Mathf.Rad2Deg;
+        float top = pitchDown - halfFov;   // 画面上边缘相对地平线的俯角
+        float d = top > 0.5f ? h / Mathf.Tan(top * Mathf.Deg2Rad) : horizon;
+        // v3.11：必须按地平线截断。之前只加了 40m 余量就直接返回，
+        // 俯角 33° / 离地 37m 时算出 709m 的「可见距离」，把 600~1000m 环带（约 24 万三角形）
+        // 全画在地平线以下看不见的地方，近景带反而被预算挤到只剩一半密度。
+        d = Mathf.Min(d, horizon);
+        return Mathf.Clamp(d + 40f, 120f, Mathf.Max(farPatchSize * 0.5f, patchSize * 0.5f) + 40f);
+    }
+
+    /// <summary>不画草时把统计清零并记录档位名。</summary>
+    /// <param name="name">档位显示名（如「无草」）。</param>
+    /// <returns>void；只写统计属性。</returns>
+    void ResetPlanetStats(string name)
+    {
+        TotalBlades = 0;
+        TotalTriangles = 0;
+        NearTriangles = 0;
+        FarTriangles = 0;
+        TrisPerBlade = 0;
+        CurrentLodName = name;
     }
 
     /// <summary>球面模式的整片草叶提交（主渲染 / 阴影共用）。</summary>
     /// <param name="cb">目标 CommandBuffer，不能为空。</param>
     /// <param name="pass">材质 Pass 索引（0=主渲染，1=阴影）。</param>
-    /// <param name="cfg">当前 LOD 档位配置，不能为空。</param>
-    /// <param name="bands">本档环带数组，不能为空。</param>
+    /// <param name="bands">本帧环带数组，不能为空。</param>
     /// <param name="meridian">经度 0 方向（世界空间单位向量）。</param>
     /// <param name="latCam">草场中心纬度（弧度，约 ±1.54）。</param>
     /// <param name="lonCam">草场中心经度（弧度，任意值）。</param>
@@ -933,9 +1127,14 @@ public class GrassManager : MonoBehaviour
     /// <param name="patchDir">草场中心世界方向（单位向量）。</param>
     /// <param name="radius">星球基准半径（米）。</param>
     /// <param name="fade">整体密度渐入系数（0~1）。</param>
-    /// <returns>void；会写入全局着色器参数并提交各环带 DrawProcedural 命令（仅主线程），pass=0 时更新 TotalBlades。</returns>
-    void EmitPlanet(CommandBuffer cb, int pass, LodConfig cfg, Band[] bands, Vector3 meridian,
-                    float latCam, float lonCam, float cosLatCam, Vector3 patchDir, float radius, float fade)
+    /// <param name="detail">详细度（0=450m 远景模糊、1=100m 以下近景完整），只驱动风摆与压暗。</param>
+    /// <param name="ringT">圆环启用系数（0=100m 以上全模糊，1=100m 以下圆内详细）。</param>
+    /// <param name="nearDensity">近景带密度倍率（100m 附近 0.5、60m 以下补满 1）。</param>
+    /// <param name="dMax">本帧可见最远地面距离（米），只提交 inner &lt; dMax 的环带。</param>
+    /// <returns>void；会写入全局着色器参数并提交各环带 DrawProcedural 命令（仅主线程），pass=0 时更新统计。</returns>
+    void EmitPlanet(CommandBuffer cb, int pass, Band[] bands, Vector3 meridian,
+                    float latCam, float lonCam, float cosLatCam, Vector3 patchDir, float radius,
+                    float fade, float detail, float ringT, float nearDensity, float dMax)
     {
         cb.SetGlobalFloat(PlanetModeId, 1f);
         cb.SetGlobalVector(PatchDirId, new Vector4(patchDir.x, patchDir.y, patchDir.z, 0f));
@@ -947,35 +1146,93 @@ public class GrassManager : MonoBehaviour
         cb.SetGlobalVector(PlanetAxisId, planet.transform.up.normalized);
         cb.SetGlobalVector(MeridianId, new Vector4(meridian.x, meridian.y, meridian.z, 0f));
         cb.SetGlobalFloat(GrassTimeId, CurrentWindTime);
+        // 风摆随高度渐入：450m 附近几乎不晃，降到 100m 才满强度
+        cb.SetGlobalFloat(WindScaleId, detail);
         cb.SetGlobalFloat(PixelSizeId, PixelMeters(_cbCam != null ? _cbCam : Camera.current));
+        // 亚像素叶片不再剔除：远景档的草全部保留，只把颜色向地表草色收敛（去噪点）
+        cb.SetGlobalColor(FlatColorId, flatColor);
         cb.SetGlobalFloat(GroundElevId, _patchCenterElev);
         cb.SetGlobalFloat(PatchSizeId, Mathf.Max(_patchSize, 1f));
         cb.SetGlobalFloat(HeightRangeId, _heightRange);
         cb.SetGlobalFloat(WaterLevelId, planet != null ? planet.waterLevel : 0f);
         cb.SetGlobalFloat(GrassFadeId, fade);
         cb.SetGlobalTexture(PatchTexId, _patchTex);
-        cb.SetGlobalFloat(TrisId, TrisPerBlade);
-        cb.SetGlobalFloat(LodWidthId, cfg.widthBoost);
-        cb.SetGlobalFloat(LodShadeId, cfg.shade);
+        // v3.9 远景贴图：_FarPatchSize = 0 表示还没构建好，着色器会跳过 360m 以外的草而不是插到错误高度
+        cb.SetGlobalTexture(FarPatchTexId, _farPatchTex);
+        cb.SetGlobalVector(FarPatchTexDirId,
+            new Vector4(_farPatchTexDir.x, _farPatchTexDir.y, _farPatchTexDir.z, 0f));
+        cb.SetGlobalFloat(FarPatchSizeId, _farPatchTex != null ? Mathf.Max(_farPatchSize, 1f) : 0f);
+        cb.SetGlobalFloat(FarGroundElevId, _farPatchCenterElev);
+        cb.SetGlobalFloat(FarHeightRangeId, _farPatchHeightRange);
         // 球面分支必须显式下发 _WidthScale（默认 0 会让草叶宽度全 0）
         cb.SetGlobalFloat(WidthScaleId, 1f);
 
-        // 三角形预算：超了就整体降每格草叶数
-        long want = 0;
-        for (int i = 0; i < bands.Length; i++)
-            want += (long)bands[i].side * bands[i].side * bands[i].perCell;
-        float k = 1f;
-        long tris = want * Mathf.Max(1, cfg.trisPerBlade);
-        if (tris > maxTriangles) k = maxTriangles / (float)tris;
-
-        int total = 0;
+        // v3.9.2：屏幕密度封顶只在 100m 以上生效，降到 95m 以下完全放开，保留完整详细草密度。
+        // 上一版无条件封顶，把 66m 的近景带从 25~180 根/m² 压到 3~4 根/m²，导致低于 100m 也几乎看不见草。
+        // capWeight：0 = 完全放开（≤95m，完整详细草），1 = 完全封顶（≥115m，避免高处暗核圆盘）。
+        float alt = Mathf.Max(CameraHeight, 4f);
+        float dRef = Mathf.Sqrt(alt * alt + 90f * 90f);   // 60~120m 环带中径
+        float dens = Mathf.Lerp(1f, nearDensity, ringT);
+        float capWeight = Mathf.Clamp01((CameraHeight - 95f) / 20f);
+        int[] pcBase = new int[bands.Length];
+        long wantNear = 0, wantFar = 0;
         for (int i = 0; i < bands.Length; i++)
         {
-            if (debugOnlyRing >= 0 && i != debugOnlyRing) continue;
             var b = bands[i];
-            int perCell = Mathf.Max(1, Mathf.FloorToInt(b.perCell * k));
+            int tri = BandTris(b, ringT);
+            if (IsNearBand(b))
+            {
+                float mid = 0.5f * (b.inner + b.outer);
+                float d = Mathf.Sqrt(alt * alt + mid * mid);
+                float capDensity = 4.0f * (dRef * dRef) / Mathf.Max(d * d, 1f);   // 根/m²，与 60~120m 带（4 根/m²）一致
+                int capPerCell = Mathf.Max(1, Mathf.RoundToInt(capDensity * b.cellSize * b.cellSize));
+                // 100m 附近按 nearDensity 抽稀（GPU 超 2ms 时减半），低于 60m 补满
+                int decimated = Mathf.Max(1, Mathf.RoundToInt(b.perCell * dens));
+                int capped = Mathf.Min(decimated, capPerCell);
+                // 低空（capWeight=0）用抽稀后的满密度，高空（capWeight=1）用屏幕密度封顶
+                pcBase[i] = Mathf.RoundToInt(Mathf.Lerp(decimated, capped, capWeight));
+            }
+            else pcBase[i] = b.perCell;
+
+            if (!BandVisible(b, i, dMax)) continue;
+            if (IsNearBand(b)) wantNear += (long)b.side * b.side * pcBase[i] * tri;
+            else wantFar += (long)b.side * b.side * pcBase[i] * tri;
+        }
+        // v3.11：近景占 0.62。地表能被看见的草几乎全在 60m 以内，远景只负责地平线附近的铺满感，
+        // 把 42% 预算压在远景上会让 20~40m 的草继续稀薄（之前 kNear 只有 0.91）。
+        // v3.12：远景份额 0.38→0.28，配合更密的远景环带表，实机远景点数回到 v3.11 水平
+        // （400m 由 4.06ms 回到 1.6ms），100m 临界也从 2.30ms 降回 2ms 以内。
+        float kNear = wantNear > 0 ? Mathf.Min(1f, maxTriangles * 0.62f / wantNear) : 1f;
+        float kFar = wantFar > 0 ? Mathf.Min(1f, maxTriangles * 0.28f / wantFar) : 1f;
+
+        // v3.12：交叉淡入宽度取「外侧环带的 2 个格宽」。同一个边界从两侧算出的数值完全相等，
+        // 概率严格互补（p 与 1-p），总密度守恒，不会在边界留下密度台阶；
+        // 而且越往外的带越长，过渡区自然越宽（60m 处 32m、120m 处 64m），
+        // 密度差被摊到几十米里，屏幕上只剩渐变而不是一条圆弧。
+        float[] fadeIn = new float[bands.Length];
+        float[] fadeOut = new float[bands.Length];
+        for (int i = 0; i < bands.Length; i++)
+        {
+            fadeIn[i] = i == 0 ? 0f : Mathf.Clamp(2f * bands[i].cellSize, 2f, 240f);
+            fadeOut[i] = i == bands.Length - 1
+                ? Mathf.Clamp(2f * bands[i].cellSize, 2f, 240f)
+                : Mathf.Clamp(2f * bands[i + 1].cellSize, 2f, 240f);
+        }
+
+        int total = 0, nearTris = 0, farTris = 0;
+        for (int i = 0; i < bands.Length; i++)
+        {
+            if (!BandVisible(bands[i], i, dMax)) continue;
+            var b = bands[i];
+            int tri = BandTris(b, ringT);
+            float k = IsNearBand(b) ? kNear : kFar;
+            int perCell = Mathf.Max(1, Mathf.FloorToInt(pcBase[i] * k));
             int n = b.side * b.side * perCell;
             if (n <= 0) continue;
+
+            // v3.8.2：叶宽只按草叶自身的锐角比例（约 10°），不再随档位横向放大。
+            float width = b.widthBoost;
+            float shade = b.shade * Mathf.Lerp(0.92f, 1f, detail);
 
             // 经度方向每格的米宽 = 纬度余弦 × 纬度方向格宽，所以要按纬度补偿。
             // 补偿系数用 2° 分带取整：同一带内 lonStep 恒定，格子完全世界锚定（相机移动不滑）；
@@ -994,13 +1251,53 @@ public class GrassManager : MonoBehaviour
             cb.SetGlobalFloat(InnerId, b.inner);
             cb.SetGlobalFloat(OuterId, b.outer);
             cb.SetGlobalFloat(SeedId, 17.31f + i * 97.53f);
-            // 环带边界交叉淡入宽度：不小于 2 个格宽，也不小于外径的 10%，限制在 0.5~40m
-            cb.SetGlobalFloat(BandFadeId,
-                Mathf.Clamp(Mathf.Max(2f * b.cellSize, 0.10f * b.outer), 0.5f, 40f));
-            cb.DrawProcedural(Matrix4x4.identity, _mat, pass, MeshTopology.Triangles, n * TrisPerBlade * 3, 1);
+            // v3.12：内外边界各自一份淡入宽度（与相邻带共享同一数值），边界处概率互补。
+            cb.SetGlobalFloat(BandFadeInId, fadeIn[i]);
+            cb.SetGlobalFloat(BandFadeOutId, fadeOut[i]);
+            cb.SetGlobalFloat(TrisId, tri);
+            cb.SetGlobalFloat(LodWidthId, width);
+            cb.SetGlobalFloat(LodShadeId, shade);
+            cb.DrawProcedural(Matrix4x4.identity, _mat, pass, MeshTopology.Triangles, n * tri * 3, 1);
             total += n;
+            if (IsNearBand(b)) nearTris += n * tri;
+            else farTris += n * tri;
         }
-        if (pass == 0) TotalBlades = total;
+
+        if (pass == 0)
+        {
+            TotalBlades = total;
+            TotalTriangles = nearTris + farTris;
+            NearTriangles = nearTris;
+            FarTriangles = farTris;
+        }
+    }
+
+    /// <summary>该带本帧是否启用：落在可见距离内，或调试指定只画该带。</summary>
+    /// <param name="b">环带参数。</param>
+    /// <param name="i">环带下标。</param>
+    /// <param name="dMax">可见最远地面距离（米）。</param>
+    /// <returns>true = 需要提交绘制。</returns>
+    bool BandVisible(Band b, int i, float dMax)
+    {
+        if (debugOnlyRing >= 0) return i == debugOnlyRing;
+        return b.inner < dMax;
+    }
+
+    /// <summary>v3.11：该带是否属于近景几何层（0~60m）。与 trisNear 解耦：20~60m 虽然只画 1 个三角形，仍算近景，受屏幕密度封顶保护。</summary>
+    /// <param name="b">环带参数。</param>
+    /// <returns>true = 近景层。</returns>
+    static bool IsNearBand(Band b)
+    {
+        return b.outer <= 60.01f;
+    }
+
+    /// <summary>v3.9：该带本帧每根草的三角形数。100m 以上恒为 1，100m 以下才按圆环系数升到 trisNear。</summary>
+    /// <param name="b">环带参数。</param>
+    /// <param name="ringT">圆环启用系数（0~1）。</param>
+    /// <returns>1~3 个三角形。</returns>
+    static int BandTris(Band b, float ringT)
+    {
+        return Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(1f, b.trisNear, ringT)), 1, 3);
     }
 
     // ------------------------------------------------------------------ 阴影
@@ -1016,46 +1313,41 @@ public class GrassManager : MonoBehaviour
         }
     }
 
-    /// <summary>内置默认环带配置（按 LOD 索引取用），场景未配置 bands 时使用；首次访问初始化，进程内只读。</summary>
-    static Band[][] _defaultBands;
+    /// <summary>内置 v3.8 星球环带（0~60m 近景完整草 + 60~340m 模糊层）；首次访问初始化，进程内只读。</summary>
+    static Band[] _defaultPlanetBands;
 
-    /// <summary>取指定档位的环带配置：场景配置优先，否则回退内置默认。</summary>
-    /// <param name="cfg">LOD 档位配置，不能为空。</param>
-    /// <param name="lod">LOD 索引，会夹到内置默认数组范围内。</param>
+    /// <summary>
+    /// 取星球模式环带：场景配置优先，否则回退内置 v3.8.2 分档。
+    /// 近景 5 带最远 60m，每根最高 3 三角形；模糊层 3 带最远 340m，每根恒 1 三角形，
+    /// 所有带都保持约 10° 锐角（不再横向加宽），亚像素叶片由着色器按屏幕高度收敛颜色并剔除。
+    /// </summary>
     /// <returns>环带数组，长度≥1。</returns>
-    static Band[] ResolveBands(LodConfig cfg, int lod)
+    static Band[] ResolveBands()
     {
-        if (cfg.bands != null && cfg.bands.Length > 0) return cfg.bands;
-        if (_defaultBands == null)
+        if (_defaultPlanetBands != null) return _defaultPlanetBands;
+        _defaultPlanetBands = new Band[]
         {
-            _defaultBands = new Band[][]
-            {
-                // 建筑级 <7m：只铺到 30m。草叶在 30m 外只剩不到 1 像素宽，
-                // 再远就交给地表草毯，避免出现「稀疏黑点」。
-                new Band[]
-                {
-                    new Band { cellSize = 0.5f, inner = 0f,  outer = 3f,   side = 13, perCell = 40  },
-                    new Band { cellSize = 1f,   inner = 3f,  outer = 8f,   side = 17, perCell = 90  },
-                    new Band { cellSize = 2f,   inner = 8f,  outer = 20f,  side = 19, perCell = 120 },
-                    new Band { cellSize = 4f,   inner = 20f, outer = 30f,  side = 15, perCell = 80  },
-                },
-                // 城市级 7~25m：60m 外不再画（更远的草叶只是亚像素黑点，铺满感交给地表草毯）
-                new Band[]
-                {
-                    new Band { cellSize = 1.5f, inner = 0f,  outer = 10f,  side = 15, perCell = 45 },
-                    new Band { cellSize = 3f,   inner = 10f, outer = 25f,  side = 17, perCell = 70 },
-                    new Band { cellSize = 6f,   inner = 25f, outer = 45f,  side = 17, perCell = 55 },
-                    new Band { cellSize = 10f,  inner = 45f, outer = 60f,  side = 13, perCell = 30 },
-                },
-                // 大陆级：Demo4 的相机最近只到 110m，这一档正常游玩不可达；
-                // 保留极简配置只为极端情况兜底（真正铺满由地表草毯负责）。
-                new Band[]
-                {
-                    new Band { cellSize = 10f, inner = 0f, outer = 60f, side = 13, perCell = 60 },
-                },
-            };
-        }
-        return _defaultBands[Mathf.Clamp(lod, 0, _defaultBands.Length - 1)];
+            // v3.11 近景完整草：0~60m。
+            // 旧表把三角形数写成 3+3+3+3+3，预算全被「每根 3 三角形」吃掉，20~60m 只有 3~10 根/m²，
+            // 屏幕上几乎读不出草。20m 以外的单根草在 1080p 下只有 5~8 像素高，
+            // 1 个三角形和 3 个三角形肉眼完全分辨不出，所以这里把 20~60m 降到 1 个三角形，
+            // 省下的预算全部换密度（20~40m 10→25 根/m²、8~20m 25→62 根/m²）。
+            // v3.12：去掉环带之间的「密度台阶」。之前 20~40m 56 根/m²，40~60m 一下掉到 9.4，
+            // 60~120m 再掉到 1.5，三处断崖在屏幕上就是三个同心圆环。现在把断崖摊平成 ~2~3 倍一级：
+            // 32 → 14 → 4 → 1 → 0.5 → 0.15 → 0.045 根/m²，同时环带交叉淡入宽度加大到 0.45×外径。
+            new Band { cellSize = 0.5f, inner = 0f,  outer = 3f,   side = 13, perCell = 24,   trisNear = 3 },
+            new Band { cellSize = 1f,   inner = 3f,  outer = 8f,   side = 17, perCell = 80,   trisNear = 3 },
+            new Band { cellSize = 2f,   inner = 8f,  outer = 20f,  side = 21, perCell = 220,  trisNear = 2 },
+            new Band { cellSize = 4f,   inner = 20f, outer = 40f,  side = 21, perCell = 512,  trisNear = 1 },
+            new Band { cellSize = 8f,   inner = 40f, outer = 60f,  side = 15, perCell = 896,  trisNear = 1 },
+            // v3.12：远景各带也压平成缓降，并且全部 shade=1（远端压暗改由着色器按真实距离连续插值）
+            new Band { cellSize = 16f,  inner = 60f, outer = 120f,  side = 15, perCell = 1024, trisNear = 1 },
+            new Band { cellSize = 32f,  inner = 120f,outer = 240f,  side = 15, perCell = 1024, trisNear = 1 },
+            new Band { cellSize = 64f,  inner = 240f,outer = 340f,  side = 11, perCell = 2048, trisNear = 1 },
+            new Band { cellSize = 128f, inner = 340f,outer = 600f,  side = 11, perCell = 2458, trisNear = 1 },
+            new Band { cellSize = 256f, inner = 600f,outer = 1000f, side = 9,  perCell = 2949, trisNear = 1 },
+        };
+        return _defaultPlanetBands;
     }
 
     /// <summary>
@@ -1080,7 +1372,7 @@ public class GrassManager : MonoBehaviour
 
         _patchReqDir = dir;
         _patchReqLod = lod;
-        int n = Mathf.Clamp(patchTextureSize, 32, 256);
+        int n = Mathf.Clamp(patchTextureSize, 32, 512);
         // 高程/遮罩采样只接受星球本地方向：世界方向先换算一次，
         // 否则星球一转，草根就按「转过之前那块地形」的高度抬高或下沉，表现为草地整片悬空/埋地。
         Vector3 localDir = ToLocalDir(dir);
@@ -1090,26 +1382,60 @@ public class GrassManager : MonoBehaviour
         _patchTask = System.Threading.Tasks.Task.Run(() => BuildPatchData(localDir, patchSize, lod, n, centerElev));
     }
 
-    /// <summary>后台构建完成后，在主线程上传纹理。</summary>
-    /// <returns>void；会取走并清空 _patchTask，失败时打印警告。</returns>
+    /// <summary>v3.9：远景采样贴图的重建请求。规则与近景一致，只是覆盖 2000m、边长更粗。</summary>
+    /// <param name="dir">远景草场中心方向（世界空间单位向量）。</param>
+    /// <param name="lod">当前 LOD 索引。</param>
+    /// <returns>void；已有后台任务或不需要重建时直接返回。</returns>
+    void RequestFarPatch(Vector3 dir, int lod)
+    {
+        if (_farPatchTask != null) return;
+        float size = Mathf.Max(farPatchSize, 60f);
+        bool need = _farPatchTex == null || _farPatchReqLod != lod;
+        if (!need)
+        {
+            float moved = Vector3.Angle(_farPatchReqDir, dir) * Mathf.Deg2Rad * planet.radius;
+            need = moved > size * 0.10f;
+        }
+        if (!need) return;
+
+        _farPatchReqDir = dir;
+        _farPatchReqLod = lod;
+        int n = Mathf.Clamp(farPatchTextureSize, 64, 512);
+        Vector3 localDir = ToLocalDir(dir);
+        float centerElev = planet.SampleGround(localDir).elevation;
+        _farPatchTask = System.Threading.Tasks.Task.Run(() => BuildPatchData(localDir, size, lod, n, centerElev));
+    }
+
+    /// <summary>后台构建完成后，在主线程上传纹理（近景 + 远景各一个）。</summary>
+    /// <returns>void；会取走并清空已完成的任务，失败时打印警告。</returns>
     void PumpPatch()
     {
-        var t = _patchTask;
+        PumpOne(ref _patchTask, false);
+        PumpOne(ref _farPatchTask, true);
+    }
+
+    /// <summary>取出一个已完成的后台任务并上传；未完成/失败时保持原状。</summary>
+    /// <param name="t">任务引用（近景或远景），完成后置空。</param>
+    /// <param name="far">true = 远景贴图，false = 近景贴图。</param>
+    /// <returns>void。</returns>
+    void PumpOne(ref System.Threading.Tasks.Task<PatchData> t, bool far)
+    {
         if (t == null || !t.IsCompleted) return;
-        _patchTask = null;
-        if (t.IsFaulted)
+        var task = t;
+        t = null;
+        if (task.IsFaulted)
         {
-            Debug.LogWarning("[GrassPatch] 后台重建失败：" + t.Exception);
+            Debug.LogWarning((far ? "[GrassFarPatch] " : "[GrassPatch] ") + "后台重建失败：" + task.Exception);
             return;
         }
-        UploadPatch(t.Result);
+        UploadPatch(task.Result, far);
     }
 
     /// <summary>后台线程：纯数据计算，只读 planet 的数组，不碰任何 Unity 对象。</summary>
     /// <param name="dir">贴图中心方向（星球本地空间单位向量），不能为零向量。</param>
     /// <param name="patchSize">覆盖边长（米，&gt;0）。</param>
     /// <param name="lod">构建使用的 LOD 索引。</param>
-    /// <param name="n">贴图边长（像素，32~256）。</param>
+    /// <param name="n">贴图边长（像素，32~512）。</param>
     /// <param name="centerElev">中心高程（米）。</param>
     /// <returns>打包好的 PatchData，在后台线程完成，主线程通过 PumpPatch 取用。</returns>
     PatchData BuildPatchData(Vector3 dir, float patchSize, int lod, int n, float centerElev)
@@ -1175,33 +1501,54 @@ public class GrassManager : MonoBehaviour
 
     /// <summary>主线程把后台构建的像素上传到采样贴图，并记录中心高程/边长/方向等参数。</summary>
     /// <param name="p">后台构建结果，pixels 不能为空。</param>
-    /// <returns>void；会创建或复用 _patchTex，并按 logPatchStats 输出诊断日志与 PNG 转储。</returns>
-    void UploadPatch(PatchData p)
+    /// <param name="far">true = 远景贴图（覆盖 360m 以外），false = 近景贴图。</param>
+    /// <returns>void；会创建或复用对应贴图，并按 logPatchStats 输出诊断日志与 PNG 转储。</returns>
+    void UploadPatch(PatchData p, bool far)
     {
         int n = p.n;
-        if (_patchTex == null || _patchTex.width != n)
+        Texture2D tex = far ? _farPatchTex : _patchTex;
+        if (tex == null || tex.width != n)
         {
-            ReleasePatchTexture();
-            _patchTex = new Texture2D(n, n, TextureFormat.RGBA32, false, true)
+            // 只释放自己，不能清掉另一张：近景/远景是两张独立贴图
+            if (tex != null)
             {
-                name = "GrassPatchHeight",
+                if (Application.isPlaying) Destroy(tex);
+                else DestroyImmediate(tex);
+            }
+            tex = new Texture2D(n, n, TextureFormat.RGBA32, false, true)
+            {
+                name = far ? "GrassFarPatchHeight" : "GrassPatchHeight",
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
                 anisoLevel = 0,
                 hideFlags = HideFlags.HideAndDontSave,
             };
+            if (far) _farPatchTex = tex;
+            else _patchTex = tex;
         }
-        _patchTex.SetPixels32(p.pixels);
-        _patchTex.Apply(false, false);
+        tex.SetPixels32(p.pixels);
+        tex.Apply(false, false);
 
-        _patchLod = p.lod;
-        _patchTexDir = p.dir;
-        _patchSize = p.patchSize;
-        _heightRange = p.heightRange;
-        _patchCenterElev = p.centerElev;
+        if (far)
+        {
+            _farPatchLod = p.lod;
+            _farPatchTexDir = p.dir;
+            _farPatchSize = p.patchSize;
+            _farPatchHeightRange = p.heightRange;
+            _farPatchCenterElev = p.centerElev;
+        }
+        else
+        {
+            _patchLod = p.lod;
+            _patchTexDir = p.dir;
+            _patchSize = p.patchSize;
+            _heightRange = p.heightRange;
+            _patchCenterElev = p.centerElev;
+        }
 
         if (logPatchStats)
         {
+            string tag = far ? "[GrassFarPatch]" : "[GrassPatch]";
             int c = (n / 2) * n + n / 2;
             byte gMin = 255, gMax = 0;
             // v3.4：相邻格高程最大跳变（米）。>1m 说明高程仍被量化成顶点台阶，草根会浮空/埋地。
@@ -1221,7 +1568,7 @@ public class GrassManager : MonoBehaviour
                 if (g < gMin) gMin = g;
                 if (g > gMax) gMax = g;
             }
-            Debug.Log($"[GrassPatch] up n={n} lod={p.lod} size={p.patchSize:F0}m " +
+            Debug.Log($"{tag} up n={n} lod={p.lod} size={p.patchSize:F0}m " +
                       $"build={p.buildMs:F1}ms range={p.heightRange:F2}m step={maxStep:F2}m " +
                       $"center=({p.pixels[c].r},{p.pixels[c].g},{p.pixels[c].b}) mask={gMin}~{gMax} " +
                       $"centerElev={p.centerElev:F1} dir={p.dir}");
@@ -1232,10 +1579,11 @@ public class GrassManager : MonoBehaviour
                 var tmp = new Texture2D(n, n, TextureFormat.RGBA32, false, true);
                 tmp.SetPixels32(p.pixels);
                 tmp.Apply(false, false);
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dbg, $"patch_lod{p.lod}.png"), tmp.EncodeToPNG());
+                string name = far ? $"patch_far_lod{p.lod}.png" : $"patch_lod{p.lod}.png";
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dbg, name), tmp.EncodeToPNG());
                 DestroyImmediate(tmp);
             }
-            catch (System.Exception e) { Debug.LogWarning("[GrassPatch] dump 失败 " + e.Message); }
+            catch (System.Exception e) { Debug.LogWarning(tag + " dump 失败 " + e.Message); }
         }
     }
 

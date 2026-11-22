@@ -654,8 +654,8 @@ MonoBehaviour:
   - inner: 58
     outer: 85
     density: 0.495
-  planetHeight: 20
-  planetFadeOut: 10
+  planetHeight: 450
+  planetFadeOut: 60
   lods:
   - name: "\u5EFA\u7B51\u7EA7"
     maxHeight: 7
@@ -681,7 +681,7 @@ MonoBehaviour:
     density: 0.4
     widthBoost: 2
     shade: 1
-  maxTriangles: 800000
+  maxTriangles: 1300000
   noGrassRects:
   - {x: 0, y: 0, z: 0, w: 0}
   - {x: 0, y: 0, z: 0, w: 0}
@@ -689,12 +689,12 @@ MonoBehaviour:
   - {x: 0, y: 0, z: 0, w: 0}
   planetMode: 1
   planet: {fileID: 850201004}
-  patchTextureSize: 160
+  patchTextureSize: 512
   lockPatchDirection: 0
   lockedPatchDirection: {x: 0, y: 1, z: 0}
   heightMin: 0.18
   heightMax: 0.34
-  widthRatio: 0.06
+  widthRatio: 0.085
   windStrength: 0.24
   windSpeed: 1.35
   rootColor: {r: 0.26, g: 0.56, b: 0.19, a: 1}

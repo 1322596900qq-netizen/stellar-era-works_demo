@@ -19,6 +19,9 @@ public static class BuildPlayerTool
     [MenuItem("StellarEra/Build Windows x64")]
     public static void BuildWin64()
     {
+        // v3.8 草地 GPU 基准需要 FrameTimingManager 的 gpuFrameTime，打包时必须显式开启
+        PlayerSettings.enableFrameTimingStats = true;
+
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
         string outputDir = Path.Combine(projectRoot, "Build", "Windows");
         Directory.CreateDirectory(outputDir);

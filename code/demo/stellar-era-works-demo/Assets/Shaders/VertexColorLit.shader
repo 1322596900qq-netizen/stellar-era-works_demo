@@ -99,24 +99,36 @@ Shader "LittlePlanet/VertexColorLit"
             c.rgb = lerp(c.rgb, _SandColor.rgb, wSand * landMask);
 
             // ---- v3.3 草地毯：让「绿色地面」在任何距离都读成铺满的草原 ----
-            // 3D 草叶在远处必然退化成亚像素点，远景的「铺满感」由地表细节承担。
-            // 但细节尺度必须跟着像素覆盖走：一旦草纹小于 2~3 像素，采样不足就会混叠成
-            // 大片软斑（1032m 高空那一片「深绿色脏斑」就是这么来的），所以先按像素尺寸淡出。
+            // v3.10 按像素跨度分级叠加 0.18m~6m 的草簇噪声：
+            // 3D 草叶在 20m 外就窄于一个像素（0.3m 高、约 10° 顶角），60~450m 空中
+            // 只能靠地表草绒读出「这里是草」。每一级噪声都在它小于 1.5 像素前淡出，不会混叠。
             float grassBiome = saturate((IN.color.g - IN.color.r) * 8.0) * landMask;
             if (_GrassCarpet > 0.5 && grassBiome > 0.002)
             {
                 float px = max(length(fwidth(objPos)), 1e-4);   // 一个像素覆盖的世界尺寸（米）
-                float gFade = saturate(1.0 - (px - 0.10) / 0.20);
-                if (gFade > 0.002)
-                {
-                    // 只用 0.3~0.4m 尺度的草簇颗粒，幅度压到 ±8%：读成草皮，不读成苔藓团
-                    float n1 = vnoise(objPos * 2.7);
-                    float n2 = vnoise(objPos * 6.1 + 7.3);
-                    float grain = (n1 - 0.5) * 0.11 + (n2 - 0.5) * 0.05;
-                    c.rgb *= 1.0 + grain * grassBiome * gFade;
-                    // 亮簇偏黄绿、暗簇偏冷绿：草原不是一个纯色面
-                    c.rgb += (n1 - 0.5) * float3(0.020, 0.028, -0.004) * grassBiome * gFade;
-                }
+
+                // 距离权重：越细的草绒越早淡出，保证任何高度都至少有两级在起作用
+                float wA = saturate(1.0 - (px - 0.055) / 0.075);   // 0.18m 草绒，约 130m 内
+                float wB = saturate(1.0 - (px - 0.120) / 0.170);   // 0.37m 草簇，约 300m 内
+                float wC = saturate(1.0 - (px - 0.300) / 0.550);   // 0.90m 草簇，约 850m 内
+                float wFar = saturate(1.0 - (px - 0.900) / 0.600); // 2.2m/6m 草团，约 1400m 外淡出
+
+                float nA = vnoise(float3(objPos.x * 6.2, objPos.y * 4.0, objPos.z * 4.6) + 3.1);
+                float nB = vnoise(float3(objPos.x * 3.6, objPos.y * 1.4, objPos.z * 2.0) + 9.7);
+                float nC = vnoise(float3(objPos.x * 1.5, objPos.y * 0.8, objPos.z * 0.8) + 21.3);
+                float nD = vnoise(objPos * 0.45 + 47.9);
+                float nE = vnoise(objPos * 0.16 + 71.3);
+                // 各向异性（xz 不同频率）让草簇沿一个方向拉长，读成被风吹伏的草缕，而不是圆斑
+                float fuzz = (nA - 0.5) * 1.0 * wA
+                           + (nB - 0.5) * 1.0 * wB
+                           + (nC - 0.5) * 0.95 * wC
+                           + ((nD - 0.5) * 0.85 + (nE - 0.5) * 0.55) * wFar;
+                fuzz = clamp(fuzz, -1.0, 1.0);
+
+                // 暗簇压深绿、亮簇偏黄绿：草地的明暗层次，不靠整体提亮（避免死白死黑）
+                c.rgb *= 1.0 - saturate(-fuzz) * 0.36 * grassBiome;
+                c.rgb = lerp(c.rgb, c.rgb * float3(1.10, 1.05, 0.80),
+                             saturate(fuzz) * 0.85 * grassBiome);
             }
 
             // 水下：这里不再把地面涂成青绿色，只做“光在水中衰减”——
