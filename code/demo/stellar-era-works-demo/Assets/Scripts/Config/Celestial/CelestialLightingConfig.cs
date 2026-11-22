@@ -23,10 +23,11 @@ public class CelestialLightingConfig : ScriptableObject
     public Color sunColorDay = new Color(1f, 0.97f, 0.90f, 1f);
 
     /// <summary>
-    /// 白昼环境光颜色，默认 (0.045, 0.05, 0.065)。
-    /// 取值依据：压低环境避免夜侧被「假亮」；由 Inspector / CreateRuntimeDefaults 写入。
+    /// 白昼环境光颜色，默认 (0.11, 0.13, 0.15)。
+    /// 取值依据：夜侧/掠射只靠平行光 Lambert 时若 ambient≈0.045 会「死黑」；
+    /// 略抬环境当作天光，仍由主光主导明暗，不改写地表 albedo。
     /// </summary>
-    public Color ambientDay = new Color(0.045f, 0.05f, 0.065f, 1f);
+    public Color ambientDay = new Color(0.11f, 0.13f, 0.15f, 1f);
 
     /// <summary>
     /// 平行光强度（无量纲），默认 1.35。

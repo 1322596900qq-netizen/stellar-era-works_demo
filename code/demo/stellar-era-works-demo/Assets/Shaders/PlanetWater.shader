@@ -157,30 +157,26 @@ Shader "LittlePlanet/PlanetWater"
                 float rimT = 1.0 - smoothstep(0.0, _RimBand, i.shore);
                 tint = lerp(tint, _RimColor.rgb, rimT * 0.60);
 
-                // 参数来自 CelestialLightingConfig 全局量
-                float halfW = max(_DuskNdlHalfWidth, 1e-4);
-                float hemi = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
-                float duskBand = saturate(1.0 - abs(ndl) / halfW);
-                duskBand = duskBand * duskBand * (3.0 - 2.0 * duskBand);
-                float duskW = duskBand * saturate(1.0 - ndl / halfW) * step(_DuskNightStartNdl, ndl);
-                float3 dayW = tint * (_LightColor0.rgb * (0.35 + 0.85 * hemi));
-                float3 lit = tint * float3(0.02, 0.025, 0.04) + dayW * hemi;
-                lit = lerp(lit, lit * _DuskWarmTint.rgb + float3(0.04, 0.012, 0.0), duskW * _DuskWarmBlend);
+                // 水面：tint 不变；明暗只跟平行光 N·L（不再 hemi×夜底 / 晨昏改色）
+                float3 lit = tint * (_LightColor0.rgb * (0.22 + 0.90 * ndl) + float3(0.03, 0.035, 0.045));
 
-                // 太阳高光：紧 + 柔，两级（夜侧减弱）
                 float spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecStrength
                            + pow(saturate(dot(N, H)), _SpecPower * 0.12) * _SpecStrength * 0.12;
-                spec *= hemi;
+                spec *= ndl;
 
-                // 岸线泡沫：浅水处一圈白浪
                 float foamMask = 1.0 - saturate(depth / max(_FoamWidth, 0.01));
                 foamMask = foamMask * foamMask * (0.55 + 0.45 * vnoise2(p * 9.0 + t * 2.0));
-                float3 foam = _FoamColor.rgb * foamMask * _FoamStrength * hemi;
+                float3 foam = _FoamColor.rgb * foamMask * _FoamStrength * ndl;
 
                 fixed3 col = lit + _LightColor0.rgb * spec + foam;
 
                 if (_DayNightLayerOn > 0.5)
                 {
+                    float halfW = max(_DuskNdlHalfWidth, 1e-4);
+                    float hemi = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
+                    float duskBand = saturate(1.0 - abs(ndl) / halfW);
+                    duskBand = duskBand * duskBand * (3.0 - 2.0 * duskBand);
+                    float duskW = duskBand * saturate(1.0 - ndl / halfW) * step(_DuskNightStartNdl, ndl);
                     float3 dayCol = float3(0.25, 0.75, 0.95);
                     float3 duskColF = float3(0.95, 0.48, 0.18);
                     float3 nightCol = float3(0.04, 0.08, 0.22);

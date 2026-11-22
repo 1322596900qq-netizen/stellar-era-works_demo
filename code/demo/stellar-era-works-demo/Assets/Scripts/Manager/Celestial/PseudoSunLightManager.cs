@@ -32,6 +32,12 @@ public class PseudoSunLightManager : MonoBehaviour
     /// <summary>当前世界空间「指向太阳」单位向量；由 Apply 写入。</summary>
     public Vector3 SunDirection { get; private set; } = Vector3.forward;
 
+    /// <summary>调试：主平行光（伪太阳 Directional）是否启用；由 PlanetLightDebugOverlay 切换。</summary>
+    public static bool DebugMainDirectionalOn = true;
+
+    /// <summary>调试：RenderSettings / 草地环境光是否写入；由 PlanetLightDebugOverlay 切换。</summary>
+    public static bool DebugAmbientOn = true;
+
     Transform _sunDisk;
     Material _sunMat;
     bool _shadowBudgetApplied;
@@ -139,31 +145,36 @@ public class PseudoSunLightManager : MonoBehaviour
         {
             directionalSun.transform.rotation = Quaternion.LookRotation(-sunDirWorld, Vector3.up);
             directionalSun.color = sunCol;
-            directionalSun.intensity = inten;
             directionalSun.type = LightType.Directional;
             directionalSun.shadows = LightShadows.Soft;
             directionalSun.shadowStrength = c.shadowStrength;
             directionalSun.shadowBias = c.shadowBias;
             directionalSun.shadowNormalBias = c.shadowNormalBias;
-            RenderSettings.sun = directionalSun;
+            // 调试开关：关主光时 enabled=false，避免 LateUpdate 每帧又把强度写回去仍发光
+            directionalSun.enabled = DebugMainDirectionalOn;
+            directionalSun.intensity = DebugMainDirectionalOn ? inten : 0f;
+            if (DebugMainDirectionalOn)
+                RenderSettings.sun = directionalSun;
         }
 
         Shader.SetGlobalVector(SunDirId, new Vector4(sunDirWorld.x, sunDirWorld.y, sunDirWorld.z, 0f));
         Shader.SetGlobalColor(SunColorId, sunCol);
-        Shader.SetGlobalColor(AmbientId, ambCol);
+
+        Color ambWrite = DebugAmbientOn ? ambCol : Color.black;
+        Shader.SetGlobalColor(AmbientId, ambWrite);
 
         if (grass != null)
         {
             grass.sunDirection = sunDirWorld;
-            grass.sunColor = sunCol;
-            grass.ambientColor = ambCol;
+            grass.sunColor = DebugMainDirectionalOn ? sunCol : Color.black;
+            grass.ambientColor = ambWrite;
         }
 
         if (c.applyAmbient)
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = ambCol;
-            RenderSettings.ambientIntensity = 1f;
+            RenderSettings.ambientLight = ambWrite;
+            RenderSettings.ambientIntensity = DebugAmbientOn ? 1f : 0f;
         }
 
         if (atmosphere != null)

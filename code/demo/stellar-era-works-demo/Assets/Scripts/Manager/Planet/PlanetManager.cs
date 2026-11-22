@@ -1416,17 +1416,21 @@ public class PlanetManager : CelestialBody
     /// <returns>void；会创建 Land 子物体与 PlanetLand 网格（UInt32 索引），必须在主线程调用。</returns>
     void EnsureLandObject()
     {
-        if (_landGo != null) return;
-        _landGo = new GameObject("Land");
-        _landGo.transform.SetParent(transform, false);
-        _landGo.AddComponent<MeshFilter>();
-        var mr = _landGo.AddComponent<MeshRenderer>();
+        if (_landGo == null)
+        {
+            _landGo = new GameObject("Land");
+            _landGo.transform.SetParent(transform, false);
+            _landGo.AddComponent<MeshFilter>();
+            _landGo.AddComponent<MeshRenderer>();
+            _landMesh = new Mesh { name = "PlanetLand" };
+            _landMesh.indexFormat = IndexFormat.UInt32;
+            _landGo.GetComponent<MeshFilter>().sharedMesh = _landMesh;
+        }
+        var mr = _landGo.GetComponent<MeshRenderer>();
         mr.sharedMaterial = landMaterial;
-        mr.shadowCastingMode = ShadowCastingMode.On;
-        mr.receiveShadows = true;
-        _landMesh = new Mesh { name = "PlanetLand" };
-        _landMesh.indexFormat = IndexFormat.UInt32;
-        _landGo.GetComponent<MeshFilter>().sharedMesh = _landMesh;
+        // Soft 自阴影在行星尺度会糊出大块「泥斑」；地表不投射、不接收，明暗只走主光 N·L。
+        mr.shadowCastingMode = ShadowCastingMode.Off;
+        mr.receiveShadows = false;
     }
 
     /// <summary>按 Directions + Elevation 生成地表网格（顶点、三角形、法线、颜色）。</summary>
@@ -1994,8 +1998,9 @@ public class PlanetManager : CelestialBody
             _treesGo.AddComponent<MeshFilter>();
             var mr = _treesGo.AddComponent<MeshRenderer>();
             mr.sharedMaterial = treeMaterial;
-            mr.shadowCastingMode = ShadowCastingMode.On;
-            mr.receiveShadows = true;
+            // 星球全景下 Soft 树影会被滤成大块泥斑/死青，误读成「土地改色」；近景阴影以后再开。
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
         }
 
         var allVerts = new List<Vector3>();

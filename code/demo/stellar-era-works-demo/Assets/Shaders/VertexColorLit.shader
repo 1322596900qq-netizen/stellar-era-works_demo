@@ -60,7 +60,7 @@ Shader "LittlePlanet/VertexColorLit"
         float4 _DuskWarmTint;
         float _ShadeNdlLow;
         float _ShadeNdlHigh;
-        float _NightAmbFloor;
+        // 夜侧明暗只交给平行光/Standard，不再用 _NightAmbFloor 改写 albedo
 
         // 3D value noise：只用于岸线扰动，无需额外贴图资源（每像素约 8 次 hash）
         float hash31(float3 p)
@@ -132,10 +132,13 @@ Shader "LittlePlanet/VertexColorLit"
                            + ((nD - 0.5) * 0.85 + (nE - 0.5) * 0.55) * wFar;
                 fuzz = clamp(fuzz, -1.0, 1.0);
 
-                // 暗簇压深绿、亮簇偏黄绿：草地的明暗层次，不靠整体提亮（避免死白死黑）
-                c.rgb *= 1.0 - saturate(-fuzz) * 0.36 * grassBiome;
+                // 暗簇压深绿、亮簇偏黄绿。远景（wFar）压暗幅度砍掉，避免星球全景出现「泥斑/死青块」
+                // 被误当成夜侧改色；近景仍保留可读草绒层次。
+                float darkAmp = lerp(0.28, 0.10, saturate(wFar));
+                float litAmp = lerp(0.70, 0.35, saturate(wFar));
+                c.rgb *= 1.0 - saturate(-fuzz) * darkAmp * grassBiome;
                 c.rgb = lerp(c.rgb, c.rgb * float3(1.10, 1.05, 0.80),
-                             saturate(fuzz) * 0.85 * grassBiome);
+                             saturate(fuzz) * litAmp * grassBiome);
             }
 
             // 水下：这里不再把地面涂成青绿色，只做“光在水中衰减”——
@@ -157,12 +160,16 @@ Shader "LittlePlanet/VertexColorLit"
             float causMask = saturate((wd - 0.5) / 1.0) * saturate(1.0 - wd / 30.0);
             c.rgb += caus * 0.045 * causMask;
 
-            // 草地/海床色斑：三级尺度叠加，既有大块深浅分区，也有细碎变化（戴森球那种有层次的表面）
-            // 上限压到 1.08，避免亮沙海床被乘法推过 1 直接削顶成死白
+            // 草地/海床色斑：三级尺度叠加。星球全景像素跨度大时压暗幅度砍掉，
+            // 否则低频 mott 会在昼侧草绿上糊出「泥斑」。
             float mott = vnoise(objPos * 0.011) * 0.5
                        + vnoise(objPos * 0.055) * 0.3
                        + vnoise(objPos * 0.16) * 0.2;
-            c.rgb *= lerp(0.90, 1.05, mott);
+            float mottPx = max(length(fwidth(objPos)), 1e-4);
+            float mottFar = saturate((mottPx - 1.5) / 12.0); // >~1.5m/px 开始收
+            float mottLo = lerp(0.90, 0.97, mottFar);
+            float mottHi = lerp(1.05, 1.02, mottFar);
+            c.rgb *= lerp(mottLo, mottHi, mott);
 
             // 水底沙纹：透过半透明水面能看见底部细碎纹理，水才有“可透视”的实感
             float sandDetail = vnoise(objPos * 0.14 + float3(0.0, 0.0, objPos.x * 0.03));
@@ -196,9 +203,12 @@ Shader "LittlePlanet/VertexColorLit"
 
             // v1.2.1 陡坡露岩：用插值法线算坡度，山脊清晰且不依赖顶点色分辨率
             // v3.1：只对露出水面的陆地生效。之前水下也混入岩灰，整片海床被染成灰色死水。
+            // 远景粗法线会把大片缓坡误判成「陡」，岩灰糊成昼侧泥灰斑；按像素跨度淡出。
             float slope = 1.0 - saturate(dot(normalize(IN.worldNormal), normalize(objPos)));
             float rock = smoothstep(0.34, 0.56, slope);
-            c.rgb = lerp(c.rgb, float3(0.34, 0.34, 0.36), rock * 0.55 * landMask);
+            float rockPx = max(length(fwidth(objPos)), 1e-4);
+            float rockFade = 1.0 - saturate((rockPx - 1.2) / 10.0);
+            c.rgb = lerp(c.rgb, float3(0.34, 0.34, 0.36), rock * 0.55 * landMask * rockFade);
 
             // v3.0 大气边缘光：正面几乎为 0，掠射角越强越亮，模拟贴着一层淡蓝大气
             // 这是“戴森球行星”最标志性的一笔，不用后处理、不用第二套 Pass
@@ -210,31 +220,25 @@ Shader "LittlePlanet/VertexColorLit"
             float camAlt = length(camObj) - _Radius;
             float rimFade = smoothstep(150.0, 800.0, camAlt);
 
-            // ---- 真光影：参数来自 CelestialLightingConfig 全局量，禁止本文件写死带宽 ----
+            // ---- 昼夜：地表 albedo 不再按 N·L 自乘夜底/晨昏暖染 ----
+            // 明暗只交给主平行光 + Standard；下面 ndl 仅供「昼夜图」诊断层与昼侧 rim。
             float3 Nw = normalize(IN.worldNormal);
             float3 sunW = length(_SunDir.xyz) > 1e-4
                 ? normalize(_SunDir.xyz)
                 : normalize(_WorldSpaceLightPos0.xyz);
             float ndl = dot(Nw, sunW);
             float halfW = max(_DuskNdlHalfWidth, 1e-4);
-            float shade = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
+            float shadeDiag = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
             float dusk = saturate(1.0 - abs(ndl) / halfW);
             dusk = dusk * dusk * (3.0 - 2.0 * dusk);
-            float duskW = dusk * saturate(1.0 - ndl / halfW) * step(_DuskNightStartNdl, ndl);
-            float3 warm = _DuskWarmTint.rgb;
-            float3 albedoKeep = c.rgb;
-            c.rgb = albedoKeep * lerp(_NightAmbFloor, 1.0, shade);
-            c.rgb = lerp(c.rgb, albedoKeep * warm * max(shade, 0.35) + float3(0.05, 0.015, 0.0),
-                         duskW * _DuskWarmBlend);
 
             // ---- 昼夜图诊断层（按钮打开才假彩色；默认游玩关闭）----
             if (_DayNightLayerOn > 0.5)
             {
-                float lit = shade;
                 float3 dayCol  = float3(0.55, 0.92, 0.38);
                 float3 duskCol = float3(0.95, 0.48, 0.18);
                 float3 nightCol= float3(0.06, 0.10, 0.28);
-                float3 dnCol = lerp(nightCol, dayCol, lit);
+                float3 dnCol = lerp(nightCol, dayCol, shadeDiag);
                 dnCol = lerp(dnCol, duskCol, dusk * 0.95);
                 c.rgb = dnCol;
                 rim = 0.0;
@@ -268,8 +272,8 @@ Shader "LittlePlanet/VertexColorLit"
             o.Albedo = c.rgb;
             o.Metallic = _Metallic;
             o.Smoothness = _Glossiness;
-            // 夜侧不再用视角边缘光充当天昏线；rim 只在昼侧
-            o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength * rimFade * shade;
+            // 大气边缘光：只在迎光半球露一点，不改 albedo
+            o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength * rimFade * saturate(ndl);
             o.Alpha = c.a;
         }
         ENDCG
