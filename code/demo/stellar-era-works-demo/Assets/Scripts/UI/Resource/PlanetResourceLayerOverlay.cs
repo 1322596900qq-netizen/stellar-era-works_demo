@@ -145,8 +145,15 @@ public class PlanetResourceLayerOverlay : MonoBehaviour
     /// <returns>void；副作用：写入 _ResLayerOn / _ResLayerMask 全局量。</returns>
     void SetOpen(bool open)
     {
+        if (open) PlanetDayNightLayerOverlay.CloseIfOpen();
         IsOpen = open;
         ApplyState(open);
+    }
+
+    /// <summary>供昼夜图互斥关闭：若资源层开着则关掉。</summary>
+    public static void CloseIfOpen()
+    {
+        if (_instance != null && IsOpen) _instance.SetOpen(false);
     }
 
     /// <summary>把当前开关状态写入着色器全局量，并同步树木可见性。</summary>

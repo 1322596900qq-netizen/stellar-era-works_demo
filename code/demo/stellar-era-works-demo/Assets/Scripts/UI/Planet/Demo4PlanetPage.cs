@@ -24,6 +24,8 @@ public class Demo4PlanetPage : MonoBehaviour
     float _spin;    // 转圈角度
     /// <summary>上一帧 IsBuilt；用于检测生成完成上升沿，触发地轴对齐的星球级初始视角。</summary>
     bool _wasBuilt;
+    /// <summary>游戏时间（倍速 HUD）；可空，Update 里查找。</summary>
+    GameTimeManager _gameTime;
 
     /// <summary>
     /// 懒加载 IMGUI 样式：只在首次调用（_title 为空）时创建，之后直接返回。
@@ -69,11 +71,22 @@ public class Demo4PlanetPage : MonoBehaviour
         _shown = 100f;
         // 相机来自 Inspector 或场景查找：HUD 需要读取离地高度与倾角
         if (rig == null) rig = FindObjectOfType<PlanetCameraManager>();
+        if (_gameTime == null) _gameTime = FindObjectOfType<GameTimeManager>();
 
         // Demo4 每次生成（含 R 换种子）都不是读档：生成完成瞬间归到地轴垂直的星球级视角
         if (!_wasBuilt && rig != null)
             rig.AlignNorthUp();
         _wasBuilt = true;
+
+        // 键 1～5：游戏时间倍速（现实 1s = 游戏 2min × 倍速）
+        for (int s = 1; s <= 5; s++)
+        {
+            if (Input.GetKeyDown(KeyCode.Alpha0 + s) || Input.GetKeyDown(KeyCode.Keypad0 + s))
+            {
+                if (_gameTime == null) _gameTime = FindObjectOfType<GameTimeManager>();
+                if (_gameTime != null) _gameTime.SetSpeed(s);
+            }
+        }
 
         if (Input.GetKeyDown(KeyCode.R))
         {
@@ -106,8 +119,12 @@ public class Demo4PlanetPage : MonoBehaviour
             ? $"镜头离地 {FormatAltitude(rig.EyeAltitude)} · 镜头俯角 {rig.EffectivePitchDeg:0.0}°"
             : "";
         GUI.Label(new Rect(24, 78, 760, 24), cam, _tip);
-        GUI.Label(new Rect(24, 102, 900, 24),
-            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 滚轮朝鼠标所指放大 · 右键绕地心旋转 · 中键绕轴旋转 · N 地轴正北 · R 换种子 · Esc 设置", _tip);
+        string timeHud = _gameTime != null
+            ? $"时间 {_gameTime.CalendarText} · ×{_gameTime.Speed}（键1~5）· 日相 {_gameTime.SiderealDayPhase01:0.000} · 轴倾角 {CelestialScaleConstants.EarthObliquityDeg:0.##}°"
+            : "";
+        GUI.Label(new Rect(24, 102, 980, 24), timeHud, _tip);
+        GUI.Label(new Rect(24, 126, 1100, 24),
+            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 定点放大 · 右键拖转太阳系视角（晨昏线钉地表）· 中键同 · N 归北/历元 · R 换种子 · Esc 设置", _tip);
     }
 
     /// <summary>

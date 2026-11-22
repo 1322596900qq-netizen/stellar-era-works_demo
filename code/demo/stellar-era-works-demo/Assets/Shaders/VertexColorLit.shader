@@ -51,6 +51,10 @@ Shader "LittlePlanet/VertexColorLit"
         float _ResLayerOn;       // 0/1 资源层开关
         float4 _ResLayerMask;    // x=森林 y=肥沃 z=矿脉 w=水
 
+        // ---- v4.0 伪太阳 / 昼夜图（全局，由 PseudoSunLightManager / DayNightLayerOverlay 写入）----
+        float4 _SunDir;          // 世界空间「指向太阳」
+        float _DayNightLayerOn;  // 0/1 昼夜视图（假彩色）
+
         // 3D value noise：只用于岸线扰动，无需额外贴图资源（每像素约 8 次 hash）
         float hash31(float3 p)
         {
@@ -155,17 +159,17 @@ Shader "LittlePlanet/VertexColorLit"
                 float microFade = saturate(1.0 - (px - 0.08) / 0.55) * landMask;
                 if (microFade > 0.002)
                 {
-                    float3 Nw = normalize(IN.worldNormal);
-                    float3 Lw = normalize(_WorldSpaceLightPos0.xyz);
-                    float3 T1 = normalize(cross(Nw, abs(Nw.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));
-                    float3 T2 = cross(Nw, T1);
-                    float3 p = objPos * 7.0;
-                    float n0 = vnoise(p);
-                    float n1 = vnoise(p + T1 * 0.35);
-                    float n2 = vnoise(p + T2 * 0.35);
-                    float2 g = float2(n1 - n0, n2 - n0);
-                    float2 l = float2(dot(Lw, T1), dot(Lw, T2));
-                    float shade = dot(g, l) * 7.0;
+            float3 Nw = normalize(IN.worldNormal);
+            float3 Lw = normalize(length(_SunDir.xyz) > 1e-4 ? _SunDir.xyz : _WorldSpaceLightPos0.xyz);
+            float3 T1 = normalize(cross(Nw, abs(Nw.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));
+            float3 T2 = cross(Nw, T1);
+            float3 p = objPos * 7.0;
+            float n0 = vnoise(p);
+            float n1 = vnoise(p + T1 * 0.35);
+            float n2 = vnoise(p + T2 * 0.35);
+            float2 g = float2(n1 - n0, n2 - n0);
+            float2 l = float2(dot(Lw, T1), dot(Lw, T2));
+            float shade = dot(g, l) * 7.0;
                     c.rgb *= 1.0 + shade * 0.12 * microFade;        // 凹凸明暗（压低，避免地面视角出现斜向条纹）
                     c.rgb *= 1.0 + (n0 - 0.5) * 0.05 * microFade;   // 细颗粒色差
                 }
@@ -186,6 +190,32 @@ Shader "LittlePlanet/VertexColorLit"
             float3 camObj = mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1.0)).xyz;
             float camAlt = length(camObj) - _Radius;
             float rimFade = smoothstep(150.0, 800.0, camAlt);
+
+            // ---- v4.0 伪太阳半球明暗（世界法线 · 太阳方向；与相机无关）----
+            // 根因：原先几乎只靠 Standard 默认光 + 高环境光，夜侧仍很亮，再叠加视角边缘光，
+            // 看起来就像「迎光面永远对着玩家」。这里用全局 _SunDir 强制半球明暗。
+            float3 Nw = normalize(IN.worldNormal);
+            float3 sunW = length(_SunDir.xyz) > 1e-4
+                ? normalize(_SunDir.xyz)
+                : normalize(_WorldSpaceLightPos0.xyz);
+            float ndl = dot(Nw, sunW);
+            // 硬一点的半球：夜侧必须是「背对太阳」，不能靠视角在画面上方糊一条假夜
+            float lit = smoothstep(-0.05, 0.15, ndl);
+            float dusk = saturate(1.0 - abs(ndl) / 0.22) * (1.0 - saturate(ndl * 5.0));
+            c.rgb *= lerp(0.045, 1.0, lit);
+            c.rgb = lerp(c.rgb, c.rgb * float3(1.2, 0.72, 0.42), dusk * 0.65);
+
+            // ---- v4.0 昼夜视图：假彩色白天/黄昏/黑夜（盖在真实地表色上）----
+            if (_DayNightLayerOn > 0.5)
+            {
+                float3 dayCol  = float3(0.55, 0.92, 0.38);
+                float3 duskCol = float3(0.95, 0.48, 0.18);
+                float3 nightCol= float3(0.06, 0.10, 0.28);
+                float3 dnCol = lerp(nightCol, dayCol, lit);
+                dnCol = lerp(dnCol, duskCol, dusk * 0.95);
+                c.rgb = dnCol;
+                rim = 0.0;
+            }
 
             // ---- v3.6 资源层：整屏去饱和 + 资源区域按色高亮 ----
             // 掩码贴图由 PlanetManager 从逐顶点数据烘成（R=森林 G=肥沃度 B=矿脉），
@@ -215,7 +245,8 @@ Shader "LittlePlanet/VertexColorLit"
             o.Albedo = c.rgb;
             o.Metallic = _Metallic;
             o.Smoothness = _Glossiness;
-            o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength * rimFade;
+            // 夜侧不再用视角边缘光充当天昏线（那是「跟着相机」的假象）
+            o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength * rimFade * lit;
             o.Alpha = c.a;
         }
         ENDCG

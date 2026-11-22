@@ -67,6 +67,9 @@ Shader "LittlePlanet/PlanetWater"
             // v3.6 资源层：全局 uniform（由 PlanetResourceLayerOverlay 写入）
             float _ResLayerOn;
             float4 _ResLayerMask;    // w=水资源开关
+            // v4.0 伪太阳 / 昼夜图
+            float4 _SunDir;
+            float _DayNightLayerOn;
 
             struct appdata
             {
@@ -120,7 +123,8 @@ Shader "LittlePlanet/PlanetWater"
                 float depth = i.depth;
                 float3 N = normalize(i.wn);
                 float3 V = normalize(i.view);
-                float3 L = normalize(_WorldSpaceLightPos0.xyz);
+                // 优先伪太阳 _SunDir（指向太阳）；与地表同一套，避免「光跟着相机」
+                float3 L = normalize(length(_SunDir.xyz) > 1e-4 ? _SunDir.xyz : _WorldSpaceLightPos0.xyz);
                 float3 H = normalize(L + V);
 
                 // 程序化微波纹：扰动法线，让高光有细碎流动（不改变大形态）
@@ -143,19 +147,33 @@ Shader "LittlePlanet/PlanetWater"
                 float rimT = 1.0 - smoothstep(0.0, _RimBand, i.shore);
                 tint = lerp(tint, _RimColor.rgb, rimT * 0.60);
 
-                // 自身颜色随光照变化：受光面亮、背光面押暗，但保留足够基色（不变成灰）
-                float3 lit = tint * (_LightColor0.rgb * (0.95 + 0.45 * ndl));
+                // 半球明暗：背光面明显压暗（与地表同一 _SunDir）
+                float hemi = smoothstep(-0.05, 0.15, ndl);
+                float duskW = saturate(1.0 - abs(ndl) / 0.22) * (1.0 - saturate(ndl * 5.0));
+                float3 lit = tint * (_LightColor0.rgb * (0.35 + 0.85 * hemi));
+                lit *= lerp(0.05, 1.0, hemi);
+                lit = lerp(lit, lit * float3(1.15, 0.75, 0.45), duskW * 0.5);
 
-                // 太阳高光：紧 + 柔，两级
+                // 太阳高光：紧 + 柔，两级（夜侧减弱）
                 float spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecStrength
                            + pow(saturate(dot(N, H)), _SpecPower * 0.12) * _SpecStrength * 0.12;
+                spec *= hemi;
 
                 // 岸线泡沫：浅水处一圈白浪
                 float foamMask = 1.0 - saturate(depth / max(_FoamWidth, 0.01));
                 foamMask = foamMask * foamMask * (0.55 + 0.45 * vnoise2(p * 9.0 + t * 2.0));
-                float3 foam = _FoamColor.rgb * foamMask * _FoamStrength;
+                float3 foam = _FoamColor.rgb * foamMask * _FoamStrength * hemi;
 
                 fixed3 col = lit + _LightColor0.rgb * spec + foam;
+
+                if (_DayNightLayerOn > 0.5)
+                {
+                    float3 dayCol = float3(0.25, 0.75, 0.95);
+                    float3 duskCol = float3(0.95, 0.48, 0.18);
+                    float3 nightCol = float3(0.04, 0.08, 0.22);
+                    col = lerp(nightCol, dayCol, hemi);
+                    col = lerp(col, duskCol, duskW * 0.95);
+                }
 
                 // 透明度按水深：大陆架浅海几乎透明（透出亮沙底），随着水深增加逐渐变实，
                 // 只有深海才是近乎不透明的饱和蓝——这是戴森球海水的层次感来源。

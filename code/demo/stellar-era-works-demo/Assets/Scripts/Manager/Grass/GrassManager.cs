@@ -509,7 +509,8 @@ public class GrassManager : MonoBehaviour
         _mat.SetColor("_Ambient", ambientColor);
         _mat.SetFloat("_GrassTime", CurrentWindTime);
 
-        // 地面着色器与草共用同一套光照参数，保证草和地面的明暗、色温一致
+        // 地面/草共用全局光照参数。Demo4 有 PseudoSunLightManager（executionOrder=250）时
+        // 会在 LateUpdate 末段覆盖 _SunDir，保证太阳方向不跟着相机。
         Shader.SetGlobalVector("_SunDir", sunDirection.normalized);
         Shader.SetGlobalColor("_SunColor", sunColor);
         Shader.SetGlobalColor("_Ambient", ambientColor);

@@ -42,6 +42,44 @@ public class PlanetCameraManager : MonoBehaviour
     /// <summary>目标用户俯仰偏移（度，正=更接近正视球心、负=更贴近地面）：由右键地表拖拽 AddSurfaceDrag、存档导入 SetPoseImmediate 写入，上限由 ZoomProfileCore.PitchUserMax 决定。</summary>
     public float pitchUserDeg;
 
+    /// <summary>
+    /// 太阳系视角旋转：右键/中键拖拽左乘；跟随自转时也会被 Body 增量补偿。
+    /// sunWorld = View × 黄道太阳；planetRoot = View × Body。
+    /// </summary>
+    public Quaternion SolarSystemViewRotation { get; private set; } = Quaternion.identity;
+
+    /// <summary>
+    /// true=默认：自转时补偿 View，地表建筑相对镜头钉住（好建设）；
+    /// false=观测星球自转：不补偿，看大陆/晨昏线相对镜头滑动。
+    /// </summary>
+    public bool FollowPlanetSpin { get; private set; } = true;
+
+    /// <summary>正在观测星球自转（= 不跟随）。</summary>
+    public bool ObservingPlanetSpin => !FollowPlanetSpin;
+
+    /// <summary>进入/退出「观测星球自转」。</summary>
+    public void SetObservingPlanetSpin(bool observing)
+    {
+        FollowPlanetSpin = !observing;
+    }
+
+    /// <summary>取消观测，恢复跟随建设视角。</summary>
+    public void CancelObservingPlanetSpin()
+    {
+        FollowPlanetSpin = true;
+    }
+
+    /// <summary>
+    /// Body 从 old→new 时：若跟随自转，则 View ← View × BodyOld × Inverse(BodyNew)，
+    /// 使 View×Body 在世界系不变 → 镜头钉住地表。
+    /// </summary>
+    public void OnBodySpinUpdated(Quaternion bodyOld, Quaternion bodyNew)
+    {
+        if (!FollowPlanetSpin) return;
+        if (Quaternion.Angle(bodyOld, bodyNew) < 1e-5f) return;
+        SolarSystemViewRotation = SolarSystemViewRotation * bodyOld * Quaternion.Inverse(bodyNew);
+    }
+
     /// <summary>平滑后的实际缩放 t（0~1），由 LateUpdate 用 SmoothDamp 从 zoomT 逼近，只在主线程读写。</summary>
     float _zoomCurrent;
     /// <summary>缩放平滑的速度缓存（SmoothDamp 内部使用，单位 1/秒），由 LateUpdate 维护。</summary>
@@ -198,9 +236,9 @@ public class PlanetCameraManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 星球全局模式（Google Earth 世界拖拽）：把屏幕上的点锁在鼠标下，绕地心旋转星球本体。
-    /// 旋转轴取相机自身的屏幕轴，因此不受星球此前朝向影响、也不存在纬度夹取，可无限旋转；
-    /// 拖右 → 中心地表点向屏幕右侧跟手，拖下 → 向下跟手。
+    /// 星球全局模式：屏幕拖拽绕地心旋转——交互上等于转整个太阳系（地球+太阳方向刚体同转），
+    /// 不是单独拧地球相对太阳；晨昏线相对地表在拖拽中应保持不动。
+    /// 旋转轴取相机自身的屏幕轴，可无限旋转；拖右 → 中心地表点向屏幕右侧跟手。
     /// </summary>
     /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
     /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
@@ -237,24 +275,40 @@ public class PlanetCameraManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 绕地心旋转星球本体：水平绕相机 up、竖直绕相机 right，两轴叠加即任意方向跟手。
-    /// 枢轴固定为球心，星球只转不平移；旋转量为四元数累乘，无角度上限。
+    /// 只改太阳系视角旋转（等价于转相机看球）。不改 Body（倾角+自旋），不改游戏时。
+    /// planetRoot = View × Body 由 EarthOrientationManager 每帧写回；这里立即 Apply 以免拖拽顿一帧。
     /// </summary>
-    /// <param name="dxDeg">水平拖拽量（度，正 = 鼠标向右）。</param>
-    /// <param name="dyDeg">竖直拖拽量（度，正 = 鼠标向上）。</param>
-    /// <returns>void；会绕球心旋转 planetRoot，不改变焦点与缩放状态。</returns>
     private void RotatePlanetByScreenDrag(float dxDeg, float dyDeg)
     {
-        if (planetRoot == null || targetCamera == null) return;
+        if (targetCamera == null) return;
+        // 玩家主动拖拽 = 取消「观测星球自转」
+        CancelObservingPlanetSpin();
         Transform cam = targetCamera.transform;
 
-        // 水平：绕屏幕竖直轴旋转（轴 = 相机 up，角度取反 = 内容向屏幕右侧移动）
         if (Mathf.Abs(dxDeg) > 1e-4f)
-            planetRoot.RotateAround(_center, cam.up, -dxDeg);
-
-        // 竖直：绕屏幕水平轴旋转（轴 = 相机 right，正值 = 内容向屏幕上方移动）
+            SolarSystemViewRotation = Quaternion.AngleAxis(-dxDeg, cam.up) * SolarSystemViewRotation;
         if (Mathf.Abs(dyDeg) > 1e-4f)
-            planetRoot.RotateAround(_center, cam.right, dyDeg);
+            SolarSystemViewRotation = Quaternion.AngleAxis(dyDeg, cam.right) * SolarSystemViewRotation;
+
+        ApplyViewBodyNow();
+    }
+
+    /// <summary>立刻把 View×Body 写到 planetRoot，并刷新伪太阳（拖拽当帧跟手）。</summary>
+    void ApplyViewBodyNow()
+    {
+        var orient = FindObjectOfType<EarthOrientationManager>();
+        if (orient != null) orient.ApplyRoot();
+        else if (planetRoot != null)
+            planetRoot.rotation = SolarSystemViewRotation;
+
+        var sun = FindObjectOfType<PseudoSunLightManager>();
+        if (sun != null) sun.ForceApply();
+    }
+
+    /// <summary>自测/脚本：直接累加视角旋转（度），不改 Body/时间。</summary>
+    public void DebugOrbitViewDegrees(float yawDegAroundCamUp, float pitchDegAroundCamRight)
+    {
+        RotatePlanetByScreenDrag(yawDegAroundCamUp, pitchDegAroundCamRight);
     }
 
     /// <summary>
@@ -265,10 +319,17 @@ public class PlanetCameraManager : MonoBehaviour
     /// <returns>void；累加 yawDeg/pitchUserDeg，并把俯仰夹到当前缩放档位的上限内。</returns>
     public void AddSurfaceDrag(float dYawDeg, float dPitchUserDeg)
     {
+        CancelObservingPlanetSpin();
         yawDeg += dYawDeg;
         pitchUserDeg += dPitchUserDeg;
         float pitchMax = zoomProfile != null ? zoomProfile.PitchUserMax(zoomT) : 25f;
         pitchUserDeg = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
+    }
+
+    /// <summary>滚轮缩放也算玩家操作，取消观测。</summary>
+    public void NotifyPlayerZoomInput()
+    {
+        CancelObservingPlanetSpin();
     }
 
     /// <summary>
@@ -279,9 +340,11 @@ public class PlanetCameraManager : MonoBehaviour
     /// <returns>void；只绕星球自身轴旋转 planetRoot，不改变焦点与缩放状态。</returns>
     public void SpinPlanet(float dxDeg)
     {
-        if (planetRoot == null || Mathf.Abs(dxDeg) < 1e-4f) return;
-        Vector3 axis = planetRoot.rotation * Vector3.up;
-        planetRoot.RotateAround(_center, axis, -dxDeg);
+        if (Mathf.Abs(dxDeg) < 1e-4f) return;
+        CancelObservingPlanetSpin();
+        Vector3 axis = planetRoot != null ? planetRoot.up : Vector3.up;
+        SolarSystemViewRotation = Quaternion.AngleAxis(-dxDeg, axis) * SolarSystemViewRotation;
+        ApplyViewBodyNow();
     }
 
     /// <summary>
@@ -383,8 +446,12 @@ public class PlanetCameraManager : MonoBehaviour
     {
         ClearZoomFocus();
         ResolvePlanetBounds();
-        // 网格本地 +Y 即地理北极：单位四元数让地轴与世界竖直轴重合
-        if (planetRoot != null)
+        // N / 归北：取消观测，恢复跟随
+        CancelObservingPlanetSpin();
+        SolarSystemViewRotation = Quaternion.identity;
+        var orient = FindObjectOfType<EarthOrientationManager>();
+        if (orient != null) orient.ResetSpin();
+        else if (planetRoot != null)
             planetRoot.rotation = Quaternion.identity;
 
         zoomT = PlanetCameraConstants.AxisPlanetViewZoomT;

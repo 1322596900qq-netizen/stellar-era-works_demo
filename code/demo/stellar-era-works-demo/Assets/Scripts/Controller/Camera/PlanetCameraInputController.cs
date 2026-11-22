@@ -73,8 +73,8 @@ public class PlanetCameraInputController : MonoBehaviour
         // 必须在 PointerOverUi 早退之前处理，避免 UI 命中把锁定清掉。
         UpdateZoomFocusLock();
 
-        // 资源层按钮/面板：只挡住拖拽与滚轮，不清空已记录的缩放点
-        if (PlanetResourceLayerOverlay.PointerOverUi)
+        // 资源层 / 昼夜图按钮与面板：只挡住拖拽与滚轮，不清空已记录的缩放点
+        if (PlanetResourceLayerOverlay.PointerOverUi || PlanetDayNightLayerOverlay.PointerOverUi)
         {
             _dragging = false;
             _dragButton = -1;
@@ -85,6 +85,7 @@ public class PlanetCameraInputController : MonoBehaviour
         float scroll = Input.mouseScrollDelta.y;
         if (Mathf.Abs(scroll) > 0.01f)
         {
+            rig.NotifyPlayerZoomInput();
             float dir = PlanetInputSettings.InvertScroll ? 1f : -1f;
             rig.SetZoomDelta(dir * scroll * rig.config.zoomScrollStep);
         }
@@ -131,6 +132,7 @@ public class PlanetCameraInputController : MonoBehaviour
     {
         if (PlanetInputSettings.IsZoomLockKeyDown())
         {
+            rig.NotifyPlayerZoomInput();
             rig.RecordZoomFocus(Input.mousePosition);
             _zoomLockHeld = true;
             return;
