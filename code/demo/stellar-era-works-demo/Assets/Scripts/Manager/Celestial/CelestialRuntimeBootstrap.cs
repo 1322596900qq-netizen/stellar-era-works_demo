@@ -40,8 +40,13 @@ public static class CelestialRuntimeBootstrap
             return;
 
         Ensure<GameTimeManager>("GameTime");
+        Ensure<GameRateManager>("GameRate");
         Ensure<EarthOrientationManager>("EarthOrientation");
         Ensure<PseudoSunLightManager>("PseudoSunLight");
+        // 初值：把 GameTime 上的 Inspector 倍速同步到速率器（若有）
+        var time = Object.FindObjectOfType<GameTimeManager>();
+        var rate = Object.FindObjectOfType<GameRateManager>();
+        if (time != null && rate != null) rate.SetSpeed(time.Speed);
         Shader.SetGlobalFloat("_DayNightLayerOn", 0f);
         Debug.Log("[CelestialRuntimeBootstrap] ensured celestial managers in " + n);
     }

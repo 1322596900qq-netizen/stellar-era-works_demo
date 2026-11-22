@@ -24,8 +24,9 @@ public class Demo4PlanetPage : MonoBehaviour
     float _spin;    // 转圈角度
     /// <summary>上一帧 IsBuilt；用于检测生成完成上升沿，触发地轴对齐的星球级初始视角。</summary>
     bool _wasBuilt;
-    /// <summary>游戏时间（倍速 HUD）；可空，Update 里查找。</summary>
+    /// <summary>游戏时间（顶栏摘要）；倍速/暂停以底栏 GameRateOverlay 为准。</summary>
     GameTimeManager _gameTime;
+    GameRateManager _gameRate;
 
     /// <summary>
     /// 懒加载 IMGUI 样式：只在首次调用（_title 为空）时创建，之后直接返回。
@@ -72,21 +73,14 @@ public class Demo4PlanetPage : MonoBehaviour
         // 相机来自 Inspector 或场景查找：HUD 需要读取离地高度与倾角
         if (rig == null) rig = FindObjectOfType<PlanetCameraManager>();
         if (_gameTime == null) _gameTime = FindObjectOfType<GameTimeManager>();
+        if (_gameRate == null) _gameRate = FindObjectOfType<GameRateManager>();
 
         // Demo4 每次生成（含 R 换种子）都不是读档：生成完成瞬间归到地轴垂直的星球级视角
         if (!_wasBuilt && rig != null)
             rig.AlignNorthUp();
         _wasBuilt = true;
 
-        // 键 1～5：游戏时间倍速（现实 1s = 游戏 2min × 倍速）
-        for (int s = 1; s <= 5; s++)
-        {
-            if (Input.GetKeyDown(KeyCode.Alpha0 + s) || Input.GetKeyDown(KeyCode.Keypad0 + s))
-            {
-                if (_gameTime == null) _gameTime = FindObjectOfType<GameTimeManager>();
-                if (_gameTime != null) _gameTime.SetSpeed(s);
-            }
-        }
+        // 键 1～5 由 GameRateOverlay 统一处理，避免双处改倍速
 
         if (Input.GetKeyDown(KeyCode.R))
         {
@@ -119,8 +113,10 @@ public class Demo4PlanetPage : MonoBehaviour
             ? $"镜头离地 {FormatAltitude(rig.EyeAltitude)} · 镜头俯角 {rig.EffectivePitchDeg:0.0}°"
             : "";
         GUI.Label(new Rect(24, 78, 760, 24), cam, _tip);
+        int spd = _gameRate != null ? _gameRate.Speed : (_gameTime != null ? _gameTime.Speed : 1);
+        bool paused = _gameRate != null && _gameRate.Paused;
         string timeHud = _gameTime != null
-            ? $"时间 {_gameTime.CalendarText} · ×{_gameTime.Speed}（键1~5）· 日相 {_gameTime.SiderealDayPhase01:0.000} · 轴倾角 {CelestialScaleConstants.EarthObliquityDeg:0.##}°"
+            ? $"时间 {_gameTime.CalendarText} · ×{spd}{(paused ? " 暂停" : "")}（底栏速率器 / 键1~5）· 日相 {_gameTime.SiderealDayPhase01:0.000}"
             : "";
         GUI.Label(new Rect(24, 102, 980, 24), timeHud, _tip);
         GUI.Label(new Rect(24, 126, 1100, 24),

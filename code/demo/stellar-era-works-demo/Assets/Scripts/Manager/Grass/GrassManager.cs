@@ -231,8 +231,8 @@ public class GrassManager : MonoBehaviour
     public RenderTexture ShadowMap => _shadowRT;
 
     /// <summary>
-    /// v3.2：风场时间覆盖。<0 时用 Time.time；出视频时由取景脚本逐帧写入固定步长，
-    /// 保证 450 帧正好 15 秒，不受批处理渲染耗时影响。
+    /// v3.2：风场时间覆盖。<0 时走游戏速率器 SimulationTime（无速率器则 Time.time）；
+    /// 出视频时由取景脚本逐帧写入固定步长，保证 450 帧正好 15 秒，不受批处理渲染耗时影响。
     /// </summary>
     public static float windTimeOverride = -1f;
 
@@ -300,8 +300,16 @@ public class GrassManager : MonoBehaviour
     /// <summary>最近一次计算的相机离地高度（米，负值表示相机在地面以下），由 CurrentCameraHeight/Draw/DrawPlanet 写入。</summary>
     public float CameraHeight { get; private set; }
 
-    /// <summary>风场当前时间：出视频时走固定步长覆盖，运行时跟 Time.time。</summary>
-    public static float CurrentWindTime => windTimeOverride >= 0f ? windTimeOverride : Time.time;
+    /// <summary>风场当前时间：override ≥0 优先；否则 GameRateManager.SimulationTime；再否则 Time.time。</summary>
+    public static float CurrentWindTime
+    {
+        get
+        {
+            if (windTimeOverride >= 0f) return windTimeOverride;
+            var rate = GameRateManager.Instance;
+            return rate != null ? rate.SimulationTime : Time.time;
+        }
+    }
 
     /// <summary>着色器参数 _Center 的 ID（草场中心世界坐标 xyz，w 保留）。</summary>
     static readonly int CenterId = Shader.PropertyToID("_Center");
