@@ -170,9 +170,15 @@ public class CelestialLightingConfig : ScriptableObject
     [Min(100f)] public float shadowDistanceMeters = 1800f;
 
     /// <summary>
-    /// 阴影距离夹取下限（米），默认 400。
+    /// 贴地视角阴影距离（米），默认 160：短距 → 阴影图 texel 更密，压 Soft 栅格感。
+    /// PseudoSun 按相机高度在 near↔far 之间插值。
     /// </summary>
-    public float shadowDistanceMinMeters = 400f;
+    [Min(40f)] public float shadowDistanceNearMeters = 160f;
+
+    /// <summary>
+    /// 阴影距离夹取下限（米），默认 80（允许贴地短距）。
+    /// </summary>
+    public float shadowDistanceMinMeters = 80f;
 
     /// <summary>
     /// 阴影距离夹取上限（米），默认 4000。
@@ -180,9 +186,19 @@ public class CelestialLightingConfig : ScriptableObject
     public float shadowDistanceMaxMeters = 4000f;
 
     /// <summary>
-    /// 阴影图分辨率档，默认 Medium。
+    /// 贴地→远距阴影距离插值的高度下限（米），默认 35。
     /// </summary>
-    public CelestialShadowMapQuality shadowMapQuality = CelestialShadowMapQuality.Medium;
+    public float shadowDistAltFullMeters = 35f;
+
+    /// <summary>
+    /// 贴地→远距阴影距离插值的高度上限（米），默认 320。
+    /// </summary>
+    public float shadowDistAltNoneMeters = 320f;
+
+    /// <summary>
+    /// 阴影图分辨率档，默认 High（贴地 texel 更细）。
+    /// </summary>
+    public CelestialShadowMapQuality shadowMapQuality = CelestialShadowMapQuality.High;
 
     /// <summary>
     /// 阴影级联数，默认 Two。
@@ -195,14 +211,14 @@ public class CelestialLightingConfig : ScriptableObject
     [Range(0f, 1f)] public float shadowStrength = 0.88f;
 
     /// <summary>
-    /// 阴影深度 Bias，默认 0.04。
+    /// 阴影深度 Bias，默认 0.055（略抬，压 acne；陆地已不自投影）。
     /// </summary>
-    public float shadowBias = 0.04f;
+    public float shadowBias = 0.055f;
 
     /// <summary>
-    /// 阴影法线 Bias，默认 0.35。
+    /// 阴影法线 Bias，默认 0.4。
     /// </summary>
-    public float shadowNormalBias = 0.35f;
+    public float shadowNormalBias = 0.4f;
 
     // -------------------------------------------------------------------------
     // 太阳球体（角径由 CelestialScaleConstants；此处只调观感）

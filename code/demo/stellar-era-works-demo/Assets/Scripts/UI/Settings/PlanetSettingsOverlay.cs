@@ -131,6 +131,8 @@ public class PlanetSettingsOverlay : MonoBehaviour
         if (PlanetResourceLayerOverlay.EscBlockFrame == Time.frameCount) return;
         if (PlanetDayNightLayerOverlay.IsOpen) return;
         if (PlanetDayNightLayerOverlay.EscBlockFrame == Time.frameCount) return;
+        if (PlanetStripeDebugOverlay.IsOpen) return;
+        if (PlanetStripeDebugOverlay.EscBlockFrame == Time.frameCount) return;
 
         if (!_open)
         {

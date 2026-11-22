@@ -69,7 +69,7 @@ Assets/
 | `Dao/` | `dao/` | **持久化接口 + 实现**：只做「读进来 / 写出去」，不含业务判断 | `ISaveDao`、`FileSaveDao`（`persistentDataPath/saves/*.json`） |
 | `Entity/` | `entity/` | **纯数据**：公共字段、`[Serializable]`、默认值；无方法（最多 `Clone`/`Validate`） | `SaveData`、`MapData`、`PlayerData` |
 | `Config/` | 资源里的配置 | **可调参数**：`ScriptableObject` 资产 + 对应的参数类 | `PlanetCameraConfig`、草密度参数 |
-| `Common/` | 全局常量 / 枚举 | **枚举与常量**：跨层共享的语义名与固定阈值；禁止魔法值，必须从这里取 | `PlanetDragMode`（Globe / SurfaceAxis）、`PlanetCameraConstants`（模式分界 60°、最大缩放地面角 20°） |
+| `Common/` | 全局常量 / 枚举 | **枚举与常量**：跨层共享的语义名与固定阈值；禁止魔法值，必须从这里取 | `PlanetDragMode`（Globe / SurfaceAxis）、`PlanetCameraConstants`（最大缩放地面角 5°） |
 | `Tools/` | `tools/` | 通用、无状态、与业务无关 | 经纬度换算、路径拼接、时间格式化 |
 
 ### 1.2 依赖方向（单向，禁止反向）
@@ -110,7 +110,7 @@ Common（枚举 + 常量）──▶ 以上所有层都可以只读引用，禁�
 
 - `PlanetDragMode`：`Globe`（星球全局 / Google Earth 世界拖拽）、`SurfaceAxis`（地表绕轴旋转）。
 - `PlanetCameraConstants.ModeSwitchPitchDeg = 60`：缩放导出的基准倾角大于 60° 走世界拖拽，≤ 60° 切绕轴旋转（2026-11-21 由 45° 调为 60°）。
-- `PlanetCameraConstants.MaxZoomGroundPitchDeg = 20`：最大缩放（贴地）时视线相对地面的角度。
+- `PlanetCameraConstants.MaxZoomGroundPitchDeg = 5`：最大缩放（贴地）时视线相对地面的默认角度（滚轮 90°→5° 终点）。
 - 其余：`ModeBlendHalfWidthDeg`、`MinPitchDeg`、`MaxPitchDeg`、`LatitudeLimitDeg`、`MouseAxisToPixels`、`MiddleDragScale`。
 
 ### 1.4 场景与页面的对应

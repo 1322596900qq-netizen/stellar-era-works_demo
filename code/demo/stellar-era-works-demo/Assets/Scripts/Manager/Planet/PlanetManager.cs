@@ -1428,7 +1428,7 @@ public class PlanetManager : CelestialBody
         }
         var mr = _landGo.GetComponent<MeshRenderer>();
         mr.sharedMaterial = landMaterial;
-        // Soft 自阴影在行星尺度会糊出大块「泥斑」；地表不投射、不接收，明暗只走主光 N·L。
+        // Soft 自阴影在行星尺度会糊出大块「泥斑」/世界栅格；地表不投射、不接收，明暗只走主光 N·L。
         mr.shadowCastingMode = ShadowCastingMode.Off;
         mr.receiveShadows = false;
     }
@@ -1438,6 +1438,13 @@ public class PlanetManager : CelestialBody
     void BuildLandObject()
     {
         EnsureLandObject();
+        // 热重载/旧场景：Ensure 早退时也强制关掉陆地自投影
+        var landMr = _landGo != null ? _landGo.GetComponent<MeshRenderer>() : null;
+        if (landMr != null)
+        {
+            landMr.shadowCastingMode = ShadowCastingMode.Off;
+            landMr.receiveShadows = true;
+        }
         int n = Directions.Length;
         var verts = new Vector3[n];
         for (int i = 0; i < n; i++) verts[i] = Directions[i] * (radius + Elevation[i]);

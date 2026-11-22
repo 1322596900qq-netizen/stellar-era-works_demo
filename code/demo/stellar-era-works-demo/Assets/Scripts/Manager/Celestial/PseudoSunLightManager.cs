@@ -42,6 +42,11 @@ public class PseudoSunLightManager : MonoBehaviour
     Material _sunMat;
     bool _shadowBudgetApplied;
 
+    /// <summary>条纹诊断：false 时不再强制 Soft 阴影（Quality + 平行光均关）。</summary>
+    [System.NonSerialized] public bool debugShadowsEnabled = true;
+    /// <summary>条纹诊断：&gt;0 时强制 cascade 数（1 或 2）；≤0 用 Config。</summary>
+    [System.NonSerialized] public int debugCascadeOverride;
+
     static readonly int SunDirId = Shader.PropertyToID("_SunDir");
     static readonly int SunColorId = Shader.PropertyToID("_SunColor");
     static readonly int AmbientId = Shader.PropertyToID("_Ambient");
@@ -59,7 +64,8 @@ public class PseudoSunLightManager : MonoBehaviour
     void LateUpdate()
     {
         ResolveRefs();
-        if (!_shadowBudgetApplied) ApplyShadowBudget();
+        // 每帧重算：贴地短距 / 高空长距随高度变，且诊断开关可随时改
+        ApplyShadowBudget();
         ForceApply();
         CelestialLightingConfig cfg = Cfg();
         if (cfg.drawSunDisk) UpdateSunDisk();
@@ -86,18 +92,51 @@ public class PseudoSunLightManager : MonoBehaviour
 
     /// <summary>
     /// 按 Config 应用阴影质量预算（Soft + 级联 + 有限 shadowDistance）。
+    /// 条纹诊断关掉阴影时写 Disable，避免 LateUpdate/ForceApply 又把 Soft 拉回来。
     /// </summary>
     /// <returns>void；改 QualitySettings 与灯光阴影开关。</returns>
     public void ApplyShadowBudget()
     {
         CelestialLightingConfig c = Cfg();
+        if (!debugShadowsEnabled)
+        {
+            QualitySettings.shadows = ShadowQuality.Disable;
+            if (directionalSun != null) directionalSun.shadows = LightShadows.None;
+            _shadowBudgetApplied = true;
+            return;
+        }
+
         QualitySettings.shadows = ShadowQuality.All;
         QualitySettings.shadowResolution = (ShadowResolution)(int)c.shadowMapQuality;
-        QualitySettings.shadowCascades = (int)c.shadowCascades;
+        int cascades = debugCascadeOverride > 0 ? debugCascadeOverride : (int)c.shadowCascades;
+        QualitySettings.shadowCascades = Mathf.Clamp(cascades, 1, 4);
+
+        // 贴地：缩短 shadowDistance → 同样分辨率下 texel 更密，Soft 不再画成「世界栅格」。
+        float alt = EstimateCameraAltitude();
+        float t = Mathf.SmoothStep(c.shadowDistAltFullMeters, c.shadowDistAltNoneMeters, alt);
+        float dist = Mathf.Lerp(c.shadowDistanceNearMeters, c.shadowDistanceMeters, t);
         QualitySettings.shadowDistance = Mathf.Clamp(
-            c.shadowDistanceMeters, c.shadowDistanceMinMeters, c.shadowDistanceMaxMeters);
+            dist, c.shadowDistanceMinMeters, c.shadowDistanceMaxMeters);
         QualitySettings.shadowProjection = ShadowProjection.StableFit;
         _shadowBudgetApplied = true;
+    }
+
+    /// <summary>相机离地高度（米）；无相机时回退大高度（用远距阴影预算）。</summary>
+    float EstimateCameraAltitude()
+    {
+        Camera cam = cameraManager != null && cameraManager.targetCamera != null
+            ? cameraManager.targetCamera : Camera.main;
+        if (cam == null || cameraManager == null) return 1000f;
+        float radius = Mathf.Max(1f, cameraManager.PlanetRadius);
+        return Vector3.Distance(cam.transform.position, cameraManager.PlanetCenter) - radius;
+    }
+
+    /// <summary>条纹诊断改阴影/级联后立刻重写预算（并允许再次被 LateUpdate 兜底）。</summary>
+    public void RefreshShadowBudgetNow()
+    {
+        _shadowBudgetApplied = false;
+        ApplyShadowBudget();
+        ForceApply();
     }
 
     /// <summary>按当前年相与 View 立刻写入灯光/全局。</summary>
@@ -146,7 +185,7 @@ public class PseudoSunLightManager : MonoBehaviour
             directionalSun.transform.rotation = Quaternion.LookRotation(-sunDirWorld, Vector3.up);
             directionalSun.color = sunCol;
             directionalSun.type = LightType.Directional;
-            directionalSun.shadows = LightShadows.Soft;
+            directionalSun.shadows = debugShadowsEnabled ? LightShadows.Soft : LightShadows.None;
             directionalSun.shadowStrength = c.shadowStrength;
             directionalSun.shadowBias = c.shadowBias;
             directionalSun.shadowNormalBias = c.shadowNormalBias;

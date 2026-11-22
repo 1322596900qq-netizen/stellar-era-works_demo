@@ -38,15 +38,15 @@ public class ZoomProfileCore
     /// <summary>最远观测高度上限（米），默认 120000；由 Inspector 写入，限制超大星球的相机距离。</summary>
     public float farAltitudeMax = 120000f;
 
-    /// <summary>最近（t=0，贴地）时的默认倾角（度，向下为正），默认取 MaxZoomGroundPitchDeg = 20；由 Inspector 写入。</summary>
+    /// <summary>最近（t=0，贴地）时的默认倾角（度，向下为正），默认取 MaxZoomGroundPitchDeg = 5；由 Inspector 写入。</summary>
     [Header("俯仰（相对当地水平，向下为正）")]
-    [Tooltip("最近（贴地）倾角：对齐规格 20°（PlanetCameraConstants.MaxZoomGroundPitchDeg）")]
+    [Tooltip("最近（贴地）倾角：滚轮放大终点 5°（PlanetCameraConstants.MaxZoomGroundPitchDeg）")]
     public float pitchNear = PlanetCameraConstants.MaxZoomGroundPitchDeg;
     /// <summary>最远（t=1，星球视角）时的默认倾角（度），默认 90；使用时会被 pitchMax 夹取以避开 LookRotation 退化。</summary>
     [Tooltip("最远（星球视角）倾角：对齐规格 90°，实际使用时会夹到 pitchMax 避免 LookRotation 退化")]
     public float pitchFar = 90f;
-    /// <summary>相机倾角下限（度），默认取 MinPitchDeg = 5；中键上拖可压到该角，便于平视建筑。</summary>
-    [Tooltip("中轴俯仰下限：可压到 5° 接近平视；滚轮缩到最近的默认角仍是 pitchNear=20°")]
+    /// <summary>相机倾角下限（度），默认取 MinPitchDeg = 5；与 pitchNear 一致，防止滚轮终点再被上拖压穿。</summary>
+    [Tooltip("倾角下限：与贴地默认角同为 5°；中键下拖可加大俯角（更俯视）")]
     public float pitchMin = PlanetCameraConstants.MinPitchDeg;
     /// <summary>相机倾角上限（度），默认取 MaxPitchDeg = 89.5；仅用于避开视线与上方向共线时的退化。</summary>
     public float pitchMax = PlanetCameraConstants.MaxPitchDeg;
@@ -91,9 +91,10 @@ public class ZoomProfileCore
         if (radius > 0.01f) planetRadius = radius;
     }
 
-    /// <summary>t=0 最近、t=1 最远，对数插值。</summary>
+    /// <summary>t=0 最近、t=1 最远，对数插值。返回的是离地眼高 h，不是到焦点的斜距；
+    /// ApplyPose 用 slant = h / sin(俯角) 落位，保证抬升≈h、HUD 俯角与画面一致。</summary>
     /// <param name="t">缩放系数，0（最近贴地）~1（最远整星），越界会被 Clamp01。</param>
-    /// <returns>相机离地高度（米）；近距值 ≤ 0.01 时退化为线性插值。</returns>
+    /// <returns>相机离地眼高（米）；近距值 ≤ 0.01 时退化为线性插值。</returns>
     public float LogAltitude(float t)
     {
         t = Mathf.Clamp01(t);
@@ -103,7 +104,7 @@ public class ZoomProfileCore
         return near * Mathf.Pow(far / near, t);
     }
 
-    /// <summary>按缩放给出默认倾角（度，向下为正），近端 20° → 远端 90°，使用 SmoothStep 平滑端点。</summary>
+    /// <summary>按缩放给出默认倾角（度，向下为正），近端 5° → 远端 90°，SmoothStep 平滑（一整条曲线，无中间 20° 停档）。</summary>
     /// <param name="t">缩放系数，0（最近贴地）~1（最远整星），越界会被 Clamp01。</param>
     /// <returns>默认倾角（度）；取值范围由 pitchNear 到 pitchFar。</returns>
     public float DefaultPitch(float t)
