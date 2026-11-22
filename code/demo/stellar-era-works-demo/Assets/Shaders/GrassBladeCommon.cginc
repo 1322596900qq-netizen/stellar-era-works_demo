@@ -114,11 +114,12 @@ float vnoise2(float2 p)
 /// 真实草原在阳光下不是一片均匀绿，而是被草簇切出一块块明暗，这一层就是那个“光落下来”的层次。
 float GrassClumpShadow(float2 xz)
 {
-    // 沿太阳方位拉长 → 亮暗斑块像是被斜阳拖出来的，不是一团团圆形噪点
-    float az = atan2(_SunDir.z, _SunDir.x);
-    float cs = cos(az);
-    float sn = sin(az);
-    float2 r = float2(xz.x * cs + xz.y * sn, -xz.x * sn + xz.y * cs);
+    // v3.13：坐标必须锚在地表上，绝不能随太阳方位旋转。
+    // 之前用 atan2(_SunDir.z, _SunDir.x) 旋转采样坐标，等于把整片草地的明暗斑按太阳方位刚性转动；
+    // 太阳 0.5°/s（1×）在 2000m 半径上就是约 17m/s 的图案滑动（5× 约 87m/s），
+    // 斑块只有 0.4~7m，于是整片草看起来是「世界条纹以几十米每秒刷过去」。
+    // 现在只保留固定各向异性（拉长、不是圆团），图案本身不动。
+    float2 r = xz;
     r.y *= 0.80;
 
     float n = vnoise2(r * 0.13) * 0.55
@@ -520,7 +521,14 @@ GrassVertexOut GrassBuildVertex(uint vid)
     half ao = lerp(0.48, 1.0, pow(saturate(lv.y), 0.55));
     ao = lerp(ao, 1.0, saturate(1.0 - (hPx - 2.0) / 6.0) * 0.90);
     // 草簇明暗斑：阳光穿过草簇形成的块状亮/暗（小叶片收平，见上）
-    half clump = lerp(GrassClumpShadow(rootPos.xz), 1.0, smallBlade);
+    // v3.13：图案坐标必须锚在星球本地（跟随/观测模式都不动），禁止用随太阳旋转的世界坐标。
+    float2 clumpXZ = rootPos.xz;
+    if (_PlanetMode > 0.5)
+    {
+        float3 dirL = mul(_PlanetWorldToLocal, float4(upDir, 0.0)).xyz;
+        clumpXZ = dirL.xz * _PlanetRadius;
+    }
+    half clump = lerp(GrassClumpShadow(clumpXZ), 1.0, smallBlade);
 
     col *= lit * ao * clump * shade * _LodShade * shadeFar;
 

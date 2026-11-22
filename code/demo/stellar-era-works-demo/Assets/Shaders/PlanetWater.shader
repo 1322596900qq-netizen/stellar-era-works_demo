@@ -76,6 +76,9 @@ Shader "LittlePlanet/PlanetWater"
             float4 _DuskWarmTint;
             float _ShadeNdlLow;
             float _ShadeNdlHigh;
+            // 游戏速率器模拟时（秒）；_UseGameSimTime>0.5 时启用
+            float _GameSimTime;
+            float _UseGameSimTime;
 
             struct appdata
             {
@@ -133,8 +136,9 @@ Shader "LittlePlanet/PlanetWater"
                 float3 L = normalize(length(_SunDir.xyz) > 1e-4 ? _SunDir.xyz : _WorldSpaceLightPos0.xyz);
                 float3 H = normalize(L + V);
 
-                // 程序化微波纹：扰动法线，让高光有细碎流动（不改变大形态）
-                float t = _Time.y * _WaveSpeed;
+                // 程序化微波纹：优先游戏速率器 _GameSimTime（暂停/倍速），否则 _Time.y
+                float simT = _UseGameSimTime > 0.5 ? _GameSimTime : _Time.y;
+                float t = simT * _WaveSpeed;
                 float2 p = i.wpos.xz * _WaveScale;
                 float n1 = vnoise2(p + float2(t, t * 0.7)) - 0.5;
                 float n2 = vnoise2(p * 2.3 - float2(t * 0.9, t)) - 0.5;

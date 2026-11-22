@@ -54,12 +54,7 @@ public static class SetupPlanetTerrainDemo
             Directory.CreateDirectory(MaterialDir);
 
             var landMat = LoadOrCreateVertexColorMaterial("PlanetTerrainLand.mat", 0.12f);
-            var treeMat = LoadOrCreateVertexColorMaterial("PlanetTerrainTrees.mat", 0.06f);
-            // 树冠多为背光斜面，只吃环境光会发黑；用材质色微提亮，接近戴森球的明亮针叶林
-            treeMat.SetColor("_Color", new Color(2.0f, 2.0f, 2.0f, 1f));
-            // 树的尺寸小、轮廓占比高，开大气边缘光会整棵发蓝，这里关掉
-            treeMat.SetFloat("_RimStrength", 0f);
-            treeMat.SetFloat("_MicroRelief", 0f);   // v2.3：微起伏只作用于地表，别把树冠弄成噪点
+            var treeMat = LoadOrCreateTreeMaterial("PlanetTerrainTrees.mat");
             EditorUtility.SetDirty(treeMat);
             var waterMat = LoadOrCreateWaterMaterial("PlanetTerrainWater.mat");
 
@@ -238,6 +233,27 @@ public static class SetupPlanetTerrainDemo
         mat.SetFloat("_UseVertexColor", 1f);
         mat.SetFloat("_Glossiness", smoothness);
         mat.SetFloat("_Metallic", 0f);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    /// <summary>树木专用：行星径向昼夜，避免 Standard 网格法线在夜侧偷光。</summary>
+    static Material LoadOrCreateTreeMaterial(string fileName)
+    {
+        string path = Path.Combine(MaterialDir, fileName);
+        var shader = Shader.Find("LittlePlanet/PlanetTrees");
+        if (shader == null) throw new System.Exception("shader not found: LittlePlanet/PlanetTrees");
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null)
+        {
+            mat = new Material(shader);
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        mat.shader = shader;
+        mat.SetFloat("_UseVertexColor", 1f);
+        mat.SetFloat("_LeafWrap", 0.35f);
+        // 径向光照后不再需要 ×2 提亮；略高于 1 保持针叶可读
+        mat.SetColor("_Color", new Color(1.15f, 1.15f, 1.15f, 1f));
         EditorUtility.SetDirty(mat);
         return mat;
     }

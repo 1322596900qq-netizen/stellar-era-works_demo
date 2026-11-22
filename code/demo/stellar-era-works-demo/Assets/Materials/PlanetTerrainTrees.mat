@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: PlanetTerrainTrees
-  m_Shader: {fileID: 4800000, guid: 2594a8d368672df44988fa33f5a01da3, type: 3}
+  m_Shader: {fileID: 4800000, guid: 03ce396291de4454284cdf3d7dc4b37c, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -27,6 +27,7 @@ Material:
     m_Floats:
     - _Glossiness: 0.06
     - _GrassWidth: 120
+    - _LeafWrap: 0.35
     - _Metallic: 0
     - _MicroRelief: 0
     - _Radius: 1000
@@ -37,7 +38,7 @@ Material:
     - _UseVertexColor: 1
     - _WaterLevel: -2.6
     m_Colors:
-    - _Color: {r: 2, g: 2, b: 2, a: 1}
+    - _Color: {r: 1.15, g: 1.15, b: 1.15, a: 1}
     - _SandColor: {r: 0.78, g: 0.71, b: 0.52, a: 1}
     - _ShallowColor: {r: 0.2, g: 0.62, b: 0.66, a: 1}
     - _SteppeColor: {r: 0.84, g: 0.77, b: 0.4, a: 1}
