@@ -545,6 +545,7 @@ MonoBehaviour:
   mountainCount: 2
   mountainHeight: {x: 34, y: 56}
   mountainBaseRadius: {x: 90, y: 140}
+  naturalTerrainMix: 1
   enableTrees: 1
   forestClusterCount: 80
   treeCount: 12000

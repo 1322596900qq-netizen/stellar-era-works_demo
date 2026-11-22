@@ -1010,3 +1010,28 @@ Unity球面星球相机交互，规则：
 
 
 
+
+### v3.5：山体与湖岸轮廓自然化（2026-11-21 ~ 11-22）
+
+**用户要求（原文）**：「现在山体不对，不要圆形而是那种噪声的随机轮廓，更接近自然真实的山体，而不是这种圆形的一看就是人造的假山。反思思考写设计文档`d:\gitcode/stellar-era-works/docs/代码设计`，然后编写v3.5在code，然后交付在art，我审核通过之后我会让你更新demo4，先不要更新，而且我审核之前不要私自提交代码更不要推送」
+后续审核通过：「可以的，你现在同步更新到demo4然后同步完成之后编译，然后编译成功推送远端，编译要用我的build.ps1脚本」
+
+**根因**：
+1. 山体高度只有径向项 `h = height * pow(1 - dist/edge, 1.65)`，等高线=同心圆，位置随机但形状永远是正圆；
+2. 湖岸摆动用固定频率 `Fbm(d * 11f, ...)`，波长约 1.14km，而湖半径只有 78~235m，噪声在整片湖上近似常数 → 湖岸也被抹成正圆；
+3. 单峰取最大值、无山脊/肩部/外裙，山脚硬落地。
+
+**改动**（`PlanetManager`）：
+- `NaturalMountainHeight`：两层噪声调制有效半径（主瓣 1.25×基础半径、碎边 0.5×），沿确定性主轴拉长 22%，clamp 0.50~1.60；ridged 噪声生成山脊；低频振幅调制；外裙 55% 半径，`q=1` 收敛到 0。
+- 新增 `FreqForWavelength(λ) = 2πR/λ`；`LakeOutlineFreq(r) = 2πR / max(20, 0.8r)`，`LakeWobble` 统一供 `ApplyLakes` / `LakeDepthCap`。
+- 新增 `[Range(0,1)] naturalTerrainMix`：0 = v3.4 原样，1 = 新形态；审核前仅出图进程置 1，场景保持 0。
+
+**设计文档**：`docs/代码设计/11-山体与湖岸轮廓的自然化.md`（含频率换算规则与遗留问题）。
+
+**出图**：`PlanetGrassCapture.CaptureV35`，同机位 A/B + 斜视 + 山脚 + 星球级远景 + 湖岸，产物 `art/探索/数字孪生v3.5/4km`（9 张）。
+**代码快照**：`code/demo/script/探索/数字孪生v3.5`（PlanetManager.cs、PlanetGrassCapture.cs、Demo4PlanetTerrain.unity + README）。
+
+**审核后接入**：`Demo4PlanetTerrain.unity` 写入 `naturalTerrainMix: 1`，用 `code/demo/script/unity/build.ps1` 打包成功
+（Data 目录 level0/level1/level2/sharedassets0 均为本次时间，exe 未重写属增量构建正常现象）。
+
+**遗留**：草遮罩不含坡度/高程，山坡仍被草覆盖（绿山包），未做裸岩；9.4m 顶点间距限制山脊近景细节。

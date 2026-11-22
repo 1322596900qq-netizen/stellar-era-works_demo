@@ -30,6 +30,11 @@ public class PlanetManager : CelestialBody
     public Vector2 mountainHeight = new Vector2(34f, 56f);
     /// <summary>山体基础半径范围（米），x = 最小值、y = 最大值；由 Inspector 写入，BuildMountainSpecs 插值取值。</summary>
     public Vector2 mountainBaseRadius = new Vector2(90f, 140f);
+    /// <summary>
+    /// v3.5：自然轮廓混合度 0~1。0 = 旧版径向对称形态（山体是正圆、湖岸也是正圆），
+    /// 1 = 噪声轮廓山体（山脊 + 外裙）与按湖半径取波长的湖岸。Demo4 场景保持 0，审核通过后再改为 1。
+    /// </summary>
+    [Range(0f, 1f)] public float naturalTerrainMix = 0f;
 
     [Header("森林")]
     /// <summary>是否生成森林，默认 true；由 Inspector 写入，GenerateData 据此决定是否调用 BuildTreeSpecs。</summary>
@@ -811,7 +816,7 @@ public class PlanetManager : CelestialBody
             float maxAng = 1.22f * lk.radiusM / radius;
             if (ang >= maxAng) continue;
             // 让湖岸变成不规则自然轮廓，而不是正圆
-            float wobble = 0.78f + 0.44f * Fbm(d * 11f, seed + 907f + k * 31f, 3);
+            float wobble = LakeWobble(d, lk, k);
             float rAng = lk.radiusM * wobble / radius;
             if (ang >= rAng) continue;
             float t = ang / Mathf.Max(1e-9f, rAng);
@@ -911,7 +916,7 @@ public class PlanetManager : CelestialBody
             var lk = _lakes[k];
             float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, lk.dir), -1f, 1f));
             if (ang >= 1.22f * lk.radiusM / radius) continue;   // 必然在湖外，省掉噪声
-            float wobble = 0.78f + 0.44f * Fbm(d * 11f, seed + 907f + k * 31f, 3);
+            float wobble = LakeWobble(d, lk, k);
             float rAng = lk.radiusM * wobble / radius;
             if (ang >= rAng) continue;
             float u = Mathf.Clamp01(ang / Mathf.Max(1e-9f, rAng));
@@ -922,6 +927,39 @@ public class PlanetManager : CelestialBody
 
     /// <summary>湖泊规格：湖心方向与湖面半径（dir 为本地坐标系单位向量，radiusM 单位为米）。</summary>
     struct LakeSpec { public Vector3 dir; public float radiusM; }
+
+    /// <summary>v3.5：湖岸轮廓噪声频率。按湖半径取波长（约 0.8×半径），避免小湖被常数频率抹成正圆。</summary>
+    /// <param name="radiusMeters">湖面半径（米）。</param>
+    /// <returns>用于 <c>Fbm(d * k, ...)</c> 的频率；湖越小频率越高。</returns>
+    float LakeOutlineFreq(float radiusMeters) =>
+        Mathf.PI * 2f * radius / Mathf.Max(20f, radiusMeters * 0.8f);
+
+    /// <summary>v3.5：湖岸轮廓摆动系数（0.78~1.22）。
+    /// 旧版用常数频率 <c>d * 11</c>（波长约 1.1km），在 78~235m 的湖上几乎恒定，湖岸就成了正圆；
+    /// 新版按湖半径换算频率，<see cref="naturalTerrainMix"/> 控制两者混合。</summary>
+    /// <param name="d">球面单位方向（本地坐标），不能为零向量。</param>
+    /// <param name="lake">湖体规格。</param>
+    /// <param name="index">湖序号，用于错开噪声种子。</param>
+    /// <returns>湖半径的乘性摆动系数。</returns>
+    float LakeWobble(Vector3 d, LakeSpec lake, int index)
+    {
+        float sd = seed + 907f + index * 31f;
+        float coarse = Fbm(d * 11f, sd, 3);
+        if (naturalTerrainMix <= 0.0001f) return 0.78f + 0.44f * coarse;
+        float fine = Fbm(d * LakeOutlineFreq(lake.radiusM), sd, 3);
+        return 0.78f + 0.44f * Mathf.Lerp(coarse, fine, naturalTerrainMix);
+    }
+
+    /// <summary>v3.5：湖泊中心方向（本地坐标系），供出图脚本取景与校验湖岸轮廓。</summary>
+    public IReadOnlyList<Vector3> LakeDirections
+    {
+        get
+        {
+            var list = new List<Vector3>(_lakes.Count);
+            for (int k = 0; k < _lakes.Count; k++) list.Add(_lakes[k].dir);
+            return list;
+        }
+    }
 
     /// <summary>从高地候选中挑选 2 个湖 + 1 个池的湖心，并保证彼此不重叠。</summary>
     /// <param name="roughThreshold">未挖湖时的粗略水线阈值（无量纲），湖心场值须高于它 0.18 以上。</param>
@@ -974,7 +1012,7 @@ public class PlanetManager : CelestialBody
         }
     }
 
-    /// <summary>叠加所有山脉对指定方向的抬升量。</summary>
+    /// <summary>叠加所有山脉对指定方向的抬升量；v3.5 起可在正圆锥与噪声轮廓之间混合。</summary>
     /// <param name="d">球面单位方向（本地坐标），不能为零向量。</param>
     /// <returns>山脉抬升高度（米），多个山脉取最大值叠加。</returns>
     float MountainHeight(Vector3 d)
@@ -986,11 +1024,73 @@ public class PlanetManager : CelestialBody
             float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, m.dir), -1f, 1f));
             float dist = ang * radius;
             float edge = Mathf.Max(25f, m.baseRadius * 0.85f);
-            if (dist >= edge) continue;
-            float t = Mathf.Pow(1f - dist / edge, 1.65f);
-            best = Mathf.Max(best, m.height * t);
+
+            // v3.4 及以前：径向对称的正圆锥，俯视必然是正圆（假山感的来源）
+            float cone = dist < edge ? m.height * Mathf.Pow(1f - dist / edge, 1.65f) : 0f;
+            if (naturalTerrainMix <= 0.0001f)
+            {
+                best = Mathf.Max(best, cone);
+                continue;
+            }
+
+            float natural = NaturalMountainHeight(d, dist, m, i, edge);
+            best = Mathf.Max(best, Mathf.Lerp(cone, natural, naturalTerrainMix));
         }
         return best;
+    }
+
+    /// <summary>把目标波长（米）换算成方向采样频率：k = 2πR / 波长。</summary>
+    /// <param name="wavelengthMeters">噪声特征波长（米），必须大于 0。</param>
+    /// <returns>用于 <c>Fbm(d * k, ...)</c> 的无量纲频率。</returns>
+    float FreqForWavelength(float wavelengthMeters) =>
+        Mathf.PI * 2f * radius / Mathf.Max(1f, wavelengthMeters);
+
+    /// <summary>
+    /// v3.5：噪声轮廓山体。用两层噪声调制有效半径得到不规则山脚，ridged 噪声生成放射状山脊，
+    /// 低频噪声让山体一侧陡一侧缓，外缘留一圈外裙与周围地形咬合。
+    /// </summary>
+    /// <param name="d">球面单位方向（本地坐标），不能为零向量。</param>
+    /// <param name="dist">该点到山心的测地距离（米）。</param>
+    /// <param name="m">山体规格（方向、峰高、基础半径）。</param>
+    /// <param name="index">山体序号，用于错开噪声种子。</param>
+    /// <param name="edge">正圆锥基准边缘半径（米）。</param>
+    /// <returns>抬升高度（米），在外裙外缘严格收敛到 0，保证与原地形连续。</returns>
+    float NaturalMountainHeight(Vector3 d, float dist, MountainSpec m, int index, float edge)
+    {
+        float sd = seed + index * 97f;
+        float skirtEdge = edge * 1.55f;                     // 外裙：山脚外再留 55% 半径的缓坡
+        if (dist >= skirtEdge * 1.60f) return 0f;           // 超出最大轮廓半径：省掉噪声计算
+
+        // 1) 山脚轮廓：主瓣（约 1.25×基础半径波长）+ 碎边（约 0.5×）调制有效半径，
+        //    再沿一条确定性的主轴拉长 22%，让山体有「走向」，不是一团圆斑。
+        Vector3 tangent = d - m.dir * Vector3.Dot(d, m.dir);
+        float tlen = tangent.magnitude;
+        Vector3 axis = Vector3.Cross(m.dir, Vector3.up);
+        if (axis.sqrMagnitude < 1e-4f) axis = Vector3.Cross(m.dir, Vector3.right);
+        axis.Normalize();
+        float along = tlen > 1e-6f ? Vector3.Dot(tangent / tlen, axis) : 0f;
+
+        float lobe = 1f
+                   + (Fbm(d * FreqForWavelength(m.baseRadius * 1.25f), sd + 1201f, 2) - 0.5f) * 0.78f
+                   + (Fbm(d * FreqForWavelength(m.baseRadius * 0.50f), sd + 1301f, 2) - 0.5f) * 0.30f;
+        lobe *= 1f + 0.22f * along;
+        lobe = Mathf.Clamp(lobe, 0.50f, 1.60f);
+        float outer = skirtEdge * lobe;
+        if (dist >= outer) return 0f;
+
+        // 2) 山脊：ridged 噪声产生放射状脊线与次峰，峰顶不再是一个孤立尖点。
+        float ridge = 1f - Mathf.Abs(Fbm(d * FreqForWavelength(m.baseRadius * 0.42f), sd + 1401f, 3) * 2f - 1f);
+        ridge = Mathf.Pow(Mathf.Clamp01(ridge * 1.15f - 0.10f), 1.4f);
+
+        // 3) 低频振幅调制：山体一侧陡、一侧缓，整体高度也不处处相等。
+        float asym = 0.85f + 0.30f * Fbm(d * FreqForWavelength(m.baseRadius * 3.6f), sd + 1501f, 2);
+
+        // 4) 径向剖面：q=0 峰顶、q=1 外缘；肩部隆起让坡面有转折，不是直上直下的锥面。
+        float q = Mathf.Clamp01(dist / Mathf.Max(1e-3f, outer));
+        float profile = Mathf.Pow(1f - q, 2.0f);
+        profile *= 1f + 0.35f * Mathf.Pow(Mathf.Clamp01(1f - q * 2.4f), 2f);
+
+        return m.height * profile * asym * (0.84f + 0.24f * ridge);
     }
 
     /// <summary>按森林簇 + 平原散生两套规则生成树木规格，并做 12m 网格近邻去重。</summary>

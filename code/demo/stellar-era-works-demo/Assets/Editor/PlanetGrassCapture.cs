@@ -464,6 +464,176 @@ public static class PlanetGrassCapture
         EditorApplication.Exit(0);
     }
 
+    // ------------------------------------------------------------------ v3.5
+    // 山体自然化：噪声轮廓 + 山脊 + 外裙；湖岸频率按湖半径换算。
+    // 只在出图进程里把 naturalTerrainMix 置 1，场景文件保持 0（Demo4 不受影响）。
+    // 产物：art/探索/数字孪生v3.5/4km/*.png
+
+    /// <summary>v3.5 出图入口：山体轮廓新旧对比、斜视、山脚衔接、新湖岸。</summary>
+    public static void CaptureV35()
+    {
+        try { RunV35(); }
+        catch (Exception ex)
+        {
+            Debug.LogError("[V35] EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void RunV35()
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
+        _cam = Camera.main;
+        _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
+        var sunGo = GameObject.Find("Sun");
+        _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
+        if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
+
+        var rig = _cam.GetComponent<PlanetCameraManager>();
+        if (rig != null) rig.enabled = false;
+
+        _planet.radius = 2000f;
+        _planet.subdivisions = 8;
+        _planet.naturalTerrainMix = 1f;              // 仅本进程：场景文件不动
+        _planet.landMaterial.SetFloat("_Radius", _planet.radius);
+        _planet.landMaterial.SetFloat("_WaterLevel", _planet.waterLevel);
+        _planet.Rebuild();
+        if (_atmo != null) { _atmo.body = _planet; _atmo.Build(); }
+
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowDistance = _planet.radius * 3.2f;
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
+        _cam.depthTextureMode |= DepthTextureMode.Depth;
+        _cam.farClipPlane = 200000f;
+
+        _grass.grassShadow = true;
+        _grass.windEnabled = false;
+        GrassManager.windTimeOverride = 0f;
+        _grass.lockPatchDirection = false;           // 山体附近没有预设草场，让采样贴图跟着镜头
+
+        FindMountainPeak(out Vector3 peakDir, out float peakElev);
+        _up = peakDir;
+        _groundElev = peakElev;
+        _fwd = FindDownhillTangent(_planet, peakDir);
+
+        Vector3 side = Vector3.Cross(_up, _fwd).normalized;
+        Vector3 sunPos = (_up * 0.55f - _fwd * 0.50f + side * 0.40f).normalized;
+        if (_sun != null) _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
+        _grass.sunDirection = sunPos;
+
+        string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+        _outDir = Path.Combine(repoRoot, "art", "探索", "数字孪生v3.5", "4km");
+        Directory.CreateDirectory(_outDir);
+
+        _rt = new RenderTexture(ImageSize, ImageSize, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        _rt.Create();
+        _cam.targetTexture = _rt;
+        _cam.Render();
+        System.Threading.Thread.Sleep(900);          // 首帧暖机：草场采样贴图在后台建
+
+        Debug.Log($"[V35] peak elev={peakElev:F1}m mix={_planet.naturalTerrainMix}");
+
+        // 1) 斜俯视：山脚轮廓是否还是正圆（俯角 25°，接近人看山的自然视角）
+        ShootAerial(peakDir, peakElev, 380f, 25f, 46f, "v35_mountain_new_400m");
+        // 2) 斜视：山脊、肩部与坡面
+        ShootAerial(peakDir, peakElev, 130f, 20f, 50f, "v35_mountain_new_130m");
+        // 3) 山脚：站在山脚回看山体，验证与草地衔接
+        ShootFoot(peakDir, peakElev, 300f, 5f, 60f, "v35_mountain_foot_5m");
+        // 4) 星球级：与用户截图同量级，看远景下的山体剪影
+        ShootAerial(peakDir, peakElev, 1200f, 58f, 40f, "v35_mountain_new_1200m");
+
+        var lakes = _planet.LakeDirections;
+        if (lakes.Count > 0)
+            ShootAerial(lakes[0].normalized, _planet.waterLevel + 2f, 460f, 62f, 60f, "v35_lake_new");
+
+        // 4) 旧版对照：同机位同光源，只把混合度降回 0
+        _planet.naturalTerrainMix = 0f;
+        _planet.Rebuild();
+        ShootAerial(peakDir, peakElev, 380f, 25f, 46f, "v35_mountain_old_400m");
+        ShootAerial(peakDir, peakElev, 130f, 20f, 50f, "v35_mountain_old_130m");
+        ShootAerial(peakDir, peakElev, 1200f, 58f, 40f, "v35_mountain_old_1200m");
+        if (lakes.Count > 0)
+            ShootAerial(lakes[0].normalized, _planet.waterLevel + 2f, 460f, 62f, 60f, "v35_lake_old");
+
+        _cam.targetTexture = null;
+        _rt.Release();
+        UnityEngine.Object.DestroyImmediate(_rt);
+        GrassManager.windTimeOverride = -1f;
+        AssetDatabase.Refresh();
+        Debug.Log("[V35] done");
+        EditorApplication.Exit(0);
+    }
+
+    /// <summary>v3.5：陆地最高点（山体峰 34~56m，明显高于小丘 8~20m）。</summary>
+    static void FindMountainPeak(out Vector3 dir, out float elev)
+    {
+        dir = Vector3.up;
+        elev = 0f;
+        for (int i = 0; i < _planet.Directions.Length; i++)
+        {
+            if (_planet.Wet[i]) continue;
+            if (_planet.Elevation[i] > elev)
+            {
+                elev = _planet.Elevation[i];
+                dir = _planet.Directions[i].normalized;
+            }
+        }
+    }
+
+    /// <summary>v3.5：挑一条下坡切向，镜头退到这一侧，山体前面不会被别的山脊挡住。</summary>
+    static Vector3 FindDownhillTangent(PlanetManager planet, Vector3 up)
+    {
+        Vector3 t = Vector3.Cross(Vector3.up, up);
+        if (t.sqrMagnitude < 1e-4f) t = Vector3.right;
+        t.Normalize();
+        Vector3 b = Vector3.Cross(up, t).normalized;
+        Vector3 best = t;
+        float lowest = float.MaxValue;
+        for (int k = 0; k < 24; k++)
+        {
+            float a = k * Mathf.PI * 2f / 24f;
+            Vector3 tangent = (t * Mathf.Cos(a) + b * Mathf.Sin(a)).normalized;
+            float e = planet.SampleElevation((up + tangent * 0.10f).normalized);
+            if (e < lowest) { lowest = e; best = tangent; }
+        }
+        return best;
+    }
+
+    /// <summary>v3.5：架在 centerDir 上方俯视，用于看轮廓与山脊。</summary>
+    static void ShootAerial(Vector3 centerDir, float centerElev, float height, float pitchDeg, float fov, string name)
+    {
+        Vector3 up = centerDir.normalized;
+        Vector3 fwd = Vector3.ProjectOnPlane(_fwd, up).normalized;
+        if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.Cross(Vector3.up, up).normalized;
+        float pitch = pitchDeg * Mathf.Deg2Rad;
+        float back = height / Mathf.Max(0.05f, Mathf.Tan(pitch));
+        Vector3 ground = up * (_planet.radius + centerElev);
+        Vector3 camPos = ground + up * height - fwd * back;
+        SetCam(camPos, ground + up * (height * 0.25f), up, fov, Mathf.Clamp(height * 0.02f, 0.05f, 3f));
+        _cam.Render();
+        System.Threading.Thread.Sleep(450);          // 等换档后的草场采样贴图在后台建好
+        Shoot(name);
+    }
+
+    /// <summary>v3.5：从山脚回看山体，验证山脚与草地、沙滩式过渡的衔接。</summary>
+    static void ShootFoot(Vector3 peakDir, float peakElev, float distanceM, float eyeHeight, float fov, string name)
+    {
+        Vector3 up = peakDir.normalized;
+        Vector3 fwd = Vector3.ProjectOnPlane(_fwd, up).normalized;
+        Vector3 footDir = (up * _planet.radius + fwd * distanceM).normalized;
+        var g = _planet.SampleGround(footDir);
+        float ground = g.valid ? g.elevation : 0f;
+        Vector3 camPos = footDir * (_planet.radius + ground + eyeHeight);
+        Vector3 look = up * (_planet.radius + peakElev);
+        SetCam(camPos, look, up, fov, 0.1f);
+        _cam.Render();
+        System.Threading.Thread.Sleep(450);
+        Shoot(name);
+    }
+
     /// <summary>
     /// 诊断「深绿色是什么」：同一机位分别关掉 阴影 / 边缘光 / 顶点色 / 草毯，逐项排除。
     /// 产物：Build/diag_demo4/dg_*.png
