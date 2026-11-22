@@ -202,7 +202,7 @@ MonoBehaviour:
     farAltitudeMax: 120000
     pitchNear: 20
     pitchFar: 90
-    pitchMin: 20
+    pitchMin: 5
     pitchMax: 89.5
     pitchUserNearMax: 28
     pitchUserFarMax: 6

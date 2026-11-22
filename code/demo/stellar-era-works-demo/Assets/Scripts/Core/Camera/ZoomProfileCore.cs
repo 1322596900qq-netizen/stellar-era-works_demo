@@ -45,8 +45,8 @@ public class ZoomProfileCore
     /// <summary>最远（t=1，星球视角）时的默认倾角（度），默认 90；使用时会被 pitchMax 夹取以避开 LookRotation 退化。</summary>
     [Tooltip("最远（星球视角）倾角：对齐规格 90°，实际使用时会夹到 pitchMax 避免 LookRotation 退化")]
     public float pitchFar = 90f;
-    /// <summary>相机倾角下限（度），默认取 MinPitchDeg = MaxZoomGroundPitchDeg = 20；最大缩放时继续上拖也不会更平。</summary>
-    [Tooltip("近景也不低于该俯仰：最大缩放时锁死 20°，继续上拖不会更平")]
+    /// <summary>相机倾角下限（度），默认取 MinPitchDeg = 5；中键上拖可压到该角，便于平视建筑。</summary>
+    [Tooltip("中轴俯仰下限：可压到 5° 接近平视；滚轮缩到最近的默认角仍是 pitchNear=20°")]
     public float pitchMin = PlanetCameraConstants.MinPitchDeg;
     /// <summary>相机倾角上限（度），默认取 MaxPitchDeg = 89.5；仅用于避开视线与上方向共线时的退化。</summary>
     public float pitchMax = PlanetCameraConstants.MaxPitchDeg;
