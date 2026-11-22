@@ -484,22 +484,26 @@ public class PlanetCameraManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 归回到「地轴垂直的星球级正北视角」：北极朝世界 +Y、南极朝 −Y，相机拉到最远整星、焦点落在赤道，
-    /// 画面上北极在上、南极在下。按 N、Demo4 首次生成、新建世界未恢复存档视角时调用。
+    /// 指南针式归正北：只改太阳系视角 View + 整星相机位姿，使画面北极在上。
+    /// 不改游戏时间、自转相位、晨昏线；不改观测/跟随模式。
+    /// 按 N、以及开局视角复位时调用（开局若需历元归零由调用方单独 ResetToEpoch）。
     /// </summary>
-    /// <returns>void；重置 planetRoot 旋转与相机目标状态，并立即 ForceSnapApply；同时清空缩放点锁定。</returns>
+    /// <returns>void；摆 View/相机并 ForceSnapApply；清空缩放点锁定；不碰 GameTime。</returns>
     public void AlignNorthUp()
     {
         ClearZoomFocus();
         ResolvePlanetBounds();
-        // 归正北与观测/跟随无关：只摆 View 与相机，不改 FollowPlanetSpin
-        SolarSystemViewRotation = Quaternion.identity;
         var orient = FindObjectOfType<EarthOrientationManager>();
-        if (orient != null) orient.ResetSpin();
-        else if (planetRoot != null)
+        if (orient != null)
+            orient.AlignViewToCompassNorth();
+        else
         {
-            planetRoot.rotation = Quaternion.identity;
-            if (FollowPlanetSpin) CaptureFollowLockFromPlanetRoot();
+            SolarSystemViewRotation = Quaternion.identity;
+            if (planetRoot != null)
+            {
+                planetRoot.rotation = Quaternion.identity;
+                if (FollowPlanetSpin) CaptureFollowLockFromPlanetRoot();
+            }
         }
 
         zoomT = PlanetCameraConstants.AxisPlanetViewZoomT;

@@ -83,24 +83,36 @@ public class EarthOrientationManager : MonoBehaviour
         }
     }
 
-    public void ResetSpin()
+    /// <summary>
+    /// 仅把太阳系视角 View 归到「相对当前 Body 的指南针正北」基准，不改游戏时 / 自转相位 / 晨昏。
+    /// 曾误在此调用 ResetToEpoch，导致按 N 时间归零、晨昏线跳回历元——已禁止。
+    /// </summary>
+    /// <returns>void；重算 Body（来自当前时间）、View=I，跟随则重抓锁。</returns>
+    public void AlignViewToCompassNorth()
     {
         ResolveRefs();
-        if (gameTime != null) gameTime.ResetToEpoch();
-        BodyRotation = ObliquityRotation();
+        RebuildBodyFromTime();
         if (cameraManager != null)
         {
+            // View = I → 伪太阳按黄道；Body 仍跟当前历元 → 晨昏线不动
             cameraManager.SetSolarSystemViewRotation(Quaternion.identity);
             if (planetRoot != null) planetRoot.rotation = BodyRotation;
-            // 归正北不强制改观测状态：跟随则重抓锁，观测则按 View×Body 继续
+            // 不改观测/跟随模式：跟随则重抓锁，观测则按 View×Body 继续
             if (cameraManager.FollowPlanetSpin)
                 cameraManager.CancelObservingPlanetSpin();
             else
                 ApplyRoot();
             return;
         }
+        if (planetRoot != null) planetRoot.rotation = BodyRotation;
         ApplyRoot();
     }
+
+    /// <summary>
+    /// 兼容旧名：等同 <see cref="AlignViewToCompassNorth"/>，绝不重置历元。
+    /// 需要时间归零请显式调用 <see cref="GameTimeManager.ResetToEpoch"/>（仅开局/换种子）。
+    /// </summary>
+    public void ResetSpin() => AlignViewToCompassNorth();
 
     public void EnsureObliquityBaseline()
     {
