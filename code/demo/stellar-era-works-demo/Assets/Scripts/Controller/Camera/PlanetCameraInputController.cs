@@ -32,6 +32,8 @@ public class PlanetCameraInputController : MonoBehaviour
     bool _dragging;
     /// <summary>当前拖拽的鼠标键（1=右键，2=中键）；由 Update 写入。</summary>
     int _dragButton = -1;
+    /// <summary>本控制器视角下锁定键是否仍视为按住；用于补齐 KeyUp 被面板早退吃掉的情况。</summary>
+    bool _zoomLockHeld;
 
     /// <summary>
     /// 初始化：补齐 rig 引用（未在 Inspector 指定时取本物体上的 PlanetCameraManager），并读取一次鼠标设置。
@@ -42,29 +44,42 @@ public class PlanetCameraInputController : MonoBehaviour
         if (rig == null) rig = GetComponent<PlanetCameraManager>();
         PlanetInputSettings.EnsureLoaded();
         SettingsOpen = false;
+        _zoomLockHeld = false;
     }
 
     /// <summary>
     /// 每帧读取鼠标输入并按设置分发：滚轮改缩放、绑定的键一绕地心旋转（像素级跟手）、绑定的键二绕主轴旋转。
+    /// 缩放点锁定键的按下/松开必须优先于「鼠标在资源层 UI 上」的早退，否则按住锁定键滚轮时
+    /// 鼠标蹭到左下角「资源层」按钮会清掉锁定且无法重录，表现为「Ctrl 定点放大又漂了」。
     /// </summary>
     /// <returns>void；副作用：修改 rig 的 zoomT、星球朝向、yawDeg 与 pitchUserDeg。</returns>
     void Update()
     {
-        if (SettingsOpen || SuspendCameraControls || PlanetResourceLayerOverlay.PointerOverUi)
-        {
-            _dragging = false;
-            _dragButton = -1;
-            // 面板抢占鼠标期间清掉缩放点，避免关闭面板后滚轮继续朝旧落点放大
-            if (rig != null) rig.ClearZoomFocus();
-            return;
-        }
-
         if (rig == null || rig.config == null) return;
         PlanetInputSettings.EnsureLoaded();
 
-        // 缩放点锁定：按下瞬间记录鼠标下的地表方向，按住期间只朝这个点放大，鼠标漂移不影响；松开即失效
-        if (Input.GetKeyDown(PlanetInputSettings.ZoomLockKey)) rig.RecordZoomFocus(Input.mousePosition);
-        if (Input.GetKeyUp(PlanetInputSettings.ZoomLockKey)) rig.ClearZoomFocus();
+        // 设置/存档面板：完全接管输入，清掉缩放点锁定
+        if (SettingsOpen || SuspendCameraControls)
+        {
+            _dragging = false;
+            _dragButton = -1;
+            _zoomLockHeld = false;
+            rig.ClearZoomFocus();
+            return;
+        }
+
+        // 缩放点锁定（可配置键，默认左 Ctrl；左右 Ctrl 互认）：
+        // 按下瞬间记录鼠标下的地表方向，按住期间只朝这个点放大；松开即失效。
+        // 必须在 PointerOverUi 早退之前处理，避免 UI 命中把锁定清掉。
+        UpdateZoomFocusLock();
+
+        // 资源层按钮/面板：只挡住拖拽与滚轮，不清空已记录的缩放点
+        if (PlanetResourceLayerOverlay.PointerOverUi)
+        {
+            _dragging = false;
+            _dragButton = -1;
+            return;
+        }
 
         // 滚轮：默认上滚放大（t 减小）；设置里可反转为下滚放大
         float scroll = Input.mouseScrollDelta.y;
@@ -104,6 +119,27 @@ public class PlanetCameraInputController : MonoBehaviour
             // 绕视角中心轴旋转：左右绕主轴转、上下只改俯仰；灵敏度由设置里的 10%~200% 缩放
             float degPerPx = rig.config.dragDegreesPerPixel * PlanetCameraConstants.AxisDragBaseScale * PlanetInputSettings.AxisSensitivity;
             rig.AddSurfaceDrag(-dxPx * degPerPx, -dyPx * degPerPx);
+        }
+    }
+
+    /// <summary>
+    /// 处理缩放点锁定键：按下记录、按住保持、松开清空。
+    /// KeyUp 若被其它早退吃掉，下一帧用「键已抬起」补清，避免锁定残留。
+    /// </summary>
+    /// <returns>void；副作用：调用 rig.RecordZoomFocus / ClearZoomFocus。</returns>
+    void UpdateZoomFocusLock()
+    {
+        if (PlanetInputSettings.IsZoomLockKeyDown())
+        {
+            rig.RecordZoomFocus(Input.mousePosition);
+            _zoomLockHeld = true;
+            return;
+        }
+
+        if (PlanetInputSettings.IsZoomLockKeyUp() || (_zoomLockHeld && !PlanetInputSettings.IsZoomLockKeyHeld()))
+        {
+            rig.ClearZoomFocus();
+            _zoomLockHeld = false;
         }
     }
 }

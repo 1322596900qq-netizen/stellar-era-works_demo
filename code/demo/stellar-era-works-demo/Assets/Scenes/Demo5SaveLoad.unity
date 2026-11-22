@@ -211,11 +211,11 @@ MonoBehaviour:
     clearanceRatio: 0.006
     clearanceMin: 6
     clearanceMax: 400
-  zoomT: 0.62
-  focusLonDeg: 20
-  focusLatDeg: 26
+  zoomT: 1
+  focusLonDeg: 0
+  focusLatDeg: 0
   yawDeg: 0
-  pitchUserDeg: -10
+  pitchUserDeg: 0
 --- !u!81 &69699963
 AudioListener:
   m_ObjectHideFlags: 0

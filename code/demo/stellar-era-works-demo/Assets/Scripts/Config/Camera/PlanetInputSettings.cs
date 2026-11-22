@@ -111,6 +111,37 @@ public static class PlanetInputSettings
         Save();
     }
 
+    /// <summary>缩放点锁定键本帧是否刚按下（左右 Ctrl 互认）。</summary>
+    public static bool IsZoomLockKeyDown()
+    {
+        EnsureLoaded();
+        return IsZoomLockControlPair()
+            ? Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl)
+            : Input.GetKeyDown(ZoomLockKey);
+    }
+
+    /// <summary>缩放点锁定键当前是否按住（左右 Ctrl 互认）。</summary>
+    public static bool IsZoomLockKeyHeld()
+    {
+        EnsureLoaded();
+        return IsZoomLockControlPair()
+            ? Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)
+            : Input.GetKey(ZoomLockKey);
+    }
+
+    /// <summary>缩放点锁定键本帧是否刚抬起（左右 Ctrl 互认）。</summary>
+    public static bool IsZoomLockKeyUp()
+    {
+        EnsureLoaded();
+        return IsZoomLockControlPair()
+            ? Input.GetKeyUp(KeyCode.LeftControl) || Input.GetKeyUp(KeyCode.RightControl)
+            : Input.GetKeyUp(ZoomLockKey);
+    }
+
+    /// <summary>当前绑定是否为 Ctrl 家族（左/右应互通，避免只绑左 Ctrl 时右 Ctrl 无效）。</summary>
+    static bool IsZoomLockControlPair() =>
+        ZoomLockKey == KeyCode.LeftControl || ZoomLockKey == KeyCode.RightControl;
+
     /// <summary>把缩放点锁定键翻译成界面文案：常用键给中文，其余用 Unity 按键名。</summary>
     /// <param name="key">要显示的按键。</param>
     /// <returns>玩家可读的按键名。</returns>

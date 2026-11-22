@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 ///    地表按「森林 / 肥沃土壤 / 矿脉」、水面按「水资源」高亮，并临时隐藏树木；
 /// 2) 面板勾选框控制四类资源显隐，开关经 ResourceLayerSettings 持久化（默认全开）；
 /// 3) 资源层打开时 Esc 只退出资源层（用 EscBlockFrame 让设置面板本帧不响应）；
-/// 4) 按 N 键调用 PlanetCameraManager.AlignNorthUp 让星球正北朝上。
+/// 4) 按 N 键调用 PlanetCameraManager.AlignNorthUp 归回地轴垂直的星球级正北视角。
 /// 不做：不修改地形数据（掩码由 PlanetManager 生成并烘焙），不改相机位姿参数（只调用其公开方法）。
 /// 依赖：PlanetCameraManager（正北对齐）、PlanetManager（隐藏树木）、ResourceLayerSettings（持久化）、
 ///       PlanetCameraInputController.SettingsOpen（设置面板打开时不显示）、PointerOverUi（供输入层避让）。
@@ -191,7 +191,7 @@ public class PlanetResourceLayerOverlay : MonoBehaviour
         DrawRow(ref y, "肥沃土壤", _swFertile, ResourceLayerSettings.Fertile, ResourceLayerSettings.SetFertile);
         DrawRow(ref y, "水资源", _swWater, ResourceLayerSettings.Water, ResourceLayerSettings.SetWater);
         DrawRow(ref y, "矿脉", _swOre, ResourceLayerSettings.Ore, ResourceLayerSettings.SetOre);
-        GUI.Label(new Rect(_panelRect.x + 14f, y + 4f, PanelW - 28f, 20f), "ESC 退出 · N 正北朝上", _hintStyle);
+        GUI.Label(new Rect(_panelRect.x + 14f, y + 4f, PanelW - 28f, 20f), "ESC 退出 · N 地轴正北视角", _hintStyle);
 
         if (_panelRect.Contains(Event.current.mousePosition)) PointerOverUi = true;
     }

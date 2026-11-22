@@ -271,6 +271,7 @@ public class Demo5SavePage : MonoBehaviour
         while (planet.IsGenerating || !planet.IsBuilt) yield return null;
 
         if (data != null) SaveCore.ApplyPlayer(data.player, rig);
+        else if (rig != null) rig.AlignNorthUp(); // 新建世界：与 Demo4 一致，地轴垂直的星球级初始视角
 
         _importing = false;
     }

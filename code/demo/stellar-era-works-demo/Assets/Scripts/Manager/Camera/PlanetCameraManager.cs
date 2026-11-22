@@ -32,11 +32,11 @@ public class PlanetCameraManager : MonoBehaviour
 
     /// <summary>目标缩放 t（0~1，0=最近贴地、1=最远整星）：由滚轮输入 SetZoomDelta、存档导入 SetPoseImmediate 或 Inspector 写入，LateUpdate 平滑为 _zoomCurrent。</summary>
     [Header("State")]
-    [Range(0f, 1f)] public float zoomT = 0.62f;
+    [Range(0f, 1f)] public float zoomT = PlanetCameraConstants.AxisPlanetViewZoomT;
     /// <summary>目标焦点经度（度，世界 Y 轴起算的方位角，可为任意值）：由 Inspector 或存档导入 SetPoseImmediate 写入，LateUpdate 按角度平滑为 _lonCurrent。</summary>
-    public float focusLonDeg = 25f;
+    public float focusLonDeg;
     /// <summary>目标焦点纬度（度，范围 ±PlanetCameraConstants.LatitudeLimitDeg）：由 Inspector 或存档导入 SetPoseImmediate 写入，超限值在 LateUpdate 中夹取。</summary>
-    public float focusLatDeg = 12f;
+    public float focusLatDeg;
     /// <summary>目标环绕 yaw（度，绕当地 up 旋转，0=从北侧看向焦点）：由右键地表拖拽 AddSurfaceDrag、存档导入 SetPoseImmediate 写入。</summary>
     public float yawDeg;
     /// <summary>目标用户俯仰偏移（度，正=更接近正视球心、负=更贴近地面）：由右键地表拖拽 AddSurfaceDrag、存档导入 SetPoseImmediate 写入，上限由 ZoomProfileCore.PitchUserMax 决定。</summary>
@@ -173,6 +173,8 @@ public class PlanetCameraManager : MonoBehaviour
 
         _zoomFocusDir = dir;
         _zoomFocusLocked = true;
+        // 只锁存方向，不改焦点：按下锁定键不得把落点拉到画面中心。
+        // 焦点改写只发生在随后的 SetZoomDelta（滚轮），与缩放同一帧推进。
         return true;
     }
 
@@ -373,26 +375,25 @@ public class PlanetCameraManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 让星球「正北」在屏幕上朝上：绕过球心、沿视线方向旋转星球本体，
-    /// 把极轴在屏幕平面上的投影转到屏幕正上方（相机位姿不变，星球自转）。
+    /// 归回到「地轴垂直的星球级正北视角」：北极朝世界 +Y、南极朝 −Y，相机拉到最远整星、焦点落在赤道，
+    /// 画面上北极在上、南极在下。按 N、Demo4 首次生成、新建世界未恢复存档视角时调用。
     /// </summary>
-    /// <returns>void；直接修改 planetRoot 的旋转；缺少引用、正对极点或已朝上时不做任何事。</returns>
+    /// <returns>void；重置 planetRoot 旋转与相机目标状态，并立即 ForceSnapApply；同时清空缩放点锁定。</returns>
     public void AlignNorthUp()
     {
-        if (planetRoot == null || targetCamera == null) return;
-        Transform cam = targetCamera.transform;
-        Vector3 viewFwd = cam.forward;
+        ClearZoomFocus();
+        ResolvePlanetBounds();
+        // 网格本地 +Y 即地理北极：单位四元数让地轴与世界竖直轴重合
+        if (planetRoot != null)
+            planetRoot.rotation = Quaternion.identity;
 
-        // 极轴在屏幕平面上的投影 = 正北在画面中的方向；相机 up 本身就在屏幕平面上
-        Vector3 northOnScreen = Vector3.ProjectOnPlane(planetRoot.up, viewFwd);
-        Vector3 upOnScreen = Vector3.ProjectOnPlane(cam.up, viewFwd);
-        if (northOnScreen.sqrMagnitude < 1e-5f || upOnScreen.sqrMagnitude < 1e-5f) return;
-
-        float angle = Vector3.SignedAngle(northOnScreen.normalized, upOnScreen.normalized, viewFwd);
-        if (Mathf.Abs(angle) < 0.05f) return;
-        planetRoot.RotateAround(_center, viewFwd, angle);
-        // 星球刚转过，焦点下方的地表高程变了，立刻按当前平滑状态重算一次，避免这一帧踩在旧高程里
-        ApplyPose(false);
+        zoomT = PlanetCameraConstants.AxisPlanetViewZoomT;
+        focusLonDeg = 0f;
+        focusLatDeg = 0f;
+        // yaw=0 从北侧看赤道 → 远景画面上方会落到南极；180 从南侧看，北极才在画面上方
+        yawDeg = PlanetCameraConstants.AxisPlanetViewYawDeg;
+        pitchUserDeg = 0f;
+        ForceSnapApply();
     }
 
     /// <summary>把平滑状态与速度缓存直接对齐到当前目标值，实现无过渡瞬移。</summary>
@@ -478,6 +479,7 @@ public class PlanetCameraManager : MonoBehaviour
         tr.position = camPos;
         Vector3 look = focus - camPos;
         if (look.sqrMagnitude < 1e-6f) look = -up;
+        // 上方向始终用焦点当地径向（与改之前一致）：缩放时只随倾角从空中往下倾斜，不额外绕轴拧一圈
         tr.rotation = Quaternion.LookRotation(look.normalized, up);
 
         targetCamera.fieldOfView = config.fieldOfView;

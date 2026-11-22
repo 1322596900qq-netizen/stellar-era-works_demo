@@ -22,6 +22,8 @@ public class Demo4PlanetPage : MonoBehaviour
     float _shown;   // 平滑后的进度（0~100）
     /// <summary>转圈角度（度，每帧递减）；由 Update 写入，DrawLoading 旋转贴图时读取。</summary>
     float _spin;    // 转圈角度
+    /// <summary>上一帧 IsBuilt；用于检测生成完成上升沿，触发地轴对齐的星球级初始视角。</summary>
+    bool _wasBuilt;
 
     /// <summary>
     /// 懒加载 IMGUI 样式：只在首次调用（_title 为空）时创建，之后直接返回。
@@ -53,6 +55,7 @@ public class Demo4PlanetPage : MonoBehaviour
 
         if (!planet.IsBuilt)
         {
+            _wasBuilt = false;
             // 进度由后台线程按阶段推进：这里平滑追赶，阶段内再缓慢蠕动，避免进度条看起来停死
             float dt = Time.unscaledDeltaTime;
             float target = planet.BuildProgress;
@@ -66,17 +69,18 @@ public class Demo4PlanetPage : MonoBehaviour
         _shown = 100f;
         // 相机来自 Inspector 或场景查找：HUD 需要读取离地高度与倾角
         if (rig == null) rig = FindObjectOfType<PlanetCameraManager>();
+
+        // Demo4 每次生成（含 R 换种子）都不是读档：生成完成瞬间归到地轴垂直的星球级视角
+        if (!_wasBuilt && rig != null)
+            rig.AlignNorthUp();
+        _wasBuilt = true;
+
         if (Input.GetKeyDown(KeyCode.R))
         {
             _shown = 0f;
             planet.seed = Random.Range(1, 999999);
             planet.RebuildAsync();
-            if (rig != null)
-            {
-                // 地形重生成等于换了一颗星球：旧的缩放点方向必须清掉，避免还朝旧岛放大
-                rig.ClearZoomFocus();
-                rig.ForceSnapApply();
-            }
+            if (rig != null) rig.ClearZoomFocus();
         }
     }
 
@@ -103,7 +107,7 @@ public class Demo4PlanetPage : MonoBehaviour
             : "";
         GUI.Label(new Rect(24, 78, 760, 24), cam, _tip);
         GUI.Label(new Rect(24, 102, 900, 24),
-            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 滚轮朝鼠标所指放大 · 右键绕地心旋转 · 中键绕轴旋转 · R 换种子 · Esc 设置", _tip);
+            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 滚轮朝鼠标所指放大 · 右键绕地心旋转 · 中键绕轴旋转 · N 地轴正北 · R 换种子 · Esc 设置", _tip);
     }
 
     /// <summary>

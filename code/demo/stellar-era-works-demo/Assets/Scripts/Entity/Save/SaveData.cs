@@ -120,16 +120,16 @@ public class PlayerData
     public string systemId = "sol";
     /// <summary>当前所在天体标识（字符串），默认 "earth"。</summary>
     public string bodyId = "earth";
-    /// <summary>缩放系数（0~1，0 = 最近贴地、1 = 最远整星），默认 0.62；由 PlanetCameraManager.zoomT 捕获。</summary>
-    public float zoomT = 0.62f;
-    /// <summary>焦点经度（度，0~360），默认 20；由相机 Rig 捕获，导入时直接套用。</summary>
-    public float focusLonDeg = 20f;
-    /// <summary>焦点纬度（度，-89.5~89.5），默认 26；由相机 Rig 捕获，导入时平滑时夹到纬度上限。</summary>
-    public float focusLatDeg = 26f;
+    /// <summary>缩放系数（0~1，0 = 最近贴地、1 = 最远整星），默认 1（地轴对齐的星球级）；由 PlanetCameraManager.zoomT 捕获。</summary>
+    public float zoomT = 1f;
+    /// <summary>焦点经度（度，0~360），默认 0；由相机 Rig 捕获，导入时直接套用。</summary>
+    public float focusLonDeg = 0f;
+    /// <summary>焦点纬度（度，-89.5~89.5），默认 0（赤道，地轴竖直时北极在上）；由相机 Rig 捕获，导入时平滑时夹到纬度上限。</summary>
+    public float focusLatDeg = 0f;
     /// <summary>相机偏航角（度，绕当地竖直方向），默认 0；由相机 Rig 捕获。</summary>
     public float yawDeg = 0f;
-    /// <summary>用户附加俯仰角（度，与默认倾角相加，正值更俯视），默认 -10；接管时按 ZoomProfileCore.PitchUserMax 夹取。</summary>
-    public float pitchUserDeg = -10f;
+    /// <summary>用户附加俯仰角（度，与默认倾角相加，正值更俯视），默认 0；接管时按 ZoomProfileCore.PitchUserMax 夹取。</summary>
+    public float pitchUserDeg = 0f;
     /// <summary>星球本体朝向 X（世界欧拉角，度）：右键世界拖拽 / 中键自转会改变它，由 Rig 捕获。</summary>
     public float planetEulerX = 0f;
     /// <summary>星球本体朝向 Y（世界欧拉角，度）：由 Rig 捕获，导入时写回 planetRoot.eulerAngles。</summary>

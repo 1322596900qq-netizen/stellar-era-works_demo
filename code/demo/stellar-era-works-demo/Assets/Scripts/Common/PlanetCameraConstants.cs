@@ -44,4 +44,17 @@ public static class PlanetCameraConstants
     /// 取值依据：取 0.4，让默认中轴旋转比世界拖拽更细腻；玩家可在设置里用 10%~200% 灵敏度继续缩放。
     /// </summary>
     public const float AxisDragBaseScale = 0.4f;
+
+    /// <summary>
+    /// 地轴对齐的星球级默认缩放 t：1 = 最远整星。
+    /// 取值依据：新生成 / 按 N 归北都应看到整颗星球，而不是草原中距。
+    /// </summary>
+    public const float AxisPlanetViewZoomT = 1f;
+
+    /// <summary>
+    /// 地轴对齐整星视角的环绕 yaw（度）。
+    /// 取值依据：yaw=0 表示「从北侧看向赤道焦点」，远景 LookRotation 后画面上方会指向南极；
+    /// 取 180 从南侧看，地理北极（+Y）才在画面上方、南极在下方。
+    /// </summary>
+    public const float AxisPlanetViewYawDeg = 180f;
 }
