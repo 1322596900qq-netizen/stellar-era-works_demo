@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// 地球本体姿态：Body = 倾角 × 恒星日自旋（只跟游戏时）。
-/// planetRoot.rotation = View × Body；拖拽只改 View，不改 Body / 时间。
+/// 跟随建设：planetRoot 钉在 FollowLock，View = Lock × Inv(Body) → 地表不转、太阳走。
+/// 观测自转：planetRoot = View × Body → 大陆相对镜头转。
 /// </summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(100)]
@@ -13,13 +14,18 @@ public class EarthOrientationManager : MonoBehaviour
     public PlanetCameraManager cameraManager;
     public bool applySpin = true;
 
-    /// <summary>仅倾角+自旋（不含拖拽视角）。</summary>
     public Quaternion BodyRotation { get; private set; } = Quaternion.identity;
 
     void Awake()
     {
         ResolveRefs();
         RebuildBodyFromTime();
+        if (planetRoot != null) planetRoot.rotation = BodyRotation;
+        if (cameraManager != null)
+        {
+            cameraManager.SetSolarSystemViewRotation(Quaternion.identity);
+            cameraManager.CancelObservingPlanetSpin(); // 默认跟随，锁=当前倾角朝向
+        }
         ApplyRoot();
     }
 
@@ -27,11 +33,7 @@ public class EarthOrientationManager : MonoBehaviour
     {
         ResolveRefs();
         if (planetRoot == null) return;
-        Quaternion bodyOld = BodyRotation;
         RebuildBodyFromTime();
-        // 默认跟随：补偿 View，使地表相对镜头不动；观测模式跳过
-        if (cameraManager != null)
-            cameraManager.OnBodySpinUpdated(bodyOld, BodyRotation);
         ApplyRoot();
     }
 
@@ -55,20 +57,44 @@ public class EarthOrientationManager : MonoBehaviour
         BodyRotation = ObliquityRotation() * Quaternion.AngleAxis(spinDeg, Vector3.up);
     }
 
-    /// <summary>planetRoot = View × Body。</summary>
+    /// <summary>
+    /// 跟随：锁住 root 朝向，反推 View；观测：root = View × Body。
+    /// </summary>
     public void ApplyRoot()
     {
         if (planetRoot == null) return;
-        Quaternion view = cameraManager != null ? cameraManager.SolarSystemViewRotation : Quaternion.identity;
-        planetRoot.rotation = view * BodyRotation;
+        if (cameraManager == null)
+        {
+            planetRoot.rotation = BodyRotation;
+            return;
+        }
+
+        if (cameraManager.FollowPlanetSpin)
+        {
+            Quaternion lockRot = cameraManager.FollowLockRotation;
+            // View × Body = Lock  ⇒  View = Lock × Inv(Body)
+            Quaternion view = lockRot * Quaternion.Inverse(BodyRotation);
+            cameraManager.SetSolarSystemViewRotation(view);
+            planetRoot.rotation = lockRot;
+        }
+        else
+        {
+            planetRoot.rotation = cameraManager.SolarSystemViewRotation * BodyRotation;
+        }
     }
 
-    /// <summary>归北/开局：历元 + Body 仅倾角。</summary>
     public void ResetSpin()
     {
         ResolveRefs();
         if (gameTime != null) gameTime.ResetToEpoch();
         BodyRotation = ObliquityRotation();
+        if (cameraManager != null)
+        {
+            cameraManager.SetSolarSystemViewRotation(Quaternion.identity);
+            // 锁在「仅倾角」朝向：默认不转
+            if (planetRoot != null) planetRoot.rotation = BodyRotation;
+            cameraManager.CancelObservingPlanetSpin();
+        }
         ApplyRoot();
     }
 
@@ -83,7 +109,6 @@ public class EarthOrientationManager : MonoBehaviour
         return Quaternion.AngleAxis(CelestialScaleConstants.EarthObliquityDeg, Vector3.right);
     }
 
-    /// <summary>经度0地方时（小时）：只用黄道太阳×Body，不含 View。</summary>
     public static float Lon0SolarHours(float yearPhase01, float siderealDayPhase01)
     {
         Vector3 sun = EarthOrbitCore.SunDirectionEcliptic(yearPhase01);

@@ -1,0 +1,10 @@
+﻿CelestialLogicSelfTest 2026-11-22T13:05:55.8343355+08:00
+phase after 1s wall x5 = 0.006963 expect 0.006963
+OK time scale
+lon0 hours phase0=12.00 phase0.25=6.00
+OK spin moves lon0 solar time
+cam·sun view0=1.000 view180=-1.000
+OK view orbit flips day/night side vs camera
+lon0·sun body0=1.000 body90=0.000
+OK body spin changes surface lighting vs sun
+RESULT: PASS

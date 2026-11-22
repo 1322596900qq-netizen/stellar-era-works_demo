@@ -48,36 +48,68 @@ public class PlanetCameraManager : MonoBehaviour
     /// </summary>
     public Quaternion SolarSystemViewRotation { get; private set; } = Quaternion.identity;
 
+    /// <summary>由 EarthOrientation 在跟随模式下反推写入。</summary>
+    public void SetSolarSystemViewRotation(Quaternion view)
+    {
+        SolarSystemViewRotation = view;
+    }
+
     /// <summary>
-    /// true=默认：自转时补偿 View，地表建筑相对镜头钉住（好建设）；
-    /// false=观测星球自转：不补偿，看大陆/晨昏线相对镜头滑动。
+    /// true=默认建设：钉住 planetRoot 世界朝向，自转只改 View/太阳，地表不转；
+    /// false=观测星球自转：View 不动，Body 转，大陆相对镜头滑动。
     /// </summary>
     public bool FollowPlanetSpin { get; private set; } = true;
 
     /// <summary>正在观测星球自转（= 不跟随）。</summary>
     public bool ObservingPlanetSpin => !FollowPlanetSpin;
 
+    /// <summary>跟随模式下钉死的地表世界朝向（View×Body 的目标）。</summary>
+    Quaternion _followLockRotation = Quaternion.identity;
+    bool _hasFollowLock;
+
     /// <summary>进入/退出「观测星球自转」。</summary>
     public void SetObservingPlanetSpin(bool observing)
     {
-        FollowPlanetSpin = !observing;
+        if (observing)
+        {
+            FollowPlanetSpin = false;
+            return;
+        }
+        CancelObservingPlanetSpin();
     }
 
-    /// <summary>取消观测，恢复跟随建设视角。</summary>
+    /// <summary>取消观测并立刻按当前画面重新锁定地表朝向（建设默认）。</summary>
     public void CancelObservingPlanetSpin()
     {
         FollowPlanetSpin = true;
+        var orient = FindObjectOfType<EarthOrientationManager>();
+        // 用当前「看见的」朝向钉锁：优先 View×Body，避免 root 与 View 短暂不同步
+        if (planetRoot != null)
+        {
+            if (orient != null)
+                planetRoot.rotation = SolarSystemViewRotation * orient.BodyRotation;
+            CaptureFollowLockFromPlanetRoot();
+        }
+        if (orient != null) orient.ApplyRoot();
     }
 
-    /// <summary>
-    /// Body 从 old→new 时：若跟随自转，则 View ← View × BodyOld × Inverse(BodyNew)，
-    /// 使 View×Body 在世界系不变 → 镜头钉住地表。
-    /// </summary>
-    public void OnBodySpinUpdated(Quaternion bodyOld, Quaternion bodyNew)
+    /// <summary>把当前 planetRoot 朝向记成跟随锁（拖拽后/取消观测后调用）。</summary>
+    public void CaptureFollowLockFromPlanetRoot()
     {
-        if (!FollowPlanetSpin) return;
-        if (Quaternion.Angle(bodyOld, bodyNew) < 1e-5f) return;
-        SolarSystemViewRotation = SolarSystemViewRotation * bodyOld * Quaternion.Inverse(bodyNew);
+        if (planetRoot == null) return;
+        _followLockRotation = planetRoot.rotation;
+        _hasFollowLock = true;
+    }
+
+    /// <summary>跟随锁；无锁时用当前 root 或 identity。</summary>
+    public Quaternion FollowLockRotation
+    {
+        get
+        {
+            if (_hasFollowLock) return _followLockRotation;
+            if (planetRoot != null) return planetRoot.rotation;
+            return Quaternion.identity;
+        }
     }
 
     /// <summary>平滑后的实际缩放 t（0~1），由 LateUpdate 用 SmoothDamp 从 zoomT 逼近，只在主线程读写。</summary>
@@ -281,8 +313,8 @@ public class PlanetCameraManager : MonoBehaviour
     private void RotatePlanetByScreenDrag(float dxDeg, float dyDeg)
     {
         if (targetCamera == null) return;
-        // 玩家主动拖拽 = 取消「观测星球自转」
-        CancelObservingPlanetSpin();
+        // 拖拽 = 退出观测；锁在拖完后由 ApplyViewBodyNow 按新 View×Body 重抓
+        FollowPlanetSpin = true;
         Transform cam = targetCamera.transform;
 
         if (Mathf.Abs(dxDeg) > 1e-4f)
@@ -293,13 +325,24 @@ public class PlanetCameraManager : MonoBehaviour
         ApplyViewBodyNow();
     }
 
-    /// <summary>立刻把 View×Body 写到 planetRoot，并刷新伪太阳（拖拽当帧跟手）。</summary>
+    /// <summary>立刻把 View×Body 写到 planetRoot；若在跟随则重抓锁；并刷新伪太阳。</summary>
     void ApplyViewBodyNow()
     {
         var orient = FindObjectOfType<EarthOrientationManager>();
-        if (orient != null) orient.ApplyRoot();
+        if (orient != null)
+        {
+            // 拖拽改的是 View：先按 View×Body 落地，再若跟随则把该朝向钉成新锁
+            if (planetRoot != null)
+                planetRoot.rotation = SolarSystemViewRotation * orient.BodyRotation;
+            if (FollowPlanetSpin)
+                CaptureFollowLockFromPlanetRoot();
+            orient.ApplyRoot();
+        }
         else if (planetRoot != null)
+        {
             planetRoot.rotation = SolarSystemViewRotation;
+            if (FollowPlanetSpin) CaptureFollowLockFromPlanetRoot();
+        }
 
         var sun = FindObjectOfType<PseudoSunLightManager>();
         if (sun != null) sun.ForceApply();
@@ -341,7 +384,7 @@ public class PlanetCameraManager : MonoBehaviour
     public void SpinPlanet(float dxDeg)
     {
         if (Mathf.Abs(dxDeg) < 1e-4f) return;
-        CancelObservingPlanetSpin();
+        FollowPlanetSpin = true;
         Vector3 axis = planetRoot != null ? planetRoot.up : Vector3.up;
         SolarSystemViewRotation = Quaternion.AngleAxis(-dxDeg, axis) * SolarSystemViewRotation;
         ApplyViewBodyNow();
@@ -447,12 +490,15 @@ public class PlanetCameraManager : MonoBehaviour
         ClearZoomFocus();
         ResolvePlanetBounds();
         // N / 归北：取消观测，恢复跟随
-        CancelObservingPlanetSpin();
         SolarSystemViewRotation = Quaternion.identity;
         var orient = FindObjectOfType<EarthOrientationManager>();
-        if (orient != null) orient.ResetSpin();
+        if (orient != null) orient.ResetSpin(); // 内含 CancelObserving + 锁倾角朝向
         else if (planetRoot != null)
+        {
             planetRoot.rotation = Quaternion.identity;
+            CancelObservingPlanetSpin();
+        }
+        else CancelObservingPlanetSpin();
 
         zoomT = PlanetCameraConstants.AxisPlanetViewZoomT;
         focusLonDeg = 0f;
