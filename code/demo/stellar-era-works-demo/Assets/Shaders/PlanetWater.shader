@@ -70,6 +70,12 @@ Shader "LittlePlanet/PlanetWater"
             // v4.0 伪太阳 / 昼夜图
             float4 _SunDir;
             float _DayNightLayerOn;
+            float _DuskNdlHalfWidth;
+            float _DuskNightStartNdl;
+            float _DuskWarmBlend;
+            float4 _DuskWarmTint;
+            float _ShadeNdlLow;
+            float _ShadeNdlHigh;
 
             struct appdata
             {
@@ -147,15 +153,15 @@ Shader "LittlePlanet/PlanetWater"
                 float rimT = 1.0 - smoothstep(0.0, _RimBand, i.shore);
                 tint = lerp(tint, _RimColor.rgb, rimT * 0.60);
 
-                // 半球明暗：背光面明显压暗（与地表同一 _SunDir）
-                float hemi = smoothstep(-0.08, 0.18, ndl);
-                float duskW = saturate(1.0 - abs(ndl) / 0.38);
-                duskW *= duskW;
+                // 参数来自 CelestialLightingConfig 全局量
+                float halfW = max(_DuskNdlHalfWidth, 1e-4);
+                float hemi = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
+                float duskBand = saturate(1.0 - abs(ndl) / halfW);
+                duskBand = duskBand * duskBand * (3.0 - 2.0 * duskBand);
+                float duskW = duskBand * saturate(1.0 - ndl / halfW) * step(_DuskNightStartNdl, ndl);
                 float3 dayW = tint * (_LightColor0.rgb * (0.35 + 0.85 * hemi));
-                float3 nightW = tint * float3(0.06, 0.09, 0.16) + float3(0.01, 0.02, 0.05);
-                float3 duskCol = dayW * float3(1.3, 0.7, 0.4) + float3(0.06, 0.02, 0.0);
-                float3 lit = lerp(nightW, dayW, hemi);
-                lit = lerp(lit, duskCol, duskW * (1.0 - saturate(ndl * 2.5)) * 0.8);
+                float3 lit = tint * float3(0.02, 0.025, 0.04) + dayW * hemi;
+                lit = lerp(lit, lit * _DuskWarmTint.rgb + float3(0.04, 0.012, 0.0), duskW * _DuskWarmBlend);
 
                 // 太阳高光：紧 + 柔，两级（夜侧减弱）
                 float spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecStrength
@@ -172,10 +178,10 @@ Shader "LittlePlanet/PlanetWater"
                 if (_DayNightLayerOn > 0.5)
                 {
                     float3 dayCol = float3(0.25, 0.75, 0.95);
-                    float3 duskCol = float3(0.95, 0.48, 0.18);
+                    float3 duskColF = float3(0.95, 0.48, 0.18);
                     float3 nightCol = float3(0.04, 0.08, 0.22);
                     col = lerp(nightCol, dayCol, hemi);
-                    col = lerp(col, duskCol, duskW * 0.95);
+                    col = lerp(col, duskColF, duskW * 0.95);
                 }
 
                 // 透明度按水深：大陆架浅海几乎透明（透出亮沙底），随着水深增加逐渐变实，

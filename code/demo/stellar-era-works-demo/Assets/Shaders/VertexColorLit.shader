@@ -51,9 +51,16 @@ Shader "LittlePlanet/VertexColorLit"
         float _ResLayerOn;       // 0/1 资源层开关
         float4 _ResLayerMask;    // x=森林 y=肥沃 z=矿脉 w=水
 
-        // ---- v4.0 伪太阳 / 昼夜图（全局，由 PseudoSunLightManager / DayNightLayerOverlay 写入）----
-        float4 _SunDir;          // 世界空间「指向太阳」
-        float _DayNightLayerOn;  // 0/1 昼夜视图（假彩色）
+        // ---- 伪太阳 / 晨昏（全局，由 CelestialLightingConfig.PushShaderGlobals 写入）----
+        float4 _SunDir;
+        float _DayNightLayerOn;
+        float _DuskNdlHalfWidth;
+        float _DuskNightStartNdl;
+        float _DuskWarmBlend;
+        float4 _DuskWarmTint;
+        float _ShadeNdlLow;
+        float _ShadeNdlHigh;
+        float _NightAmbFloor;
 
         // 3D value noise：只用于岸线扰动，无需额外贴图资源（每像素约 8 次 hash）
         float hash31(float3 p)
@@ -203,27 +210,27 @@ Shader "LittlePlanet/VertexColorLit"
             float camAlt = length(camObj) - _Radius;
             float rimFade = smoothstep(150.0, 800.0, camAlt);
 
-            // ---- v4.0 伪太阳半球明暗（世界法线 · 太阳方向；与相机无关）----
-            // 根因：原先几乎只靠 Standard 默认光 + 高环境光，夜侧仍很亮，再叠加视角边缘光，
-            // 看起来就像「迎光面永远对着玩家」。这里用全局 _SunDir 强制半球明暗。
+            // ---- 真光影：参数来自 CelestialLightingConfig 全局量，禁止本文件写死带宽 ----
             float3 Nw = normalize(IN.worldNormal);
             float3 sunW = length(_SunDir.xyz) > 1e-4
                 ? normalize(_SunDir.xyz)
                 : normalize(_WorldSpaceLightPos0.xyz);
             float ndl = dot(Nw, sunW);
-            // 实时半球：昼/宽黄昏/冷夜（不是死黑盖子）；黄昏带加宽偏暖
-            float lit = smoothstep(-0.08, 0.18, ndl);
-            float dusk = saturate(1.0 - abs(ndl) / 0.38);
-            dusk *= dusk;
-            float3 dayLit = c.rgb;
-            float3 duskLit = c.rgb * float3(1.35, 0.72, 0.38) + float3(0.08, 0.02, 0.0);
-            float3 nightLit = c.rgb * float3(0.08, 0.10, 0.18) + float3(0.01, 0.015, 0.04);
-            c.rgb = lerp(nightLit, dayLit, lit);
-            c.rgb = lerp(c.rgb, duskLit, dusk * (1.0 - saturate(ndl * 2.5)) * 0.85);
+            float halfW = max(_DuskNdlHalfWidth, 1e-4);
+            float shade = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
+            float dusk = saturate(1.0 - abs(ndl) / halfW);
+            dusk = dusk * dusk * (3.0 - 2.0 * dusk);
+            float duskW = dusk * saturate(1.0 - ndl / halfW) * step(_DuskNightStartNdl, ndl);
+            float3 warm = _DuskWarmTint.rgb;
+            float3 albedoKeep = c.rgb;
+            c.rgb = albedoKeep * lerp(_NightAmbFloor, 1.0, shade);
+            c.rgb = lerp(c.rgb, albedoKeep * warm * max(shade, 0.35) + float3(0.05, 0.015, 0.0),
+                         duskW * _DuskWarmBlend);
 
-            // ---- v4.0 昼夜视图：假彩色白天/黄昏/黑夜（盖在真实地表色上）----
+            // ---- 昼夜图诊断层（按钮打开才假彩色；默认游玩关闭）----
             if (_DayNightLayerOn > 0.5)
             {
+                float lit = shade;
                 float3 dayCol  = float3(0.55, 0.92, 0.38);
                 float3 duskCol = float3(0.95, 0.48, 0.18);
                 float3 nightCol= float3(0.06, 0.10, 0.28);
@@ -261,8 +268,8 @@ Shader "LittlePlanet/VertexColorLit"
             o.Albedo = c.rgb;
             o.Metallic = _Metallic;
             o.Smoothness = _Glossiness;
-            // 夜侧不再用视角边缘光充当天昏线（那是「跟着相机」的假象）
-            o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength * rimFade * lit;
+            // 夜侧不再用视角边缘光充当天昏线；rim 只在昼侧
+            o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength * rimFade * shade;
             o.Alpha = c.a;
         }
         ENDCG

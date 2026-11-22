@@ -45,8 +45,14 @@ Shader "LittlePlanet/SkyDome"
             float _AtmosphereHeight;
             float _DensityScale;
             half _Intensity;
-            // v3.6 资源层：全局 uniform，天空跟随整屏去饱和
             float _ResLayerOn;
+            // 晨昏带宽 / 分档色：CelestialLightingConfig.PushShaderGlobals
+            float _SkyTermHalfWidth;
+            float _SkyTermBlend;
+            float4 _SkyGoldRgb;
+            float4 _SkyAmberRgb;
+            float4 _SkySunsetPeak;
+            float4 _SkySunsetRgbMul;
 
             struct appdata
             {
@@ -127,11 +133,26 @@ Shader "LittlePlanet/SkyDome"
                 float lit = saturate(sd * 0.5 + 0.5);
                 float3 nightCol = _NightColor.rgb * saturate(a * 0.6);
                 col = lerp(nightCol, col, smoothstep(0.25, 0.75, lit));
-                // 晨昏暖色只留很窄的一条（±6°）且很淡：
-                // 之前 ±14° × 0.35 会把整段外晕染成灰紫，看起来像“同一层大气有两种底色”，
-                // 而真实/戴森球的色差只来自太阳高度角，所以这里收窄、压低，不让它盖过蓝色。
-                float term = saturate(1.0 - abs(sd) / 0.10);
-                col = lerp(col, _SunsetColor.rgb * saturate(a * 0.5), term * 0.18);
+                // 晨昏暖带：蓝 → 金黄 → 橘黄（峰值对齐 preview_05，不做偏红尖峰）
+                float termHalf = max(_SkyTermHalfWidth, 1e-4);
+                float term = saturate(1.0 - abs(sd) / termHalf);
+                // 宽缓包络，避免中心一块突兀热斑
+                float termSoft = smoothstep(0.0, 1.0, term);
+                termSoft = termSoft * termSoft * (3.0 - 2.0 * termSoft);
+                float3 gold = length(_SkyGoldRgb.rgb) > 1e-4
+                    ? _SkyGoldRgb.rgb : float3(0.92, 0.55, 0.28);
+                float3 amber = length(_SkyAmberRgb.rgb) > 1e-4
+                    ? _SkyAmberRgb.rgb : float3(0.90, 0.40, 0.16);
+                float3 peak = length(_SkySunsetPeak.rgb) > 1e-4
+                    ? _SkySunsetPeak.rgb : float3(0.90, 0.33, 0.12);
+                float3 mul = length(_SkySunsetRgbMul.rgb) > 1e-4
+                    ? _SkySunsetRgbMul.rgb : float3(1.0, 0.88, 0.75);
+                // 宽区间柔和分档：金黄 → 橘黄 → 峰值橘黄（同色相，只加深）
+                float3 warm = lerp(gold, amber, smoothstep(0.05, 0.55, termSoft));
+                warm = lerp(warm, peak, smoothstep(0.45, 0.92, termSoft));
+                warm *= mul;
+                warm = lerp(warm, saturate(_SunsetColor.rgb), 0.22);
+                col = lerp(col, warm * saturate(a * 0.9 + 0.15), termSoft * _SkyTermBlend);
 
                 // ---- v3.6 资源层：天空去饱和（仍是加法混合，只是把蓝调压成灰白） ----
                 if (_ResLayerOn > 0.5) col = dot(col, float3(0.299, 0.587, 0.114)).xxx;
