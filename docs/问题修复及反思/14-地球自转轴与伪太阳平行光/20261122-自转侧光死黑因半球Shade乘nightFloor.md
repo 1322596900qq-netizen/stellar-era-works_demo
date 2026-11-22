@@ -100,3 +100,12 @@ shade = smoothstep(-0.08, 0.20, ndl)   // 过渡极窄（约十几度）
 ## 8. 后续（删半球后仍见泥斑）→ 已另案闭环
 
 昼侧模糊灰褐斑：[20261122-删半球后昼侧泥斑因Soft自阴影与远景露岩](./20261122-删半球后昼侧泥斑因Soft自阴影与远景露岩.md)（用户已确认修好）。
+
+---
+
+## 9. 合并远端时的复发陷阱（2026-11-22）
+
+远端「夜间树木」修法曾加 `finalcolor:PlanetHemisphereFinal`，在 Standard **光照之后**再 `color *= lerp(nightAmbFloor,1,shade)`。  
+这与本案「删片元改 albedo」是**同构死黑**，只是挪到 finalcolor；合入时已去掉该 finalcolor，树木继续走独立 `PlanetTrees`（行星径向 N·L），地表不再二次 × floor。  
+
+以后凡看到 `nightAmbFloor` / `PlanetHemisphere*` / `finalcolor` 压夜侧，先对照本反思再合。

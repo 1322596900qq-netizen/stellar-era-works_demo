@@ -730,6 +730,10 @@ To-do's from the plan have already been created. Do not create them again. Mark 
 
 倍速是成功的，但是暂停是失败的，需要你排查问题并修复，反思为什么出现这种问题然后些问题分析反思文档以及解决方案在@stellar-era-works/docs/问题修复及反思 ，还有这些问题文档需要进行分类，分类就根据@stellar-era-works/docs/代码设计 里面的设计进行分类
 
+## 世界条纹（2026-11-22）
+
+你现在排查世界条纹，你现在打开游戏demo4，放到最大，可以看到无论是地面还是树还是土地都存在世界条纹很快的移动非常影响游戏体验，排查问题，并尝试解决，首先写问题及解决方案文档，写问题是什么，分析出来原因是什么，解决方案是什么？然后自己把视角放到最大，在星球白天录视频自己看还存在不存在世界条纹，然后自测，自测通过喊我，我建议你把游戏速度调整到5倍速这样世界条纹更清晰。
+
 ## 三路光开关调试（2026-11-22）
 
 你现在将这三路光的控制出出来，然后在demo4新增开关按钮，我自己去看开关什么光源导致问题出现
@@ -753,4 +757,3 @@ To-do's from the plan have already been created. Do not create them again. Mark 
 ## 任务原话要记入 cursor对话.md（2026-11-22）
 
 我跟你说的话你也要记录到@stellar-era-works/docs/AI/cursor对话.md更新一下
-

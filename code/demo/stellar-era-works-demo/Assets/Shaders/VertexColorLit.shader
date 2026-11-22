@@ -22,6 +22,8 @@ Shader "LittlePlanet/VertexColorLit"
         LOD 200
 
         CGPROGRAM
+        // 夜侧明暗只交给主平行光 + Standard；禁止 finalcolor/Albedo 再 × nightAmbFloor（会死黑）。
+        // 树木夜侧偷光改走 PlanetTrees 着色器（行星径向 N·L），不在本地表 shader 二次压色。
         #pragma surface surf Standard fullforwardshadows
         #pragma target 3.5
 
@@ -220,13 +222,14 @@ Shader "LittlePlanet/VertexColorLit"
             float camAlt = length(camObj) - _Radius;
             float rimFade = smoothstep(150.0, 800.0, camAlt);
 
-            // ---- 昼夜：地表 albedo 不再按 N·L 自乘夜底/晨昏暖染 ----
-            // 明暗只交给主平行光 + Standard；下面 ndl 仅供「昼夜图」诊断层与昼侧 rim。
-            float3 Nw = normalize(IN.worldNormal);
+            // ---- 昼夜诊断：行星径向 N·L（非网格法线）；不改写 albedo ----
+            // 明暗只交给主平行光 + Standard；ndl 仅供「昼夜图」假彩色与昼侧 rim。
+            float3 planetCenterW = mul(unity_ObjectToWorld, float4(0, 0, 0, 1)).xyz;
+            float3 planetN = normalize(IN.worldPos - planetCenterW);
             float3 sunW = length(_SunDir.xyz) > 1e-4
                 ? normalize(_SunDir.xyz)
                 : normalize(_WorldSpaceLightPos0.xyz);
-            float ndl = dot(Nw, sunW);
+            float ndl = dot(planetN, sunW);
             float halfW = max(_DuskNdlHalfWidth, 1e-4);
             float shadeDiag = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
             float dusk = saturate(1.0 - abs(ndl) / halfW);

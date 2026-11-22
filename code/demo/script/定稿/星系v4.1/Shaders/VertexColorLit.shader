@@ -22,7 +22,9 @@ Shader "LittlePlanet/VertexColorLit"
         LOD 200
 
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows
+        // finalcolor：在 Standard 光照之后按行星径向再压夜侧。
+        // 树木网格法线朝向各异，仅改 Albedo 挡不住 Direct Light 把夜侧树冠照亮。
+        #pragma surface surf Standard fullforwardshadows finalcolor:PlanetHemisphereFinal
         #pragma target 3.5
 
         struct Input
@@ -211,11 +213,14 @@ Shader "LittlePlanet/VertexColorLit"
             float rimFade = smoothstep(150.0, 800.0, camAlt);
 
             // ---- 真光影：参数来自 CelestialLightingConfig 全局量，禁止本文件写死带宽 ----
-            float3 Nw = normalize(IN.worldNormal);
+            // 昼夜半球用行星径向（非网格法线）。夜侧压暗在 PlanetHemisphereFinal（光照之后），
+            // 否则 Standard 仍按树冠网格法线把夜侧树照亮。
+            float3 planetCenterW = mul(unity_ObjectToWorld, float4(0, 0, 0, 1)).xyz;
+            float3 planetN = normalize(IN.worldPos - planetCenterW);
             float3 sunW = length(_SunDir.xyz) > 1e-4
                 ? normalize(_SunDir.xyz)
                 : normalize(_WorldSpaceLightPos0.xyz);
-            float ndl = dot(Nw, sunW);
+            float ndl = dot(planetN, sunW);
             float halfW = max(_DuskNdlHalfWidth, 1e-4);
             float shade = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
             float dusk = saturate(1.0 - abs(ndl) / halfW);
@@ -223,6 +228,7 @@ Shader "LittlePlanet/VertexColorLit"
             float duskW = dusk * saturate(1.0 - ndl / halfW) * step(_DuskNightStartNdl, ndl);
             float3 warm = _DuskWarmTint.rgb;
             float3 albedoKeep = c.rgb;
+            // 地形：Albedo 先乘半球；树木已改 PlanetTrees 着色器，不再走此路径偷光
             c.rgb = albedoKeep * lerp(_NightAmbFloor, 1.0, shade);
             c.rgb = lerp(c.rgb, albedoKeep * warm * max(shade, 0.35) + float3(0.05, 0.015, 0.0),
                          duskW * _DuskWarmBlend);
@@ -271,6 +277,20 @@ Shader "LittlePlanet/VertexColorLit"
             // 夜侧不再用视角边缘光充当天昏线；rim 只在昼侧
             o.Emission = rim * float3(0.22, 0.58, 0.98) * 0.90 * _RimStrength * rimFade * shade;
             o.Alpha = c.a;
+        }
+
+        // 光照完成后再乘半球 shade：地形与树木共用，夜侧树冠不再靠网格法线偷光。
+        void PlanetHemisphereFinal(Input IN, SurfaceOutputStandard o, inout fixed4 color)
+        {
+            if (_DayNightLayerOn > 0.5) return; // 诊断假彩色保持原样
+            float3 planetCenterW = mul(unity_ObjectToWorld, float4(0, 0, 0, 1)).xyz;
+            float3 planetN = normalize(IN.worldPos - planetCenterW);
+            float3 sunW = length(_SunDir.xyz) > 1e-4
+                ? normalize(_SunDir.xyz)
+                : normalize(_WorldSpaceLightPos0.xyz);
+            float ndl = dot(planetN, sunW);
+            float shade = smoothstep(_ShadeNdlLow, _ShadeNdlHigh, ndl);
+            color.rgb *= lerp(_NightAmbFloor, 1.0, shade);
         }
         ENDCG
     }
