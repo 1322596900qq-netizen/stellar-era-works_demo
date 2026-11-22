@@ -465,11 +465,12 @@ public static class PlanetGrassCapture
     }
 
     // ------------------------------------------------------------------ v3.5
-    // 山体自然化：噪声轮廓 + 山脊 + 外裙；湖岸频率按湖半径换算。
+    // 山体自然化：噪声轮廓 + 山脊 + 外裙，噪声幅度统一收到 40%（MountainNoiseGain）。
+    // 湖岸按用户要求保持 v3.4 原样，不参与本开关。
     // 只在出图进程里把 naturalTerrainMix 置 1，场景文件保持 0（Demo4 不受影响）。
     // 产物：art/探索/数字孪生v3.5/4km/*.png
 
-    /// <summary>v3.5 出图入口：山体轮廓新旧对比、斜视、山脚衔接、新湖岸。</summary>
+    /// <summary>v3.5 出图入口：山体轮廓新旧对比、斜视、山脚衔接、星球级远景。</summary>
     public static void CaptureV35()
     {
         try { RunV35(); }
@@ -545,18 +546,12 @@ public static class PlanetGrassCapture
         // 4) 星球级：与用户截图同量级，看远景下的山体剪影
         ShootAerial(peakDir, peakElev, 1200f, 58f, 40f, "v35_mountain_new_1200m");
 
-        var lakes = _planet.LakeDirections;
-        if (lakes.Count > 0)
-            ShootAerial(lakes[0].normalized, _planet.waterLevel + 2f, 460f, 62f, 60f, "v35_lake_new");
-
-        // 4) 旧版对照：同机位同光源，只把混合度降回 0
+        // 5) 旧版对照：同机位同光源，只把混合度降回 0
         _planet.naturalTerrainMix = 0f;
         _planet.Rebuild();
         ShootAerial(peakDir, peakElev, 380f, 25f, 46f, "v35_mountain_old_400m");
         ShootAerial(peakDir, peakElev, 130f, 20f, 50f, "v35_mountain_old_130m");
         ShootAerial(peakDir, peakElev, 1200f, 58f, 40f, "v35_mountain_old_1200m");
-        if (lakes.Count > 0)
-            ShootAerial(lakes[0].normalized, _planet.waterLevel + 2f, 460f, 62f, 60f, "v35_lake_old");
 
         _cam.targetTexture = null;
         _rt.Release();

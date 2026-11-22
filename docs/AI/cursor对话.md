@@ -1035,3 +1035,20 @@ Unity球面星球相机交互，规则：
 （Data 目录 level0/level1/level2/sharedassets0 均为本次时间，exe 未重写属增量构建正常现象）。
 
 **遗留**：草遮罩不含坡度/高程，山坡仍被草覆盖（绿山包），未做裸岩；9.4m 顶点间距限制山脊近景细节。
+
+### v3.5 修订：噪声收敛到 40%，湖岸回退（2026-11-22）
+
+**用户审核反馈（原文）**：「我审核了一下，其实跟我的其他画风不符合了，之前完全是圆锥，现在太奇怪了噪声太多了，现在这样，湖泊先不改，然后山体的噪声改为现在的40%，同时更新设计文档，code，demo，art」
+
+**改动**：
+- `PlanetManager` 新增 `const float MountainNoiseGain = 0.4f`，只缩放「偏离 1 的噪声量」：
+  轮廓 `lobe` 噪声项 ×0.4 且 `clamp` 收窄为 0.80~1.20；山脊高度系数 `0.96 + 0.4 × 0.24 × (ridge - 0.5)`；
+  低频振幅 `1 + 0.4 × 0.30 × (fbm - 0.5)`。径向剖面、外裙、肩部形状不变。
+- 湖岸按用户要求回退 v3.4：`ApplyLakes` / `LakeDepthCap` 恢复 `0.78 + 0.44 * Fbm(d * 11f, ...)`，
+  删除首版 `LakeOutlineFreq` / `LakeWobble` / `LakeDirections`；`naturalTerrainMix` 只作用于山体。
+- `PlanetGrassCapture.CaptureV35` 移除湖岸出图，只保留山体 old/new 四机位 + 山脚。
+- 设计文档 `docs/代码设计/11-山体与湖岸轮廓的自然化.md` 整篇重写为收敛版（g=0.4、湖岸本轮不改）。
+- 代码快照 `code/demo/script/探索/数字孪生v3.5` 同步 `PlanetManager.cs`、`PlanetGrassCapture.cs`、README。
+
+**出图**：`art/探索/数字孪生v3.5/4km` 重新生成 7 张（400/130/foot/1200 新旧），删除两张已失效的 lake 图。
+**状态**：未提交、未推送、未重新打包；等待用户审核。
