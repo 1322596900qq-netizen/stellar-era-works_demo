@@ -14,6 +14,7 @@ Shader "LittlePlanet/VertexColorLit"
         _RimStrength ("Atmosphere Rim", Range(0,2)) = 1
         _MicroRelief ("Micro Relief (0=off)", Float) = 0
         _GrassCarpet ("Grass Carpet (0=off)", Float) = 1
+        _ResMaskTex ("Resource Mask (R=forest G=fertile B=ore)", 2D) = "black" {}
     }
     SubShader
     {
@@ -43,6 +44,12 @@ Shader "LittlePlanet/VertexColorLit"
         float _RimStrength;
         float _MicroRelief;
         float _GrassCarpet;
+
+        // ---- v3.6 资源层（全局 uniform，由 PlanetResourceLayerOverlay 每帧写入） ----
+        // 不写进 Properties：没有材质属性值时，Shader.SetGlobal* 才能生效
+        sampler2D _ResMaskTex;   // R=森林 G=肥沃度 B=矿脉（等距圆柱投影）
+        float _ResLayerOn;       // 0/1 资源层开关
+        float4 _ResLayerMask;    // x=森林 y=肥沃 z=矿脉 w=水
 
         // 3D value noise：只用于岸线扰动，无需额外贴图资源（每像素约 8 次 hash）
         float hash31(float3 p)
@@ -179,6 +186,31 @@ Shader "LittlePlanet/VertexColorLit"
             float3 camObj = mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1.0)).xyz;
             float camAlt = length(camObj) - _Radius;
             float rimFade = smoothstep(150.0, 800.0, camAlt);
+
+            // ---- v3.6 资源层：整屏去饱和 + 资源区域按色高亮 ----
+            // 掩码贴图由 PlanetManager 从逐顶点数据烘成（R=森林 G=肥沃度 B=矿脉），
+            // 开关与配色全部由全局 uniform 控制，资源层关闭时这段只多一次 compare。
+            if (_ResLayerOn > 0.5)
+            {
+                float lum = dot(c.rgb, float3(0.299, 0.587, 0.114));
+                c.rgb = lerp(c.rgb, lum.xxx, 0.92);
+
+                float3 dn = normalize(objPos);
+                float2 ruv = float2(atan2(dn.z, dn.x) * 0.15915494 + 0.5,
+                                    asin(clamp(dn.y, -1.0, 1.0)) * 0.31830989 + 0.5);
+                float3 rm = tex2D(_ResMaskTex, ruv).rgb;
+
+                float fForest  = smoothstep(0.22, 0.68, rm.r) * _ResLayerMask.x;
+                float fFertile = smoothstep(0.52, 0.80, rm.g) * _ResLayerMask.y;
+                float fOre     = smoothstep(0.35, 0.72, rm.b) * _ResLayerMask.z;
+
+                c.rgb = lerp(c.rgb, float3(0.16, 0.86, 0.30), fForest  * 0.82 * landMask);
+                c.rgb = lerp(c.rgb, float3(0.98, 0.82, 0.26), fFertile * 0.78 * landMask);
+                c.rgb = lerp(c.rgb, float3(0.98, 0.45, 0.14), fOre     * 0.88 * landMask);
+
+                // 资源层下关掉大气边缘光，避免蓝色辉光破坏灰白底
+                rim = 0.0;
+            }
 
             o.Albedo = c.rgb;
             o.Metallic = _Metallic;

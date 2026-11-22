@@ -104,6 +104,22 @@ public class PlanetManager : CelestialBody
     /// <summary>v3.2：每个顶点的富饶度 0~1（水下为 0）。</summary>
     public float[] Fertility => _fertility;
 
+    // v3.6 资源层：森林 / 矿脉逐顶点权重（肥沃度复用 _fertility，水资源由水面着色器统一高亮）。
+    // 数据在后台线程算完，主线程烘成一张等距圆柱投影贴图，供 VertexColorLit 采样；
+    // 开关与配色由 PlanetResourceLayerOverlay 通过全局 uniform 控制，本类只负责数据。
+    /// <summary>每个顶点的森林资源权重 0~1（水下为 0）；由 BuildResourceMasks 写入，BuildResourceMaskTexture 烘焙。</summary>
+    float[] _forestMask;
+    /// <summary>每个顶点的矿脉资源权重 0~1（水下为 0）；由 BuildResourceMasks 写入，BuildResourceMaskTexture 烘焙。</summary>
+    float[] _oreMask;
+    /// <summary>资源掩码贴图（R=森林、G=肥沃度、B=矿脉，等距圆柱投影）；懒创建，随地形重建刷新。</summary>
+    Texture2D _resourceMaskTex;
+    /// <summary>资源掩码烘焙累加缓冲（R/G/B 与权重各一份），按双线性权重把逐顶点权重摊到相邻像素，复用以避免反复分配。</summary>
+    float[] _resAccR, _resAccG, _resAccB, _resAccW;
+    /// <summary>资源掩码贴图宽度：经度方向 1024 像素，赤道处约 12m/像素。</summary>
+    const int ResourceTexWidth = 1024;
+    /// <summary>资源掩码贴图高度：纬度方向 512 像素。</summary>
+    const int ResourceTexHeight = 512;
+
     // 参考 map 脚本的调色板
     // v3.0 戴森球风格：明快鲜绿草地 + 暖黄沙滩 + 饱和青绿海水；彻底去掉卡其/土褐等“死色”
     /// <summary>浅草地色，RGB 0~1；静态只读，BuildColors / RegionColor 用于区域底色。</summary>
@@ -415,6 +431,13 @@ public class PlanetManager : CelestialBody
 
         if (enableTrees) BuildTreeSpecs();
         Debug.Log($"[Perf] trees {swAll.ElapsedMilliseconds} ms");
+        SetStage("资源层", 88);
+
+        // v3.6：森林 / 矿脉逐顶点权重（纯数据，并行；肥沃度已在 ComputeSurfaceCuts 算好）
+        var swRes = System.Diagnostics.Stopwatch.StartNew();
+        BuildResourceMasks();
+        swRes.Stop();
+        Debug.Log($"[Perf] resource masks {swRes.ElapsedMilliseconds} ms");
         SetStage("整理数据", 92);
         Debug.Log($"[Perf] rebuild data {swAll.ElapsedMilliseconds} ms");
     }
@@ -703,6 +726,8 @@ public class PlanetManager : CelestialBody
         UpdateLandGeometry(true);
         // 水面顶点色存水深，挖填后需要同步更新
         BuildWaterObject();
+        // 挖填可能改变 Wet，资源掩码贴图要同步（矿脉/森林数据本身不重算）
+        BuildResourceMaskTexture();
     }
 
     // ------------------------------------------------------------------ 噪声（对齐 hydrology_m0.py）
@@ -1241,6 +1266,140 @@ public class PlanetManager : CelestialBody
         return true;
     }
 
+    // ------------------------------------------------------------------ 资源层
+
+    /// <summary>
+    /// 计算森林与矿脉的逐顶点资源权重（纯数据，可在后台线程调用）。
+    /// 森林沿用 BuildTreeSpecs 的成林场；矿脉用脊状噪声，越靠近丘陵/山地越富集。
+    /// 肥沃度复用 _fertility，水资源由水面着色器整片高亮，这里不生成。
+    /// </summary>
+    /// <returns>void；写入 _forestMask / _oreMask，长度与 Directions 一致。</returns>
+    void BuildResourceMasks()
+    {
+        int n = Directions.Length;
+        _forestMask = new float[n];
+        _oreMask = new float[n];
+        float oreFreq = FreqForWavelength(240f);
+        System.Threading.Tasks.Parallel.For(0, n, i =>
+        {
+            if (Wet[i]) return;
+            Vector3 d = Directions[i];
+            float elev = Elevation[i];
+
+            // 森林：与 BuildTreeSpecs 同一套成林条件，但直接读已算好的 _aridVal / _shoreDist，
+            // 不再逐顶点重算 FinalField / AridValue（那会把资源层变成 10s 级的开销）
+            bool grassGround = _aridVal != null && _aridVal[i] < _aridCut - 0.02f;
+            bool coastClear = _shoreDist == null || _shoreDist[i] >= coastClearMeters;
+            if (elev <= 16f && grassGround && coastClear)
+            {
+                float f = Fbm(d * 2.2f, seed + 301f, 4);
+                float forest = SmoothStep01(Mathf.InverseLerp(0.44f, 0.58f, f));
+                // 散生阔叶树带：成林带之外仍有少量树，给弱权重让资源图不至于漏掉（边缘平滑过渡，避免硬块）
+                float scatter = SmoothStep01(Mathf.InverseLerp(0.38f, 0.46f, Fbm(d * 3.1f, seed + 333f, 3))) * 0.35f;
+                _forestMask[i] = Mathf.Max(forest, scatter);
+            }
+
+            // 矿脉：波长约 240m 的脊状噪声；高处（丘陵/山地）权重更高，低地只留少量露头
+            float ridge = 1f - Mathf.Abs(Fbm(d * oreFreq, seed + 1701f, 3) * 2f - 1f);
+            float vein = SmoothStep01(Mathf.InverseLerp(0.58f, 0.88f, ridge));
+            float highland = SmoothStep01(Mathf.InverseLerp(8f, 26f, elev));
+            _oreMask[i] = vein * Mathf.Lerp(0.35f, 1f, highland);
+        });
+    }
+
+    /// <summary>
+    /// 把逐顶点资源权重烘成等距圆柱投影贴图并绑到地表材质（主线程）。
+    /// R=森林、G=肥沃度、B=矿脉；地形重建或挖填后调用，素材常驻复用。
+    /// </summary>
+    /// <returns>void；写入/复用 _resourceMaskTex，并设置 landMaterial 的 _ResMaskTex。</returns>
+    void BuildResourceMaskTexture()
+    {
+        if (landMaterial == null || _forestMask == null || _fertility == null) return;
+        if (_resourceMaskTex == null)
+        {
+            _resourceMaskTex = new Texture2D(ResourceTexWidth, ResourceTexHeight, TextureFormat.RGBA32, false, false)
+            {
+                name = "PlanetResourceMask",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+        }
+        int total = ResourceTexWidth * ResourceTexHeight;
+        if (_resAccR == null || _resAccR.Length != total)
+        {
+            _resAccR = new float[total];
+            _resAccG = new float[total];
+            _resAccB = new float[total];
+            _resAccW = new float[total];
+        }
+        System.Array.Clear(_resAccR, 0, total);
+        System.Array.Clear(_resAccG, 0, total);
+        System.Array.Clear(_resAccB, 0, total);
+        System.Array.Clear(_resAccW, 0, total);
+
+        // 双线性加权摊铺：每个顶点把权重按到相邻 4 个像素的距离权重累加，
+        // 再统一除以权重和。相比「3×3 取最大值」的点溅射，资源边界不会出现方块阶梯。
+        int n = Directions.Length;
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 d = Directions[i];
+            float u = Mathf.Atan2(d.z, d.x) * 0.15915494f + 0.5f;                // 1/(2π)
+            float v = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * 0.31830989f + 0.5f; // 1/π
+            float fx = u * ResourceTexWidth - 0.5f;
+            float fy = v * ResourceTexHeight - 0.5f;
+            int x0 = Mathf.FloorToInt(fx);
+            int y0 = Mathf.FloorToInt(fy);
+            float tx = fx - x0;
+            float ty = fy - y0;
+            float r = Mathf.Clamp01(_forestMask[i]);
+            float g = Mathf.Clamp01(Wet[i] ? 0f : _fertility[i]);
+            float b = Mathf.Clamp01(_oreMask[i]);
+
+            for (int dy = 0; dy <= 1; dy++)
+            {
+                int y = Mathf.Clamp(y0 + dy, 0, ResourceTexHeight - 1);
+                float wy = dy == 0 ? 1f - ty : ty;
+                if (wy <= 0f) continue;
+                int row = y * ResourceTexWidth;
+                for (int dx = 0; dx <= 1; dx++)
+                {
+                    float wx = dx == 0 ? 1f - tx : tx;
+                    if (wx <= 0f) continue;
+                    int x = (x0 + dx) % ResourceTexWidth;
+                    if (x < 0) x += ResourceTexWidth;
+                    int idx = row + x;
+                    float w = wx * wy;
+                    _resAccR[idx] += r * w;
+                    _resAccG[idx] += g * w;
+                    _resAccB[idx] += b * w;
+                    _resAccW[idx] += w;
+                }
+            }
+        }
+
+        var pixels = new Color32[total];
+        for (int i = 0; i < total; i++)
+        {
+            float w = _resAccW[i];
+            byte r = w > 0f ? (byte)Mathf.RoundToInt(Mathf.Clamp01(_resAccR[i] / w) * 255f) : (byte)0;
+            byte g = w > 0f ? (byte)Mathf.RoundToInt(Mathf.Clamp01(_resAccG[i] / w) * 255f) : (byte)0;
+            byte b = w > 0f ? (byte)Mathf.RoundToInt(Mathf.Clamp01(_resAccB[i] / w) * 255f) : (byte)0;
+            pixels[i] = new Color32(r, g, b, 255);
+        }
+
+        _resourceMaskTex.SetPixels32(pixels);
+        _resourceMaskTex.Apply(false, false);
+        landMaterial.SetTexture("_ResMaskTex", _resourceMaskTex);
+    }
+
+    /// <summary>资源层显示时隐藏树木，避免树冠挡住地表资源色（只切子物体可见性，不改数据）。</summary>
+    /// <param name="visible">true = 正常显示树木；false = 隐藏。</param>
+    /// <returns>void；树木子物体尚未创建时什么都不做。</returns>
+    public void SetTreesVisible(bool visible)
+    {
+        if (_treesGo != null && _treesGo.activeSelf != visible) _treesGo.SetActive(visible);
+    }
+
     /// <summary>用 Fibonacci 球面分布取第 i 个均匀方向（用于整球撒点候选）。</summary>
     /// <param name="i">序号，范围 0~total-1。</param>
     /// <param name="total">候选点总数，必须大于 0。</param>
@@ -1252,8 +1411,6 @@ public class PlanetManager : CelestialBody
         float phi = i * Mathf.PI * (3f - Mathf.Sqrt(5f));
         return new Vector3(Mathf.Cos(phi) * r, y, Mathf.Sin(phi) * r);
     }
-
-    // ------------------------------------------------------------------ 网格
 
     /// <summary>确保地表子物体与网格已存在（只创建一次），并挂好 MeshFilter / MeshRenderer。</summary>
     /// <returns>void；会创建 Land 子物体与 PlanetLand 网格（UInt32 索引），必须在主线程调用。</returns>
@@ -1290,6 +1447,7 @@ public class PlanetManager : CelestialBody
         // 重建时必须重算顶点色：Mesh.Clear() 后颜色流已失效，但 Unity 的 colors 属性
         // 可能仍返回旧长度，走「长度相同就不重建」的分支会得到白色地表（导入存档后颜色丢失的根因）。
         UpdateLandGeometry(true);
+        BuildResourceMaskTexture();
     }
 
     /// <summary>按当前高程刷新地表顶点 / 法线，并按需重算顶点色与离岸距离。</summary>

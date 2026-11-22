@@ -50,7 +50,7 @@ public class PlanetCameraInputController : MonoBehaviour
     /// <returns>void；副作用：修改 rig 的 zoomT、星球朝向、yawDeg 与 pitchUserDeg。</returns>
     void Update()
     {
-        if (SettingsOpen || SuspendCameraControls)
+        if (SettingsOpen || SuspendCameraControls || PlanetResourceLayerOverlay.PointerOverUi)
         {
             _dragging = false;
             _dragButton = -1;

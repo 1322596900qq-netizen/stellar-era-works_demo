@@ -45,6 +45,8 @@ Shader "LittlePlanet/SkyDome"
             float _AtmosphereHeight;
             float _DensityScale;
             half _Intensity;
+            // v3.6 资源层：全局 uniform，天空跟随整屏去饱和
+            float _ResLayerOn;
 
             struct appdata
             {
@@ -130,6 +132,9 @@ Shader "LittlePlanet/SkyDome"
                 // 而真实/戴森球的色差只来自太阳高度角，所以这里收窄、压低，不让它盖过蓝色。
                 float term = saturate(1.0 - abs(sd) / 0.10);
                 col = lerp(col, _SunsetColor.rgb * saturate(a * 0.5), term * 0.18);
+
+                // ---- v3.6 资源层：天空去饱和（仍是加法混合，只是把蓝调压成灰白） ----
+                if (_ResLayerOn > 0.5) col = dot(col, float3(0.299, 0.587, 0.114)).xxx;
 
                 return fixed4(col * _Intensity, 1.0);
             }

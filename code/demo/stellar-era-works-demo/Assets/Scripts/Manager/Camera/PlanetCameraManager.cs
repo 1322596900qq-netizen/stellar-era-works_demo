@@ -372,6 +372,29 @@ public class PlanetCameraManager : MonoBehaviour
         ForceSnapApply();
     }
 
+    /// <summary>
+    /// 让星球「正北」在屏幕上朝上：绕过球心、沿视线方向旋转星球本体，
+    /// 把极轴在屏幕平面上的投影转到屏幕正上方（相机位姿不变，星球自转）。
+    /// </summary>
+    /// <returns>void；直接修改 planetRoot 的旋转；缺少引用、正对极点或已朝上时不做任何事。</returns>
+    public void AlignNorthUp()
+    {
+        if (planetRoot == null || targetCamera == null) return;
+        Transform cam = targetCamera.transform;
+        Vector3 viewFwd = cam.forward;
+
+        // 极轴在屏幕平面上的投影 = 正北在画面中的方向；相机 up 本身就在屏幕平面上
+        Vector3 northOnScreen = Vector3.ProjectOnPlane(planetRoot.up, viewFwd);
+        Vector3 upOnScreen = Vector3.ProjectOnPlane(cam.up, viewFwd);
+        if (northOnScreen.sqrMagnitude < 1e-5f || upOnScreen.sqrMagnitude < 1e-5f) return;
+
+        float angle = Vector3.SignedAngle(northOnScreen.normalized, upOnScreen.normalized, viewFwd);
+        if (Mathf.Abs(angle) < 0.05f) return;
+        planetRoot.RotateAround(_center, viewFwd, angle);
+        // 星球刚转过，焦点下方的地表高程变了，立刻按当前平滑状态重算一次，避免这一帧踩在旧高程里
+        ApplyPose(false);
+    }
+
     /// <summary>把平滑状态与速度缓存直接对齐到当前目标值，实现无过渡瞬移。</summary>
     /// <returns>void；改写 _zoomCurrent/_lonCurrent/_latCurrent/_yawCurrent/_pitchUserCurrent，并把四路速度清零。</returns>
     void SnapState()

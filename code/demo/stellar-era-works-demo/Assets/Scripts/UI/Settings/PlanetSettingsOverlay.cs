@@ -125,6 +125,10 @@ public class PlanetSettingsOverlay : MonoBehaviour
 
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
 
+        // 资源层优先接管 Esc：打开时由资源层自行退出；同帧被资源层消费过的 Esc 也不再打开设置
+        if (PlanetResourceLayerOverlay.IsOpen) return;
+        if (PlanetResourceLayerOverlay.EscBlockFrame == Time.frameCount) return;
+
         if (!_open)
         {
             // 其它 IMGUI 面板（如存档列表）占用鼠标时不抢 Esc

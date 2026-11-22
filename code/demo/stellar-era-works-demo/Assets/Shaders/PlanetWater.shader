@@ -64,6 +64,10 @@ Shader "LittlePlanet/PlanetWater"
             fixed4 _RimColor;
             half _RimBand;
 
+            // v3.6 资源层：全局 uniform（由 PlanetResourceLayerOverlay 写入）
+            float _ResLayerOn;
+            float4 _ResLayerMask;    // w=水资源开关
+
             struct appdata
             {
                 float4 vertex : POSITION;
@@ -160,6 +164,15 @@ Shader "LittlePlanet/PlanetWater"
                 a = lerp(a, _MinAlpha * 0.55, rimT * 0.45);
                 a = saturate(a + fres * _FresnelBoost + foamMask * 0.45);
                 a = max(a, _MinAlpha * 0.45);
+
+                // ---- v3.6 资源层：水面去饱和并按「水资源」统一高亮 ----
+                if (_ResLayerOn > 0.5)
+                {
+                    float lum = dot(col, float3(0.299, 0.587, 0.114));
+                    col = lerp(col, lum.xxx, 0.85);
+                    col = lerp(col, float3(0.16, 0.58, 0.98), _ResLayerMask.w * 0.85);
+                    a = lerp(a, 0.90, _ResLayerMask.w);
+                }
 
                 UNITY_APPLY_FOG(i.fogCoord, col);
                 return fixed4(col, a);

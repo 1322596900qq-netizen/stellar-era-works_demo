@@ -39,6 +39,9 @@ Shader "LittlePlanet/GrassBlade"
             #include "UnityCG.cginc"
             #include "GrassBladeCommon.cginc"
 
+            // v3.6 资源层：全局 uniform，草地跟随整屏去饱和
+            float _ResLayerOn;
+
             struct appdata
             {
                 uint vid : SV_VertexID;
@@ -61,7 +64,9 @@ Shader "LittlePlanet/GrassBlade"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                return fixed4(i.col, 1.0);
+                fixed3 col = i.col;
+                if (_ResLayerOn > 0.5) col = dot(col, fixed3(0.299, 0.587, 0.114)).xxx;
+                return fixed4(col, 1.0);
             }
             ENDCG
         }

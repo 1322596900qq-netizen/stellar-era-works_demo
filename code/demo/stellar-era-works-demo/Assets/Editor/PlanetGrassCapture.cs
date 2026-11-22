@@ -562,6 +562,117 @@ public static class PlanetGrassCapture
         EditorApplication.Exit(0);
     }
 
+    // ------------------------------------------------------------------ 资源层验收
+    // 产物：Build/reslayer_check/*.png（临时验收图，不归档）
+
+    /// <summary>v3.6 资源层验收：同一机位拍「资源层开 / 关」，另加一张海岸同框。</summary>
+    public static void CaptureResourceLayer()
+    {
+        try { RunResourceLayer(); }
+        catch (Exception ex)
+        {
+            Debug.LogError("[ResLayer] EXCEPTION " + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void RunResourceLayer()
+    {
+        EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
+        _cam = Camera.main;
+        _atmo = UnityEngine.Object.FindObjectOfType<AtmosphereManager>();
+        _grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
+        var sunGo = GameObject.Find("Sun");
+        _sun = sunGo != null ? sunGo.GetComponent<Light>() : null;
+        if (_planet == null || _cam == null || _grass == null) throw new Exception("scene refs missing");
+
+        var rig = _cam.GetComponent<PlanetCameraManager>();
+        if (rig != null) rig.enabled = false;
+
+        _planet.radius = 2000f;
+        _planet.subdivisions = 8;
+        _planet.naturalTerrainMix = 1f;
+        _planet.landMaterial.SetFloat("_Radius", _planet.radius);
+        _planet.landMaterial.SetFloat("_WaterLevel", _planet.waterLevel);
+        _planet.Rebuild();
+        if (_atmo != null) { _atmo.body = _planet; _atmo.Build(); }
+
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowDistance = _planet.radius * 3.2f;
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
+        _cam.farClipPlane = 200000f;
+
+        _grass.grassShadow = true;
+        _grass.windEnabled = false;
+        GrassManager.windTimeOverride = 0f;
+        _grass.lockPatchDirection = false;
+
+        FindMountainPeak(out Vector3 peakDir, out float peakElev);
+        _up = peakDir;
+        _groundElev = peakElev;
+        _fwd = FindDownhillTangent(_planet, peakDir);
+
+        Vector3 side = Vector3.Cross(_up, _fwd).normalized;
+        Vector3 sunPos = (_up * 0.55f - _fwd * 0.50f + side * 0.40f).normalized;
+        if (_sun != null) _sun.transform.rotation = Quaternion.LookRotation(-sunPos);
+        _grass.sunDirection = sunPos;
+
+        string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
+        _outDir = Path.Combine(repoRoot, "Build", "reslayer_check");
+        Directory.CreateDirectory(_outDir);
+
+        _rt = new RenderTexture(ImageSize, ImageSize, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        _rt.Create();
+        _cam.targetTexture = _rt;
+        _cam.Render();
+        System.Threading.Thread.Sleep(900);
+
+        Shader.SetGlobalFloat("_ResLayerOn", 1f);
+        Shader.SetGlobalVector("_ResLayerMask", Vector4.one);
+        _planet.SetTreesVisible(false);
+
+        ShootAerial(peakDir, peakElev, 380f, 25f, 46f, "rl_mountain_400m");
+        ShootAerial(peakDir, peakElev, 1200f, 58f, 40f, "rl_mountain_1200m");
+
+        Vector3 shoreDir = FindShorePoint(out float shoreElev);
+        ShootAerial(shoreDir, shoreElev, 600f, 55f, 46f, "rl_coast_600m");
+
+        Shader.SetGlobalFloat("_ResLayerOn", 0f);
+        _planet.SetTreesVisible(true);
+        ShootAerial(peakDir, peakElev, 380f, 25f, 46f, "rl_mountain_400m_off");
+
+        _cam.targetTexture = null;
+        _rt.Release();
+        UnityEngine.Object.DestroyImmediate(_rt);
+        GrassManager.windTimeOverride = -1f;
+        Shader.SetGlobalFloat("_ResLayerOn", 0f);
+        AssetDatabase.Refresh();
+        Debug.Log("[ResLayer] done");
+        EditorApplication.Exit(0);
+    }
+
+    /// <summary>v3.6：找一处靠海的干顶点，让森林/肥沃/水同框。</summary>
+    static Vector3 FindShorePoint(out float elev)
+    {
+        Vector3 best = Vector3.up;
+        elev = 0f;
+        float bestScore = float.MaxValue;
+        for (int i = 0; i < _planet.Directions.Length; i++)
+        {
+            if (_planet.Wet[i]) continue;
+            float e = _planet.Elevation[i];
+            if (e < 1.5f || e > 14f) continue;
+            float shore = _planet.ShoreDistance[i];
+            if (shore < 4f || shore > 40f) continue;
+            // 取「离海很近但还站在陆地上」的点，视野里海陆各占一半
+            float score = Mathf.Abs(shore - 12f) + Mathf.Abs(e - 5f) * 0.5f;
+            if (score < bestScore) { bestScore = score; best = _planet.Directions[i].normalized; elev = e; }
+        }
+        return best;
+    }
+
     /// <summary>v3.5：陆地最高点（山体峰 34~56m，明显高于小丘 8~20m）。</summary>
     static void FindMountainPeak(out Vector3 dir, out float elev)
     {
