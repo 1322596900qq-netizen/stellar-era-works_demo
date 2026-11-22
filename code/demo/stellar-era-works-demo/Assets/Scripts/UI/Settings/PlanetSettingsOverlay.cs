@@ -4,7 +4,8 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// 星球场景设置面板（UI 层，IMGUI 全屏弹层，运行时自动挂载）。
 /// 职责：拦截 Esc 打开/关闭设置；左侧导航（控制 / 退出），右侧提供「绕地心旋转键」「绕轴旋转键」（下拉互斥）、
-/// 「中轴灵敏度」「滚轮缩放方向」四项配置，退出时二次确认（退出到桌面 / 返回主页面）。
+/// 「中轴灵敏度」「滚轮缩放方向」「缩放点锁定键」（点击后按任意键录入）五项配置，
+/// 退出时二次确认（退出到桌面 / 返回主页面）。
 /// 不做：不改相机位姿、不直接读鼠标拖拽（只通过 PlanetInputSettings 与 PlanetCameraInputController.SettingsOpen 协作）。
 /// 依赖：PlanetInputSettings（读写配置）、PlanetCameraInputController.SettingsOpen（打开时屏蔽相机输入）、
 ///       PlanetCameraManager（判断当前场景是否有星球相机）、SceneManager（返回主页面）。
@@ -15,7 +16,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
     /// <summary>面板宽度（像素）。</summary>
     const float PanelWidth = 860f;
     /// <summary>面板高度（像素）。</summary>
-    const float PanelHeight = 600f;
+    const float PanelHeight = 660f;
     /// <summary>下拉展开时为下方各行预留的额外高度（两项选项高 38×2 + 间距），避免选项盖住下一行按钮而误点。</summary>
     const float MenuReserve = 90f;
     /// <summary>左侧导航栏宽度（像素）。</summary>
@@ -36,6 +37,8 @@ public class PlanetSettingsOverlay : MonoBehaviour
     int _keyMenu;
     /// <summary>缩放方向下拉是否展开。</summary>
     bool _scrollMenuOpen;
+    /// <summary>是否正在录入「缩放点锁定键」：为 true 时面板显示「请录入需要配置的按键」，捕获到键盘按键后写入设置。</summary>
+    bool _capturingLockKey;
 
     /// <summary>面板背景纹理（深色半透明），懒创建。</summary>
     Texture2D _panelTex;
@@ -87,13 +90,14 @@ public class PlanetSettingsOverlay : MonoBehaviour
         _confirmExit = false;
         _keyMenu = 0;
         _scrollMenuOpen = false;
+        _capturingLockKey = false;
         SetOpen(false);
     }
 
     /// <summary>
-    /// 每帧处理 Esc：依次关闭退出确认框、收起下拉、开关面板。
+    /// 每帧处理按键录入与 Esc：录入中 Esc 只取消录入；否则依次关闭退出确认框、收起下拉、开关面板。
     /// </summary>
-    /// <returns>void；副作用：切换面板开关、收起下拉、同步相机屏蔽位。</returns>
+    /// <returns>void；副作用：切换面板开关、收起下拉、写入缩放锁定键、同步相机屏蔽位。</returns>
     void Update()
     {
         if (_rig == null) _rig = FindObjectOfType<PlanetCameraManager>();
@@ -101,6 +105,22 @@ public class PlanetSettingsOverlay : MonoBehaviour
         {
             if (_open) SetOpen(false);
             return;
+        }
+
+        // 录入缩放点锁定键：Esc 取消，其它任意键盘键生效（鼠标键不参与绑定）
+        if (_open && _capturingLockKey)
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) { _capturingLockKey = false; return; }
+            if (Input.anyKeyDown)
+            {
+                KeyCode captured = CaptureKeyDown();
+                if (captured != KeyCode.None)
+                {
+                    PlanetInputSettings.SetZoomLockKey(captured);
+                    _capturingLockKey = false;
+                }
+                return;
+            }
         }
 
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
@@ -114,8 +134,26 @@ public class PlanetSettingsOverlay : MonoBehaviour
         }
 
         if (_confirmExit) { _confirmExit = false; return; }
-        if (_keyMenu != 0 || _scrollMenuOpen) { _keyMenu = 0; _scrollMenuOpen = false; return; }
+        if (_keyMenu != 0 || _scrollMenuOpen)
+        {
+            _keyMenu = 0;
+            _scrollMenuOpen = false;
+            return;
+        }
         SetOpen(false);
+    }
+
+    /// <summary>取本帧刚按下的第一个键盘按键（跳过鼠标键、None 与 Esc）。</summary>
+    /// <returns>捕获到的按键；没有键盘按键按下时返回 KeyCode.None。</returns>
+    static KeyCode CaptureKeyDown()
+    {
+        foreach (KeyCode kc in System.Enum.GetValues(typeof(KeyCode)))
+        {
+            if (kc >= KeyCode.Mouse0 && kc <= KeyCode.Mouse6) continue;
+            if (kc == KeyCode.None || kc == KeyCode.Escape) continue;
+            if (Input.GetKeyDown(kc)) return kc;
+        }
+        return KeyCode.None;
     }
 
     /// <summary>打开或关闭设置面板，同时同步相机输入屏蔽位。</summary>
@@ -130,6 +168,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
             _confirmExit = false;
             _keyMenu = 0;
             _scrollMenuOpen = false;
+            _capturingLockKey = false;
         }
     }
 
@@ -156,6 +195,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
             _confirmExit = true;
             _keyMenu = 0;
             _scrollMenuOpen = false;
+            _capturingLockKey = false;
         }
 
         DrawControlPage(x + NavWidth + 50f, y + 70f, PanelWidth - NavWidth - 80f);
@@ -163,7 +203,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
         if (_confirmExit) DrawExitConfirm();
     }
 
-    /// <summary>绘制「控制」页内容：两个鼠标键下拉（互斥）、中轴灵敏度滑块、滚轮缩放方向下拉。</summary>
+    /// <summary>绘制「控制」页内容：两个鼠标键下拉（互斥）、中轴灵敏度滑块、滚轮缩放方向下拉与缩放点锁定键录入。</summary>
     /// <param name="x">内容区左边界（屏幕像素）。</param>
     /// <param name="y">内容区上边界（屏幕像素）。</param>
     /// <param name="w">内容区宽度（屏幕像素）。</param>
@@ -181,6 +221,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
         {
             _keyMenu = _keyMenu == 1 ? 0 : 1;
             _scrollMenuOpen = false;
+            _capturingLockKey = false;
         }
         cy += RowH + 30f;
         if (_keyMenu == 1) cy += MenuReserve;
@@ -192,6 +233,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
         {
             _keyMenu = _keyMenu == 2 ? 0 : 2;
             _scrollMenuOpen = false;
+            _capturingLockKey = false;
         }
         cy += RowH + 30f;
         if (_keyMenu == 2) cy += MenuReserve;
@@ -215,7 +257,24 @@ public class PlanetSettingsOverlay : MonoBehaviour
         {
             _scrollMenuOpen = !_scrollMenuOpen;
             _keyMenu = 0;
+            _capturingLockKey = false;
         }
+        cy += 62f;
+
+        // 第五行：缩放点锁定键（点击后按任意键录入，Esc 取消）
+        GUI.Label(new Rect(x, cy + 4f, 250f, 32f), "缩放点锁定键", _textStyle);
+        var lockRect = new Rect(x + 260f, cy, 320f, 40f);
+        string lockLabel = _capturingLockKey
+            ? "请录入需要配置的按键"
+            : PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey);
+        if (GUI.Button(lockRect, lockLabel, _buttonStyle))
+        {
+            _capturingLockKey = !_capturingLockKey;
+            _keyMenu = 0;
+            _scrollMenuOpen = false;
+        }
+        GUI.Label(new Rect(x, cy + 52f, w, 44f),
+            "按住该键滚轮只朝按下瞬间鼠标所指的地表点放大，松开恢复相机垂直投影点；录入时按 Esc 取消。", _hintStyle);
 
         // 下拉项绘制在下方预留的空位里（展开时下方各行已整体下移），不会盖住下一行按钮
         if (_keyMenu == 1) DrawKeyItems(globeRect, PlanetInputSettings.GlobeButton, true);

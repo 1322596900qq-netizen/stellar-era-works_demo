@@ -3,7 +3,8 @@ using UnityEngine;
 /// <summary>
 /// 星球相机输入控制器（Controller 层，单例流程门面式组件，挂在相机 Rig 上，不创建相机实体）。
 /// 职责：把滚轮、鼠标拖拽转发成 PlanetCameraManager 的缩放、世界拖拽与绕轴旋转调用；
-/// 读 PlanetInputSettings 决定「哪个键绕地心、哪个键绕轴、中轴灵敏度、滚轮方向」。
+/// 读 PlanetInputSettings 决定「哪个键绕地心、哪个键绕轴、中轴灵敏度、滚轮方向、缩放点锁定键」，
+/// 并在锁定键按下瞬间记录缩放点、松开时清空。
 /// 不做：不计算相机位姿、不做平滑、不读写文件、不绘制 UI；相机几何与手感全部由 PlanetCameraManager 负责。
 /// 依赖：PlanetCameraManager 及其 PlanetCameraConfig、PlanetInputSettings；由场景入口挂载，直接驱动 Manager。
 /// 线程：Update 在主线程执行且只读 Input；IMGUI 页面通过 SuspendCameraControls、设置面板通过 SettingsOpen 临时屏蔽鼠标控制。
@@ -53,11 +54,17 @@ public class PlanetCameraInputController : MonoBehaviour
         {
             _dragging = false;
             _dragButton = -1;
+            // 面板抢占鼠标期间清掉缩放点，避免关闭面板后滚轮继续朝旧落点放大
+            if (rig != null) rig.ClearZoomFocus();
             return;
         }
 
         if (rig == null || rig.config == null) return;
         PlanetInputSettings.EnsureLoaded();
+
+        // 缩放点锁定：按下瞬间记录鼠标下的地表方向，按住期间只朝这个点放大，鼠标漂移不影响；松开即失效
+        if (Input.GetKeyDown(PlanetInputSettings.ZoomLockKey)) rig.RecordZoomFocus(Input.mousePosition);
+        if (Input.GetKeyUp(PlanetInputSettings.ZoomLockKey)) rig.ClearZoomFocus();
 
         // 滚轮：默认上滚放大（t 减小）；设置里可反转为下滚放大
         float scroll = Input.mouseScrollDelta.y;

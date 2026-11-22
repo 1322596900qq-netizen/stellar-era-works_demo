@@ -4,7 +4,7 @@ using UnityEngine;
 /// Demo4 动态星球地形页（UI 层，场景入口 Page，纯 IMGUI）。
 /// 职责：生成期间铺满全屏的加载页（转圈 + 阶段名 + 百分比进度条），生成完成后显示星球信息与操作提示；R 换种子重建。
 /// 不做：不生成地形、不计算网格、不读写文件；进度只读 PlanetManager 交给主线程的快照。
-/// 依赖：PlanetManager（IsBuilt / BuildProgress / BuildStage / RebuildAsync）与 PlanetCameraManager（ForceSnapApply）。
+/// 依赖：PlanetManager（IsBuilt / BuildProgress / BuildStage / RebuildAsync）与 PlanetCameraManager（ForceSnapApply / ClearZoomFocus / EyeAltitude）。
 /// 线程：Update / OnGUI 均在主线程；进度来自后台线程写入的 Volatile 快照，Texture2D 只在主线程创建与销毁。
 /// </summary>
 public class Demo4PlanetPage : MonoBehaviour
@@ -64,12 +64,19 @@ public class Demo4PlanetPage : MonoBehaviour
         }
 
         _shown = 100f;
+        // 相机来自 Inspector 或场景查找：HUD 需要读取离地高度与倾角
+        if (rig == null) rig = FindObjectOfType<PlanetCameraManager>();
         if (Input.GetKeyDown(KeyCode.R))
         {
             _shown = 0f;
             planet.seed = Random.Range(1, 999999);
             planet.RebuildAsync();
-            if (rig != null) rig.ForceSnapApply();
+            if (rig != null)
+            {
+                // 地形重生成等于换了一颗星球：旧的缩放点方向必须清掉，避免还朝旧岛放大
+                rig.ClearZoomFocus();
+                rig.ForceSnapApply();
+            }
         }
     }
 
@@ -91,8 +98,24 @@ public class Demo4PlanetPage : MonoBehaviour
             ? $"种子 {planet.seed} · 半径 {planet.radius:0}m · 顶点 {planet.Directions.Length:N0} · 水面 {planet.waterFraction:P0}"
             : "";
         GUI.Label(new Rect(24, 54, 760, 24), info, _tip);
-        GUI.Label(new Rect(24, 78, 900, 24),
-            "滚轮缩放 · 右键绕地心旋转 · 中键绕轴旋转（可在 Esc 设置里改键）· R 换种子重新生成 · Esc 设置", _tip);
+        string cam = rig != null
+            ? $"镜头离地 {FormatAltitude(rig.EyeAltitude)} · 镜头俯角 {rig.EffectivePitchDeg:0.0}°"
+            : "";
+        GUI.Label(new Rect(24, 78, 760, 24), cam, _tip);
+        GUI.Label(new Rect(24, 102, 900, 24),
+            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 滚轮朝鼠标所指放大 · 右键绕地心旋转 · 中键绕轴旋转 · R 换种子 · Esc 设置", _tip);
+    }
+
+    /// <summary>
+    /// 把高度（米）格式化为易读文本：1000m 以上用 km 保留两位，100m 以上取整米，其余保留一位小数。
+    /// </summary>
+    /// <param name="meters">高度（米）。</param>
+    /// <returns>带单位的显示字符串。</returns>
+    static string FormatAltitude(float meters)
+    {
+        if (meters >= 1000f) return (meters / 1000f).ToString("0.00") + " km";
+        if (meters >= 100f) return meters.ToString("0") + " m";
+        return meters.ToString("0.0") + " m";
     }
 
     /// <summary>

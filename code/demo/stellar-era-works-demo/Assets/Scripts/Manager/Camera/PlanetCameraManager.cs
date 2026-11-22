@@ -63,6 +63,14 @@ public class PlanetCameraManager : MonoBehaviour
     /// <summary>最近一次 ApplyPose 算出的「相机到焦点地表点」距离（米），供像素级世界拖拽换算角度。</summary>
     float _focusDistance;
 
+    /// <summary>最近一次 ApplyPose 算出的相机离地高度（米）：相机球心距减去该方向的基准半径与地表高程。</summary>
+    float _eyeAltitude;
+
+    /// <summary>缩放点锁是否有效：按住锁定键且按下瞬间命中地表时置 true，松开或清空时置 false。</summary>
+    bool _zoomFocusLocked;
+    /// <summary>锁存的缩放方向（世界单位向量，从球心指向地表点）；仅在 _zoomFocusLocked 为 true 时有效。</summary>
+    Vector3 _zoomFocusDir;
+
     /// <summary>星球球心世界坐标（米），由 ResolvePlanetBounds 写入；无 planetRoot 时退化为 Vector3.zero。</summary>
     Vector3 _center;
     /// <summary>星球基准半径（米，不含地表起伏），由 ResolvePlanetBounds 依次按 CelestialBody.radius / 渲染包围盒 / config 推导，默认 2000。</summary>
@@ -82,6 +90,9 @@ public class PlanetCameraManager : MonoBehaviour
 
     /// <summary>相机到焦点地表点的距离（米）：像素级世界拖拽用它折算「每像素转多少度」，近景/远景自动适配。</summary>
     public float FocusDistance => _focusDistance;
+
+    /// <summary>相机距正下方地表的径向高度（米，防穿地之后的值）：供 HUD 显示当前镜头高度。</summary>
+    public float EyeAltitude => _eyeAltitude;
 
     /// <summary>
     /// 由缩放导出的基准倾角（度）：20°（贴地）→ 90°（星球视角），仅用于 HUD 展示与存档恢复。
@@ -128,12 +139,60 @@ public class PlanetCameraManager : MonoBehaviour
         ApplyPose(false);
     }
 
-    /// <summary>叠加缩放增量并把目标缩放 t 夹到 0~1，下一帧 LateUpdate 平滑生效。</summary>
+    /// <summary>叠加缩放增量并把目标缩放 t 夹到 0~1；锁定缩放点期间先把焦点拉回锁存方向，下一帧 LateUpdate 平滑生效。</summary>
     /// <param name="deltaT">缩放增量（归一化，正=拉远、负=拉近），不能为空。</param>
-    /// <returns>void；只改 zoomT，不直接写相机。</returns>
+    /// <returns>void；只改 zoomT（锁定期间同时改写焦点目标），不直接写相机。</returns>
     public void SetZoomDelta(float deltaT)
     {
+        // 锁定期间每次滚轮都把焦点重新对准锁存方向：鼠标漂移不会改变落点，相机平滑飞过去后继续围绕该点缩放
+        if (_zoomFocusLocked) ApplyZoomFocusTarget();
         zoomT = Mathf.Clamp01(zoomT + deltaT);
+    }
+
+    /// <summary>当前是否锁定了缩放点（按住锁定键且按下瞬间命中地表时为 true）。</summary>
+    public bool ZoomFocusLocked => _zoomFocusLocked;
+
+    /// <summary>
+    /// 记录缩放点（按下锁定键时调用一次）：把该屏幕点对应的地表方向锁存下来，
+    /// 之后每次滚轮缩放都只朝这个方向推进，鼠标再移动也不会改变落点；
+    /// 射线没打到星球（指向天空）或相机未就绪时清除锁定并返回 false。
+    /// </summary>
+    /// <param name="screenPos">鼠标屏幕坐标（像素，左下角原点），通常为 Input.mousePosition。</param>
+    /// <returns>true = 已记录锁定方向；false = 未命中星球，锁定已清空。</returns>
+    public bool RecordZoomFocus(Vector2 screenPos)
+    {
+        if (targetCamera == null) { ClearZoomFocus(); return false; }
+        Ray ray = targetCamera.ScreenPointToRay(screenPos);
+        if (!TryRaySphere(ray, _center, _radius, out Vector3 hit)) { ClearZoomFocus(); return false; }
+
+        Vector3 dir = (hit - _center).normalized;
+        // 基准球与真实地表差一个高程：按首次命中的方向采样高程后再求交一次，让落点落在山坡/岛屿表面
+        float ground = GroundElevation(dir);
+        if (Mathf.Abs(ground) > 0.01f && TryRaySphere(ray, _center, _radius + ground, out Vector3 hit2))
+            dir = (hit2 - _center).normalized;
+
+        _zoomFocusDir = dir;
+        _zoomFocusLocked = true;
+        return true;
+    }
+
+    /// <summary>
+    /// 清空缩放点：松开锁定键、打开设置面板、切换星球/重新生成、存档导入时都必须调用，
+    /// 否则滚轮会继续朝上一颗星球或旧地形的锁定方向推进。
+    /// </summary>
+    /// <returns>void；只清锁定状态，不改焦点与缩放。</returns>
+    public void ClearZoomFocus()
+    {
+        _zoomFocusLocked = false;
+    }
+
+    /// <summary>把锁存的缩放方向写回焦点目标（只由 SetZoomDelta 在锁定期间调用）。</summary>
+    /// <returns>void；改写 focusLonDeg / focusLatDeg，坐标用世界方向反算，与 LonLatToDir 互逆。</returns>
+    void ApplyZoomFocusTarget()
+    {
+        focusLonDeg = Mathf.Atan2(_zoomFocusDir.z, _zoomFocusDir.x) * Mathf.Rad2Deg;
+        focusLatDeg = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(_zoomFocusDir.y, -1f, 1f)) * Mathf.Rad2Deg,
+            -PlanetCameraConstants.LatitudeLimitDeg, PlanetCameraConstants.LatitudeLimitDeg);
     }
 
     /// <summary>
@@ -301,9 +360,10 @@ public class PlanetCameraManager : MonoBehaviour
     /// <param name="lat">焦点纬度（度），会夹到 ±PlanetCameraConstants.LatitudeLimitDeg。</param>
     /// <param name="yaw">环绕 yaw（度）。</param>
     /// <param name="pitchUser">用户俯仰偏移（度），最终在 ApplyPose 中按当前档位上限夹取。</param>
-    /// <returns>void；改写目标状态并调用 ForceSnapApply 立即写相机。</returns>
+    /// <returns>void；改写目标状态并调用 ForceSnapApply 立即写相机；同时清空缩放点锁定。</returns>
     public void SetPoseImmediate(float t, float lon, float lat, float yaw, float pitchUser)
     {
+        ClearZoomFocus();
         zoomT = Mathf.Clamp01(t);
         focusLonDeg = lon;
         focusLatDeg = Mathf.Clamp(lat, -PlanetCameraConstants.LatitudeLimitDeg, PlanetCameraConstants.LatitudeLimitDeg);
@@ -385,6 +445,12 @@ public class PlanetCameraManager : MonoBehaviour
             camPos = _center + dir * minCamR;
         }
 
+        // HUD 用的「离地高度」：相机球心距扣除正下方地表的基准半径与高程
+        Vector3 camFromCenter = camPos - _center;
+        float camRadius = camFromCenter.magnitude;
+        if (camRadius > 0.01f)
+            _eyeAltitude = Mathf.Max(0f, camRadius - (_radius + GroundElevation(camFromCenter / camRadius)));
+
         Transform tr = targetCamera.transform;
         tr.position = camPos;
         Vector3 look = focus - camPos;
@@ -407,6 +473,27 @@ public class PlanetCameraManager : MonoBehaviour
         if (body == null) return 0f;
         Vector3 local = body.transform.InverseTransformDirection(worldDir);
         return body.SampleElevation(local);
+    }
+
+    /// <summary>射线与球面求交，返回最近的正向交点。</summary>
+    /// <param name="ray">世界空间射线（direction 需归一化）。</param>
+    /// <param name="center">球心世界坐标。</param>
+    /// <param name="radius">球半径（米）。</param>
+    /// <param name="hit">命中点世界坐标；未命中时为 default。</param>
+    /// <returns>true = 相交且交点在射线正方向；false = 未命中或整球在相机背后。</returns>
+    static bool TryRaySphere(Ray ray, Vector3 center, float radius, out Vector3 hit)
+    {
+        Vector3 oc = ray.origin - center;
+        float b = Vector3.Dot(oc, ray.direction);
+        float c = Vector3.Dot(oc, oc) - radius * radius;
+        float disc = b * b - c;
+        if (disc < 0f) { hit = default; return false; }
+        float sq = Mathf.Sqrt(disc);
+        float t = -b - sq;
+        if (t < 0f) t = -b + sq;
+        if (t < 0f) { hit = default; return false; }
+        hit = ray.origin + ray.direction * t;
+        return true;
     }
 
     /// <summary>经纬度（度）转星球本地单位方向：经度绕 Y 轴、纬度决定 Y 分量。</summary>
