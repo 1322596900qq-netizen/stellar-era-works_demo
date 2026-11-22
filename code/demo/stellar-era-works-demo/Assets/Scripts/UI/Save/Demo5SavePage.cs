@@ -271,7 +271,13 @@ public class Demo5SavePage : MonoBehaviour
         while (planet.IsGenerating || !planet.IsBuilt) yield return null;
 
         if (data != null) SaveCore.ApplyPlayer(data.player, rig);
-        else if (rig != null) rig.AlignNorthUp(); // 新建世界：与 Demo4 一致，地轴垂直的星球级初始视角
+        else
+        {
+            // 新建世界：历元归零与视角归北分开；N 键日常只做视角
+            var gt = FindObjectOfType<GameTimeManager>();
+            if (gt != null) gt.ResetToEpoch();
+            if (rig != null) rig.AlignNorthUp();
+        }
 
         _importing = false;
     }

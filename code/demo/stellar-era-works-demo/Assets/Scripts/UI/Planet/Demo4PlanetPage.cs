@@ -75,9 +75,12 @@ public class Demo4PlanetPage : MonoBehaviour
         if (_gameTime == null) _gameTime = FindObjectOfType<GameTimeManager>();
         if (_gameRate == null) _gameRate = FindObjectOfType<GameRateManager>();
 
-        // Demo4 每次生成（含 R 换种子）都不是读档：生成完成瞬间归到地轴垂直的星球级视角
-        if (!_wasBuilt && rig != null)
-            rig.AlignNorthUp();
+        // Demo4 每次生成（含 R 换种子）都不是读档：历元归零 + 指南针正北整星视角（二者分开，N 键只做后者）
+        if (!_wasBuilt)
+        {
+            if (_gameTime != null) _gameTime.ResetToEpoch();
+            if (rig != null) rig.AlignNorthUp();
+        }
         _wasBuilt = true;
 
         // 键 1～5 由 GameRateOverlay 统一处理，避免双处改倍速
