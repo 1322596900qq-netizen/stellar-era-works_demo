@@ -73,6 +73,11 @@ public class PseudoSunLightManager : MonoBehaviour
             directionalSun.color = sunColor;
             directionalSun.intensity = sunIntensity;
             directionalSun.type = LightType.Directional;
+            // 软阴影：掠射角下地形/树影自然拉长（见探索可行性）
+            directionalSun.shadows = LightShadows.Soft;
+            directionalSun.shadowStrength = 0.85f;
+            directionalSun.shadowBias = 0.05f;
+            directionalSun.shadowNormalBias = 0.4f;
             RenderSettings.sun = directionalSun;
         }
 
@@ -108,27 +113,30 @@ public class PseudoSunLightManager : MonoBehaviour
         float place = Mathf.Min(cam.farClipPlane * 0.92f, 90000f);
         Vector3 sunPos = center + SunDirection * place;
         float distCam = Mathf.Max(1f, Vector3.Distance(cam.transform.position, sunPos));
+        // 角径与真实地日几何一致（缩放后太阳直径 ≈ 437 km，AU 同乘 k）
         float ang = (float)CelestialScaleConstants.SunAngularDiameterRadians;
         float diameter = 2f * distCam * Mathf.Tan(ang * 0.5f);
 
         _sunDisk.position = sunPos;
-        _sunDisk.rotation = Quaternion.LookRotation(sunPos - cam.transform.position, cam.transform.up);
-        _sunDisk.localScale = new Vector3(diameter, diameter, diameter);
+        _sunDisk.rotation = Quaternion.identity;
+        _sunDisk.localScale = Vector3.one * diameter;
         _sunDisk.gameObject.SetActive(true);
     }
 
     void EnsureSunDisk()
     {
         if (_sunDisk != null) return;
-        var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        go.name = "PseudoSun_Disk";
+        // 球体太阳（非方块 Quad）；极亮 Unlit
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "PseudoSun_Sphere";
         Object.Destroy(go.GetComponent<Collider>());
         _sunDisk = go.transform;
         var r = go.GetComponent<MeshRenderer>();
         var sh = Shader.Find("Unlit/Color");
         if (sh == null) sh = Shader.Find("Sprites/Default");
         _sunMat = new Material(sh != null ? sh : Shader.Find("Standard"));
-        _sunMat.color = new Color(1f, 0.92f, 0.55f, 1f);
+        // 非常亮的暖白（无 HDR Bloom 时仍压过地表）
+        _sunMat.color = new Color(1.5f, 1.35f, 0.95f, 1f);
         r.sharedMaterial = _sunMat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
@@ -136,10 +144,15 @@ public class PseudoSunLightManager : MonoBehaviour
 
     void EnsureLight()
     {
-        if (directionalSun != null) return;
+        if (directionalSun != null)
+        {
+            directionalSun.shadows = LightShadows.Soft;
+            return;
+        }
         if (RenderSettings.sun != null && RenderSettings.sun.type == LightType.Directional)
         {
             directionalSun = RenderSettings.sun;
+            directionalSun.shadows = LightShadows.Soft;
             return;
         }
         foreach (var l in FindObjectsOfType<Light>())
@@ -147,6 +160,7 @@ public class PseudoSunLightManager : MonoBehaviour
             if (l != null && l.type == LightType.Directional)
             {
                 directionalSun = l;
+                directionalSun.shadows = LightShadows.Soft;
                 return;
             }
         }

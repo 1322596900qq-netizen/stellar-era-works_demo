@@ -148,11 +148,14 @@ Shader "LittlePlanet/PlanetWater"
                 tint = lerp(tint, _RimColor.rgb, rimT * 0.60);
 
                 // 半球明暗：背光面明显压暗（与地表同一 _SunDir）
-                float hemi = smoothstep(-0.05, 0.15, ndl);
-                float duskW = saturate(1.0 - abs(ndl) / 0.22) * (1.0 - saturate(ndl * 5.0));
-                float3 lit = tint * (_LightColor0.rgb * (0.35 + 0.85 * hemi));
-                lit *= lerp(0.05, 1.0, hemi);
-                lit = lerp(lit, lit * float3(1.15, 0.75, 0.45), duskW * 0.5);
+                float hemi = smoothstep(-0.08, 0.18, ndl);
+                float duskW = saturate(1.0 - abs(ndl) / 0.38);
+                duskW *= duskW;
+                float3 dayW = tint * (_LightColor0.rgb * (0.35 + 0.85 * hemi));
+                float3 nightW = tint * float3(0.06, 0.09, 0.16) + float3(0.01, 0.02, 0.05);
+                float3 duskCol = dayW * float3(1.3, 0.7, 0.4) + float3(0.06, 0.02, 0.0);
+                float3 lit = lerp(nightW, dayW, hemi);
+                lit = lerp(lit, duskCol, duskW * (1.0 - saturate(ndl * 2.5)) * 0.8);
 
                 // 太阳高光：紧 + 柔，两级（夜侧减弱）
                 float spec = pow(saturate(dot(N, H)), _SpecPower) * _SpecStrength

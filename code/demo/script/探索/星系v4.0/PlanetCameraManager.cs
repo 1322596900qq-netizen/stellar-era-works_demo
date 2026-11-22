@@ -43,11 +43,42 @@ public class PlanetCameraManager : MonoBehaviour
     public float pitchUserDeg;
 
     /// <summary>
-    /// 太阳系视角旋转：右键/中键拖拽在转 planetRoot 的同时左乘同一旋转。
-    /// 语义是「以地球为中心转整个太阳系 / 换相机看球」，公转给出的黄道系太阳方向要再乘本旋转才是世界系 `_SunDir`，
-    /// 这样拖拽时晨昏线钉在地表，只有游戏时自转/公转才让晨昏线走。
+    /// 太阳系视角旋转：右键/中键拖拽左乘；跟随自转时也会被 Body 增量补偿。
+    /// sunWorld = View × 黄道太阳；planetRoot = View × Body。
     /// </summary>
     public Quaternion SolarSystemViewRotation { get; private set; } = Quaternion.identity;
+
+    /// <summary>
+    /// true=默认：自转时补偿 View，地表建筑相对镜头钉住（好建设）；
+    /// false=观测星球自转：不补偿，看大陆/晨昏线相对镜头滑动。
+    /// </summary>
+    public bool FollowPlanetSpin { get; private set; } = true;
+
+    /// <summary>正在观测星球自转（= 不跟随）。</summary>
+    public bool ObservingPlanetSpin => !FollowPlanetSpin;
+
+    /// <summary>进入/退出「观测星球自转」。</summary>
+    public void SetObservingPlanetSpin(bool observing)
+    {
+        FollowPlanetSpin = !observing;
+    }
+
+    /// <summary>取消观测，恢复跟随建设视角。</summary>
+    public void CancelObservingPlanetSpin()
+    {
+        FollowPlanetSpin = true;
+    }
+
+    /// <summary>
+    /// Body 从 old→new 时：若跟随自转，则 View ← View × BodyOld × Inverse(BodyNew)，
+    /// 使 View×Body 在世界系不变 → 镜头钉住地表。
+    /// </summary>
+    public void OnBodySpinUpdated(Quaternion bodyOld, Quaternion bodyNew)
+    {
+        if (!FollowPlanetSpin) return;
+        if (Quaternion.Angle(bodyOld, bodyNew) < 1e-5f) return;
+        SolarSystemViewRotation = SolarSystemViewRotation * bodyOld * Quaternion.Inverse(bodyNew);
+    }
 
     /// <summary>平滑后的实际缩放 t（0~1），由 LateUpdate 用 SmoothDamp 从 zoomT 逼近，只在主线程读写。</summary>
     float _zoomCurrent;
@@ -250,6 +281,8 @@ public class PlanetCameraManager : MonoBehaviour
     private void RotatePlanetByScreenDrag(float dxDeg, float dyDeg)
     {
         if (targetCamera == null) return;
+        // 玩家主动拖拽 = 取消「观测星球自转」
+        CancelObservingPlanetSpin();
         Transform cam = targetCamera.transform;
 
         if (Mathf.Abs(dxDeg) > 1e-4f)
@@ -260,13 +293,22 @@ public class PlanetCameraManager : MonoBehaviour
         ApplyViewBodyNow();
     }
 
-    /// <summary>立刻把 View×Body 写到 planetRoot（拖拽当帧跟手）。</summary>
+    /// <summary>立刻把 View×Body 写到 planetRoot，并刷新伪太阳（拖拽当帧跟手）。</summary>
     void ApplyViewBodyNow()
     {
         var orient = FindObjectOfType<EarthOrientationManager>();
         if (orient != null) orient.ApplyRoot();
         else if (planetRoot != null)
             planetRoot.rotation = SolarSystemViewRotation;
+
+        var sun = FindObjectOfType<PseudoSunLightManager>();
+        if (sun != null) sun.ForceApply();
+    }
+
+    /// <summary>自测/脚本：直接累加视角旋转（度），不改 Body/时间。</summary>
+    public void DebugOrbitViewDegrees(float yawDegAroundCamUp, float pitchDegAroundCamRight)
+    {
+        RotatePlanetByScreenDrag(yawDegAroundCamUp, pitchDegAroundCamRight);
     }
 
     /// <summary>
@@ -277,10 +319,17 @@ public class PlanetCameraManager : MonoBehaviour
     /// <returns>void；累加 yawDeg/pitchUserDeg，并把俯仰夹到当前缩放档位的上限内。</returns>
     public void AddSurfaceDrag(float dYawDeg, float dPitchUserDeg)
     {
+        CancelObservingPlanetSpin();
         yawDeg += dYawDeg;
         pitchUserDeg += dPitchUserDeg;
         float pitchMax = zoomProfile != null ? zoomProfile.PitchUserMax(zoomT) : 25f;
         pitchUserDeg = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
+    }
+
+    /// <summary>滚轮缩放也算玩家操作，取消观测。</summary>
+    public void NotifyPlayerZoomInput()
+    {
+        CancelObservingPlanetSpin();
     }
 
     /// <summary>
@@ -292,7 +341,7 @@ public class PlanetCameraManager : MonoBehaviour
     public void SpinPlanet(float dxDeg)
     {
         if (Mathf.Abs(dxDeg) < 1e-4f) return;
-        // 绕当前地轴转的是视角，不是改自旋时间
+        CancelObservingPlanetSpin();
         Vector3 axis = planetRoot != null ? planetRoot.up : Vector3.up;
         SolarSystemViewRotation = Quaternion.AngleAxis(-dxDeg, axis) * SolarSystemViewRotation;
         ApplyViewBodyNow();
@@ -397,7 +446,8 @@ public class PlanetCameraManager : MonoBehaviour
     {
         ClearZoomFocus();
         ResolvePlanetBounds();
-        // 太阳系视角归零：黄道系太阳方向不再被拖拽旋转；再套倾角 + 历元 0年1月1日00:00
+        // N / 归北：取消观测，恢复跟随
+        CancelObservingPlanetSpin();
         SolarSystemViewRotation = Quaternion.identity;
         var orient = FindObjectOfType<EarthOrientationManager>();
         if (orient != null) orient.ResetSpin();

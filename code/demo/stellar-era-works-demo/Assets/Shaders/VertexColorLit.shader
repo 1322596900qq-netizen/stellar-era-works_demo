@@ -199,11 +199,15 @@ Shader "LittlePlanet/VertexColorLit"
                 ? normalize(_SunDir.xyz)
                 : normalize(_WorldSpaceLightPos0.xyz);
             float ndl = dot(Nw, sunW);
-            // 硬一点的半球：夜侧必须是「背对太阳」，不能靠视角在画面上方糊一条假夜
-            float lit = smoothstep(-0.05, 0.15, ndl);
-            float dusk = saturate(1.0 - abs(ndl) / 0.22) * (1.0 - saturate(ndl * 5.0));
-            c.rgb *= lerp(0.045, 1.0, lit);
-            c.rgb = lerp(c.rgb, c.rgb * float3(1.2, 0.72, 0.42), dusk * 0.65);
+            // 实时半球：昼/宽黄昏/冷夜（不是死黑盖子）；黄昏带加宽偏暖
+            float lit = smoothstep(-0.08, 0.18, ndl);
+            float dusk = saturate(1.0 - abs(ndl) / 0.38);
+            dusk *= dusk;
+            float3 dayLit = c.rgb;
+            float3 duskLit = c.rgb * float3(1.35, 0.72, 0.38) + float3(0.08, 0.02, 0.0);
+            float3 nightLit = c.rgb * float3(0.08, 0.10, 0.18) + float3(0.01, 0.015, 0.04);
+            c.rgb = lerp(nightLit, dayLit, lit);
+            c.rgb = lerp(c.rgb, duskLit, dusk * (1.0 - saturate(ndl * 2.5)) * 0.85);
 
             // ---- v4.0 昼夜视图：假彩色白天/黄昏/黑夜（盖在真实地表色上）----
             if (_DayNightLayerOn > 0.5)

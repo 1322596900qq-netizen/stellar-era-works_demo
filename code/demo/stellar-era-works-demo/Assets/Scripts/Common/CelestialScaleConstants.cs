@@ -38,8 +38,11 @@ public static class CelestialScaleConstants
     /// <summary>缩放后的 1 AU（米）。</summary>
     public static double ScaledAuMeters => 149_597_870_700d * ScaleK;
 
-    /// <summary>缩放后的太阳直径（米）。</summary>
+    /// <summary>缩放后的太阳直径（米），约 437 km。</summary>
     public static double ScaledSunDiameterMeters => 1_392_700_000d * ScaleK;
+
+    /// <summary>缩放后太阳直径（公里），便于文档/HUD。</summary>
+    public static double ScaledSunDiameterKm => ScaledSunDiameterMeters / 1000d;
 
     /// <summary>历法用平太阳日（游戏秒）。</summary>
     public const double MeanSolarDayGameSeconds = 86_400d;
