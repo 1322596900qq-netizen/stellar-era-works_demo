@@ -8,9 +8,8 @@ using UnityEngine.SceneManagement;
 ///    地表按「森林 / 肥沃土壤 / 矿脉」、水面按「水资源」高亮，并临时隐藏树木；
 /// 2) 面板勾选框控制四类资源显隐，开关经 ResourceLayerSettings 持久化（默认全开）；
 /// 3) 资源层打开时 Esc 只退出资源层（用 EscBlockFrame 让设置面板本帧不响应）；
-/// 4) 按 N 键调用 PlanetCameraManager.AlignNorthUp 归回地轴垂直的星球级正北视角。
-/// 不做：不修改地形数据（掩码由 PlanetManager 生成并烘焙），不改相机位姿参数（只调用其公开方法）。
-/// 依赖：PlanetCameraManager（正北对齐）、PlanetManager（隐藏树木）、ResourceLayerSettings（持久化）、
+/// 不做：不修改地形数据（掩码由 PlanetManager 生成并烘焙），不改相机位姿；归正北由输入层快捷键处理。
+/// 依赖：PlanetManager（隐藏树木）、ResourceLayerSettings（持久化）、
 ///       PlanetCameraInputController.SettingsOpen（设置面板打开时不显示）、PointerOverUi（供输入层避让）。
 /// 线程：Update/OnGUI 只在主线程执行；面板关闭时每帧只有一次 FindObjectOfType 与按钮绘制。
 /// </summary>
@@ -122,8 +121,7 @@ public class PlanetResourceLayerOverlay : MonoBehaviour
             return;
         }
 
-        // 设置面板打开时不接受 N；资源层是否打开都不影响 N（便于随时找北）
-        if (!PlanetCameraInputController.SettingsOpen && Input.GetKeyDown(KeyCode.N)) _rig.AlignNorthUp();
+        // 归正北快捷键改由 PlanetCameraInputController 按 PlanetInputSettings.AlignNorthKey 处理
 
         if (IsOpen && Input.GetKeyDown(KeyCode.Escape))
         {

@@ -3,9 +3,8 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 星球场景设置面板（UI 层，IMGUI 全屏弹层，运行时自动挂载）。
-/// 职责：拦截 Esc 打开/关闭设置；左侧导航（控制 / 退出），右侧提供「绕地心旋转键」「绕轴旋转键」（下拉互斥）、
-/// 「中轴灵敏度」「滚轮缩放方向」「缩放点锁定键」（点击后按任意键录入）五项配置，
-/// 退出时二次确认（退出到桌面 / 返回主页面）。
+/// 职责：拦截 Esc 打开/关闭设置；左侧导航（控制 / 退出），右侧「鼠标操作」+「视图」快捷键配置
+/// （观测自转 P、归正北 N，点击后按任意键录入），退出时二次确认。
 /// 不做：不改相机位姿、不直接读鼠标拖拽（只通过 PlanetInputSettings 与 PlanetCameraInputController.SettingsOpen 协作）。
 /// 依赖：PlanetInputSettings（读写配置）、PlanetCameraInputController.SettingsOpen（打开时屏蔽相机输入）、
 ///       PlanetCameraManager（判断当前场景是否有星球相机）、SceneManager（返回主页面）。
@@ -16,7 +15,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
     /// <summary>面板宽度（像素）。</summary>
     const float PanelWidth = 860f;
     /// <summary>面板高度（像素）。</summary>
-    const float PanelHeight = 660f;
+    const float PanelHeight = 780f;
     /// <summary>下拉展开时为下方各行预留的额外高度（两项选项高 38×2 + 间距），避免选项盖住下一行按钮而误点。</summary>
     const float MenuReserve = 90f;
     /// <summary>左侧导航栏宽度（像素）。</summary>
@@ -37,8 +36,8 @@ public class PlanetSettingsOverlay : MonoBehaviour
     int _keyMenu;
     /// <summary>缩放方向下拉是否展开。</summary>
     bool _scrollMenuOpen;
-    /// <summary>是否正在录入「缩放点锁定键」：为 true 时面板显示「请录入需要配置的按键」，捕获到键盘按键后写入设置。</summary>
-    bool _capturingLockKey;
+    /// <summary>正在录入的快捷键：0=无，1=缩放点锁定，2=观测自转，3=归正北。</summary>
+    int _capturingKey;
 
     /// <summary>面板背景纹理（深色半透明），懒创建。</summary>
     Texture2D _panelTex;
@@ -90,7 +89,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
         _confirmExit = false;
         _keyMenu = 0;
         _scrollMenuOpen = false;
-        _capturingLockKey = false;
+        _capturingKey = 0;
         SetOpen(false);
     }
 
@@ -107,17 +106,19 @@ public class PlanetSettingsOverlay : MonoBehaviour
             return;
         }
 
-        // 录入缩放点锁定键：Esc 取消，其它任意键盘键生效（鼠标键不参与绑定）
-        if (_open && _capturingLockKey)
+        // 录入快捷键：Esc 取消，其它任意键盘键生效（鼠标键不参与绑定）
+        if (_open && _capturingKey != 0)
         {
-            if (Input.GetKeyDown(KeyCode.Escape)) { _capturingLockKey = false; return; }
+            if (Input.GetKeyDown(KeyCode.Escape)) { _capturingKey = 0; return; }
             if (Input.anyKeyDown)
             {
                 KeyCode captured = CaptureKeyDown();
                 if (captured != KeyCode.None)
                 {
-                    PlanetInputSettings.SetZoomLockKey(captured);
-                    _capturingLockKey = false;
+                    if (_capturingKey == 1) PlanetInputSettings.SetZoomLockKey(captured);
+                    else if (_capturingKey == 2) PlanetInputSettings.SetObservePlanetSpinKey(captured);
+                    else if (_capturingKey == 3) PlanetInputSettings.SetAlignNorthKey(captured);
+                    _capturingKey = 0;
                 }
                 return;
             }
@@ -174,7 +175,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
             _confirmExit = false;
             _keyMenu = 0;
             _scrollMenuOpen = false;
-            _capturingLockKey = false;
+            _capturingKey = 0;
         }
     }
 
@@ -201,7 +202,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
             _confirmExit = true;
             _keyMenu = 0;
             _scrollMenuOpen = false;
-            _capturingLockKey = false;
+            _capturingKey = 0;
         }
 
         DrawControlPage(x + NavWidth + 50f, y + 70f, PanelWidth - NavWidth - 80f);
@@ -209,16 +210,12 @@ public class PlanetSettingsOverlay : MonoBehaviour
         if (_confirmExit) DrawExitConfirm();
     }
 
-    /// <summary>绘制「控制」页内容：两个鼠标键下拉（互斥）、中轴灵敏度滑块、滚轮缩放方向下拉与缩放点锁定键录入。</summary>
-    /// <param name="x">内容区左边界（屏幕像素）。</param>
-    /// <param name="y">内容区上边界（屏幕像素）。</param>
-    /// <param name="w">内容区宽度（屏幕像素）。</param>
-    /// <returns>void；用户操作直接写入 PlanetInputSettings。</returns>
+    /// <summary>绘制「控制」页：鼠标操作 + 视图快捷键。</summary>
     void DrawControlPage(float x, float y, float w)
     {
         const float RowH = 44f;
         GUI.Label(new Rect(x, y, w, 30f), "鼠标操作", _titleStyle);
-        float cy = y + 52f;
+        float cy = y + 40f;
 
         // 第一行：绕地心旋转（下拉：右键 / 中键）
         GUI.Label(new Rect(x, cy + 6f, 250f, 32f), "绕地心旋转控制", _textStyle);
@@ -227,9 +224,9 @@ public class PlanetSettingsOverlay : MonoBehaviour
         {
             _keyMenu = _keyMenu == 1 ? 0 : 1;
             _scrollMenuOpen = false;
-            _capturingLockKey = false;
+            _capturingKey = 0;
         }
-        cy += RowH + 30f;
+        cy += RowH + 18f;
         if (_keyMenu == 1) cy += MenuReserve;
 
         // 第二行：绕视角中心轴旋转（下拉：右键 / 中键）
@@ -239,13 +236,13 @@ public class PlanetSettingsOverlay : MonoBehaviour
         {
             _keyMenu = _keyMenu == 2 ? 0 : 2;
             _scrollMenuOpen = false;
-            _capturingLockKey = false;
+            _capturingKey = 0;
         }
-        cy += RowH + 30f;
+        cy += RowH + 18f;
         if (_keyMenu == 2) cy += MenuReserve;
 
-        GUI.Label(new Rect(x, cy, w, 24f), "两项互斥：把一项改成中键，另一项会自动改为右键（反之亦然）。", _hintStyle);
-        cy += 44f;
+        GUI.Label(new Rect(x, cy, w, 22f), "两项互斥：把一项改成中键，另一项会自动改为右键（反之亦然）。", _hintStyle);
+        cy += 34f;
 
         // 第三行：中轴旋转灵敏度
         GUI.Label(new Rect(x, cy + 4f, 250f, 32f), "中轴旋转灵敏度", _textStyle);
@@ -254,7 +251,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
             PlanetInputSettings.SensitivityMin, PlanetInputSettings.SensitivityMax);
         if (!Mathf.Approximately(newPct, pct)) PlanetInputSettings.SetAxisSensitivity(newPct);
         GUI.Label(new Rect(x + 516f, cy + 4f, 90f, 32f), Mathf.RoundToInt(PlanetInputSettings.AxisSensitivity * 100f) + "%", _textStyle);
-        cy += RowH + 22f;
+        cy += RowH + 14f;
 
         // 第四行：缩放方向（下拉）
         GUI.Label(new Rect(x, cy + 4f, 250f, 32f), "缩放方向", _textStyle);
@@ -263,26 +260,62 @@ public class PlanetSettingsOverlay : MonoBehaviour
         {
             _scrollMenuOpen = !_scrollMenuOpen;
             _keyMenu = 0;
-            _capturingLockKey = false;
+            _capturingKey = 0;
         }
-        cy += 62f;
+        cy += 54f;
 
-        // 第五行：缩放点锁定键（点击后按任意键录入，Esc 取消）
+        // 第五行：缩放点锁定键
         GUI.Label(new Rect(x, cy + 4f, 250f, 32f), "缩放点锁定键", _textStyle);
         var lockRect = new Rect(x + 260f, cy, 320f, 40f);
-        string lockLabel = _capturingLockKey
+        string lockLabel = _capturingKey == 1
             ? "请录入需要配置的按键"
-            : PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey);
+            : PlanetInputSettings.KeyDisplayName(PlanetInputSettings.ZoomLockKey);
         if (GUI.Button(lockRect, lockLabel, _buttonStyle))
         {
-            _capturingLockKey = !_capturingLockKey;
+            _capturingKey = _capturingKey == 1 ? 0 : 1;
             _keyMenu = 0;
             _scrollMenuOpen = false;
         }
-        GUI.Label(new Rect(x, cy + 52f, w, 44f),
-            "按住该键滚轮只朝按下瞬间鼠标所指的地表点放大，松开恢复相机垂直投影点；录入时按 Esc 取消。", _hintStyle);
+        cy += 52f;
+        GUI.Label(new Rect(x, cy, w, 36f),
+            "按住该键滚轮只朝按下瞬间鼠标所指的地表点放大；录入时按 Esc 取消。", _hintStyle);
+        cy += 44f;
 
-        // 下拉项绘制在下方预留的空位里（展开时下方各行已整体下移），不会盖住下一行按钮
+        // —— 视图 ——
+        GUI.Label(new Rect(x, cy, w, 30f), "视图", _titleStyle);
+        cy += 36f;
+
+        GUI.Label(new Rect(x, cy + 4f, 250f, 32f), "相机跟随星球自转", _textStyle);
+        var observeRect = new Rect(x + 260f, cy, 320f, 40f);
+        string observeLabel = _capturingKey == 2
+            ? "请录入需要配置的按键"
+            : PlanetInputSettings.KeyDisplayName(PlanetInputSettings.ObservePlanetSpinKey);
+        if (GUI.Button(observeRect, observeLabel, _buttonStyle))
+        {
+            _capturingKey = _capturingKey == 2 ? 0 : 2;
+            _keyMenu = 0;
+            _scrollMenuOpen = false;
+        }
+        cy += 48f;
+        GUI.Label(new Rect(x, cy, w, 36f),
+            "切换观测星球自转（不跟随）↔ 跟随建设；观测中可再按一次或点底部「取消」。", _hintStyle);
+        cy += 42f;
+
+        GUI.Label(new Rect(x, cy + 4f, 250f, 32f), "星球归正北", _textStyle);
+        var northRect = new Rect(x + 260f, cy, 320f, 40f);
+        string northLabel = _capturingKey == 3
+            ? "请录入需要配置的按键"
+            : PlanetInputSettings.KeyDisplayName(PlanetInputSettings.AlignNorthKey);
+        if (GUI.Button(northRect, northLabel, _buttonStyle))
+        {
+            _capturingKey = _capturingKey == 3 ? 0 : 3;
+            _keyMenu = 0;
+            _scrollMenuOpen = false;
+        }
+        cy += 48f;
+        GUI.Label(new Rect(x, cy, w, 36f),
+            "地轴垂直的整星正北视角；与观测/跟随锁定无关。", _hintStyle);
+
         if (_keyMenu == 1) DrawKeyItems(globeRect, PlanetInputSettings.GlobeButton, true);
         if (_keyMenu == 2) DrawKeyItems(axisRect, PlanetInputSettings.AxisButton, false);
         if (_scrollMenuOpen) DrawScrollItems(scrollRect);

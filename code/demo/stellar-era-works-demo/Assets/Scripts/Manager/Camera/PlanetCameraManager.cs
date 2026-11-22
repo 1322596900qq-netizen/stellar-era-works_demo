@@ -78,6 +78,13 @@ public class PlanetCameraManager : MonoBehaviour
         CancelObservingPlanetSpin();
     }
 
+    /// <summary>快捷键切换：观测 ↔ 跟随建设。</summary>
+    public void ToggleObservingPlanetSpin()
+    {
+        if (ObservingPlanetSpin) CancelObservingPlanetSpin();
+        else SetObservingPlanetSpin(true);
+    }
+
     /// <summary>取消观测并立刻按当前画面重新锁定地表朝向（建设默认）。</summary>
     public void CancelObservingPlanetSpin()
     {
@@ -313,8 +320,7 @@ public class PlanetCameraManager : MonoBehaviour
     private void RotatePlanetByScreenDrag(float dxDeg, float dyDeg)
     {
         if (targetCamera == null) return;
-        // 拖拽 = 退出观测；锁在拖完后由 ApplyViewBodyNow 按新 View×Body 重抓
-        FollowPlanetSpin = true;
+        // 只改 View；跟随模式下 ApplyViewBodyNow 重抓锁。观测模式不因此取消。
         Transform cam = targetCamera.transform;
 
         if (Mathf.Abs(dxDeg) > 1e-4f)
@@ -362,17 +368,15 @@ public class PlanetCameraManager : MonoBehaviour
     /// <returns>void；累加 yawDeg/pitchUserDeg，并把俯仰夹到当前缩放档位的上限内。</returns>
     public void AddSurfaceDrag(float dYawDeg, float dPitchUserDeg)
     {
-        CancelObservingPlanetSpin();
         yawDeg += dYawDeg;
         pitchUserDeg += dPitchUserDeg;
         float pitchMax = zoomProfile != null ? zoomProfile.PitchUserMax(zoomT) : 25f;
         pitchUserDeg = Mathf.Clamp(pitchUserDeg, -pitchMax, pitchMax);
     }
 
-    /// <summary>滚轮缩放也算玩家操作，取消观测。</summary>
+    /// <summary>滚轮缩放通知（不再取消观测；观测仅由 P / 取消按钮控制）。</summary>
     public void NotifyPlayerZoomInput()
     {
-        CancelObservingPlanetSpin();
     }
 
     /// <summary>
@@ -384,7 +388,6 @@ public class PlanetCameraManager : MonoBehaviour
     public void SpinPlanet(float dxDeg)
     {
         if (Mathf.Abs(dxDeg) < 1e-4f) return;
-        FollowPlanetSpin = true;
         Vector3 axis = planetRoot != null ? planetRoot.up : Vector3.up;
         SolarSystemViewRotation = Quaternion.AngleAxis(-dxDeg, axis) * SolarSystemViewRotation;
         ApplyViewBodyNow();
@@ -489,16 +492,15 @@ public class PlanetCameraManager : MonoBehaviour
     {
         ClearZoomFocus();
         ResolvePlanetBounds();
-        // N / 归北：取消观测，恢复跟随
+        // 归正北与观测/跟随无关：只摆 View 与相机，不改 FollowPlanetSpin
         SolarSystemViewRotation = Quaternion.identity;
         var orient = FindObjectOfType<EarthOrientationManager>();
-        if (orient != null) orient.ResetSpin(); // 内含 CancelObserving + 锁倾角朝向
+        if (orient != null) orient.ResetSpin();
         else if (planetRoot != null)
         {
             planetRoot.rotation = Quaternion.identity;
-            CancelObservingPlanetSpin();
+            if (FollowPlanetSpin) CaptureFollowLockFromPlanetRoot();
         }
-        else CancelObservingPlanetSpin();
 
         zoomT = PlanetCameraConstants.AxisPlanetViewZoomT;
         focusLonDeg = 0f;

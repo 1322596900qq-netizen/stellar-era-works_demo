@@ -68,6 +68,12 @@ public class PlanetCameraInputController : MonoBehaviour
             return;
         }
 
+        // 视图快捷键：P 切换观测自转；N 归正北（均与观测锁业务解耦，可在 ESC→控制→视图 改键）
+        if (PlanetInputSettings.IsObservePlanetSpinKeyDown())
+            rig.ToggleObservingPlanetSpin();
+        if (PlanetInputSettings.IsAlignNorthKeyDown())
+            rig.AlignNorthUp();
+
         // 缩放点锁定（可配置键，默认左 Ctrl；左右 Ctrl 互认）：
         // 按下瞬间记录鼠标下的地表方向，按住期间只朝这个点放大；松开即失效。
         // 必须在 PointerOverUi 早退之前处理，避免 UI 命中把锁定清掉。

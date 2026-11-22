@@ -91,9 +91,13 @@ public class EarthOrientationManager : MonoBehaviour
         if (cameraManager != null)
         {
             cameraManager.SetSolarSystemViewRotation(Quaternion.identity);
-            // 锁在「仅倾角」朝向：默认不转
             if (planetRoot != null) planetRoot.rotation = BodyRotation;
-            cameraManager.CancelObservingPlanetSpin();
+            // 归正北不强制改观测状态：跟随则重抓锁，观测则按 View×Body 继续
+            if (cameraManager.FollowPlanetSpin)
+                cameraManager.CancelObservingPlanetSpin();
+            else
+                ApplyRoot();
+            return;
         }
         ApplyRoot();
     }

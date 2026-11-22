@@ -124,7 +124,7 @@ public class Demo4PlanetPage : MonoBehaviour
             : "";
         GUI.Label(new Rect(24, 102, 980, 24), timeHud, _tip);
         GUI.Label(new Rect(24, 126, 1100, 24),
-            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 定点放大 · 右键拖转太阳系视角（晨昏线钉地表）· 中键同 · N 归北/历元 · R 换种子 · Esc 设置", _tip);
+            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 定点放大 · 右键拖转太阳系视角 · {PlanetInputSettings.KeyDisplayName(PlanetInputSettings.ObservePlanetSpinKey)} 观测自转 · {PlanetInputSettings.KeyDisplayName(PlanetInputSettings.AlignNorthKey)} 归正北 · R 换种子 · Esc 设置", _tip);
     }
 
     /// <summary>

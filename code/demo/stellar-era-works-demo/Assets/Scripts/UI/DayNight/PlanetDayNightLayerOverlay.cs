@@ -2,8 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 昼夜图：假彩色 + 轴 + 经度0地方时；打开即进入「观测星球自转」（不跟随）。
-/// 可勾选观测；底部中央按钮取消；N/拖拽/滚轮等玩家操作也会取消观测并恢复跟随建设。
+/// 昼夜图：假彩色 + 轴 + 经度0地方时。观测自转改由快捷键 P（可配置）与底部取消按钮控制，与本面板无关。
 /// </summary>
 public class PlanetDayNightLayerOverlay : MonoBehaviour
 {
@@ -28,7 +27,6 @@ public class PlanetDayNightLayerOverlay : MonoBehaviour
     Rect _buttonRect, _panelRect, _observeBtnRect;
     GUIStyle _btnStyle, _btnOnStyle, _panelStyle, _titleStyle, _textStyle, _hintStyle, _observeBtnStyle;
     Texture2D _panelTex;
-    bool _observeToggle = true;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -60,10 +58,6 @@ public class PlanetDayNightLayerOverlay : MonoBehaviour
             return;
         }
 
-        // 同步勾选框与实际观测状态（玩家拖拽/N 可能已取消）
-        if (_rig != null)
-            _observeToggle = _rig.ObservingPlanetSpin;
-
         if (IsOpen && Input.GetKeyDown(KeyCode.Escape))
         {
             SetOpen(false);
@@ -83,18 +77,6 @@ public class PlanetDayNightLayerOverlay : MonoBehaviour
         Shader.SetGlobalFloat("_DayNightLayerOn", open ? 1f : 0f);
         EnsureAxis(open);
         if (_rig == null) _rig = FindObjectOfType<PlanetCameraManager>();
-        if (open)
-        {
-            // 打开昼夜图：直接观测自转（不跟随）
-            _observeToggle = true;
-            if (_rig != null) _rig.SetObservingPlanetSpin(true);
-        }
-        else
-        {
-            // 关闭昼夜图：恢复跟随建设
-            if (_rig != null) _rig.CancelObservingPlanetSpin();
-            _observeToggle = false;
-        }
     }
 
     public static void CloseIfOpen()
@@ -133,7 +115,7 @@ public class PlanetDayNightLayerOverlay : MonoBehaviour
 
         PointerOverUi = _buttonRect.Contains(Event.current.mousePosition);
 
-        // 观测中：水平居中、靠近底部的取消按钮（昼夜图开或关都可显示，只要在观测）
+        // 观测中：底部取消（与昼夜图开关无关；也可再按 P 取消）
         if (_rig.ObservingPlanetSpin)
         {
             _observeBtnRect = new Rect(
@@ -141,10 +123,7 @@ public class PlanetDayNightLayerOverlay : MonoBehaviour
                 Screen.height - Margin - ObserveBtnH - 8f,
                 ObserveBtnW, ObserveBtnH);
             if (GUI.Button(_observeBtnRect, "正在观测星球自转 / 取消", _observeBtnStyle))
-            {
                 _rig.CancelObservingPlanetSpin();
-                _observeToggle = false;
-            }
             if (_observeBtnRect.Contains(Event.current.mousePosition)) PointerOverUi = true;
         }
         else
@@ -154,7 +133,7 @@ public class PlanetDayNightLayerOverlay : MonoBehaviour
 
         if (!IsOpen) return;
 
-        float panelH = 168f;
+        float panelH = 120f;
         _panelRect = new Rect(Margin, _buttonRect.y - 12f - panelH, PanelW, panelH);
         GUI.Box(_panelRect, GUIContent.none, _panelStyle);
         GUI.Label(new Rect(_panelRect.x + 14f, _panelRect.y + 8f, PanelW - 28f, 26f), "昼夜图", _titleStyle);
@@ -164,18 +143,8 @@ public class PlanetDayNightLayerOverlay : MonoBehaviour
             "经度0 地方时  " + solar, _textStyle);
         GUI.Label(new Rect(_panelRect.x + 14f, _panelRect.y + 64f, PanelW - 28f, 22f),
             "绿=白天 · 橙=黄昏 · 蓝=黑夜", _hintStyle);
-
-        bool wantObserve = GUI.Toggle(
-            new Rect(_panelRect.x + 14f, _panelRect.y + 92f, PanelW - 28f, 24f),
-            _observeToggle, "  观测星球自转（不跟随镜头）", _textStyle);
-        if (wantObserve != _observeToggle)
-        {
-            _observeToggle = wantObserve;
-            _rig.SetObservingPlanetSpin(wantObserve);
-        }
-
-        GUI.Label(new Rect(_panelRect.x + 14f, _panelRect.y + 122f, PanelW - 28f, 36f),
-            "默认建设时镜头跟随自转；观测中 N/拖拽/滚轮会取消", _hintStyle);
+        GUI.Label(new Rect(_panelRect.x + 14f, _panelRect.y + 88f, PanelW - 28f, 28f),
+            "观测自转：" + PlanetInputSettings.KeyDisplayName(PlanetInputSettings.ObservePlanetSpinKey) + " 切换", _hintStyle);
 
         if (_panelRect.Contains(Event.current.mousePosition)) PointerOverUi = true;
     }
