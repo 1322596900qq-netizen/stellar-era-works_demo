@@ -119,7 +119,7 @@ public static class ProceduralTreeMeshCore
 
             float yaw = (float)rng.NextDouble() * Mathf.PI * 2f;
             float jag = 0.12f + (float)rng.NextDouble() * 0.05f;
-            Color tierLeaf = Mottled(leaf, rng, 0.08f);
+            Color tierLeaf = Mottled(leaf, rng, 0.16f);
             AddJaggedConeTier(v, c, tris, y0, y1, r0, r1, tierLeaf, 16, jag, yaw, rng);
         }
     }
@@ -206,10 +206,13 @@ public static class ProceduralTreeMeshCore
         for (int i = 0; i < n; i++)
         {
             float az = i / (float)n * Mathf.PI * 2f + (float)rng.NextDouble() * 0.35f;
-            float elev = 0.28f + (float)rng.NextDouble() * 0.28f;
+            // 上扬角度大一点、长度短一点：枝干要钻进树冠里，不能像「蜘蛛腿」伸到冠外
+            float elev = 0.48f + (float)rng.NextDouble() * 0.26f;
             Vector3 dir = new Vector3(Mathf.Cos(az) * Mathf.Cos(elev), Mathf.Sin(elev), Mathf.Sin(az) * Mathf.Cos(elev)).normalized;
-            float len = 0.14f * canopy + 0.05f;
-            AddTaperTrunk(v, c, tris, Vector3.up * (trunkH * 0.88f), dir, len, trunkR * 0.42f, trunkR * 0.10f, wood, 4);
+            float len = 0.10f * canopy + 0.04f;
+            // 枝干比树干暗一档：白桦的白树干配白枝会变成刺眼的白细线
+            Color branchWood = Shade(wood, 0.55f);
+            AddTaperTrunk(v, c, tris, Vector3.up * (trunkH * 0.80f), dir, len, trunkR * 0.55f, trunkR * 0.16f, branchWood, 4);
         }
     }
 
@@ -222,7 +225,7 @@ public static class ProceduralTreeMeshCore
             Vector3 center;
             float radius;
             PlaceBlob(topo, trunkH, canopy, foliage, i, blobs, rng, out center, out radius);
-            AddCloudBlob(v, c, tris, center, radius, Mottled(leaf, rng, 0.10f), rng);
+            AddCloudBlob(v, c, tris, center, radius, Mottled(leaf, rng, 0.18f), rng);
         }
     }
 

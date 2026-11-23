@@ -3,9 +3,9 @@
 > 2026-11-23　状态：**定稿（v5.0 快照）**　对应 `art/定稿/四大陆星球v5.0`
 > 运行工程：`code/demo/stellar-era-works-demo`　场景：`Assets/Scenes/Demo6PlanetTerrain.unity`
 >
-> **v6.0 更新（2026-11-23）**：树木已换成十树种程序化网格，森林分布改由气候带驱动的成林势决定，
-> 树量 6200 / 主森林斑块 8 处（原 7875 / 63）。本文档其余参数（地形、大气、海洋）仍为当前值；
-> 树系统细节见 `docs/代码设计/21-森林与树种分布v6.0.md`。
+> **v6.1 更新（2026-11-24）**：森林改群落制数据层——每大陆 4 片森林（×4 大陆 = 16 片），
+> 一片林 2~3 个树种（油松+蒙古栎+白桦等六个群落），林外另有 160 簇零散小树；树量 16000（实测落位 7921）。
+> 树系统细节见 `docs/代码设计/21-森林与树种分布v6.0.md`。本文档其余参数（地形、大气、海洋）仍为当前值；
 
 ## 文件
 
@@ -16,7 +16,7 @@
 | `SetupDemo6Planet.cs` | 复制 Demo4 → Demo6，写入 v5 参数并注册 Build Settings；保留场景 `.meta` GUID |
 | `PlanetV5Capture.cs` | 4km/6km 六视图 + 资源六视图出图；不再覆盖大气参数 |
 | `DemoMenuPage.cs` | 主菜单新增「Demo6 · 四大陆 6km 星球」入口 |
-| `Demo6PlanetTerrain.unity` | 6km 场景定稿（radius 3000、树 6200 / 簇 8 / 岸线 165m；v6.0 值） |
+| `Demo6PlanetTerrain.unity` | 6km 场景定稿（radius 3000、树 16000 / 每大陆 4 林斑 / 岸线 165m；v6.1 值） |
 
 ## 关键配置
 
@@ -29,7 +29,7 @@
 | `waterLevel` | −2.6 |
 | `useFourContinentLayout` | true |
 | 山体 | 8 条，4km 基准高 55–85m / 基半径 150–230m，按半径 ×1.5 |
-| 植被 | 6200 棵 / 8 个主林斑 / 岸线留空 165m（v6.0） |
+| 植被 | 16000 棵上限（实测 7921）/ 每大陆 4 片森林 / 岸线留空 165m（v6.1） |
 | 相机 | `zoomProfile.planetRadius = 3000`，其余由 `PlanetCameraManager` 自动适配 |
 
 ## 表现约定

@@ -102,6 +102,37 @@ Shader "LittlePlanet/PlanetTrees"
             }
             ENDCG
         }
+
+        // 近景需要投影：树木用自定义 unlit 着色器，没有 ShadowCaster 时即使 Renderer 打开投影也不会进 shadowmap。
+        // 双面（Cull Off）与主 Pass 保持一致，避免只投正面、叶冠漏光。
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On ZTest LEqual Cull Off
+
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 2.0
+            #pragma multi_compile_shadowcaster
+            #include "UnityCG.cginc"
+
+            struct v2f { V2F_SHADOW_CASTER; };
+
+            v2f vert(appdata_base v)
+            {
+                v2f o;
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                return o;
+            }
+
+            float4 frag(v2f i) : SV_Target
+            {
+                SHADOW_CASTER_FRAGMENT(i)
+            }
+            ENDCG
+        }
     }
     FallBack Off
 }
