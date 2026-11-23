@@ -32,7 +32,7 @@ public class PlanetManager : CelestialBody
     /// <summary>四洲中心方向（本地坐标单位向量）：晨曦（北极，最大）、翡翠、赤铜、霜脊（南半球，最小）。</summary>
     static readonly Vector3[] V5Centers =
     {
-        LatLonDir(90f, 0f), LatLonDir(-22f, 25f), LatLonDir(-26f, 145f), LatLonDir(-32f, 265f)
+        LatLonDir(90f, 0f), LatLonDir(-24f, 25f), LatLonDir(-26f, 145f), LatLonDir(-32f, 265f)
     };
     /// <summary>四洲地理特征半径（度）：只用于海湾/半岛/湖泊/山脉的尺度，不决定海岸线。</summary>
     static readonly float[] V5RadiusDeg = { 50f, 38f, 35f, 30f };
@@ -40,8 +40,12 @@ public class PlanetManager : CelestialBody
     static readonly float[] V5Ecc = { 0.18f, 0.26f, 0.30f, 0.20f };
     /// <summary>四洲椭圆长轴旋转角（弧度）：决定各洲的不对称方向。</summary>
     static readonly float[] V5Rot = { 0.60f, 1.10f, 2.40f, 0.90f };
-    /// <summary>四洲软偏置的特征尺度（度）：只决定「大陆大致在哪、多大」，具体海岸交给噪声与水线。</summary>
-    static readonly float[] V5SigmaDeg = { 52f, 40f, 37f, 31f };
+    /// <summary>
+    /// 四洲软偏置的特征尺度（度）：只决定「大陆大致在哪、多大」，具体海岸交给噪声与水线。
+    /// v5.3：南半球三洲各收 2°，让 B/C/D 的相向海岸再退开约 140~180m，
+    /// 配合洲间深槽，确保文明初期只能海运、不存在陆桥。
+    /// </summary>
+    static readonly float[] V5SigmaDeg = { 52f, 38f, 35f, 29f };
     /// <summary>每洲深海湾数量：大陆越大，海湾越多；多到各方向都有凹湾，避免出现长圆弧海岸。</summary>
     static readonly int[] V5BayCount = { 8, 6, 6, 5 };
     /// <summary>每洲半岛数量：大陆越大，半岛越多。</summary>
@@ -901,10 +905,12 @@ public class PlanetManager : CelestialBody
     /// 真正的海岸线交给多尺度噪声与全局水线，因此不会出现固定半径的圆边。
     /// </summary>
     /// <param name="d">球面单位方向（本地坐标，已做域扭曲），不能为零向量。</param>
-    /// <returns>大陆偏置 0~1；纯函数，可在后台线程调用。</returns>
-    float ContinentMaskV5(Vector3 d)
+    /// <param name="secondBest">第二大陆的偏置值 0~1，用于在洲间挖深海槽、消除陆桥。</param>
+    /// <returns>大陆偏置（四洲最大值）0~1；纯函数，可在后台线程调用。</returns>
+    float ContinentMaskV5(Vector3 d, out float secondBest)
     {
         float best = 0f;
+        secondBest = 0f;
         for (int k = 0; k < 4; k++)
         {
             Vector3 c = V5Centers[k];
@@ -1020,7 +1026,8 @@ public class PlanetManager : CelestialBody
                 }
             }
 
-            if (g > best) best = g;
+            if (g > best) { secondBest = best; best = g; }
+            else if (g > secondBest) secondBest = g;
         }
         return best;
     }
@@ -1037,7 +1044,7 @@ public class PlanetManager : CelestialBody
         Vector3 w = DomainWarp(d * 1.7f, seed + 4001f, 0.55f);
         Vector3 wd = w.normalized;
 
-        float bias = ContinentMaskV5(wd);
+        float bias = ContinentMaskV5(wd, out float rivalBias);
 
         // 四层噪声：大陆级 → 次大陆级 → 海岸级 → 细节级，合成后直接越过水线即成为陆地
         float macro = Fbm(wd * 1.5f, seed + 3001f, 4);
@@ -1069,6 +1076,11 @@ public class PlanetManager : CelestialBody
 
         // 深海下压：远离洲心的地方整体拉低，保证 50% 水线不会在远洋切出大片浅滩
         f -= (1f - Mathf.Clamp01(bias * 1.4f)) * 0.55f;
+
+        // v5.3 洲间深槽：两块大陆的影响同时覆盖的位置（洲与洲之间）再压低一层，
+        // 海底直接进入海盆深度，既不会长出岛链陆桥，也让六视图里的海峡呈现明显深蓝，
+        // 文明初期必须海运才能碰面。洲内 rivalBias≈0，不影响海岸。
+        f -= rivalBias * 1.10f;
         return f;
     }
 
@@ -1158,7 +1170,10 @@ public class PlanetManager : CelestialBody
             // 100m→8m，200m→24m，300m→44m，400m→76m，500m→96m。
             if (shoreDist >= 0f)
             {
-                float byDist = 0.40f + 120f * Mathf.Pow(shoreDist / 520f, 1.7f);
+                // v5.3：四洲布局的浅滩色带收窄到 430m（半径 2000 基准），
+                // 让洲与洲之间的海峡更快转为深蓝，避免两侧大陆架在视觉上「连成一片」。
+                float shelfSpan = useFourContinentLayout ? 430f * Mathf.Max(1f, radius / 2000f) : 520f;
+                float byDist = 0.40f + 120f * Mathf.Pow(shoreDist / shelfSpan, 1.7f);
                 depth = Mathf.Min(depth, byDist);
             }
 
@@ -1239,7 +1254,9 @@ public class PlanetManager : CelestialBody
     List<LakeSpec> PickLakeCentersV5(float roughThreshold)
     {
         var result = new List<LakeSpec>();
-        float[] radii = { 120f, 110f, 115f, 100f };
+        // v5.3：6km 版本把湖按半径等比放大，保持与 4km 版本相同的视觉比例。
+        float rScale = Mathf.Max(1f, radius / 2000f);
+        float[] radii = { 120f * rScale, 110f * rScale, 115f * rScale, 100f * rScale };
         var used = new bool[4];
         int candidates = 6000;
         for (int c = 0; c < candidates && result.Count < 4; c++)
@@ -1300,6 +1317,9 @@ public class PlanetManager : CelestialBody
     {
         var perCont = new int[4];
         int candidates = 6000;
+        // v5.3：6km 版本的山高、山体半径与洲内间距按半径等比放大，
+        // 保持与 4km 版本相同的相对起伏；4km 时 rScale=1，行为不变。
+        float rScale = Mathf.Max(1f, radius / 2000f);
         for (int c = 0; c < candidates && _mountains.Count < mountainCount; c++)
         {
             Vector3 d = FibonacciDir(c, candidates);
@@ -1314,7 +1334,7 @@ public class PlanetManager : CelestialBody
             for (int l = 0; l < _lakes.Count; l++)
             {
                 float la = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, _lakes[l].dir), -1f, 1f)) * radius;
-                if (la < 1.35f * _lakes[l].radiusM + 80f) { onLake = true; break; }
+                if (la < 1.35f * _lakes[l].radiusM + 80f * rScale) { onLake = true; break; }
             }
             if (onLake) continue;
 
@@ -1322,12 +1342,12 @@ public class PlanetManager : CelestialBody
             for (int i = 0; i < _mountains.Count; i++)
             {
                 float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, _mountains[i].dir), -1f, 1f));
-                if (ang * radius < 800f) { ok = false; break; }
+                if (ang * radius < 800f * rScale) { ok = false; break; }
             }
             if (!ok) continue;
 
-            float h = Mathf.Lerp(mountainHeight.x, mountainHeight.y, Hash01(d.x, d.y, d.z, seed + 21f));
-            float br = Mathf.Lerp(mountainBaseRadius.x, mountainBaseRadius.y, Hash01(d.x, d.y, d.z, seed + 22f));
+            float h = Mathf.Lerp(mountainHeight.x, mountainHeight.y, Hash01(d.x, d.y, d.z, seed + 21f)) * rScale;
+            float br = Mathf.Lerp(mountainBaseRadius.x, mountainBaseRadius.y, Hash01(d.x, d.y, d.z, seed + 22f)) * rScale;
             _mountains.Add(new MountainSpec { dir = d, height = h, baseRadius = br });
             perCont[ci]++;
         }

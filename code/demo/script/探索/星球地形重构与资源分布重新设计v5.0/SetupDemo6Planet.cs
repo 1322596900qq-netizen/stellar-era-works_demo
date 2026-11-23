@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -40,11 +41,15 @@ public static class SetupDemo6Planet
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Demo4ScenePath) == null)
             throw new InvalidOperationException("找不到 Demo4 场景：" + Demo4ScenePath);
 
-        // 每次重建：删掉旧 Demo6 再复制，保证参数完全来自本脚本
+        // 每次重建：删掉旧 Demo6 再复制，保证参数完全来自本脚本。
+        // 保留原 .meta（GUID），避免每重建一次就换一次场景 GUID。
+        string metaPath = Demo6ScenePath + ".meta";
+        string oldMeta = File.Exists(metaPath) ? File.ReadAllText(metaPath) : null;
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Demo6ScenePath) != null)
             AssetDatabase.DeleteAsset(Demo6ScenePath);
         if (!AssetDatabase.CopyAsset(Demo4ScenePath, Demo6ScenePath))
             throw new InvalidOperationException("复制 Demo4 → Demo6 失败");
+        if (oldMeta != null) File.WriteAllText(metaPath, oldMeta);
         AssetDatabase.Refresh();
 
         Scene scene = EditorSceneManager.OpenScene(Demo6ScenePath, OpenSceneMode.Single);
@@ -55,18 +60,20 @@ public static class SetupDemo6Planet
         var so = new SerializedObject(planet);
         SetBool(so, "useFourContinentLayout", true);
         SetInt(so, "seed", 20261123);
-        SetFloat(so, "radius", 2000f);
+        SetFloat(so, "radius", 3000f);          // Demo6 = 6km 直径（半径 3000m）
         SetInt(so, "subdivisions", 8);
         SetFloat(so, "waterFraction", 0.50f);   // v5 陆地目标 50%
         SetFloat(so, "waterLevel", -2.6f);
         SetInt(so, "mountainCount", 8);
+        // 山高/山体/湖/浅滩由 PlanetManager 按 radius/2000 等比放大，这里写 4km 基准值
         SetVector2(so, "mountainHeight", new Vector2(55f, 85f));
         SetVector2(so, "mountainBaseRadius", new Vector2(150f, 230f));
         SetFloat(so, "naturalTerrainMix", 1f);
         SetBool(so, "enableTrees", true);
-        SetInt(so, "forestClusterCount", 28);
-        SetInt(so, "treeCount", 3500);
-        SetFloat(so, "coastClearMeters", 110f);
+        // 树量/林簇/岸线留空按球面面积 2.25 倍等比放大（4km 基准 28/3500/110）
+        SetInt(so, "forestClusterCount", 63);
+        SetInt(so, "treeCount", 7875);
+        SetFloat(so, "coastClearMeters", 165f);
         SetBool(so, "buildOnAwake", true);
         so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -79,6 +86,11 @@ public static class SetupDemo6Planet
             rig.zoomT = 0.68f;
             rig.yawDeg = 0f;
             rig.pitchUserDeg = -10f;
+            // 缩放方案随半径伸缩：同步序列化值，保证编辑器非运行态也是 6km 的视角档位
+            var rigSo = new SerializedObject(rig);
+            SerializedProperty zr = rigSo.FindProperty("zoomProfile.planetRadius");
+            if (zr != null) zr.floatValue = 3000f;
+            rigSo.ApplyModifiedPropertiesWithoutUndo();
             rig.ForceSnapApply();
         }
 

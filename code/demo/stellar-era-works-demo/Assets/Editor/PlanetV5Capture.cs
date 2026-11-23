@@ -27,13 +27,24 @@ public static class PlanetV5Capture
     static Material _captureLandMat;
     static string _outRoot;
 
-    /// <summary>批处理入口。</summary>
+    /// <summary>批处理入口：4km 直径（半径 2000）星球六视图 + 资源六视图。</summary>
     public static void CaptureAll()
+    {
+        RunBatch(2000f, "planet", true);
+    }
+
+    /// <summary>批处理入口：6km 直径（半径 3000）星球六视图（面积约为 4km 的 2.25 倍）。</summary>
+    public static void CaptureAll6000()
+    {
+        RunBatch(3000f, "planet_6km", false);
+    }
+
+    static void RunBatch(float planetRadius, string planetSubDir, bool includeResources)
     {
         try
         {
-            Capture();
-            Debug.Log("[PlanetV5Capture] 全部六视图输出完成。");
+            Capture(planetRadius, planetSubDir, includeResources);
+            Debug.Log($"[PlanetV5Capture] 半径 {planetRadius:F0}m 六视图输出完成。");
             EditorApplication.Exit(0);
         }
         catch (Exception ex)
@@ -43,7 +54,7 @@ public static class PlanetV5Capture
         }
     }
 
-    static void Capture()
+    static void Capture(float planetRadius, string planetSubDir, bool includeResources)
     {
         EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
@@ -53,6 +64,15 @@ public static class PlanetV5Capture
         if (_planet == null) throw new Exception("Demo6 中找不到 PlanetManager");
         if (_cam == null) throw new Exception("Main Camera 未找到");
         if (!_planet.useFourContinentLayout) throw new Exception("Demo6 未开启 useFourContinentLayout，请先运行 SetupDemo6Planet");
+
+        // 半径可能是 2000（4km）或 3000（6km）；山高/山体/湖/浅滩带由 PlanetManager 按半径等比缩放，
+        // 这里按球面面积等比覆盖树量、林簇与岸线留空，保证两个尺寸的树木疏密一致。
+        _planet.radius = planetRadius;
+        float rScale = Mathf.Max(1f, planetRadius / 2000f);
+        float areaScale = rScale * rScale;
+        _planet.treeCount = Mathf.RoundToInt(3500f * areaScale);
+        _planet.forestClusterCount = Mathf.RoundToInt(28f * areaScale);
+        _planet.coastClearMeters = 110f * rScale;
 
         // 临时材质实例：避免 _Radius / _ResMaskTex 写回 .mat 资产
         if (_planet.landMaterial != null)
@@ -67,12 +87,12 @@ public static class PlanetV5Capture
         if (_atmo != null)
         {
             _atmo.body = _planet;
-            _atmo.glowWidth = 0.09f;
-            _atmo.densityScaleHeight = 0.20f;
+            // 不覆盖 glowWidth / densityScaleHeight：沿用场景（复制自 Demo4）的序列化大气参数
             _atmo.Build();
         }
 
         QualitySettings.shadows = ShadowQuality.All;
+        float prevShadowDistance = QualitySettings.shadowDistance;
         QualitySettings.shadowDistance = _planet.radius * 3.2f;
         QualitySettings.shadowCascades = 4;
         QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
@@ -82,6 +102,7 @@ public static class PlanetV5Capture
         Directory.CreateDirectory(_outRoot);
 
         LogLayoutStats();
+        LogChannelStats();
 
         _cam.clearFlags = CameraClearFlags.SolidColor;
         _cam.backgroundColor = new Color(0.012f, 0.022f, 0.055f);
@@ -96,33 +117,37 @@ public static class PlanetV5Capture
         _cam.targetTexture = _rt;
 
         // ---- 1. 星球六视角：保留树木，展示真实地表 ----
-        string planetDir = Path.Combine(_outRoot, "planet");
+        string planetDir = Path.Combine(_outRoot, planetSubDir);
         Directory.CreateDirectory(planetDir);
         ShootSixViews(planetDir, true);
 
-        // ---- 2. 资源视图：隐藏树木，逐层开关 ----
-        _planet.SetTreesVisible(false);
-        var sets = new (string dir, Vector4 mask)[]
+        // ---- 2. 资源视图：隐藏树木，逐层开关（仅 4km 版本输出） ----
+        if (includeResources)
         {
-            ("resource_all",     new Vector4(1f, 1f, 1f, 1f)),
-            ("resource_forest",  new Vector4(1f, 0f, 0f, 0f)),
-            ("resource_fertile", new Vector4(0f, 1f, 0f, 0f)),
-            ("resource_ore",     new Vector4(0f, 0f, 1f, 0f)),
-            ("resource_water",   new Vector4(0f, 0f, 0f, 1f)),
-        };
-        foreach (var set in sets)
-        {
-            Shader.SetGlobalFloat("_ResLayerOn", 1f);
-            Shader.SetGlobalVector("_ResLayerMask", set.mask);
-            string dir = Path.Combine(_outRoot, set.dir);
-            Directory.CreateDirectory(dir);
-            ShootSixViews(dir, false);
+            _planet.SetTreesVisible(false);
+            var sets = new (string dir, Vector4 mask)[]
+            {
+                ("resource_all",     new Vector4(1f, 1f, 1f, 1f)),
+                ("resource_forest",  new Vector4(1f, 0f, 0f, 0f)),
+                ("resource_fertile", new Vector4(0f, 1f, 0f, 0f)),
+                ("resource_ore",     new Vector4(0f, 0f, 1f, 0f)),
+                ("resource_water",   new Vector4(0f, 0f, 0f, 1f)),
+            };
+            foreach (var set in sets)
+            {
+                Shader.SetGlobalFloat("_ResLayerOn", 1f);
+                Shader.SetGlobalVector("_ResLayerMask", set.mask);
+                string dir = Path.Combine(_outRoot, set.dir);
+                Directory.CreateDirectory(dir);
+                ShootSixViews(dir, false);
+            }
+            Shader.SetGlobalFloat("_ResLayerOn", 0f);
+            Shader.SetGlobalVector("_ResLayerMask", Vector4.zero);
+            _planet.SetTreesVisible(true);
         }
-        Shader.SetGlobalFloat("_ResLayerOn", 0f);
-        Shader.SetGlobalVector("_ResLayerMask", Vector4.zero);
-        _planet.SetTreesVisible(true);
 
         // ---- 清理 ----
+        QualitySettings.shadowDistance = prevShadowDistance;
         _cam.targetTexture = null;
         _rt.Release();
         UnityEngine.Object.DestroyImmediate(_rt);
@@ -220,11 +245,8 @@ public static class PlanetV5Capture
     /// <summary>日志断言：陆地占比与四洲面积/肥力均值，便于审核时对照设计表。</summary>
     static void LogLayoutStats()
     {
-        Vector3[] centers =
-        {
-            LatLonDir(90f, 0f), LatLonDir(-22f, 25f), LatLonDir(-26f, 145f), LatLonDir(-32f, 265f)
-        };
-        string[] names = { "晨曦", "翡翠", "赤铜", "霜脊" };
+        Vector3[] centers = V5Centers;
+        string[] names = V5Names;
         int n = _planet.Directions.Length;
         int land = 0;
         var contCount = new int[4];
@@ -253,6 +275,115 @@ public static class PlanetV5Capture
             double fert = contLand[k] > 0 ? contFert[k] / contLand[k] : 0;
             Debug.Log($"[V5Stats] {names[k]}: 顶点={contCount[k]} 陆地占该区={landPct:P1} 陆地均肥={fert:F3}");
         }
+    }
+
+    static readonly Vector3[] V5Centers =
+    {
+        LatLonDir(90f, 0f), LatLonDir(-24f, 25f), LatLonDir(-26f, 145f), LatLonDir(-32f, 265f)
+    };
+    static readonly string[] V5Names = { "晨曦", "翡翠", "赤铜", "霜脊" };
+
+    /// <summary>
+    /// 沿两两洲心的大圆航线采样，统计中段陆地点与最长连续水面，
+    /// 用于验证「四洲之间没有陆桥、文明初期只能海运」。
+    /// </summary>
+    static void LogChannelStats()
+    {
+        int[,] pairs = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
+        const int steps = 400;
+        for (int p = 0; p < pairs.GetLength(0); p++)
+        {
+            int ia = pairs[p, 0], ib = pairs[p, 1];
+            Vector3 a = V5Centers[ia], b = V5Centers[ib];
+            float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(a, b), -1f, 1f));
+            int landHits = 0, landEpisodes = 0;
+            float run = 0f, maxRun = 0f;
+            bool inLand = false;
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = Mathf.Lerp(0.18f, 0.82f, i / (float)steps);
+                Vector3 d = Vector3.Slerp(a, b, t).normalized;
+                int vi = _planet.FindNearestVertex(d);
+                bool land = vi >= 0 && !_planet.Wet[vi];
+                if (land)
+                {
+                    landHits++;
+                    if (!inLand) landEpisodes++;
+                    inLand = true;
+                    run = 0f;
+                }
+                else
+                {
+                    inLand = false;
+                    run += ang * _planet.radius * (0.64f / steps);
+                    if (run > maxRun) maxRun = run;
+                }
+            }
+            Debug.Log($"[V5Channel] {V5Names[ia]}–{V5Names[ib]}: 中段陆地点={landHits} 陆段={landEpisodes} 最长连续水面={maxRun:F0}m");
+        }
+    }
+
+    /// <summary>面积统计入口：分别按 4km(2000m) 与 6km(3000m) 重建，输出北极大陆可建面积。</summary>
+    public static void ReportAreas()
+    {
+        try
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            _planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
+            if (_planet == null) throw new Exception("Demo6 中找不到 PlanetManager");
+            foreach (float r in new[] { 2000f, 3000f })
+            {
+                _planet.radius = r;
+                _planet.Rebuild();
+                LogAreaStats(r);
+            }
+            EditorApplication.Exit(0);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError("[PlanetV5Capture] 面积统计失败：" + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    /// <summary>
+    /// 按顶点等面积近似统计：球面总面积、四洲陆地、北极大陆（ContA）陆地、
+    /// 低地可建（海拔 ≤26m，与地表配色的岩石阈值一致）、低地非极冠、极冠低地。
+    /// </summary>
+    static void LogAreaStats(float r)
+    {
+        int n = _planet.Directions.Length;
+        double km2PerVert = 4.0 * Math.PI * r * r / n / 1e6;
+        int aLand = 0, aLow = 0, aTempLow = 0, aPolarLow = 0, aHigh = 0;
+        int totalLand = 0;
+        for (int i = 0; i < n; i++)
+        {
+            if (!_planet.Wet[i]) totalLand++;
+            Vector3 d = _planet.Directions[i];
+            int best = 0;
+            float bestDot = -2f;
+            for (int k = 0; k < 4; k++)
+            {
+                float dot = Vector3.Dot(d, V5Centers[k]);
+                if (dot > bestDot) { bestDot = dot; best = k; }
+            }
+            if (best != 0 || _planet.Wet[i]) continue;
+
+            aLand++;
+            float elev = _planet.Elevation[i];
+            bool low = elev <= 26f;
+            if (!low) { aHigh++; continue; }
+            aLow++;
+            float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
+            if (Mathf.Abs(lat) > 70f) aPolarLow++;
+            else aTempLow++;
+        }
+        double sphere = 4.0 * Math.PI * r * r / 1e6;
+        Debug.Log(
+            $"[Area] R={r:F0}m 球面={sphere:F2}km² 全球陆地={totalLand * km2PerVert:F2}km² | " +
+            $"A陆地={aLand * km2PerVert:F2}km² 低地≤26m={aLow * km2PerVert:F2}km² " +
+            $"其中非极冠={aTempLow * km2PerVert:F2}km² 极冠低地={aPolarLow * km2PerVert:F2}km² " +
+            $"山地岩石>26m={aHigh * km2PerVert:F2}km²");
     }
 
     static Vector3 LatLonDir(float latDeg, float lonDeg)
