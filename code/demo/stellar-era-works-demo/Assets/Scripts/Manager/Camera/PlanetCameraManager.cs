@@ -162,7 +162,7 @@ public class PlanetCameraManager : MonoBehaviour
     /// <summary>缩放方案实例（高度/俯仰/防穿地间隙的来源），由 Awake 保证非空。</summary>
     public ZoomProfileCore ZoomProfile => zoomProfile;
 
-    /// <summary>当前实际倾角（度，相对当地水平向下为正）：20°=贴地，90°=直视球心。</summary>
+    /// <summary>当前实际倾角（度，相对当地水平向下为正）：5°=贴地默认，90°=直视球心。</summary>
     public float EffectivePitchDeg => _pitchEffective;
 
     /// <summary>相机到焦点地表点的距离（米）：像素级世界拖拽用它折算「每像素转多少度」，近景/远景自动适配。</summary>
@@ -172,7 +172,7 @@ public class PlanetCameraManager : MonoBehaviour
     public float EyeAltitude => _eyeAltitude;
 
     /// <summary>
-    /// 由缩放导出的基准倾角（度）：20°（贴地）→ 90°（星球视角），仅用于 HUD 展示与存档恢复。
+    /// 由缩放导出的基准倾角（度）：5°（贴地）→ 90°（星球视角），仅用于 HUD 展示与存档恢复。
     /// </summary>
     public float BasePitchDeg => zoomProfile != null ? zoomProfile.DefaultPitch(_zoomCurrent) : PlanetCameraConstants.MaxPitchDeg;
 
@@ -580,17 +580,20 @@ public class PlanetCameraManager : MonoBehaviour
         float blend = config.FocusBlend(t);
         Vector3 focus = Vector3.Lerp(surface, _center, blend);
 
-        float altitude = zoomProfile.LogAltitude(t);
+        // LogAltitude 语义是「离地眼高」h，不是到焦点的斜距。
+        // 旧式 dist=h 时抬升只有 h·sin(θ)：θ=5° → 眼高≈0.14·h，被 Clearance 顶到 ~1m 后
+        // 真实俯角远大于 HUD 里写的设计角（图一 9.2° 尚能看见地平线，图二标 5° 却钻进草里）。
+        float eyeHeight = zoomProfile.LogAltitude(t);
         // 焦点被 FocusBlend 拉向球心时，注视点会下沉 blend × (R + 地表高程)；
-        // 相机必须沿同一方向后退相同的下沉量，否则相机会跟着焦点一起沉进星球：
-        // 旧式只补 blend × 0.2R，近景高度压到 1.6m 后高度项压不住下沉量，
-        // 相机在中段缩放会被防穿地逻辑硬顶到地面，表现为「缩放进地/穿过星球」。
+        // 相机必须沿同一方向后退相同的下沉量，否则相机会跟着焦点一起沉进星球。
         float focusSink = blend * (_radius + focusGround);
-        float dist = altitude + focusSink;
-        _focusDistance = dist;
 
-        float pitch = Mathf.Clamp(zoomProfile.DefaultPitch(t) + pitchUser, zoomProfile.pitchMin, zoomProfile.pitchMax);
-        _pitchEffective = pitch;
+        float pitchWanted = Mathf.Clamp(zoomProfile.DefaultPitch(t) + pitchUser, zoomProfile.pitchMin, zoomProfile.pitchMax);
+        float sinP = Mathf.Sin(pitchWanted * Mathf.Deg2Rad);
+        // 斜距 = 眼高 / sin(俯角) → 抬升 = 眼高；θ→90° 时斜距→眼高
+        float slant = (sinP > 1e-4f) ? (eyeHeight / sinP) : eyeHeight;
+        float dist = slant + focusSink;
+        _focusDistance = dist;
 
         Vector3 east = Vector3.Cross(Vector3.up, up);
         if (east.sqrMagnitude < 1e-6f) east = Vector3.Cross(Vector3.right, up);
@@ -599,11 +602,9 @@ public class PlanetCameraManager : MonoBehaviour
 
         Quaternion yawRot = Quaternion.AngleAxis(yaw, up);
         Vector3 fwdHoriz = yawRot * (-north); // 默认从北侧看向焦点
-        Vector3 lookDir = (Mathf.Sin(pitch * Mathf.Deg2Rad) * (-up) + Mathf.Cos(pitch * Mathf.Deg2Rad) * fwdHoriz).normalized;
+        Vector3 lookDir = (Mathf.Sin(pitchWanted * Mathf.Deg2Rad) * (-up) + Mathf.Cos(pitchWanted * Mathf.Deg2Rad) * fwdHoriz).normalized;
 
-        // 焦点 P 始终在「地心-P」主轴上；相机沿倾角方向后退 dist：
-        // 水平偏移 = dist·cos(倾角)、抬升 = dist·sin(倾角)，即水平 = 抬升 / tan(倾角)，
-        // 因此 P 到相机的水平距离完全由当前倾角决定，不硬编码固定距离。
+        // 焦点 P 在主轴上；沿 lookDir 后退 dist，使相对焦点的抬升 = eyeHeight（未计防穿地）。
         Vector3 camPos = focus - lookDir * dist;
 
         // 防穿地：按相机所在方向的真实地表高程抬升。
@@ -619,7 +620,7 @@ public class PlanetCameraManager : MonoBehaviour
             camPos = _center + dir * minCamR;
         }
 
-        // HUD 用的「离地高度」：相机球心距扣除正下方地表的基准半径与高程
+        // HUD「离地高度」：球心距 − (R + 正下方地表高程)
         Vector3 camFromCenter = camPos - _center;
         float camRadius = camFromCenter.magnitude;
         if (camRadius > 0.01f)
@@ -629,13 +630,18 @@ public class PlanetCameraManager : MonoBehaviour
         tr.position = camPos;
         Vector3 look = focus - camPos;
         if (look.sqrMagnitude < 1e-6f) look = -up;
-        // 上方向始终用焦点当地径向（与改之前一致）：缩放时只随倾角从空中往下倾斜，不额外绕轴拧一圈
-        tr.rotation = Quaternion.LookRotation(look.normalized, up);
+        Vector3 lookN = look.normalized;
+        // 上方向始终用焦点当地径向：缩放时只随倾角从空中往下倾斜
+        tr.rotation = Quaternion.LookRotation(lookN, up);
+
+        // HUD「俯角」必须是位姿落定后的实测角，不能写设计角 pitchWanted
+        // （防穿地顶出后 look 会变；旧 HUD 在 θ 很小时会严重撒谎）
+        _pitchEffective = Mathf.Asin(Mathf.Clamp(-Vector3.Dot(lookN, up), -1f, 1f)) * Mathf.Rad2Deg;
 
         targetCamera.fieldOfView = config.fieldOfView;
         float focusDist = Vector3.Distance(camPos, focus);
         float near = Mathf.Clamp(focusDist * 0.02f, 0.3f, 20f);
-        float far = Mathf.Max(20000f, (_radius + altitude) * 8f);
+        float far = Mathf.Max(20000f, (_radius + eyeHeight) * 8f);
         targetCamera.nearClipPlane = near;
         targetCamera.farClipPlane = far;
     }

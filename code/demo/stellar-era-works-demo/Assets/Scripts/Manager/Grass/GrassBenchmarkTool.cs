@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// v3.8 草地 GPU 基准：量 450m / 100m / 贴地三个典型视角下的一帧草地渲染耗时。
 /// 450m 是远景模糊档（每根 1 个三角形、风摆为 0），100m 是近景详细档的临界点，
-/// 2m 是最大缩放、俯角 20° 的贴地视角；600m 作为空场基线（不画草）。
+/// 2m 是最大缩放、俯角 5° 的贴地视角；600m 作为空场基线（不画草）。
 /// 只在独立播放器中运行：StellarEraWorksDemo.exe -grassbench
 /// 结果写到可执行文件旁的 grass_v38_bench.md。
 /// </summary>
@@ -24,8 +24,8 @@ public class GrassBenchmarkTool : MonoBehaviour
     /// <summary>测量高度（米）：0 项是空场基线，其余对应设计文档里的观测视角（248m 是用户实机高度）。</summary>
     static readonly float[] Heights = { 600f, 400f, 300f, 248f, 150f, 100f, 53f, 2f };
 
-    /// <summary>对应俯角（度）：248m 用用户实机 HUD 的 59.3°，100m/53m 中景，2m 最大缩放贴地 20°。</summary>
-    static readonly float[] Pitches = { 73f, 73f, 73f, 59.3f, 55f, 55f, 55f, 20f };
+    /// <summary>对应俯角（度）：248m 用用户实机 HUD 的 59.3°，100m/53m 中景，2m 最大缩放贴地 5°。</summary>
+    static readonly float[] Pitches = { 73f, 73f, 73f, 59.3f, 55f, 55f, 55f, 5f };
 
     /// <summary>每项的空场基线 GPU 时间（毫秒），由 600m 无草视角测得。</summary>
     float _baseline = -1f;

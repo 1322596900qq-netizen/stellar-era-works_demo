@@ -83,7 +83,8 @@ public class PlanetCameraInputController : MonoBehaviour
         if (PlanetResourceLayerOverlay.PointerOverUi
             || PlanetDayNightLayerOverlay.PointerOverUi
             || GameRateOverlay.PointerOverUi
-            || PlanetLightDebugOverlay.PointerOverUi)
+            || PlanetLightDebugOverlay.PointerOverUi
+            || PlanetStripeDebugOverlay.PointerOverUi)
         {
             _dragging = false;
             _dragButton = -1;

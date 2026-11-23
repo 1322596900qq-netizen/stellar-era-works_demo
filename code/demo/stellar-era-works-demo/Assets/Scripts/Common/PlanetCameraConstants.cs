@@ -9,14 +9,14 @@
 public static class PlanetCameraConstants
 {
     /// <summary>
-    /// 最大缩放（t = 0，最贴近地表）时的默认倾角（度）：贴地俯视 20°。
-    /// 取值依据：兼顾地面细节与地平线；中键上拖可再压到 MinPitchDeg，便于平视建筑。
+    /// 最大缩放（t = 0，最贴近地表）时的默认倾角（度）：贴地 5°。
+    /// 取值依据：滚轮放大默认俯角曲线为 90°→5° 平滑插值（不再经 20° 停一档）；
+    /// 中键下拖可再加大俯角看地面细节，下限仍由 MinPitchDeg 夹住。
     /// </summary>
-    public const float MaxZoomGroundPitchDeg = 20f;
+    public const float MaxZoomGroundPitchDeg = 5f;
 
     /// <summary>
-    /// 中键上下拖拽可达到的倾角下限（度）：5°，接近平视，便于看水平建筑。
-    /// 取值依据：与默认贴地角 20° 分离——滚轮缩到最近仍默认 20°，只有中轴俯仰才能压到 5°。
+    /// 倾角下限（度）：5°，接近平视，便于看水平建筑；与 MaxZoomGroundPitchDeg 同值。
     /// </summary>
     public const float MinPitchDeg = 5f;
 

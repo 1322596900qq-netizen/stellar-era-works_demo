@@ -188,6 +188,11 @@ public class GrassManager : MonoBehaviour
     [Tooltip("关闭后着色器会跳过风摆顶点计算（几何量不变），用于性能对比")]
     public bool windEnabled = true;
 
+    /// <summary>条纹诊断：false 时本帧不画任何 3D 草叶（清空 CommandBuffer）。</summary>
+    [System.NonSerialized] public bool debugDrawEnabled = true;
+    /// <summary>条纹诊断：true 时强制 ringT=0（关闭 &lt;100m 近/远圆环分档）。</summary>
+    [System.NonSerialized] public bool debugForceNoLodRings = false;
+
     /// <summary>是否额外绘制一遍只写深度的草（ShadowCaster Pass），用于测量草投影的 GPU 开销；由 Inspector 写入。</summary>
     [Header("光影（v2.6 实验）")]
     [Tooltip("额外深度 Pass：把整片草再画一遍（只写深度），等价于一次阴影贴图绘制的顶点/光栅开销")]
@@ -730,6 +735,18 @@ public class GrassManager : MonoBehaviour
     {
         EnsureMaterial();
         if (_mat == null || _cb == null || rings == null || rings.Length == 0) return;
+        if (!debugDrawEnabled)
+        {
+            _cb.Clear();
+            if (_depthCb != null) _depthCb.Clear();
+            TotalBlades = 0;
+            TotalTriangles = 0;
+            NearTriangles = 0;
+            FarTriangles = 0;
+            CurrentLodName = "诊断关闭";
+            ClearShadowDraws();
+            return;
+        }
         ApplyMaterialProperties();   // 运行时改草高/宽度也要立刻生效
 
         if (planetMode && planet != null && planet.IsBuilt)
@@ -983,6 +1000,12 @@ public class GrassManager : MonoBehaviour
         // v3.12：远景密度提高后 100m 实测 2.01~2.03ms（贴着阈值），按用户规则继续按比例抽稀到 0.36。
         float nearDensity = Mathf.Lerp(0.36f, 1f,
             Mathf.Clamp01((planetDetailHeight - CameraHeight) / 30f));
+        // 条纹诊断：关掉 LOD 圆环 → 全程远景模糊档（ringT=0），隔离近/远分界圈
+        if (debugForceNoLodRings)
+        {
+            ringT = 0f;
+            nearDensity = 1f;
+        }
 
         // v3.9：本帧可见的最远地面距离，只启用落在视野内的环带，避免白画大量屏幕外三角形
         float dMax = VisibleGroundDistance(cam, camDir, radius, camGround.elevation, CameraHeight);
@@ -1103,12 +1126,37 @@ public class GrassManager : MonoBehaviour
         float fwd = cam != null ? Vector3.Dot(cam.transform.forward, camDir) : -1f;
         float pitchDown = Mathf.Asin(Mathf.Clamp(-fwd, -1f, 1f)) * Mathf.Rad2Deg;
         float top = pitchDown - halfFov;   // 画面上边缘相对地平线的俯角
-        float d = top > 0.5f ? h / Mathf.Tan(top * Mathf.Deg2Rad) : horizon;
+        // v3.13：旧版 top>0.5 硬切会在俯角≈半FOV 时让 dMax 从 h/tan 跳到地平线，环带整片进出闪一下。
+        // 在 top∈[-2, 4] 之间把两种算法平滑混合。
+        float dEdge = top > 0.05f ? h / Mathf.Tan(Mathf.Max(top, 0.05f) * Mathf.Deg2Rad) : horizon;
+        float mix = Mathf.SmoothStep(-2f, 4f, top);
+        float d = Mathf.Lerp(horizon, dEdge, mix);
         // v3.11：必须按地平线截断。之前只加了 40m 余量就直接返回，
         // 俯角 33° / 离地 37m 时算出 709m 的「可见距离」，把 600~1000m 环带（约 24 万三角形）
         // 全画在地平线以下看不见的地方，近景带反而被预算挤到只剩一半密度。
         d = Mathf.Min(d, horizon);
         return Mathf.Clamp(d + 40f, 120f, Mathf.Max(farPatchSize * 0.5f, patchSize * 0.5f) + 40f);
+    }
+
+    /// <summary>
+    /// 采样贴图重建的「星下点移动」阈值（米）。
+    /// 缩放/俯仰 SmoothDamp 会带动星下点沿弧滑动；阈值过小 → 连串 Upload → 近处进出闪、远处换图闪。
+    /// 远景贴图（大 size）换图时远处草整片跳，阈值单独抬更高。
+    /// </summary>
+    /// <param name="size">贴图覆盖边长（米）。</param>
+    /// <returns>触发重建所需的地面弧长（米）。</returns>
+    float PatchRebuildMoveThreshold(float size)
+    {
+        float s = Mathf.Max(size, 1f);
+        // 远景贴图（≈farPatchSize）：远处闪的主因，至少约 8°@R=2000
+        if (s >= farPatchSize * 0.75f)
+            return Mathf.Max(s * 0.22f, 280f);
+        // 近景贴图：贴地 / 中空 / 高空分段滞回
+        if (CameraHeight < 80f)
+            return Mathf.Max(s * 0.28f, 180f);
+        if (CameraHeight < 450f)
+            return Mathf.Max(s * 0.18f, 120f);
+        return Mathf.Max(s * 0.12f, 90f);
     }
 
     /// <summary>不画草时把统计清零并记录档位名。</summary>
@@ -1213,18 +1261,21 @@ public class GrassManager : MonoBehaviour
         float kNear = wantNear > 0 ? Mathf.Min(1f, maxTriangles * 0.62f / wantNear) : 1f;
         float kFar = wantFar > 0 ? Mathf.Min(1f, maxTriangles * 0.28f / wantFar) : 1f;
 
-        // v3.12：交叉淡入宽度取「外侧环带的 2 个格宽」。同一个边界从两侧算出的数值完全相等，
-        // 概率严格互补（p 与 1-p），总密度守恒，不会在边界留下密度台阶；
-        // 而且越往外的带越长，过渡区自然越宽（60m 处 32m、120m 处 64m），
-        // 密度差被摊到几十米里，屏幕上只剩渐变而不是一条圆弧。
+        // v3.13：交叉淡入再加宽（4 格，且至少带宽的 35%），把格子频率跳变摊到更宽环带里，压 Moire 同心环。
         float[] fadeIn = new float[bands.Length];
         float[] fadeOut = new float[bands.Length];
         for (int i = 0; i < bands.Length; i++)
         {
-            fadeIn[i] = i == 0 ? 0f : Mathf.Clamp(2f * bands[i].cellSize, 2f, 240f);
-            fadeOut[i] = i == bands.Length - 1
-                ? Mathf.Clamp(2f * bands[i].cellSize, 2f, 240f)
-                : Mathf.Clamp(2f * bands[i + 1].cellSize, 2f, 240f);
+            float bandW = Mathf.Max(1f, bands[i].outer - bands[i].inner);
+            float byCell = 4f * bands[i].cellSize;
+            fadeIn[i] = i == 0 ? 0f : Mathf.Clamp(Mathf.Max(byCell, 0.35f * bandW), 4f, 280f);
+            float outCell = i == bands.Length - 1
+                ? 4f * bands[i].cellSize
+                : 4f * bands[i + 1].cellSize;
+            float outBandW = i == bands.Length - 1
+                ? bandW
+                : Mathf.Max(1f, bands[i + 1].outer - bands[i + 1].inner);
+            fadeOut[i] = Mathf.Clamp(Mathf.Max(outCell, 0.35f * outBandW), 4f, 280f);
         }
 
         int total = 0, nearTris = 0, farTris = 0;
@@ -1291,12 +1342,12 @@ public class GrassManager : MonoBehaviour
         return b.inner < dMax;
     }
 
-    /// <summary>v3.11：该带是否属于近景几何层（0~60m）。与 trisNear 解耦：20~60m 虽然只画 1 个三角形，仍算近景，受屏幕密度封顶保护。</summary>
+    /// <summary>v3.13：近景几何层（约 0~90m）。与 trisNear 解耦：外圈虽 1 三角形，仍算近景，受屏幕密度封顶保护。</summary>
     /// <param name="b">环带参数。</param>
     /// <returns>true = 近景层。</returns>
     static bool IsNearBand(Band b)
     {
-        return b.outer <= 60.01f;
+        return b.outer <= 90.01f;
     }
 
     /// <summary>v3.9：该带本帧每根草的三角形数。100m 以上恒为 1，100m 以下才按圆环系数升到 trisNear。</summary>
@@ -1321,39 +1372,33 @@ public class GrassManager : MonoBehaviour
         }
     }
 
-    /// <summary>内置 v3.8 星球环带（0~60m 近景完整草 + 60~340m 模糊层）；首次访问初始化，进程内只读。</summary>
+    /// <summary>内置星球环带；首次访问初始化，进程内只读。</summary>
     static Band[] _defaultPlanetBands;
+    /// <summary>环带表版本；热重载未清 static 时靠版本号强制换表。</summary>
+    static int _defaultPlanetBandsVersion;
+    const int PlanetBandsVersion = 13;
 
     /// <summary>
-    /// 取星球模式环带：场景配置优先，否则回退内置 v3.8.2 分档。
-    /// 近景 5 带最远 60m，每根最高 3 三角形；模糊层 3 带最远 340m，每根恒 1 三角形，
-    /// 所有带都保持约 10° 锐角（不再横向加宽），亚像素叶片由着色器按屏幕高度收敛颜色并剔除。
+    /// 取星球模式环带：场景配置优先，否则回退内置 v3.13 分档（近景少跳 cellSize，压 Moire 环）。
     /// </summary>
     /// <returns>环带数组，长度≥1。</returns>
     static Band[] ResolveBands()
     {
-        if (_defaultPlanetBands != null) return _defaultPlanetBands;
+        if (_defaultPlanetBands != null && _defaultPlanetBandsVersion == PlanetBandsVersion)
+            return _defaultPlanetBands;
+        _defaultPlanetBandsVersion = PlanetBandsVersion;
+        // v3.13：近景格子频率只跳 1~2 档（旧表 0.5/1/2/4/8 五级 Moire → 以相机为心的同心环）。
+        // 密度仍缓降；同 cellSize 的相邻带只改 perCell，过渡区不再换格子频率。
         _defaultPlanetBands = new Band[]
         {
-            // v3.11 近景完整草：0~60m。
-            // 旧表把三角形数写成 3+3+3+3+3，预算全被「每根 3 三角形」吃掉，20~60m 只有 3~10 根/m²，
-            // 屏幕上几乎读不出草。20m 以外的单根草在 1080p 下只有 5~8 像素高，
-            // 1 个三角形和 3 个三角形肉眼完全分辨不出，所以这里把 20~60m 降到 1 个三角形，
-            // 省下的预算全部换密度（20~40m 10→25 根/m²、8~20m 25→62 根/m²）。
-            // v3.12：去掉环带之间的「密度台阶」。之前 20~40m 56 根/m²，40~60m 一下掉到 9.4，
-            // 60~120m 再掉到 1.5，三处断崖在屏幕上就是三个同心圆环。现在把断崖摊平成 ~2~3 倍一级：
-            // 32 → 14 → 4 → 1 → 0.5 → 0.15 → 0.045 根/m²，同时环带交叉淡入宽度加大到 0.45×外径。
-            new Band { cellSize = 0.5f, inner = 0f,  outer = 3f,   side = 13, perCell = 24,   trisNear = 3 },
-            new Band { cellSize = 1f,   inner = 3f,  outer = 8f,   side = 17, perCell = 80,   trisNear = 3 },
-            new Band { cellSize = 2f,   inner = 8f,  outer = 20f,  side = 21, perCell = 220,  trisNear = 2 },
-            new Band { cellSize = 4f,   inner = 20f, outer = 40f,  side = 21, perCell = 512,  trisNear = 1 },
-            new Band { cellSize = 8f,   inner = 40f, outer = 60f,  side = 15, perCell = 896,  trisNear = 1 },
-            // v3.12：远景各带也压平成缓降，并且全部 shade=1（远端压暗改由着色器按真实距离连续插值）
-            new Band { cellSize = 16f,  inner = 60f, outer = 120f,  side = 15, perCell = 1024, trisNear = 1 },
-            new Band { cellSize = 32f,  inner = 120f,outer = 240f,  side = 15, perCell = 1024, trisNear = 1 },
-            new Band { cellSize = 64f,  inner = 240f,outer = 340f,  side = 11, perCell = 2048, trisNear = 1 },
-            new Band { cellSize = 128f, inner = 340f,outer = 600f,  side = 11, perCell = 2458, trisNear = 1 },
-            new Band { cellSize = 256f, inner = 600f,outer = 1000f, side = 9,  perCell = 2949, trisNear = 1 },
+            new Band { cellSize = 1f,  inner = 0f,   outer = 22f,  side = 45, perCell = 36,  trisNear = 3 }, // ~36/m²
+            new Band { cellSize = 1f,  inner = 22f,  outer = 48f,  side = 97, perCell = 14,  trisNear = 1 }, // ~14/m²
+            new Band { cellSize = 2f,  inner = 48f,  outer = 90f,  side = 91, perCell = 22,  trisNear = 1 }, // ~5.5/m²
+            new Band { cellSize = 4f,  inner = 90f,  outer = 160f, side = 81, perCell = 28,  trisNear = 1 }, // ~1.8/m²
+            new Band { cellSize = 8f,  inner = 160f, outer = 280f, side = 71, perCell = 40,  trisNear = 1 }, // ~0.6/m²
+            new Band { cellSize = 16f, inner = 280f, outer = 450f, side = 57, perCell = 48,  trisNear = 1 }, // ~0.19/m²
+            new Band { cellSize = 32f, inner = 450f, outer = 700f, side = 45, perCell = 64,  trisNear = 1 }, // ~0.06/m²
+            new Band { cellSize = 64f, inner = 700f, outer = 1000f,side = 33, perCell = 80,  trisNear = 1 }, // ~0.02/m²
         };
         return _defaultPlanetBands;
     }
@@ -1374,7 +1419,7 @@ public class GrassManager : MonoBehaviour
         if (!need)
         {
             float moved = Vector3.Angle(_patchReqDir, dir) * Mathf.Deg2Rad * planet.radius;
-            need = moved > patchSize * 0.10f;
+            need = moved > PatchRebuildMoveThreshold(patchSize);
         }
         if (!need) return;
 
@@ -1402,7 +1447,7 @@ public class GrassManager : MonoBehaviour
         if (!need)
         {
             float moved = Vector3.Angle(_farPatchReqDir, dir) * Mathf.Deg2Rad * planet.radius;
-            need = moved > size * 0.10f;
+            need = moved > PatchRebuildMoveThreshold(size);
         }
         if (!need) return;
 
