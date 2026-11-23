@@ -19,6 +19,48 @@ public class PlanetManager : CelestialBody
     /// <summary>是否在 Awake 时自动开始生成，默认 true；由 Inspector 写入，仅 Awake 读取。</summary>
     public bool buildOnAwake = true;
 
+    /// <summary>
+    /// v5.0：四大陆文明均衡布局开关。false = 旧随机泛大陆（Demo4 默认，行为完全不变）；
+    /// true = 晨曦 / 翡翠 / 赤铜 / 霜脊 四洲分离，资源按洲赋禀。仅 Demo6 场景开启。
+    /// </summary>
+    public bool useFourContinentLayout = false;
+
+    // v5.2 四大陆布局：北极大地洲 + 三块环列在南半球的裂解大陆。
+    // 对应「超级大陆裂解后板块漂移」：最大块留在北极，三块较小的克拉通沿三个方向漂到南半球，
+    // 与北极大陆之间留出 500m 以上的洋面，南极点保持开阔大洋（东/西大洋）。
+    // 大小关系对齐现实直觉：欧亚型（最大，极北）> 非洲型 > 美洲型 > 澳洲型（最小）。
+    /// <summary>四洲中心方向（本地坐标单位向量）：晨曦（北极，最大）、翡翠、赤铜、霜脊（南半球，最小）。</summary>
+    static readonly Vector3[] V5Centers =
+    {
+        LatLonDir(90f, 0f), LatLonDir(-24f, 25f), LatLonDir(-26f, 145f), LatLonDir(-32f, 265f)
+    };
+    /// <summary>四洲地理特征半径（度）：只用于海湾/半岛/湖泊/山脉的尺度，不决定海岸线。</summary>
+    static readonly float[] V5RadiusDeg = { 50f, 38f, 35f, 30f };
+    /// <summary>四洲椭圆度 0~0.4：数值越大，长轴/短轴差越明显，形态越不圆；北极洲降低以摆脱长圆弧。</summary>
+    static readonly float[] V5Ecc = { 0.18f, 0.26f, 0.30f, 0.20f };
+    /// <summary>四洲椭圆长轴旋转角（弧度）：决定各洲的不对称方向。</summary>
+    static readonly float[] V5Rot = { 0.60f, 1.10f, 2.40f, 0.90f };
+    /// <summary>
+    /// 四洲软偏置的特征尺度（度）：只决定「大陆大致在哪、多大」，具体海岸交给噪声与水线。
+    /// v5.3：南半球三洲各收 2°，让 B/C/D 的相向海岸再退开约 140~180m，
+    /// 配合洲间深槽，确保文明初期只能海运、不存在陆桥。
+    /// </summary>
+    static readonly float[] V5SigmaDeg = { 52f, 38f, 35f, 29f };
+    /// <summary>每洲深海湾数量：大陆越大，海湾越多；多到各方向都有凹湾，避免出现长圆弧海岸。</summary>
+    static readonly int[] V5BayCount = { 8, 6, 6, 5 };
+    /// <summary>每洲半岛数量：大陆越大，半岛越多。</summary>
+    static readonly int[] V5PenCount = { 6, 4, 4, 3 };
+    /// <summary>v5.0 目标水面占比：陆地约 50%，保证每洲资源与可建面积充足。</summary>
+    const float V5WaterFraction = 0.50f;
+    /// <summary>四洲森林资源乘子：翡翠洲热带雨林最密，赤铜洲干草原最稀。</summary>
+    static readonly float[] V5ForestMul = { 0.85f, 1.50f, 0.60f, 0.80f };
+    /// <summary>四洲肥沃度乘子：晨曦洲温带粮仓最高，赤铜洲最低。</summary>
+    static readonly float[] V5FertilityMul = { 1.60f, 0.80f, 0.55f, 0.90f };
+    /// <summary>四洲矿脉乘子：赤铜洲工业矿带最高，霜脊洲次之。</summary>
+    static readonly float[] V5OreMul = { 0.90f, 1.00f, 1.30f, 1.15f };
+    /// <summary>四洲干旱乘子：赤铜洲最干，翡翠洲最湿。</summary>
+    static readonly float[] V5AridMul = { 0.82f, 0.72f, 1.22f, 0.98f };
+
     [Header("海洋 / 湖泊")]
     /// <summary>海盆基准深度（米），默认 4.0；由 Inspector 写入，ApplyHeightDelta 用它约束挖方下限。</summary>
     public float basinDepth = 4.0f;
@@ -224,12 +266,10 @@ public class PlanetManager : CelestialBody
     {
         /// <summary>树根的生长方向（本地坐标系单位向量）；由 BuildTreeSpecs 写入。</summary>
         public Vector3 dir;
-        /// <summary>树高（米）；由 TreeDistributionCore.SampleHeight 写入。</summary>
+        /// <summary>树高（米，约 16~46）；由 BuildTreeSpecs 写入。</summary>
         public float height;
-        /// <summary>树种；由 TreeDistributionCore.PickSpecies 写入。</summary>
-        public TreeSpeciesId species;
-        /// <summary>采样生境；调试 / 近景取景用。</summary>
-        public TreeBiomeMask habitat;
+        /// <summary>是否为阔叶树（true = 阔叶，false = 针叶）；由 BuildTreeSpecs 写入。</summary>
+        public bool broadleaf;
     }
 
     /// <summary>v3.0：取景脚本挑“没有树遮挡的草原”用。</summary>
@@ -238,10 +278,6 @@ public class PlanetManager : CelestialBody
     /// <param name="i">树的索引，范围 0~TreeCount-1，越界会抛异常。</param>
     /// <returns>该树根的方向（单位向量）。</returns>
     public Vector3 TreeDirection(int i) => _trees[i].dir;
-    /// <summary>取第 i 棵树的树种。</summary>
-    public TreeSpeciesId TreeSpeciesAt(int i) => _trees[i].species;
-    /// <summary>取第 i 棵树的采样生境。</summary>
-    public TreeBiomeMask TreeHabitatAt(int i) => _trees[i].habitat;
 
     /// <summary>是否正在生成（HUD 显示加载层用）。</summary>
     public bool IsGenerating { get; private set; }
@@ -396,14 +432,17 @@ public class PlanetManager : CelestialBody
         // 每个顶点彼此独立，按 CPU 核数并行（Mono 下 Mathf.Sin 是主要开销）
         _field = new float[n];
         System.Threading.Tasks.Parallel.For(0, n, i => _field[i] = BaseField(_icoDirs[i]));
-        float roughThreshold = Quantile(_field, waterFraction);
+        // v5.0：四洲布局把陆地目标提到 50%，水线按 0.50 分位取，
+        // 让海岸始终落在穹顶坡面上，而不是切进洋底噪声。
+        float roughThreshold = useFourContinentLayout ? Quantile(_field, V5WaterFraction) : Quantile(_field, waterFraction);
 
         // 内陆湖盆：从高地中挑 2 湖 + 1 池，给水体制造内陆形态
         _lakes = PickLakeCenters(roughThreshold);
         System.Threading.Tasks.Parallel.For(0, n, i => _field[i] = ApplyLakes(_icoDirs[i], _field[i]));
 
-        // 按目标水面占比取分位数阈值
-        _threshold = Quantile(_field, waterFraction);
+        // 按目标水面占比取分位数阈值（v5.0 目标陆地 50%）
+        _threshold = useFourContinentLayout ? Quantile(_field, V5WaterFraction) : Quantile(_field, waterFraction);
+        if (useFourContinentLayout) Debug.Log($"[V5] threshold={_threshold:F4}");
 
         BuildMountainSpecs();
 
@@ -830,12 +869,219 @@ public class PlanetManager : CelestialBody
     /// <returns>基础场值（无量纲，约 0~1，越大越高）；纯函数，可在后台线程调用。</returns>
     float BaseField(Vector3 d)
     {
+        if (useFourContinentLayout) return BaseFieldV5(d);
         Vector3 w = DomainWarp(d * 2f, seed, 0.78f);
         float h = Fbm(w, seed, 5);
         float detail = Fbm(d * 5.5f, seed + 55f, 3);
         float detail2 = Fbm(d * 9f, seed + 91f, 2);
         h = 0.62f * h + 0.26f * detail + 0.12f * detail2;
         return h + ContinentTerm(d);
+    }
+
+    // ------------------------------------------------------------------ v5.0 四大陆
+
+    /// <summary>
+    /// v5.0：返回方向最近的洲序号 0~3（晨曦 / 翡翠 / 赤铜 / 霜脊）。
+    /// 按「球心角 / 该洲角半径」归一化后取最小，避免大洲把小洲的邻域抢走。
+    /// </summary>
+    /// <param name="d">球面单位方向（本地坐标），不能为零向量。</param>
+    /// <returns>洲序号 0~3；纯函数，可在后台线程调用。</returns>
+    int V5ContinentIndex(Vector3 d)
+    {
+        int best = 0;
+        float bestScore = float.MaxValue;
+        for (int k = 0; k < 4; k++)
+        {
+            float dot = Mathf.Clamp(Vector3.Dot(d, V5Centers[k]), -1f, 1f);
+            float ang = Mathf.Acos(dot) * Mathf.Rad2Deg;
+            float score = ang / V5RadiusDeg[k];
+            if (score < bestScore) { bestScore = score; best = k; }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// v5.0：四洲大陆偏置 0~1。每个洲是一个椭圆高斯软偏置，只负责把陆地「拉」到洲心附近；
+    /// 真正的海岸线交给多尺度噪声与全局水线，因此不会出现固定半径的圆边。
+    /// </summary>
+    /// <param name="d">球面单位方向（本地坐标，已做域扭曲），不能为零向量。</param>
+    /// <param name="secondBest">第二大陆的偏置值 0~1，用于在洲间挖深海槽、消除陆桥。</param>
+    /// <returns>大陆偏置（四洲最大值）0~1；纯函数，可在后台线程调用。</returns>
+    float ContinentMaskV5(Vector3 d, out float secondBest)
+    {
+        float best = 0f;
+        secondBest = 0f;
+        for (int k = 0; k < 4; k++)
+        {
+            Vector3 c = V5Centers[k];
+            float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, c), -1f, 1f));
+
+            // 洲内切平面坐标，用来算椭圆长轴方向
+            Vector3 t1 = Vector3.Cross(c, Vector3.up);
+            if (t1.sqrMagnitude < 1e-4f) t1 = Vector3.Cross(c, Vector3.right);
+            t1.Normalize();
+            Vector3 t2 = Vector3.Cross(c, t1).normalized;
+            Vector3 rel = d - c;
+            float u = Mathf.Atan2(Vector3.Dot(rel, t2), Vector3.Dot(rel, t1));
+
+            // 椭圆高斯：长轴方向只做轻微拉长，四洲尺度不同
+            float ellipse = 1f + V5Ecc[k] * Mathf.Cos(2f * (u - V5Rot[k]));
+
+            // 方位角多尺度起伏：让「等高线」本身呈锯齿状，而不是平坦椭圆边被水线切一刀。
+            // 这是裂解边缘的关键——两极方向与左右方向都会出现岬角与凹湾，不再有长圆弧。
+            float amp1 = (k == 0) ? 0.34f : 0.28f;
+            float amp2 = (k == 0) ? 0.16f : 0.14f;
+            float amp3 = (k == 0) ? 0.07f : 0.06f;
+            float w1 = Fbm(new Vector3(Mathf.Cos(u) * 2.3f, Mathf.Sin(u) * 2.3f, k * 1.7f + 0.71f), seed + 6101f, 3) - 0.5f;
+            float w2 = Fbm(new Vector3(Mathf.Cos(u) * 6.1f, Mathf.Sin(u) * 6.1f, k * 2.3f + 1.37f), seed + 6201f, 2) - 0.5f;
+            float w3 = Fbm(new Vector3(Mathf.Cos(u) * 15.7f, Mathf.Sin(u) * 15.7f, k * 3.1f + 2.19f), seed + 6301f, 2) - 0.5f;
+            float coastWob = 1f + w1 * amp1 + w2 * amp2 + w3 * amp3;
+
+            float s = Mathf.Max(1e-3f, V5SigmaDeg[k] * Mathf.Deg2Rad * ellipse * coastWob);
+            float g = Mathf.Exp(-(ang * ang) / (s * s));
+
+            // —— 地理特征：深海湾 + 半岛，打破椭圆轮廓 ——
+            // 洲心切平面近似坐标（度）：用 gnomonic 投影保证边缘不变形
+            float kk = 1f / Mathf.Max(0.35f, Mathf.Cos(ang));
+            float bx = Vector3.Dot(d, t1) * Mathf.Rad2Deg * kk;
+            float by = Vector3.Dot(d, t2) * Mathf.Rad2Deg * kk;
+            float rDeg = V5RadiusDeg[k];
+
+            // 每洲海湾数量、方向、长短宽窄都由固定种子派生，四洲形态不会雷同
+            int bays = V5BayCount[k];
+            for (int b = 0; b < bays; b++)
+            {
+                float j1 = Fbm(new Vector3(k * 0.73f + b * 1.27f, 5.1f, b * 0.91f), seed + 771f, 2);
+                float phi = k * 1.7f + b * (6.2832f / bays) + 0.55f + (j1 - 0.5f) * 0.70f;
+                // 海湾中心压在外缘（0.90~1.08R），向海开口形成凹湾，而不是在陆内挖出封闭湖泊
+                float dr0 = rDeg * (0.90f + 0.18f * j1);
+                float sr = rDeg * (0.30f + 0.22f * (1f - j1));
+                float st = rDeg * (0.16f + 0.12f * j1);
+
+                float cx = Mathf.Cos(phi), cy = Mathf.Sin(phi);
+                float dr = bx * cx + by * cy;
+                float dt = -bx * cy + by * cx;
+                float gx = (dr - dr0) / Mathf.Max(1f, sr);
+                float gy = dt / Mathf.Max(1f, st);
+                g *= 1f - (0.70f + 0.20f * j1) * Mathf.Exp(-(gx * gx + gy * gy));
+            }
+
+            // 半岛：数量与尺度同样按洲随机，向外伸出
+            int pens = V5PenCount[k];
+            for (int p = 0; p < pens; p++)
+            {
+                float j2 = Fbm(new Vector3(k * 1.37f + p * 0.61f, 9.3f, p * 1.13f), seed + 773f, 2);
+                float phi = k * 2.3f + p * (6.2832f / pens) + 1.70f + (j2 - 0.5f) * 0.80f;
+                float dr0 = rDeg * (0.95f + 0.20f * j2);
+                float sr = rDeg * (0.22f + 0.14f * j2);
+                float st = rDeg * (0.10f + 0.08f * j2);
+
+                float cx = Mathf.Cos(phi), cy = Mathf.Sin(phi);
+                float dr = bx * cx + by * cy;
+                float dt = -bx * cy + by * cx;
+                float gx = (dr - dr0) / Mathf.Max(1f, sr);
+                float gy = dt / Mathf.Max(1f, st);
+                g += (0.32f + 0.18f * j2) * Mathf.Exp(-(gx * gx + gy * gy));
+            }
+
+            // 内陆海：洲内的大型封闭海（黑海/里海式），打破整块大陆的平板感；
+            // 北极大地洲放两处，其余各一处。
+            int seas = (k == 0) ? 2 : 1;
+            for (int si = 0; si < seas; si++)
+            {
+                float j3 = Fbm(new Vector3(k * 0.91f + si * 1.53f, 13.7f, si * 2.11f), seed + 775f, 2);
+                float phi = k * 1.1f + si * 2.40f + 0.90f + (j3 - 0.5f) * 0.90f;
+                float dr0 = rDeg * (0.30f + 0.22f * j3);
+                float sr = rDeg * (0.14f + 0.10f * j3);
+                float st = rDeg * (0.12f + 0.08f * j3);
+
+                float cx = Mathf.Cos(phi), cy = Mathf.Sin(phi);
+                float dr = bx * cx + by * cy;
+                float dt = -bx * cy + by * cx;
+                float gx = (dr - dr0) / Mathf.Max(1f, sr);
+                float gy = dt / Mathf.Max(1f, st);
+                g *= 1f - (0.55f + 0.20f * j3) * Mathf.Exp(-(gx * gx + gy * gy));
+            }
+
+            // 裂解湾：只给北极大地洲。正对三块南半球大陆的方向各切一个「宽而浅」的大陆架凹湾，
+            // 让北极洲的南缘像被撕开过，而不是一圈平滑的圆弧。刻意做宽，避免出现像河流的窄槽。
+            if (k == 0)
+            {
+                for (int q = 1; q <= 3; q++)
+                {
+                    Vector3 cj = V5Centers[q];
+                    float phi = Mathf.Atan2(Vector3.Dot(cj, t2), Vector3.Dot(cj, t1));
+                    float j4 = Fbm(new Vector3(q * 1.91f + 0.37f, 21.3f, q * 1.71f), seed + 777f, 2);
+                    phi += (j4 - 0.5f) * 0.30f;
+                    float dr0 = rDeg * (0.90f + 0.18f * j4);
+                    float sr = rDeg * (0.34f + 0.10f * j4);
+                    float st = rDeg * (0.22f + 0.10f * j4);
+
+                    float cx = Mathf.Cos(phi), cy = Mathf.Sin(phi);
+                    float dr = bx * cx + by * cy;
+                    float dt = -bx * cy + by * cx;
+                    float gx = (dr - dr0) / Mathf.Max(1f, sr);
+                    float gy = dt / Mathf.Max(1f, st);
+                    g *= 1f - (0.50f + 0.18f * j4) * Mathf.Exp(-(gx * gx + gy * gy));
+                }
+            }
+
+            if (g > best) { secondBest = best; best = g; }
+            else if (g > secondBest) secondBest = g;
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// v5.0：四洲基础高度场。四洲高斯偏置只把陆地拉向洲心，海岸线由四层噪声与全局水线切出，
+    /// 因此海岸是分形的——有半岛、海湾、内陆海与离岸岛，而不是固定半径的圆边。
+    /// </summary>
+    /// <param name="d">球面单位方向（本地坐标），不能为零向量。</param>
+    /// <returns>基础场值（无量纲，约 -0.6~1.1，越大越高）；纯函数，可在后台线程调用。</returns>
+    float BaseFieldV5(Vector3 d)
+    {
+        // 域扭曲让洲界与噪声整体走形，避免噪声纹理呈规则的球面斑块
+        Vector3 w = DomainWarp(d * 1.7f, seed + 4001f, 0.55f);
+        Vector3 wd = w.normalized;
+
+        float bias = ContinentMaskV5(wd, out float rivalBias);
+
+        // 四层噪声：大陆级 → 次大陆级 → 海岸级 → 细节级，合成后直接越过水线即成为陆地
+        float macro = Fbm(wd * 1.5f, seed + 3001f, 4);
+        float meso = Fbm(wd * 3.7f, seed + 3301f, 4);
+        float micro = Fbm(wd * 8.6f, seed + 3601f, 3);
+        float detail = Fbm(wd * 18f, seed + 3901f, 2);
+        // v5.2：提高海岸级/细节级权重，让四洲海岸都更碎，而不是只有大弧线
+        float noise = 0.48f * macro + 0.27f * meso + 0.17f * micro + 0.08f * detail;
+
+        float f = 0.62f * bias + (noise - 0.5f) * 1.30f;
+
+        // v5.2：北极大地洲的裂解地貌——中频脊谷 + 高频碎屑 + 细粒度毛边，
+        // 中频让内陆不再是一块平板，高频让水线切出的海岸出现密集岬角、峡湾与离岸岛。
+        float angA = Mathf.Acos(Mathf.Clamp(Vector3.Dot(wd, V5Centers[0]), -1f, 1f));
+        float aScale = V5SigmaDeg[0] * Mathf.Deg2Rad * 1.12f;
+        float aNear = Mathf.Exp(-(angA * angA) / (aScale * aScale));
+        float ridge = Fbm(wd * 12f, seed + 4301f, 3) - 0.5f;
+        float crag = Fbm(wd * 24f, seed + 4401f, 2) - 0.5f;
+        float grain = Fbm(wd * 42f, seed + 4451f, 2) - 0.5f;
+        f += aNear * (ridge * 0.40f + crag * 0.24f + grain * 0.10f);
+
+        // v5.2：沿岸带分形扰动——只在「大陆偏置接近海岸」的一圈内叠加中高频噪声，
+        // 把海岸线打成锯齿与离岸岛，避免出现像河流一样平滑的裂解水道。
+        float coastDelta = bias - 0.55f;
+        float coastBand = Mathf.Exp(-(coastDelta * coastDelta) / (0.16f * 0.16f));
+        float surf = Fbm(wd * 16f, seed + 4601f, 3) - 0.5f;
+        float surf2 = Fbm(wd * 33f, seed + 4701f, 2) - 0.5f;
+        f += coastBand * (surf * 0.36f + surf2 * 0.18f);
+
+        // 深海下压：远离洲心的地方整体拉低，保证 50% 水线不会在远洋切出大片浅滩
+        f -= (1f - Mathf.Clamp01(bias * 1.4f)) * 0.55f;
+
+        // v5.3 洲间深槽：两块大陆的影响同时覆盖的位置（洲与洲之间）再压低一层，
+        // 海底直接进入海盆深度，既不会长出岛链陆桥，也让六视图里的海峡呈现明显深蓝，
+        // 文明初期必须海运才能碰面。洲内 rivalBias≈0，不影响海岸。
+        f -= rivalBias * 1.10f;
+        return f;
     }
 
     /// <summary>在所有湖盆范围内下压基础场，形成湖底。</summary>
@@ -848,11 +1094,14 @@ public class PlanetManager : CelestialBody
         {
             var lk = _lakes[k];
             float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, lk.dir), -1f, 1f));
-            // wobble 上限 1.22，超出这个角度必然落在湖外，跳过噪声计算（结果完全不变）
-            float maxAng = 1.22f * lk.radiusM / radius;
+            // 让湖岸变成不规则自然轮廓，而不是正圆。
+            // v5 的湖更小，噪声频率必须相应提高，否则整片湖面落在同一个噪声值上，仍是正圆。
+            float maxAng = (useFourContinentLayout ? 1.32f : 1.22f) * lk.radiusM / radius;
             if (ang >= maxAng) continue;
-            // 让湖岸变成不规则自然轮廓，而不是正圆（v3.5 修订：湖岸按用户要求保持原样，不改频率）
-            float wobble = 0.78f + 0.44f * Fbm(d * 11f, seed + 907f + k * 31f, 3);
+            float lakeFreq = useFourContinentLayout ? 70f : 11f;
+            float wobble = (useFourContinentLayout ? 0.66f : 0.78f)
+                         + (useFourContinentLayout ? 0.66f : 0.44f)
+                         * Fbm(d * lakeFreq, seed + 907f + k * 31f, 3);
             float rAng = lk.radiusM * wobble / radius;
             if (ang >= rAng) continue;
             float t = ang / Mathf.Max(1e-9f, rAng);
@@ -888,6 +1137,8 @@ public class PlanetManager : CelestialBody
         if (fv < _threshold)
         {
             // 海底必须始终低于水面，否则近岸“湿顶点”会露出水面，渲染成一块块浅蓝台阶
+            // Demo6 暂时沿用 Demo4 的海洋表现：深度归一化固定 0.28。
+            // （v5 的 0.16 深水版本保留在 code/demo/script 快照中，待审核后再启用）
             float t = Mathf.Clamp01((_threshold - fv) / 0.28f);
 
             // 深度分层：近岸浅滩 → 大陆架 → 海盆 → 海沟（v3.1 重做）
@@ -920,6 +1171,8 @@ public class PlanetManager : CelestialBody
             // 100m→8m，200m→24m，300m→44m，400m→76m，500m→96m。
             if (shoreDist >= 0f)
             {
+                // Demo6 暂时沿用 Demo4 的浅滩色带（520m），与旧的海洋深度曲线配套。
+                // （v5 的 430m 收窄版本保留在 code/demo/script 快照中）
                 float byDist = 0.40f + 120f * Mathf.Pow(shoreDist / 520f, 1.7f);
                 depth = Mathf.Min(depth, byDist);
             }
@@ -969,6 +1222,7 @@ public class PlanetManager : CelestialBody
     /// <returns>湖心列表（最多 3 个，半径依次 235m / 180m / 78m）；纯数据计算，可在后台线程调用。</returns>
     List<LakeSpec> PickLakeCenters(float roughThreshold)
     {
+        if (useFourContinentLayout) return PickLakeCentersV5(roughThreshold);
         var result = new List<LakeSpec>();
         float[] radii = { 235f, 180f, 78f };
         int candidates = 1500;
@@ -991,11 +1245,50 @@ public class PlanetManager : CelestialBody
         return result;
     }
 
+    /// <summary>
+    /// v5.0：每洲最多 1 个内陆湖，保证四个文明都有本洲淡水与渔业水面。
+    /// 湖心必须落在洲内偏高、离岸足够远的位置。
+    /// </summary>
+    /// <param name="roughThreshold">未挖湖时的粗略水线阈值（无量纲）。</param>
+    /// <returns>湖心列表（最多 4 个，半径按洲 120/110/115/100m）；纯数据计算，可在后台线程调用。</returns>
+    List<LakeSpec> PickLakeCentersV5(float roughThreshold)
+    {
+        var result = new List<LakeSpec>();
+        // v5.3：6km 版本把湖按半径等比放大，保持与 4km 版本相同的视觉比例。
+        float rScale = Mathf.Max(1f, radius / 2000f);
+        float[] radii = { 120f * rScale, 110f * rScale, 115f * rScale, 100f * rScale };
+        var used = new bool[4];
+        int candidates = 6000;
+        for (int c = 0; c < candidates && result.Count < 4; c++)
+        {
+            Vector3 d = FibonacciDir(c, candidates);
+            int ci = V5ContinentIndex(d);
+            if (used[ci]) continue;
+            float angC = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, V5Centers[ci]), -1f, 1f)) * Mathf.Rad2Deg;
+            // 只取洲内中段：避开海岸，也避开洲心，防止出现「正中一个圆坑」
+            if (angC > V5RadiusDeg[ci] * 0.62f) continue;
+            if (angC < V5RadiusDeg[ci] * 0.30f) continue;
+            if (BaseField(d) < roughThreshold + 0.15f) continue;
+            float rm = radii[ci];
+            bool ok = true;
+            for (int i = 0; i < result.Count; i++)
+            {
+                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, result[i].dir), -1f, 1f));
+                if (ang * radius < 1.30f * (rm + result[i].radiusM)) { ok = false; break; }
+            }
+            if (!ok) continue;
+            result.Add(new LakeSpec { dir = d, radiusM = rm });
+            used[ci] = true;
+        }
+        return result;
+    }
+
     /// <summary>挑选山脉位置并生成山脉规格（数量受 mountainCount 限制，彼此至少相距 2400m）。</summary>
     /// <returns>void；会清空并重写 _mountains，纯数据计算，可在后台线程调用。</returns>
     void BuildMountainSpecs()
     {
         _mountains.Clear();
+        if (useFourContinentLayout) { BuildMountainSpecsV5(); return; }
         int candidates = 2400;
         for (int c = 0; c < candidates && _mountains.Count < mountainCount; c++)
         {
@@ -1012,6 +1305,51 @@ public class PlanetManager : CelestialBody
                 if (ang * radius < 2400f) { ok = false; break; }
             }
             if (ok) _mountains.Add(new MountainSpec { dir = d, height = h, baseRadius = br });
+        }
+    }
+
+    /// <summary>
+    /// v5.0：每洲最多 2 条山系，洲内最小间距 800m。四洲布局下若沿用旧版全局 2400m 间距，
+    /// 整个星球只能放 4 条山，无法形成「每洲山脉—矿带」。
+    /// </summary>
+    /// <returns>void；会重写 _mountains，纯数据计算，可在后台线程调用。</returns>
+    void BuildMountainSpecsV5()
+    {
+        var perCont = new int[4];
+        int candidates = 6000;
+        // v5.3：6km 版本的山高、山体半径与洲内间距按半径等比放大，
+        // 保持与 4km 版本相同的相对起伏；4km 时 rScale=1，行为不变。
+        float rScale = Mathf.Max(1f, radius / 2000f);
+        for (int c = 0; c < candidates && _mountains.Count < mountainCount; c++)
+        {
+            Vector3 d = FibonacciDir(c, candidates);
+            int ci = V5ContinentIndex(d);
+            if (perCont[ci] >= 2) continue;
+            float angC = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, V5Centers[ci]), -1f, 1f)) * Mathf.Rad2Deg;
+            if (angC > V5RadiusDeg[ci] * 0.60f) continue;          // 山系放在洲体内部，不压海岸
+            if (FinalField(d) < _threshold + 0.10f) continue;
+
+            // 不把山压在湖面上
+            bool onLake = false;
+            for (int l = 0; l < _lakes.Count; l++)
+            {
+                float la = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, _lakes[l].dir), -1f, 1f)) * radius;
+                if (la < 1.35f * _lakes[l].radiusM + 80f * rScale) { onLake = true; break; }
+            }
+            if (onLake) continue;
+
+            bool ok = true;
+            for (int i = 0; i < _mountains.Count; i++)
+            {
+                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, _mountains[i].dir), -1f, 1f));
+                if (ang * radius < 800f * rScale) { ok = false; break; }
+            }
+            if (!ok) continue;
+
+            float h = Mathf.Lerp(mountainHeight.x, mountainHeight.y, Hash01(d.x, d.y, d.z, seed + 21f)) * rScale;
+            float br = Mathf.Lerp(mountainBaseRadius.x, mountainBaseRadius.y, Hash01(d.x, d.y, d.z, seed + 22f)) * rScale;
+            _mountains.Add(new MountainSpec { dir = d, height = h, baseRadius = br });
+            perCont[ci]++;
         }
     }
 
@@ -1097,323 +1435,162 @@ public class PlanetManager : CelestialBody
         return m.height * profile * asym * (0.96f + 0.24f * MountainNoiseGain * (ridge - 0.5f));
     }
 
-    /// <summary>
-    /// v3.12：主森林（心密缘疏 + 噪声轮廓）+ 卫星小斑 + 纬向林带 + 平原微簇 + 河畔 + 荒漠孤生。
-    /// </summary>
+    /// <summary>按森林簇 + 平原散生两套规则生成树木规格，并做 12m 网格近邻去重。</summary>
+    /// <returns>void；会清空并重写 _trees（数量受 treeCount 限制），内部并行筛选但写入按原顺序，可在后台线程调用。</returns>
     void BuildTreeSpecs()
     {
         _trees.Clear();
 
-        // 统一细格：密林 CTC 可到 ~1.5m，cell 取 1.0m
-        var occupied = new HashSet<long>();
-        const float baseCell = 1.0f;
-        long CellKey(Vector3 dir, out int cx, out int cy, out int cz)
-        {
-            cx = Mathf.FloorToInt(dir.x * radius / baseCell);
-            cy = Mathf.FloorToInt(dir.y * radius / baseCell);
-            cz = Mathf.FloorToInt(dir.z * radius / baseCell);
-            return ((long)(cx + 50000) << 40) ^ ((long)(cy + 50000) << 20) ^ (long)(cz + 50000);
-        }
-        bool TryOccupy(Vector3 d, float spacingM)
-        {
-            int rad = Mathf.Max(1, Mathf.CeilToInt(spacingM / baseCell));
-            int cx, cy, cz;
-            CellKey(d, out cx, out cy, out cz);
-            for (int gx = -rad; gx <= rad; gx++)
-            for (int gy = -rad; gy <= rad; gy++)
-            for (int gz = -rad; gz <= rad; gz++)
-            {
-                if (gx * gx + gy * gy + gz * gz > rad * rad + 1) continue;
-                long nk = ((long)(cx + gx + 50000) << 40) ^ ((long)(cy + gy + 50000) << 20) ^ (long)(cz + gz + 50000);
-                if (occupied.Contains(nk)) return false;
-            }
-            occupied.Add(CellKey(d, out _, out _, out _));
-            return true;
-        }
-
-        bool LandOkForest(Vector3 d, float maxElev)
-        {
-            float fv = FinalField(d);
-            if (fv < _threshold + 0.08f) return false;
-            if (ElevationFor(d, fv) > maxElev) return false;
-            if (!CoastClear(d, coastClearMeters)) return false;
-            if (!IsGrassGround(d)) return false;
-            return true;
-        }
-
-        bool LandOkForHabitat(Vector3 d, TreeBiomeMask habitat, bool inCluster)
-        {
-            float fv = FinalField(d);
-            float elev = ElevationFor(d, fv);
-            if (habitat == TreeBiomeMask.Riparian)
-            {
-                if (fv < _threshold + 0.02f) return false;
-                if (elev > 12f) return false;
-                // 河畔窗：不能用 coastClearMeters（那会把整条河岸清掉）
-                if (!CoastClear(d, 18f)) return false;
-                if (CoastClear(d, 95f)) return false;
-                return true;
-            }
-            if (habitat == TreeBiomeMask.Desert)
-            {
-                if (fv < _threshold + 0.08f) return false;
-                if (elev > 20f) return false;
-                if (IsGrassGround(d)) return false;
-                if (AridValue(d, elev) <= _aridCut + 0.01f) return false;
-                if (!CoastClear(d, 40f)) return false;
-                return true;
-            }
-            return LandOkForest(d, inCluster ? 18f : 14f);
-        }
-
-        bool TryAdd(Vector3 d, TreeBiomeMask habitat, bool inCluster, float dens01)
-        {
-            TreeSpeciesId sp = TreeDistributionCore.PickSpecies(
-                habitat, inCluster, Hash01(d.x, d.y, d.z, seed + 44f));
-            float ht = TreeDistributionCore.SampleHeight(sp, Hash01(d.x, d.y, d.z, seed + 43f));
-            float spacing = TreeDistributionCore.SpacingForDensity(sp, ht, dens01);
-            // 微扰打破格子感
-            spacing *= Mathf.Lerp(0.88f, 1.12f, Hash01(d.x, d.z, dens01, seed + 55f));
-            if (!TryOccupy(d, spacing)) return false;
-            _trees.Add(new TreeSpec { dir = d, height = ht, species = sp, habitat = habitat });
-            return true;
-        }
-
-        // 斑块填充：axisAspect>1 时沿 east 拉长（纬向林带）；contourNoise 控制轮廓随机
-        void FillPatch(Vector3 center, float radiusM, int want, TreeBiomeMask habitat,
-            bool inCluster, float axisAspect, float seedOff)
-        {
-            Vector3 east = Vector3.Cross(Vector3.up, center);
-            if (east.sqrMagnitude < 1e-6f) east = Vector3.Cross(Vector3.right, center);
-            east.Normalize();
-            Vector3 north = Vector3.Cross(center, east).normalized;
-            // 林带主轴略偏纬度（不是完美东西）
-            float yaw = (Hash01(center.x, center.y, center.z, seed + seedOff) - 0.5f) * 0.7f;
-            Vector3 longAxis = (east * Mathf.Cos(yaw) + north * Mathf.Sin(yaw)).normalized;
-            Vector3 shortAxis = Vector3.Cross(center, longAxis).normalized;
-
-            int placed = 0;
-            int attempts = 0;
-            int maxAttempts = Mathf.Max(want * 14, 400);
-            while (placed < want && attempts < maxAttempts && _trees.Count < treeCount)
-            {
-                attempts++;
-                float u1 = Hash01(center.x, attempts * 0.137f, seedOff, seed + 61f);
-                float u2 = Hash01(center.y, attempts * 0.211f, seedOff, seed + 62f);
-                float u3 = Hash01(center.z, attempts * 0.307f, seedOff, seed + 63f);
-
-                float ang = u1 * Mathf.PI * 2f;
-                // 面积均匀采样后压进椭圆，再乘轮廓噪声
-                float rho = Mathf.Sqrt(u2);
-                float along = Mathf.Cos(ang) * rho * radiusM * axisAspect;
-                float across = Mathf.Sin(ang) * rho * radiusM;
-                Vector3 tn = (longAxis * along + shortAxis * across);
-                float dist = tn.magnitude;
-                if (dist < 1e-3f) continue;
-                tn /= dist;
-
-                // 自然轮廓：方位相关半径
-                float contour = 0.62f
-                    + 0.28f * Fbm((center + tn * 0.35f) * 3.4f, seed + 401f + seedOff, 3)
-                    + 0.18f * Mathf.Sin(ang * 2.2f + u3 * 6.2f)
-                    + 0.10f * Mathf.Sin(ang * 5.1f + seedOff);
-                float R = radiusM * Mathf.Clamp(contour, 0.35f, 1.25f) * (axisAspect > 1.4f
-                    ? Mathf.Lerp(1f, axisAspect, Mathf.Abs(Mathf.Cos(ang))) / axisAspect * axisAspect
-                    : 1f);
-                // 椭圆归一化半径
-                float nx = along / (radiusM * axisAspect);
-                float ny = across / radiusM;
-                float nNorm = Mathf.Sqrt(nx * nx + ny * ny);
-                if (nNorm > contour * 1.05f) continue;
-
-                float angM = dist / this.radius;
-                Vector3 d = (center * Mathf.Cos(angM) + tn * Mathf.Sin(angM)).normalized;
-                if (!LandOkForHabitat(d, habitat, inCluster)) continue;
-
-                float dens = TreeDistributionCore.DensityWeight(nNorm / Mathf.Max(0.2f, contour));
-                if (dens < 0.03f) continue;
-                // 心部几乎不拒；缘区才随机抠洞形成自然边界
-                float keep = dens >= 0.55f ? 1f : Mathf.Lerp(0.25f, 0.95f, dens);
-                if (Hash01(d.x, d.y, d.z, seed + 71f) > keep) continue;
-
-                if (TryAdd(d, habitat, inCluster, dens)) placed++;
-            }
-        }
-
-        // ---- A) 主森林核 ----
-        var primaries = new List<Vector3>();
-        var primaryR = new List<float>();
+        // 参考 forests_m0.py：不是全球均匀撒点，而是先选“森林簇中心”，再在簇内密集撒松树。
+        var centers = new List<Vector3>();
+        var centerSpread = new List<float>();
+        var centerCount = new List<int>();
         const int centerCandidates = 5000;
+        // 候选筛选是纯函数且互不依赖，先并行算完资格，再按原顺序做间距去重（结果与串行一致）
         var centerOk = new bool[centerCandidates];
         System.Threading.Tasks.Parallel.For(0, centerCandidates, c =>
         {
             Vector3 d = FibonacciDir(c, centerCandidates);
             float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) > 68f) return;
+            if (Mathf.Abs(lat) > 72f) return;
+
             float fv = FinalField(d);
             if (fv < _threshold + 0.12f) return;
             if (ElevationFor(d, fv) > 16f) return;
-            if (Fbm(d * 2.2f, seed + 301f, 4) < 0.46f) return;
+
+            // 成林带：低频噪声高的地方才长成片森林（v5.0 按洲缩放阈值，翡翠洲更密）
+            float fMul = useFourContinentLayout ? V5ForestMul[V5ContinentIndex(d)] : 1f;
+            if (Fbm(d * 2.2f, seed + 301f, 4) < 0.44f / Mathf.Max(0.5f, fMul)) return;
+            // v2.4：只在草地上成林，沙地/土壤上不长树
             if (!IsGrassGround(d)) return;
             if (!CoastClear(d, coastClearMeters)) return;
             centerOk[c] = true;
         });
-
-        int primaryBudget = Mathf.Max(8, forestClusterCount / 3);
-        for (int c = 0; c < centerCandidates && primaries.Count < primaryBudget; c++)
+        for (int c = 0; c < centerCandidates && centers.Count < forestClusterCount; c++)
         {
             if (!centerOk[c]) continue;
             Vector3 d = FibonacciDir(c, centerCandidates);
+
             bool farEnough = true;
-            for (int i = 0; i < primaries.Count; i++)
+            for (int i = 0; i < centers.Count; i++)
             {
-                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, primaries[i]), -1f, 1f));
-                if (ang * radius < 320f) { farEnough = false; break; }
+                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, centers[i]), -1f, 1f));
+                if (ang * radius < 260f) { farEnough = false; break; }
             }
             if (!farEnough) continue;
-            float r = Mathf.Lerp(160f, 320f, Hash01(d.x, d.y, d.z, seed + 41f));
-            primaries.Add(d);
-            primaryR.Add(r);
+
+            float r1 = Hash01(d.x, d.y, d.z, seed + 41f);
+            float r2 = Hash01(d.x, d.y, d.z, seed + 42f);
+            centers.Add(d);
+            centerSpread.Add(Mathf.Lerp(200f, 380f, r1));
+            centerCount.Add(Mathf.RoundToInt(Mathf.Lerp(140f, 320f, r2)));
         }
 
-        for (int i = 0; i < primaries.Count && _trees.Count < treeCount; i++)
+        // 用 12m 网格做近邻去重，保证簇内树木有合理间距
+        var grid = new HashSet<long>();
+        const float cellSize = 12f;
+        long CellKey(Vector3 dir, out int cx, out int cy, out int cz)
         {
-            float r = primaryR[i];
-            int want = Mathf.RoundToInt(Mathf.Lerp(220f, 480f, Hash01(primaries[i].x, primaries[i].y, primaries[i].z, seed + 42f)));
-            FillPatch(primaries[i], r, want, TreeBiomeMask.Mountain, true, 1.05f, 10f + i);
+            cx = Mathf.FloorToInt(dir.x * radius / cellSize);
+            cy = Mathf.FloorToInt(dir.y * radius / cellSize);
+            cz = Mathf.FloorToInt(dir.z * radius / cellSize);
+            return ((long)(cx + 50000) << 40) ^ ((long)(cy + 50000) << 20) ^ (long)(cz + 50000);
+        }
 
-            // ---- B) 卫星小森林（每坨主林 2~5 个）----
-            int sats = 2 + Mathf.FloorToInt(Hash01(primaries[i].x, primaries[i].y, primaries[i].z, seed + 80f) * 3.99f);
-            Vector3 pe = Vector3.Cross(Vector3.up, primaries[i]);
-            if (pe.sqrMagnitude < 1e-6f) pe = Vector3.right;
-            pe.Normalize();
-            Vector3 pn = Vector3.Cross(primaries[i], pe).normalized;
-            for (int s = 0; s < sats && _trees.Count < treeCount; s++)
+        for (int ci = 0; ci < centers.Count && _trees.Count < treeCount; ci++)
+        {
+            Vector3 center = centers[ci];
+            float spread = centerSpread[ci];
+            int want = centerCount[ci];
+
+            Vector3 t1 = Vector3.Cross(center, Mathf.Abs(center.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+            Vector3 t2 = Vector3.Cross(center, t1).normalized;
+
+            int placed = 0;
+            int attempts = 0;
+            int maxAttempts = want * 8;
+            while (placed < want && attempts < maxAttempts && _trees.Count < treeCount)
             {
-                float ang = Hash01(i + 0.1f, s + 0.2f, primaries[i].x, seed + 81f) * Mathf.PI * 2f;
-                float dist = r * Mathf.Lerp(0.75f, 1.55f, Hash01(i + 0.3f, s + 0.4f, primaries[i].y, seed + 82f));
-                Vector3 tn = (pe * Mathf.Cos(ang) + pn * Mathf.Sin(ang)).normalized;
+                float hx = Hash01(ci * 0.731f, attempts * 0.113f, center.x, seed + 61f);
+                float hy = Hash01(ci * 0.517f, attempts * 0.197f, center.y, seed + 62f);
+                float hr = Hash01(ci * 0.313f, attempts * 0.271f, center.z, seed + 63f);
+                attempts++;
+
+                // 多瓣取样：径向 sqrt 分布 + 角度抖动，簇边缘自动变稀
+                float u = Mathf.Sqrt(hr);
+                float ang = hx * Mathf.PI * 2f;
+                float dist = u * spread * 0.62f;
+                float lobe = 0.72f + 0.56f * Mathf.Sin(ang * 3f + hy * 6.28f);
+                dist *= lobe;
+                if (dist > spread) continue;
+
+                Vector3 tn = t1 * Mathf.Cos(ang) + t2 * Mathf.Sin(ang);
                 float angM = dist / radius;
-                Vector3 sd = (primaries[i] * Mathf.Cos(angM) + tn * Mathf.Sin(angM)).normalized;
-                if (!LandOkForest(sd, 16f)) continue;
-                float sr = r * Mathf.Lerp(0.22f, 0.48f, Hash01(i + 0.5f, s + 0.6f, primaries[i].z, seed + 83f));
-                int sw = Mathf.RoundToInt(Mathf.Lerp(35f, 110f, Hash01(i + 0.7f, s + 0.8f, sd.x, seed + 84f)));
-                FillPatch(sd, sr, sw, TreeBiomeMask.Mountain, true, Mathf.Lerp(0.9f, 1.35f, Hash01(i + 0.9f, s + 1.1f, sd.y, seed + 85f)), 100f + i * 10 + s);
+                Vector3 d = (center * Mathf.Cos(angM) + tn * Mathf.Sin(angM)).normalized;
+
+                float fv = FinalField(d);
+                if (fv < _threshold + 0.10f) continue;
+                if (ElevationFor(d, fv) > 18f) continue;
+                if (!CoastClear(d, coastClearMeters)) continue;
+                // v2.4：簇边缘落到沙地/土壤就不种，避免“光秃地上一撮树”
+                if (!IsGrassGround(d)) continue;
+
+                int cx, cy, cz;
+                long key = CellKey(d, out cx, out cy, out cz);
+                bool free = true;
+                for (int gx = -1; gx <= 1 && free; gx++)
+                for (int gy = -1; gy <= 1 && free; gy++)
+                for (int gz = -1; gz <= 1 && free; gz++)
+                {
+                    long nk = ((long)(cx + gx + 50000) << 40) ^ ((long)(cy + gy + 50000) << 20) ^ (long)(cz + gz + 50000);
+                    if (grid.Contains(nk)) free = false;
+                }
+                if (!free) continue;
+
+                grid.Add(key);
+                float ht = Mathf.Lerp(26f, 46f, Hash01(d.x, d.y, d.z, seed + 43f));
+                bool broad = Hash01(d.x, d.y, d.z, seed + 44f) > 0.88f;
+                if (broad) ht = Mathf.Lerp(16f, 28f, Hash01(d.x, d.y, d.z, seed + 45f));
+                _trees.Add(new TreeSpec { dir = d, height = ht, broadleaf = broad });
+                placed++;
             }
         }
 
-        bool FarFromExistingTrees(Vector3 d, float minMeters)
+        // 平原散生阔叶树（少量），让草地不至于完全空白
+        int plainTarget = Mathf.RoundToInt(treeCount * 0.08f);
+        int plainPlaced = 0;
+        const int plainCandidates = 9000;
+        // 同样先并行筛资格，再按原顺序做 12m 网格去重
+        var plainOk = new bool[plainCandidates];
+        System.Threading.Tasks.Parallel.For(0, plainCandidates, c =>
         {
-            float cosMin = Mathf.Cos(minMeters / radius);
-            int step = Mathf.Max(1, _trees.Count / 2500);
-            for (int i = 0; i < _trees.Count; i += step)
-            {
-                if (Vector3.Dot(d, _trees[i].dir) > cosMin) return false;
-            }
-            return true;
-        }
-
-        // ---- D) 平原微簇先于林带：避开已种密林，保证 Plain 生境有实例 ----
-        int clumpTarget = Mathf.Max(60, Mathf.RoundToInt(treeCount * 0.01f));
-        int clumps = 0;
-        var clumpCenters = new List<Vector3>();
-        const int plainCandidates = 12000;
-        for (int c = 0; c < plainCandidates && clumps < clumpTarget && _trees.Count < treeCount; c++)
-        {
-            Vector3 d = FibonacciDir(c * 3 + 1, plainCandidates * 3);
+            Vector3 d = FibonacciDir(c, plainCandidates);
             float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) > 65f) continue;
-            if (!LandOkForest(d, 14f)) continue;
-            if (Fbm(d * 2.2f, seed + 301f, 4) >= 0.48f) continue;
-            if (Hash01(d.x, d.y, d.z, seed + 110f) < 0.55f) continue;
-            bool farClump = true;
-            for (int i = 0; i < clumpCenters.Count; i++)
-            {
-                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, clumpCenters[i]), -1f, 1f));
-                if (ang * radius < 60f) { farClump = false; break; }
-            }
-            for (int i = 0; i < primaries.Count && farClump; i++)
-            {
-                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, primaries[i]), -1f, 1f));
-                if (ang * radius < primaryR[i] * 1.2f) farClump = false;
-            }
-            if (!farClump) continue;
-            if (!FarFromExistingTrees(d, 90f)) continue;
-            int before = _trees.Count;
-            int nTrees = 3 + Mathf.FloorToInt(Hash01(d.x, d.y, d.z, seed + 111f) * 5.99f);
-            float cr = Mathf.Lerp(20f, 48f, Hash01(d.x, d.y, d.z, seed + 112f));
-            FillPatch(d, cr, nTrees, TreeBiomeMask.Plain, false, Mathf.Lerp(0.85f, 1.4f, Hash01(d.x, d.y, d.z, seed + 113f)), 700f + clumps);
-            if (_trees.Count <= before) continue;
-            clumpCenters.Add(d);
-            clumps++;
-        }
+            if (Mathf.Abs(lat) > 70f) return;
 
-        // ---- C) 纬向林带（大致东西向，轴向抖动）----
-        int beltCount = Mathf.Max(3, primaryBudget / 2);
-        int beltsPlaced = 0;
-        for (int c = 0; c < centerCandidates && beltsPlaced < beltCount && _trees.Count < treeCount; c++)
-        {
-            if (!centerOk[c]) continue;
-            Vector3 d = FibonacciDir(c, centerCandidates);
-            float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) < 8f || Mathf.Abs(lat) > 55f) continue;
-            bool far = true;
-            for (int i = 0; i < primaries.Count; i++)
-            {
-                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, primaries[i]), -1f, 1f));
-                if (ang * radius < 200f) { far = false; break; }
-            }
-            if (!far) continue;
-            if (Hash01(d.x, d.y, d.z, seed + 90f) < 0.72f) continue;
-            float br = Mathf.Lerp(140f, 260f, Hash01(d.x, d.y, d.z, seed + 91f));
-            int bw = Mathf.RoundToInt(Mathf.Lerp(160f, 340f, Hash01(d.x, d.y, d.z, seed + 92f)));
-            float aspect = Mathf.Lerp(2.4f, 3.8f, Hash01(d.x, d.y, d.z, seed + 93f));
-            FillPatch(d, br, bw, TreeBiomeMask.Mountain, true, aspect, 500f + beltsPlaced);
-            beltsPlaced++;
-        }
-
-        // ---- E) 河畔带状（沿岸，仍微簇感）----
-        int ripTarget = Mathf.RoundToInt(treeCount * 0.06f);
-        int ripPlaced = 0;
-        const int ripCandidates = 12000;
-        for (int c = 0; c < ripCandidates && ripPlaced < ripTarget && _trees.Count < treeCount; c++)
-        {
-            Vector3 d = FibonacciDir(c, ripCandidates);
-            float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) > 68f) continue;
             float fv = FinalField(d);
-            if (fv < _threshold + 0.02f) continue;
-            if (ElevationFor(d, fv) > 12f) continue;
-            if (!CoastClear(d, 18f)) continue;
-            if (CoastClear(d, 95f)) continue;
-            // 河畔小簇：提高命中率，按实际种植数计预算
-            if (Hash01(d.x, d.y, d.z, seed + 120f) < 0.82f) continue;
-            int before = _trees.Count;
-            int n = 4 + Mathf.FloorToInt(Hash01(d.x, d.y, d.z, seed + 121f) * 6f);
-            FillPatch(d, Mathf.Lerp(22f, 48f, Hash01(d.x, d.y, d.z, seed + 122f)), n, TreeBiomeMask.Riparian, true, 1.6f, 800f + ripPlaced);
-            int added = _trees.Count - before;
-            if (added <= 0) continue;
-            ripPlaced += added;
-        }
-
-        // ---- F) 荒漠孤生（保持真·疏）----
-        int desertTarget = Mathf.RoundToInt(treeCount * 0.02f);
-        int desertPlaced = 0;
-        const int desertCandidates = 10000;
-        for (int c = 0; c < desertCandidates && desertPlaced < desertTarget && _trees.Count < treeCount; c++)
+            if (fv < _threshold + 0.14f) return;
+            if (ElevationFor(d, fv) > 14f) return;
+            float pMul = useFourContinentLayout ? V5ForestMul[V5ContinentIndex(d)] : 1f;
+            if (Fbm(d * 3.1f, seed + 333f, 3) < 0.42f / Mathf.Max(0.5f, pMul)) return;
+            if (!CoastClear(d, coastClearMeters)) return;
+            // v2.4：散生树也只长在草地
+            if (!IsGrassGround(d)) return;
+            plainOk[c] = true;
+        });
+        for (int c = 0; c < plainCandidates && plainPlaced < plainTarget; c++)
         {
-            Vector3 d = FibonacciDir(c, desertCandidates);
-            float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) > 65f) continue;
-            float fv = FinalField(d);
-            if (fv < _threshold + 0.08f) continue;
-            float elev = ElevationFor(d, fv);
-            if (elev > 20f) continue;
-            if (IsGrassGround(d)) continue;
-            if (AridValue(d, elev) <= _aridCut + 0.01f) continue;
-            if (!CoastClear(d, 40f)) continue;
-            if (Hash01(d.x, d.y, d.z, seed + 130f) < 0.70f) continue;
-            if (TryAdd(d, TreeBiomeMask.Desert, false, 0.15f)) desertPlaced++;
+            if (!plainOk[c]) continue;
+            Vector3 d = FibonacciDir(c, plainCandidates);
+
+            int cx, cy, cz;
+            long key = CellKey(d, out cx, out cy, out cz);
+            if (grid.Contains(key)) continue;
+            grid.Add(key);
+
+            float ht = Mathf.Lerp(16f, 28f, Hash01(d.x, d.y, d.z, seed + 46f));
+            _trees.Add(new TreeSpec { dir = d, height = ht, broadleaf = true });
+            plainPlaced++;
         }
     }
 
@@ -1454,38 +1631,29 @@ public class PlanetManager : CelestialBody
             if (Wet[i]) return;
             Vector3 d = Directions[i];
             float elev = Elevation[i];
+            // v5.0：按洲叠加森林 / 矿脉乘子，资源层直接体现四洲禀赋差异
+            int ci = useFourContinentLayout ? V5ContinentIndex(d) : 0;
+            float forestMul = useFourContinentLayout ? V5ForestMul[ci] : 1f;
+            float oreMul = useFourContinentLayout ? V5OreMul[ci] : 1f;
 
-            // v3.11 森林资源：山丘林 + 平原散生 + 河畔柳带 + 荒漠疏林（与 BuildTreeSpecs 同源规则）
-            float shore = _shoreDist != null ? _shoreDist[i] : coastClearMeters;
-            float arid = _aridVal != null ? _aridVal[i] : 0f;
-            bool grassGround = arid < _aridCut - 0.02f;
-            float forestNoise = Fbm(d * 2.2f, seed + 301f, 4);
-            float weight = 0f;
-
-            // 河畔
-            if (shore >= 18f && shore <= 95f && elev <= 12f)
-                weight = Mathf.Max(weight, SmoothStep01(Mathf.InverseLerp(18f, 40f, shore)) *
-                    SmoothStep01(Mathf.InverseLerp(95f, 70f, shore)) * 0.75f);
-
-            // 荒漠疏林
-            if (!grassGround && arid > _aridCut + 0.01f && elev <= 20f && shore >= 40f)
-                weight = Mathf.Max(weight, SmoothStep01(Mathf.InverseLerp(_aridCut + 0.01f, _aridCut + 0.08f, arid)) * 0.28f);
-
-            // 山丘林 / 平原
-            bool coastClear = shore >= coastClearMeters;
+            // 森林：与 BuildTreeSpecs 同一套成林条件，但直接读已算好的 _aridVal / _shoreDist，
+            // 不再逐顶点重算 FinalField / AridValue（那会把资源层变成 10s 级的开销）
+            bool grassGround = _aridVal != null && _aridVal[i] < _aridCut - 0.02f;
+            bool coastClear = _shoreDist == null || _shoreDist[i] >= coastClearMeters;
             if (elev <= 16f && grassGround && coastClear)
             {
-                float forest = SmoothStep01(Mathf.InverseLerp(0.44f, 0.58f, forestNoise));
+                float f = Fbm(d * 2.2f, seed + 301f, 4);
+                float forest = SmoothStep01(Mathf.InverseLerp(0.44f, 0.58f, f));
+                // 散生阔叶树带：成林带之外仍有少量树，给弱权重让资源图不至于漏掉（边缘平滑过渡，避免硬块）
                 float scatter = SmoothStep01(Mathf.InverseLerp(0.38f, 0.46f, Fbm(d * 3.1f, seed + 333f, 3))) * 0.35f;
-                weight = Mathf.Max(weight, Mathf.Max(forest, scatter));
+                _forestMask[i] = Mathf.Clamp01(Mathf.Max(forest, scatter) * forestMul);
             }
-            _forestMask[i] = weight;
 
             // 矿脉：波长约 240m 的脊状噪声；高处（丘陵/山地）权重更高，低地只留少量露头
             float ridge = 1f - Mathf.Abs(Fbm(d * oreFreq, seed + 1701f, 3) * 2f - 1f);
             float vein = SmoothStep01(Mathf.InverseLerp(0.58f, 0.88f, ridge));
             float highland = SmoothStep01(Mathf.InverseLerp(8f, 26f, elev));
-            _oreMask[i] = vein * Mathf.Lerp(0.35f, 1f, highland);
+            _oreMask[i] = Mathf.Clamp01(vein * Mathf.Lerp(0.35f, 1f, highland) * oreMul);
         });
     }
 
@@ -1702,13 +1870,17 @@ public class PlanetManager : CelestialBody
                 continue;
             }
             // 大块区域色（草/深草/沙地）
-            Color col = RegionColor(d);
+            Color col = useFourContinentLayout ? RegionColorV5(d) : RegionColor(d);
 
             // v2.4.1 两类地表：草地（底） + 荒漠沙石（约 30%）。
             // 荒漠权重来自低频场 + 宽过渡带，所以草地上浮着大团云状的沙地，
             // 边界是几十米的渐变；不再有第三种土壤色，也不会逐顶点碎斑。
             float sandW = SandWeight(i, d, elev);
-            Color desertCol = Color.Lerp(DesertBase, DesertLight,
+            // v5.0：四洲布局用更暖、更深的荒漠色（v3.x 的 DesertLight 在强日照下会发白发灰，
+            // 赤铜洲大面积荒漠看上去像雪原；这里压暗并抬高红绿、压低蓝，保持干草原质感）。
+            Color dBase = useFourContinentLayout ? new Color(0.78f, 0.67f, 0.45f) : DesertBase;
+            Color dLight = useFourContinentLayout ? new Color(0.88f, 0.79f, 0.56f) : DesertLight;
+            Color desertCol = Color.Lerp(dBase, dLight,
                 Mathf.Clamp01(0.30f + Fbm(d * 2.6f, seed + 751f, 2) * 1.0f));
             col = Color.Lerp(col, desertCol, sandW);
             if (!_loggedColorShare)
@@ -1731,12 +1903,27 @@ public class PlanetManager : CelestialBody
             }
             // 参考 blend 无雪线：低山山顶保持岩石/草地，不加雪
 
-            // 极地冻土
+            // 极地冻土（80° 以上让位给雪冠，避免把雪冠染成卡其色）
             float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float snowCap = SmoothRange(80f, 89f, Mathf.Abs(lat));
             if (Mathf.Abs(lat) > 68f)
             {
                 float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(68f, 82f, Mathf.Abs(lat)));
-                col = Color.Lerp(col, Tundra, w * 0.7f);
+                col = Color.Lerp(col, Tundra, w * 0.7f * (1f - snowCap));
+            }
+
+            // v5.1：高纬山体积雪——纬度越高雪线越低，北极大陆的山脊/峰顶盖雪，一眼可辨极区
+            if (useFourContinentLayout)
+            {
+                float polar = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(46f, 68f, Mathf.Abs(lat)));
+                if (polar > 0f)
+                {
+                    float peak = Mathf.Clamp01((elev - 12f) / 26f);
+                    col = Color.Lerp(col, Snow, Mathf.Clamp01(polar * peak * 1.25f));
+                }
+                // 极冠：70° 以上整片压白，避免荒漠/岩石色把极点盖住
+                float cap = SmoothRange(70f, 84f, Mathf.Abs(lat));
+                col = Color.Lerp(col, Snow, cap * 0.95f);
             }
 
             // 谷地/坑缘压暗（顶点 AO）：低于邻域越多越暗，陡坡再压一档
@@ -1796,7 +1983,12 @@ public class PlanetManager : CelestialBody
         _aridVal = new float[n];
         System.Threading.Tasks.Parallel.For(0, n, i =>
         {
-            if (!Wet[i]) _aridVal[i] = AridValue(Directions[i], Elevation[i]);
+            if (!Wet[i])
+            {
+                // v5.0：按洲缩放干旱场——赤铜洲更干、翡翠洲更湿，草地/森林/荒漠随之分布
+                float mul = useFourContinentLayout ? V5AridMul[V5ContinentIndex(Directions[i])] : 1f;
+                _aridVal[i] = AridValue(Directions[i], Elevation[i]) * mul;
+            }
         });
         var land = new List<float>(n);
         for (int i = 0; i < n; i++)
@@ -1807,7 +1999,9 @@ public class PlanetManager : CelestialBody
         else
         {
             land.Sort();
-            _aridCut = QuantileSorted(land, 0.70f);
+            // v5.0：四洲布局把全球荒漠压到 7%（0.93 分位），赤铜洲靠干旱乘子成为唯一大面积荒漠的洲，
+            // 避免赤铜整块大陆被沙地吃掉。
+            _aridCut = QuantileSorted(land, useFourContinentLayout ? 0.93f : 0.70f);
         }
         Debug.Log($"[Surface] aridCut={_aridCut:F4} land={land.Count}");
 
@@ -1821,7 +2015,9 @@ public class PlanetManager : CelestialBody
             float lowland = 1f - SmoothStep01(Mathf.InverseLerp(6f, 30f, Elevation[i]));
             float patch = Fbm(DomainWarp(Directions[i] * 7.0f, seed + 911f, 0.55f), seed + 917f, 3);
             float f = moist * 0.40f + lowland * 0.22f + patch * 0.55f - 0.18f;
-            _fertility[i] = Mathf.Clamp01(f);
+            // v5.0：晨曦洲温带粮仓最高，赤铜洲最低
+            float fmul = useFourContinentLayout ? V5FertilityMul[V5ContinentIndex(Directions[i])] : 1f;
+            _fertility[i] = Mathf.Clamp01(f * fmul);
         });
 
         float fsum = 0f;
@@ -2101,6 +2297,41 @@ public class PlanetManager : CelestialBody
             (accB + GrassLight.b * baseW) / denom);
     }
 
+    /// <summary>
+    /// v5.0：四洲地表色。只做轻微色相偏移，保持 v3.x 明快画风：
+    /// 晨曦=明亮草甸，翡翠=深绿雨林，赤铜=橄榄干草原，霜脊=冷绿并带南缘冻土。
+    /// </summary>
+    /// <param name="d">球面单位方向（本地坐标），不能为零向量。</param>
+    /// <returns>该方向的基础草色（未叠加荒漠/岩石/雪等后续规则）。</returns>
+    Color RegionColorV5(Vector3 d)
+    {
+        int ci = V5ContinentIndex(d);
+        float n = Fbm(d * 3.2f, seed + 751f, 2);
+        float n2 = Fbm(d * 7.5f, seed + 757f, 2);
+        Color c;
+        switch (ci)
+        {
+            case 0: // 晨曦：温带粮仓，亮黄绿
+                c = Color.Lerp(GrassLight, Steppe, 0.18f + n * 0.22f);
+                break;
+            case 1: // 翡翠：热带雨林，深饱和绿
+                c = Color.Lerp(GrassDark, new Color(0.28f, 0.68f, 0.26f), 0.35f + n * 0.35f);
+                break;
+            case 2: // 赤铜：草原-荒漠过渡，橄榄干草黄
+                c = Color.Lerp(Steppe, new Color(0.70f, 0.72f, 0.40f), 0.25f + n * 0.30f);
+                break;
+            default: // 霜脊：寒温带，冷绿偏青
+                c = Color.Lerp(GrassDark, new Color(0.42f, 0.66f, 0.50f), 0.30f + n * 0.35f);
+                break;
+        }
+        float shade = 0.96f + n2 * 0.08f;
+        c = new Color(c.r * shade, c.g * shade, c.b * shade);
+
+        float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
+        float cold = SmoothRange(80f, 89f, Mathf.Abs(lat));
+        return Color.Lerp(c, Snow, cold);
+    }
+
     /// <summary>把输入钳制到 0~1 后做三次平滑（smoothstep）。</summary>
     /// <param name="t">输入值，任意实数（内部钳制到 0~1）。</param>
     /// <returns>平滑权重 0~1。</returns>
@@ -2176,7 +2407,8 @@ public class PlanetManager : CelestialBody
         mesh.bounds = new Bounds(Vector3.zero, Vector3.one * (radius * 2.2f));
     }
 
-    /// <summary>v3.11：把 _trees 实例化为 TreeV310 十品种单位网格并拼成 PlanetTrees。</summary>
+    /// <summary>把 _trees 里的每棵树实例化为针叶 / 阔叶模板并拼成一个树木网格。</summary>
+    /// <returns>void；会创建 Trees 子物体与 PlanetTrees 网格，树根按微地形贴合地表，必须在主线程调用。</returns>
     void BuildTreeObject()
     {
         if (_treesGo == null)
@@ -2186,53 +2418,39 @@ public class PlanetManager : CelestialBody
             _treesGo.AddComponent<MeshFilter>();
             var mr = _treesGo.AddComponent<MeshRenderer>();
             mr.sharedMaterial = treeMaterial;
-            // v3.12：实机评估需要树影；全景泥斑问题用阴影距离/级联约束，不再关投射
-            mr.shadowCastingMode = ShadowCastingMode.On;
-            mr.receiveShadows = true;
+            // 星球全景下 Soft 树影会被滤成大块泥斑/死青，误读成「土地改色」；近景阴影以后再开。
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            mr.receiveShadows = false;
         }
 
-        int speciesCount = TreeSpeciesCatalog.Count;
-        var unitV = new Vector3[speciesCount][];
-        var unitC = new Color[speciesCount][];
-        var unitT = new int[speciesCount][];
-        for (int s = 0; s < speciesCount; s++)
-        {
-            var p = TreeBuildParams.DefaultSpringSummer(1200 + s * 17);
-            p.unitNormalized = true;
-            var unitMesh = ProceduralTreeMeshCore.Build((TreeSpeciesId)s, p);
-            unitV[s] = unitMesh.vertices;
-            unitC[s] = unitMesh.colors;
-            unitT[s] = unitMesh.triangles;
-            if (Application.isPlaying) Object.Destroy(unitMesh);
-            else Object.DestroyImmediate(unitMesh);
-        }
-
-        var allVerts = new List<Vector3>(_trees.Count * 120);
-        var allCols = new List<Color>(_trees.Count * 120);
-        var allTris = new List<int>(_trees.Count * 360);
+        var allVerts = new List<Vector3>();
+        var allCols = new List<Color>();
+        var allTris = new List<int>();
+        var pineV = new List<Vector3>(); var pineC = new List<Color>(); var pineT = new List<int>();
+        var leafV = new List<Vector3>(); var leafC = new List<Color>(); var leafT = new List<int>();
+        BuildPineUnit(pineV, pineC, pineT);
+        BuildBroadleafUnit(leafV, leafC, leafT);
 
         for (int i = 0; i < _trees.Count; i++)
         {
             var t = _trees[i];
-            int si = (int)t.species;
-            if (si < 0 || si >= speciesCount) continue;
-
+            // v2.3：树根要落在微地形上，否则丘陵/小山区的树会浮空或埋进土里
             float elev = ElevationFor(t.dir, FinalField(t.dir)) + ReliefFor(t.dir, ZoneField(t.dir), -1f);
             float ground = radius + Mathf.Max(elev, 0.5f);
             Vector3 pos = t.dir * (ground - 0.4f);
             Quaternion rot = Quaternion.FromToRotation(Vector3.up, t.dir)
                            * Quaternion.Euler(0f, Hash01(t.dir.x, t.dir.y, t.dir.z, seed + 77f) * 360f, 0f);
 
-            Vector3[] srcV = unitV[si];
-            Color[] srcC = unitC[si];
-            int[] srcT = unitT[si];
+            List<Vector3> srcV = t.broadleaf ? leafV : pineV;
+            List<Color> srcC = t.broadleaf ? leafC : pineC;
+            List<int> srcT = t.broadleaf ? leafT : pineT;
             int baseIdx = allVerts.Count;
-            for (int v = 0; v < srcV.Length; v++)
+            for (int v = 0; v < srcV.Count; v++)
             {
                 allVerts.Add(pos + rot * (srcV[v] * t.height));
                 allCols.Add(srcC[v]);
             }
-            for (int k = 0; k < srcT.Length; k += 3)
+            for (int k = 0; k < srcT.Count; k += 3)
             {
                 allTris.Add(baseIdx + srcT[k]);
                 allTris.Add(baseIdx + srcT[k + 1]);

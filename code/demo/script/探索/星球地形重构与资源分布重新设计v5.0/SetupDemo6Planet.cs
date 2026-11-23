@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// v5.0：从 Demo4 复制出 Demo6，并把星球切到「四大陆文明均衡」布局。
+/// 只改 Demo6 场景中的序列化参数，不触碰 Demo4 场景。
+/// 批处理入口：<c>Tuanjie.exe -batchmode -quit -executeMethod SetupDemo6Planet.RunBatch</c>
+/// </summary>
+public static class SetupDemo6Planet
+{
+    const string Demo4ScenePath = "Assets/Scenes/Demo4PlanetTerrain.unity";
+    const string Demo6ScenePath = "Assets/Scenes/Demo6PlanetTerrain.unity";
+
+    /// <summary>
+    /// 批处理入口：复制 / 打开 Demo6，写入 v5.0 参数，注册 Build Settings 后退出。
+    /// </summary>
+    public static void RunBatch()
+    {
+        try
+        {
+            Setup();
+            Debug.Log("[SetupDemo6Planet] Demo6 场景已生成并写入 v5.0 四大陆参数。");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError("[SetupDemo6Planet] 失败：" + ex);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    /// <summary>菜单入口：在编辑器里手动重建 Demo6。</summary>
+    [MenuItem("Tools/Planet v5/重建 Demo6 场景")]
+    public static void Setup()
+    {
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Demo4ScenePath) == null)
+            throw new InvalidOperationException("找不到 Demo4 场景：" + Demo4ScenePath);
+
+        // 每次重建：删掉旧 Demo6 再复制，保证参数完全来自本脚本。
+        // 保留原 .meta（GUID），避免每重建一次就换一次场景 GUID。
+        string metaPath = Demo6ScenePath + ".meta";
+        string oldMeta = File.Exists(metaPath) ? File.ReadAllText(metaPath) : null;
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(Demo6ScenePath) != null)
+            AssetDatabase.DeleteAsset(Demo6ScenePath);
+        if (!AssetDatabase.CopyAsset(Demo4ScenePath, Demo6ScenePath))
+            throw new InvalidOperationException("复制 Demo4 → Demo6 失败");
+        if (oldMeta != null) File.WriteAllText(metaPath, oldMeta);
+        AssetDatabase.Refresh();
+
+        Scene scene = EditorSceneManager.OpenScene(Demo6ScenePath, OpenSceneMode.Single);
+
+        PlanetManager planet = UnityEngine.Object.FindObjectOfType<PlanetManager>();
+        if (planet == null) throw new InvalidOperationException("Demo6 场景里没有 PlanetManager");
+
+        var so = new SerializedObject(planet);
+        SetBool(so, "useFourContinentLayout", true);
+        SetInt(so, "seed", 20261123);
+        SetFloat(so, "radius", 3000f);          // Demo6 = 6km 直径（半径 3000m）
+        SetInt(so, "subdivisions", 8);
+        SetFloat(so, "waterFraction", 0.50f);   // v5 陆地目标 50%
+        SetFloat(so, "waterLevel", -2.6f);
+        SetInt(so, "mountainCount", 8);
+        // 山高/山体/湖/浅滩由 PlanetManager 按 radius/2000 等比放大，这里写 4km 基准值
+        SetVector2(so, "mountainHeight", new Vector2(55f, 85f));
+        SetVector2(so, "mountainBaseRadius", new Vector2(150f, 230f));
+        SetFloat(so, "naturalTerrainMix", 1f);
+        SetBool(so, "enableTrees", true);
+        // 树量/林簇/岸线留空按球面面积 2.25 倍等比放大（4km 基准 28/3500/110）
+        SetInt(so, "forestClusterCount", 63);
+        SetInt(so, "treeCount", 7875);
+        SetFloat(so, "coastClearMeters", 165f);
+        SetBool(so, "buildOnAwake", true);
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        // 进入 Demo6 时默认正对晨曦洲（ContA：lat 0, lon +90）
+        PlanetCameraManager rig = UnityEngine.Object.FindObjectOfType<PlanetCameraManager>();
+        if (rig != null)
+        {
+            rig.focusLonDeg = 0f;
+            rig.focusLatDeg = 55f;
+            rig.zoomT = 0.68f;
+            rig.yawDeg = 0f;
+            rig.pitchUserDeg = -10f;
+            // 缩放方案随半径伸缩：同步序列化值，保证编辑器非运行态也是 6km 的视角档位
+            var rigSo = new SerializedObject(rig);
+            SerializedProperty zr = rigSo.FindProperty("zoomProfile.planetRadius");
+            if (zr != null) zr.floatValue = 3000f;
+            rigSo.ApplyModifiedPropertiesWithoutUndo();
+            rig.ForceSnapApply();
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        EnsureBuildSettings();
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+    }
+
+    static void SetBool(SerializedObject so, string name, bool value)
+    {
+        SerializedProperty p = so.FindProperty(name);
+        if (p == null) throw new InvalidOperationException("缺少字段：" + name);
+        p.boolValue = value;
+    }
+
+    static void SetInt(SerializedObject so, string name, int value)
+    {
+        SerializedProperty p = so.FindProperty(name);
+        if (p == null) throw new InvalidOperationException("缺少字段：" + name);
+        p.intValue = value;
+    }
+
+    static void SetFloat(SerializedObject so, string name, float value)
+    {
+        SerializedProperty p = so.FindProperty(name);
+        if (p == null) throw new InvalidOperationException("缺少字段：" + name);
+        p.floatValue = value;
+    }
+
+    static void SetVector2(SerializedObject so, string name, Vector2 value)
+    {
+        SerializedProperty p = so.FindProperty(name);
+        if (p == null) throw new InvalidOperationException("缺少字段：" + name);
+        p.vector2Value = value;
+    }
+
+    static void EnsureBuildSettings()
+    {
+        var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+        bool exists = list.Exists(s => string.Equals(s.path, Demo6ScenePath, StringComparison.OrdinalIgnoreCase));
+        if (!exists)
+        {
+            list.Add(new EditorBuildSettingsScene(Demo6ScenePath, true));
+            EditorBuildSettings.scenes = list.ToArray();
+            Debug.Log("[SetupDemo6Planet] 已把 Demo6 注册到 Build Settings。");
+        }
+    }
+}
