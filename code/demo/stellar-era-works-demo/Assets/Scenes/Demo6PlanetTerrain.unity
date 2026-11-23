@@ -544,8 +544,8 @@ MonoBehaviour:
   mountainBaseRadius: {x: 150, y: 230}
   naturalTerrainMix: 1
   enableTrees: 1
-  forestClusterCount: 63
-  treeCount: 7875
+  forestClusterCount: 10
+  treeCount: 8000
   coastClearMeters: 165
   landMaterial: {fileID: 2100000, guid: 2e6799a4a7c78f146a8bfde5daf7bd7c, type: 2}
   waterMaterial: {fileID: 2100000, guid: 454d9b2a65fc99e41929a196a8129b46, type: 2}

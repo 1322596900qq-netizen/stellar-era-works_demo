@@ -65,14 +65,14 @@ public static class SetupDemo6Planet
         SetFloat(so, "waterFraction", 0.50f);   // v5 陆地目标 50%
         SetFloat(so, "waterLevel", -2.6f);
         SetInt(so, "mountainCount", 8);
-        // 山高/山体/湖/浅滩由 PlanetManager 按 radius/2000 等比放大，这里写 4km 基准值
+        // 6km 现行值：山高 82.5~127.5m、山体半径 225~345m（由 4km 标定值按半径 ×1.5 折算）
         SetVector2(so, "mountainHeight", new Vector2(55f, 85f));
         SetVector2(so, "mountainBaseRadius", new Vector2(150f, 230f));
         SetFloat(so, "naturalTerrainMix", 1f);
         SetBool(so, "enableTrees", true);
-        // 树量/林簇/岸线留空按球面面积 2.25 倍等比放大（4km 基准 28/3500/110）
-        SetInt(so, "forestClusterCount", 63);
-        SetInt(so, "treeCount", 7875);
+        // v6.0：树量按 6km 定标（8000 棵），主森林斑块 10 处（少而密，核心冠层重叠）；成林势本身已按气候带收敛，不再靠数量堆密度
+        SetInt(so, "forestClusterCount", 10);
+        SetInt(so, "treeCount", 8000);
         SetFloat(so, "coastClearMeters", 165f);
         SetBool(so, "buildOnAwake", true);
         so.ApplyModifiedPropertiesWithoutUndo();
