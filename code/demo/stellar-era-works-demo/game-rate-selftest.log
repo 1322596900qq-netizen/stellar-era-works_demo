@@ -1,0 +1,815 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to the License Client on channel: "LicenseClient-13225" at "2026-11-22T12:07:11.8953991Z"
+[Licensing::Client] Error: Code 10 while verifying Licensing Client signature (process Id: 253716, path: "C:/Program Files/Tuanjie Hub/TuanjieLicensingClient_V1/Tuanjie.Licensing.Client.exe")
+[Licensing::Module] Error: LicensingClient has failed validation; ignoring
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Ewh6oCymCO4s4A==","messageType":"HandshakeRequest","protocolVersion":"1.12","userAgent":"TuanjieEditor/2022.3.62t16 (Windows; U; Windows NT 10.0; zh)","externalCorrelationId":"813793385769734717"} at 1795349232
+[Licensing::Client] Successfully receive message: {"protocolVersion":"1.12","sessionId":"07da3b186b994215b116487fc6980c24","context":{"DeviceName":"NITAMACAIWOSHIS","DeviceModel":"81T1 (LENOVO)","PhysicalMemoryMB":"32687","SystemLanguageISO":"zh","ProcessorCount":"12","ProcessorType":"Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz","OperatingSystem":"Windows 10  (10.0.19045) 64bit","OperatingSystemNumeric":"1000","Legacy.MachineBinding1":"00342-35602-10582-AAOEM","Legacy.MachineBinding2":"00000_00_000000_00_00062B_67_876EAA_B4.5","Legacy.MachineBinding4":"UEYxWlBITTM=","Legacy.MachineBinding5":"f8:75:a4:01:d1:40","EnvironmentUser":"13225","EnvironmentDomain":"NITAMACAIWOSHIS","EnvironmentHostname":"NITAMACAIWOSHIS"},"assemblyProductVersion":"1.14.0+af049b8","machineId":"2/9aPg86xsrhRN36hPu/c85ut/E=","correlationId":"5d92b130a70b10342afd7b58a35e7f35","responseCode":200,"responseStatus":"Handshake successful","messageType":"HandshakeResponse"} at 1795349232
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.14.0+af049b8
+  Session Id:              07da3b186b994215b116487fc6980c24
+  Correlation Id:          5d92b130a70b10342afd7b58a35e7f35
+  External correlation Id: 813793385769734717
+  Machine Id:              2/9aPg86xsrhRN36hPu/c85ut/E=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-13225" (connect: 0.00s, validation: 0.30s, handshake: 0.02s)
+[Licensing::IpcConnector] Successfully connected to the License Notification on channel: "LicenseClient-13225-notifications" at "2026-11-22T12:07:12.215827Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"1Diunv5aA2txtQ==","messageType":"UpdateLicenseRequest","AccessToken":"","OrgId":"","ProjectId":"","forceUpdateLicense":true} at 1795349232
+[Licensing::Client] Successfully receive message: {"responseCode":200,"responseStatus":"Licenses updated.","messageType":"UpdateLicenseResponse","authorizationCheck":"1Diunv5aA2txtea8Cp/AXB3iEZhe"} at 1795349233
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349232, endTime: 1795349233)
+[Licensing::Client] Successfully updated license
+Built from 'tuanjie/1.10/staging' branch; Version is '2022.3.62t16 (ab17684acf1d) revision 11212648'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 10  (10.0.19045) 64bit CoreCountrySpecific' Language: 'zh' Physical Memory: 32687 MB
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctZg==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.legacy.pro","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349233
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctZmBKpUUmC36nMIW7"} at 1795349233
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349233, endTime: 1795349233)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Serial number assigned to: "F4-45QJ-QK6E-CUR6-66DP-XXXX"
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, IsPro: 0
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctZg==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.headless","com.unity.editor.ui"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349233
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.ui","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctZmBKpUUmC36nMIW7"} at 1795349233
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349233, endTime: 1795349233)
+[Licensing::Client] Successfully resolved entitlement details
+
+COMMAND LINE ARGUMENTS:
+D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Tuanjie.exe
+-batchmode
+-nographics
+-projectPath
+d:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo
+-executeMethod
+-gameRateSelfTest
+-logFile
+d:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\game-rate-selftest.log
+-quit
+Successfully changed project path to: d:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo
+D:/gitcode/stellar-era-works/code/demo/stellar-era-works-demo
+[Memory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [173296]  Target information:
+
+Player connection [173296]  * "[IP] 192.168.2.118 [Port] 55504 [Flags] 2 [Guid] 3060931386 [EditorId] 3060931386 [Version] 1048832 [Id] WindowsEditor(7,NiTaMaCaiWoShiShui) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [173296] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [173296] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+AS: AutoStreaming module initializing.
+[LiveLink] LiveLink library is loaded successfully. Initializing...
+Begin write certificate to file.
+Write certificate complete, return 1.
+InitScreenManager.StartServer, cert is C:/Users/13225/AppData/Roaming/Tuanjie/203332-rest-certificate.pem
+Start HTTP server port 38000, HTTPS server port 38443.
+[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-203332" after 0.4 seconds.
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctYA==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.ui","com.unity.editor.headless","com.unity.editor.dark-skin","com.unity.editor.disable-splash-screen","com.unity.editor.legacy.embedded","com.unity.editor.legacy.pro","com.unity.editor.platforms.android","com.unity.editor.platforms.android.pro","com.unity.editor.platforms.ios","com.unity.editor.platforms.ios.pro","com.unity.editor.platforms.nintendo3ds","com.unity.editor.platforms.ps4","com.unity.editor.platforms.pzazz","com.unity.editor.platforms.uwp","com.unity.editor.platforms.uwp.pro","com.unity.editor.platforms.vita","com.unity.editor.platforms.xboxone","com.unity.editor.watermarks.disable","com.unity.editor.watermarks.edu","com.unity.editor.watermarks.prototyping","com.unity.editor.watermarks.trial","com.unity.editor.time-limited-license","com.unity.editor.internal-developer","com.unity.tiny","cn.tuanjie.hmirp","com.unity.editor.unity.compliant","com.unity.editor.platforms.minigame","com.unity.editor.watermarks.forcedisable","com.unity.editor.guid.encryption","com.unity.editor.open-harmony.analytics.disabled","com.unity.editor.mini-game.analytics.disabled","com.unity.editor.last.activation.date","com.unity.editor.unity.expiration.2d","com.unity.editor.unity.expiration.7d","com.unity.editor.playableads.watermark","com.unity.editor.android.analytics.enable","com.unity.editor.ios.analytics.enable"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349235
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.platforms.android","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.platforms.uwp","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.platforms.minigame","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.platforms.ios","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.guid.encryption","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.ui","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.unity.expiration.2d","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.ios.analytics.enable","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.android.analytics.enable","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.watermarks.forcedisable","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.last.activation.date","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.unity.compliant","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.mini-game.analytics.disabled","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.time-limited-license","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctYGBKpUUmC34AcHwG"} at 1795349235
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349235, endTime: 1795349235)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctYA==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.allow-mix-usage","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349235
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctYGBKpUUmC34AcHwG"} at 1795349235
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349235, endTime: 1795349235)
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctYA==","messageType":"EntitlementDetailsRequest","entitlementIds":[],"packageEntitlementIds":["com.unity.modules.ai","com.unity.modules.androidjni","com.unity.modules.animation","com.unity.modules.assetbundle","com.unity.modules.audio","com.unity.modules.cloth","com.unity.modules.director","com.unity.modules.imageconversion","com.unity.modules.imgui","com.unity.modules.infinity","com.unity.modules.jsonserialize","com.unity.modules.particlesystem","com.unity.modules.physics","com.unity.modules.physics2d","com.unity.modules.screencapture","com.unity.modules.terrain","com.unity.modules.terrainphysics","com.unity.modules.tilemap","com.unity.modules.ui","com.unity.modules.uielements","com.unity.modules.unityanalytics","com.unity.modules.unitywebrequest","com.unity.modules.unitywebrequestassetbundle","com.unity.modules.unitywebrequestaudio","com.unity.modules.unitywebrequesttexture","com.unity.modules.unitywebrequestwww","com.unity.modules.vehicles","com.unity.modules.video","com.unity.modules.vr","com.unity.modules.wind","com.unity.modules.xr","com.unity.modules.subsystems"],"includeCustomData":false} at 1795349235
+[Licensing::Client] Successfully receive message: {"freeEntitlementIds":["com.unity.modules.ai","com.unity.modules.androidjni","com.unity.modules.animation","com.unity.modules.assetbundle","com.unity.modules.audio","com.unity.modules.cloth","com.unity.modules.director","com.unity.modules.imageconversion","com.unity.modules.imgui","com.unity.modules.infinity","com.unity.modules.jsonserialize","com.unity.modules.particlesystem","com.unity.modules.physics","com.unity.modules.physics2d","com.unity.modules.screencapture","com.unity.modules.terrain","com.unity.modules.terrainphysics","com.unity.modules.tilemap","com.unity.modules.ui","com.unity.modules.uielements","com.unity.modules.unityanalytics","com.unity.modules.unitywebrequest","com.unity.modules.unitywebrequestassetbundle","com.unity.modules.unitywebrequestaudio","com.unity.modules.unitywebrequesttexture","com.unity.modules.unitywebrequestwww","com.unity.modules.vehicles","com.unity.modules.video","com.unity.modules.vr","com.unity.modules.wind","com.unity.modules.xr","com.unity.modules.subsystems"],"responseCode":200,"responseStatus":"Found 0 entitlement groups and 32 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctYGBKpUUmC34AcHwG"} at 1795349235
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349235, endTime: 1795349235)
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 32 packages:
+  Built-in packages:
+    com.unity.modules.ai@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.ai@1.0.0)
+    com.unity.modules.androidjni@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.androidjni@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.assetbundle@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.assetbundle@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.cloth@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.cloth@1.0.0)
+    com.unity.modules.director@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.director@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.infinity@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.infinity@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.particlesystem@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.particlesystem@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.physics2d@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.physics2d@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.terrain@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.terrain@1.0.0)
+    com.unity.modules.terrainphysics@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.terrainphysics@1.0.0)
+    com.unity.modules.tilemap@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.tilemap@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.unityanalytics@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unityanalytics@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequestassetbundle@1.0.0)
+    com.unity.modules.unitywebrequestaudio@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequestaudio@1.0.0)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequesttexture@1.0.0)
+    com.unity.modules.unitywebrequestwww@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequestwww@1.0.0)
+    com.unity.modules.vehicles@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.vehicles@1.0.0)
+    com.unity.modules.video@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.video@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.wind@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.wind@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+[Subsystems] No new subsystems found in resolved package list.
+Package Manager log level set to [2]
+[Package Manager] Done registering packages in 0.35 seconds
+[Package Manager] Done resolving packages in 1.02 seconds
+[Package Manager] Registered 32 packages:
+  Built-in packages:
+    com.unity.modules.ai@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.ai@1.0.0)
+    com.unity.modules.androidjni@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.androidjni@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.assetbundle@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.assetbundle@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.cloth@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.cloth@1.0.0)
+    com.unity.modules.director@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.director@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.infinity@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.infinity@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.particlesystem@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.particlesystem@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.physics2d@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.physics2d@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.terrain@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.terrain@1.0.0)
+    com.unity.modules.terrainphysics@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.terrainphysics@1.0.0)
+    com.unity.modules.tilemap@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.tilemap@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.unityanalytics@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unityanalytics@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequestassetbundle@1.0.0)
+    com.unity.modules.unitywebrequestaudio@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequestaudio@1.0.0)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequesttexture@1.0.0)
+    com.unity.modules.unitywebrequestwww@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.unitywebrequestwww@1.0.0)
+    com.unity.modules.vehicles@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.vehicles@1.0.0)
+    com.unity.modules.video@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.video@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.wind@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.wind@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+[Subsystems] No new subsystems found in resolved package list.
+[Package Manager] Done registering packages in 0.00 seconds
+Refreshing native plugins compatible for Editor in 0.00 ms, found 0 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 2022.3.62t16 (ab17684acf1d)
+THR RenderingThread disabled!
+[Subsystems] Discovering subsystems at path D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path D:/gitcode/stellar-era-works/code/demo/stellar-era-works-demo/Assets
+Forcing GfxDevice: Null
+GfxDevice: creating device client; threaded=0; jobified=0
+CreateRealGfxDevice: 4NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctYg==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.cluster","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349237
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctYmBKpUUmCzha5tgw"} at 1795349237
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349237, endTime: 1795349237)
+[Licensing::Client] Successfully resolved entitlement details
+Initialize mono
+Mono path[0] = 'D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed'
+Mono path[1] = 'D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=0.0.0.0:56332
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+Begin MonoManager ReloadAssembly
+Registering precompiled tuanjie dll's ...
+Register platform support module: D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/PlaybackEngines/WebGLSupport/UnityEditor.WebGL.Extensions.dll
+Register platform support module: D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/PlaybackEngines/WeixinMiniGameSupport/UnityEditor.WeixinMiniGame.Extensions.dll
+Register platform support module: D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+Registered in 0.044329 seconds.
+- Loaded All Assemblies, in  1.132 seconds
+Native extension for WindowsStandalone target not found
+Native extension for WeixinMiniGame target not found
+Native extension for WebGL target not found
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctbQ==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.wechat","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349238
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.wechat","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctbWBKpUUmC3svBHhy"} at 1795349238
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349238, endTime: 1795349238)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctbQ==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.douyin","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349238
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.douyin","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctbWBKpUUmC3svBHhy"} at 1795349238
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349238, endTime: 1795349238)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctbQ==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.xiaomi","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349238
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.xiaomi","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctbWBKpUUmC3svBHhy"} at 1795349238
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349238, endTime: 1795349238)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctbQ==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.kuaishou","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349238
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.kuaishou","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctbWBKpUUmC3svBHhz"} at 1795349239
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349238, endTime: 1795349239)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctbA==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.taptap","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349239
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.taptap","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctbGBKpUUmC11m/VvE"} at 1795349239
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349239, endTime: 1795349239)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctbA==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.metaapp233","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349239
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.metaapp233","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctbGBKpUUmC11m/VvE"} at 1795349239
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349239, endTime: 1795349239)
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"AuthorizationCheck":"Yq4zNFNaS1ctbA==","messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.minihost","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1795349239
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-45QJ-QK6E-CUR6-66DP-Y665","entitlementGroupIdHash":"c3d4f7bcb03eabfabed1f5e2b20a8ed710d0eb5a","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1795612032000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.minihost","isPackage":false,"count":1}]}],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse","authorizationCheck":"Yq4zNFNaS1ctbGBKpUUmC11m/VvE"} at 1795349239
+[Licensing::Client] Attempt to check time stamp (startTime: 1795349239, endTime: 1795349239)
+[Licensing::Client] Successfully resolved entitlement details
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.866 seconds
+Domain Reload Profiling: 1994ms
+	BeginReloadAssembly (287ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (1ms)
+	RebuildCommonClasses (108ms)
+	RebuildNativeTypeToScriptingClass (31ms)
+	initialDomainReloadingComplete (195ms)
+	LoadAllAssembliesAndSetupDomain (506ms)
+		LoadAssemblies (285ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (500ms)
+			TypeCache.Refresh (497ms)
+				TypeCache.ScanAssembly (456ms)
+			ScanForSourceGeneratedMonoScriptInfo (1ms)
+			ResolveRequiredComponents (1ms)
+	FinalizeReload (867ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (730ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (34ms)
+			SetLoadedEditorAssemblies (14ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (4ms)
+			ProcessInitializeOnLoadAttributes (627ms)
+			ProcessInitializeOnLoadMethodAttributes (51ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+Application.AssetDatabase Initial Refresh Start
+A meta data file (.meta) exists but its folder 'Assets/Editor/Benchmark' can't be found, and has been created. Empty directories cannot be stored in version control, so it's assumed that the meta data file is for an empty directory in version control. When moving or deleting folders outside of Unity, please ensure that the corresponding .meta file is moved or deleted along with it.
+[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:80
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: D:\gitcode\stellar-era-works\code\demo\stellar-era-works-demo\
+info: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc -
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+info: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+info: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc - - 200 - application/grpc 168.1219ms
+Starting: D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Data\bee_backend.exe --dont-print-to-structured-log --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: D:/gitcode/stellar-era-works/code/demo/stellar-era-works-demo
+DisplayProgressbar: Compiling Scripts
+ExitCode: 4 Duration: 2s705ms
+Rebuilding DAG because FileSignature timestamp changed: Library/Bee/1900b0aE-inputdata.json
+[110/116    2s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.dll (+2 others)
+##### CommandLine
+"D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Data\NetCoreRuntime\dotnet.exe" exec "D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/DotNetSdkRoslyn/csc.dll" /nostdlib /noconfig /shared "@Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.rsp" "@Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.rsp2"
+##### Contents of Library\Bee\artifacts\1900b0aE.dag\Assembly-CSharp.rsp
+-target:library
+-out:"Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.dll"
+-refout:"Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.ref.dll"
+-define:UNITY_2022_3_62
+-define:UNITY_2022_3
+-define:UNITY_2022
+-define:TUANJIE_1_10_4
+-define:TUANJIE_1_10
+-define:TUANJIE_1
+-define:UNITY_5_3_OR_NEWER
+-define:UNITY_5_4_OR_NEWER
+-define:UNITY_5_5_OR_NEWER
+-define:UNITY_5_6_OR_NEWER
+-define:UNITY_2017_1_OR_NEWER
+-define:UNITY_2017_2_OR_NEWER
+-define:UNITY_2017_3_OR_NEWER
+-define:UNITY_2017_4_OR_NEWER
+-define:UNITY_2018_1_OR_NEWER
+-define:UNITY_2018_2_OR_NEWER
+-define:UNITY_2018_3_OR_NEWER
+-define:UNITY_2018_4_OR_NEWER
+-define:UNITY_2019_1_OR_NEWER
+-define:UNITY_2019_2_OR_NEWER
+-define:UNITY_2019_3_OR_NEWER
+-define:UNITY_2019_4_OR_NEWER
+-define:UNITY_2020_1_OR_NEWER
+-define:UNITY_2020_2_OR_NEWER
+-define:UNITY_2020_3_OR_NEWER
+-define:UNITY_2021_1_OR_NEWER
+-define:UNITY_2021_2_OR_NEWER
+-define:UNITY_2021_3_OR_NEWER
+-define:UNITY_2022_1_OR_NEWER
+-define:UNITY_2022_2_OR_NEWER
+-define:UNITY_2022_3_OR_NEWER
+-define:TUANJIE_2022_3_OR_NEWER
+-define:TUANJIE_1_0_OR_NEWER
+-define:TUANJIE_1_1_OR_NEWER
+-define:TUANJIE_1_2_OR_NEWER
+-define:TUANJIE_1_3_OR_NEWER
+-define:TUANJIE_1_4_OR_NEWER
+-define:TUANJIE_1_5_OR_NEWER
+-define:TUANJIE_1_6_OR_NEWER
+-define:TUANJIE_1_7_OR_NEWER
+-define:TUANJIE_1_8_OR_NEWER
+-define:TUANJIE_1_9_OR_NEWER
+-define:TUANJIE_1_10_OR_NEWER
+-define:PLATFORM_ARCH_64
+-define:UNITY_64
+-define:UNITY_INCLUDE_TESTS
+-define:ENABLE_AR
+-define:ENABLE_AUDIO
+-define:ENABLE_CACHING
+-define:ENABLE_CLOTH
+-define:ENABLE_EVENT_QUEUE
+-define:ENABLE_MICROPHONE
+-define:ENABLE_MULTIPLE_DISPLAYS
+-define:ENABLE_PHYSICS
+-define:ENABLE_TEXTURE_STREAMING
+-define:ENABLE_VIRTUALTEXTURING
+-define:ENABLE_LZMA
+-define:ENABLE_UNITYEVENTS
+-define:ENABLE_VR
+-define:ENABLE_WEBCAM
+-define:ENABLE_UNITYWEBREQUEST
+-define:ENABLE_WWW
+-define:ENABLE_CLOUD_SERVICES
+-define:ENABLE_CLOUD_SERVICES_ADS
+-define:ENABLE_CLOUD_SERVICES_USE_WEBREQUEST
+-define:ENABLE_CLOUD_SERVICES_CRASH_REPORTING
+-define:ENABLE_CLOUD_SERVICES_PURCHASING
+-define:ENABLE_CLOUD_SERVICES_ANALYTICS
+-define:ENABLE_CLOUD_SERVICES_BUILD
+-define:ENABLE_EDITOR_GAME_SERVICES
+-define:ENABLE_UNITY_GAME_SERVICES_ANALYTICS_SUPPORT
+-define:ENABLE_CLOUD_LICENSE
+-define:ENABLE_EDITOR_HUB_LICENSE
+-define:ENABLE_WEBSOCKET_CLIENT
+-define:ENABLE_GENERATE_NATIVE_PLUGINS_FOR_ASSEMBLIES_API
+-define:ENABLE_DIRECTOR_AUDIO
+-define:ENABLE_DIRECTOR_TEXTURE
+-define:ENABLE_MANAGED_JOBS
+-define:ENABLE_MANAGED_TRANSFORM_JOBS
+-define:ENABLE_MANAGED_ANIMATION_JOBS
+-define:ENABLE_MANAGED_AUDIO_JOBS
+-define:ENABLE_MANAGED_UNITYTLS
+-define:INCLUDE_DYNAMIC_GI
+-define:ENABLE_SCRIPTING_GC_WBARRIERS
+-define:PLATFORM_SUPPORTS_MONO
+-define:RENDER_SOFTWARE_CURSOR
+-define:PARALLEL_RENDERING
+-define:ENABLE_VIDEO
+-define:ENABLE_ACCELERATOR_CLIENT_DEBUGGING
+-define:ENABLE_NAVIGATION_PACKAGE_DEBUG_VISUALIZATION
+-define:ENABLE_NAVIGATION_HEIGHTMESH_RUNTIME_SUPPORT
+-define:ENABLE_NAVIGATION_UI_REQUIRES_PACKAGE
+-define:ENABLE_SHADER_CHUNKS_UNLOAD
+-define:PLATFORM_STANDALONE
+-define:TEXTCORE_1_0_OR_NEWER
+-define:PLATFORM_STANDALONE_WIN
+-define:UNITY_STANDALONE_WIN
+-define:UNITY_STANDALONE
+-define:UNITY_UGP_API
+-define:ENABLE_RUNTIME_GI
+-define:ENABLE_MOVIES
+-define:ENABLE_NETWORK
+-define:ENABLE_NVIDIA
+-define:ENABLE_CRUNCH_TEXTURE_COMPRESSION
+-define:ENABLE_OUT_OF_PROCESS_CRASH_HANDLER
+-define:ENABLE_CLUSTER_SYNC
+-define:ENABLE_CLUSTERINPUT
+-define:PLATFORM_UPDATES_TIME_OUTSIDE_OF_PLAYER_LOOP
+-define:GFXDEVICE_WAITFOREVENT_MESSAGEPUMP
+-define:UNITY_GPU_DRIVEN_PIPELINE
+-define:UNITY_VIRTUAL_SHADOW_MAP
+-define:UNITY_TUANJIEGI
+-define:PLATFORM_INITIALIZES_MEMORY_MANAGER_EXPLICITLY
+-define:ENABLE_MONO
+-define:NET_STANDARD_2_0
+-define:NET_STANDARD
+-define:NET_STANDARD_2_1
+-define:NETSTANDARD
+-define:NETSTANDARD2_1
+-define:ENABLE_PROFILER
+-define:DEBUG
+-define:TRACE
+-define:UNITY_ASSERTIONS
+-define:UNITY_EDITOR
+-define:UNITY_EDITOR_64
+-define:UNITY_EDITOR_WIN
+-define:ENABLE_SCRIPTS_ENCRYPTION
+-define:ENABLE_UNITY_COLLECTIONS_CHECKS
+-define:ENABLE_BURST_AOT
+-define:UNITY_TEAM_LICENSE
+-define:ENABLE_CUSTOM_RENDER_TEXTURE
+-define:ENABLE_DIRECTOR
+-define:ENABLE_LOCALIZATION
+-define:ENABLE_SPRITES
+-define:ENABLE_TERRAIN
+-define:ENABLE_TILEMAP
+-define:ENABLE_TIMELINE
+-define:ENABLE_LEGACY_INPUT_MANAGER
+-define:TEXTCORE_FONT_ENGINE_1_5_OR_NEWER
+-define:CSHARP_7_OR_LATER
+-define:CSHARP_7_3_OR_NEWER
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.CoreModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.DeviceSimulatorModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.DiagnosticsModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.EditorToolbarModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.GraphViewModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.HMISimulatorModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.PresetsUIModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.QuickSearchModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.SceneTemplateModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.SceneViewModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.TextCoreFontEngineModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.TextCoreTextEngineModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.UIBuilderModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.UIElementsModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.UIElementsSamplesModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEditor.UnityConnectModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.AccessibilityModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.AIModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.AndroidJNIModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.AnimationModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ARModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.AssetBundleModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.AudioModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ClothModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ClusterInputModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ClusterRendererModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ContentLoadModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.CoreModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.CrashReportingModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.DirectorModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.DSPGraphModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.EmbeddedLinuxApiModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.GameCenterModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.GIModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.GridModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.HotReloadModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ImageConversionModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.IMGUIModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.InfinityModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.InputLegacyModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.InputModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.JSONSerializeModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.LocalizationModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.NvApiModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.OpenHarmonyJSModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ParticleSystemModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.PerformanceReportingModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.Physics2DModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ProfilerModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.PropertiesModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.RuntimeInitializeOnLoadManagerInitializerModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.ScreenCaptureModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.SharedInternalsModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.SpriteMaskModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.SpriteShapeModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.StreamingModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.SubstanceModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.SubsystemsModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.TerrainModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.TerrainPhysicsModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.TextCoreFontEngineModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.TextCoreTextEngineModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.TextRenderingModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.TilemapModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.TLSModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UIElementsModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UIModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityAnalyticsCommonModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityAnalyticsModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityConnectModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityCurlModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityTestProtocolModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestAssetBundleModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestAudioModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestTextureModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestWWWModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.VehiclesModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.VFXModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.VideoModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.VirtualTexturingModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.VRModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.WindModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Managed/UnityEngine/UnityEngine.XRModule.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/mscorlib.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.ComponentModel.Composition.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Core.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Data.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Drawing.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.IO.Compression.FileSystem.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Net.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Numerics.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Runtime.Serialization.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.ServiceModel.Web.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Transactions.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Web.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Windows.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.Linq.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.Serialization.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/Microsoft.Win32.Primitives.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.AppContext.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Buffers.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.Concurrent.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.NonGeneric.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.Specialized.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.EventBasedAsync.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.Primitives.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.TypeConverter.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Console.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Data.Common.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Contracts.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Debug.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.FileVersionInfo.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Process.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.StackTrace.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.TextWriterTraceListener.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Tools.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.TraceSource.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Tracing.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Drawing.Primitives.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Dynamic.Runtime.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.Calendars.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.Extensions.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Compression.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Compression.ZipFile.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.DriveInfo.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.Primitives.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.Watcher.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.IsolatedStorage.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.MemoryMappedFiles.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Pipes.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.UnmanagedMemoryStream.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Expressions.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Parallel.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Queryable.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Memory.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Http.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.NameResolution.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.NetworkInformation.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Ping.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Primitives.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Requests.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Security.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Sockets.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebHeaderCollection.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebSockets.Client.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebSockets.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Numerics.Vectors.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ObjectModel.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.DispatchProxy.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.ILGeneration.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.Lightweight.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Extensions.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Primitives.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.Reader.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.ResourceManager.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.Writer.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.CompilerServices.VisualC.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Extensions.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Handles.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.InteropServices.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.InteropServices.RuntimeInformation.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Numerics.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Formatters.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Json.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Primitives.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Xml.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Claims.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Algorithms.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Csp.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Encoding.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Primitives.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.X509Certificates.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Principal.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.SecureString.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.Encoding.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.Encoding.Extensions.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.RegularExpressions.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Overlapped.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.Extensions.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.Parallel.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Thread.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.ThreadPool.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Timer.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ValueTuple.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.ReaderWriter.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XDocument.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XmlDocument.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XmlSerializer.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XPath.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XPath.XDocument.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/Extensions/2.0.0/System.Runtime.InteropServices.WindowsRuntime.dll"
+-r:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/NetStandard/ref/2.1.0/netstandard.dll"
+-analyzer:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Tools/Unity.SourceGenerators/Unity.Properties.SourceGenerator.dll"
+-analyzer:"D:/Program Files/Tuanjie Hub/2022.3.62t16/Editor/Data/Tools/Unity.SourceGenerators/Unity.SourceGenerators.dll"
+"Assets/Scripts/Common/PlanetCameraConstants.cs"
+"Assets/Scripts/Config/Camera/PlanetCameraConfig.cs"
+"Assets/Scripts/Config/Camera/PlanetInputSettings.cs"
+"Assets/Scripts/Config/Resource/ResourceLayerSettings.cs"
+"Assets/Scripts/Controller/Camera/PlanetCameraInputController.cs"
+"Assets/Scripts/Controller/Save/SaveSessionController.cs"
+"Assets/Scripts/Core/Camera/CameraDragCore.cs"
+"Assets/Scripts/Core/Camera/ZoomProfileCore.cs"
+"Assets/Scripts/Core/Grid/PlanetGridCore.cs"
+"Assets/Scripts/Core/Save/SaveCore.cs"
+"Assets/Scripts/Entity/Save/SaveData.cs"
+"Assets/Scripts/Manager/Camera/PlanetCameraManager.cs"
+"Assets/Scripts/Manager/Grass/GrassManager.cs"
+"Assets/Scripts/Manager/Planet/AtmosphereManager.cs"
+"Assets/Scripts/Manager/Planet/CelestialBody.cs"
+"Assets/Scripts/Manager/Planet/PlanetManager.cs"
+"Assets/Scripts/UI/Camera/PlanetOrbitPage.cs"
+"Assets/Scripts/UI/Grid/PlanetGridPage.cs"
+"Assets/Scripts/UI/Menu/DemoMenuPage.cs"
+"Assets/Scripts/UI/Planet/Demo4PlanetPage.cs"
+"Assets/Scripts/UI/Resource/PlanetResourceLayerOverlay.cs"
+"Assets/Scripts/UI/Save/Demo5EntryPage.cs"
+"Assets/Scripts/UI/Save/Demo5SavePage.cs"
+"Assets/Scripts/UI/Settings/PlanetSettingsOverlay.cs"
+-langversion:9.0
+/deterministic
+/optimize+
+/debug:portable
+/nologo
+/RuntimeMetadataVersion:v4.0.30319
+/nowarn:0169
+/nowarn:0649
+/nowarn:0282
+/nowarn:1701
+/nowarn:1702
+/utf8output
+/preferreduilang:en-US
+/additionalfile:"Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.UnityAdditionalFile.txt"
+##### Custom Environment Variables
+DOTNET_MULTILEVEL_LOOKUP=0
+##### ExitCode
+1
+##### Output
+Assets\Scripts\UI\Planet\Demo4PlanetPage.cs(28,5): error CS0246: The type or namespace name 'GameTimeManager' could not be found (are you missing a using directive or an assembly reference?)
+
+Assets\Scripts\UI\Planet\Demo4PlanetPage.cs(29,5): error CS0246: The type or namespace name 'GameRateManager' could not be found (are you missing a using directive or an assembly reference?)
+*** Tundra requires additional run (2.60 seconds), 1 items updated, 109 evaluated
+Starting: D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Data\Tools\netcorerun\netcorerun.exe "D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Data\Tools\BuildPipeline\ScriptCompilationBuildProgram.exe" "Library/Bee/1900b0aE.dag.json" "Library/Bee/1900b0aE-inputdata.json" "Library\Bee\buildprogram0.traceevents"
+WorkingDir: D:/gitcode/stellar-era-works/code/demo/stellar-era-works-demo
+ExitCode: 0 Duration: 0s593ms
+Starting: D:\Program Files\Tuanjie Hub\2022.3.62t16\Editor\Data\bee_backend.exe --dont-print-to-structured-log --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --dagfilejson="Library\Bee\1900b0aE.dag.json" --profile="Library/Bee/backend2.traceevents" ScriptAssemblies
+WorkingDir: D:/gitcode/stellar-era-works/code/demo/stellar-era-works-demo
+ExitCode: 0 Duration: 2s719ms
+Finished compiling graph: 119 nodes, 435 flattened edges (425 ToBuild, 4 ToUse), maximum node priority 18
+[108/116    0s] WriteText Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.rsp
+[109/116    0s] WriteText Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.rsp
+[110/116    1s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.dll (+2 others)
+[111/116    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp.pdb
+[112/116    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp.dll
+[113/116    0s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
+[114/116    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
+[115/116    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
+*** Tundra build success (2.65 seconds), 8 items updated, 116 evaluated
+AssetDatabase: script compilation time: 7.693162s
+Begin MonoManager ReloadAssembly
+Total cache size 92867972
+Total cache size after purge 92867972
+- Loaded All Assemblies, in  0.712 seconds
+Refreshing native plugins compatible for Editor in 0.00 ms, found 0 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Start importing Assets/Scripts/Manager/Celestial using Guid(70391c553de15a34e8b05ce45b28ced7) Importer(Primary)  -> (artifact id: '6fa2245ec012fbb3b3e723dd5f42a82b') in 0.045344 seconds
+Start importing Assets/Scripts/Core/Celestial using Guid(65204db812d015344acc30a80ed1b954) Importer(Primary)  -> (artifact id: 'e1406e590bb6abf4c7edb0901c5267dd') in 0.001007 seconds
+Start importing Assets/Scripts/UI/DayNight using Guid(c50d5aa179d37ce46b0ad9f306152cfb) Importer(Primary)  -> (artifact id: 'a87d4e7769409932cbfa0431cf5b9683') in 0.001075 seconds
+Start importing Assets/Scripts/Config/Celestial using Guid(a73b6f87bf7d8c547beca06f00f3816c) Importer(Primary)  -> (artifact id: '29a95801ca5c55018e3efc57078879ac') in 0.001173 seconds
+Start importing Assets/Scripts/UI/Rate using Guid(fa28fc3b1d1c2514aa6d600aab658014) Importer(Primary)  -> (artifact id: '95d15992d9920c13b200dfff55fd14fc') in 0.006362 seconds
+Start importing Assets/Scripts/Manager/Celestial/CelestialRuntimeBootstrap.cs using Guid(015801bbef448f94383f5dca81fe1674) Importer(Primary)  -> (artifact id: '29c189c18be140b9d06b93079ea1ede3') in 0.012272 seconds
+Start importing Assets/Scripts/Common/IGameRateDriven.cs using Guid(61a3b8456b5a527468383e770fa0f89e) Importer(Primary)  -> (artifact id: '08fb34e33250b2801758182bcc1327b3') in 0.009806 seconds
+Start importing Assets/Scripts/Manager/Celestial/V41DuskCaptureSelfTest.cs using Guid(a1b2c3d4e5f64789a0b1c2d3e4f50617) Importer(Primary)  -> (artifact id: '724352a5af6ae2aa75189168ebd4b8ee') in 0.004867 seconds
+Start importing Assets/Scripts/Manager/Celestial/CelestialPlayModeSelfTest.cs using Guid(c1e2d3f4a5b6478890a1b2c3d4e5f607) Importer(Primary)  -> (artifact id: '1cc14e2678606815a2b47c69b3586479') in 0.005507 seconds
+Start importing Assets/Scripts/Common/PlanetCameraConstants.cs using Guid(d104e0bff5b23b34391b13066894505e) Importer(Primary)  -> (artifact id: '446f3ba08d64767340e4ff6f275f387f') in 0.004024 seconds
+Start importing Assets/Scripts/UI/Save/Demo5SavePage.cs using Guid(22a1c2396230a91468c0df77ff4ec5da) Importer(Primary)  -> (artifact id: '4f7596d8a016d52663408b4336343c37') in 0.005339 seconds
+Start importing Assets/Scripts/Manager/Celestial/GameRateSelfTest.cs using Guid(a22ee4595c1ca774d9e59e64eaeaa05e) Importer(Primary)  -> (artifact id: 'bb545ce24ae2cfb446e62479300a88ac') in 0.007590 seconds
+Start importing Assets/Editor/CelestialLogicSelfTest.cs using Guid(d2f3e4a5b6c74899a0b1c2d3e4f50617) Importer(Primary)  -> (artifact id: '7c9c42d9b9dc2cef0c611c7b7d53953a') in 0.004873 seconds
+Start importing Assets/Scripts/Common/CelestialScaleConstants.cs using Guid(d2a947c3eea66b945b0be62cadf9f01d) Importer(Primary)  -> (artifact id: '86278f573219228b5abc84fd920081d5') in 0.004332 seconds
+Start importing Assets/Scripts/Manager/Grass/GrassManager.cs using Guid(034f798ad03a180409f031413b4235ca) Importer(Primary)  -> (artifact id: '25f474b42c20ee5e1a2025f594acd662') in 0.004042 seconds
+Start importing Assets/Scripts/Manager/Grass/GrassBenchmarkTool.cs using Guid(13cbfcd8220811a4abc14a4d7ef927e6) Importer(Primary)  -> (artifact id: 'badfb0195592dab4432bc25a71c47c1a') in 0.004490 seconds
+Start importing Assets/Scripts/Manager/Camera/PlanetCameraManager.cs using Guid(53b28f0fbfd61fa42ae8a1665f1e4b0d) Importer(Primary)  -> (artifact id: '5d60bd9c725815587a01910f7ae225c1') in 0.004899 seconds
+Start importing Assets/Scripts/Manager/Celestial/FollowSpinSelfTest.cs using Guid(e3a4b5c6d7e84f9a0b1c2d3e4f506172) Importer(Primary)  -> (artifact id: 'bd50cfdecd5a83609abe2a9b6c6a5436') in 0.004579 seconds
+Start importing Assets/Scripts/Manager/Planet/PlanetManager.cs using Guid(15f03e0f26ab5f94eb22556ba7458cf1) Importer(Primary)  -> (artifact id: '70d78ec5bac95529390fe9bd517e7b93') in 0.004968 seconds
+Start importing Assets/Scripts/Core/Celestial/GameTimeCore.cs using Guid(465cb7d03f331dd4bbeedd681a789d71) Importer(Primary)  -> (artifact id: 'a2581a001b432c33a174bf22d5440fe1') in 0.004662 seconds
+Start importing Assets/Scripts/UI/Planet/Demo4PlanetPage.cs using Guid(460e3a00d13863b43b97aa7505b1eb58) Importer(Primary)  -> (artifact id: '92e51ce1f1a8542a76f142172cae6174') in 0.004200 seconds
+Start importing Assets/Scripts/UI/DayNight/PlanetDayNightLayerOverlay.cs using Guid(a7c3e91f2b4d4e6a9f1c0d8e5b6a7c3d) Importer(Primary)  -> (artifact id: '1fe844c807300f11ba5d3026fd60d678') in 0.004714 seconds
+Start importing Assets/Scripts/Common/CelestialShadowCascadeCount.cs using Guid(b7c8d9e0f1a24b3c8d9e0f1a2b3c4d5e) Importer(Primary)  -> (artifact id: '1222b55cfbd30aa1b87ddeb5656b4a9b') in 0.004374 seconds
+Start importing Assets/Scripts/Manager/Celestial/PseudoSunLightManager.cs using Guid(38336291f8983f040b951a9e10eebf3c) Importer(Primary)  -> (artifact id: 'e9ed82748b99f0c099bdb358a268c4ec') in 0.006223 seconds
+Start importing Assets/Scripts/Manager/Celestial/EarthAxisGizmo.cs using Guid(b8d4f02a3c5e4f7b0a2d1e9f6c7b8d4e) Importer(Primary)  -> (artifact id: '8f75f88fc53bb8f3c51a101f56fd9e70') in 0.010733 seconds
+Start importing Assets/Scripts/Common/CelestialShadowMapQuality.cs using Guid(c8d9e0f1a2b34c5d9e0f1a2b3c4d5e6f) Importer(Primary)  -> (artifact id: 'fce076053159d8e3c9e0b1ed215ffcbf') in 0.004339 seconds
+Start importing Assets/Scripts/Config/Celestial/CelestialLightingConfig.cs using Guid(d9e0f1a2b3c4456e0f1a2b3c4d5e6f70) Importer(Primary)  -> (artifact id: 'f98a5157d2fc88bfd88a1a3899c518c9') in 0.007732 seconds
+Start importing Assets/Scripts/UI/Rate/GameRateOverlay.cs using Guid(3a31cc1363b8f5b429646839f008be71) Importer(Primary)  -> (artifact id: 'fac1ee6094d3a315eafd40301182ec45') in 0.011992 seconds
+Start importing Assets/Scripts/UI/Resource/PlanetResourceLayerOverlay.cs using Guid(8a0e0239fd084474eb2d46879052cc4d) Importer(Primary)  -> (artifact id: 'ced77da23fdb1066518c3c057c674a7f') in 0.004734 seconds
+Start importing Assets/Scripts/Manager/Celestial/GameRateManager.cs using Guid(cad8ed5f3ddccd04f8a7d240e016a7a9) Importer(Primary)  -> (artifact id: 'b079fb955f5bd2e3ac8b032c2ef2993e') in 0.010527 seconds
+Start importing Assets/Scripts/Common/GameRateTick.cs using Guid(fa0f601c5952d764587c99121e0bd124) Importer(Primary)  -> (artifact id: 'f101675111bf8f560d731770c105670a') in 0.009154 seconds
+Start importing Assets/Scripts/Config/Camera/PlanetInputSettings.cs using Guid(8b5e42359b2e2fe419aafb3796e4c1b7) Importer(Primary)  -> (artifact id: '42fa129e5b5527700a7dd4d20dffa2a0') in 0.003855 seconds
+Start importing Assets/Editor/BuildPlayerTool.cs using Guid(9b2f4c7e1a3d4e5f8c6b0d2a7e4f1c38) Importer(Primary)  -> (artifact id: 'f8040321261b112604b224763358bbe5') in 0.004240 seconds
+Start importing Assets/Scripts/Entity/Save/SaveData.cs using Guid(3c6ddbaf308aad2488385f83a972e320) Importer(Primary)  -> (artifact id: 'f86ee59bc2a3b256113ea42354344f7b') in 0.006393 seconds
+Start importing Assets/Scripts/UI/Settings/PlanetSettingsOverlay.cs using Guid(fca95b08cd4505d4ca1fba2c92e69438) Importer(Primary)  -> (artifact id: '572e2c9ae9f52ca9e9cb4399502949e9') in 0.004215 seconds
+Start importing Assets/Scripts/Core/Celestial/EarthOrbitCore.cs using Guid(4dd913f6316bb6b45876cfc89e4e9ae7) Importer(Primary)  -> (artifact id: 'a374ecec18e1847964b7207b9698b3b3') in 0.005249 seconds
+Start importing Assets/Scripts/Core/Camera/ZoomProfileCore.cs using Guid(5fa29fc6c9e0f0147847e05915344df3) Importer(Primary)  -> (artifact id: '3111646c22904155ae7dc1cabb426f4f') in 0.004691 seconds
+Start importing Assets/Scripts/Controller/Camera/PlanetCameraInputController.cs using Guid(6f9ea2548275e6245b8d7b01586a5ecb) Importer(Primary)  -> (artifact id: '509ff93d760da419524b2fc93e18532b') in 0.004214 seconds
+Start importing Assets/Scripts/Manager/Celestial/GameTimeManager.cs using Guid(9fde5f5a16b79604b9bdf1ae9a30b9f4) Importer(Primary)  -> (artifact id: '73c576225372515d8368ddeb9eb85df0') in 0.005465 seconds
+Start importing Assets/Scripts/Manager/Celestial/EarthOrientationManager.cs using Guid(bfc649d000213c349965989b2c925bfd) Importer(Primary)  -> (artifact id: 'a84a4beed1c6ff66123599d775767255') in 0.004103 seconds
+Refreshing native plugins compatible for Editor in 0.00 ms, found 0 plugins.
+Native extension for WindowsStandalone target not found
+Native extension for WeixinMiniGame target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.807 seconds
+Domain Reload Profiling: 1515ms
+	BeginReloadAssembly (457ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (16ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (75ms)
+	RebuildCommonClasses (112ms)
+	RebuildNativeTypeToScriptingClass (44ms)
+	initialDomainReloadingComplete (63ms)
+	LoadAllAssembliesAndSetupDomain (31ms)
+		LoadAssemblies (260ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (22ms)
+			TypeCache.Refresh (16ms)
+				TypeCache.ScanAssembly (3ms)
+			ScanForSourceGeneratedMonoScriptInfo (2ms)
+			ResolveRequiredComponents (3ms)
+	FinalizeReload (808ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (450ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (16ms)
+			SetLoadedEditorAssemblies (14ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (24ms)
+			ProcessInitializeOnLoadAttributes (357ms)
+			ProcessInitializeOnLoadMethodAttributes (21ms)
+			AfterProcessingInitializeOnLoad (19ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (19ms)
+Start importing Assets/Shaders/GrassBladeCommon.cginc using Guid(3d6570269b96446458f7aa6960ec8493) Importer(Primary)  -> (artifact id: '15499769491965cb8c390042d4390aa0') in 0.005134 seconds
+Start importing Assets/Shaders/GrassBlade.shader using Guid(836262d0f3537a740a1f55eef813e431) Importer(Primary) Launched and connected shader compiler TuanjieShaderCompiler.exe after 0.11 seconds
+ -> (artifact id: '251b5dc5ac96c321e6878db490a5e306') in 0.183220 seconds
+Start importing Assets/Shaders/VertexColorLit.shader using Guid(2594a8d368672df44988fa33f5a01da3) Importer(Primary)  -> (artifact id: '468da5e0b78968f1b0732ccf6a94cf1b') in 10.366018 seconds
+Start importing Assets/Shaders/SkyDome.shader using Guid(46b9722eacf3af448ab5b51781d959bc) Importer(Primary)  -> (artifact id: 'a96f0f5922b79ae2aa34398a76976755') in 0.009148 seconds
+Start importing Assets/Shaders/GrassLabGround.shader using Guid(4b248e229e01b654186b3717882fdb67) Importer(Primary)  -> (artifact id: '605972c6a1b8bca1471e7710c6a9ade2') in 0.009274 seconds
+Start importing Assets/Shaders/PlanetWater.shader using Guid(0e2f442d0c982c64a9471e52ab3460b3) Importer(Primary)  -> (artifact id: '9353d306793b334a32e21b3864fdd4e6') in 0.015446 seconds
+Start importing Assets/Models/m0_little_planet_r1000.fbx using Guid(5422bf5d729b675419e23d1a76457816) Importer(Primary) 

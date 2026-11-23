@@ -224,10 +224,12 @@ public class PlanetManager : CelestialBody
     {
         /// <summary>树根的生长方向（本地坐标系单位向量）；由 BuildTreeSpecs 写入。</summary>
         public Vector3 dir;
-        /// <summary>树高（米，约 16~46）；由 BuildTreeSpecs 写入。</summary>
+        /// <summary>树高（米）；由 TreeDistributionCore.SampleHeight 写入。</summary>
         public float height;
-        /// <summary>是否为阔叶树（true = 阔叶，false = 针叶）；由 BuildTreeSpecs 写入。</summary>
-        public bool broadleaf;
+        /// <summary>树种；由 TreeDistributionCore.PickSpecies 写入。</summary>
+        public TreeSpeciesId species;
+        /// <summary>采样生境；调试 / 近景取景用。</summary>
+        public TreeBiomeMask habitat;
     }
 
     /// <summary>v3.0：取景脚本挑“没有树遮挡的草原”用。</summary>
@@ -236,6 +238,10 @@ public class PlanetManager : CelestialBody
     /// <param name="i">树的索引，范围 0~TreeCount-1，越界会抛异常。</param>
     /// <returns>该树根的方向（单位向量）。</returns>
     public Vector3 TreeDirection(int i) => _trees[i].dir;
+    /// <summary>取第 i 棵树的树种。</summary>
+    public TreeSpeciesId TreeSpeciesAt(int i) => _trees[i].species;
+    /// <summary>取第 i 棵树的采样生境。</summary>
+    public TreeBiomeMask TreeHabitatAt(int i) => _trees[i].habitat;
 
     /// <summary>是否正在生成（HUD 显示加载层用）。</summary>
     public bool IsGenerating { get; private set; }
@@ -1091,160 +1097,323 @@ public class PlanetManager : CelestialBody
         return m.height * profile * asym * (0.96f + 0.24f * MountainNoiseGain * (ridge - 0.5f));
     }
 
-    /// <summary>按森林簇 + 平原散生两套规则生成树木规格，并做 12m 网格近邻去重。</summary>
-    /// <returns>void；会清空并重写 _trees（数量受 treeCount 限制），内部并行筛选但写入按原顺序，可在后台线程调用。</returns>
+    /// <summary>
+    /// v3.12：主森林（心密缘疏 + 噪声轮廓）+ 卫星小斑 + 纬向林带 + 平原微簇 + 河畔 + 荒漠孤生。
+    /// </summary>
     void BuildTreeSpecs()
     {
         _trees.Clear();
 
-        // 参考 forests_m0.py：不是全球均匀撒点，而是先选“森林簇中心”，再在簇内密集撒松树。
-        var centers = new List<Vector3>();
-        var centerSpread = new List<float>();
-        var centerCount = new List<int>();
+        // 统一细格：密林 CTC 可到 ~1.5m，cell 取 1.0m
+        var occupied = new HashSet<long>();
+        const float baseCell = 1.0f;
+        long CellKey(Vector3 dir, out int cx, out int cy, out int cz)
+        {
+            cx = Mathf.FloorToInt(dir.x * radius / baseCell);
+            cy = Mathf.FloorToInt(dir.y * radius / baseCell);
+            cz = Mathf.FloorToInt(dir.z * radius / baseCell);
+            return ((long)(cx + 50000) << 40) ^ ((long)(cy + 50000) << 20) ^ (long)(cz + 50000);
+        }
+        bool TryOccupy(Vector3 d, float spacingM)
+        {
+            int rad = Mathf.Max(1, Mathf.CeilToInt(spacingM / baseCell));
+            int cx, cy, cz;
+            CellKey(d, out cx, out cy, out cz);
+            for (int gx = -rad; gx <= rad; gx++)
+            for (int gy = -rad; gy <= rad; gy++)
+            for (int gz = -rad; gz <= rad; gz++)
+            {
+                if (gx * gx + gy * gy + gz * gz > rad * rad + 1) continue;
+                long nk = ((long)(cx + gx + 50000) << 40) ^ ((long)(cy + gy + 50000) << 20) ^ (long)(cz + gz + 50000);
+                if (occupied.Contains(nk)) return false;
+            }
+            occupied.Add(CellKey(d, out _, out _, out _));
+            return true;
+        }
+
+        bool LandOkForest(Vector3 d, float maxElev)
+        {
+            float fv = FinalField(d);
+            if (fv < _threshold + 0.08f) return false;
+            if (ElevationFor(d, fv) > maxElev) return false;
+            if (!CoastClear(d, coastClearMeters)) return false;
+            if (!IsGrassGround(d)) return false;
+            return true;
+        }
+
+        bool LandOkForHabitat(Vector3 d, TreeBiomeMask habitat, bool inCluster)
+        {
+            float fv = FinalField(d);
+            float elev = ElevationFor(d, fv);
+            if (habitat == TreeBiomeMask.Riparian)
+            {
+                if (fv < _threshold + 0.02f) return false;
+                if (elev > 12f) return false;
+                // 河畔窗：不能用 coastClearMeters（那会把整条河岸清掉）
+                if (!CoastClear(d, 18f)) return false;
+                if (CoastClear(d, 95f)) return false;
+                return true;
+            }
+            if (habitat == TreeBiomeMask.Desert)
+            {
+                if (fv < _threshold + 0.08f) return false;
+                if (elev > 20f) return false;
+                if (IsGrassGround(d)) return false;
+                if (AridValue(d, elev) <= _aridCut + 0.01f) return false;
+                if (!CoastClear(d, 40f)) return false;
+                return true;
+            }
+            return LandOkForest(d, inCluster ? 18f : 14f);
+        }
+
+        bool TryAdd(Vector3 d, TreeBiomeMask habitat, bool inCluster, float dens01)
+        {
+            TreeSpeciesId sp = TreeDistributionCore.PickSpecies(
+                habitat, inCluster, Hash01(d.x, d.y, d.z, seed + 44f));
+            float ht = TreeDistributionCore.SampleHeight(sp, Hash01(d.x, d.y, d.z, seed + 43f));
+            float spacing = TreeDistributionCore.SpacingForDensity(sp, ht, dens01);
+            // 微扰打破格子感
+            spacing *= Mathf.Lerp(0.88f, 1.12f, Hash01(d.x, d.z, dens01, seed + 55f));
+            if (!TryOccupy(d, spacing)) return false;
+            _trees.Add(new TreeSpec { dir = d, height = ht, species = sp, habitat = habitat });
+            return true;
+        }
+
+        // 斑块填充：axisAspect>1 时沿 east 拉长（纬向林带）；contourNoise 控制轮廓随机
+        void FillPatch(Vector3 center, float radiusM, int want, TreeBiomeMask habitat,
+            bool inCluster, float axisAspect, float seedOff)
+        {
+            Vector3 east = Vector3.Cross(Vector3.up, center);
+            if (east.sqrMagnitude < 1e-6f) east = Vector3.Cross(Vector3.right, center);
+            east.Normalize();
+            Vector3 north = Vector3.Cross(center, east).normalized;
+            // 林带主轴略偏纬度（不是完美东西）
+            float yaw = (Hash01(center.x, center.y, center.z, seed + seedOff) - 0.5f) * 0.7f;
+            Vector3 longAxis = (east * Mathf.Cos(yaw) + north * Mathf.Sin(yaw)).normalized;
+            Vector3 shortAxis = Vector3.Cross(center, longAxis).normalized;
+
+            int placed = 0;
+            int attempts = 0;
+            int maxAttempts = Mathf.Max(want * 14, 400);
+            while (placed < want && attempts < maxAttempts && _trees.Count < treeCount)
+            {
+                attempts++;
+                float u1 = Hash01(center.x, attempts * 0.137f, seedOff, seed + 61f);
+                float u2 = Hash01(center.y, attempts * 0.211f, seedOff, seed + 62f);
+                float u3 = Hash01(center.z, attempts * 0.307f, seedOff, seed + 63f);
+
+                float ang = u1 * Mathf.PI * 2f;
+                // 面积均匀采样后压进椭圆，再乘轮廓噪声
+                float rho = Mathf.Sqrt(u2);
+                float along = Mathf.Cos(ang) * rho * radiusM * axisAspect;
+                float across = Mathf.Sin(ang) * rho * radiusM;
+                Vector3 tn = (longAxis * along + shortAxis * across);
+                float dist = tn.magnitude;
+                if (dist < 1e-3f) continue;
+                tn /= dist;
+
+                // 自然轮廓：方位相关半径
+                float contour = 0.62f
+                    + 0.28f * Fbm((center + tn * 0.35f) * 3.4f, seed + 401f + seedOff, 3)
+                    + 0.18f * Mathf.Sin(ang * 2.2f + u3 * 6.2f)
+                    + 0.10f * Mathf.Sin(ang * 5.1f + seedOff);
+                float R = radiusM * Mathf.Clamp(contour, 0.35f, 1.25f) * (axisAspect > 1.4f
+                    ? Mathf.Lerp(1f, axisAspect, Mathf.Abs(Mathf.Cos(ang))) / axisAspect * axisAspect
+                    : 1f);
+                // 椭圆归一化半径
+                float nx = along / (radiusM * axisAspect);
+                float ny = across / radiusM;
+                float nNorm = Mathf.Sqrt(nx * nx + ny * ny);
+                if (nNorm > contour * 1.05f) continue;
+
+                float angM = dist / this.radius;
+                Vector3 d = (center * Mathf.Cos(angM) + tn * Mathf.Sin(angM)).normalized;
+                if (!LandOkForHabitat(d, habitat, inCluster)) continue;
+
+                float dens = TreeDistributionCore.DensityWeight(nNorm / Mathf.Max(0.2f, contour));
+                if (dens < 0.03f) continue;
+                // 心部几乎不拒；缘区才随机抠洞形成自然边界
+                float keep = dens >= 0.55f ? 1f : Mathf.Lerp(0.25f, 0.95f, dens);
+                if (Hash01(d.x, d.y, d.z, seed + 71f) > keep) continue;
+
+                if (TryAdd(d, habitat, inCluster, dens)) placed++;
+            }
+        }
+
+        // ---- A) 主森林核 ----
+        var primaries = new List<Vector3>();
+        var primaryR = new List<float>();
         const int centerCandidates = 5000;
-        // 候选筛选是纯函数且互不依赖，先并行算完资格，再按原顺序做间距去重（结果与串行一致）
         var centerOk = new bool[centerCandidates];
         System.Threading.Tasks.Parallel.For(0, centerCandidates, c =>
         {
             Vector3 d = FibonacciDir(c, centerCandidates);
             float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) > 72f) return;
-
+            if (Mathf.Abs(lat) > 68f) return;
             float fv = FinalField(d);
             if (fv < _threshold + 0.12f) return;
             if (ElevationFor(d, fv) > 16f) return;
-
-            // 成林带：低频噪声高的地方才长成片森林
-            if (Fbm(d * 2.2f, seed + 301f, 4) < 0.44f) return;
-            // v2.4：只在草地上成林，沙地/土壤上不长树
+            if (Fbm(d * 2.2f, seed + 301f, 4) < 0.46f) return;
             if (!IsGrassGround(d)) return;
             if (!CoastClear(d, coastClearMeters)) return;
             centerOk[c] = true;
         });
-        for (int c = 0; c < centerCandidates && centers.Count < forestClusterCount; c++)
+
+        int primaryBudget = Mathf.Max(8, forestClusterCount / 3);
+        for (int c = 0; c < centerCandidates && primaries.Count < primaryBudget; c++)
         {
             if (!centerOk[c]) continue;
             Vector3 d = FibonacciDir(c, centerCandidates);
-
             bool farEnough = true;
-            for (int i = 0; i < centers.Count; i++)
+            for (int i = 0; i < primaries.Count; i++)
             {
-                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, centers[i]), -1f, 1f));
-                if (ang * radius < 260f) { farEnough = false; break; }
+                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, primaries[i]), -1f, 1f));
+                if (ang * radius < 320f) { farEnough = false; break; }
             }
             if (!farEnough) continue;
-
-            float r1 = Hash01(d.x, d.y, d.z, seed + 41f);
-            float r2 = Hash01(d.x, d.y, d.z, seed + 42f);
-            centers.Add(d);
-            centerSpread.Add(Mathf.Lerp(200f, 380f, r1));
-            centerCount.Add(Mathf.RoundToInt(Mathf.Lerp(140f, 320f, r2)));
+            float r = Mathf.Lerp(160f, 320f, Hash01(d.x, d.y, d.z, seed + 41f));
+            primaries.Add(d);
+            primaryR.Add(r);
         }
 
-        // 用 12m 网格做近邻去重，保证簇内树木有合理间距
-        var grid = new HashSet<long>();
-        const float cellSize = 12f;
-        long CellKey(Vector3 dir, out int cx, out int cy, out int cz)
+        for (int i = 0; i < primaries.Count && _trees.Count < treeCount; i++)
         {
-            cx = Mathf.FloorToInt(dir.x * radius / cellSize);
-            cy = Mathf.FloorToInt(dir.y * radius / cellSize);
-            cz = Mathf.FloorToInt(dir.z * radius / cellSize);
-            return ((long)(cx + 50000) << 40) ^ ((long)(cy + 50000) << 20) ^ (long)(cz + 50000);
-        }
+            float r = primaryR[i];
+            int want = Mathf.RoundToInt(Mathf.Lerp(220f, 480f, Hash01(primaries[i].x, primaries[i].y, primaries[i].z, seed + 42f)));
+            FillPatch(primaries[i], r, want, TreeBiomeMask.Mountain, true, 1.05f, 10f + i);
 
-        for (int ci = 0; ci < centers.Count && _trees.Count < treeCount; ci++)
-        {
-            Vector3 center = centers[ci];
-            float spread = centerSpread[ci];
-            int want = centerCount[ci];
-
-            Vector3 t1 = Vector3.Cross(center, Mathf.Abs(center.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
-            Vector3 t2 = Vector3.Cross(center, t1).normalized;
-
-            int placed = 0;
-            int attempts = 0;
-            int maxAttempts = want * 8;
-            while (placed < want && attempts < maxAttempts && _trees.Count < treeCount)
+            // ---- B) 卫星小森林（每坨主林 2~5 个）----
+            int sats = 2 + Mathf.FloorToInt(Hash01(primaries[i].x, primaries[i].y, primaries[i].z, seed + 80f) * 3.99f);
+            Vector3 pe = Vector3.Cross(Vector3.up, primaries[i]);
+            if (pe.sqrMagnitude < 1e-6f) pe = Vector3.right;
+            pe.Normalize();
+            Vector3 pn = Vector3.Cross(primaries[i], pe).normalized;
+            for (int s = 0; s < sats && _trees.Count < treeCount; s++)
             {
-                float hx = Hash01(ci * 0.731f, attempts * 0.113f, center.x, seed + 61f);
-                float hy = Hash01(ci * 0.517f, attempts * 0.197f, center.y, seed + 62f);
-                float hr = Hash01(ci * 0.313f, attempts * 0.271f, center.z, seed + 63f);
-                attempts++;
-
-                // 多瓣取样：径向 sqrt 分布 + 角度抖动，簇边缘自动变稀
-                float u = Mathf.Sqrt(hr);
-                float ang = hx * Mathf.PI * 2f;
-                float dist = u * spread * 0.62f;
-                float lobe = 0.72f + 0.56f * Mathf.Sin(ang * 3f + hy * 6.28f);
-                dist *= lobe;
-                if (dist > spread) continue;
-
-                Vector3 tn = t1 * Mathf.Cos(ang) + t2 * Mathf.Sin(ang);
+                float ang = Hash01(i + 0.1f, s + 0.2f, primaries[i].x, seed + 81f) * Mathf.PI * 2f;
+                float dist = r * Mathf.Lerp(0.75f, 1.55f, Hash01(i + 0.3f, s + 0.4f, primaries[i].y, seed + 82f));
+                Vector3 tn = (pe * Mathf.Cos(ang) + pn * Mathf.Sin(ang)).normalized;
                 float angM = dist / radius;
-                Vector3 d = (center * Mathf.Cos(angM) + tn * Mathf.Sin(angM)).normalized;
-
-                float fv = FinalField(d);
-                if (fv < _threshold + 0.10f) continue;
-                if (ElevationFor(d, fv) > 18f) continue;
-                if (!CoastClear(d, coastClearMeters)) continue;
-                // v2.4：簇边缘落到沙地/土壤就不种，避免“光秃地上一撮树”
-                if (!IsGrassGround(d)) continue;
-
-                int cx, cy, cz;
-                long key = CellKey(d, out cx, out cy, out cz);
-                bool free = true;
-                for (int gx = -1; gx <= 1 && free; gx++)
-                for (int gy = -1; gy <= 1 && free; gy++)
-                for (int gz = -1; gz <= 1 && free; gz++)
-                {
-                    long nk = ((long)(cx + gx + 50000) << 40) ^ ((long)(cy + gy + 50000) << 20) ^ (long)(cz + gz + 50000);
-                    if (grid.Contains(nk)) free = false;
-                }
-                if (!free) continue;
-
-                grid.Add(key);
-                float ht = Mathf.Lerp(26f, 46f, Hash01(d.x, d.y, d.z, seed + 43f));
-                bool broad = Hash01(d.x, d.y, d.z, seed + 44f) > 0.88f;
-                if (broad) ht = Mathf.Lerp(16f, 28f, Hash01(d.x, d.y, d.z, seed + 45f));
-                _trees.Add(new TreeSpec { dir = d, height = ht, broadleaf = broad });
-                placed++;
+                Vector3 sd = (primaries[i] * Mathf.Cos(angM) + tn * Mathf.Sin(angM)).normalized;
+                if (!LandOkForest(sd, 16f)) continue;
+                float sr = r * Mathf.Lerp(0.22f, 0.48f, Hash01(i + 0.5f, s + 0.6f, primaries[i].z, seed + 83f));
+                int sw = Mathf.RoundToInt(Mathf.Lerp(35f, 110f, Hash01(i + 0.7f, s + 0.8f, sd.x, seed + 84f)));
+                FillPatch(sd, sr, sw, TreeBiomeMask.Mountain, true, Mathf.Lerp(0.9f, 1.35f, Hash01(i + 0.9f, s + 1.1f, sd.y, seed + 85f)), 100f + i * 10 + s);
             }
         }
 
-        // 平原散生阔叶树（少量），让草地不至于完全空白
-        int plainTarget = Mathf.RoundToInt(treeCount * 0.08f);
-        int plainPlaced = 0;
-        const int plainCandidates = 9000;
-        // 同样先并行筛资格，再按原顺序做 12m 网格去重
-        var plainOk = new bool[plainCandidates];
-        System.Threading.Tasks.Parallel.For(0, plainCandidates, c =>
+        bool FarFromExistingTrees(Vector3 d, float minMeters)
         {
-            Vector3 d = FibonacciDir(c, plainCandidates);
+            float cosMin = Mathf.Cos(minMeters / radius);
+            int step = Mathf.Max(1, _trees.Count / 2500);
+            for (int i = 0; i < _trees.Count; i += step)
+            {
+                if (Vector3.Dot(d, _trees[i].dir) > cosMin) return false;
+            }
+            return true;
+        }
+
+        // ---- D) 平原微簇先于林带：避开已种密林，保证 Plain 生境有实例 ----
+        int clumpTarget = Mathf.Max(60, Mathf.RoundToInt(treeCount * 0.01f));
+        int clumps = 0;
+        var clumpCenters = new List<Vector3>();
+        const int plainCandidates = 12000;
+        for (int c = 0; c < plainCandidates && clumps < clumpTarget && _trees.Count < treeCount; c++)
+        {
+            Vector3 d = FibonacciDir(c * 3 + 1, plainCandidates * 3);
             float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
-            if (Mathf.Abs(lat) > 70f) return;
+            if (Mathf.Abs(lat) > 65f) continue;
+            if (!LandOkForest(d, 14f)) continue;
+            if (Fbm(d * 2.2f, seed + 301f, 4) >= 0.48f) continue;
+            if (Hash01(d.x, d.y, d.z, seed + 110f) < 0.55f) continue;
+            bool farClump = true;
+            for (int i = 0; i < clumpCenters.Count; i++)
+            {
+                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, clumpCenters[i]), -1f, 1f));
+                if (ang * radius < 60f) { farClump = false; break; }
+            }
+            for (int i = 0; i < primaries.Count && farClump; i++)
+            {
+                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, primaries[i]), -1f, 1f));
+                if (ang * radius < primaryR[i] * 1.2f) farClump = false;
+            }
+            if (!farClump) continue;
+            if (!FarFromExistingTrees(d, 90f)) continue;
+            int before = _trees.Count;
+            int nTrees = 3 + Mathf.FloorToInt(Hash01(d.x, d.y, d.z, seed + 111f) * 5.99f);
+            float cr = Mathf.Lerp(20f, 48f, Hash01(d.x, d.y, d.z, seed + 112f));
+            FillPatch(d, cr, nTrees, TreeBiomeMask.Plain, false, Mathf.Lerp(0.85f, 1.4f, Hash01(d.x, d.y, d.z, seed + 113f)), 700f + clumps);
+            if (_trees.Count <= before) continue;
+            clumpCenters.Add(d);
+            clumps++;
+        }
 
-            float fv = FinalField(d);
-            if (fv < _threshold + 0.14f) return;
-            if (ElevationFor(d, fv) > 14f) return;
-            if (Fbm(d * 3.1f, seed + 333f, 3) < 0.42f) return;
-            if (!CoastClear(d, coastClearMeters)) return;
-            // v2.4：散生树也只长在草地
-            if (!IsGrassGround(d)) return;
-            plainOk[c] = true;
-        });
-        for (int c = 0; c < plainCandidates && plainPlaced < plainTarget; c++)
+        // ---- C) 纬向林带（大致东西向，轴向抖动）----
+        int beltCount = Mathf.Max(3, primaryBudget / 2);
+        int beltsPlaced = 0;
+        for (int c = 0; c < centerCandidates && beltsPlaced < beltCount && _trees.Count < treeCount; c++)
         {
-            if (!plainOk[c]) continue;
-            Vector3 d = FibonacciDir(c, plainCandidates);
+            if (!centerOk[c]) continue;
+            Vector3 d = FibonacciDir(c, centerCandidates);
+            float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
+            if (Mathf.Abs(lat) < 8f || Mathf.Abs(lat) > 55f) continue;
+            bool far = true;
+            for (int i = 0; i < primaries.Count; i++)
+            {
+                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, primaries[i]), -1f, 1f));
+                if (ang * radius < 200f) { far = false; break; }
+            }
+            if (!far) continue;
+            if (Hash01(d.x, d.y, d.z, seed + 90f) < 0.72f) continue;
+            float br = Mathf.Lerp(140f, 260f, Hash01(d.x, d.y, d.z, seed + 91f));
+            int bw = Mathf.RoundToInt(Mathf.Lerp(160f, 340f, Hash01(d.x, d.y, d.z, seed + 92f)));
+            float aspect = Mathf.Lerp(2.4f, 3.8f, Hash01(d.x, d.y, d.z, seed + 93f));
+            FillPatch(d, br, bw, TreeBiomeMask.Mountain, true, aspect, 500f + beltsPlaced);
+            beltsPlaced++;
+        }
 
-            int cx, cy, cz;
-            long key = CellKey(d, out cx, out cy, out cz);
-            if (grid.Contains(key)) continue;
-            grid.Add(key);
+        // ---- E) 河畔带状（沿岸，仍微簇感）----
+        int ripTarget = Mathf.RoundToInt(treeCount * 0.06f);
+        int ripPlaced = 0;
+        const int ripCandidates = 12000;
+        for (int c = 0; c < ripCandidates && ripPlaced < ripTarget && _trees.Count < treeCount; c++)
+        {
+            Vector3 d = FibonacciDir(c, ripCandidates);
+            float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
+            if (Mathf.Abs(lat) > 68f) continue;
+            float fv = FinalField(d);
+            if (fv < _threshold + 0.02f) continue;
+            if (ElevationFor(d, fv) > 12f) continue;
+            if (!CoastClear(d, 18f)) continue;
+            if (CoastClear(d, 95f)) continue;
+            // 河畔小簇：提高命中率，按实际种植数计预算
+            if (Hash01(d.x, d.y, d.z, seed + 120f) < 0.82f) continue;
+            int before = _trees.Count;
+            int n = 4 + Mathf.FloorToInt(Hash01(d.x, d.y, d.z, seed + 121f) * 6f);
+            FillPatch(d, Mathf.Lerp(22f, 48f, Hash01(d.x, d.y, d.z, seed + 122f)), n, TreeBiomeMask.Riparian, true, 1.6f, 800f + ripPlaced);
+            int added = _trees.Count - before;
+            if (added <= 0) continue;
+            ripPlaced += added;
+        }
 
-            float ht = Mathf.Lerp(16f, 28f, Hash01(d.x, d.y, d.z, seed + 46f));
-            _trees.Add(new TreeSpec { dir = d, height = ht, broadleaf = true });
-            plainPlaced++;
+        // ---- F) 荒漠孤生（保持真·疏）----
+        int desertTarget = Mathf.RoundToInt(treeCount * 0.02f);
+        int desertPlaced = 0;
+        const int desertCandidates = 10000;
+        for (int c = 0; c < desertCandidates && desertPlaced < desertTarget && _trees.Count < treeCount; c++)
+        {
+            Vector3 d = FibonacciDir(c, desertCandidates);
+            float lat = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
+            if (Mathf.Abs(lat) > 65f) continue;
+            float fv = FinalField(d);
+            if (fv < _threshold + 0.08f) continue;
+            float elev = ElevationFor(d, fv);
+            if (elev > 20f) continue;
+            if (IsGrassGround(d)) continue;
+            if (AridValue(d, elev) <= _aridCut + 0.01f) continue;
+            if (!CoastClear(d, 40f)) continue;
+            if (Hash01(d.x, d.y, d.z, seed + 130f) < 0.70f) continue;
+            if (TryAdd(d, TreeBiomeMask.Desert, false, 0.15f)) desertPlaced++;
         }
     }
 
@@ -1286,18 +1455,31 @@ public class PlanetManager : CelestialBody
             Vector3 d = Directions[i];
             float elev = Elevation[i];
 
-            // 森林：与 BuildTreeSpecs 同一套成林条件，但直接读已算好的 _aridVal / _shoreDist，
-            // 不再逐顶点重算 FinalField / AridValue（那会把资源层变成 10s 级的开销）
-            bool grassGround = _aridVal != null && _aridVal[i] < _aridCut - 0.02f;
-            bool coastClear = _shoreDist == null || _shoreDist[i] >= coastClearMeters;
+            // v3.11 森林资源：山丘林 + 平原散生 + 河畔柳带 + 荒漠疏林（与 BuildTreeSpecs 同源规则）
+            float shore = _shoreDist != null ? _shoreDist[i] : coastClearMeters;
+            float arid = _aridVal != null ? _aridVal[i] : 0f;
+            bool grassGround = arid < _aridCut - 0.02f;
+            float forestNoise = Fbm(d * 2.2f, seed + 301f, 4);
+            float weight = 0f;
+
+            // 河畔
+            if (shore >= 18f && shore <= 95f && elev <= 12f)
+                weight = Mathf.Max(weight, SmoothStep01(Mathf.InverseLerp(18f, 40f, shore)) *
+                    SmoothStep01(Mathf.InverseLerp(95f, 70f, shore)) * 0.75f);
+
+            // 荒漠疏林
+            if (!grassGround && arid > _aridCut + 0.01f && elev <= 20f && shore >= 40f)
+                weight = Mathf.Max(weight, SmoothStep01(Mathf.InverseLerp(_aridCut + 0.01f, _aridCut + 0.08f, arid)) * 0.28f);
+
+            // 山丘林 / 平原
+            bool coastClear = shore >= coastClearMeters;
             if (elev <= 16f && grassGround && coastClear)
             {
-                float f = Fbm(d * 2.2f, seed + 301f, 4);
-                float forest = SmoothStep01(Mathf.InverseLerp(0.44f, 0.58f, f));
-                // 散生阔叶树带：成林带之外仍有少量树，给弱权重让资源图不至于漏掉（边缘平滑过渡，避免硬块）
+                float forest = SmoothStep01(Mathf.InverseLerp(0.44f, 0.58f, forestNoise));
                 float scatter = SmoothStep01(Mathf.InverseLerp(0.38f, 0.46f, Fbm(d * 3.1f, seed + 333f, 3))) * 0.35f;
-                _forestMask[i] = Mathf.Max(forest, scatter);
+                weight = Mathf.Max(weight, Mathf.Max(forest, scatter));
             }
+            _forestMask[i] = weight;
 
             // 矿脉：波长约 240m 的脊状噪声；高处（丘陵/山地）权重更高，低地只留少量露头
             float ridge = 1f - Mathf.Abs(Fbm(d * oreFreq, seed + 1701f, 3) * 2f - 1f);
@@ -1994,8 +2176,7 @@ public class PlanetManager : CelestialBody
         mesh.bounds = new Bounds(Vector3.zero, Vector3.one * (radius * 2.2f));
     }
 
-    /// <summary>把 _trees 里的每棵树实例化为针叶 / 阔叶模板并拼成一个树木网格。</summary>
-    /// <returns>void；会创建 Trees 子物体与 PlanetTrees 网格，树根按微地形贴合地表，必须在主线程调用。</returns>
+    /// <summary>v3.11：把 _trees 实例化为 TreeV310 十品种单位网格并拼成 PlanetTrees。</summary>
     void BuildTreeObject()
     {
         if (_treesGo == null)
@@ -2005,39 +2186,53 @@ public class PlanetManager : CelestialBody
             _treesGo.AddComponent<MeshFilter>();
             var mr = _treesGo.AddComponent<MeshRenderer>();
             mr.sharedMaterial = treeMaterial;
-            // 星球全景下 Soft 树影会被滤成大块泥斑/死青，误读成「土地改色」；近景阴影以后再开。
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            mr.receiveShadows = false;
+            // v3.12：实机评估需要树影；全景泥斑问题用阴影距离/级联约束，不再关投射
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            mr.receiveShadows = true;
         }
 
-        var allVerts = new List<Vector3>();
-        var allCols = new List<Color>();
-        var allTris = new List<int>();
-        var pineV = new List<Vector3>(); var pineC = new List<Color>(); var pineT = new List<int>();
-        var leafV = new List<Vector3>(); var leafC = new List<Color>(); var leafT = new List<int>();
-        BuildPineUnit(pineV, pineC, pineT);
-        BuildBroadleafUnit(leafV, leafC, leafT);
+        int speciesCount = TreeSpeciesCatalog.Count;
+        var unitV = new Vector3[speciesCount][];
+        var unitC = new Color[speciesCount][];
+        var unitT = new int[speciesCount][];
+        for (int s = 0; s < speciesCount; s++)
+        {
+            var p = TreeBuildParams.DefaultSpringSummer(1200 + s * 17);
+            p.unitNormalized = true;
+            var unitMesh = ProceduralTreeMeshCore.Build((TreeSpeciesId)s, p);
+            unitV[s] = unitMesh.vertices;
+            unitC[s] = unitMesh.colors;
+            unitT[s] = unitMesh.triangles;
+            if (Application.isPlaying) Object.Destroy(unitMesh);
+            else Object.DestroyImmediate(unitMesh);
+        }
+
+        var allVerts = new List<Vector3>(_trees.Count * 120);
+        var allCols = new List<Color>(_trees.Count * 120);
+        var allTris = new List<int>(_trees.Count * 360);
 
         for (int i = 0; i < _trees.Count; i++)
         {
             var t = _trees[i];
-            // v2.3：树根要落在微地形上，否则丘陵/小山区的树会浮空或埋进土里
+            int si = (int)t.species;
+            if (si < 0 || si >= speciesCount) continue;
+
             float elev = ElevationFor(t.dir, FinalField(t.dir)) + ReliefFor(t.dir, ZoneField(t.dir), -1f);
             float ground = radius + Mathf.Max(elev, 0.5f);
             Vector3 pos = t.dir * (ground - 0.4f);
             Quaternion rot = Quaternion.FromToRotation(Vector3.up, t.dir)
                            * Quaternion.Euler(0f, Hash01(t.dir.x, t.dir.y, t.dir.z, seed + 77f) * 360f, 0f);
 
-            List<Vector3> srcV = t.broadleaf ? leafV : pineV;
-            List<Color> srcC = t.broadleaf ? leafC : pineC;
-            List<int> srcT = t.broadleaf ? leafT : pineT;
+            Vector3[] srcV = unitV[si];
+            Color[] srcC = unitC[si];
+            int[] srcT = unitT[si];
             int baseIdx = allVerts.Count;
-            for (int v = 0; v < srcV.Count; v++)
+            for (int v = 0; v < srcV.Length; v++)
             {
                 allVerts.Add(pos + rot * (srcV[v] * t.height));
                 allCols.Add(srcC[v]);
             }
-            for (int k = 0; k < srcT.Count; k += 3)
+            for (int k = 0; k < srcT.Length; k += 3)
             {
                 allTris.Add(baseIdx + srcT[k]);
                 allTris.Add(baseIdx + srcT[k + 1]);

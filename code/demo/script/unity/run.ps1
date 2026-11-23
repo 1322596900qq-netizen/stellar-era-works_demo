@@ -14,13 +14,18 @@
 .PARAMETER Wait
     等待游戏进程退出后再返回（默认不等待，启动后立即返回）。
 
+.PARAMETER ArgumentList
+    传给 exe 的额外参数（如 -sixViewCapture 输出目录）。
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File script\unity\run.ps1
     powershell -ExecutionPolicy Bypass -File script\unity\run.ps1 -Wait
+    powershell -ExecutionPolicy Bypass -File script\unity\run.ps1 -Wait -ArgumentList '-sixViewCapture','D:\gitcode\stellar-era-works-cursor2\art\探索\数字孪生v3.12'
 #>
 param(
     [string]$ProjectPath = '',
-    [switch]$Wait
+    [switch]$Wait,
+    [string[]]$ArgumentList = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,12 +46,20 @@ if (-not (Test-Path $exePath)) {
     exit 1
 }
 
-Write-Host "[StellarEraWorks] 启动：$exePath" -ForegroundColor Cyan
+Write-Host "[StellarEraWorks] 启动：$exePath $($ArgumentList -join ' ')" -ForegroundColor Cyan
 if ($Wait) {
-    Start-Process -FilePath $exePath -Wait | Out-Null
+    if ($ArgumentList.Count -gt 0) {
+        Start-Process -FilePath $exePath -ArgumentList $ArgumentList -Wait | Out-Null
+    } else {
+        Start-Process -FilePath $exePath -Wait | Out-Null
+    }
 }
 else {
-    Start-Process -FilePath $exePath | Out-Null
+    if ($ArgumentList.Count -gt 0) {
+        Start-Process -FilePath $exePath -ArgumentList $ArgumentList | Out-Null
+    } else {
+        Start-Process -FilePath $exePath | Out-Null
+    }
     Write-Host '[StellarEraWorks] 已启动。' -ForegroundColor Green
     Write-Host "[StellarEraWorks] 玩家日志：$env:USERPROFILE\AppData\LocalLow\StellarEraWorks\StellarEraWorksDemo\Player.log" -ForegroundColor DarkGray
 }

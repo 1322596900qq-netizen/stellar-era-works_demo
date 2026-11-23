@@ -13,10 +13,16 @@ public static class ProceduralTreeMeshCore
     public static Mesh Build(TreeSpeciesId species, TreeBuildParams p)
     {
         var profile = TreeSpeciesCatalog.Get(species);
-        float h = p.absoluteHeightM > 1e-3f
-            ? p.absoluteHeightM
-            : profile.BaseHeightM * Mathf.Max(0.05f, p.heightScale);
-        h = Mathf.Clamp(h, profile.MinHeightM * 0.35f, profile.MaxHeightM * 1.15f);
+        float h;
+        if (p.unitNormalized)
+            h = 1f;
+        else
+        {
+            h = p.absoluteHeightM > 1e-3f
+                ? p.absoluteHeightM
+                : profile.BaseHeightM * Mathf.Max(0.05f, p.heightScale);
+            h = Mathf.Clamp(h, profile.MinHeightM * 0.35f, profile.MaxHeightM * 1.15f);
+        }
 
         float trunkScale = Mathf.Max(0.2f, p.trunkRadiusScale);
         // 毛白杨按标注改回 v1 叶冠，不加 v2 冠放大

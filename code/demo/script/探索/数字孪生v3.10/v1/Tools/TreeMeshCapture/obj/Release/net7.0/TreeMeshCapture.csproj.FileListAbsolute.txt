@@ -1,0 +1,14 @@
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\bin\Release\net7.0\TreeMeshCapture.exe
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\bin\Release\net7.0\TreeMeshCapture.deps.json
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\bin\Release\net7.0\TreeMeshCapture.runtimeconfig.json
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\bin\Release\net7.0\TreeMeshCapture.dll
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\bin\Release\net7.0\TreeMeshCapture.pdb
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\TreeMeshCapture.GeneratedMSBuildEditorConfig.editorconfig
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\TreeMeshCapture.AssemblyInfoInputs.cache
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\TreeMeshCapture.AssemblyInfo.cs
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\TreeMeshCapture.csproj.CoreCompileInputs.cache
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\TreeMeshCapture.dll
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\refint\TreeMeshCapture.dll
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\TreeMeshCapture.pdb
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\TreeMeshCapture.genruntimeconfig.cache
+d:\gitcode\stellar-era-works-cursor2\code\demo\script\探索\数字孪生v3.10\Tools\TreeMeshCapture\obj\Release\net7.0\ref\TreeMeshCapture.dll

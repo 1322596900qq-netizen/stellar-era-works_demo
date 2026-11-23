@@ -19,6 +19,8 @@ public struct TreeBuildParams
     public TreeSeason season;
     /// <summary>同种个体微扰种子。</summary>
     public int seed;
+    /// <summary>true = 输出单位高度（1m）网格，供星球实例按 heightM 缩放。</summary>
+    public bool unitNormalized;
 
     /// <summary>春夏满叶默认参数。</summary>
     public static TreeBuildParams DefaultSpringSummer(int seed = 0)
@@ -33,6 +35,7 @@ public struct TreeBuildParams
             foliageAmount = 1f,
             season = TreeSeason.SpringSummer,
             seed = seed,
+            unitNormalized = false,
         };
     }
 }
