@@ -301,7 +301,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
             "切换观测星球自转（不跟随）↔ 跟随建设；观测中可再按一次或点底部「取消」。", _hintStyle);
         cy += 42f;
 
-        GUI.Label(new Rect(x, cy + 4f, 250f, 32f), "星球归正北", _textStyle);
+        GUI.Label(new Rect(x, cy + 4f, 250f, 32f), "定位经度0", _textStyle);
         var northRect = new Rect(x + 260f, cy, 320f, 40f);
         string northLabel = _capturingKey == 3
             ? "请录入需要配置的按键"
@@ -314,7 +314,7 @@ public class PlanetSettingsOverlay : MonoBehaviour
         }
         cy += 48f;
         GUI.Label(new Rect(x, cy, w, 36f),
-            "地轴垂直的整星正北视角；与观测/跟随锁定无关。", _hintStyle);
+            "镜头对准地理经度0整星；不改 View/时间/晨昏。", _hintStyle);
 
         if (_keyMenu == 1) DrawKeyItems(globeRect, PlanetInputSettings.GlobeButton, true);
         if (_keyMenu == 2) DrawKeyItems(axisRect, PlanetInputSettings.AxisButton, false);

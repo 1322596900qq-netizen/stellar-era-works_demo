@@ -125,18 +125,32 @@ public class EarthOrientationManager : MonoBehaviour
         return Quaternion.AngleAxis(CelestialScaleConstants.EarthObliquityDeg, Vector3.right);
     }
 
+    /// <summary>经度 0 子午线地方时（小时，0~24）；只用 Body×黄道太阳，不含 View。</summary>
     public static float Lon0SolarHours(float yearPhase01, float siderealDayPhase01)
+        => LocalSolarHours(yearPhase01, siderealDayPhase01, 0f);
+
+    /// <summary>
+    /// 指定地理经度的地方太阳时（小时，0~24）。
+    /// 经度约定与网格一致：本地 (cosL·cosλ, sinL, cosL·sinλ)，λ 东经为正；与 View/拖拽无关。
+    /// </summary>
+    /// <param name="yearPhase01">公转相位 0~1。</param>
+    /// <param name="siderealDayPhase01">恒星日相位 0~1。</param>
+    /// <param name="lonDeg">地理经度（度，东经为正）。</param>
+    /// <returns>地方时小时数，[0,24)。</returns>
+    public static float LocalSolarHours(float yearPhase01, float siderealDayPhase01, float lonDeg)
     {
         Vector3 sun = EarthOrbitCore.SunDirectionEcliptic(yearPhase01);
         Quaternion body = ObliquityRotation() * Quaternion.AngleAxis(siderealDayPhase01 * 360f, Vector3.up);
         Vector3 north = body * Vector3.up;
-        Vector3 lon0 = body * Vector3.right;
+        float lon = lonDeg * Mathf.Deg2Rad;
+        Vector3 meridianLocal = new Vector3(Mathf.Cos(lon), 0f, Mathf.Sin(lon)); // 赤道上该经线
+        Vector3 meridian = body * meridianLocal;
         Vector3 sunEq = Vector3.ProjectOnPlane(sun, north);
-        Vector3 lon0Eq = Vector3.ProjectOnPlane(lon0, north);
-        if (sunEq.sqrMagnitude < 1e-8f || lon0Eq.sqrMagnitude < 1e-8f) return 12f;
+        Vector3 merEq = Vector3.ProjectOnPlane(meridian, north);
+        if (sunEq.sqrMagnitude < 1e-8f || merEq.sqrMagnitude < 1e-8f) return 12f;
         sunEq.Normalize();
-        lon0Eq.Normalize();
-        float ang = Vector3.SignedAngle(lon0Eq, sunEq, north);
+        merEq.Normalize();
+        float ang = Vector3.SignedAngle(merEq, sunEq, north);
         return Mathf.Repeat(12f + ang / 15f, 24f);
     }
 }

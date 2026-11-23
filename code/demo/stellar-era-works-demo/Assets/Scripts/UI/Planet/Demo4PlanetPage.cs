@@ -75,10 +75,12 @@ public class Demo4PlanetPage : MonoBehaviour
         if (_gameTime == null) _gameTime = FindObjectOfType<GameTimeManager>();
         if (_gameRate == null) _gameRate = FindObjectOfType<GameRateManager>();
 
-        // Demo4 每次生成（含 R 换种子）都不是读档：历元归零 + 指南针正北整星视角（二者分开，N 键只做后者）
+        // Demo4 每次生成（含 R 换种子）：历元归零 + View 复位 + 镜头对准地理经度0（N 日常只做最后一步）
         if (!_wasBuilt)
         {
             if (_gameTime != null) _gameTime.ResetToEpoch();
+            var orient = FindObjectOfType<EarthOrientationManager>();
+            if (orient != null) orient.AlignViewToCompassNorth();
             if (rig != null) rig.AlignNorthUp();
         }
         _wasBuilt = true;
@@ -123,7 +125,7 @@ public class Demo4PlanetPage : MonoBehaviour
             : "";
         GUI.Label(new Rect(24, 102, 980, 24), timeHud, _tip);
         GUI.Label(new Rect(24, 126, 1100, 24),
-            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 定点放大 · 右键拖转太阳系视角 · {PlanetInputSettings.KeyDisplayName(PlanetInputSettings.ObservePlanetSpinKey)} 观测自转 · {PlanetInputSettings.KeyDisplayName(PlanetInputSettings.AlignNorthKey)} 归正北 · R 换种子 · Esc 设置", _tip);
+            $"滚轮缩放 · 按住 {PlanetInputSettings.ZoomLockKeyName(PlanetInputSettings.ZoomLockKey)} 定点放大 · 右键拖转太阳系视角 · {PlanetInputSettings.KeyDisplayName(PlanetInputSettings.ObservePlanetSpinKey)} 观测自转 · {PlanetInputSettings.KeyDisplayName(PlanetInputSettings.AlignNorthKey)} 经度0 · R 换种子 · Esc 设置", _tip);
     }
 
     /// <summary>

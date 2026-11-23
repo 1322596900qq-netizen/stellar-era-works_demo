@@ -273,9 +273,11 @@ public class Demo5SavePage : MonoBehaviour
         if (data != null) SaveCore.ApplyPlayer(data.player, rig);
         else
         {
-            // 新建世界：历元归零与视角归北分开；N 键日常只做视角
+            // 新建世界：历元归零 + View 复位 + 镜头经度0；N 日常只做经度0
             var gt = FindObjectOfType<GameTimeManager>();
             if (gt != null) gt.ResetToEpoch();
+            var orient = FindObjectOfType<EarthOrientationManager>();
+            if (orient != null) orient.AlignViewToCompassNorth();
             if (rig != null) rig.AlignNorthUp();
         }
 

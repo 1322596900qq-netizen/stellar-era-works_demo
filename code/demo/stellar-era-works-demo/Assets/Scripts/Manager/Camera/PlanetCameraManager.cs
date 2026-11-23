@@ -484,35 +484,66 @@ public class PlanetCameraManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 指南针式归正北：只改太阳系视角 View + 整星相机位姿，使画面北极在上。
-    /// 不改游戏时间、自转相位、晨昏线；不改观测/跟随模式。
-    /// 按 N、以及开局视角复位时调用（开局若需历元归零由调用方单独 ResetToEpoch）。
+    /// N 键：相机焦点定位到地理经度 0（赤道），拉到整星视角。
+    /// 不改 View（不追迎光面）、不改时间/晨昏、不改观测/跟随。
+    /// 开局若还需 View=I，由调用方另调 <see cref="EarthOrientationManager.AlignViewToCompassNorth"/>。
     /// </summary>
-    /// <returns>void；摆 View/相机并 ForceSnapApply；清空缩放点锁定；不碰 GameTime。</returns>
+    /// <returns>void；改焦点/缩放/yaw 并 ForceSnapApply；清空缩放点锁定。</returns>
     public void AlignNorthUp()
     {
         ClearZoomFocus();
         ResolvePlanetBounds();
-        var orient = FindObjectOfType<EarthOrientationManager>();
-        if (orient != null)
-            orient.AlignViewToCompassNorth();
-        else
-        {
-            SolarSystemViewRotation = Quaternion.identity;
-            if (planetRoot != null)
-            {
-                planetRoot.rotation = Quaternion.identity;
-                if (FollowPlanetSpin) CaptureFollowLockFromPlanetRoot();
-            }
-        }
-
+        SnapFocusToPlanetLonLat(0f, 0f);
         zoomT = PlanetCameraConstants.AxisPlanetViewZoomT;
-        focusLonDeg = 0f;
-        focusLatDeg = 0f;
         // yaw=0 从北侧看赤道 → 远景画面上方会落到南极；180 从南侧看，北极才在画面上方
         yawDeg = PlanetCameraConstants.AxisPlanetViewYawDeg;
         pitchUserDeg = 0f;
         ForceSnapApply();
+    }
+
+    /// <summary>
+    /// 把相机焦点对准星球网格上的地理经纬度（本地 Y 北极、经度东正）。
+    /// 内部换算到当前相机用的「世界径向 lon/lat」，不改 View。
+    /// </summary>
+    /// <param name="planetLonDeg">地理经度（度）。</param>
+    /// <param name="planetLatDeg">地理纬度（度）。</param>
+    /// <returns>void；写入 focusLonDeg / focusLatDeg。</returns>
+    public void SnapFocusToPlanetLonLat(float planetLonDeg, float planetLatDeg)
+    {
+        ResolvePlanetBounds();
+        Vector3 local = LonLatToDir(planetLonDeg, planetLatDeg);
+        Vector3 world = planetRoot != null ? (planetRoot.rotation * local).normalized : local;
+        focusLonDeg = Mathf.Atan2(world.z, world.x) * Mathf.Rad2Deg;
+        focusLatDeg = Mathf.Clamp(
+            Mathf.Asin(Mathf.Clamp(world.y, -1f, 1f)) * Mathf.Rad2Deg,
+            -PlanetCameraConstants.LatitudeLimitDeg, PlanetCameraConstants.LatitudeLimitDeg);
+    }
+
+    /// <summary>
+    /// 屏幕点射线打星球，得到地理经纬度（网格本地，东经/北纬为正）。
+    /// </summary>
+    /// <param name="screenPos">屏幕坐标（像素，左下角原点，通常 Input.mousePosition）。</param>
+    /// <param name="lonDeg">命中点地理经度（度）。</param>
+    /// <param name="latDeg">命中点地理纬度（度）。</param>
+    /// <returns>true = 命中星球；false = 未命中或相机未就绪。</returns>
+    public bool TryPickPlanetLonLat(Vector2 screenPos, out float lonDeg, out float latDeg)
+    {
+        lonDeg = 0f;
+        latDeg = 0f;
+        if (targetCamera == null) return false;
+        ResolvePlanetBounds();
+        Ray ray = targetCamera.ScreenPointToRay(screenPos);
+        if (!TryRaySphere(ray, _center, _radius, out Vector3 hit)) return false;
+        Vector3 worldDir = (hit - _center).normalized;
+        float ground = GroundElevation(worldDir);
+        if (Mathf.Abs(ground) > 0.01f && TryRaySphere(ray, _center, _radius + ground, out Vector3 hit2))
+            worldDir = (hit2 - _center).normalized;
+        Vector3 local = planetRoot != null
+            ? (Quaternion.Inverse(planetRoot.rotation) * worldDir).normalized
+            : worldDir;
+        lonDeg = Mathf.Atan2(local.z, local.x) * Mathf.Rad2Deg;
+        latDeg = Mathf.Asin(Mathf.Clamp(local.y, -1f, 1f)) * Mathf.Rad2Deg;
+        return true;
     }
 
     /// <summary>把平滑状态与速度缓存直接对齐到当前目标值，实现无过渡瞬移。</summary>
