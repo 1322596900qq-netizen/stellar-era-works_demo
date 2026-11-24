@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -129,7 +129,7 @@ public static class PlanetV6Capture
         QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
 
         string repoRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", ".."));
-        _outRoot = Path.Combine(repoRoot, "art", "探索", "星球森林v6.0");
+        _outRoot = Path.Combine(repoRoot, "art", "探索", "星球森林v5.1");
         Directory.CreateDirectory(_outRoot);
         // 不再清空旧图：上一次的产物要留着对比（上次就是清空后无法回溯）。
         foreach (string sub in new[] { "planet", "forest_mask", "forest_closeup", "habitat" })

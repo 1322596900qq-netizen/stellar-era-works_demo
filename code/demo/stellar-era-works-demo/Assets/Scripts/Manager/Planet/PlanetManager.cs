@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -1582,7 +1582,7 @@ public class PlanetManager : CelestialBody
         public float radiusMin, radiusMax;
     }
 
-    /// <summary>六个群落：构成/密度见 docs/代码设计/21-森林与树种分布v6.0.md 的群落表。</summary>
+    /// <summary>六个群落：构成/密度见 docs/代码设计/21-森林与树种分布v5.1.md 的群落表。</summary>
     static readonly ForestCommunity[] ForestCommunities =
     {
         new ForestCommunity
