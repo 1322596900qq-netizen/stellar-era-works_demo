@@ -115,3 +115,7 @@ code/**/*-pid.txt
 *.[mM][oO][vV]
 *.[aA][vV][iI]
 *.[mM][kK][vV]
+
+# Blender 探索产出的渲染预览图（如 Q 版冬装小人多视角 PNG，非交付物，仅本机保留）
+art/探索/Q版冬装小人*/
+!art/探索/Q版冬装小人*/README.md
