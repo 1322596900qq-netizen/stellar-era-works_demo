@@ -1035,3 +1035,69 @@ Gemini 新建的《奠基》风格 10 位村民脚本，执行看效果。后两
 这是最后一次代码了：村民和通用两个模型，导出后用第三个脚本抽稀，给我四张图——村民、通用、村民去骨骼、通用去骨骼。
 
 **执行记录**：① 极简素体（Chibi_Base_Body_1/2.py）实测 236 面 + 14 骨骼，四肢带肘/膝关节环连续管体（弯曲不断裂），内衣按躯干环面分配材质零重叠面；② 村民 v7（592~708 面）+ 素体 v2 导出带骨骼 FBX 至各产物目录 unity_fbx_rigged/；③ 新写 run_batch_decimate.py（exec 后覆盖 INPUT_DIR/OUTPUT_DIR/TARGET_TRIS）批量执行 Batch_Fbx_Decimate_Strip_Rig.py：去骨骼+合并单网格+脚底归零+双段 Decimate（Material/UV 保护），村民 592~708→248~250 面 0 骨骼，素体 236 面；④ 新写 render_static_preview.py 排版渲染四张交付图；⑤ 已知代价：抽稀后个别裙摆有小破损洞（远景不可见），TARGET_TRIS 提至 300 可缓解；⑥ 脚本归档至 `art/探索/人物建模v6.0/` 与 `code/demo/script/探索/人物建模v6.0/`。
+
+## v3.17 按概念图一比一复刻 + 截图叠加比对（2026-11-24，后废弃）
+
+你还是想要用你之前的模型，你之前的模型不对！头不对，脸型不对，我要求你用你做的跟我发你的进行面部细节不对，明显它脸部和下巴更可爱，你头也偏大了，眼睛也不对。为了纠正你的错误。我要求改变任务，我要求你一比一做出跟它一样的模型，然后使用截图去重叠度比对，有任何不对的地方就重做调整，比如脸的，大小眼睛形状，都很重要。重叠度对比就是用你做的模型截图然后半透明然后叠上去看看哪里不匹配，不匹配就修改，要求匹配的达到99%
+
+**执行记录**：① Blender 无头脚本测量概念图（轮廓 101 行/脸 mask/眼睛 bbox/兜帽 48 方位半径）；② 按测量重建 v3.17（兜帽+双层粉发+脸盘+竖椭圆眼），正交相机与概念图逐像素同坐标渲染算 IoU，迭代 9 轮至 93.6%（镜像 91.6%、脸 ROI 64.6%），2001 tri；③ 交付 art/20261124（overlay/diff/edge_overlay/report）+ FBX。踩坑：渲染相机中心须对准概念图 (512,512)；头发做"环带+发际碗"结构；open_point 返回世界坐标二次 PX() 会炸出贯穿画面的尖刺。99% 未达原因（侧身参考 vs 对称模型等）写入 README。**该版本随后整体废弃。**
+
+## 本地废弃对齐远端（2026-11-24）
+
+你这版本废弃了你现在拉取远端代码，如果有冲突就把本地全丢废弃，包括我跟你的对话，完全用远端的
+
+**执行记录**：远端 dev 被强推（8d56c3a→e093022）与本地分叉（本地+105/远端+125）。按指示 stash push -u 备份全部本地修改 → 打分支 backup-local-dev-20261124 保提交 → git reset --hard origin/dev → git clean -fd -e .workbuddy。工作区与远端完全一致，v3.12~v3.17 全部废弃。
+
+## 新建 v6.1：村民平原行走（2026-11-24）
+
+现在你看到v6.0那个人物，你尝试新建v6.1然后让这些人物行走动起来，当然fbx用脚本py生成就可以了，然后我要看到这些人在平原上行走，用cs代码和unity驱动但是不要写在我们的unity项目里，只是在demo script那边实现
+
+**执行记录**：① v6.1 目录新建 Build_Villagers_V61_Walk.py：复用 v6.0 模块构建 10 位村民 → 程序化行走动作（14 骨骼摆腿摆臂+错相）→ FBX 导出（带 Walk 剪辑）→ 平原渲染 96 帧 → ffmpeg 合成视频；② Unity 侧 VillagerWalkDriverV61.cs / VillagerPlainSceneV61.cs 放 v6.1/UnityDriver（不入工程），README 说明接入；③ Blender 5.x 坑：slotted action 的 fcurves 在 channelbag 里；pose bone 默认 QUATERNION 模式，欧拉 keyframe 必须 pb.rotation_mode='XYZ'。
+
+## Gemini 修复版脚本 (9)/(4) 接入 + 手臂摆动修复（2026-11-24）
+
+刚刚Gemini的建模错了，现在按照新的来，还有手臂摆动他说是你的问题，修复手臂摆动的问题（附 Gemini 脚本 Chibi Foundation Villagers (9).py / Chibi Base Body (4).py 下载链接及修复说明截图）
+
+**执行记录**：① 接入 (9)/(4) 版（头椭球 rx 0.435→0.458 修头偏小，新增导出面部贴图 PNG）；② 摆轴实测法：绕局部轴 +30° 测 pose bone tail 世界位移——Thigh 绕 X=前后迈步（dy 主导），A-Pose 水平外张的 UpperArm 绕 X=dz 上下拍（错）、绕 Z=dy 前后摆 ✓；③ Blender 动作与 C# 同步改轴（FBX 内嵌 Walk 剪辑同步对）；C# 侧 SetSwing：世界摆动轴（腿=transform.right，臂=Vector3.up）InverseTransformDirection 成骨骼局部轴再旋转，与 FBX 轴转换解耦；肘部前弯左右取反；④ 顺手修 import io as io_open 误用（模块重命名≠函数别名）；⑤ 全流程重跑验证，手臂前后摆生效。
+
+## 眼睛丢失排查（2026-11-24）
+
+你是怎么做的，怎么还是没有眼睛，是因为你导出来的模型用了抽吸脚本吗但是不对啊，抽稀过后就不可能有骨骼了啊，那是不是Gemini的问题
+
+**执行记录**：① 排除抽稀脚本（视频用的是带骨骼版）；② (9) 版眼睛=512px 贴图（Tex_Villager_Face）+ 脸 UV：贴图像素、材质槽、UV 逻辑逐项实测均正常，但渲染无眼睛——贴图+UV 链路脆弱难修；③ Gemini (10)/(11) 版自行改为**几何贴片眼睛**（每只 6 tri 竖胶囊色块贴脸曲面+挤出防背面剔除+独立深棕材质），并缩短手臂骨、导出面部贴图 PNG。确认贴图方案弃用正确。
+
+## (10)/(11) 版双端渲染对比（2026-11-24）
+
+刚刚Gemini又做了一版本，现在你先生成图片先别动（附 Gemini 脚本 Chibi Foundation Villagers (10)/(11).py、Chibi Base Body (5)/(6).py 下载链接）
+
+刚刚给你的四个Python脚本要生成blender的fbx然后再用unity生成图片，我要两个图片对比排查是什么问题
+
+你的Blender渲染和unity渲染都给我全部，这样我才好对比去思考问题
+
+**执行记录**：① 确认 (10)=(11)、(5)=(6)（重复文件），实际两份脚本；② Blender 构建 10 村民+FBX（asset/V610_EyeTest）+ EEVEE 渲染；③ 团结引擎 batch 渲染：复制 FBX 进工程+临时 Editor 截图脚本（用完删）；④ 踩坑：机器环境变量 http_proxy 与 HTTP_PROXY 并存 → Bee 构建系统 Hashtable 重复键崩溃，误报"Scripts have compiler errors"，env -u 清代理解决；FBX 导入 Unity 后村民面向 +Z；RenderSettings.ambientLight 须配 ambientMode=Flat 才生效；⑤ 双端全员图确认几何眼睛 100% 显示。
+
+## Gemini C# 接入 + 双端行走视频（2026-11-24）
+
+我让Gemini支援你了，它改了一下你的代码，你现在重新生成对比图和行走视频（附 Gemini 修改的 Villagerwalkdriverv61.cs / Villagerplainscenev61.cs 下载链接）
+
+你把最新的文件发我啊
+
+**执行记录**：① Gemini 两处实质修复：SetSwing 改父空间换算+左乘 rest（修我版逐帧轴漂移）；A-Pose 臂绕竖直轴须左右同号才是交替摆臂（镜像几何），加 armsDownRestPose 开关；② (10) 版垂臂骨实测绕局部 X=前后摆（dy=+0.095），主脚本手臂改回默认 X 轴，摆幅对齐 26/14；③ Blender 全流程重跑（FBX+视频+LOD1 抽稀）；④ Unity batch 坑：edit mode 反射驱动骨骼后 SkinnedMeshRenderer 蒙皮不刷新 → SMR disable→QueuePlayerLoopUpdate→enable 强制重建；⑤ 打包 v6.1-村民最新交付 zip 发用户。
+
+## Unity 颜色对齐 Blender（2026-11-24）
+
+unity为什么跟Blender的颜色不一样，是因为你渲染光影导致的吗？你能把渲染出来的光影改成一样的吗
+
+**执行记录**：三根因逐一修复：① 工程色彩空间 Gamma→**Linear**（PlayerSettings.colorSpace，改后需二次启动生效）；② FBX 导出线性材质色被 Unity 按 sRGB 再转线性→双重变暗偏橙 → 用 Blender build_palette 同源 27 个 sRGB hex 重赋材质色（89 个实例）；③ 灯光换算：Blender SUN energy 3.5/rotation(0.85,0,0.4) → Unity intensity 1.1、LookRotation(-0.293,-0.660,-0.692)、Flat ambient=世界背景色 sRGB(222,228,215)。固化成 VillagerBlenderMatchV61.cs（自动覆盖 PlainScene 灯光+hex 赋色）。产出左右对比图，双端高度一致。
+
+## 小步幅 + 步幅精确联动 + Unity 行走视频（2026-11-24）
+
+做的可以，现在吧中间产物全删了，直接只留下最后的代码包括art，文档，以及Gemini给你的最新的代码和脚本包括他给你改的和他这些村民和通用个体模型和fbx抽稀脚本，并把我跟你这些对话查漏补缺的补到cursor对话.md。然后拉取远端git代码合并解决冲突，然后提交代码，推送远端
+
+**上一轮**：给我看unity走路视频，注意步幅小一点，我之前看你步幅和手臂幅度太大了，小30%试试，然后关于地面位移需要你精确的算出来，走多少位移多少，不然太奇怪了
+
+**执行记录**：① 实测腿长 L=0.44m；周期位移公式 stride=4·L·sin(θ)（左右各一步）：21°→0.630m、28°→0.826m；原 C# 位移 1.6m/周期滑约 2 倍（滑步根因）；② 参数全部 ×0.7（thigh 21/shin 29/arm 18/forearm 10/foot 10/bob 0.015），Blender WALK_SPEED 公式化 0.6307 m/s，C# cycleTime=1.0 与 Blender 周期一致、walkSpeed 改速度倍率、相机跟随 0.63；③ Unity 视频三坑：Editor 程序集 MonoBehaviour 不能 AddComponent（runner 移运行时程序集，参照工程现成 Demo4PlayModeSixViewCapture 模式）；batchmode+executeMethod 阶段 isPlaying=true 在 ExitingEditMode 后被丢弃（EnteredPlayMode 永不触发）→ 放弃 playmode 改用 edit mode 确定性方案：逐帧设步态相位+手动精确位移（每帧 stride/30）+ SMR disable/enable 刷新 → 60 帧（2 周期）ffmpeg 合成；④ 批量删帧目录触发 safe-delete 钩子（>50 文件）→ 同名覆盖跳过删除；⑤ 产出 v610-unity行走-小步幅.mp4（Unity 实机）+ v61-村民平原行走.mp4（Blender 同参数重渲）。
+
+## 中间产物清理 + 提交推送（2026-11-24）
+
+本轮执行：① v6.1 目录只留 Build_Villagers_V61_Walk.py、Gemini r10/r5 两份最新脚本、Batch_Fbx_Decimate_Strip_Rig.py（自 v6.0 复制）、asset/（10 可动 FBX + LOD1_Static 10 静态）、UnityDriver/（3 个 C# + README）；删排查脚本/调试脚本/render 帧序列/旧版脚本/备份；② art/20261124 只留双端行走视频×2、全员对比图×3、验证帧×2、新 README；③ Unity 工程删 Assets/Resources（CharacterV315 旧遗留），ProjectSettings 仅保留 Linear 色彩空间修改；④ cursor对话.md 查漏补缺本段；⑤ 拉取远端合并解冲突后提交推送。
