@@ -30,10 +30,12 @@ public class CelestialLightingConfig : ScriptableObject
     public Color ambientDay = new Color(0.11f, 0.13f, 0.15f, 1f);
 
     /// <summary>
-    /// 平行光强度（无量纲），默认 1.35。
-    /// 取值依据：Built-in 管线地表 Standard 接受直射后仍能压过环境底。
+    /// 平行光强度（无量纲），默认 0.85。
+    /// 取值依据（2026-11-24 修正）：项目全部艺术基准图（星球森林 v5.1 六视图 / 近景）都是在场景灯
+    /// 0.85 下出的；运行时原用 1.35，再叠加 Fill 补光 0.32 = 1.67 倍直射，而 VertexColorLit 把顶点色
+    /// 直接当 albedo（不再 sRGB 转换），浅色裸地/水面会整片打爆成白。改回 0.85 与基准图对齐。
     /// </summary>
-    [Min(0f)] public float sunIntensity = 1.35f;
+    [Min(0f)] public float sunIntensity = 0.85f;
 
     /// <summary>
     /// 是否写入 RenderSettings.ambientLight，默认 true。

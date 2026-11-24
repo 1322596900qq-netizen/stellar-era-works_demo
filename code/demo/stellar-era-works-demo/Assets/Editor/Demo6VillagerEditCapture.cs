@@ -104,6 +104,10 @@ public static class Demo6VillagerEditCapture
         P("game camera: " + cam.name + " fov=" + cam.fieldOfView + " far=" + cam.farClipPlane +
           " clearFlags=" + cam.clearFlags + " hdr=" + cam.allowHDR);
 
+        // 模拟运行时 PseudoSunLightManager 的真实光照状态（批处理是编辑模式，不会自动跑）：
+        // 主太阳 0.85（配置默认值）+ Fill 0.32 保留 + Flat 环境 0.11 —— 与游戏里看到的一致。
+        ApplyRuntimeLighting(sunTo);
+
         var groupA = new List<Transform>();
         var groupB = new List<Transform>();
         for (int k = 0; k < placement.PlacedCount; k++)
@@ -115,6 +119,73 @@ public static class Demo6VillagerEditCapture
 
         Shot(planet, cam, groupA, sunTo, treeDir, "demo6放置-草地森林近景.png");
         Shot(planet, cam, groupB, sunTo, Vector3.zero, "demo6放置-裸地近景.png");
+        SpaceShot(planet, cam, "demo6-太空视角-修复后.png");
+    }
+
+    // 太空视角自检：与六视图 front 同机位（半径×4、FOV36），用场景现有太阳方向，
+    // 专门用来确认「白蒙蒙」是否消失（陆地饱和、海洋深蓝、无白色薄纱）。
+    static void SpaceShot(PlanetManager planet, Camera cam, string fileName)
+    {
+        Vector3 viewDir = Vector3.forward;
+        float dist = planet.radius * 4f;
+        cam.transform.position = planet.transform.position + viewDir * dist;
+        cam.transform.rotation = Quaternion.LookRotation(-viewDir, Vector3.up);
+        cam.fieldOfView = 36f;
+        cam.nearClipPlane = 1f;
+        cam.farClipPlane = Mathf.Max(cam.farClipPlane, dist * 3f);
+
+        var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+        rt.antiAliasing = 4;
+        rt.Create();
+        var oldTarget = cam.targetTexture;
+        cam.targetTexture = rt;
+        cam.Render();
+        Thread.Sleep(200);
+        cam.Render();
+
+        RenderTexture.active = rt;
+        var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+        string path = Path.Combine(OutDir, fileName);
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+        cam.targetTexture = oldTarget;
+        rt.Release();
+        UnityEngine.Object.DestroyImmediate(rt);
+        P("wrote " + path + " (space view)");
+    }
+
+    // 运行时 PseudoSun 的等价实现（数值取 CelestialLightingConfig 默认）：
+    // 主太阳 Sun 0.85 近白、Fill 保持 0.32、环境 Flat 0.11、树/草/水读的全局量同步。
+    // 目的：编辑模式截图 = 游戏内实际画面，避免「截图好看、进游戏发白」。
+    static void ApplyRuntimeLighting(Vector3 sunTo)
+    {
+        Light sun = null;
+        foreach (var l in UnityEngine.Object.FindObjectsOfType<Light>())
+            if (l.type == LightType.Directional && l.gameObject.name == "Sun") sun = l;
+        if (sun != null)
+        {
+            sun.intensity = 0.85f;
+            sun.color = new Color(1f, 0.97f, 0.90f, 1f);
+            sun.shadows = LightShadows.Soft;
+        }
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.11f, 0.13f, 0.15f, 1f);
+        RenderSettings.ambientIntensity = 1f;
+
+        Shader.SetGlobalVector("_SunDir", sunTo);
+        Shader.SetGlobalColor("_SunColor", new Color(1f, 0.97f, 0.90f, 1f));
+        Shader.SetGlobalColor("_Ambient", new Color(0.11f, 0.13f, 0.15f, 1f));
+        var grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
+        if (grass != null)
+        {
+            grass.sunDirection = sunTo;
+            grass.sunColor = new Color(1f, 0.97f, 0.90f, 1f);
+            grass.ambientColor = new Color(0.11f, 0.13f, 0.15f, 1f);
+        }
+        P("runtime lighting applied: sun=0.85 ambient=0.11 flat");
     }
 
     // 指向太阳的方向（场景方向光 -forward）
@@ -280,37 +351,85 @@ public static class Demo6VillagerEditCapture
         return best;
     }
 
-    // 裸地：随机采样草地遮罩 < 0.05 且不在水下
+    // 裸地：三级降级挑选，避免「找不到就回退北极冰盖」。
+    //   P1 内陆裸岩坡地：无草 + 离岸≥60m + 高程≥8m + 邻域无草
+    //   P2 内陆裸地    ：无草 + 离岸≥25m
+    //   P3 任意无草旱地：grass≤0.05，取高程最高者
     static Vector3 FindBareDir(PlanetManager planet, Vector3 sunTo)
     {
         var rng = new System.Random(777);
-        for (int i = 0; i < 2000; i++)
+        Vector3[] dirs = new Vector3[2000];
+        var gss = new PlanetManager.GroundSample[2000];
+        for (int i = 0; i < dirs.Length; i++)
         {
             float z = (float)rng.NextDouble() * 2f - 1f;
             float a = (float)rng.NextDouble() * Mathf.PI * 2f;
             float r = Mathf.Sqrt(1f - z * z);
-            Vector3 d = new Vector3(r * Mathf.Cos(a), r * Mathf.Sin(a), z).normalized;
-            if (Vector3.Dot(d, sunTo) < 0.55f) continue;          // 向阳面
-            var gs = planet.SampleGround(d);
-            if (!gs.valid || gs.wet || gs.grass > 0.02f) continue;
-            // 周边 15m 内 8 方向也全无草 → 真荒漠/沙地（不是草地里的秃斑）
+            dirs[i] = new Vector3(r * Mathf.Cos(a), r * Mathf.Sin(a), z).normalized;
+            gss[i] = planet.SampleGround(dirs[i]);
+        }
+
+        Vector3 bestDir = Vector3.up;
+        float bestScore = -1f;
+        int n1 = 0, n2 = 0, n3 = 0;
+        for (int i = 0; i < dirs.Length; i++)
+        {
+            Vector3 d = dirs[i];
+            var gs = gss[i];
+            if (Vector3.Dot(d, sunTo) < 0.55f) continue;
+            if (!gs.valid || gs.wet) continue;
+            if (gs.grass > 0.05f) continue;
+            if (gs.shoreDist < 25f) continue;
+            n3++;
+            bool inland = gs.shoreDist >= 60f && gs.elevation >= 8f;
+            if (!inland && gs.shoreDist < 25f) continue;
+            if (inland) n1++; else n2++;
+
             var ta = Vector3.Cross(d, Vector3.right);
             if (ta.sqrMagnitude < 0.01f) ta = Vector3.Cross(d, Vector3.up);
             ta.Normalize();
             var tb = Vector3.Cross(d, ta).normalized;
             float arc = 15f / planet.radius * Mathf.Rad2Deg;
             bool clean = true;
+            float emin = float.MaxValue, emax = float.MinValue;
             for (int k = 0; k < 8; k++)
             {
                 Vector3 dn = (Quaternion.AngleAxis(arc * Mathf.Sin(k * 0.7854f), ta)
                             * Quaternion.AngleAxis(arc * Mathf.Cos(k * 0.7854f), tb) * d).normalized;
-                var n2 = planet.SampleGround(dn);
-                if (n2.valid && (n2.wet || n2.grass > 0.05f)) { clean = false; break; }
+                var n2s = planet.SampleGround(dn);
+                if (n2s.valid && (n2s.wet || n2s.grass > 0.05f)) { clean = false; break; }
+                if (n2s.valid) { emin = Mathf.Min(emin, n2s.elevation); emax = Mathf.Max(emax, n2s.elevation); }
             }
-            if (clean) return d;
+            if (!clean) continue;
+            float relief = (emax > emin) ? emax - emin : 0f;
+            // P1 权重最高，P2 次之；同类里高程+起伏越大越像裸岩
+            float score = (inland ? 1000f : 0f) + gs.elevation + relief * 2f;
+            if (score > bestScore) { bestScore = score; bestDir = d; }
         }
-        P("WARN no bare ground found");
-        return Vector3.up;
+
+        if (bestScore < 0f)
+        {
+            // P3：放宽到任意旱地，取高程最高
+            float bestElev = float.MinValue;
+            for (int i = 0; i < dirs.Length; i++)
+            {
+                var gs = gss[i];
+                if (Vector3.Dot(dirs[i], sunTo) < 0.45f) continue;
+                if (!gs.valid || gs.wet || gs.grass > 0.05f) continue;
+                if (gs.elevation > bestElev) { bestElev = gs.elevation; bestDir = dirs[i]; }
+            }
+            if (bestElev > float.MinValue)
+            {
+                P("bare P3 elev=" + bestElev.ToString("F1") + "m (P1=" + n1 + " P2=" + n2 + " P3=" + n3 + ")");
+                return bestDir;
+            }
+            P("WARN no bare ground found (P1=" + n1 + " P2=" + n2 + " P3=" + n3 + ")");
+            return Vector3.up;
+        }
+        var bg = planet.SampleGround(bestDir);
+        P("bare pick elev=" + bg.elevation.ToString("F1") + "m shore=" + bg.shoreDist.ToString("F0") +
+          "m grass=" + bg.grass.ToString("F2") + " (P1=" + n1 + " P2=" + n2 + ")");
+        return bestDir;
     }
 
     // 聚集放置：主方向 + 切向 ±0.8m 环状偏移

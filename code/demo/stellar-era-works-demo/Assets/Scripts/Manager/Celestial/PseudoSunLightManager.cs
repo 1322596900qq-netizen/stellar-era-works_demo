@@ -290,16 +290,25 @@ public class PseudoSunLightManager : MonoBehaviour
             directionalSun.shadows = LightShadows.Soft;
             return;
         }
+        // 场景里有两盏平行光：Sun（主光，0.85，有阴影）与 Fill（补光，0.32，无阴影）。
+        // FindObjectsOfType 的返回顺序不保证，旧逻辑可能把 Fill 当成主太阳 → 主光强度被写到
+        // 补光上，原 Sun 仍按自己的方向发 0.85，形成「双太阳叠加」，画面整体发白。
+        // 这里显式优先：名字 Sun > 有阴影的方向光 > 强度最大的方向光。
+        Light best = null;
         foreach (var l in FindObjectsOfType<Light>())
         {
-            if (l != null && l.type == LightType.Directional)
-            {
-                directionalSun = l;
-                directionalSun.shadows = LightShadows.Soft;
-                return;
-            }
+            if (l == null || l.type != LightType.Directional) continue;
+            if (l.gameObject.name == "Sun") { best = l; break; }
+            if (best == null) best = l;
+            else if (l.shadows != LightShadows.None && best.shadows == LightShadows.None) best = l;
+            else if (l.intensity > best.intensity) best = l;
         }
-        var go = new GameObject("PseudoSun_Directional");
+        if (best != null)
+        {
+            directionalSun = best;
+            directionalSun.shadows = LightShadows.Soft;
+            return;
+        }        var go = new GameObject("PseudoSun_Directional");
         directionalSun = go.AddComponent<Light>();
         directionalSun.type = LightType.Directional;
         directionalSun.shadows = LightShadows.Soft;

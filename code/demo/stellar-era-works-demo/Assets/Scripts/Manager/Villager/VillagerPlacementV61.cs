@@ -47,6 +47,9 @@ namespace ChibiV61
         string _hint = "";
         readonly List<GameObject> _placed = new List<GameObject>();
         bool _placing;
+        Rect _btnRect;
+        bool _pointerOverUi;
+        int _uiClickFrame = -1;
 
         public int PlacedCount => _placed.Count;
 
@@ -76,6 +79,7 @@ namespace ChibiV61
                 return;
             }
             _placing = !_placing;
+            _uiClickFrame = Time.frameCount;      // 本帧的这次点击只算 UI，不算放置
             _hint = _placing ? "放置模式：左键点击地面放置村民（最多 " + MaxVillagers + " 个）" : "";
         }
 
@@ -83,8 +87,16 @@ namespace ChibiV61
         {
             if (_planet == null) _planet = FindObjectOfType<PlanetManager>();
             string btnLabel = _placing ? "放置中…点击退出" : "放置人 (" + _placed.Count + "/10)";
-            var btnRect = new Rect((Screen.width - 240f) * 0.5f, 20f, 240f, 44f);
-            if (GUI.Button(btnRect, btnLabel)) TogglePlacing();
+            _btnRect = new Rect((Screen.width - 240f) * 0.5f, 20f, 240f, 44f);
+
+            // IMGUI 与 Update 同一帧：记录指针是否在按钮上，避免「点按钮顺便放了一个人」
+            var e = Event.current;
+            if (e != null)
+                _pointerOverUi = _btnRect.Contains(e.mousePosition);
+            else
+                _pointerOverUi = false;
+
+            if (GUI.Button(_btnRect, btnLabel)) TogglePlacing();
             if (!string.IsNullOrEmpty(_hint))
             {
                 var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 20 };
@@ -96,6 +108,8 @@ namespace ChibiV61
         void Update()
         {
             if (!_placing || _planet == null || !_planet.IsBuilt) return;
+            if (Time.frameCount == _uiClickFrame) return;      // 切模式的那一下不放置
+            if (_pointerOverUi) return;                        // 指针在按钮上不放置
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
 
@@ -147,19 +161,35 @@ namespace ChibiV61
             if (g.wet) { _hint = "该处是水面，禁止放置"; return null; }
 
             // 位置 = 地心连线 × (基准半径 + 真实地表高程)，绝不写死半径
-            Vector3 posLocal = dirLocal * (_planet.radius + g.elevation);
+            // 微沉 2cm：三角面插值高程与网格表面在斜面上有极小误差，略沉可避免脚底悬空
+            Vector3 posLocal = dirLocal * (_planet.radius + g.elevation - 0.02f);
             Vector3 pos = _planet.transform.TransformPoint(posLocal);
             Vector3 up = _planet.transform.TransformDirection(dirLocal);
 
             string id = VillagerIds[_placed.Count % VillagerIds.Length];
             var prefab = Resources.Load<GameObject>(ResDir + id);
             if (prefab == null) { Debug.LogError("[Place] Resources 缺少 " + ResDir + id); return null; }
-            var go = Instantiate(prefab, pos, Quaternion.LookRotation(Vector3.Cross(up, Vector3.right), up));
+            var go = Instantiate(prefab, pos, GroundRotation(up));
             go.name = "Villager_" + _placed.Count.ToString("00") + "_" + id;
             ApplyHexColors(go);
             _placed.Add(go);
             Debug.Log("[Place] " + go.name + " @ elev=" + g.elevation.ToString("F1") + "m grass=" + g.grass.ToString("F2"));
             return go;
+        }
+
+        /// <summary>
+        /// 地心姿态：局部 +Y 对齐地心连线（脚踩地面），+Z 保持稳定的切向朝向。
+        /// 旧写法 Quaternion.LookRotation(Cross(up, Vector3.right), up) 在 up≈±X 时叉积退化，
+        /// 会造成村民随机翻转；这里先投影一个参考方向到切平面，再构造无 roll 的旋转。
+        /// </summary>
+        static Quaternion GroundRotation(Vector3 up)
+        {
+            up = up.normalized;
+            Vector3 fwd = Vector3.ProjectOnPlane(Vector3.forward, up);
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(Vector3.right, up);
+            if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(Vector3.up, up);
+            fwd.Normalize();
+            return Quaternion.LookRotation(fwd, up);
         }
 
         static void ApplyHexColors(GameObject go)
