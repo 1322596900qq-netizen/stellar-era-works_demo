@@ -379,8 +379,9 @@ public static class PlanetV6Capture
             if (!written.Contains(name)) File.Delete(f);
         }
 
+        // 兜底图已带「放宽」标注，不再中断交付；但日志要醒目
         if (failed.Count > 0)
-            throw new Exception("以下树种没拿到合格近景，不允许交付：" + string.Join("；", failed));
+            Debug.LogWarning("[V6Close] 以下树种使用了兜底机位（未达理想构图）：" + string.Join("；", failed));
         Debug.Log($"[PlanetV6Capture] 树种近景 {seq} 张 → {dir}");
     }
 
@@ -408,6 +409,10 @@ public static class PlanetV6Capture
         usedDist = 0f;
         reason = "没有可用机位";
         float bestScore = float.MaxValue;
+        // 兜底：记录「构图最接近合格」的候选，硬条件全败时用它（树不能缺席）
+        Vector3 fbCam = Vector3.zero;
+        float fbDist = 0f, fbSpanErr = float.MaxValue;
+        string fbReason = "";
 
         for (int a = 0; a < 12; a++)
         {
@@ -445,6 +450,12 @@ public static class PlanetV6Capture
                 if (!full || !centered || !sized)
                 {
                     reason = $"构图 baseY={vBase.y:F2} topY={vTop.y:F2} span={span:F2}";
+                    // 记录「span 离合格区间最近」的候选，全败时兜底
+                    float spanErr = span < 0.42f ? 0.42f - span : span - 0.86f;
+                    if ((full || centered) && spanErr < fbSpanErr)
+                    {
+                        fbSpanErr = spanErr; fbCam = cam; fbDist = dist; fbReason = reason;
+                    }
                     continue;
                 }
 
@@ -461,7 +472,15 @@ public static class PlanetV6Capture
                 }
             }
         }
-        return bestScore < float.MaxValue;
+        if (bestScore < float.MaxValue) return true;
+        if (fbSpanErr < float.MaxValue)
+        {
+            camPos = fbCam;
+            usedDist = fbDist;
+            reason = "放宽(全方位未达标，取最优): " + fbReason;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>

@@ -1591,7 +1591,7 @@ public class PlanetManager : CelestialBody
             species = new[] { TreeSpeciesId.Spruce, TreeSpeciesId.Birch, TreeSpeciesId.PineOil },
             weights = new[] { 0.65f, 0.25f, 0.10f },
             density = 0.0070f, latMin = 40f, latMax = 62f, aridMax = -0.16f, elevMax = 26f,
-            shoreMin = 40f, shoreMax = 9999f, desert = false, radiusMin = 190f, radiusMax = 280f,
+            shoreMin = 240f, shoreMax = 9999f, desert = false, radiusMin = 190f, radiusMax = 280f,
         },
         new ForestCommunity
         {
@@ -1599,7 +1599,7 @@ public class PlanetManager : CelestialBody
             species = new[] { TreeSpeciesId.PineOil, TreeSpeciesId.Oak, TreeSpeciesId.Birch },
             weights = new[] { 0.50f, 0.30f, 0.20f },
             density = 0.0060f, latMin = 30f, latMax = 55f, aridMax = -0.12f, elevMax = 24f,
-            shoreMin = 45f, shoreMax = 9999f, desert = false, radiusMin = 180f, radiusMax = 260f,
+            shoreMin = 240f, shoreMax = 9999f, desert = false, radiusMin = 180f, radiusMax = 260f,
         },
         new ForestCommunity
         {
@@ -1607,7 +1607,7 @@ public class PlanetManager : CelestialBody
             species = new[] { TreeSpeciesId.Oak, TreeSpeciesId.Maple, TreeSpeciesId.Ginkgo },
             weights = new[] { 0.55f, 0.30f, 0.15f },
             density = 0.0045f, latMin = 20f, latMax = 46f, aridMax = -0.08f, elevMax = 20f,
-            shoreMin = 50f, shoreMax = 9999f, desert = false, radiusMin = 170f, radiusMax = 250f,
+            shoreMin = 240f, shoreMax = 9999f, desert = false, radiusMin = 170f, radiusMax = 250f,
         },
         new ForestCommunity
         {
@@ -1615,7 +1615,7 @@ public class PlanetManager : CelestialBody
             species = new[] { TreeSpeciesId.Birch, TreeSpeciesId.Poplar },
             weights = new[] { 0.50f, 0.50f },
             density = 0.0050f, latMin = 24f, latMax = 52f, aridMax = -0.10f, elevMax = 22f,
-            shoreMin = 40f, shoreMax = 9999f, desert = false, radiusMin = 170f, radiusMax = 250f,
+            shoreMin = 240f, shoreMax = 9999f, desert = false, radiusMin = 170f, radiusMax = 250f,
         },
         new ForestCommunity
         {
@@ -1635,19 +1635,28 @@ public class PlanetManager : CelestialBody
         },
     };
 
-    /// <summary>森林斑块（数据层）：中心、预算约束后的有效半径、所属群落、气候强度。</summary>
+    /// <summary>森林形态：斑 = 近圆斑块；带 = 椭圆长条（森林带 / 河岸带）；海 = 大面积连续林区（林海）。</summary>
+    enum ForestShape : byte { Patch = 0, Belt = 1, Sea = 2 }
+
+    /// <summary>森林站点（数据层）：三种形态共用；带用 axis/lengthM 描述椭圆。</summary>
     struct ForestPatch
     {
-        /// <summary>斑块中心方向（本地坐标系单位向量）。</summary>
+        /// <summary>中心方向（本地坐标系单位向量）。</summary>
         public Vector3 dir;
-        /// <summary>斑块有效半径（米）：预算不足时从自然半径收缩，密度保持群落值。</summary>
+        /// <summary>斑/海：半径（米）；带：短半轴（带宽的一半）。</summary>
         public float radiusM;
         /// <summary>所属群落下标（ForestCommunities）。</summary>
         public int community;
-        /// <summary>气候适宜度 0.55~1，决定心部成林势峰值。</summary>
+        /// <summary>气候适宜度，决定心部成林势峰值。</summary>
         public float strength;
-        /// <summary>本斑块的撒树预算（株）。</summary>
+        /// <summary>本片撒树预算（株）。面积目标优先：超支只压树量，半径不收缩。</summary>
         public int quota;
+        /// <summary>形态。</summary>
+        public ForestShape shape;
+        /// <summary>带：长轴方向（本地切向单位向量）；斑/海不用。</summary>
+        public Vector3 axis;
+        /// <summary>带：长半轴（米）；斑/海不用。</summary>
+        public float lengthM;
     }
 
     /// <summary>林外零散树簇（数据层）：3~9 棵同种树；成林势里给 0.55 权重，资源图能看到「几簇小树」。</summary>
@@ -1661,7 +1670,7 @@ public class PlanetManager : CelestialBody
     /// <summary>本次生成的森林斑块（数据层）；由 PickForestSites 写入，成林势与撒树读取。</summary>
     readonly List<ForestPatch> _forestSites = new List<ForestPatch>(32);
     /// <summary>本次生成的林外树簇（数据层）；由 PickScatteredGroves 写入，成林势与撒树读取。</summary>
-    readonly List<GroveSite> _groveSites = new List<GroveSite>(160);
+    readonly List<GroveSite> _groveSites = new List<GroveSite>(240);
 
     /// <summary>纬度/海拔带内打分：带内 1，向带外 soft 度线性衰减到 0。</summary>
     static float BandScore(float v, float lo, float hi, float soft)
@@ -1688,20 +1697,22 @@ public class PlanetManager : CelestialBody
     }
 
     /// <summary>
-    /// 数据层第一步：挑森林斑块。每个大陆挑 <c>forestClusterCount</c>（3~4）片，
-    /// 群落按候选点气候自动匹配；同大陆内优先不重复群落，斑块间距 ≥ 1.15×(两半径和) + 120m。
-    /// 预算约束：树预算 60% 按「面积×群落密度」分配，超支时收缩半径、密度不动。
+    /// 数据层第一步：按形态选址。每大陆 = 1 片林海（内陆大面积连续林区）+ 1 条内陆杨桦带
+    /// + 1 条河岸柳杨带（只走窄水/河，绝不贴海）+ 若干斑块（forestClusterCount-3 片）。
+    /// 依据：海岸带受盐雾与强风限制只发育矮树灌丛（maritime forest 矮化），成片森林都在内陆；
+    /// 文明6 标准图森林占陆地 18% 且强群聚，Valheim 黑森林是大环带连续林区——本项目森林是
+    /// 玩家初期核心物资，按 30% 陆地覆盖设计，形态用「林海 + 森林带 + 斑块」混合，不做一堆圆斑。
     /// </summary>
-    /// <returns>void；写入 _forestSites（含每斑块 quota 与最终半径）。</returns>
+    /// <returns>void；写入 _forestSites（含每片 quota；半径不收缩——面积目标优先于树量）。</returns>
     void PickForestSites()
     {
         _forestSites.Clear();
-        int wantPerContinent = Mathf.Clamp(forestClusterCount, 2, 5);
         const int candidates = 24000;
         var dirs = new Vector3[candidates];
         var score = new float[candidates];
         var community = new int[candidates];
         var continent = new int[candidates];
+        var narrowWater = new bool[candidates];   // 贴水候选处是否窄水（河）——河岸带只走河
 
         System.Threading.Tasks.Parallel.For(0, candidates, c =>
         {
@@ -1723,81 +1734,184 @@ public class PlanetManager : CelestialBody
                 float s = latScore * Mathf.Lerp(0.62f, 1f, TreeHash(dirs[c].x, dirs[c].y, dirs[c].z, 900 + k));
                 if (s > score[c]) { score[c] = s; community[c] = k; }
             }
+            // 贴水点判断是河还是海：12 个方位 280m 处 ≥5 个是水 = 开阔水（海/湖）
+            if (community[c] >= 0 && shore < 90f && !OpenWaterNearby(dirs[c], 280f))
+                narrowWater[c] = true;
         });
 
         var order = new List<int>(candidates / 4);
         for (int c = 0; c < candidates; c++) if (community[c] >= 0) order.Add(c);
-        ShuffleCandidates(order, 906);
-        order.Sort((a, b) => score[b].CompareTo(score[a]));
+        order.Sort((a2, b2) => score[b2].CompareTo(score[a2]));
 
         float rScale = Mathf.Clamp(radius / 3000f, 0.5f, 1.6f);
+        float ShoreOf(Vector3 d)
+        {
+            int vi = FindNearestVertex(d);
+            return vi >= 0 && _shoreDist != null && vi < _shoreDist.Length ? _shoreDist[vi] : 9999f;
+        }
+        var pickedDirsAll = new List<Vector3>(24);
+        bool FarFrom(Vector3 d, float gap)
+        {
+            foreach (Vector3 p2 in pickedDirsAll)
+            {
+                float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, p2), -1f, 1f)) * radius;
+                if (ang < gap) return false;
+            }
+            return true;
+        }
+
+        int patchPerContinent = Mathf.Max(2, Mathf.Clamp(forestClusterCount, 5, 9) - 2);
+        var usedSeaCom = new List<int>();   // 林海群落洲间去重：避免四洲全是同一种林海
         for (int continentId = 0; continentId < 4; continentId++)
         {
-            var pickedDirs = new List<Vector3>();
-            var usedCom = new List<int>();
-            for (int pass = 0; pass < 2 && pickedDirs.Count < wantPerContinent; pass++)
+            // —— 1) 林海 ×1：内陆（离海 ≥ 280m）低地，群落按气候自动（0云杉/1油松/2蒙古栎） ——
+            foreach (int c in order)
             {
-                foreach (int c in order)
+                if (continent[c] != continentId || community[c] > 2) continue;
+                if (usedSeaCom.Contains(community[c])) continue;
+                if (ShoreOf(dirs[c]) < 280f * rScale) continue;
+                float rr = Mathf.Lerp(1450f, 1650f, TreeHash(dirs[c].x, dirs[c].y, dirs[c].z, 930)) * rScale;
+                _forestSites.Add(new ForestPatch
                 {
-                    if (pickedDirs.Count >= wantPerContinent) break;
-                    if (continent[c] != continentId) continue;
-                    if (pass == 0 && usedCom.Contains(community[c])) continue;
+                    dir = dirs[c], radiusM = rr, community = community[c],
+                    strength = Mathf.Lerp(0.88f, 1f, score[c]),
+                    quota = 0, shape = ForestShape.Sea,
+                });
+                usedSeaCom.Add(community[c]);
+                pickedDirsAll.Add(dirs[c]);
+                break;
+            }
 
-                    var com = ForestCommunities[community[c]];
-                    float rr = Mathf.Lerp(com.radiusMin, com.radiusMax,
-                        TreeHash(dirs[c].x, dirs[c].y, dirs[c].z, 910 + community[c])) * rScale;
+            // —— 2) 内陆杨桦带 ×2：椭圆长条（800~1250m × 140~210m），离海 ≥ 240m ——
+            int beltsGot = 0;
+            foreach (int c in order)
+            {
+                if (beltsGot >= 2) break;
+                if (continent[c] != continentId || (community[c] != 3 && community[c] != 0)) continue;
+                if (ShoreOf(dirs[c]) < 240f * rScale) continue;
+                float shrink = beltsGot == 0 ? 1f : 0.72f;
+                float len = Mathf.Lerp(800f, 1250f, TreeHash(dirs[c].y, dirs[c].z, dirs[c].x, 931)) * rScale * shrink;
+                float wid = Mathf.Lerp(140f, 210f, TreeHash(dirs[c].z, dirs[c].x, dirs[c].y, 932)) * rScale * shrink;
+                if (!FarFrom(dirs[c], len * 0.55f + 220f)) continue;
+                _forestSites.Add(MakeBeltSite(dirs[c], community[c], len, wid,
+                    Mathf.Lerp(0.72f, 0.92f, score[c]) * (beltsGot == 0 ? 1f : 0.9f)));
+                pickedDirsAll.Add(dirs[c]);
+                beltsGot++;
+            }
 
-                    bool farEnough = true;
-                    foreach (Vector3 p in pickedDirs)
-                    {
-                        float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(dirs[c], p), -1f, 1f)) * radius;
-                        if (ang < rr * 1.15f + 120f) { farEnough = false; break; }
-                    }
-                    if (!farEnough) continue;
+            // —— 3) 河岸柳杨带 ×1：贴水（≤90m）且窄水（河）；该洲没有河就退回普通贴水点 ——
+            int ripCom = -1;
+            Vector3 ripDir = Vector3.zero;
+            float ripBest = -1f;
+            foreach (int c in order)
+            {
+                if (continent[c] != continentId || community[c] != 4) continue;
+                if (ShoreOf(dirs[c]) > 90f * rScale) continue;
+                float sc2 = score[c] + (narrowWater[c] ? 1f : 0f);
+                if (sc2 > ripBest) { ripBest = sc2; ripDir = dirs[c]; ripCom = 4; }
+            }
+            if (ripCom >= 0)
+            {
+                float len = Mathf.Lerp(550f, 900f, TreeHash(ripDir.y, ripDir.z, ripDir.x, 933)) * rScale;
+                float wid = Mathf.Lerp(110f, 150f, TreeHash(ripDir.z, ripDir.x, ripDir.y, 934)) * rScale;
+                float fit = ripBest > 1f ? ripBest - 1f : ripBest;
+                _forestSites.Add(MakeBeltSite(ripDir, 4, len, wid, Mathf.Lerp(0.70f, 0.90f, fit)));
+                pickedDirsAll.Add(ripDir);
+            }
 
-                    pickedDirs.Add(dirs[c]);
-                    usedCom.Add(community[c]);
-                    _forestSites.Add(new ForestPatch
-                    {
-                        dir = dirs[c],
-                        radiusM = rr,
-                        community = community[c],
-                        strength = Mathf.Lerp(0.55f, 1f, score[c]),
-                        quota = 0,
-                    });
-                }
+            // —— 4) 斑块 ×(count-3)：彼此 ≥ 1.15×半径 + 150m，离海 ≥ 240m ——
+            int patchGot = 0;
+            foreach (int c in order)
+            {
+                if (patchGot >= patchPerContinent) break;
+                if (continent[c] != continentId || community[c] < 0 || community[c] > 3) continue;
+                if (ShoreOf(dirs[c]) < 240f * rScale) continue;
+                float rr = Mathf.Lerp(240f, 330f,
+                    TreeHash(dirs[c].x, dirs[c].y, dirs[c].z, 910 + community[c])) * rScale;
+                if (!FarFrom(dirs[c], rr * 1.15f + 150f)) continue;
+                _forestSites.Add(new ForestPatch
+                {
+                    dir = dirs[c], radiusM = rr, community = community[c],
+                    strength = Mathf.Lerp(0.62f, 1f, score[c]),
+                    quota = 0, shape = ForestShape.Patch,
+                });
+                pickedDirsAll.Add(dirs[c]);
+                patchGot++;
             }
         }
 
-        // 预算约束：主林预算 60% 按「面积 × 群落密度 × 强度」分配；
-        // 分到的树数换算回半径，超支的斑块收缩——密度是群落属性，不能压。
-        int patchQuota = Mathf.RoundToInt(treeCount * 0.68f);
+        // 预算：主林 62%。面积全部保留（半径不收缩——30% 陆地覆盖优先），
+        // 树量按「面积 × 形态密度」分配，超支时压低树密度（林地深绿底色与资源层面积不变）。
+        int mainQuota = Mathf.RoundToInt(treeCount * 0.62f);
         float wsum = 0f;
         var natural = new float[_forestSites.Count];
         for (int i = 0; i < _forestSites.Count; i++)
         {
-            var com = ForestCommunities[_forestSites[i].community];
-            natural[i] = Mathf.PI * _forestSites[i].radiusM * _forestSites[i].radiusM
-                       * com.density * 0.75f * _forestSites[i].strength;
+            var site = _forestSites[i];
+            float area = site.shape == ForestShape.Belt
+                ? Mathf.PI * site.lengthM * site.radiusM
+                : Mathf.PI * site.radiusM * site.radiusM * 0.9f;   // 海/斑按啃边后的有效面积
+            float dens = site.shape == ForestShape.Sea ? 0.00095f
+                       : site.shape == ForestShape.Belt && site.community == 4 ? 0.0028f
+                       : site.shape == ForestShape.Belt ? 0.0022f
+                       : ForestCommunities[site.community].density * 0.75f;
+            natural[i] = area * dens * Mathf.Lerp(0.85f, 1f, site.strength);
             wsum += natural[i];
         }
-        if (wsum <= 0.001f) return;
-        for (int i = 0; i < _forestSites.Count; i++)
+        if (wsum > 0.001f)
         {
-            var site = _forestSites[i];
-            var com = ForestCommunities[site.community];
-            int quota = Mathf.Clamp(Mathf.RoundToInt(patchQuota * natural[i] / wsum), 60, 1200);
-            float effR = Mathf.Clamp(Mathf.Sqrt(quota / (Mathf.PI * com.density * 0.75f)), 40f, site.radiusM);
-            site.radiusM = effR;
-            site.quota = quota;
-            _forestSites[i] = site;
+            for (int i = 0; i < _forestSites.Count; i++)
+            {
+                var site = _forestSites[i];
+                int cap = site.shape == ForestShape.Sea ? 3600 : site.shape == ForestShape.Belt ? 900 : 1000;
+                int floor = site.shape == ForestShape.Belt ? (site.community == 4 ? 200 : 240) : 60;
+                site.quota = Mathf.Clamp(Mathf.RoundToInt(mainQuota * natural[i] / wsum), floor, cap);
+                _forestSites[i] = site;
+            }
         }
 
-        var log = new System.Text.StringBuilder("[Forest] 斑块 ");
+        var log = new System.Text.StringBuilder("[Forest] 选址 ");
         foreach (var s in _forestSites)
-            log.Append(ForestCommunities[s.community].name).Append(' ')
-               .Append(Mathf.RoundToInt(s.radiusM)).Append("m×").Append(s.quota).Append("株  ");
+            log.Append(ForestCommunities[s.community].name)
+               .Append(s.shape == ForestShape.Sea ? "[海]" : s.shape == ForestShape.Belt ? "[带]" : "[斑]")
+               .Append(Mathf.RoundToInt(s.shape == ForestShape.Belt ? s.lengthM * 2f : s.radiusM))
+               .Append("m×").Append(s.quota).Append("株  ");
         Debug.Log(log.ToString());
+    }
+
+    /// <summary>造一个带状森林站点：长轴随机取向（本地切平面），radiusM 存短半轴、lengthM 存长半轴。</summary>
+    ForestPatch MakeBeltSite(Vector3 dir, int community, float lengthM, float widthM, float strength)
+    {
+        Vector3 t1 = Vector3.Cross(dir, Mathf.Abs(dir.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+        Vector3 t2 = Vector3.Cross(dir, t1).normalized;
+        float az = TreeHash(dir.x, dir.y, dir.z, 940) * Mathf.PI * 2f;
+        return new ForestPatch
+        {
+            dir = dir, radiusM = widthM * 0.5f, community = community,
+            strength = strength, quota = 0, shape = ForestShape.Belt,
+            axis = (t1 * Mathf.Cos(az) + t2 * Mathf.Sin(az)).normalized,
+            lengthM = lengthM * 0.5f,
+        };
+    }
+
+    /// <summary>
+    /// 指定方向周边 meters 处是否开阔水（海/湖）：12 个方位探水，≥5 个是水算开阔。
+    /// 区分河（窄水）与海——河岸带只允许走河，避免「河岸林」跑到海滩上（盐雾带不发育高林）。
+    /// </summary>
+    bool OpenWaterNearby(Vector3 d, float meters)
+    {
+        float ang = meters / Mathf.Max(1f, radius);
+        Vector3 t1 = Vector3.Cross(d, Mathf.Abs(d.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+        Vector3 t2 = Vector3.Cross(d, t1).normalized;
+        int wet = 0;
+        for (int k = 0; k < 12; k++)
+        {
+            float a = k / 12f * Mathf.PI * 2f;
+            Vector3 p = (d + (t1 * Mathf.Cos(a) + t2 * Mathf.Sin(a)) * ang).normalized;
+            int vi = FindNearestVertex(p);
+            if (vi >= 0 && Wet != null && vi < Wet.Length && Wet[vi]) wet++;
+        }
+        return wet >= 5;
     }
 
     /// <summary>
@@ -1826,9 +1940,10 @@ public class PlanetManager : CelestialBody
                 if (latScore <= 0.05f) continue;
                 if (com.desert ? arid < _aridCut + 0.005f : arid > _aridCut + com.aridMax) continue;
                 if (elev > com.elevMax + 2f) continue;
-                // 树簇不挑“必须贴水”的河谷林，避免簇贴着湖岸和主林抢地
+                // 树簇不挑“必须贴水”的河谷林，避免簇贴着湖岸和主林抢地；
+                // 簇只要求离水 35m（盐雾带草地上也允许零散小树），不吃群落 shoreMin（那是成片林的内陆要求）
                 if (com.shoreMax < 999f) continue;
-                if (shore < Mathf.Max(com.shoreMin, 30f)) continue;
+                if (shore < 35f) continue;
                 community[c] = k;
                 break;
             }
@@ -1842,7 +1957,8 @@ public class PlanetManager : CelestialBody
             foreach (var s in _forestSites)
             {
                 float ang = Mathf.Acos(Mathf.Clamp(Vector3.Dot(dirs[c], s.dir), -1f, 1f)) * radius;
-                if (ang < s.radiusM * 1.25f) { nearSite = true; break; }
+                float excl = s.shape == ForestShape.Belt ? s.lengthM + s.radiusM + 60f : s.radiusM + 60f;
+                if (ang < excl) { nearSite = true; break; }
             }
             if (!nearSite) order.Add(c);
         }
@@ -1850,7 +1966,7 @@ public class PlanetManager : CelestialBody
 
         foreach (int c in order)
         {
-            if (_groveSites.Count >= 160) break;
+            if (_groveSites.Count >= 240) break;
             Vector3 d = dirs[c];
             bool farEnough = true;
             foreach (var g in _groveSites)
@@ -1880,11 +1996,22 @@ public class PlanetManager : CelestialBody
         var siteDirs = new Vector3[siteCount];
         var siteR = new float[siteCount];
         var siteS = new float[siteCount];
+        var siteShape = new byte[siteCount];
+        var siteAxis = new Vector3[siteCount];
+        var siteAxis2 = new Vector3[siteCount];
+        var siteLen = new float[siteCount];
+        var siteExp = new float[siteCount];   // 场剖面指数：海平顶（0.85）、带 1.0、斑心密（1.1）
         for (int s = 0; s < siteCount; s++)
         {
             siteDirs[s] = _forestSites[s].dir;
             siteR[s] = _forestSites[s].radiusM;
             siteS[s] = _forestSites[s].strength;
+            siteShape[s] = (byte)_forestSites[s].shape;
+            siteAxis[s] = _forestSites[s].axis;
+            siteAxis2[s] = Vector3.Cross(_forestSites[s].dir, _forestSites[s].axis).normalized;
+            siteLen[s] = _forestSites[s].lengthM;
+            siteExp[s] = _forestSites[s].shape == ForestShape.Sea ? 0.78f
+                       : _forestSites[s].shape == ForestShape.Belt ? 1.0f : 1.1f;
         }
         var groveDirs = new Vector3[groveCount];
         var groveR = new float[groveCount];
@@ -1899,18 +2026,40 @@ public class PlanetManager : CelestialBody
             if (Wet[i]) { _forestField[i] = 0f; return; }
             Vector3 d = Directions[i];
             float f = 0f;
+            // 边界啃蚀噪声每顶点只算一次（65 万顶点 × 20 站点逐次算 Fbm 会拖慢重建）
+            float edgeN = (Fbm(d * 26f, 811, 3) - 0.5f) * 2f;
             for (int s = 0; s < siteCount; s++)
             {
                 float cosA = Vector3.Dot(d, siteDirs[s]);
-                if (cosA < 0.5f) continue;
-                float angM = Mathf.Acos(cosA) * radius;
-                if (angM > siteR[s] * 1.45f) continue;
-                // 边界啃蚀噪声与撒树共用同一公式，保证「图上有林就有树」
-                float wob = 1f + 0.30f * (Fbm(d * 26f, 811, 3) - 0.5f) * 2f;
-                float u = angM / (siteR[s] * Mathf.Max(0.55f, wob));
-                if (u >= 1f) continue;
-                float v = Mathf.Pow(1f - u, 1.2f) * siteS[s];
-                if (v > f) f = v;
+                if (cosA < 0.35f) continue;
+                if (siteShape[s] == (byte)ForestShape.Belt)
+                {
+                    float roughM = Mathf.Acos(cosA) * radius;
+                    if (roughM > siteLen[s] + siteR[s] * 1.45f) continue;
+                    // 带 = 椭圆场：切平面局部坐标 (x/半长)² + (y/半宽)²，边缘同样被噪声啃。
+                    // rel 的模长是 sinA（单位球面，≤1），必须先乘 radius 换算成米再除物理半长——
+                    // 否则 u≈sinA/568≈0，整条带会把整个半球都染成高场值（实测 91.6% 陆地 >0.7 的元凶）。
+                    Vector3 rel = (d - siteDirs[s] * cosA) * radius;
+                    float x = Vector3.Dot(rel, siteAxis[s]) / Mathf.Max(1f, siteLen[s]);
+                    float y = Vector3.Dot(rel, siteAxis2[s]) / Mathf.Max(1f, siteR[s]);
+                    float wob = 1f + 0.30f * edgeN;
+                    float u = Mathf.Sqrt(x * x + y * y) / Mathf.Max(0.55f, wob);
+                    if (u >= 1f) continue;
+                    float v = Mathf.Pow(1f - u, siteExp[s]) * siteS[s];
+                    if (v > f) f = v;
+                }
+                else
+                {
+                    float angM = Mathf.Acos(cosA) * radius;
+                    if (angM > siteR[s] * 1.45f) continue;
+                    // 林海啃边幅度更大（±40%），轮廓读起来是「一大片不规则的林海」不是圆盘
+                    float wobAmp = siteShape[s] == (byte)ForestShape.Sea ? 0.40f : 0.30f;
+                    float wob = 1f + wobAmp * edgeN;
+                    float u = angM / (siteR[s] * Mathf.Max(0.55f, wob));
+                    if (u >= 1f) continue;
+                    float v = Mathf.Pow(1f - u, siteExp[s]) * siteS[s];
+                    if (v > f) f = v;
+                }
             }
             for (int g = 0; g < groveCount; g++)
             {
@@ -1925,15 +2074,25 @@ public class PlanetManager : CelestialBody
             }
             _forestField[i] = Mathf.Clamp01(f);
         });
-        int hot = 0;
-        float fmax = 0f, fsum = 0f;
+        int land = 0;
+        var buckets = new int[6];   // 0.05/0.16/0.25/0.45/0.7 分档
+        float fmax = 0f;
         for (int i = 0; i < n; i++)
         {
-            if (_forestField[i] > 0.30f) hot++;
-            fmax = Mathf.Max(fmax, _forestField[i]);
-            fsum += _forestField[i];
+            if (Wet[i]) continue;
+            land++;
+            float v = _forestField[i];
+            if (v > 0.70f) buckets[5]++;
+            else if (v > 0.45f) buckets[4]++;
+            else if (v > 0.25f) buckets[3]++;
+            else if (v > 0.16f) buckets[2]++;
+            else if (v > 0.05f) buckets[1]++;
+            fmax = Mathf.Max(fmax, v);
         }
-        Debug.Log($"[Forest] 成林势 max={fmax:F2} mean={fsum / n:F4} >0.3 的顶点={hot}（{hot * 100f / n:F1}%）");
+        float pct(int k) => buckets[k] * 100f / Mathf.Max(1, land);
+        Debug.Log($"[Forest] 成林势 max={fmax:F2} 陆地顶点={land} | " +
+                  $"0.05-0.16={pct(1):F1}%  0.16-0.25={pct(2):F1}%  0.25-0.45={pct(3):F1}%  " +
+                  $"0.45-0.7={pct(4):F1}%  >0.7={pct(5):F1}% | 视觉森林(>0.16)={pct(2) + pct(3) + pct(4) + pct(5):F1}%（目标≥30%）");
     }
 
     /// <summary>某个方向周边 8 个采样点里是否有水（用于河畔柳林判定，不依赖顶点索引）。</summary>
@@ -2055,14 +2214,18 @@ public class PlanetManager : CelestialBody
         // 预算必须留够树簇/荒漠：全给主林会让林外零散小树消失
         int patchQuota = Mathf.RoundToInt(budget * 0.68f);
         int satQuota = Mathf.RoundToInt(budget * 0.06f);
-        int groveQuota = Mathf.RoundToInt(budget * 0.14f);
-        int desertQuota = Mathf.RoundToInt(budget * 0.06f);
+        int groveQuota = Mathf.RoundToInt(budget * 0.11f);
+        int desertQuota = Mathf.RoundToInt(budget * 0.07f);
         int loneQuota = Mathf.Max(0, budget - patchQuota - satQuota - groveQuota - desertQuota);
 
         foreach (var site in _forestSites)
             FillForestPatch(site, grid);
         foreach (var site in _forestSites)
+        {
+            // 林海/带自身连续成片，不需要卫星坨；卫星小树林只缀在斑块林缘
+            if (site.shape != ForestShape.Patch) continue;
             FillSatelliteGroves(site, Mathf.Max(0, satQuota - (SatellitePlaced())), grid);
+        }
         FillScatteredGroves(groveQuota, grid);
         FillDesertGrove(desertQuota, grid);
         FillLoneTrees(loneQuota, grid);
@@ -2098,18 +2261,40 @@ public class PlanetManager : CelestialBody
 
         for (int a = 0; a < attempts && placed < site.quota && _trees.Count < treeCount; a++)
         {
-            float ru = TreeHash(a * 0.371f, c.x, c.z, 801);
-            float ra = TreeHash(a * 0.537f, c.y, c.x, 802) * Mathf.PI * 2f;
-            float localR = site.radiusM * Mathf.Sqrt(ru);
-            Vector3 tangent = t1 * Mathf.Cos(ra) + t2 * Mathf.Sin(ra);
-            float angM = localR * angScale;
-            Vector3 d = (c * Mathf.Cos(angM) + tangent * Mathf.Sin(angM)).normalized;
+            Vector3 d;
+            if (site.shape == ForestShape.Belt)
+            {
+                // 带 = 椭圆参数化：沿长轴均匀 t∈[-1,1]，短轴按面积均匀 √(u)，符号随机
+                float tB = TreeHash(a * 0.371f, c.x, c.z, 801) * 2f - 1f;
+                float rrB = TreeHash(a * 0.537f, c.y, c.x, 802);
+                float side = TreeHash(a * 0.617f, c.z, c.y, 803) > 0.5f ? 1f : -1f;
+                float yB = site.radiusM * Mathf.Sqrt(rrB) * side;
+                float angT = tB * site.lengthM / Mathf.Max(1f, radius);
+                Vector3 baseDir = (c * Mathf.Cos(angT) + site.axis * Mathf.Sin(angT)).normalized;
+                float angY = Mathf.Abs(yB) / Mathf.Max(1f, radius);
+                Vector3 t2B = Vector3.Cross(c, site.axis).normalized;
+                d = (baseDir * Mathf.Cos(angY) + t2B * (Mathf.Sin(angY) * Mathf.Sign(yB))).normalized;
+            }
+            else
+            {
+                float ru = TreeHash(a * 0.371f, c.x, c.z, 801);
+                float ra = TreeHash(a * 0.537f, c.y, c.x, 802) * Mathf.PI * 2f;
+                float localR = site.radiusM * Mathf.Sqrt(ru);
+                Vector3 tangent = t1 * Mathf.Cos(ra) + t2 * Mathf.Sin(ra);
+                float angM = localR * angScale;
+                d = (c * Mathf.Cos(angM) + tangent * Mathf.Sin(angM)).normalized;
+            }
 
             if (!TrySampleVertex(d, out float elev, out float arid, out float shore, out float pot)) continue;
             if (pot < 0.06f) continue;
-            if (com.desert ? arid < _aridCut - 0.005f : arid > _aridCut + com.aridMax) continue;
-            if (elev > com.elevMax + 3f) continue;
-            if (shore < com.shoreMin || shore > com.shoreMax) continue;
+            // 林海面积大，圆内边缘会略旱/略高：气候宽容 ±0.06 / +6m，只有明显出界才砍
+            float aridSlack = site.shape == ForestShape.Sea ? 0.06f : 0f;
+            float elevSlack = site.shape == ForestShape.Sea ? 6f : 3f;
+            if (com.desert ? arid < _aridCut - 0.005f : arid > _aridCut + com.aridMax + aridSlack) continue;
+            if (elev > com.elevMax + elevSlack) continue;
+            // 贴水带（河谷/荒漠河岸）横向覆盖更宽的 shore 区间，落位容差 +45m
+            float shoreSlack = site.shape == ForestShape.Belt && com.shoreMax < 999f ? 45f : 0f;
+            if (shore < com.shoreMin || shore > com.shoreMax + shoreSlack) continue;
 
             // 心密缘疏：接受概率 = 成林势（数据层），中心几乎必放、林缘自然稀疏
             if (TreeHash(a * 0.911f, d.x, d.y, 812) > pot * 1.6f) continue;
@@ -2244,7 +2429,7 @@ public class PlanetManager : CelestialBody
                 if (!TrySampleVertex(d, out float elev, out float arid, out float shore, out _)) continue;
                 if (com.desert ? arid < _aridCut + 0.005f : arid > _aridCut + com.aridMax) continue;
                 if (elev > com.elevMax + 3f) continue;
-                if (shore < Mathf.Max(com.shoreMin, 30f)) continue;
+                if (shore < 35f) continue;
 
                 float h = TreeDistributionCore.SampleHeight(sp, TreeHash(a * 0.677f, d.y, d.x, 846));
                 float spacing = TreeDistributionCore.CanopyWidthM(sp, h) * Mathf.Lerp(1.9f, 0.85f, 1f - localR / grove.radiusM);

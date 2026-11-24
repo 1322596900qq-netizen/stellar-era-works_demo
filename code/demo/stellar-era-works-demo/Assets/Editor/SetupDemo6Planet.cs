@@ -72,7 +72,7 @@ public static class SetupDemo6Planet
         SetBool(so, "enableTrees", true);
         // v6.0：树量按 6km 定标（8000 棵），每大陆森林斑块 4 处（群落制，见 docs/代码设计/21）；成林势本身已按气候带收敛，不再靠数量堆密度
         SetInt(so, "forestClusterCount", 4);
-        SetInt(so, "treeCount", 16000);
+        SetInt(so, "treeCount", 26000);
         SetFloat(so, "coastClearMeters", 165f);
         SetBool(so, "buildOnAwake", true);
         so.ApplyModifiedPropertiesWithoutUndo();

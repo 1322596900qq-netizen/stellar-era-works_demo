@@ -152,7 +152,7 @@ Shader "LittlePlanet/VertexColorLit"
                 float3 dnF = normalize(objPos);
                 float2 ruvF = float2(atan2(dnF.z, dnF.x) * 0.15915494 + 0.5,
                                      asin(clamp(dnF.y, -1.0, 1.0)) * 0.31830989 + 0.5);
-                float forestFloor = smoothstep(0.02, 0.16, tex2D(_ResMaskTex, ruvF).r);
+                float forestFloor = smoothstep(0.01, 0.10, tex2D(_ResMaskTex, ruvF).r);
                 c.rgb = lerp(c.rgb, c.rgb * float3(0.45, 0.75, 0.38), forestFloor * 0.95);
             }
 
