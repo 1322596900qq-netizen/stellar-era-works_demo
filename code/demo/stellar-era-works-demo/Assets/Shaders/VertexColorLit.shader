@@ -143,18 +143,8 @@ Shader "LittlePlanet/VertexColorLit"
                              saturate(fuzz) * litAmp * grassBiome);
             }
 
-            // ---- v6.1 林地地色（数据层→UI）：成林势>0 的地面压成偏冷的深绿 ----
-            // 星球全景读成一片片深绿林斑（树冠 + 林下阴影的合成色），
-            // 近景读成林下落叶层的阴影感。与资源层森林通道同源（_ResMaskTex.R），
-            // 资源层 UI 打开时走自己的调色，这里不再重复叠加。
-            if (_ResLayerOn < 0.5)
-            {
-                float3 dnF = normalize(objPos);
-                float2 ruvF = float2(atan2(dnF.z, dnF.x) * 0.15915494 + 0.5,
-                                     asin(clamp(dnF.y, -1.0, 1.0)) * 0.31830989 + 0.5);
-                float forestFloor = smoothstep(0.01, 0.10, tex2D(_ResMaskTex, ruvF).r);
-                c.rgb = lerp(c.rgb, c.rgb * float3(0.45, 0.75, 0.38), forestFloor * 0.95);
-            }
+            // v6.3：林地不再压深绿地色——树砍掉后地面应和普通草地一样；
+            // 森林的视觉完全由树本身承担，资源层 UI（_ResLayerOn）另有自己的调色。
 
             // 水下：这里不再把地面涂成青绿色，只做“光在水中衰减”——
             // v3.1：衰减范围拉长到 40m，浅海几乎完整保留亮沙底（通透见底），
