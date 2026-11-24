@@ -23,11 +23,11 @@ public class CelestialLightingConfig : ScriptableObject
     public Color sunColorDay = new Color(1f, 0.97f, 0.90f, 1f);
 
     /// <summary>
-    /// 白昼环境光颜色，默认 (0.11, 0.13, 0.15)。
-    /// 取值依据：夜侧/掠射只靠平行光 Lambert 时若 ambient≈0.045 会「死黑」；
-    /// 略抬环境当作天光，仍由主光主导明暗，不改写地表 albedo。
+    /// 白昼环境光颜色，默认 (0.33, 0.36, 0.40)。
+    /// 2026-11-24 修正：工程由 Linear 回退 Gamma 后，原 0.11 是「线性值」，换算成 sRGB 约 0.37；
+    /// 直接沿用 0.11 会让背光面/地表压得过暗（人物发黑）。这里按 Gamma 空间重新标定为 sRGB 值。
     /// </summary>
-    public Color ambientDay = new Color(0.11f, 0.13f, 0.15f, 1f);
+    public Color ambientDay = new Color(0.33f, 0.36f, 0.40f, 1f);
 
     /// <summary>
     /// 平行光强度（无量纲），默认 0.85。
@@ -55,9 +55,9 @@ public class CelestialLightingConfig : ScriptableObject
     public Color sunColorDusk = new Color(0.90f, 0.33f, 0.12f, 1f);
 
     /// <summary>
-    /// 贴地夕阳时环境光颜色，默认 (0.09, 0.035, 0.06)。
+    /// 贴地夕阳时环境光颜色，默认 (0.16, 0.08, 0.09)（Gamma 空间 sRGB 值，随 ambientDay 同步标定）。
     /// </summary>
-    public Color ambientDusk = new Color(0.07f, 0.025f, 0.04f, 1f);
+    public Color ambientDusk = new Color(0.16f, 0.08f, 0.09f, 1f);
 
     /// <summary>
     /// 晨昏/黎明 N·L 半宽（无量纲，|N·L| 阈值），默认 0.42（约 ±24°）。

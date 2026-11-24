@@ -75,7 +75,8 @@ public static class Demo6VillagerEditCapture
         // 2. 放置组件（编辑模式手动挂；PlaceVillagerAt 内部懒取 planet）
         var placementGo = new GameObject("VillagerPlacementV61");
         var placement = placementGo.AddComponent<ChibiV61.VillagerPlacementV61>();
-        P("placement added");
+        placement.EnsureCharFill();          // 编辑模式不会走 Awake/LateUpdate，手动建补光
+        P("placement added + char fill");
 
         Vector3 sunTo = SunToDir();
         P("sunToDir=" + sunTo.ToString("F3"));
@@ -172,20 +173,20 @@ public static class Demo6VillagerEditCapture
             sun.shadows = LightShadows.Soft;
         }
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.11f, 0.13f, 0.15f, 1f);
+        RenderSettings.ambientLight = new Color(0.33f, 0.36f, 0.40f, 1f);
         RenderSettings.ambientIntensity = 1f;
 
         Shader.SetGlobalVector("_SunDir", sunTo);
         Shader.SetGlobalColor("_SunColor", new Color(1f, 0.97f, 0.90f, 1f));
-        Shader.SetGlobalColor("_Ambient", new Color(0.11f, 0.13f, 0.15f, 1f));
+        Shader.SetGlobalColor("_Ambient", new Color(0.33f, 0.36f, 0.40f, 1f));
         var grass = UnityEngine.Object.FindObjectOfType<GrassManager>();
         if (grass != null)
         {
             grass.sunDirection = sunTo;
             grass.sunColor = new Color(1f, 0.97f, 0.90f, 1f);
-            grass.ambientColor = new Color(0.11f, 0.13f, 0.15f, 1f);
+            grass.ambientColor = new Color(0.33f, 0.36f, 0.40f, 1f);
         }
-        P("runtime lighting applied: sun=0.85 ambient=0.11 flat");
+        P("runtime lighting applied: sun=0.85 ambient=0.33 flat");
     }
 
     // 指向太阳的方向（场景方向光 -forward）
@@ -236,6 +237,10 @@ public static class Demo6VillagerEditCapture
         cam.nearClipPlane = 0.05f;
         cam.farClipPlane = Mathf.Max(cam.farClipPlane, 1000f);
         cam.fieldOfView = 40f;
+
+        // 角色补光朝向同步到相机（运行时由 LateUpdate 做；编辑模式这里手动一次）
+        var charFill = GameObject.Find("VillagerFillLight");
+        if (charFill != null) charFill.transform.rotation = cam.transform.rotation;
 
         // 诊断：目标村民的子对象与材质
         var sb = new System.Text.StringBuilder();

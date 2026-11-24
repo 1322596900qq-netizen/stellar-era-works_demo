@@ -1,4 +1,4 @@
-// 【Demo6 放置人】运行时功能：IMGUI 按钮 + 左键在星球地面放置村民（最多 10 个）
+// 【Demo6 放置人】运行时功能：显眼按钮 + V 热键 + 左键在星球地面放置村民（最多 10 个）
 //
 // 放置规则（与树木一致，禁止写死半径）：
 //   1. 左键射线与「基准球面」(radius) 数学求交 → 得到地心连线方向（不依赖物理 collider）；
@@ -6,8 +6,12 @@
 //      （坑比基准面低、山比基准面高，全部贴合实际地形，绝不是理想球面投影）；
 //   3. 位置 = planet.TransformPoint(dir × (radius + elevation))，up = 地心连线方向 → 脚站在地面上。
 //
-// UI 采用工程同款 IMGUI（OnGUI），避免 uGUI 包依赖。
-// 装配：RuntimeInitializeOnLoadMethod 自动执行，只在 Demo6 场景生效。
+// 光照：FBX 材质存的是 Blender 的线性色，工程是 Gamma 空间 → 直接显示会偏暗。
+//   这里按材质名重赋同源 sRGB hex，并给角色单独一层 + 相机跟随补光（只照角色，不影响星球），
+//   再叠一点自发光兜底，保证任何角度都不是黑脸。
+//
+// UI：IMGUI（OnGUI），[DefaultExecutionOrder(2000)] 最后绘制，保证浮在其他 HUD 之上。
+// 装配：RuntimeInitializeOnLoadMethod + sceneLoaded，Demo6 直接打开或从菜单加载都能出现。
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -15,9 +19,11 @@ using UnityEngine.SceneManagement;
 
 namespace ChibiV61
 {
+    [DefaultExecutionOrder(2000)]
     public class VillagerPlacementV61 : MonoBehaviour
     {
         const int MaxVillagers = 10;
+        const int VillagerLayer = 6;          // TagManager 第 7 层（索引 6）命名为 Villager
         const string ResDir = "Villagers/";
 
         static readonly string[] VillagerIds =
@@ -27,7 +33,7 @@ namespace ChibiV61
         };
 
         // 与 Gemini Chibi_Foundation_Villagers_V61_r10.py build_palette() 同源的 sRGB hex
-        // （FBX 导出的线性色被 Unity 按 sRGB 二次转换会偏橙，按名字重赋同源色）
+        // （FBX 里的 _Color 是线性值，Gamma 工程直接显示会暗一档，必须按名字重赋 sRGB）
         static readonly Dictionary<string, string> MatHex = new Dictionary<string, string>
         {
             { "Mat_Skin", "#F2B47E" }, { "Mat_Villager_Face", "#F2B47E" },
@@ -44,26 +50,50 @@ namespace ChibiV61
 
         PlanetManager _planet;
         Camera _cam;
+        Light _charFill;
         string _hint = "";
         readonly List<GameObject> _placed = new List<GameObject>();
         bool _placing;
         Rect _btnRect;
         bool _pointerOverUi;
         int _uiClickFrame = -1;
+        GUIStyle _btnStyle, _hintStyle, _panelStyle, _crossStyle, _toastStyle;
+        float _toastUntil;
+        bool _guiLogged;
 
         public int PlacedCount => _placed.Count;
+        public bool IsPlacing => _placing;
 
         /// <summary>取第 i 个已放置村民（0 基）；供调试截图 / 后续行为系统遍历。</summary>
         public GameObject GetPlacedAt(int i) => (i >= 0 && i < _placed.Count) ? _placed[i] : null;
 
+        static bool _hooked;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
         {
-            string scene = SceneManager.GetActiveScene().name;
-            if (!scene.Contains("Demo6")) return;               // 只在 Demo6 生效
+            if (!_hooked)
+            {
+                _hooked = true;
+                SceneManager.sceneLoaded += (s, m) => TryBootstrap(s);
+            }
+            TryBootstrap(SceneManager.GetActiveScene());
+        }
+
+        static void TryBootstrap(Scene scene)
+        {
+            if (!scene.IsValid() || string.IsNullOrEmpty(scene.name)) return;
+            if (scene.name.IndexOf("Demo6", System.StringComparison.OrdinalIgnoreCase) < 0) return;
             if (FindObjectOfType<VillagerPlacementV61>() != null) return;
             var go = new GameObject("VillagerPlacementV61");
             go.AddComponent<VillagerPlacementV61>();
+            Debug.Log("[Place] VillagerPlacementV61 bootstrapped in " + scene.name);
+        }
+
+        void Awake()
+        {
+            EnsureCharFill();
+            _toastUntil = Time.time + 10f;      // 开局提示 10 秒，保证一眼看到按钮
         }
 
         void TogglePlacing()
@@ -86,27 +116,67 @@ namespace ChibiV61
         void OnGUI()
         {
             if (_planet == null) _planet = FindObjectOfType<PlanetManager>();
-            string btnLabel = _placing ? "放置中…点击退出" : "放置人 (" + _placed.Count + "/10)";
-            _btnRect = new Rect((Screen.width - 240f) * 0.5f, 20f, 240f, 44f);
 
-            // IMGUI 与 Update 同一帧：记录指针是否在按钮上，避免「点按钮顺便放了一个人」
-            var e = Event.current;
-            if (e != null)
-                _pointerOverUi = _btnRect.Contains(e.mousePosition);
-            else
-                _pointerOverUi = false;
-
-            if (GUI.Button(_btnRect, btnLabel)) TogglePlacing();
-            if (!string.IsNullOrEmpty(_hint))
+            // 设置/资源层/昼夜等模态面板打开时不抢输入
+            if (PlanetCameraInputController.SettingsOpen
+                || PlanetResourceLayerOverlay.IsOpen
+                || PlanetDayNightLayerOverlay.IsOpen
+                || PlanetStripeDebugOverlay.IsOpen)
             {
-                var style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 20 };
-                style.normal.textColor = new Color(1f, 0.95f, 0.72f);
-                GUI.Label(new Rect((Screen.width - 800f) * 0.5f, 72f, 800f, 34f), _hint, style);
+                _pointerOverUi = false;
+                return;
+            }
+
+            EnsureStyles();
+
+            const float W = 360f, H = 64f, Margin = 26f;
+            _btnRect = new Rect((Screen.width - W) * 0.5f, Screen.height - H - Margin, W, H);
+
+            // 提示条（按钮上方）
+            string tip = _placing
+                ? (_hint.Length > 0 ? _hint : "左键点击地面放置村民")
+                : "点下方按钮 或 按 V 进入放置模式（上限 10 人）";
+            var tipRect = new Rect((Screen.width - 620f) * 0.5f, _btnRect.y - 46f, 620f, 34f);
+            GUI.Box(tipRect, GUIContent.none, _panelStyle);
+            GUI.Label(tipRect, tip, _hintStyle);
+
+            // 主按钮：变色 + 大字，保证一眼能看到
+            GUI.backgroundColor = _placing
+                ? new Color(1f, 0.55f, 0.22f)
+                : new Color(0.25f, 0.72f, 0.98f);
+            if (GUI.Button(_btnRect, _placing ? "● 放置中（点此退出）" : "放置人  (" + _placed.Count + "/10)", _btnStyle))
+                TogglePlacing();
+            GUI.backgroundColor = Color.white;
+
+            // 指针在按钮或提示条上都不算放置点击
+            var e = Event.current;
+            _pointerOverUi = e != null && (tipRect.Contains(e.mousePosition) || _btnRect.Contains(e.mousePosition));
+
+            // 放置模式：鼠标位置画准星
+            if (_placing && e != null)
+            {
+                var mr = new Rect(e.mousePosition.x - 16f, e.mousePosition.y - 16f, 32f, 32f);
+                GUI.Label(mr, "+", _crossStyle);
+            }
+
+            // 开局提示：10 秒内常驻，明确告诉玩家按钮在哪
+            if (Time.time < _toastUntil && !_placing)
+            {
+                var tr = new Rect((Screen.width - 700f) * 0.5f, Screen.height * 0.32f, 700f, 84f);
+                GUI.Box(tr, GUIContent.none, _panelStyle);
+                GUI.Label(tr, "要放人？按 V 或点屏幕底部中间的「放置人」按钮\n然后左键点地面（最多 10 人）", _toastStyle);
+            }
+
+            if (!_guiLogged)
+            {
+                _guiLogged = true;
+                Debug.Log("[Place] OnGUI 已绘制：按钮 rect=" + _btnRect);
             }
         }
 
         void Update()
         {
+            if (Input.GetKeyDown(KeyCode.V)) TogglePlacing();
             if (!_placing || _planet == null || !_planet.IsBuilt) return;
             if (Time.frameCount == _uiClickFrame) return;      // 切模式的那一下不放置
             if (_pointerOverUi) return;                        // 指针在按钮上不放置
@@ -127,6 +197,61 @@ namespace ChibiV61
                     }
                 }
             }
+        }
+
+        void LateUpdate()
+        {
+            // 角色补光跟随相机：始终从镜头方向补，脸不会黑
+            EnsureCharFill();
+            if (_cam == null) _cam = Camera.main;
+            if (_charFill == null || _cam == null) return;
+            _charFill.transform.rotation = Quaternion.LookRotation(_cam.transform.forward, _cam.transform.up);
+        }
+
+        /// <summary>确保角色补光存在（截图脚本在编辑模式下也要显式调一次）。</summary>
+        public void EnsureCharFill()
+        {
+            if (_charFill != null) return;
+            var go = new GameObject("VillagerFillLight");
+            go.transform.SetParent(transform, false);
+            _charFill = go.AddComponent<Light>();
+            _charFill.type = LightType.Directional;
+            _charFill.color = new Color(1f, 0.97f, 0.92f);
+            _charFill.intensity = 0.40f;
+            _charFill.shadows = LightShadows.None;
+            _charFill.cullingMask = 1 << VillagerLayer;   // 只照角色层，不影响星球
+        }
+
+        void EnsureStyles()
+        {
+            if (_btnStyle != null) return;
+            _btnStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 24,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+            };
+            _hintStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 18,
+                alignment = TextAnchor.MiddleCenter,
+            };
+            _hintStyle.normal.textColor = new Color(1f, 0.95f, 0.78f);
+            _panelStyle = new GUIStyle(GUI.skin.box);
+            _crossStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 30,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+            };
+            _crossStyle.normal.textColor = new Color(1f, 0.85f, 0.35f);
+            _toastStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 22,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true,
+            };
+            _toastStyle.normal.textColor = new Color(1f, 0.96f, 0.85f);
         }
 
         /// <summary>屏幕射线 → 基准球面交点 → 地心连线方向（本地坐标）。miss 返回 false。</summary>
@@ -171,10 +296,17 @@ namespace ChibiV61
             if (prefab == null) { Debug.LogError("[Place] Resources 缺少 " + ResDir + id); return null; }
             var go = Instantiate(prefab, pos, GroundRotation(up));
             go.name = "Villager_" + _placed.Count.ToString("00") + "_" + id;
+            SetLayerRecursive(go, VillagerLayer);
             ApplyHexColors(go);
             _placed.Add(go);
             Debug.Log("[Place] " + go.name + " @ elev=" + g.elevation.ToString("F1") + "m grass=" + g.grass.ToString("F2"));
             return go;
+        }
+
+        static void SetLayerRecursive(GameObject go, int layer)
+        {
+            go.layer = layer;
+            foreach (Transform child in go.transform) SetLayerRecursive(child.gameObject, layer);
         }
 
         /// <summary>
@@ -207,6 +339,13 @@ namespace ChibiV61
                     Color c = HexColor(hex);
                     if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
                     if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+                    // 微弱自发光兜底：背光面不会压成黑块（Standard 需要 _EMISSION 关键字）
+                    if (m.HasProperty("_EmissionColor"))
+                    {
+                        m.EnableKeyword("_EMISSION");
+                        m.SetColor("_EmissionColor", c * 0.16f);
+                        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    }
                     changed = true;
                 }
                 if (changed) rend.materials = mats;
