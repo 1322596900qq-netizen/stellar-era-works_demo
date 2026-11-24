@@ -966,3 +966,9 @@ Unity 阴影 Soft本身就会让地面出现世界栅格，然后什么都不开
 把blend，fbx，mp4这些大文件全部都写到ignore然后从git剔除掉，然后重新推送
 
 **执行记录**：① 诊断仓库体积——Gitee 警告 907.68MB 超 819MB，`.git` 占 877MB（765MB 为未打包散装对象），历史累计 PNG 531MB / MP4 231MB / FBX 67.8MB / BLEND 54.6MB；② 根因——`.gitignore` 早有 `*.blend/*.fbx/*.mp4` 但存在 `!resource/探索/**/*.blend`、`!*.fbx` 等反否定规则抵消，且 3 个大文件已在早期被 add 跟踪（ignore 对已跟踪文件无效）；mp4 当前未跟踪但历史仍留 7 个对象；③ 修复——删除反否定规则，末尾补大小写不敏感统一规则（`*.[bB][lL][eE][nN][dD]` / `*.[fF][bB][xX]` / `*.[mM][pP]4` 等），`git rm --cached` 剔除 3 个文件（本地 25M/30M/68M 均保留），check-ignore 验证含大写全部命中，无残留跟踪；④ 提交并推送远端。注：此为「止血」，历史对象仍在、Gitee 显示体积不会下降，彻底瘦身需 filter-repo 改写历史（三仓并行需协调）。
+
+## 历史根治：filter-repo 改写全分支历史 + 强推（2026-11-24）
+
+你现在想个办法把历史的那些大文件也全都干掉，讲819MB以下
+
+**执行记录**：① 完整备份仓库到 `D:/gitcode/_backup_cursor2_before_history_rewrite`（2.4G）后再动手；② 诊断——`.git` 877MB，历史累计 PNG 531MB/MP4 231MB/FBX 67.8MB/BLEND 54.6MB；关键发现远端除 dev 外 master+tag 也含 139MB 大文件，只推 dev 无效；③ 安装 git-filter-repo，写 `temp/analyze_blobs.py` 精确生成"当前 HEAD 引用白名单 + 历史 >=1MB 且不在白名单"的删除列表——工作仓库剔除 120 个 blob(500MB)，`.git` 877MB→476MB；④ 发现镜像克隆含 master/tag/4 个 PR refs，直接在镜像生成删除列表（保留 dev 树、删其他分支的大文件，103 个/256MB），filter-repo 改写全 refs，608MB→410MB，4 个超大文件(fbx+2blend+mp4系)全清；⑤ `push --mirror --force` 同步——dev/master/tag 三 refs 强推成功（master 1aca0f6→d8eea14，tag aa99dfe→8a2a648），`refs/pull/*` 被 Gitee 拒（平台隐藏 ref，不影响）；⑥ 工作仓库 fetch 同步+本地 master 对齐远端；dev=3fdf75e 与远端一致。⚠️ Gitee 面板仍显示 1317MB 是服务端未 GC 的旧对象统计，真实推送数据 410MB，需在 Gitee 仓库设置里触发「Repository GC」后统计才会回落；Gitee 提示剩余推送机会有限。
