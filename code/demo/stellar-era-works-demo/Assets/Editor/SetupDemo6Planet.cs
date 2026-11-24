@@ -77,15 +77,19 @@ public static class SetupDemo6Planet
         SetBool(so, "buildOnAwake", true);
         so.ApplyModifiedPropertiesWithoutUndo();
 
-        // 进入 Demo6 时默认正对晨曦洲（ContA：lat 0, lon +90）
+        // 相机初始状态必须用规格默认值，不得自造：
+        //   zoomT = 1（最远整星）→ 滚轮放大时俯角走完整的 90°→5° 平滑曲线（docs/代码设计/10 §3）
+        //   pitchUserDeg = 0（这是「玩家中键拖出来的俯仰偏移」，不是初始视角；写非 0 会把整条曲线整体平移，
+        //   远端点不到 90°、近端提前触底 5° 并锁死剩余缩放行程）
+        // 焦点仍指向晨曦洲，只决定「整星时正对哪块大陆」，不影响缩放曲线。
         PlanetCameraManager rig = UnityEngine.Object.FindObjectOfType<PlanetCameraManager>();
         if (rig != null)
         {
             rig.focusLonDeg = 0f;
             rig.focusLatDeg = 55f;
-            rig.zoomT = 0.68f;
+            rig.zoomT = PlanetCameraConstants.AxisPlanetViewZoomT;   // 1 = 最远整星（与 Demo4 一致）
             rig.yawDeg = 0f;
-            rig.pitchUserDeg = -10f;
+            rig.pitchUserDeg = 0f;                                    // 玩家俯仰偏移，初始必须为 0
             // 缩放方案随半径伸缩：同步序列化值，保证编辑器非运行态也是 6km 的视角档位
             var rigSo = new SerializedObject(rig);
             SerializedProperty zr = rigSo.FindProperty("zoomProfile.planetRadius");
