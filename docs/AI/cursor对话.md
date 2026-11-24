@@ -954,3 +954,15 @@ Unity 阴影 Soft本身就会让地面出现世界栅格，然后什么都不开
 先拉取远端代码看看有没有冲突，如果有冲突就解决冲突，然后将现在的代码和修改内容提交git推送到远端
 
 **执行记录**：① `git fetch origin` 拉取远端 dev，退出码 0；② `git rev-list --left-right --count origin/dev...dev` = `0 0`，本地 dev 与 origin/dev 完全一致，无冲突、无需解决冲突；③ `git status --short --branch` 显示工作区干净（`## dev...origin/dev`），v6.3 全部成果已在提交 2276790、8a64c0f 中推送；④ 按项目习惯将本次任务与执行记录追加至本文档，提交并推送远端。
+
+## 用 Gemini 的 Python 脚本在 Blender 生成 Q 版冬装小人（2026-11-24）
+
+@C:/Users/13225/Downloads/chibi_winter_character.py 这个是Gemini的建模，现在你尝试用它的py生成blender模型试试；随后 @C:/Users/13225/Downloads/chibi_winter_character_1.py 它改了一版本。
+
+**执行记录**：① 定位本机 Blender 4.1.1（D:\Program Files\Blender Foundation\Blender 4.1\blender.exe，经注册表），用 `--background --python` 无界面运行脚本；② 初版产出 `art/探索/Q版冬装小人/`（blend + 正面/侧面/背面/3-4 自检图），61 网格 / 1628 顶点 / 1677 面，四视角自检结构完整无破面；③ 修复版 v1 产出 `art/探索/Q版冬装小人_v1/`，改动=超椭球平滑脸（消除倒角折痕）+ 参数化后半球兜帽（杜绝红色穿模）+ 法线重算，61 网格 / 2810 顶点 / 2907 面，正面证实脸平滑、豆豆眼清晰、无穿模，背面/侧面/3-4 均无破面；④ 两版均逐张看图自检通过；未纳入 git（仓库已超 Gitee 配额）。
+
+## 大文件统一 ignore + 从 git 剔除 + 推送（2026-11-24）
+
+把blend，fbx，mp4这些大文件全部都写到ignore然后从git剔除掉，然后重新推送
+
+**执行记录**：① 诊断仓库体积——Gitee 警告 907.68MB 超 819MB，`.git` 占 877MB（765MB 为未打包散装对象），历史累计 PNG 531MB / MP4 231MB / FBX 67.8MB / BLEND 54.6MB；② 根因——`.gitignore` 早有 `*.blend/*.fbx/*.mp4` 但存在 `!resource/探索/**/*.blend`、`!*.fbx` 等反否定规则抵消，且 3 个大文件已在早期被 add 跟踪（ignore 对已跟踪文件无效）；mp4 当前未跟踪但历史仍留 7 个对象；③ 修复——删除反否定规则，末尾补大小写不敏感统一规则（`*.[bB][lL][eE][nN][dD]` / `*.[fF][bB][xX]` / `*.[mM][pP]4` 等），`git rm --cached` 剔除 3 个文件（本地 25M/30M/68M 均保留），check-ignore 验证含大写全部命中，无残留跟踪；④ 提交并推送远端。注：此为「止血」，历史对象仍在、Gitee 显示体积不会下降，彻底瘦身需 filter-repo 改写历史（三仓并行需协调）。

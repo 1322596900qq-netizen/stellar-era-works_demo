@@ -22,14 +22,11 @@ temp/
 **/Downloads/
 
 # --- Resource modeling assets ---
-# 骨架 .gitkeep 入库；本阶段允许探索目录 blend/fbx 入库便于审核
+# 骨架 .gitkeep 入库；blend/fbx 等二进制大模型不入库（权威副本仅本机保留）
 resource/**
 !resource/**/
 !resource/**/.gitkeep
 !resource/**/README.md
-!resource/探索/**/*.blend
-!resource/探索/**/*.fbx
-!resource/探索/**/*.FBX
 
 # PlanetTwin 二进制（可重建，不入库）
 *.planet.bin
@@ -106,3 +103,15 @@ code/**/*-pid.txt
 **/tripo_cache/
 **/meshy_cache/
 **/*.tmp
+
+# --- 二进制大文件统一不入库（体积过大，权威副本仅本机/网盘保留）---
+# Blender 工程与备份
+*.[bB][lL][eE][nN][dD]
+*.[bB][lL][eE][nN][dD][1-9]
+# 3D 模型
+*.[fF][bB][xX]
+# 视频
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[aA][vV][iI]
+*.[mM][kK][vV]
