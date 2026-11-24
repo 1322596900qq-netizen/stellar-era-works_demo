@@ -105,6 +105,8 @@ public static class Demo6VillagerEditCapture
         P("game camera: " + cam.name + " fov=" + cam.fieldOfView + " far=" + cam.farClipPlane +
           " clearFlags=" + cam.clearFlags + " hdr=" + cam.allowHDR);
 
+        HitTest(planet, cam);
+
         // 模拟运行时 PseudoSunLightManager 的真实光照状态（批处理是编辑模式，不会自动跑）：
         // 主太阳 0.85（配置默认值）+ Fill 0.32 保留 + Flat 环境 0.11 —— 与游戏里看到的一致。
         ApplyRuntimeLighting(sunTo);
@@ -156,6 +158,21 @@ public static class Demo6VillagerEditCapture
         rt.Release();
         UnityEngine.Object.DestroyImmediate(rt);
         P("wrote " + path + " (space view)");
+    }
+
+    // 落点自检：屏幕点 → 射线高程迭代 → 反投影回屏幕，误差应为 ~0px（验证「人物在鼠标正下方」）
+    static void HitTest(PlanetManager planet, Camera cam)
+    {
+        var p = UnityEngine.Object.FindObjectOfType<ChibiV61.VillagerPlacementV61>();
+        if (p == null) { P("hittest: no placement"); return; }
+        var sp = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+        if (!p.TryGetGroundDirFromScreen(sp, out Vector3 d)) { P("hittest: NO HIT"); return; }
+        var g = planet.SampleGround(d);
+        Vector3 world = planet.transform.TransformPoint(d * (planet.radius + g.elevation));
+        Vector3 back = cam.WorldToScreenPoint(world);
+        P("hittest screen=" + sp.ToString("F0") + " back=" + back.ToString("F0") +
+          " err=" + Vector2.Distance(sp, back).ToString("F2") + "px elev=" + g.elevation.ToString("F1") +
+          "m grass=" + g.grass.ToString("F2"));
     }
 
     // 运行时 PseudoSun 的等价实现（数值取 CelestialLightingConfig 默认）：

@@ -254,20 +254,75 @@ namespace ChibiV61
             _toastStyle.normal.textColor = new Color(1f, 0.96f, 0.85f);
         }
 
-        /// <summary>屏幕射线 → 基准球面交点 → 地心连线方向（本地坐标）。miss 返回 false。</summary>
+        /// <summary>屏幕射线 → 与「真实高程场」迭代求交 → 落点方向（星球本地坐标）。miss 返回 false。</summary>
         bool TryGetGroundDir(Ray ray, out Vector3 dirLocal)
         {
             dirLocal = Vector3.zero;
-            Vector3 oc = ray.origin - transform.position;
-            float b = Vector3.Dot(oc, ray.direction);
-            float c = Vector3.Dot(oc, oc) - _planet.radius * _planet.radius;
-            float disc = b * b - c;
-            if (disc < 0f) return false;                        // 射线没打到星球
-            float t = -b - Mathf.Sqrt(disc);
-            if (t < 0f) return false;
-            Vector3 hit = ray.origin + ray.direction * t;
-            dirLocal = _planet.transform.InverseTransformDirection((hit - transform.position).normalized);
+            Transform tr = _planet.transform;
+            Vector3 o = tr.InverseTransformPoint(ray.origin);
+            Vector3 d = tr.InverseTransformDirection(ray.direction);
+            if (d.sqrMagnitude < 1e-8f) return false;
+            d.Normalize();
+
+            float R = _planet.radius;
+            if (!RaySphere(o, d, R, out float t)) return false;      // 先命中基准球，作为初值
+
+            // 固定点迭代：每次用「当前方向的真实高程」重建目标半径，再沿射线重新求交。
+            // 这样落点收敛到**鼠标射线真正打到的那块地表**（山比基准球高、坑比基准球低），
+            // 而不是基准球面上偏后/偏前的位置 —— 之前「不在鼠标下面」就是缺了这一步。
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 p = o + d * t;
+                if (p.sqrMagnitude < 1e-6f) break;
+                Vector3 dir = p.normalized;
+                var g = _planet.SampleGround(dir);
+                float target = R + (g.valid ? g.elevation : 0f);
+                if (!RaySphere(o, d, target, out float t2)) break;
+                if (Mathf.Abs(t2 - t) < 0.02f) { t = t2; break; }
+                t = t2;
+            }
+            Vector3 hit = o + d * t;
+            dirLocal = hit.normalized;
             return true;
+        }
+
+        /// <summary>屏幕坐标 → 地表落点方向（与左键放置同一套射线/高程迭代）。供自检与工具调用。</summary>
+        public bool TryGetGroundDirFromScreen(Vector2 screenPos, out Vector3 dirLocal)
+        {
+            Camera cam = _cam != null ? _cam : Camera.main;
+            if (cam == null) { dirLocal = Vector3.zero; return false; }
+            return TryGetGroundDir(cam.ScreenPointToRay(screenPos), out dirLocal);
+        }
+
+        /// <summary>射线与以球心为原点的球求交（本地空间）；相机在球内时取远交点。</summary>
+        static bool RaySphere(Vector3 o, Vector3 d, float r, out float t)
+        {
+            t = 0f;
+            float b = Vector3.Dot(o, d);
+            float c = Vector3.Dot(o, o) - r * r;
+            float disc = b * b - c;
+            if (disc < 0f) return false;
+            float s = Mathf.Sqrt(disc);
+            t = -b - s;
+            if (t < 0f) t = -b + s;
+            return t >= 0f;
+        }
+
+        /// <summary>经纬度（度）→ 星球本地单位方向。约定与 PlanetCameraManager 一致：lon=atan2(z,x)，lat=asin(y)。</summary>
+        public static Vector3 LatLonToDir(float latDeg, float lonDeg)
+        {
+            float lat = latDeg * Mathf.Deg2Rad;
+            float lon = lonDeg * Mathf.Deg2Rad;
+            float cl = Mathf.Cos(lat);
+            return new Vector3(cl * Mathf.Cos(lon), Mathf.Sin(lat), cl * Mathf.Sin(lon));
+        }
+
+        /// <summary>星球本地方向 → 经纬度（度）。</summary>
+        public static void DirToLatLon(Vector3 dir, out float latDeg, out float lonDeg)
+        {
+            dir = dir.normalized;
+            latDeg = Mathf.Asin(Mathf.Clamp(dir.y, -1f, 1f)) * Mathf.Rad2Deg;
+            lonDeg = Mathf.Atan2(dir.z, dir.x) * Mathf.Rad2Deg;
         }
 
         /// <summary>
@@ -285,22 +340,40 @@ namespace ChibiV61
             if (!g.valid) { Debug.LogWarning("[Place] 采样失败"); return null; }
             if (g.wet) { _hint = "该处是水面，禁止放置"; return null; }
 
-            // 位置 = 地心连线 × (基准半径 + 真实地表高程)，绝不写死半径
-            // 微沉 2cm：三角面插值高程与网格表面在斜面上有极小误差，略沉可避免脚底悬空
-            Vector3 posLocal = dirLocal * (_planet.radius + g.elevation - 0.02f);
-            Vector3 pos = _planet.transform.TransformPoint(posLocal);
-            Vector3 up = _planet.transform.TransformDirection(dirLocal);
+            // 规范坐标：经纬度 + 该点真实高程（以后做网格/存档都用它，XYZ 只作派生）
+            DirToLatLon(dirLocal, out float latDeg, out float lonDeg);
+            float height = g.elevation;
 
             string id = VillagerIds[_placed.Count % VillagerIds.Length];
             var prefab = Resources.Load<GameObject>(ResDir + id);
             if (prefab == null) { Debug.LogError("[Place] Resources 缺少 " + ResDir + id); return null; }
-            var go = Instantiate(prefab, pos, GroundRotation(up));
+
+            var go = Instantiate(prefab);
             go.name = "Villager_" + _placed.Count.ToString("00") + "_" + id;
+
+            // ★ 挂到星球 transform 下：星球自转/拖拽时人物跟着一起转，不再「贴屏幕上漂走」。
+            //   局部坐标 = 地心连线 ×（基准半径 + 该经纬度的真实高程），up = 地心连线。
+            go.transform.SetParent(_planet.transform, false);
+            go.transform.localRotation = GroundRotation(dirLocal);
+            go.transform.localPosition = dirLocal * (_planet.radius + height - 0.02f);
+
+            var site = go.AddComponent<VillagerSiteTag>();
+            site.latDeg = latDeg;
+            site.lonDeg = lonDeg;
+            site.height = height;
+
             SetLayerRecursive(go, VillagerLayer);
             ApplyHexColors(go);
             _placed.Add(go);
-            Debug.Log("[Place] " + go.name + " @ elev=" + g.elevation.ToString("F1") + "m grass=" + g.grass.ToString("F2"));
+            Debug.Log("[Place] " + go.name + " lat=" + latDeg.ToString("F3") + " lon=" + lonDeg.ToString("F3") +
+                      " h=" + height.ToString("F1") + "m grass=" + g.grass.ToString("F2"));
             return go;
+        }
+
+        /// <summary>按经纬度放置（供以后网格/存档/程序化工具调用），返回实例。</summary>
+        public GameObject PlaceAtLatLon(float latDeg, float lonDeg)
+        {
+            return PlaceVillagerAt(LatLonToDir(latDeg, lonDeg));
         }
 
         static void SetLayerRecursive(GameObject go, int layer)
@@ -360,5 +433,19 @@ namespace ChibiV61
                 System.Convert.ToInt32(hex.Substring(2, 2), 16) / 255f,
                 System.Convert.ToInt32(hex.Substring(4, 2), 16) / 255f);
         }
+    }
+
+    /// <summary>
+    /// 村民落点数据（规范坐标）：经纬度（度）+ 高程（米，相对基准半径）。
+    /// 以后做网格、存档、行为系统时以这份数据为准；世界 XYZ 由它派生，不单独存。
+    /// </summary>
+    public sealed class VillagerSiteTag : MonoBehaviour
+    {
+        public float latDeg;
+        public float lonDeg;
+        public float height;
+
+        /// <summary>星球本地单位方向（由经纬度反算）。</summary>
+        public Vector3 LocalDir => VillagerPlacementV61.LatLonToDir(latDeg, lonDeg);
     }
 }
