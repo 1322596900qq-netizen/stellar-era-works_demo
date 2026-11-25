@@ -229,7 +229,7 @@ GameObject:
   serializedVersion: 7
   m_Component:
   - component: {fileID: 404131024}
-  - component: {fileID: 404131023}
+  - component: {fileID: 404131025}
   m_Layer: 0
   m_HasEditorInfo: 1
   m_Name: PlanetGridDemo
@@ -238,39 +238,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &404131023
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 404131022}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe786b229f9742b409bb86cddadfde2a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  radius: 1000
-  equatorLongitudeCount: 512
-  rowsPerHemisphere: 128
-  minLongitudeCount: 8
-  blockSize: 4
-  superBlockSize: 16
-  fineLineLift: 1.2
-  midLineLift: 1.5
-  bigLineLift: 1.8
-  fineVisibleAltitude: 260
-  midVisibleAltitude: 1400
-  bodyMaterial: {fileID: 2100000, guid: 7e4b2cd145d547244bcc5491d5f5fa70, type: 2}
-  fineLineMaterial: {fileID: 2100000, guid: 59079fe995f35da418f3406a24eef91b, type: 2}
-  midLineMaterial: {fileID: 2100000, guid: 681b6971a66fdb8428ea58d36dd2fd75, type: 2}
-  bigLineMaterial: {fileID: 2100000, guid: 2780833c420bbfd45877469b4c7a882f, type: 2}
-  buildOnAwake: 1
-  fineCellSize: 0
-  bandCount: 0
-  totalLatitudeRows: 0
-  totalCells: 0
-  bandSummary: 
 --- !u!4 &404131024
 Transform:
   m_ObjectHideFlags: 0
@@ -286,6 +253,42 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &404131025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 404131022}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc0fc13d8dce7f94db94fc8b5284a418, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  config:
+    planetRadius: 3000
+    targetCellSize: 4
+    chunkSize: 16
+    hemisphereBandCount: 7
+    useAdaptiveLatitudeBands: 1
+    polarCapStartLat: 84
+    polarSectorCount: 8
+    upperSpaceRatio: 0.1
+    lowerSpaceRatio: 0.1
+    maxShellThickness: 0
+    digLayerHeight: 1
+    voxelCubeHeight: 4
+    equatorLongitudeCount: 0
+    equatorCellWidth: 0
+  fineLineColor: {r: 0.26, g: 0.7, b: 0.95, a: 1}
+  chunkLineColor: {r: 0.52, g: 0.94, b: 1, a: 1}
+  bandLineColor: {r: 1, g: 0.7, b: 0.28, a: 1}
+  upperTint: {r: 0.18, g: 0.62, b: 1, a: 1}
+  lowerTint: {r: 1, g: 0.42, b: 0.22, a: 1}
+  rulerColor: {r: 0.35, g: 0.85, b: 1, a: 0.55}
+  sectorsPerBand: 12
+  lonSegmentsPerSector: 24
+  maxLatSegmentsPerBand: 24
 --- !u!1 &782446393
 GameObject:
   m_ObjectHideFlags: 0
@@ -321,7 +324,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   rig: {fileID: 782446396}
-  grid: {fileID: 404131023}
+  controller: {fileID: 404131025}
 --- !u!114 &782446395
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -335,8 +338,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   rig: {fileID: 0}
-  backKey: 27
-  mainMenuScene: MainMenu
 --- !u!114 &782446396
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -352,11 +353,29 @@ MonoBehaviour:
   config: {fileID: 1708576696}
   planetRoot: {fileID: 404131024}
   targetCamera: {fileID: 782446398}
-  zoomT: 0.55
-  focusLonDeg: 28
-  focusLatDeg: 38
+  body: {fileID: 0}
+  zoomProfile:
+    planetRadius: 3000
+    nearAltitudeRatio: 0.0008
+    nearAltitudeMin: 1.2
+    nearAltitudeMax: 400
+    farAltitudeMultiplier: 3.2
+    farAltitudeMin: 900
+    farAltitudeMax: 120000
+    pitchNear: 5
+    pitchFar: 90
+    pitchMin: 5
+    pitchMax: 89.5
+    pitchUserNearMax: 28
+    pitchUserFarMax: 6
+    clearanceRatio: 0.0005
+    clearanceMin: 0.8
+    clearanceMax: 400
+  zoomT: 0.62
+  focusLonDeg: 20
+  focusLatDeg: 22
   yawDeg: 0
-  pitchUserDeg: -18
+  pitchUserDeg: 0
 --- !u!81 &782446397
 AudioListener:
   m_ObjectHideFlags: 0
@@ -542,13 +561,7 @@ MonoBehaviour:
   m_Name: PlanetCameraConfig_Runtime
   m_EditorClassIdentifier: 
   planetRadius: 1000
-  altMin: 55
-  altMax: 3200
   fieldOfView: 35
-  pitchNear: 32
-  pitchFar: 84
-  pitchUserNearMax: 28
-  pitchUserFarMax: 6
   focusBlendStartT: 0.45
   focusBlendStrength: 0.9
   zoomSmoothTime: 0.18

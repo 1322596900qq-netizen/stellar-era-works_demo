@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Demo3 星球分段经纬网格 · 等面积极点8三角 + 立体空间细节预览器</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #03070e; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #e2f1f8; user-select: none; touch-action: none; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; }
+    #canvas-container:active { cursor: grabbing; }
+    .glass { background: rgba(7, 16, 28, 0.84); backdrop-filter: blur(10px); border: 1px solid rgba(56, 189, 248, 0.24); }
+    .btn-chip { transition: all 0.16s ease; }
+    .btn-chip:hover { filter: brightness(1.15); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+    input[type="range"] { accent-color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left: Fully Collapsible Control Drawer -->
+  <div class="fixed top-3 left-3 z-20 pointer-events-auto">
+    <button id="btn-open-panel" class="hidden glass btn-chip px-3 py-2 rounded-xl text-xs font-bold text-cyan-200 shadow-xl flex items-center gap-1.5">
+      <span>☰ 参数与探针</span>
+    </button>
+
+    <div id="main-drawer" class="flex flex-col gap-2 w-[310px] sm:w-[345px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-115px)] overflow-y-auto custom-scroll">
+      <div class="glass rounded-xl p-3 shadow-xl space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h1 class="text-sm font-bold text-cyan-300 tracking-wide">星球网格审核预览器</h1>
+            <p class="text-[11px] text-slate-400">4m×4m 正方格 · 仅最内圈 8 等面积三角</p>
+          </div>
+          <button id="btn-close-panel" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800/90 border border-slate-600/70 text-cyan-200 hover:bg-slate-700">✕ 收起</button>
+        </div>
+
+        <!-- Mode A/B Switch -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-mode-revised" class="btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-500/25 border border-cyan-400 text-cyan-200">
+            ✓ 修订版 · 等面积极心
+          </button>
+          <button id="btn-mode-original" class="btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-700 text-slate-300">
+            原版 · 等角碎片对比
+          </button>
+        </div>
+
+        <!-- Polar Triangle Sector Switch -->
+        <div class="flex items-center justify-between bg-slate-950/60 rounded-lg px-2.5 py-1.5 border border-slate-800 text-[11px]">
+          <span class="text-slate-300">最内圈等面积极心三角</span>
+          <div class="flex gap-1">
+            <button data-polar="6" class="polar-sec-btn btn-chip px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">6 三角</button>
+            <button data-polar="8" class="polar-sec-btn btn-chip px-2 py-0.5 rounded bg-cyan-500/30 border border-cyan-400 text-cyan-200 font-semibold">8 三角</button>
+          </div>
+        </div>
+
+        <!-- Live Cell Probe -->
+        <div class="rounded-lg bg-slate-950/75 border border-slate-800 p-2 text-xs space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400 text-[11px]">实时单格探针（悬停球面）</span>
+            <span id="probe-badge" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300">移至球面</span>
+          </div>
+          <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px] font-mono">
+            <div class="text-slate-400">经纬: <span id="probe-latlon" class="text-slate-100">--</span></div>
+            <div class="text-slate-400">带号: <span id="probe-band" class="text-cyan-300">--</span></div>
+            <div class="text-slate-400">格子: <span id="probe-cell" class="text-slate-100">--</span></div>
+            <div class="text-slate-400">面积: <span id="probe-area" class="text-emerald-300">--</span></div>
+            <div class="text-slate-400">宽×高: <span id="probe-size" class="text-amber-300">--</span></div>
+            <div class="text-slate-400">长宽比: <span id="probe-ratio" class="font-bold text-emerald-300">--</span></div>
+          </div>
+        </div>
+
+        <!-- Camera Quick Jump Presets -->
+        <div>
+          <div class="text-[11px] text-slate-400 mb-1">视角快速定位</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button data-preset="global" class="cam-preset btn-chip px-2 py-1 rounded-md text-[11px] bg-slate-800/90 border border-slate-700 text-slate-200">全球全景</button>
+            <button data-preset="equator" class="cam-preset btn-chip px-2 py-1 rounded-md text-[11px] bg-slate-800/90 border border-slate-700 text-slate-200">赤道 0°</button>
+            <button data-preset="lat65" class="cam-preset btn-chip px-2 py-1 rounded-md text-[11px] bg-slate-800/90 border border-cyan-700/60 text-cyan-200">高纬 65°</button>
+            <button data-preset="lat78" class="cam-preset btn-chip px-2 py-1 rounded-md text-[11px] bg-slate-800/90 border border-amber-600/60 text-amber-200">78° 错位线</button>
+            <button data-preset="northpole" class="cam-preset btn-chip px-2 py-1 rounded-md text-[11px] bg-rose-500/25 border border-rose-400 text-rose-200 font-semibold">北极心 8三角特写</button>
+            <button data-preset="southpole" class="cam-preset btn-chip px-2 py-1 rounded-md text-[11px] bg-slate-800/90 border border-rose-700/60 text-rose-200">南极心特写</button>
+          </div>
+        </div>
+
+        <!-- Sliders & Heatmap -->
+        <div class="pt-1 border-t border-slate-800 space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-semibold text-cyan-200">参数调节</span>
+            <label class="flex items-center gap-1.5 cursor-pointer text-amber-200">
+              <input id="chk-heatmap" type="checkbox" class="rounded" />
+              <span>形变热力着色</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-[11px]">
+            <div>
+              <div class="flex justify-between text-slate-300"><span>半径</span><span id="val-radius" class="font-mono text-cyan-300">3000m</span></div>
+              <input id="inp-radius" type="range" min="1000" max="10000" step="500" value="3000" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-slate-300"><span>半球带数</span><span id="val-bands" class="font-mono text-cyan-300">7</span></div>
+              <input id="inp-bands" type="range" min="4" max="8" step="1" value="7" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-slate-300"><span>极区起纬</span><span id="val-polar" class="font-mono text-cyan-300">84°</span></div>
+              <input id="inp-polar" type="range" min="78" max="88" step="1" value="84" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-slate-300"><span>上下空间</span><span id="val-shell" class="font-mono text-cyan-300">10%R</span></div>
+              <input id="inp-shell" type="range" min="4" max="16" step="1" value="10" class="w-full" />
+            </div>
+          </div>
+
+          <div id="stats-summary" class="text-[10px] text-slate-300 font-mono bg-slate-950/60 rounded-lg p-2 border border-slate-800 leading-relaxed"></div>
+          <div id="band-table" class="text-[10px] font-mono space-y-0.5 text-slate-300"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Center: Compact Controls -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 pointer-events-auto max-w-[calc(100vw-12px)]">
+    <div class="glass rounded-2xl p-1.5 flex flex-wrap justify-center items-center gap-1.5 shadow-2xl">
+      <button id="btn-upper" class="btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-100 whitespace-nowrap">
+        上空间 +10%R
+      </button>
+      <button id="btn-lower" class="btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-orange-100 whitespace-nowrap">
+        下空间 -10%R
+      </button>
+      <button id="btn-local-detail" class="btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-indigo-500/25 border border-indigo-400/80 text-indigo-100 whitespace-nowrap" title="拉近查看局部 4m×4m×4m 立体空间与 1m 挖层细节">
+        立体细节
+      </button>
+      <div class="w-px h-6 bg-slate-700/80 hidden sm:block"></div>
+      <button id="btn-quick-pole" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-rose-500/25 border border-rose-400/80 text-rose-100 whitespace-nowrap">
+        极点8三角
+      </button>
+      <button id="btn-zoom-in" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-200" title="放大">＋</button>
+      <button id="btn-zoom-out" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-200" title="缩小">－</button>
+    </div>
+    <div class="text-[10px] text-slate-400 bg-slate-950/75 px-2.5 py-0.5 rounded-full border border-slate-800/80 whitespace-nowrap">
+      <span id="status-hint">左键顺向拖拽旋转 · 滚轮/双指缩放</span> · 高度 <span id="cam-alt" class="font-mono text-cyan-300">--</span>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. Audited Planet Grid Layout:
+    //    - ONLY innermost core circle (r0 = sqrt(N * cell^2 / PI) ≈ 6.38m) is 8 equal-area triangles (~16 m² each)!
+    //    - Every ring outside r0 (from 6.38m up to polarCapStartLat) steps out by 4m with cell count = multiple of 8
+    //      keeping EVERY cell a near-perfect 4m×4m square (~16 m² area)!
+    // ============================================================
+    const state = {
+      planetRadius: 3000,
+      targetCellSize: 4,
+      chunkSize: 16,
+      hemisphereBandCount: 7,
+      useAdaptive: true,
+      polarCapStartLat: 84,
+      polarSectors: 8,        // 6 or 8 equal-area polar core triangles
+      shellRatio: 0.10,
+      spaceMode: 'none',      // 'none' | 'upper' | 'lower'
+      localDetailOn: false,   // Local 4m×4m×4m 3D cube volume detail inspector
+      showHeatmap: false,
+    };
+
+    let layout = null;
+
+    function getPolarCoreRadiusMeters() {
+      // Exact equal-area radius: (PI * r0^2) / N = cellSize^2  =>  r0 = sqrt(N * cellSize^2 / PI)
+      return Math.sqrt((state.polarSectors * state.targetCellSize * state.targetCellSize) / Math.PI);
+    }
+
+    function buildLayout() {
+      const R = state.planetRadius;
+      const cell = state.targetCellSize;
+      const cs = state.chunkSize;
+      const H = state.hemisphereBandCount;
+
+      const alignUnit = cs * 4;
+      const eqRaw = (2 * Math.PI * R) / cell;
+      const eqLon = Math.max(alignUnit, Math.round(eqRaw / alignUnit) * alignUnit);
+      const eqWidth = (2 * Math.PI * R) / eqLon;
+
+      const edges = new Array(H);
+      if (!state.useAdaptive || H <= 1) {
+        for (let k = 0; k < H; k++) edges[k] = (90 * (k + 1)) / H;
+        edges[H - 1] = 90;
+      } else {
+        const buildable = H - 1;
+        const cosCap = Math.cos((state.polarCapStartLat * Math.PI) / 180);
+        for (let k = 0; k < buildable; k++) {
+          const t = (k + 1) / buildable;
+          const targetCos = Math.pow(cosCap, t);
+          edges[k] = (Math.acos(Math.min(1, Math.max(0, targetCos))) * 180) / Math.PI;
+        }
+        edges[buildable - 1] = state.polarCapStartLat;
+        edges[H - 1] = 90;
+      }
+
+      const r0 = getPolarCoreRadiusMeters();
+      const bands = new Array(H * 2);
+      for (let k = 0; k < H; k++) {
+        const absMin = k === 0 ? 0 : edges[k - 1];
+        const absMax = edges[k];
+        const midAbs = 0.5 * (absMin + absMax);
+        const isPolar = state.useAdaptive && H >= 2 && k === H - 1;
+
+        const arc = R * ((absMax - absMin) * Math.PI) / 180;
+        let rows, lonCount, chunkRows, chunkCols;
+
+        if (isPolar) {
+          // Polar zone: innermost r0 (~6.38m) is N equal-area triangles; outside r0 is concentric 4m square rings!
+          const outerRings = Math.max(1, Math.round(Math.max(0, arc - r0) / cell));
+          rows = outerRings + 1; // +1 for the innermost N-triangle core
+          lonCount = state.polarSectors; // Core count (outer rings grow dynamically by 8x per 4m ring)
+          chunkRows = Math.max(1, Math.ceil(rows / cs));
+          chunkCols = state.polarSectors;
+        } else {
+          rows = Math.max(cs, Math.round(arc / cell / cs) * cs);
+          if (k === 0) {
+            lonCount = eqLon;
+          } else {
+            const raw = (2 * Math.PI * R * Math.cos((midAbs * Math.PI) / 180)) / cell;
+            lonCount = Math.max(cs, Math.round(raw / cs) * cs);
+          }
+          chunkRows = rows / cs;
+          chunkCols = lonCount / cs;
+        }
+
+        const northIdx = H + k;
+        bands[northIdx] = {
+          index: northIdx, latMin: absMin, latMax: absMax,
+          rows, lonCount, chunkRows, chunkCols,
+          rowDeg: (absMax - absMin) / rows, isPolarCap: isPolar
+        };
+        const southIdx = H - 1 - k;
+        bands[southIdx] = {
+          index: southIdx, latMin: -absMax, latMax: -absMin,
+          rows, lonCount, chunkRows, chunkCols,
+          rowDeg: (absMax - absMin) / rows, isPolarCap: isPolar
+        };
+      }
+
+      for (let i = H - 2; i >= 0; i--) {
+        if (!bands[i].isPolarCap && bands[i].lonCount > bands[i + 1].lonCount) {
+          bands[i].lonCount = bands[i + 1].lonCount;
+          bands[i].chunkCols = bands[i].lonCount / cs;
+        }
+      }
+      for (let i = H + 1; i < bands.length; i++) {
+        if (!bands[i].isPolarCap && bands[i].lonCount > bands[i - 1].lonCount) {
+          bands[i].lonCount = bands[i - 1].lonCount;
+          bands[i].chunkCols = bands[i].lonCount / cs;
+        }
+      }
+
+      let totalChunks = 0, totalCells = 0;
+      for (const b of bands) {
+        totalChunks += b.chunkRows * b.chunkCols;
+        totalCells += b.rows * b.lonCount;
+      }
+
+      layout = { R, cell, cs, H, eqLon, eqWidth, edges, bands, totalChunks, totalCells, r0 };
+      return layout;
+    }
+
+    function getCellMetrics(bandIdx, row) {
+      const b = layout.bands[bandIdx];
+      const lat = b.latMin + (row + 0.5) * b.rowDeg;
+      const heightM = layout.R * ((b.rowDeg * Math.PI) / 180);
+      const widthM = (2 * Math.PI * layout.R * Math.cos((lat * Math.PI) / 180)) / b.lonCount;
+      return { widthM, heightM, areaM2: widthM * heightM, ratio: widthM / Math.max(1e-4, heightM), lat };
+    }
+
+    function worldDirToCell(dir) {
+      const latDeg = (Math.asin(Math.max(-1, Math.min(1, dir.y))) * 180) / Math.PI;
+      const lonDeg = (Math.atan2(dir.z, dir.x) * 180) / Math.PI;
+      const clampedLat = Math.max(-89.9999, Math.min(89.9999, latDeg));
+      const absLat = Math.abs(clampedLat);
+
+      let k = layout.H - 1;
+      for (let i = 0; i < layout.H; i++) {
+        if (absLat < layout.edges[i]) { k = i; break; }
+      }
+      const bi = clampedLat >= 0 ? layout.H + k : layout.H - 1 - k;
+      const b = layout.bands[bi];
+      let lon01 = lonDeg / 360;
+      lon01 -= Math.floor(lon01);
+
+      if (b.isPolarCap) {
+        const poleDistM = ((90 - absLat) * Math.PI / 180) * layout.R;
+        const r0 = layout.r0;
+        if (poleDistM < r0) {
+          const sec = Math.floor(lon01 * state.polarSectors);
+          const arcW = (2 * Math.PI * r0) / state.polarSectors;
+          const areaM2 = (Math.PI * r0 * r0) / state.polarSectors;
+          return {
+            latDeg, lonDeg, band: bi, row: 0, col: sec,
+            isPolarCore: true, isPolarSquareRing: false,
+            widthM: arcW, heightM: r0, areaM2, ratio: arcW / r0
+          };
+        } else {
+          const ringIdx = Math.floor((poleDistM - r0) / layout.cell);
+          const ringMidR = r0 + (ringIdx + 0.5) * layout.cell;
+          const mult = state.polarSectors;
+          const ringLonCount = Math.max(mult, mult * Math.round((2 * Math.PI * ringMidR) / (layout.cell * mult)));
+          const col = Math.floor(lon01 * ringLonCount);
+          const widthM = (2 * Math.PI * ringMidR) / ringLonCount;
+          const heightM = layout.cell;
+          return {
+            latDeg, lonDeg, band: bi, row: ringIdx + 1, col,
+            isPolarCore: false, isPolarSquareRing: true,
+            widthM, heightM, areaM2: widthM * heightM, ratio: widthM / heightM
+          };
+        }
+      }
+
+      const row = Math.max(0, Math.min(b.rows - 1, Math.floor((clampedLat - b.latMin) / b.rowDeg)));
+      const col = Math.max(0, Math.min(b.lonCount - 1, Math.floor(lon01 * b.lonCount)));
+      const metrics = getCellMetrics(bi, row);
+      return {
+        latDeg, lonDeg, band: bi, row, col,
+        isPolarCore: false, isPolarSquareRing: false,
+        ...metrics
+      };
+    }
+
+    // ============================================================
+    // 2. Three.js Scene & Equal-Area Polar + Square-Ring Shaders
+    // ============================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.00008, 100);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, logarithmicDepthBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x03070e, 1);
+    container.appendChild(renderer.domElement);
+
+    const PLANET_UNIT_R = 1.0;
+
+    const COMMON_GLSL = `
+      uniform float uPlanetRadius;
+      uniform float uCellSize;
+      uniform float uBandCount;
+      uniform vec4 uBandLatMaxA;
+      uniform vec4 uBandLatMaxB;
+      uniform vec4 uBandLonA;
+      uniform vec4 uBandLonB;
+      uniform vec4 uBandRowsA;
+      uniform vec4 uBandRowsB;
+      uniform float uUsePolarCap;
+      uniform float uPolarSectors;
+      uniform float uChunkSize;
+      uniform float uFineWidth;
+      uniform float uChunkWidth;
+      uniform float uBandWidth;
+      uniform float uShowFine;
+      uniform float uShowChunk;
+      uniform float uShowBand;
+      uniform float uShowSpoke;
+      uniform float uSpokeCount;
+      uniform float uShowHeatmap;
+
+      float pickBand(vec4 a, vec4 b, int i) {
+        if (i == 0) return a.x;
+        if (i == 1) return a.y;
+        if (i == 2) return a.z;
+        if (i == 3) return a.w;
+        if (i == 4) return b.x;
+        if (i == 5) return b.y;
+        if (i == 6) return b.z;
+        return b.w;
+      }
+
+      float gridLineWithFw(float coord, float period, float fwCoord, float widthPx) {
+        period = max(period, 1e-4);
+        float c = coord / period;
+        float f = abs(fract(c + 0.5) - 0.5);
+        float fw = max(fwCoord / period, 1e-6);
+        float dpx = f / fw;
+        float mask = 1.0 - smoothstep(0.0, max(widthPx, 0.85), dpx);
+        float fade = 1.0 - smoothstep(0.38, 0.95, fw);
+        return mask * fade;
+      }
+
+      float gridLine(float coord, float period, float widthPx) {
+        period = max(period, 1e-4);
+        float c = coord / period;
+        float cShift = fract(c + 0.5) - 0.5;
+        float f = abs(cShift);
+        float fw = min(fwidth(c), fwidth(cShift));
+        float dpx = f / max(fw, 1e-6);
+        float mask = 1.0 - smoothstep(0.0, max(widthPx, 0.85), dpx);
+        float fade = 1.0 - smoothstep(0.38, 0.95, fw);
+        return mask * fade;
+      }
+
+      struct GridSample {
+        float fine;
+        float chunk;
+        float band;
+        float spoke;
+        float bandNorm;
+        float aspectRatio;
+        float isPolarCore;
+      };
+
+      GridSample samplePlanetGrid(vec3 dir) {
+        GridSample g;
+        g.isPolarCore = 0.0;
+        float latRad = asin(clamp(dir.y, -1.0, 1.0));
+        float lat = degrees(latRad);
+        float absLat = min(abs(lat), 89.9999);
+        float lonRad = atan(dir.z, dir.x);
+        float lon01 = fract(lonRad / 6.28318530718 + 1.0);
+        float fwLon01 = min(fwidth(lon01), fwidth(fract(lon01 + 0.5) - 0.5));
+
+        int bc = int(max(uBandCount, 1.0));
+        int bi = bc - 1;
+        float latMin = 0.0;
+        float latMax = 90.0;
+        bool found = false;
+
+        for (int k = 0; k < 8; k++) {
+          if (k < bc && !found) {
+            float edge = pickBand(uBandLatMaxA, uBandLatMaxB, k);
+            if (absLat < edge) {
+              bi = k;
+              latMax = edge;
+              latMin = (k == 0) ? 0.0 : pickBand(uBandLatMaxA, uBandLatMaxB, k - 1);
+              found = true;
+            }
+          }
+        }
+        if (!found && bc > 1) {
+          latMin = pickBand(uBandLatMaxA, uBandLatMaxB, bc - 2);
+          latMax = 90.0;
+        }
+
+        float rows = pickBand(uBandRowsA, uBandRowsB, bi);
+        float lonCount = pickBand(uBandLonA, uBandLonB, bi);
+        float bandSpan = max(latMax - latMin, 1e-4);
+        float rowH = bandSpan / max(rows, 1.0);
+
+        bool isPolarBand = (uUsePolarCap > 0.5) && (bi == bc - 1) && (bc >= 2);
+        float cs = max(uChunkSize, 1.0);
+
+        if (isPolarBand) {
+          // Exact equal-area 8-triangle core (r0 ≈ 6.38m) + concentric 4m×4m square rings outside r0!
+          float poleDistM = radians(90.0 - absLat) * uPlanetRadius;
+          float fwDistM = max(fwidth(poleDistM), 1e-4);
+          float r0 = sqrt(uPolarSectors * uCellSize * uCellSize / 3.14159265);
+
+          float dCoreEdge = abs(poleDistM - r0) / fwDistM;
+          float coreRingLine = 1.0 - smoothstep(0.0, max(uChunkWidth * 1.1, 1.0), dCoreEdge);
+
+          if (poleDistM < r0) {
+            g.isPolarCore = 1.0;
+            // ONLY these innermost 8 (or 6) equal-area pie triangles!
+            float triDiv = gridLineWithFw(lon01 * uPolarSectors, 1.0, fwLon01 * uPolarSectors, uChunkWidth * 1.05);
+            g.fine = 0.0;
+            g.chunk = max(triDiv, coreRingLine) * uShowChunk;
+            g.spoke = 0.0;
+            g.aspectRatio = 1.0; // Equal area to 4m×4m square (16 m²)
+          } else {
+            // Concentric 4m rings where EVERY cell stays ~4m×4m square (multiples of polarSectors)!
+            float ringF = (poleDistM - r0) / uCellSize;
+            float ringIdx = floor(ringF);
+            float ringMidR = r0 + (ringIdx + 0.5) * uCellSize;
+            float mult = uPolarSectors;
+            float ringLonCount = max(mult, mult * floor((6.2831853 * ringMidR / (uCellSize * mult)) + 0.5));
+
+            float uLine = gridLineWithFw(lon01 * ringLonCount, 1.0, fwLon01 * ringLonCount, uFineWidth);
+            float vLine = gridLineWithFw(ringF, 1.0, fwDistM / uCellSize, uFineWidth);
+            g.fine = max(uLine, vLine) * uShowFine;
+
+            // Major 8-fold radial spokes + every 4th ring (16m) + core boundary ring
+            float majorSpoke = gridLineWithFw(lon01 * uPolarSectors, 1.0, fwLon01 * uPolarSectors, uChunkWidth * 0.9);
+            float majorRing = gridLineWithFw(ringF, 4.0, fwDistM / uCellSize, uChunkWidth * 0.85);
+            g.chunk = max(max(majorSpoke, majorRing), coreRingLine) * uShowChunk;
+            g.spoke = 0.0;
+            g.aspectRatio = (6.2831853 * ringMidR / ringLonCount) / uCellSize;
+          }
+        } else {
+          float v = (absLat - latMin) / rowH;
+          float u = lon01 * max(lonCount, 1.0);
+          g.fine = max(gridLine(u, 1.0, uFineWidth), gridLine(v, 1.0, uFineWidth)) * uShowFine;
+          g.chunk = max(gridLine(u, cs, uChunkWidth), gridLine(v, cs, uChunkWidth)) * uShowChunk;
+          g.spoke = gridLine(lon01, 1.0 / max(uSpokeCount, 1.0), 1.6) * uShowSpoke;
+
+          float rowHRad = radians(rowH);
+          g.aspectRatio = (6.28318530718 * cos(latRad) / max(lonCount, 1.0)) / max(rowHRad, 1e-6);
+        }
+
+        float dLatEdge = min(absLat - latMin, latMax - absLat);
+        float fwLat = max(fwidth(absLat), 1e-6);
+        float edgeDist = (bi == bc - 1) ? (absLat - latMin) : dLatEdge;
+        g.band = (1.0 - smoothstep(0.0, max(uBandWidth, 0.9), edgeDist / fwLat)) * uShowBand;
+        g.bandNorm = (float(bi) + 0.5) / max(uBandCount, 1.0);
+        return g;
+      }
+    `;
+
+    const VERT_GLSL = `
+      varying vec3 vDir;
+      varying vec3 vWorldPos;
+      void main() {
+        vDir = normalize(position);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `;
+
+    const SURFACE_FRAG = `
+      ${COMMON_GLSL}
+      varying vec3 vDir;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 dir = normalize(vDir);
+        GridSample g = samplePlanetGrid(dir);
+
+        vec3 base = mix(vec3(0.016, 0.038, 0.068), vec3(0.038, 0.088, 0.138), g.bandNorm * 0.7);
+        if (g.isPolarCore > 0.5) {
+          base = vec3(0.14, 0.06, 0.18); // Distinct subtle highlight for the exact 8-triangle polar core
+        }
+        if (uShowHeatmap > 0.5) {
+          if (g.isPolarCore > 0.5) {
+            base = vec3(0.24, 0.14, 0.42);
+          } else {
+            float dev = abs(log2(max(g.aspectRatio, 0.05)));
+            vec3 heat = mix(vec3(0.04, 0.24, 0.16), vec3(0.65, 0.45, 0.06), smoothstep(0.18, 0.45, dev));
+            heat = mix(heat, vec3(0.72, 0.11, 0.14), smoothstep(0.45, 0.85, dev));
+            base = heat;
+          }
+        }
+
+        vec3 col = base;
+        col = mix(col, vec3(0.32, 0.78, 1.0), clamp(g.fine, 0.0, 1.0) * 0.76);
+        col = mix(col, vec3(0.58, 0.96, 1.0), clamp(g.chunk, 0.0, 1.0) * 0.94);
+        col = mix(col, vec3(0.35, 0.86, 0.95), clamp(g.spoke, 0.0, 1.0) * 0.38);
+        col = mix(col, vec3(1.0, 0.70, 0.26), clamp(g.band, 0.0, 1.0) * 1.0);
+
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float rim = pow(clamp(1.0 - dot(dir, viewDir), 0.0, 1.0), 3.2);
+        col += vec3(0.20, 0.58, 0.95) * rim * 0.55;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `;
+
+    const SHELL_FRAG = `
+      ${COMMON_GLSL}
+      uniform vec3 uTintColor;
+      uniform vec3 uLineColor;
+      uniform vec3 uBandColor;
+      uniform vec3 uRimColor;
+      uniform float uAlpha;
+      uniform float uLineIntensity;
+      uniform float uBandIntensity;
+      uniform float uRimIntensity;
+      uniform float uBackfaceAtten;
+      varying vec3 vDir;
+      varying vec3 vWorldPos;
+      void main() {
+        float sideAtten = gl_FrontFacing ? 1.0 : uBackfaceAtten;
+        vec3 dir = normalize(vDir);
+        GridSample g = samplePlanetGrid(dir);
+
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float facing = abs(dot(dir, viewDir));
+        float rim = pow(1.0 - facing, 2.2);
+
+        vec3 col = uTintColor * uAlpha * (0.10 + 1.65 * rim);
+        col += uLineColor * clamp(max(g.chunk, g.fine * 0.55), 0.0, 1.0) * uLineIntensity;
+        col += uBandColor * clamp(g.band, 0.0, 1.0) * uBandIntensity;
+        col += uRimColor * rim * uRimIntensity;
+        col *= sideAtten;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `;
+
+    function makeBaseUniforms() {
+      return {
+        uPlanetRadius: { value: 3000.0 },
+        uCellSize: { value: 4.0 },
+        uBandCount: { value: 7 },
+        uBandLatMaxA: { value: new THREE.Vector4() },
+        uBandLatMaxB: { value: new THREE.Vector4() },
+        uBandLonA: { value: new THREE.Vector4() },
+        uBandLonB: { value: new THREE.Vector4() },
+        uBandRowsA: { value: new THREE.Vector4() },
+        uBandRowsB: { value: new THREE.Vector4() },
+        uUsePolarCap: { value: 1.0 },
+        uPolarSectors: { value: 8.0 },
+        uChunkSize: { value: 16 },
+        uFineWidth: { value: 1.2 },
+        uChunkWidth: { value: 1.8 },
+        uBandWidth: { value: 2.3 },
+        uShowFine: { value: 1.0 },
+        uShowChunk: { value: 1.0 },
+        uShowBand: { value: 1.0 },
+        uShowSpoke: { value: 1.0 },
+        uSpokeCount: { value: 8.0 },
+        uShowHeatmap: { value: 0.0 },
+      };
+    }
+
+    const surfaceMat = new THREE.ShaderMaterial({
+      uniforms: makeBaseUniforms(),
+      vertexShader: VERT_GLSL,
+      fragmentShader: SURFACE_FRAG,
+      extensions: { derivatives: true },
+    });
+
+    function makeShellMat(opts) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          ...makeBaseUniforms(),
+          uTintColor: { value: new THREE.Color(opts.tint) },
+          uLineColor: { value: new THREE.Color(opts.line) },
+          uBandColor: { value: new THREE.Color(opts.band) },
+          uRimColor: { value: new THREE.Color(opts.rim) },
+          uAlpha: { value: opts.alpha },
+          uLineIntensity: { value: opts.lineInt },
+          uBandIntensity: { value: opts.bandInt },
+          uRimIntensity: { value: opts.rimInt },
+          uBackfaceAtten: { value: opts.backAtten },
+        },
+        vertexShader: VERT_GLSL,
+        fragmentShader: SHELL_FRAG,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        extensions: { derivatives: true },
+      });
+    }
+
+    const upperBaseRefMat = makeShellMat({
+      tint: 0x0ea5e9, line: 0x38bdf8, band: 0xffb347, rim: 0x0284c7,
+      alpha: 0.02, lineInt: 0.22, bandInt: 0.28, rimInt: 0.22, backAtten: 0.12
+    });
+    const upperMat = makeShellMat({
+      tint: 0x2ea0ff, line: 0x8ceaff, band: 0xffb347, rim: 0x38bdf8,
+      alpha: 0.035, lineInt: 0.40, bandInt: 0.30, rimInt: 0.38, backAtten: 0.18
+    });
+    const lowerMat = makeShellMat({
+      tint: 0xff6b35, line: 0xffa659, band: 0xff944d, rim: 0xff6b35,
+      alpha: 0.03, lineInt: 0.26, bandInt: 0.32, rimInt: 0.30, backAtten: 0.16
+    });
+    const bedrockMat = makeShellMat({
+      tint: 0x992416, line: 0xff5938, band: 0xff8c4d, rim: 0xe64026,
+      alpha: 0.09, lineInt: 0.42, bandInt: 0.50, rimInt: 0.52, backAtten: 0.22
+    });
+
+    const sphereGeo = new THREE.SphereGeometry(PLANET_UNIT_R, 128, 96);
+    const surfaceMesh = new THREE.Mesh(sphereGeo, surfaceMat);
+    scene.add(surfaceMesh);
+
+    const upperGroup = new THREE.Group();
+    const upperBaseRefMesh = new THREE.Mesh(sphereGeo, upperBaseRefMat);
+    const upperMidMesh = new THREE.Mesh(sphereGeo, upperMat);
+    const upperTopMesh = new THREE.Mesh(sphereGeo, upperMat);
+    upperGroup.add(upperBaseRefMesh, upperMidMesh, upperTopMesh);
+    upperGroup.visible = false;
+    scene.add(upperGroup);
+
+    const lowerGroup = new THREE.Group();
+    const lowerBaseRefMesh = new THREE.Mesh(sphereGeo, lowerMat);
+    const lowerMidMesh = new THREE.Mesh(sphereGeo, lowerMat);
+    const bedrockMesh = new THREE.Mesh(sphereGeo, bedrockMat);
+    lowerGroup.add(lowerBaseRefMesh, lowerMidMesh, bedrockMesh);
+    lowerGroup.visible = false;
+    scene.add(lowerGroup);
+
+    // Local 3D Space Detail Cage (8×8 cells of 4m×4m×4m stacked cubes + 1m dig sub-ticks!)
+    const localDetailGroup = new THREE.Group();
+    localDetailGroup.visible = false;
+    scene.add(localDetailGroup);
+
+    let upperRulers = null, lowerRulers = null;
+
+    function buildRulers(r0, r1, colorHex) {
+      const pts = [];
+      for (const b of layout.bands) {
+        if (b.isPolarCap) {
+          for (let cc = 0; cc < state.polarSectors; cc++) {
+            const lon = (2 * Math.PI * cc) / state.polarSectors;
+            const lat = b.latMin * Math.PI / 180;
+            const cl = Math.cos(lat), sl = Math.sin(lat);
+            const dx = cl * Math.cos(lon), dy = sl, dz = cl * Math.sin(lon);
+            pts.push(dx * r0, dy * r0, dz * r0, dx * r1, dy * r1, dz * r1);
+          }
+          continue;
+        }
+        const colStep = Math.max(1, Math.floor(b.chunkCols / 18));
+        const rowStep = Math.max(1, Math.floor(b.chunkRows / 3));
+        for (let cr = 0; cr <= b.chunkRows; cr += rowStep) {
+          const lat = (b.latMin + Math.min(cr * layout.cs, b.rows) * b.rowDeg) * Math.PI / 180;
+          const cl = Math.cos(lat), sl = Math.sin(lat);
+          for (let cc = 0; cc < b.chunkCols; cc += colStep) {
+            const lon = (2 * Math.PI * cc) / b.chunkCols;
+            const dx = cl * Math.cos(lon), dy = sl, dz = cl * Math.sin(lon);
+            pts.push(dx * r0, dy * r0, dz * r0, dx * r1, dy * r1, dz * r1);
+          }
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
+      return new THREE.LineSegments(geo, mat);
+    }
+
+    function rebuildLocalDetailCage() {
+      while (localDetailGroup.children.length > 0) {
+        const ch = localDetailGroup.children.pop();
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) ch.material.dispose();
+      }
+      // Build an 8×8 cell patch (32m × 32m) at lat=0°, lon=0° (+X axis), with 6 layers of 4m cubes UP (cyan) & 6 layers DOWN (orange)
+      const R = state.planetRadius;
+      const cellDeg = (state.targetCellSize / R) * (180 / Math.PI);
+      const gridN = 8; // 8×8 cells = 32m × 32m local sample
+      const layers = 6; // 6 stacked 4m cubes = 24m vertical sample
+      const cubeH = 4.0 / R;
+      const digH = 1.0 / R;
+
+      function dirAt(ix, iz) {
+        const lat = (iz - gridN * 0.5) * cellDeg * Math.PI / 180;
+        const lon = (ix - gridN * 0.5) * cellDeg * Math.PI / 180;
+        const cl = Math.cos(lat);
+        return new THREE.Vector3(cl * Math.cos(lon), Math.sin(lat), cl * Math.sin(lon));
+      }
+
+      const upPts = [], dnPts = [], basePts = [], tickPts = [];
+      // Surface reference 8×8 grid (bright yellow-white)
+      for (let i = 0; i <= gridN; i++) {
+        for (let j = 0; j < gridN; j++) {
+          const a = dirAt(i, j), b = dirAt(i, j + 1);
+          basePts.push(a.x, a.y, a.z, b.x, b.y, b.z);
+          const c = dirAt(j, i), d = dirAt(j + 1, i);
+          basePts.push(c.x, c.y, c.z, d.x, d.y, d.z);
+        }
+      }
+
+      // Upper 4m×4m×4m cube layers (r = 1 + k*cubeH)
+      for (let k = 1; k <= layers; k++) {
+        const rad = 1.0 + k * cubeH;
+        for (let i = 0; i <= gridN; i++) {
+          for (let j = 0; j < gridN; j++) {
+            const a = dirAt(i, j).multiplyScalar(rad), b = dirAt(i, j + 1).multiplyScalar(rad);
+            upPts.push(a.x, a.y, a.z, b.x, b.y, b.z);
+            const c = dirAt(j, i).multiplyScalar(rad), d = dirAt(j + 1, i).multiplyScalar(rad);
+            upPts.push(c.x, c.y, c.z, d.x, d.y, d.z);
+          }
+        }
+      }
+      // Vertical struts for upper cubes
+      const rUpTop = 1.0 + layers * cubeH;
+      for (let i = 0; i <= gridN; i += 2) {
+        for (let j = 0; j <= gridN; j += 2) {
+          const d = dirAt(i, j);
+          upPts.push(d.x, d.y, d.z, d.x * rUpTop, d.y * rUpTop, d.z * rUpTop);
+        }
+      }
+
+      // Lower 4m×4m×4m cube layers (r = 1 - k*cubeH)
+      for (let k = 1; k <= layers; k++) {
+        const rad = 1.0 - k * cubeH;
+        for (let i = 0; i <= gridN; i++) {
+          for (let j = 0; j < gridN; j++) {
+            const a = dirAt(i, j).multiplyScalar(rad), b = dirAt(i, j + 1).multiplyScalar(rad);
+            dnPts.push(a.x, a.y, a.z, b.x, b.y, b.z);
+            const c = dirAt(j, i).multiplyScalar(rad), d = dirAt(j + 1, i).multiplyScalar(rad);
+            dnPts.push(c.x, c.y, c.z, d.x, d.y, d.z);
+          }
+        }
+      }
+      const rDnBot = 1.0 - layers * cubeH;
+      for (let i = 0; i <= gridN; i += 2) {
+        for (let j = 0; j <= gridN; j += 2) {
+          const d = dirAt(i, j);
+          dnPts.push(d.x, d.y, d.z, d.x * rDnBot, d.y * rDnBot, d.z * rDnBot);
+        }
+      }
+
+      // 1m digging sub-layer ticks on one corner cell (showing 4 × 1m dig layers inside one 4m cube!)
+      for (let m = 1; m <= 8; m++) {
+        const rad = 1.0 - m * digH;
+        const a = dirAt(0, 0).multiplyScalar(rad), b = dirAt(1, 0).multiplyScalar(rad);
+        const c = dirAt(1, 1).multiplyScalar(rad), d = dirAt(0, 1).multiplyScalar(rad);
+        tickPts.push(a.x, a.y, a.z, b.x, b.y, b.z, b.x, b.y, b.z, c.x, c.y, c.z, c.x, c.y, c.z, d.x, d.y, d.z, d.x, d.y, d.z, a.x, a.y, a.z);
+      }
+
+      function addSegs(arr, colorHex, opacity) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+        const m = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity, depthWrite: false });
+        const seg = new THREE.LineSegments(g, m);
+        localDetailGroup.add(seg);
+        return seg;
+      }
+
+      localDetailGroup.userData.base = addSegs(basePts, 0xfef08a, 0.95);
+      localDetailGroup.userData.up = addSegs(upPts, 0x38bdf8, 0.72);
+      localDetailGroup.userData.dn = addSegs(dnPts, 0xf97316, 0.72);
+      localDetailGroup.userData.ticks = addSegs(tickPts, 0xf43f5e, 0.95);
+    }
+
+    const markerGeo = new THREE.SphereGeometry(0.004, 12, 12);
+    const markerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const hoverMarker = new THREE.Mesh(markerGeo, markerMat);
+    hoverMarker.visible = false;
+    scene.add(hoverMarker);
+
+    function syncUniforms(mat, full, chunkMult, showChunkOverride) {
+      const H = layout.H;
+      const latA = [0, 0, 0, 0], latB = [0, 0, 0, 0];
+      const lonA = [0, 0, 0, 0], lonB = [0, 0, 0, 0];
+      const rowA = [0, 0, 0, 0], rowB = [0, 0, 0, 0];
+      for (let i = 0; i < 8; i++) {
+        const k = Math.min(i, H - 1);
+        const b = layout.bands[H + k];
+        const lm = layout.edges[k];
+        if (i < 4) { latA[i] = lm; lonA[i] = b.lonCount; rowA[i] = b.rows; }
+        else { latB[i - 4] = lm; lonB[i - 4] = b.lonCount; rowB[i - 4] = b.rows; }
+      }
+      mat.uniforms.uPlanetRadius.value = layout.R;
+      mat.uniforms.uCellSize.value = layout.cell;
+      mat.uniforms.uBandCount.value = H;
+      mat.uniforms.uBandLatMaxA.value.set(...latA);
+      mat.uniforms.uBandLatMaxB.value.set(...latB);
+      mat.uniforms.uBandLonA.value.set(...lonA);
+      mat.uniforms.uBandLonB.value.set(...lonB);
+      mat.uniforms.uBandRowsA.value.set(...rowA);
+      mat.uniforms.uBandRowsB.value.set(...rowB);
+      mat.uniforms.uUsePolarCap.value = state.useAdaptive ? 1.0 : 0.0;
+      mat.uniforms.uPolarSectors.value = state.polarSectors;
+      mat.uniforms.uChunkSize.value = layout.cs * chunkMult;
+      mat.uniforms.uShowFine.value = full ? 1.0 : 0.0;
+      mat.uniforms.uShowChunk.value = showChunkOverride !== undefined ? showChunkOverride : 1.0;
+      mat.uniforms.uShowSpoke.value = full ? 1.0 : 0.35;
+      mat.uniforms.uShowHeatmap.value = state.showHeatmap ? 1.0 : 0.0;
+    }
+
+    function rebuildAll() {
+      buildLayout();
+      syncUniforms(surfaceMat, true, 1);
+      syncUniforms(upperBaseRefMat, false, 4);
+      syncUniforms(upperMat, false, 8);
+      syncUniforms(lowerMat, false, 4, 1.0);
+      syncUniforms(bedrockMat, false, 4, 1.0);
+
+      const uR = 1 + state.shellRatio;
+      const uMid = 1 + state.shellRatio * 0.5;
+      const lR = 1 - state.shellRatio;
+      const lMid = 1 - state.shellRatio * 0.5;
+
+      upperBaseRefMesh.scale.setScalar(1.0);
+      upperMidMesh.scale.setScalar(uMid);
+      upperTopMesh.scale.setScalar(uR);
+      lowerBaseRefMesh.scale.setScalar(1.0);
+      lowerMidMesh.scale.setScalar(lMid);
+      bedrockMesh.scale.setScalar(lR);
+
+      if (upperRulers) { upperGroup.remove(upperRulers); upperRulers.geometry.dispose(); upperRulers.material.dispose(); }
+      if (lowerRulers) { lowerGroup.remove(lowerRulers); lowerRulers.geometry.dispose(); lowerRulers.material.dispose(); }
+      upperRulers = buildRulers(1.0, uR, 0x56d8ff);
+      lowerRulers = buildRulers(1.0, lR, 0xff8a4c);
+      upperGroup.add(upperRulers);
+      lowerGroup.add(lowerRulers);
+
+      rebuildLocalDetailCage();
+      updateHUD();
+      applySpaceMode();
+    }
+
+    function applySpaceMode() {
+      const upper = state.spaceMode === 'upper';
+      const lower = state.spaceMode === 'lower';
+      const detail = state.localDetailOn;
+
+      surfaceMesh.visible = (!upper && !lower && !detail);
+      upperGroup.visible = upper && !detail;
+      lowerGroup.visible = lower && !detail;
+      localDetailGroup.visible = detail;
+
+      if (detail && localDetailGroup.userData.up) {
+        // If upper or lower mode is active, show only that half; if neither, show both upper + lower 4m cubes!
+        localDetailGroup.userData.up.visible = !lower;
+        localDetailGroup.userData.dn.visible = !upper;
+        localDetailGroup.userData.ticks.visible = !upper;
+      }
+
+      const pct = Math.round(state.shellRatio * 100);
+      const thickM = Math.round(state.planetRadius * state.shellRatio);
+      const btnUp = document.getElementById('btn-upper');
+      const btnDn = document.getElementById('btn-lower');
+      const btnDet = document.getElementById('btn-local-detail');
+
+      btnUp.textContent = upper ? `上空间·开 (+${thickM}m)` : `上空间 +${pct}%R`;
+      btnDn.textContent = lower ? `下空间·开 (-${thickM}m)` : `下空间 -${pct}%R`;
+      btnDet.textContent = detail ? '退出立体细节' : '立体细节';
+
+      btnUp.className = upper
+        ? 'btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-cyan-600/85 border border-cyan-300 text-white shadow-lg shadow-cyan-500/30 whitespace-nowrap'
+        : 'btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-100 whitespace-nowrap';
+      btnDn.className = lower
+        ? 'btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-orange-600/85 border border-orange-300 text-white shadow-lg shadow-orange-500/30 whitespace-nowrap'
+        : 'btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-orange-100 whitespace-nowrap';
+      btnDet.className = detail
+        ? 'btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600/90 border border-indigo-300 text-white shadow-lg shadow-indigo-500/30 whitespace-nowrap'
+        : 'btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-indigo-500/25 border border-indigo-400/80 text-indigo-100 whitespace-nowrap';
+
+      document.getElementById('status-hint').textContent = detail
+        ? '局部 8×8 立体样块：青=上空间4m块 · 橙=下空间4m块 · 红=1m挖层'
+        : '左键顺向拖拽旋转 · 滚轮/双指缩放';
+    }
+
+    function updateHUD() {
+      document.getElementById('val-radius').textContent = `${state.planetRadius}m`;
+      document.getElementById('val-bands').textContent = `${state.hemisphereBandCount}`;
+      document.getElementById('val-polar').textContent = `${state.polarCapStartLat}°`;
+      document.getElementById('val-shell').textContent = `${Math.round(state.shellRatio * 100)}%R`;
+
+      const thickM = Math.round(layout.R * state.shellRatio);
+      document.getElementById('stats-summary').innerHTML =
+        `直径 <b>${(layout.R * 2 / 1000).toFixed(1)}km</b> · 极心 ${state.polarSectors} 三角半径 <b>${layout.r0.toFixed(2)}m</b> (每块 <b>16.0m²</b>)<br>` +
+        `总 Chunk <b>${(layout.totalChunks / 10000).toFixed(2)}万</b> · 壳层 ±${thickM}m（1m挖层 / 4m立体块）`;
+
+      const tableEl = document.getElementById('band-table');
+      let html = '';
+      for (let k = 0; k < layout.H; k++) {
+        const bi = layout.H + k;
+        const b = layout.bands[bi];
+        if (b.isPolarCap) {
+          html += `<div class="flex justify-between px-1.5 py-0.5 rounded bg-rose-950/40 border border-rose-800/40">
+            <span>B${bi} ${b.latMin.toFixed(0)}°~90°</span>
+            <span>最内${state.polarSectors}三角+外圈4m方格</span>
+            <span class="text-emerald-300 font-semibold">≈16m²</span>
+          </div>`;
+        } else {
+          const m0 = getCellMetrics(bi, 0);
+          const m1 = getCellMetrics(bi, b.rows - 1);
+          const rMin = Math.min(m0.ratio, m1.ratio);
+          const rMax = Math.max(m0.ratio, m1.ratio);
+          const bad = (rMax > 1.45 || rMin < 0.65);
+          const cls = bad ? 'text-amber-300 font-bold' : 'text-emerald-300';
+          html += `<div class="flex justify-between px-1.5 py-0.5 rounded bg-slate-900/60">
+            <span>B${bi} ${b.latMin.toFixed(0)}°~${b.latMax.toFixed(0)}°</span>
+            <span>${b.rows}×${b.lonCount}</span>
+            <span class="${cls}">${rMin.toFixed(2)}~${rMax.toFixed(2)}x</span>
+          </div>`;
+        }
+      }
+      tableEl.innerHTML = html;
+    }
+
+    // ============================================================
+    // 3. Camera Controller (FIXED Left/Right Drag Direction + Local Detail Orbit)
+    // ============================================================
+    const camState = {
+      theta: 0.55,
+      phi: 1.05,
+      dist: 3.1,
+      targetTheta: 0.55,
+      targetPhi: 1.05,
+      targetDist: 3.1,
+      // Local detail orbit (centered on surface patch at (1, 0, 0))
+      detailYaw: 0.72,
+      detailPitch: 0.42,
+      detailDist: 0.024, // ~72m from the 32m×32m local cube patch
+      targetDetailYaw: 0.72,
+      targetDetailPitch: 0.42,
+      targetDetailDist: 0.024,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+    };
+
+    function updateCamera() {
+      if (state.localDetailOn) {
+        camState.detailYaw += (camState.targetDetailYaw - camState.detailYaw) * 0.14;
+        camState.detailPitch += (camState.targetDetailPitch - camState.detailPitch) * 0.14;
+        camState.detailDist += (camState.targetDetailDist - camState.detailDist) * 0.14;
+        const center = new THREE.Vector3(1.0, 0, 0);
+        // Local frame at (1,0,0): Up=+X, North=+Y, East=+Z
+        const cp = Math.cos(camState.detailPitch);
+        const offset = new THREE.Vector3(
+          Math.sin(camState.detailPitch),
+          cp * Math.cos(camState.detailYaw),
+          cp * Math.sin(camState.detailYaw)
+        ).multiplyScalar(camState.detailDist);
+        camera.up.set(1, 0, 0);
+        camera.position.copy(center).add(offset);
+        camera.lookAt(center);
+        const altM = camState.detailDist * state.planetRadius;
+        document.getElementById('cam-alt').textContent = `${altM.toFixed(0)}m`;
+        return;
+      }
+
+      camera.up.set(0, 1, 0);
+      camState.theta += (camState.targetTheta - camState.theta) * 0.14;
+      camState.phi += (camState.targetPhi - camState.phi) * 0.14;
+      camState.dist += (camState.targetDist - camState.dist) * 0.14;
+
+      const sp = Math.sin(camState.phi);
+      camera.position.set(
+        camState.dist * sp * Math.cos(camState.theta),
+        camState.dist * Math.cos(camState.phi),
+        camState.dist * sp * Math.sin(camState.theta)
+      );
+      camera.lookAt(0, 0, 0);
+
+      const altM = Math.max(0, (camState.dist - 1.0) * state.planetRadius);
+      document.getElementById('cam-alt').textContent = altM >= 1000 ? `${(altM / 1000).toFixed(2)}km` : `${altM.toFixed(0)}m`;
+      hoverMarker.scale.setScalar(Math.max(0.05, (camState.dist - 1.0) * 1.2));
+    }
+
+    function zoomBy(factor) {
+      if (state.localDetailOn) {
+        camState.targetDetailDist = Math.max(0.005, Math.min(0.12, camState.targetDetailDist * factor));
+        return;
+      }
+      const alt = Math.max(0.002, camState.targetDist - 1.0);
+      const newAlt = Math.max(0.0025, Math.min(4.2, alt * factor));
+      camState.targetDist = 1.0 + newAlt;
+    }
+
+    container.addEventListener('pointerdown', (e) => {
+      camState.dragging = true;
+      camState.lastX = e.clientX;
+      camState.lastY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { camState.dragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (camState.dragging) {
+        const dx = e.clientX - camState.lastX;
+        const dy = e.clientY - camState.lastY;
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+        if (state.localDetailOn) {
+          camState.targetDetailYaw -= dx * 0.007;
+          camState.targetDetailPitch = Math.max(-1.2, Math.min(1.45, camState.targetDetailPitch + dy * 0.007));
+        } else {
+          // FIXED: dragging right (dx > 0) rotates the planet to the right (+theta)!
+          const speed = 0.0045 * Math.min(1.0, Math.max(0.012, (camState.dist - 1.0) * 1.2));
+          camState.targetTheta += dx * speed;
+          camState.targetPhi = Math.max(0.0005, Math.min(Math.PI - 0.0005, camState.targetPhi - dy * speed));
+        }
+      } else {
+        updateHoverProbe(e.clientX, e.clientY);
+      }
+    });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoomBy(e.deltaY > 0 ? 1.18 : 0.84);
+    }, { passive: false });
+
+    let lastPinchDist = 0;
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        lastPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && lastPinchDist > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        if (d > 0) zoomBy(lastPinchDist / d);
+        lastPinchDist = d;
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { lastPinchDist = 0; });
+
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2();
+    function updateHoverProbe(clientX, clientY) {
+      if (!surfaceMesh.visible) { hoverMarker.visible = false; return; }
+      mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+      mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hits = raycaster.intersectObject(surfaceMesh, false);
+      if (!hits.length) { hoverMarker.visible = false; return; }
+      const p = hits[0].point;
+      hoverMarker.position.copy(p);
+      hoverMarker.visible = true;
+
+      const info = worldDirToCell(p.clone().normalize());
+      document.getElementById('probe-latlon').textContent = `${info.latDeg.toFixed(2)}°, ${info.lonDeg.toFixed(1)}°`;
+      document.getElementById('probe-band').textContent = info.isPolarCore
+        ? `极心(${state.polarSectors}三角)`
+        : (info.isPolarSquareRing ? `极圈方格环` : `Band ${info.band}`);
+      document.getElementById('probe-cell').textContent = info.isPolarCore
+        ? `三角 #${info.col}`
+        : `R${info.row} · C${info.col}`;
+      document.getElementById('probe-area').textContent = `${info.areaM2.toFixed(1)} m²`;
+      document.getElementById('probe-size').textContent = `${info.widthM.toFixed(2)}×${info.heightM.toFixed(2)}m`;
+
+      const ratioEl = document.getElementById('probe-ratio');
+      const badgeEl = document.getElementById('probe-badge');
+      if (info.isPolarCore) {
+        ratioEl.textContent = '等面积三角';
+        ratioEl.className = 'font-bold text-purple-300';
+        badgeEl.textContent = `等面积 ${info.areaM2.toFixed(1)}m²`;
+        badgeEl.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/25 text-purple-200';
+      } else {
+        ratioEl.textContent = `${info.ratio.toFixed(2)}x`;
+        if (info.ratio >= 0.72 && info.ratio <= 1.32) {
+          ratioEl.className = 'font-bold text-emerald-300';
+          badgeEl.textContent = '近正方形';
+          badgeEl.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300';
+        } else if (info.ratio >= 0.62 && info.ratio <= 1.48) {
+          ratioEl.className = 'font-bold text-amber-300';
+          badgeEl.textContent = '轻度形变';
+          badgeEl.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300';
+        } else {
+          ratioEl.className = 'font-bold text-rose-400';
+          badgeEl.textContent = '严重形变!';
+          badgeEl.className = 'px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-600/30 text-rose-300';
+        }
+      }
+    }
+
+    // ============================================================
+    // 4. UI Bindings
+    // ============================================================
+    const mainDrawer = document.getElementById('main-drawer');
+    const btnOpenPanel = document.getElementById('btn-open-panel');
+    const btnClosePanel = document.getElementById('btn-close-panel');
+
+    function setDrawerOpen(open) {
+      mainDrawer.classList.toggle('hidden', !open);
+      btnOpenPanel.classList.toggle('hidden', open);
+    }
+    btnClosePanel.addEventListener('click', () => setDrawerOpen(false));
+    btnOpenPanel.addEventListener('click', () => setDrawerOpen(true));
+    if (window.innerWidth < 640) setDrawerOpen(false);
+
+    const btnRev = document.getElementById('btn-mode-revised');
+    const btnOrig = document.getElementById('btn-mode-original');
+    const inpBands = document.getElementById('inp-bands');
+    const inpPolar = document.getElementById('inp-polar');
+
+    function setAlgorithmMode(revised) {
+      state.useAdaptive = revised;
+      state.hemisphereBandCount = revised ? 7 : 5;
+      inpBands.value = state.hemisphereBandCount;
+      inpPolar.disabled = !revised;
+      btnRev.className = revised
+        ? 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-500/25 border border-cyan-400 text-cyan-200'
+        : 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-700 text-slate-300';
+      btnOrig.className = !revised
+        ? 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/25 border border-amber-400 text-amber-200'
+        : 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-700 text-slate-300';
+      rebuildAll();
+    }
+    btnRev.addEventListener('click', () => setAlgorithmMode(true));
+    btnOrig.addEventListener('click', () => setAlgorithmMode(false));
+
+    document.querySelectorAll('.polar-sec-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.polarSectors = parseInt(btn.getAttribute('data-polar'), 10);
+        document.querySelectorAll('.polar-sec-btn').forEach((b) => {
+          const active = parseInt(b.getAttribute('data-polar'), 10) === state.polarSectors;
+          b.className = active
+            ? 'polar-sec-btn btn-chip px-2 py-0.5 rounded bg-cyan-500/30 border border-cyan-400 text-cyan-200 font-semibold'
+            : 'polar-sec-btn btn-chip px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300';
+        });
+        rebuildAll();
+      });
+    });
+
+    document.getElementById('btn-upper').addEventListener('click', () => {
+      state.spaceMode = state.spaceMode === 'upper' ? 'none' : 'upper';
+      applySpaceMode();
+    });
+    document.getElementById('btn-lower').addEventListener('click', () => {
+      state.spaceMode = state.spaceMode === 'lower' ? 'none' : 'lower';
+      applySpaceMode();
+    });
+    document.getElementById('btn-local-detail').addEventListener('click', () => {
+      state.localDetailOn = !state.localDetailOn;
+      applySpaceMode();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'u' || e.key === 'U') { state.spaceMode = state.spaceMode === 'upper' ? 'none' : 'upper'; applySpaceMode(); }
+      else if (e.key === 'l' || e.key === 'L') { state.spaceMode = state.spaceMode === 'lower' ? 'none' : 'lower'; applySpaceMode(); }
+    });
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(0.65));
+    document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(1.50));
+    document.getElementById('btn-quick-pole').addEventListener('click', () => {
+      state.localDetailOn = false;
+      state.spaceMode = 'none';
+      applySpaceMode();
+      camState.targetPhi = 0.001;
+      camState.targetDist = 1.016; // ~48m directly above the 6.38m 8-triangle polar core + surrounding 4m squares!
+    });
+
+    document.getElementById('chk-heatmap').addEventListener('change', (e) => {
+      state.showHeatmap = e.target.checked;
+      surfaceMat.uniforms.uShowHeatmap.value = state.showHeatmap ? 1.0 : 0.0;
+    });
+
+    document.getElementById('inp-radius').addEventListener('input', (e) => { state.planetRadius = parseFloat(e.target.value); rebuildAll(); });
+    inpBands.addEventListener('input', (e) => { state.hemisphereBandCount = parseInt(e.target.value, 10); rebuildAll(); });
+    inpPolar.addEventListener('input', (e) => { state.polarCapStartLat = parseFloat(e.target.value); rebuildAll(); });
+    document.getElementById('inp-shell').addEventListener('input', (e) => { state.shellRatio = parseFloat(e.target.value) / 100; rebuildAll(); });
+
+    document.querySelectorAll('.cam-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.localDetailOn = false;
+        applySpaceMode();
+        const p = btn.getAttribute('data-preset');
+        if (p === 'global') { camState.targetPhi = 1.05; camState.targetDist = 3.1; }
+        else if (p === 'equator') { camState.targetPhi = Math.PI * 0.5; camState.targetDist = 1.032; }
+        else if (p === 'lat65') { camState.targetPhi = (90 - 65) * Math.PI / 180; camState.targetDist = 1.032; }
+        else if (p === 'lat78') { camState.targetPhi = (90 - 78) * Math.PI / 180; camState.targetDist = 1.028; }
+        else if (p === 'northpole') { camState.targetPhi = 0.001; camState.targetDist = 1.016; }
+        else if (p === 'southpole') { camState.targetPhi = Math.PI - 0.001; camState.targetDist = 1.016; }
+        if (window.innerWidth < 640) setDrawerOpen(false);
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    rebuildAll();
+    function animate() {
+      requestAnimationFrame(animate);
+      updateCamera();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
