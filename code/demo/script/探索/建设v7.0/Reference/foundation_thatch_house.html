@@ -695,72 +695,92 @@
         return t;
       }
 
+      // =========================================================================
+      // 1:1 真实色彩校准规范（与 Pack16 16款建筑及 Unity BuildV7Palette 完全统一）
+      // 所有纹理底色统一为中性近纯白，固有色由 CANONICAL_PALETTE 单点控制，杜绝双重相乘。
+      // =========================================================================
+      const CANONICAL_PALETTE = {
+        timberPost: '#9c7853', // 浅暖原木立柱（与 Pack16 timber 统一）
+        plankA:     '#d2b488', // 浅暖原木墙板 A
+        plankB:     '#c4a272', // 浅原木墙板/门板 B（与 Pack16 doorWood 统一）
+        plankLight: '#dec49c', // 亮木条/门框
+        shingleA:   '#d6b385', // 浅蜂蜜木瓦 A（与 Pack16 统一）
+        shingleB:   '#c9a476', // 次浅蜂蜜木瓦 B（与 Pack16 统一）
+        shingleCap: '#b3895d', // 屋脊木条（与 Pack16 统一）
+        turf:       '#a8cf82', // 柔绿草皮屋顶
+        barkA:      '#a6947c', // 浅树皮 A
+        barkB:      '#96846d', // 浅树皮 B
+        stone:      '#b6b4aa', // 浅冷灰石料（与 Pack16 stoneA 统一）
+        rope:       '#dcd1b8', // 浅麻绳
+        dirt:       '#c2af8e', // 浅沙土垫地
+        grass:      '#b3d68c', // 柔和粉嫩草地（与 Pack16 统一）
+        pineLeaf:   '#5c8552', // 柔和松针绿
+        pineTrunk:  '#785c42'  // 柔和树干褐
+      };
+
       const textures = {
         darkWood: makeTex(256, 256, (ctx, w, h) => {
-          // 明亮柔和的原木纹理底图，避免与材质色相乘后变暗发黑
-          ctx.fillStyle = '#d9c5a7'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#f8f5ef'; ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 360; i++) {
-            ctx.fillStyle = i % 2 ? 'rgba(155,112,68,0.20)' : 'rgba(255,248,236,0.26)';
+            ctx.fillStyle = i % 2 ? 'rgba(95,68,42,0.16)' : 'rgba(255,252,246,0.18)';
             ctx.fillRect((i * 23) % w, (i * 41) % h, 3, 52);
           }
         }, 1, 1),
 
         shingleWood: makeTex(256, 256, (ctx, w, h) => {
-          ctx.fillStyle = '#dfd0b8'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#f8f5ef'; ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 420; i++) {
-            ctx.fillStyle = i % 3 === 0 ? 'rgba(255,245,228,0.28)' : 'rgba(148,88,50,0.20)';
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(255,252,245,0.20)' : 'rgba(115,82,50,0.14)';
             ctx.fillRect((i * 31) % w, (i * 19) % h, 4, 36);
           }
         }, 1, 1),
 
         turfGrass: makeTex(256, 256, (ctx, w, h) => {
-          const g = ctx.createLinearGradient(0, 0, 0, h);
-          g.addColorStop(0, '#7cc94e'); g.addColorStop(0.75, '#64ad3a'); g.addColorStop(1, '#528730');
-          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#f7faf2'; ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 900; i++) {
-            ctx.fillStyle = i % 3 === 0 ? 'rgba(182,238,118,0.34)' : (i % 3 === 1 ? 'rgba(54,96,30,0.22)' : 'rgba(248,232,128,0.24)');
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.22)' : (i % 3 === 1 ? 'rgba(90,130,62,0.16)' : 'rgba(248,236,160,0.18)');
             ctx.fillRect((i * 37) % w, (i * 61) % h, 3, 14);
           }
         }, 2, 2),
 
         roughBark: makeTex(256, 256, (ctx, w, h) => {
-          ctx.fillStyle = '#c8bba8'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#f6f3ee'; ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 560; i++) {
-            ctx.fillStyle = i % 3 === 0 ? 'rgba(105,86,66,0.30)' : (i % 3 === 1 ? 'rgba(245,235,218,0.24)' : 'rgba(142,118,92,0.24)');
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(98,82,64,0.18)' : (i % 3 === 1 ? 'rgba(255,252,246,0.18)' : 'rgba(130,110,88,0.14)');
             ctx.fillRect((i * 29) % w, (i * 47) % h, 5, 36);
           }
         }, 1, 1),
 
         rope: makeTex(128, 128, (ctx, w, h) => {
-          ctx.fillStyle = '#d4c7aa'; ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = '#998b6c'; ctx.lineWidth = 6;
+          ctx.fillStyle = '#f6f3eb'; ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = 'rgba(128,116,92,0.45)'; ctx.lineWidth = 6;
           for (let y = -w; y < h + w; y += 14) {
             ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y + w * 0.45); ctx.stroke();
           }
         }, 2, 1),
 
         planetGrass: makeTex(256, 256, (ctx, w, h) => {
-          ctx.fillStyle = '#7ac151'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#f7faf2'; ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 700; i++) {
-            ctx.fillStyle = i % 2 ? 'rgba(146,214,96,0.24)' : 'rgba(84,148,50,0.22)';
+            ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.14)' : 'rgba(105,148,72,0.12)';
             ctx.fillRect((i * 43) % w, (i * 71) % h, 10, 10);
           }
         }, 6, 6),
 
         dirt: makeTex(128, 128, (ctx, w, h) => {
-          ctx.fillStyle = '#9b835f'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#f6f3ec'; ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 360; i++) {
-            ctx.fillStyle = i % 2 ? 'rgba(122,100,68,0.28)' : 'rgba(182,158,118,0.22)';
+            ctx.fillStyle = i % 2 ? 'rgba(122,102,72,0.16)' : 'rgba(255,252,244,0.16)';
             ctx.fillRect((i * 37) % w, (i * 59) % h, 5, 5);
           }
         }, 3, 3)
       };
 
-      // ---------- Three.js 场景 ----------
+      // ---------- Three.js 场景（1:1 真实中性照度，与 Pack16 完全一致） ----------
       const wrap = document.getElementById('canvas-wrap');
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color('#95bfd1');
-      scene.fog = new THREE.FogExp2('#9bc1cf', 0.013);
+      scene.background = new THREE.Color('#a3c6d4');
+      scene.fog = new THREE.FogExp2('#a3c6d4', 0.0055);
 
       const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 180);
 
@@ -771,13 +791,13 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.01;
+      renderer.toneMappingExposure = 0.94;
       wrap.appendChild(renderer.domElement);
 
-      const hemiLight = new THREE.HemisphereLight('#f6f4ea', '#5f8245', 0.86);
+      const hemiLight = new THREE.HemisphereLight('#faf8f2', '#8fa878', 0.55);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight('#ffefd0', 1.32);
+      const sunLight = new THREE.DirectionalLight('#fff6e5', 0.76);
       sunLight.position.set(14, 22, 12);
       sunLight.castShadow = true;
       sunLight.shadow.mapSize.width = 1024;
@@ -796,14 +816,14 @@
 
       const grassPlane = new THREE.Mesh(
         new THREE.CylinderGeometry(45, 45, 0.4, 48),
-        new THREE.MeshStandardMaterial({ map: textures.planetGrass, roughness: 0.94 })
+        new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.grass, map: textures.planetGrass, roughness: 0.94 })
       );
       grassPlane.position.y = -0.22;
       grassPlane.receiveShadow = true;
       groundGroup.add(grassPlane);
 
-      const pineTrunkMat = new THREE.MeshStandardMaterial({ color: '#473322', roughness: 0.95 });
-      const pineLeafMat = new THREE.MeshStandardMaterial({ color: '#244720', roughness: 0.92 });
+      const pineTrunkMat = new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.pineTrunk, roughness: 0.95 });
+      const pineLeafMat = new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.pineLeaf, roughness: 0.92 });
       [
         [-15, -11, 1.1], [-11, -14, 1.3], [-5, -15, 1.0], [5, -16, 1.25],
         [12, -14, 1.15], [16, -11, 1.35], [-17, 4, 1.1], [18, 5, 1.2]
@@ -819,24 +839,24 @@
         groundGroup.add(tg);
       });
 
-      // 材质库（含用户村民 Blender 脚本的精确色板！）
+      // 材质库（全部统一引用 CANONICAL_PALETTE，所见即所得）
       const mats = {
-        timberPost: new THREE.MeshStandardMaterial({ color: '#785437', map: textures.darkWood, roughness: 0.88 }),
-        plankA: new THREE.MeshStandardMaterial({ color: '#b3895d', map: textures.darkWood, roughness: 0.85 }),
-        plankB: new THREE.MeshStandardMaterial({ color: '#a47b51', map: textures.darkWood, roughness: 0.87 }),
-        plankLight: new THREE.MeshStandardMaterial({ color: '#bf9668', map: textures.darkWood, roughness: 0.84 }),
-        shingleA: new THREE.MeshStandardMaterial({ color: '#a85e3b', map: textures.shingleWood, roughness: 0.84 }),
-        shingleB: new THREE.MeshStandardMaterial({ color: '#965132', map: textures.shingleWood, roughness: 0.86 }),
-        shingleCap: new THREE.MeshStandardMaterial({ color: '#763e26', map: textures.darkWood, roughness: 0.86 }),
-        turf: new THREE.MeshStandardMaterial({ map: textures.turfGrass, roughness: 0.92 }),
+        timberPost: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.timberPost, map: textures.darkWood, roughness: 0.88 }),
+        plankA: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.plankA, map: textures.darkWood, roughness: 0.85 }),
+        plankB: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.plankB, map: textures.darkWood, roughness: 0.87 }),
+        plankLight: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.plankLight, map: textures.darkWood, roughness: 0.84 }),
+        shingleA: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.shingleA, map: textures.shingleWood, roughness: 0.84 }),
+        shingleB: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.shingleB, map: textures.shingleWood, roughness: 0.86 }),
+        shingleCap: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.shingleCap, map: textures.darkWood, roughness: 0.86 }),
+        turf: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.turf, map: textures.turfGrass, roughness: 0.92 }),
         flower: new THREE.MeshStandardMaterial({ color: '#f5dc69', roughness: 0.78 }),
-        barkA: new THREE.MeshStandardMaterial({ color: '#856f56', map: textures.roughBark, roughness: 0.94 }),
-        barkB: new THREE.MeshStandardMaterial({ color: '#735f48', map: textures.roughBark, roughness: 0.95 }),
-        stone: new THREE.MeshStandardMaterial({ color: '#9e988c', roughness: 0.89 }),
-        rope: new THREE.MeshStandardMaterial({ map: textures.rope, roughness: 0.92 }),
+        barkA: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.barkA, map: textures.roughBark, roughness: 0.94 }),
+        barkB: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.barkB, map: textures.roughBark, roughness: 0.95 }),
+        stone: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.stone, roughness: 0.89 }),
+        rope: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.rope, map: textures.rope, roughness: 0.92 }),
         iron: new THREE.MeshStandardMaterial({ color: '#393d42', roughness: 0.5, metalness: 0.7 }),
-        dirt: new THREE.MeshStandardMaterial({ map: textures.dirt, roughness: 0.96 }),
-        clay: new THREE.MeshStandardMaterial({ color: '#d8d2c6', roughness: 0.76 }),
+        dirt: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.dirt, map: textures.dirt, roughness: 0.96 }),
+        clay: new THREE.MeshStandardMaterial({ color: '#eae5d8', roughness: 0.76 }),
         lantern: new THREE.MeshBasicMaterial({ color: '#ffbd52' }),
 
         // 蓝图全息材质 + 精确 1m×1m 网格线材质

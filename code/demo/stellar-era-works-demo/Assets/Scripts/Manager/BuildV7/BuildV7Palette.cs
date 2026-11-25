@@ -35,30 +35,44 @@ namespace BuildV7
         {
             switch (key)
             {
-                case "timberPost": return Lit("BuildV7/TimberPost", Hex("#7f5c3d"), 0.10f, 0f, WoodTex(), 1f, Bump("wood"), 0.85f);
-                case "plankA": return Lit("BuildV7/PlankA", Hex("#bd9367"), 0.09f, 0f, WoodTex(), 1f, Bump("wood"), 0.90f);
-                case "plankB": return Lit("BuildV7/PlankB", Hex("#ad8459"), 0.08f, 0f, WoodTex(), 1f, Bump("wood"), 0.90f);
-                case "plankLight": return Lit("BuildV7/PlankLight", Hex("#c9a173"), 0.10f, 0f, WoodTex(), 1f, Bump("wood"), 0.85f);
-                case "shingleA": return Lit("BuildV7/ShingleA", Hex("#704a35"), 0.05f, 0f, ShingleTex(), 1f, Bump("shingle"), 0.85f);
-                case "shingleB": return Lit("BuildV7/ShingleB", Hex("#6a4531"), 0.05f, 0f, ShingleTex(), 1f, Bump("shingle"), 0.85f);
-                case "shingleCap": return Lit("BuildV7/ShingleCap", Hex("#63463a"), 0.06f, 0f, WoodTex(), 1f, Bump("wood"), 0.70f);
-                case "turf": return Lit("BuildV7/Turf", Hex("#74b046"), 0.06f, 0f, TurfTex());
+                // CANONICAL_PALETTE（2026-11-25 色值校准版：贴图近白，固有色仅由 _Color 控制）
+                case "timberPost": return Lit("BuildV7/TimberPost", Hex("#9c7853"), 0.10f, 0f, WoodTex(), 1f, Bump("wood"), 0.85f);
+                case "plankA": return Lit("BuildV7/PlankA", Hex("#d2b488"), 0.09f, 0f, WoodTex(), 1f, Bump("wood"), 0.90f);
+                case "plankB": return Lit("BuildV7/PlankB", Hex("#c4a272"), 0.08f, 0f, WoodTex(), 1f, Bump("wood"), 0.90f);
+                case "plankLight": return Lit("BuildV7/PlankLight", Hex("#dec49c"), 0.10f, 0f, WoodTex(), 1f, Bump("wood"), 0.85f);
+                case "shingleA": return Lit("BuildV7/ShingleA", Hex("#d6b385"), 0.05f, 0f, ShingleTex(), 1f, Bump("shingle"), 0.85f);
+                case "shingleB": return Lit("BuildV7/ShingleB", Hex("#c9a476"), 0.05f, 0f, ShingleTex(), 1f, Bump("shingle"), 0.85f);
+                case "shingleCap": return Lit("BuildV7/ShingleCap", Hex("#b3895d"), 0.06f, 0f, WoodTex(), 1f, Bump("wood"), 0.70f);
+                case "turf": return Lit("BuildV7/Turf", Hex("#a8cf82"), 0.06f, 0f, TurfTex());
                 case "flower": return Lit("BuildV7/Flower", Hex("#f5dc69"), 0.22f, 0f, null);
-                case "barkA": return Lit("BuildV7/BarkA", Hex("#856f56"), 0.06f, 0f, BarkTex());
-                case "barkB": return Lit("BuildV7/BarkB", Hex("#735f48"), 0.05f, 0f, BarkTex());
-                case "stone": return Lit("BuildV7/Stone", Hex("#9e988c"), 0.11f, 0f, null);
-                case "rope": return Lit("BuildV7/Rope", Hex("#d4c7aa"), 0.08f, 0f, RopeTex());
+                case "barkA": return Lit("BuildV7/BarkA", Hex("#a6947c"), 0.06f, 0f, BarkTex());
+                case "barkB": return Lit("BuildV7/BarkB", Hex("#96846d"), 0.05f, 0f, BarkTex());
+                case "stone": return Lit("BuildV7/Stone", Hex("#b6b4aa"), 0.11f, 0f, null);
+                case "stoneA": return Lit("BuildV7/StoneA", Hex("#b6b4aa"), 0.10f, 0f, StoneTex(), 1.2f, Bump("stone"), 0.75f);
+                case "stoneB": return Lit("BuildV7/StoneB", Hex("#a8a69d"), 0.10f, 0f, StoneTex(), 1.2f, Bump("stone"), 0.75f);
+                case "stoneC": return Lit("BuildV7/StoneC", Hex("#c2c0b6"), 0.10f, 0f, StoneTex(), 1.2f, Bump("stone"), 0.70f);
+                case "plaster": return Lit("BuildV7/Plaster", Hex("#eae5d8"), 0.12f, 0f, null);
+                case "glassPane": return Transparent("BuildV7/GlassPane", new Color(0.72f, 0.86f, 0.92f, 0.48f), true, new Color(0.85f, 0.95f, 1f), 0.15f);
+                case "bronze": return Lit("BuildV7/Bronze", Hex("#b88b3b"), 0.45f, 0.78f, null);
+                case "floorWood": return Lit("BuildV7/FloorWood", Hex("#b59369"), 0.08f, 0f, WoodTex(), 1.5f, Bump("wood"), 0.6f);
+                case "doorWood": return Lit("BuildV7/DoorWood", Hex("#c4a272"), 0.08f, 0f, WoodTex(), 1f, Bump("wood"), 0.7f);
+                case "underlay": return Lit("BuildV7/Underlay", Hex("#5c4734"), 0.04f, 0f, null);
+                case "thatch": return Lit("BuildV7/Thatch", Hex("#dec587"), 0.05f, 0f, null);
+                case "flueDark": return Lit("BuildV7/FlueDark", Hex("#2a2420"), 0.02f, 0f, null);
+                case "forgeGlow": return Emissive("BuildV7/ForgeGlow", Hex("#ff6a22"), 2.2f);
+                case "timber": return Lit("BuildV7/Timber", Hex("#9c7853"), 0.10f, 0f, WoodTex(), 1f, Bump("wood"), 0.85f);
+                case "rope": return Lit("BuildV7/Rope", Hex("#dcd1b8"), 0.08f, 0f, RopeTex());
                 case "iron": return Lit("BuildV7/Iron", Hex("#393d42"), 0.5f, 0.7f, null);
-                case "dirt": return Lit("BuildV7/Dirt", Hex("#9b835f"), 0.04f, 0f, DirtTex());
+                case "dirt": return Lit("BuildV7/Dirt", Hex("#c2af8e"), 0.04f, 0f, DirtTex());
                 case "lantern": return Emissive("BuildV7/Lantern", Hex("#ffbd52"), 1.35f);
                 case "blueprintGhost": return Ghost();
                 case "bpFill": return Transparent("BuildV7/BlueprintFill", new Color(0.055f, 0.647f, 0.914f, 0.22f), false);
                 case "bpGridLine": return UnlitLine("BuildV7/GridLine", new Color(0.486f, 0.933f, 1f, 0.88f));
                 case "bpBorderLine": return UnlitLine("BuildV7/BorderLine", new Color(1f, 1f, 1f, 0.95f));
                 case "bpRulerLine": return UnlitLine("BuildV7/RulerLine", new Color(0.22f, 0.741f, 0.973f, 0.95f));
-                case "grass": return Lit("BuildV7/Grass", Hex("#6da84e"), 0.05f, 0f, GrassTex(), 6f, Bump("grass"), 0.30f);
-                case "pineLeaf": return Lit("BuildV7/PineLeaf", Hex("#2a4d25"), 0.06f, 0f, null);
-                case "pineTrunk": return Lit("BuildV7/PineTrunk", Hex("#473322"), 0.05f, 0f, null);
+                case "grass": return Lit("BuildV7/Grass", Hex("#b3d68c"), 0.05f, 0f, GrassTex(), 6f, Bump("grass"), 0.30f);
+                case "pineLeaf": return Lit("BuildV7/PineLeaf", Hex("#5c8552"), 0.06f, 0f, null);
+                case "pineTrunk": return Lit("BuildV7/PineTrunk", Hex("#785c42"), 0.05f, 0f, null);
                 case "chip": return Lit("BuildV7/Chip", Hex("#e2c79f"), 0.04f, 0f, null);
                 case "dust": return Lit("BuildV7/Dust", Hex("#cdb99b"), 0.02f, 0f, null);
                 default: return Lit("BuildV7/Default", Color.magenta, 0.2f, 0f, null);
@@ -207,7 +221,8 @@ namespace BuildV7
             const int S = 512;
             var px = new Color[S * S];
             var hgt = new float[S * S];
-            Color baseCol = Hex("#d9c5a7");
+            // 近纯白底：固有色由材质 _Color 控制，避免贴图×材质双重相乘
+            Color baseCol = Hex("#f8f5ef");
             for (int i = 0; i < px.Length; i++) { px[i] = baseCol; hgt[i] = 0.58f; }
 
             // 1) 大尺度板材明暗带：避免整块板死板
@@ -282,13 +297,51 @@ namespace BuildV7
             return t;
         }
 
+        static Texture2D StoneTex()
+        {
+            if (Texs.TryGetValue("stone", out var t) && t != null) return t;
+            const int S = 256;
+            var px = new Color[S * S];
+            var hgt = new float[S * S];
+            var rnd = new System.Random(2048);
+            Color baseCol = Hex("#f6f6f4");
+            for (int i = 0; i < px.Length; i++) { px[i] = baseCol; hgt[i] = 0.55f; }
+            // 错缝砌块网格 + 微噪
+            int course = 28, block = 48;
+            for (int y = 0; y < S; y++)
+            {
+                int row = y / course;
+                int stagger = (row % 2) * (block / 2);
+                for (int x = 0; x < S; x++)
+                {
+                    int lx = (x + stagger) % block;
+                    int ly = y % course;
+                    float n = Mathf.PerlinNoise(x * 0.07f, y * 0.07f);
+                    float v = 0.88f + n * 0.22f + (float)rnd.NextDouble() * 0.04f;
+                    int i = y * S + x;
+                    px[i] = new Color(baseCol.r * v, baseCol.g * v, baseCol.b * v, 1f);
+                    hgt[i] = 0.45f + n * 0.25f;
+                    if (lx < 2 || ly < 2)
+                    {
+                        Blend(px, S, S, x, y, new Color(0.35f, 0.32f, 0.28f, 0.55f));
+                        hgt[i] = 0.22f;
+                    }
+                }
+            }
+            t = MakeTex(S, S, px, "BuildV7Stone");
+            Texs["stone"] = t;
+            Texs["stone_n"] = NormalFromHeight(hgt, S, S, 2.6f, "BuildV7StoneN");
+            return t;
+        }
+
         static Texture2D ShingleTex()
         {
+
             if (Texs.TryGetValue("shingle", out var t) && t != null) return t;
             const int S = 512;
             var px = new Color[S * S];
             var hgt = new float[S * S];
-            Color baseCol = Hex("#dfd0b8");
+            Color baseCol = Hex("#f8f5ef");
             for (int i = 0; i < px.Length; i++) { px[i] = baseCol; hgt[i] = 0.58f; }
 
             // 1) 沿板长方向的明暗带（瓦片长边 = 顺坡方向）
@@ -357,13 +410,13 @@ namespace BuildV7
             if (Texs.TryGetValue("turf", out var t) && t != null) return t;
             t = MakeTex(128, 128, (px, w, h) =>
             {
-                Fill(px, w, h, Hex("#64ad3a"));
+                Fill(px, w, h, Hex("#f7faf2"));
                 var rnd = new System.Random(9);
                 for (int i = 0; i < 420; i++)
                 {
                     int x = rnd.Next(0, w), y = rnd.Next(0, h);
-                    var c = i % 3 == 0 ? new Color(0.714f, 0.933f, 0.463f, 0.34f)
-                        : (i % 3 == 1 ? new Color(0.212f, 0.376f, 0.118f, 0.22f) : new Color(0.973f, 0.91f, 0.502f, 0.24f));
+                    var c = i % 3 == 0 ? new Color(1f, 1f, 1f, 0.14f)
+                        : (i % 3 == 1 ? new Color(0.41f, 0.58f, 0.28f, 0.12f) : new Color(0.973f, 0.91f, 0.502f, 0.08f));
                     for (int k = 0; k < 9; k++)
                         Blend(px, w, h, x, (y + k) % h, c);
                 }
@@ -377,13 +430,13 @@ namespace BuildV7
             if (Texs.TryGetValue("bark", out var t) && t != null) return t;
             t = MakeTex(128, 128, (px, w, h) =>
             {
-                Fill(px, w, h, Hex("#c8bba8"));
+                Fill(px, w, h, Hex("#f8f5ef"));
                 var rnd = new System.Random(303);
                 for (int i = 0; i < 400; i++)
                 {
                     int x = rnd.Next(0, w), y = rnd.Next(0, h);
-                    var c = i % 3 == 0 ? new Color(0.412f, 0.337f, 0.259f, 0.30f)
-                        : (i % 3 == 1 ? new Color(0.961f, 0.922f, 0.855f, 0.24f) : new Color(0.557f, 0.463f, 0.361f, 0.24f));
+                    var c = i % 3 == 0 ? new Color(0.412f, 0.337f, 0.259f, 0.16f)
+                        : (i % 3 == 1 ? new Color(0.961f, 0.922f, 0.855f, 0.18f) : new Color(0.557f, 0.463f, 0.361f, 0.12f));
                     for (int k = 0; k < 30; k++)
                         Blend(px, w, h, x + k / 10, (y + k) % h, c);
                 }
@@ -419,12 +472,12 @@ namespace BuildV7
             if (Texs.TryGetValue("dirt", out var t) && t != null) return t;
             t = MakeTex(128, 128, (px, w, h) =>
             {
-                Fill(px, w, h, Hex("#9b835f"));
+                Fill(px, w, h, Hex("#f6f3ec"));
                 var rnd = new System.Random(51);
                 for (int i = 0; i < 320; i++)
                 {
                     int x = rnd.Next(0, w), y = rnd.Next(0, h);
-                    var c = i % 2 == 0 ? new Color(0.478f, 0.392f, 0.267f, 0.28f) : new Color(0.714f, 0.62f, 0.463f, 0.22f);
+                    var c = i % 2 == 0 ? new Color(0.478f, 0.392f, 0.267f, 0.14f) : new Color(1f, 1f, 1f, 0.12f);
                     Blend(px, w, h, x, y, c);
                 }
             });
@@ -438,25 +491,24 @@ namespace BuildV7
             const int S = 256;
             var px = new Color[S * S];
             var hgt = new float[S * S];
-            Color baseCol = Hex("#6da84e");
+            Color baseCol = Hex("#f7faf2");
             for (int i = 0; i < px.Length; i++) { px[i] = baseCol; hgt[i] = 0.5f; }
 
-            // 大尺度草地色块（去掉荧光感）
+            // 近白底 + 低对比微纹，固有色由 grass 材质 _Color 控制
             for (int y = 0; y < S; y++)
                 for (int x = 0; x < S; x++)
                 {
                     float n = Mathf.PerlinNoise(x * 0.026f, y * 0.026f);
-                    float v = Mathf.Lerp(0.90f, 1.08f, n);
+                    float v = Mathf.Lerp(0.96f, 1.04f, n);
                     int i = y * S + x;
                     px[i] = new Color(px[i].r * v, px[i].g * v, px[i].b * v, 1f);
                 }
 
             var rnd = new System.Random(17);
-            for (int i = 0; i < 1400; i++)
+            for (int i = 0; i < 650; i++)
             {
                 int x = rnd.Next(0, S), y = rnd.Next(0, S);
-                var c = i % 3 == 0 ? new Color(0.71f, 0.86f, 0.47f, 0.22f)
-                    : (i % 3 == 1 ? new Color(0.24f, 0.40f, 0.15f, 0.20f) : new Color(0.86f, 0.82f, 0.42f, 0.12f));
+                var c = i % 2 == 0 ? new Color(1f, 1f, 1f, 0.14f) : new Color(0.41f, 0.58f, 0.28f, 0.12f);
                 for (int k = 0; k < 7; k++) Blend(px, S, S, x, (y + k) % S, c);
                 hgt[y * S + x] += (i % 2 == 0) ? 0.04f : -0.035f;
             }

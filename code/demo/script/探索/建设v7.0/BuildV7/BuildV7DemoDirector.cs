@@ -40,6 +40,7 @@ namespace BuildV7
 
         public void BuildAll()
         {
+            BuildV7Palette.ClearCache();
             ClearOld();
             BuildEnvironment();
             BuildCamera();
@@ -117,8 +118,8 @@ namespace BuildV7
             sunGo.transform.localRotation = Quaternion.LookRotation(new Vector3(-14f, -22f, -12f).normalized);
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.945f, 0.839f);   // #fff1d6
-            sun.intensity = 1.22f;
+            sun.color = new Color(1f, 0.96f, 0.88f);
+            sun.intensity = 0.72f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.72f;
             sun.shadowBias = 0.03f;
@@ -143,13 +144,13 @@ namespace BuildV7
             porch.shadows = LightShadows.None;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.925f, 0.902f, 0.847f);      // #ece6d8 暖米白
-            RenderSettings.ambientEquatorColor = new Color(0.784f, 0.749f, 0.659f);  // #c8bfa8 柔和暖灰
-            RenderSettings.ambientGroundColor = new Color(0.345f, 0.451f, 0.259f);   // #587342 草地反光
+            RenderSettings.ambientSkyColor = new Color(0.55f, 0.54f, 0.51f);
+            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.48f, 0.45f);
+            RenderSettings.ambientGroundColor = new Color(0.32f, 0.38f, 0.28f);
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.010f;
-            RenderSettings.fogColor = new Color(0.608f, 0.757f, 0.812f);
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = 0.0035f;
+            RenderSettings.fogColor = new Color(0.64f, 0.78f, 0.85f);
         }
 
         void BuildCamera()
@@ -161,7 +162,7 @@ namespace BuildV7
             Cam.nearClipPlane = 0.1f;
             Cam.farClipPlane = 180f;
             Cam.clearFlags = CameraClearFlags.SolidColor;
-            Cam.backgroundColor = new Color(0.584f, 0.749f, 0.82f);
+            Cam.backgroundColor = new Color(0.64f, 0.78f, 0.85f);
             // ACES 色调映射：压掉高光溢出的橘红/荧光绿（工程为 Gamma 色彩空间，见 shader 注释）
             camGo.AddComponent<BuildV7ToneMapper>();
             camGo.AddComponent<AudioListener>();
@@ -420,6 +421,8 @@ namespace BuildV7
         {
             Vector3 target;
             float theta, phi, radius;
+            // 特写机位会临时改 FOV，每帧回到导演基准
+            if (Cam != null) Cam.fieldOfView = 40f;
 
             float shotAEnd = blueprintDuration;
             float shotBEnd = blueprintDuration + buildDuration;
