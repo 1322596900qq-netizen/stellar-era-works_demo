@@ -9,7 +9,7 @@
 
 - **场景**：`Assets/Scenes/BuildV7Demo.unity`（场景内只有一个 `BuildV7_Bootstrap`，运行时自建全部内容）
 - **代码**：`Assets/Scripts/Manager/BuildV7/`（运行期）、`Assets/Editor/BuildV7DemoCapture.cs`（录制）
-- **产物**：`art/探索/建设v7.0/`（MP4 + 5 张关键静帧）
+- **产物**：`art/探索/建设v7.0/`（MP4 + 5 张关键静帧 + 2 张细节特写）
 
 ## 脚本职责
 
@@ -21,7 +21,8 @@
 | `HingedDoorController.cs` | 以左门框为轴向外平滑开启 105° |
 | `VillagerDemoActor.cs` | 加载 `Resources/Villagers/Villager_M01.fbx`（1:1，不缩放，仅脚底归零）、门前站位与走进屋内 |
 | `BuildV7DemoDirector.cs` | 平原环境、时间线（蓝图 4s → 资源建造 14s → 开门入住）、相机运镜与 HUD |
-| `BuildV7Palette.cs` / `BuildV7Primitives.cs` | 中世纪自然色板 + 程序化木纹/瓦纹/麻绳纹理 + 圆木杆/麻绳结/木桶/圆锥图元 |
+| `BuildV7Palette.cs` / `BuildV7Primitives.cs` | 中世纪自然色板 + 程序化木纹/瓦纹/麻绳纹理 + 法线贴图 + 圆木杆/麻绳结/木桶/圆锥/斜切木板图元 |
+| `BuildV7ToneMapper.cs` + `Shaders/BuildV7ACES.shader` | Built-in 管线轻量 ACES 色调映射（对应 JS 的 ACESFilmicToneMapping） |
 
 ## 关键参数（Inspector 可改）
 
@@ -78,3 +79,26 @@ Tuanjie.exe -batchmode -quit -projectPath <proj> \
 - 完工时静态部件按材质 `Mesh.CombineMeshes` 合并（门保留独立），但合批后蓝图模式不再能逐件回退——Demo 只在 100% 后合并一次。
 - 叠压木瓦用矩形瓦片近似，未做 JS 里的顶点抖动；草皮/树皮方案为简化实现（保留切换能力）。
 - 村民行走用位移 + 上下起伏表现（FBX 的 Animator 已禁用），不依赖动画剪辑。
+
+
+## v7.1 视觉打磨（Gemini 第二版任务）
+
+| # | 修改 | 文件 |
+|---|---|---|
+| 1 | 补回前山墙水平结构横木：贴齐前墙外沿（z = HD + 0.10）、两端顶到两侧立柱，高度 y = wallHeight + 0.35 | `ProceduralWoodenHouse.cs` |
+| 2 | 色彩与光照对齐 JS：Trilight 暖天光 `#ece6d8 / #c8bfa8 / #587342`；主光 `#fff1d6` 1.22 且方向改为 JS 的 `(14,22,12)`（原先反了，导致前墙背光）；新增自写 ACES 色调映射（Gamma→线性→ACES→Gamma，饱和度 0.92）压掉橘红与荧光绿 | `BuildV7DemoDirector.cs` / `BuildV7ToneMapper.cs` / `Shaders/BuildV7ACES.shader` |
+| 3 | 木板/瓦片纹理重做：512² 纵向纤维 + 木节 + 板缝 AO + 瓦片端部 AO；程序化法线贴图（DXT5nm：G=Y、A=X）绑定 `_BumpMap`，`_BumpScale` 0.30~0.90，启用 `_NORMALMAP` | `BuildV7Palette.cs` |
+| 4 | 屋顶压实：新增深色屋顶底板托底；瓦片加密为 7 排 × 9 列；层叠偏移改为沿屋面法线（0.012×r）；倾角 `SlopeAngle - 0.035`；压风木杆下压贴瓦面 | `ProceduralWoodenHouse.cs` |
+| 5 | 山墙木板改为 **斜切顶边棱柱**（新增 `PlankPrism`）：顶边逐块贴合屋顶斜线，消除近景锯齿状“栅栏”轮廓 | `BuildV7Primitives.cs` / `ProceduralWoodenHouse.cs` |
+| 6 | 录制器新增 `06/07` 特写机位与 `-buildv7Quick` 快速预览；特写时临时隐藏 HUD / 村民标签 / 村民本体 | `BuildV7DemoCapture.cs` |
+
+### 与 JS 观感差距的根因（复盘）
+
+1. **色彩空间与色调映射**：工程是 Gamma 色彩空间，JS 是线性工作流 + `ACESFilmicToneMapping`。没有 ACES 时高光直接截断，木瓦 `#a85e3b` 与草地 `#7ac151` 会过饱和发橘/发荧光，这是最大差异。
+2. **纹理分辨率与法线**：原 256² 纹理对比度低且没有 `_BumpMap`，720p + Mipmap 双线性后木纹被平均成纯色。
+3. **主光方向相反**：原 `Euler(48,-32,0)` 使光从后上方来，正面山墙处于背光；JS 是 `(14,22,12)` 前右上。
+4. **瓦片沿世界 Y 硬抬且无底板**：排间靠世界 Y 抬升而不是屋面法线，侧视会错层、悬浮、透缝。
+
+## 视觉验收对照（自动截图）
+
+渲染脚本会在 `-buildv7Quick` 下只推进时间轴并输出 7 张静帧，便于对色/对纹理快速迭代；正式录制时输出 MP4 + 7 张 PNG。

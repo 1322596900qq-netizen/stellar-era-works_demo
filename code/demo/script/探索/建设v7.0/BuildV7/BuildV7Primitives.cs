@@ -27,6 +27,63 @@ namespace BuildV7
             return go;
         }
 
+        // 斜切顶边的木板棱柱：山墙木板顶边贴合屋顶斜线，避免锯齿状"栅栏"轮廓
+        public static GameObject PlankPrism(string name, Transform parent, Vector3 pos,
+            float width, float thickness, float yBottom, float yTopLeft, float yTopRight, Material mat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+
+            float hw = width * 0.5f, ht = thickness * 0.5f;
+            float yb = yBottom;
+            float yl = Mathf.Max(yTopLeft, yb + 0.02f);
+            float yr = Mathf.Max(yTopRight, yb + 0.02f);
+
+            // 0..3 前(-Z)：BL, BR, TR, TL；4..7 后(+Z)
+            var v = new Vector3[8];
+            v[0] = new Vector3(-hw, yb, -ht);
+            v[1] = new Vector3(hw, yb, -ht);
+            v[2] = new Vector3(hw, yr, -ht);
+            v[3] = new Vector3(-hw, yl, -ht);
+            v[4] = new Vector3(-hw, yb, ht);
+            v[5] = new Vector3(hw, yb, ht);
+            v[6] = new Vector3(hw, yr, ht);
+            v[7] = new Vector3(-hw, yl, ht);
+
+            int[] tris =
+            {
+                0, 1, 2, 0, 2, 3,     // 前
+                5, 4, 7, 5, 7, 6,     // 后
+                4, 0, 3, 4, 3, 7,     // 左
+                1, 5, 6, 1, 6, 2,     // 右
+                4, 5, 1, 4, 1, 0,     // 底
+                3, 2, 6, 3, 6, 7      // 斜顶
+            };
+
+            float hmax = Mathf.Max(0.05f, (yl + yr) * 0.5f - yb);
+            var uv = new Vector2[8];
+            for (int i = 0; i < 4; i++)
+            {
+                uv[i] = new Vector2((v[i].x + hw) / width, (v[i].y - yb) / hmax);
+                uv[i + 4] = uv[i];
+            }
+
+            var mesh = new Mesh { name = name };
+            mesh.vertices = v;
+            mesh.triangles = tris;
+            mesh.uv = uv;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            mr.receiveShadows = true;
+            return go;
+        }
+
         // 两点建圆木杆：Unity Cylinder 默认高 2，因此 Y 缩放 = 长度 * 0.5
         public static GameObject TimberPole(string name, Transform parent, Vector3 p1, Vector3 p2,
             float radius, Material mat, int sides = 0)

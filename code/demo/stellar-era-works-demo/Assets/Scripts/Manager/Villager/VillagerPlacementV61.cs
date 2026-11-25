@@ -53,6 +53,9 @@ namespace ChibiV61
         Light _charFill;
         string _hint = "";
         readonly List<GameObject> _placed = new List<GameObject>();
+        readonly Dictionary<Material, Color> _baseColors = new Dictionary<Material, Color>();
+        float _lastBlueprintDesat = -1f;
+        int _lastBlueprintCount = -1;
         bool _placing;
         Rect _btnRect;
         bool _pointerOverUi;
@@ -395,6 +398,48 @@ namespace ChibiV61
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.ProjectOnPlane(Vector3.up, up);
             fwd.Normalize();
             return Quaternion.LookRotation(fwd, up);
+        }
+
+        /// <summary>
+        /// 蓝图模式：把已放置村民的实例材质按亮度去饱和；0=原色，1=灰白。
+        /// 只在比例或人数变化时重扫，避免每帧遍历材质。
+        /// </summary>
+        public void SetBlueprintDesaturation(float amount)
+        {
+            amount = Mathf.Clamp01(amount);
+            if (Mathf.Abs(amount - _lastBlueprintDesat) < 0.001f && _placed.Count == _lastBlueprintCount) return;
+            _lastBlueprintDesat = amount;
+            _lastBlueprintCount = _placed.Count;
+
+            for (int i = 0; i < _placed.Count; i++)
+            {
+                var go = _placed[i];
+                if (go == null) continue;
+                foreach (var rend in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = rend.materials;
+                    bool changed = false;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        var mat = mats[m];
+                        if (mat == null) continue;
+                        if (!_baseColors.TryGetValue(mat, out Color baseCol))
+                        {
+                            baseCol = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor")
+                                    : (mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white);
+                            _baseColors[mat] = baseCol;
+                        }
+                        float lum = baseCol.r * 0.299f + baseCol.g * 0.587f + baseCol.b * 0.114f;
+                        Color c = Color.Lerp(baseCol, new Color(lum, lum, lum, baseCol.a), amount);
+                        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                        if (mat.HasProperty("_Color")) mat.SetColor("_Color", c);
+                        if (amount > 0.001f && mat.HasProperty("_EmissionColor"))
+                            mat.SetColor("_EmissionColor", new Color(lum, lum, lum) * 0.12f);
+                        changed = true;
+                    }
+                    if (changed) rend.materials = mats;
+                }
+            }
         }
 
         static void ApplyHexColors(GameObject go)

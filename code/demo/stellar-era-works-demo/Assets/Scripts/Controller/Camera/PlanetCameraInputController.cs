@@ -82,6 +82,7 @@ public class PlanetCameraInputController : MonoBehaviour
         // 资源层 / 昼夜图按钮与面板：只挡住拖拽与滚轮，不清空已记录的缩放点
         if (PlanetResourceLayerOverlay.PointerOverUi
             || PlanetDayNightLayerOverlay.PointerOverUi
+            || PlanetBlueprintOverlay.PointerOverUi
             || GameRateOverlay.PointerOverUi
             || PlanetLightDebugOverlay.PointerOverUi
             || PlanetStripeDebugOverlay.PointerOverUi)

@@ -248,14 +248,15 @@ namespace BuildV7
             }
 
             // 后山墙（带三角封板）
+            float RoofTopAt(float x) => wallHeight + (1f - Mathf.Abs(x) / HW) * (roofHeight - 0.06f);
             int backCount = Mathf.FloorToInt(width / plankW);
             for (int i = 0; i < backCount; i++)
             {
                 float px = -HW + (i + 0.5f) * (width / backCount);
-                float ph = wallHeight + (1f - Mathf.Abs(px) / HW) * (roofHeight - 0.18f);
-                var pl = BuildV7Primitives.Box("BackPlank" + i, Root.transform,
-                    new Vector3(px, ph * 0.5f, -HD + 0.04f),
-                    new Vector3((width / backCount) * 0.92f, ph, 0.11f),
+                float pw = (width / backCount) * 0.92f;
+                var pl = BuildV7Primitives.PlankPrism("BackPlank" + i, Root.transform,
+                    new Vector3(px, 0f, -HD + 0.04f), pw, 0.11f,
+                    0f, RoofTopAt(px - pw * 0.5f), RoofTopAt(px + pw * 0.5f),
                     i % 2 == 1 ? plankA : plankB);
                 Reg(pl, 48f + (i / (float)backCount) * 6f, 54f + (i / (float)backCount) * 4f, PartAnim.Rise);
             }
@@ -283,15 +284,16 @@ namespace BuildV7
             {
                 float px = -HW + (i + 0.5f) * (width / frontCount);
                 float pw = (width / frontCount) * 0.92f;
-                float fullH = wallHeight + (1f - Mathf.Abs(px) / HW) * (roofHeight - 0.18f);
+                float topL = RoofTopAt(px - pw * 0.5f);
+                float topR = RoofTopAt(px + pw * 0.5f);
                 float pr = 50f + (i / (float)frontCount) * 6f;
                 var pMat = i % 2 == 1 ? plankA : plankB;
 
                 if (px > doorLeft && px < doorRight)
                 {
-                    float topH = Mathf.Max(0.2f, fullH - doorH);
-                    var top = BuildV7Primitives.Box("FrontLintelPlank" + i, Root.transform,
-                        new Vector3(px, doorH + topH * 0.5f, HD - 0.04f), new Vector3(pw, topH, 0.11f), pMat);
+                    // 门洞上方门楣封板：顶边随屋顶斜线斜切
+                    var top = BuildV7Primitives.PlankPrism("FrontLintelPlank" + i, Root.transform,
+                        new Vector3(px, 0f, HD - 0.04f), pw, 0.11f, doorH, topL, topR, pMat);
                     Reg(top, pr, pr + 3f, PartAnim.Rise);
                 }
                 else if (px > winLeft && px < winRight)
@@ -301,15 +303,14 @@ namespace BuildV7
                         new Vector3(px, botH * 0.5f, HD - 0.04f), new Vector3(pw, botH, 0.11f), pMat);
                     Reg(bot, pr, pr + 3f, PartAnim.Rise);
                     float topY = winY + winH * 0.5f;
-                    float topH = Mathf.Max(0.2f, fullH - topY);
-                    var top = BuildV7Primitives.Box("FrontWinTop" + i, Root.transform,
-                        new Vector3(px, topY + topH * 0.5f, HD - 0.04f), new Vector3(pw, topH, 0.11f), pMat);
+                    var top = BuildV7Primitives.PlankPrism("FrontWinTop" + i, Root.transform,
+                        new Vector3(px, 0f, HD - 0.04f), pw, 0.11f, topY, topL, topR, pMat);
                     Reg(top, pr, pr + 3f, PartAnim.Rise);
                 }
                 else
                 {
-                    var pl = BuildV7Primitives.Box("FrontPlank" + i, Root.transform,
-                        new Vector3(px, fullH * 0.5f, HD - 0.04f), new Vector3(pw, fullH, 0.11f), pMat);
+                    var pl = BuildV7Primitives.PlankPrism("FrontPlank" + i, Root.transform,
+                        new Vector3(px, 0f, HD - 0.04f), pw, 0.11f, 0f, topL, topR, pMat);
                     Reg(pl, pr, pr + 3f, PartAnim.Rise);
                 }
             }
@@ -317,6 +318,13 @@ namespace BuildV7
             var frontSeal = BuildV7Primitives.GableSeal("FrontGableSeal", Root.transform, 0f, HD - 0.11f,
                 wallHeight - 0.06f, RidgeY - 0.02f, HW + 0.02f, 0.12f, plankB);
             Reg(frontSeal, 54f, 59f, PartAnim.Rise);
+
+            // 前山墙水平结构横木：贴齐前墙外沿、两端顶到两侧主立柱，分割门窗区与上方三角山墙
+            Reg(BuildV7Primitives.TimberPole("FrontGableTie", Root.transform,
+                new Vector3(-HW + 0.03f, wallHeight + 0.35f, HD + 0.10f),
+                new Vector3(HW - 0.03f, wallHeight + 0.35f, HD + 0.10f), 0.085f,
+                BuildV7Palette.Get("timberPost")),
+                52f, 57f, PartAnim.Drop);
 
             // 粗木门框
             var frame = BuildV7Primitives.Empty("DoorFrame", Root.transform, Vector3.zero);
@@ -382,10 +390,22 @@ namespace BuildV7
 
         void BuildShingleRoof(float roofDepth)
         {
-            const int rows = 5;
-            float rowOverlapLen = (FullSlopeLen / rows) * 1.24f;
+            const int rows = 7;
+            float rowOverlapLen = (FullSlopeLen / rows) * 1.22f;
             var matA = BuildV7Palette.Get("shingleA");
             var matB = BuildV7Palette.Get("shingleB");
+
+            // 深棕色薄屋顶底板：托住叠压木瓦，消除排间透缝与侧视悬浮感
+            var deckMat = BuildV7Palette.Get("shingleCap");
+            foreach (int side in new[] { -1, 1 })
+            {
+                var deck = BuildV7Primitives.Box("RoofDeck" + side, Root.transform,
+                    new Vector3(side * SlopeDx * 0.5f, RidgeY - SlopeDy * 0.5f + 0.08f, 0.1f),
+                    new Vector3(FullSlopeLen * 1.02f, 0.06f, roofDepth),
+                    deckMat,
+                    Quaternion.Euler(0f, 0f, -side * SlopeAngle * Mathf.Rad2Deg));
+                Reg(deck, 58f, 62f, PartAnim.Drop);
+            }
 
             for (int r = 0; r < rows; r++)
             {
@@ -394,7 +414,7 @@ namespace BuildV7
                 foreach (int side in new[] { -1, 1 })
                 {
                     var rowGroup = BuildV7Primitives.Empty("ShingleRow" + r + "_" + side, Root.transform, Vector3.zero);
-                    const int tiles = 7;
+                    const int tiles = 9;
                     float tileZ = roofDepth / tiles;
                     for (int t = 0; t < tiles; t++)
                     {
@@ -405,9 +425,13 @@ namespace BuildV7
                             new Vector3(jitterLen, 0.085f, tileZ * 0.94f),
                             (r + t) % 2 == 0 ? matA : matB);
                     }
+                    // 层叠偏移沿屋面法线（而非世界 Y 硬抬），让每排瓦紧贴上一排、不翘边
+                    float lift = 0.012f * r;
                     rowGroup.transform.localPosition = new Vector3(
-                        side * SlopeDx * frac, RidgeY - SlopeDy * frac + 0.16f + r * 0.025f, 0f);
-                    rowGroup.transform.localRotation = Quaternion.Euler(0f, 0f, -side * (SlopeAngle - 0.05f) * Mathf.Rad2Deg);
+                        side * SlopeDx * frac + side * Mathf.Sin(SlopeAngle) * lift,
+                        RidgeY - SlopeDy * frac + 0.16f + Mathf.Cos(SlopeAngle) * lift,
+                        0f);
+                    rowGroup.transform.localRotation = Quaternion.Euler(0f, 0f, -side * (SlopeAngle - 0.035f) * Mathf.Rad2Deg);
                     Reg(rowGroup, st, st + 5f, PartAnim.Drop);
                 }
             }
@@ -432,8 +456,8 @@ namespace BuildV7
                 foreach (int side in new[] { -1, 1 })
                 {
                     Reg(BuildV7Primitives.TimberPole("WindPole" + pi + "_" + side, Root.transform,
-                        new Vector3(side * 0.16f, RidgeY + 0.44f, pz),
-                        new Vector3(side * (EaveX + 0.05f), EaveY + 0.32f, pz),
+                        new Vector3(side * 0.16f, RidgeY + 0.40f, pz),
+                        new Vector3(side * (EaveX + 0.02f), EaveY + 0.26f, pz),
                         0.06f, BuildV7Palette.Get("timberPost")),
                         82f + pi * 2f, 88f + pi, PartAnim.Drop);
                 }

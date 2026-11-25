@@ -90,7 +90,11 @@ public class PlanetDayNightLayerOverlay : MonoBehaviour
 
     void SetOpen(bool open)
     {
-        if (open) PlanetResourceLayerOverlay.CloseIfOpen();
+        if (open)
+        {
+            PlanetResourceLayerOverlay.CloseIfOpen();
+            PlanetBlueprintOverlay.CloseIfOpen();
+        }
         IsOpen = open;
         Shader.SetGlobalFloat("_DayNightLayerOn", open ? 1f : 0f);
         EnsureAxis(open);

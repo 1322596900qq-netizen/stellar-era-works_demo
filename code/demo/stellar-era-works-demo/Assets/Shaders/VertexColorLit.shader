@@ -26,6 +26,7 @@ Shader "LittlePlanet/VertexColorLit"
         // 树木夜侧偷光改走 PlanetTrees 着色器（行星径向 N·L），不在本地表 shader 二次压色。
         #pragma surface surf Standard fullforwardshadows
         #pragma target 3.5
+        #include "PlanetGridCommon.cginc"
 
         struct Input
         {
@@ -52,6 +53,13 @@ Shader "LittlePlanet/VertexColorLit"
         sampler2D _ResMaskTex;   // R=森林 G=肥沃度 B=矿脉（等距圆柱投影）
         float _ResLayerOn;       // 0/1 资源层开关
         float4 _ResLayerMask;    // x=森林 y=肥沃 z=矿脉 w=水
+
+        // ---- Demo6 蓝图模式（全局 uniform，由 PlanetBlueprintOverlay 写入）----
+        float _GridSurfaceOn;    // 0/1 地表网格叠加
+        float _BlueprintOn;      // 0/1 蓝图模式
+        float _BlueprintDesat;   // 0~1 去饱和比例
+        float _BlueprintStyle;   // 1=蓝图银白网格；0=青色工程网格
+        float _WorkLayerOn;      // 0/1 作业图占位层（后续可接真实作业数据）
 
         // ---- 伪太阳 / 晨昏（全局，由 CelestialLightingConfig.PushShaderGlobals 写入）----
         float4 _SunDir;
@@ -273,6 +281,42 @@ Shader "LittlePlanet/VertexColorLit"
 
                 // 资源层下关掉大气边缘光，避免蓝色辉光破坏灰白底
                 rim = 0.0;
+            }
+
+            // ---- v7.0 作业图占位层：真实作业数据接入前，先给玩家一块可辨认的暖色作业区 ----
+            if (_WorkLayerOn > 0.5)
+            {
+                float work = smoothstep(0.48, 0.74,
+                    sin(objPos.x * 0.018 + 0.7) * cos(objPos.z * 0.021 - 0.4) + 0.35);
+                c.rgb = lerp(c.rgb, float3(0.96, 0.72, 0.18), work * 0.30 * landMask);
+            }
+
+            // ---- v7.0 蓝图模式：整星亮度去饱和，保留地形明暗；网格随后叠加 ----
+            if (_BlueprintOn > 0.5)
+            {
+                float lum = dot(c.rgb, float3(0.299, 0.587, 0.114));
+                float3 mono = float3(lum * 0.86 + 0.10, lum * 0.86 + 0.10, lum * 0.86 + 0.10) * float3(0.94, 0.97, 1.02);
+                c.rgb = lerp(c.rgb, mono, saturate(_BlueprintDesat));
+                rim = 0.0;
+            }
+
+            // ---- v7.0 地表网格：按像素 LOD，远景只留 Chunk/纬带，近景浮现 4m 细格 ----
+            if (_GridSurfaceOn > 0.5)
+            {
+                GridMask g = SamplePlanetGrid(normalize(objPos));
+                if (_BlueprintStyle > 0.5)
+                {
+                    // 蓝图去饱和后灰地对比变弱，加粗 4m 细格混合，避免“看起来像没格子”。
+                    c.rgb = lerp(c.rgb, float3(0.98, 0.99, 1.00), saturate(g.fine) * 0.88);
+                    c.rgb = lerp(c.rgb, float3(1.00, 1.00, 1.00), saturate(g.chunk) * 0.92);
+                    c.rgb = lerp(c.rgb, float3(0.55, 0.82, 1.00), saturate(g.band) * 0.80);
+                }
+                else
+                {
+                    c.rgb = lerp(c.rgb, float3(0.32, 0.80, 1.00), saturate(g.fine) * 0.70);
+                    c.rgb = lerp(c.rgb, float3(0.58, 0.96, 1.00), saturate(g.chunk) * 0.88);
+                    c.rgb = lerp(c.rgb, float3(1.00, 0.70, 0.26), saturate(g.band) * 0.92);
+                }
             }
 
             o.Albedo = c.rgb;

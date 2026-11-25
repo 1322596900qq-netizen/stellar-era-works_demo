@@ -47,6 +47,8 @@ Shader "LittlePlanet/PlanetTrees"
             float4 _DuskWarmTint;
             float4 _SunColor;
             float4 _Ambient;
+            float _BlueprintOn;
+            float _BlueprintDesat;
 
             v2f vert(appdata v)
             {
@@ -98,6 +100,11 @@ Shader "LittlePlanet/PlanetTrees"
                 lit = lerp(lit, albedo * _DuskWarmTint.rgb * max(shade, 0.35) + float3(0.05, 0.015, 0.0),
                            duskW * _DuskWarmBlend);
 
+                if (_BlueprintOn > 0.5)
+                {
+                    float lum = dot(lit, float3(0.299, 0.587, 0.114));
+                    lit = lerp(lit, lum.xxx, saturate(_BlueprintDesat));
+                }
                 return fixed4(lit, 1);
             }
             ENDCG

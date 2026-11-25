@@ -146,13 +146,22 @@ GridMask SamplePlanetGrid(float3 dir)
             float ringMidR = r0 + (ringIdx + 0.5) * cellM;
             float ringLonCount = max(sectors, sectors * floor((6.2831853 * ringMidR / (cellM * sectors)) + 0.5));
 
-            float uLine = GridLineWithFw(lon01 * ringLonCount, 1.0, fwLon01 * ringLonCount, _FineWidth);
-            float vLine = GridLineWithFw(ringF, 1.0, fwDistM / cellM, _FineWidth);
-            g.fine = max(uLine, vLine) * _ShowFine;
-
             float majorSpoke = GridLineWithFw(lon01 * sectors, 1.0, fwLon01 * sectors, _ChunkWidth * 0.9);
-            float majorRing = GridLineWithFw(ringF, 4.0, fwDistM / cellM, _ChunkWidth * 0.85);
-            g.chunk = max(max(majorSpoke, majorRing), coreRingLine) * _ShowChunk;
+            // 壳层（_ShowFine≈0）：极区只保留 8 条极心射线 + r0 外环，压掉 84°~90° 约 77 圈细环发白。
+            // 地表近景（_ShowFine≈1）：保留 4m 细环与 chunk 主环。
+            if (_ShowFine > 0.5)
+            {
+                float uLine = GridLineWithFw(lon01 * ringLonCount, 1.0, fwLon01 * ringLonCount, _FineWidth);
+                float vLine = GridLineWithFw(ringF, 1.0, fwDistM / cellM, _FineWidth);
+                g.fine = max(uLine, vLine) * _ShowFine;
+                float majorRing = GridLineWithFw(ringF, 4.0, fwDistM / cellM, _ChunkWidth * 0.85);
+                g.chunk = max(max(majorSpoke, majorRing), coreRingLine) * _ShowChunk;
+            }
+            else
+            {
+                g.fine = 0.0;
+                g.chunk = max(majorSpoke, coreRingLine) * _ShowChunk;
+            }
             g.spoke = 0.0;
         }
     }

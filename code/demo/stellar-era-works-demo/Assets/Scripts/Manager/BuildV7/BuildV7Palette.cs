@@ -35,14 +35,14 @@ namespace BuildV7
         {
             switch (key)
             {
-                case "timberPost": return Lit("BuildV7/TimberPost", Hex("#785437"), 0.12f, 0f, WoodTex());
-                case "plankA": return Lit("BuildV7/PlankA", Hex("#b3895d"), 0.15f, 0f, WoodTex());
-                case "plankB": return Lit("BuildV7/PlankB", Hex("#a47b51"), 0.13f, 0f, WoodTex());
-                case "plankLight": return Lit("BuildV7/PlankLight", Hex("#bf9668"), 0.16f, 0f, WoodTex());
-                case "shingleA": return Lit("BuildV7/ShingleA", Hex("#a85e3b"), 0.16f, 0f, ShingleTex());
-                case "shingleB": return Lit("BuildV7/ShingleB", Hex("#965132"), 0.14f, 0f, ShingleTex());
-                case "shingleCap": return Lit("BuildV7/ShingleCap", Hex("#763e26"), 0.14f, 0f, WoodTex());
-                case "turf": return Lit("BuildV7/Turf", Hex("#7cc94e"), 0.08f, 0f, TurfTex());
+                case "timberPost": return Lit("BuildV7/TimberPost", Hex("#7f5c3d"), 0.10f, 0f, WoodTex(), 1f, Bump("wood"), 0.85f);
+                case "plankA": return Lit("BuildV7/PlankA", Hex("#bd9367"), 0.09f, 0f, WoodTex(), 1f, Bump("wood"), 0.90f);
+                case "plankB": return Lit("BuildV7/PlankB", Hex("#ad8459"), 0.08f, 0f, WoodTex(), 1f, Bump("wood"), 0.90f);
+                case "plankLight": return Lit("BuildV7/PlankLight", Hex("#c9a173"), 0.10f, 0f, WoodTex(), 1f, Bump("wood"), 0.85f);
+                case "shingleA": return Lit("BuildV7/ShingleA", Hex("#704a35"), 0.05f, 0f, ShingleTex(), 1f, Bump("shingle"), 0.85f);
+                case "shingleB": return Lit("BuildV7/ShingleB", Hex("#6a4531"), 0.05f, 0f, ShingleTex(), 1f, Bump("shingle"), 0.85f);
+                case "shingleCap": return Lit("BuildV7/ShingleCap", Hex("#63463a"), 0.06f, 0f, WoodTex(), 1f, Bump("wood"), 0.70f);
+                case "turf": return Lit("BuildV7/Turf", Hex("#74b046"), 0.06f, 0f, TurfTex());
                 case "flower": return Lit("BuildV7/Flower", Hex("#f5dc69"), 0.22f, 0f, null);
                 case "barkA": return Lit("BuildV7/BarkA", Hex("#856f56"), 0.06f, 0f, BarkTex());
                 case "barkB": return Lit("BuildV7/BarkB", Hex("#735f48"), 0.05f, 0f, BarkTex());
@@ -56,8 +56,8 @@ namespace BuildV7
                 case "bpGridLine": return UnlitLine("BuildV7/GridLine", new Color(0.486f, 0.933f, 1f, 0.88f));
                 case "bpBorderLine": return UnlitLine("BuildV7/BorderLine", new Color(1f, 1f, 1f, 0.95f));
                 case "bpRulerLine": return UnlitLine("BuildV7/RulerLine", new Color(0.22f, 0.741f, 0.973f, 0.95f));
-                case "grass": return Lit("BuildV7/Grass", Hex("#7ac151"), 0.06f, 0f, GrassTex(), 6f);
-                case "pineLeaf": return Lit("BuildV7/PineLeaf", Hex("#244720"), 0.08f, 0f, null);
+                case "grass": return Lit("BuildV7/Grass", Hex("#6da84e"), 0.05f, 0f, GrassTex(), 6f, Bump("grass"), 0.30f);
+                case "pineLeaf": return Lit("BuildV7/PineLeaf", Hex("#2a4d25"), 0.06f, 0f, null);
                 case "pineTrunk": return Lit("BuildV7/PineTrunk", Hex("#473322"), 0.05f, 0f, null);
                 case "chip": return Lit("BuildV7/Chip", Hex("#e2c79f"), 0.04f, 0f, null);
                 case "dust": return Lit("BuildV7/Dust", Hex("#cdb99b"), 0.02f, 0f, null);
@@ -66,7 +66,8 @@ namespace BuildV7
         }
 
         // ---- 基础材质工厂 ----
-        public static Material Lit(string name, Color color, float smoothness, float metallic, Texture2D tex, float tiling = 1f)
+        public static Material Lit(string name, Color color, float smoothness, float metallic, Texture2D tex,
+            float tiling = 1f, Texture2D bump = null, float bumpScale = 0.7f)
         {
             var m = new Material(Shader.Find("Standard")) { name = name };
             m.SetColor("_Color", color);
@@ -77,7 +78,20 @@ namespace BuildV7
                 m.SetTexture("_MainTex", tex);
                 m.SetTextureScale("_MainTex", new Vector2(tiling, tiling));
             }
+            if (bump != null)
+            {
+                m.SetTexture("_BumpMap", bump);
+                m.SetTextureScale("_BumpMap", new Vector2(tiling, tiling));
+                m.SetFloat("_BumpScale", bumpScale);
+                m.EnableKeyword("_NORMALMAP");
+            }
             return m;
+        }
+
+        /// <summary>取已生成的同名法线贴图（键名 + "_n"）。</summary>
+        static Texture2D Bump(string key)
+        {
+            return Texs.TryGetValue(key + "_n", out var t) ? t : null;
         }
 
         public static Material Emissive(string name, Color color, float intensity)
@@ -115,8 +129,8 @@ namespace BuildV7
         static Material Ghost()
         {
             var m = Transparent("BuildV7/BlueprintGhost",
-                new Color(0.133f, 0.784f, 1f, 0.20f), true,
-                new Color(0.008f, 0.518f, 0.78f), 0.45f);
+                new Color(0.133f, 0.784f, 1f, 0.17f), true,
+                new Color(0.008f, 0.518f, 0.78f), 0.36f);
             m.SetFloat("_Glossiness", 0.25f);
             return m;
         }
@@ -186,43 +200,155 @@ namespace BuildV7
             return m;
         }
 
-        // ---- 程序化纹理（对应 JS 的 canvas 纹理，避免纯色塑料感） ----
+        // ---- 程序化纹理（高对比木纹 + 程序化法线，对应 JS 的 canvas 纹理） ----
         static Texture2D WoodTex()
         {
             if (Texs.TryGetValue("wood", out var t) && t != null) return t;
-            t = MakeTex(256, 256, (px, w, h) =>
+            const int S = 512;
+            var px = new Color[S * S];
+            var hgt = new float[S * S];
+            Color baseCol = Hex("#d9c5a7");
+            for (int i = 0; i < px.Length; i++) { px[i] = baseCol; hgt[i] = 0.58f; }
+
+            // 1) 大尺度板材明暗带：避免整块板死板
+            for (int x = 0; x < S; x++)
             {
-                Fill(px, w, h, Hex("#d9c5a7"));
-                var rnd = new System.Random(1201);
-                for (int i = 0; i < 300; i++)
+                float n = Mathf.PerlinNoise(x * 0.013f, 0.37f);
+                float v = Mathf.Lerp(0.90f, 1.07f, n);
+                for (int y = 0; y < S; y++)
                 {
-                    int x = rnd.Next(0, w), y = rnd.Next(0, h);
-                    bool light = i % 2 == 0;
-                    var c = light ? new Color(1f, 0.973f, 0.925f, 0.26f) : new Color(0.608f, 0.439f, 0.267f, 0.20f);
-                    for (int k = 0; k < 48; k++)
-                        Blend(px, w, h, x, (y + k) % h, c);
+                    int i = y * S + x;
+                    px[i] = new Color(px[i].r * v, px[i].g * v, px[i].b * v, 1f);
                 }
-            });
+            }
+
+            var rnd = new System.Random(1201);
+            // 2) 纵向木纤维（长条，明暗交替）
+            for (int i = 0; i < 1200; i++)
+            {
+                int x = rnd.Next(0, S);
+                int y0 = rnd.Next(0, S);
+                int len = 80 + rnd.Next(0, 280);
+                int wid = 1 + rnd.Next(0, 3);
+                bool light = i % 2 == 0;
+                float a = (light ? 0.10f : 0.09f) + (float)rnd.NextDouble() * 0.10f;
+                var c = light ? new Color(1f, 0.968f, 0.905f, a) : new Color(0.44f, 0.30f, 0.16f, a);
+                for (int k = 0; k < len; k++)
+                {
+                    int y = (y0 + k) % S;
+                    for (int dx = 0; dx < wid; dx++) Blend(px, S, S, x + dx, y, c);
+                    if (!light) hgt[y * S + x] = Mathf.Max(0.22f, hgt[y * S + x] - 0.006f);
+                }
+            }
+
+            // 3) 木节（年轮状）
+            var knots = new[] { new Vector2Int(96, 176), new Vector2Int(338, 398), new Vector2Int(452, 92) };
+            foreach (var kn in knots)
+            {
+                for (int y = -30; y <= 30; y++)
+                {
+                    for (int x = -17; x <= 17; x++)
+                    {
+                        float d = Mathf.Sqrt((x / 17f) * (x / 17f) + (y / 30f) * (y / 30f));
+                        if (d > 1f) continue;
+                        float ring = 0.5f + 0.5f * Mathf.Cos(d * 9f);
+                        float a = (1f - d) * 0.42f * (0.55f + 0.45f * ring);
+                        Blend(px, S, S, kn.x + x, kn.y + y, new Color(0.36f, 0.24f, 0.13f, a));
+                        int hi = (kn.y + y) * S + (kn.x + x);
+                        if (hi >= 0 && hi < hgt.Length) hgt[hi] -= (1f - d) * 0.09f;
+                    }
+                }
+            }
+
+            // 4) 板缘接缝：左右各 6px 暗缝 + 内侧 1px 高光，让每块板边界清晰
+            for (int y = 0; y < S; y++)
+            {
+                for (int d = 0; d < 6; d++)
+                {
+                    float a = 0.34f * (1f - d / 6f);
+                    var seam = new Color(0.33f, 0.22f, 0.12f, a);
+                    Blend(px, S, S, d, y, seam);
+                    Blend(px, S, S, S - 1 - d, y, seam);
+                }
+                Blend(px, S, S, 7, y, new Color(1f, 0.97f, 0.90f, 0.16f));
+                Blend(px, S, S, S - 8, y, new Color(1f, 0.97f, 0.90f, 0.16f));
+                hgt[y * S] = 0.18f; hgt[y * S + 1] = 0.30f;
+                hgt[y * S + S - 1] = 0.18f; hgt[y * S + S - 2] = 0.30f;
+            }
+
+            t = MakeTex(S, S, px, "BuildV7Wood");
             Texs["wood"] = t;
+            Texs["wood_n"] = NormalFromHeight(hgt, S, S, 3.0f, "BuildV7WoodN");
             return t;
         }
 
         static Texture2D ShingleTex()
         {
             if (Texs.TryGetValue("shingle", out var t) && t != null) return t;
-            t = MakeTex(256, 256, (px, w, h) =>
+            const int S = 512;
+            var px = new Color[S * S];
+            var hgt = new float[S * S];
+            Color baseCol = Hex("#dfd0b8");
+            for (int i = 0; i < px.Length; i++) { px[i] = baseCol; hgt[i] = 0.58f; }
+
+            // 1) 沿板长方向的明暗带（瓦片长边 = 顺坡方向）
+            for (int y = 0; y < S; y++)
             {
-                Fill(px, w, h, Hex("#dfd0b8"));
-                var rnd = new System.Random(77);
-                for (int i = 0; i < 380; i++)
+                float n = Mathf.PerlinNoise(y * 0.017f, 0.81f);
+                float v = Mathf.Lerp(0.90f, 1.06f, n);
+                for (int x = 0; x < S; x++)
                 {
-                    int x = rnd.Next(0, w), y = rnd.Next(0, h);
-                    var c = i % 3 == 0 ? new Color(1f, 0.961f, 0.894f, 0.28f) : new Color(0.58f, 0.345f, 0.196f, 0.20f);
-                    for (int k = 0; k < 34; k++)
-                        Blend(px, w, h, x + k / 12, (y + k) % h, c);
+                    int i = y * S + x;
+                    px[i] = new Color(px[i].r * v, px[i].g * v, px[i].b * v, 1f);
                 }
-            });
+            }
+
+            var rnd = new System.Random(77);
+            // 2) 横向木纤维（锯切纹）
+            for (int i = 0; i < 1000; i++)
+            {
+                int x0 = rnd.Next(0, S);
+                int y = rnd.Next(0, S);
+                int len = 60 + rnd.Next(0, 220);
+                int wid = 1 + rnd.Next(0, 2);
+                bool light = i % 3 == 0;
+                float a = (light ? 0.12f : 0.08f) + (float)rnd.NextDouble() * 0.09f;
+                var c = light ? new Color(1f, 0.962f, 0.895f, a) : new Color(0.48f, 0.29f, 0.15f, a);
+                for (int k = 0; k < len; k++)
+                {
+                    int x = (x0 + k) % S;
+                    for (int dy = 0; dy < wid; dy++) Blend(px, S, S, x, y + dy, c);
+                    if (!light) hgt[y * S + x] = Mathf.Max(0.24f, hgt[y * S + x] - 0.005f);
+                }
+            }
+
+            // 3) 上下端部 AO 暗缝：同排相邻瓦片之间的分界
+            for (int x = 0; x < S; x++)
+            {
+                for (int d = 0; d < 4; d++)
+                {
+                    float a = 0.16f * (1f - d / 4f);
+                    var seam = new Color(0.35f, 0.21f, 0.11f, a);
+                    Blend(px, S, S, x, d, seam);
+                    Blend(px, S, S, x, S - 1 - d, seam);
+                }
+                hgt[x] = 0.20f; hgt[1 * S + x] = 0.32f;
+                hgt[(S - 1) * S + x] = 0.20f; hgt[(S - 2) * S + x] = 0.32f;
+            }
+
+            // 4) 少量风化斑点与木节
+            for (int i = 0; i < 26; i++)
+            {
+                int cx = rnd.Next(0, S), cy = rnd.Next(0, S), rr = 4 + rnd.Next(0, 10);
+                var c = new Color(0.42f, 0.26f, 0.14f, 0.10f + (float)rnd.NextDouble() * 0.08f);
+                for (int y = -rr; y <= rr; y++)
+                    for (int x = -rr; x <= rr; x++)
+                        if (x * x + y * y <= rr * rr) Blend(px, S, S, cx + x, cy + y, c);
+            }
+
+            t = MakeTex(S, S, px, "BuildV7Shingle");
             Texs["shingle"] = t;
+            Texs["shingle_n"] = NormalFromHeight(hgt, S, S, 3.4f, "BuildV7ShingleN");
             return t;
         }
 
@@ -309,18 +435,76 @@ namespace BuildV7
         static Texture2D GrassTex()
         {
             if (Texs.TryGetValue("grass", out var t) && t != null) return t;
-            t = MakeTex(128, 128, (px, w, h) =>
-            {
-                Fill(px, w, h, Hex("#7ac151"));
-                var rnd = new System.Random(17);
-                for (int i = 0; i < 500; i++)
+            const int S = 256;
+            var px = new Color[S * S];
+            var hgt = new float[S * S];
+            Color baseCol = Hex("#6da84e");
+            for (int i = 0; i < px.Length; i++) { px[i] = baseCol; hgt[i] = 0.5f; }
+
+            // 大尺度草地色块（去掉荧光感）
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
                 {
-                    int x = rnd.Next(0, w), y = rnd.Next(0, h);
-                    var c = i % 2 == 0 ? new Color(0.573f, 0.839f, 0.376f, 0.24f) : new Color(0.329f, 0.58f, 0.196f, 0.22f);
-                    Blend(px, w, h, x, y, c);
+                    float n = Mathf.PerlinNoise(x * 0.026f, y * 0.026f);
+                    float v = Mathf.Lerp(0.90f, 1.08f, n);
+                    int i = y * S + x;
+                    px[i] = new Color(px[i].r * v, px[i].g * v, px[i].b * v, 1f);
                 }
-            });
+
+            var rnd = new System.Random(17);
+            for (int i = 0; i < 1400; i++)
+            {
+                int x = rnd.Next(0, S), y = rnd.Next(0, S);
+                var c = i % 3 == 0 ? new Color(0.71f, 0.86f, 0.47f, 0.22f)
+                    : (i % 3 == 1 ? new Color(0.24f, 0.40f, 0.15f, 0.20f) : new Color(0.86f, 0.82f, 0.42f, 0.12f));
+                for (int k = 0; k < 7; k++) Blend(px, S, S, x, (y + k) % S, c);
+                hgt[y * S + x] += (i % 2 == 0) ? 0.04f : -0.035f;
+            }
+
+            t = MakeTex(S, S, px, "BuildV7Grass");
             Texs["grass"] = t;
+            Texs["grass_n"] = NormalFromHeight(hgt, S, S, 2.0f, "BuildV7GrassN");
+            return t;
+        }
+
+        /// <summary>由高度场生成切线空间法线贴图（DXT5nm 打包：G=Y、A=X，R/B 置 1）。</summary>
+        static Texture2D NormalFromHeight(float[] hgt, int w, int h, float strength, string name)
+        {
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                int ym = ((y - 1) + h) % h;
+                int yp = (y + 1) % h;
+                for (int x = 0; x < w; x++)
+                {
+                    int xm = ((x - 1) + w) % w;
+                    int xp = (x + 1) % w;
+                    float dx = (hgt[y * w + xp] - hgt[y * w + xm]) * strength;
+                    float dy = (hgt[yp * w + x] - hgt[ym * w + x]) * strength;
+                    var n = new Vector3(-dx, -dy, 1f).normalized;
+                    px[y * w + x] = new Color(1f, n.y * 0.5f + 0.5f, 1f, n.x * 0.5f + 0.5f);
+                }
+            }
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true, true)   // linear
+            {
+                name = name,
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear
+            };
+            t.SetPixels(px);
+            t.Apply();
+            return t;
+        }
+
+        static Texture2D MakeTex(int w, int h, Color[] px, string name)
+        {
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true)
+            {
+                name = name,
+                wrapMode = TextureWrapMode.Repeat
+            };
+            t.SetPixels(px);
+            t.Apply();
             return t;
         }
 

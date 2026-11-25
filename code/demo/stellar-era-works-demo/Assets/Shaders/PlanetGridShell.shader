@@ -17,6 +17,8 @@ Shader "StellarEra/PlanetGridShell"
         _ChunkWidth ("Chunk Width px", Float) = 1.4
         _BandWidth ("Band Width px", Float) = 2.0
         _BackfaceAtten ("Backface Attenuation", Range(0.0, 1.0)) = 0.20
+        _ZoneColor ("Region Color (reserved)", Color) = (1.0, 0.22, 0.16, 1)
+        _ZoneStrength ("Region Color Strength", Range(0.0, 1.0)) = 0.0
     }
 
     SubShader
@@ -47,6 +49,8 @@ Shader "StellarEra/PlanetGridShell"
             float _RimPower;
             float _RimIntensity;
             float _BackfaceAtten;
+            fixed4 _ZoneColor;
+            float _ZoneStrength;
 
             struct appdata
             {
@@ -82,14 +86,17 @@ Shader "StellarEra/PlanetGridShell"
                 float ndotv = abs(dot(dir, viewDir));
                 float rim = pow(1.0 - ndotv, _RimPower);
 
-                float3 col = _TintColor.rgb * _Alpha * (0.06 + 1.60 * rim);
+                // 压低边缘菲涅尔：远景极点/轮廓不再过曝糊白；网格线仍靠 g.chunk / g.band 显形。
+                float3 col = _TintColor.rgb * _Alpha * (0.05 + 0.55 * rim);
                 col += _LineColor.rgb * saturate(max(g.chunk, g.fine * 0.5)) * _LineIntensity;
                 col += _BandColor.rgb * saturate(g.band) * _BandIntensity;
-                col += _RimColor.rgb * rim * _RimIntensity;
+                col += _RimColor.rgb * rim * _RimIntensity * 0.55;
+                // 预留：后续划定下挖区 / 上堆区时，由 C# 写 _ZoneStrength 与 _ZoneColor。
+                col = lerp(col, _ZoneColor.rgb * (0.35 + rim * 0.8), saturate(_ZoneStrength) * 0.75);
                 col *= sideAtten;
 
-                float a = saturate(_Alpha * (0.35 + rim) + g.chunk * _LineIntensity * 0.7
-                                   + g.band * _BandIntensity + rim * _RimIntensity * 0.35) * sideAtten;
+                float a = saturate(_Alpha * (0.30 + rim * 0.55) + g.chunk * _LineIntensity * 0.7
+                                   + g.band * _BandIntensity + rim * _RimIntensity * 0.18) * sideAtten;
                 return fixed4(col, a);
             }
             ENDCG

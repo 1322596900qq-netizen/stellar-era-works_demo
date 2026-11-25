@@ -113,11 +113,12 @@ namespace BuildV7
             // 光照与雾（对应 JS 的 hemisphere + directional）
             var sunGo = new GameObject("Sun");
             sunGo.transform.SetParent(transform, false);
-            sunGo.transform.localRotation = Quaternion.Euler(48f, -32f, 0f);
+            // 与 JS 的 sunLight.position(14,22,12) 对齐：光从前右上方照向原点，正面山墙受光
+            sunGo.transform.localRotation = Quaternion.LookRotation(new Vector3(-14f, -22f, -12f).normalized);
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.937f, 0.816f);
-            sun.intensity = 1.32f;
+            sun.color = new Color(1f, 0.945f, 0.839f);   // #fff1d6
+            sun.intensity = 1.22f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.72f;
             sun.shadowBias = 0.03f;
@@ -127,8 +128,8 @@ namespace BuildV7
             fillGo.transform.localRotation = Quaternion.Euler(58f, 140f, 0f);
             var fill = fillGo.AddComponent<Light>();
             fill.type = LightType.Directional;
-            fill.color = new Color(0.69f, 0.83f, 0.95f);
-            fill.intensity = 0.42f;
+            fill.color = new Color(0.72f, 0.82f, 0.93f);
+            fill.intensity = 0.30f;
             fill.shadows = LightShadows.None;
 
             var porchGo = new GameObject("PorchFill");
@@ -142,9 +143,9 @@ namespace BuildV7
             porch.shadows = LightShadows.None;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.965f, 0.956f, 0.918f);
-            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.78f, 0.68f);
-            RenderSettings.ambientGroundColor = new Color(0.373f, 0.51f, 0.271f);
+            RenderSettings.ambientSkyColor = new Color(0.925f, 0.902f, 0.847f);      // #ece6d8 暖米白
+            RenderSettings.ambientEquatorColor = new Color(0.784f, 0.749f, 0.659f);  // #c8bfa8 柔和暖灰
+            RenderSettings.ambientGroundColor = new Color(0.345f, 0.451f, 0.259f);   // #587342 草地反光
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogDensity = 0.010f;
@@ -161,6 +162,8 @@ namespace BuildV7
             Cam.farClipPlane = 180f;
             Cam.clearFlags = CameraClearFlags.SolidColor;
             Cam.backgroundColor = new Color(0.584f, 0.749f, 0.82f);
+            // ACES 色调映射：压掉高光溢出的橘红/荧光绿（工程为 Gamma 色彩空间，见 shader 注释）
+            camGo.AddComponent<BuildV7ToneMapper>();
             camGo.AddComponent<AudioListener>();
             Cam.transform.position = new Vector3(7f, 7f, 11f);
             Cam.transform.LookAt(new Vector3(0.4f, 1.9f, 0.3f));
@@ -182,7 +185,7 @@ namespace BuildV7
             Villager.PlaceAt(new Vector3(vx, 0f, vz), 12f);
 
             _villagerLabel = BuildV7Fonts.Label(transform, "村民 M01 · 1.76m（戴帽 1.90m）",
-                new Vector3(vx, 2.18f, vz), 0.020f, new Color(0.96f, 0.94f, 0.86f), TextAnchor.MiddleCenter);
+                new Vector3(vx, 2.34f, vz), 0.020f, new Color(0.96f, 0.94f, 0.86f), TextAnchor.MiddleCenter);
             BuildV7Fonts.AddBackdrop(_villagerLabel, "VillagerTag",
                 new Color(20f/255f, 18f/255f, 14f/255f, 0.78f), 0.14f, 0.05f);
         }
@@ -243,6 +246,14 @@ namespace BuildV7
         }
 
         public void ToggleBlueprint() => SetBlueprintEnabled(!BlueprintEnabled);
+
+        /// <summary>细节特写模式：临时隐藏 HUD、村民标签与村民本体，只保留建筑细节。</summary>
+        public void SetDetailShotMode(bool on)
+        {
+            if (_hudRoot != null) _hudRoot.gameObject.SetActive(!on);
+            if (_villagerLabel != null) _villagerLabel.gameObject.SetActive(!on);
+            if (Villager != null) Villager.gameObject.SetActive(!on);
+        }
 
         void ApplyState(float pct, bool blueprint)
         {
@@ -376,7 +387,7 @@ namespace BuildV7
             if (BlueprintMode)
             {
                 var ghost = BuildV7Palette.Get("blueprintGhost");
-                float a = 0.28f + Mathf.Sin(t * 3.2f) * 0.06f;
+                float a = 0.23f + Mathf.Sin(t * 3.2f) * 0.05f;
                 var c = ghost.color;
                 ghost.color = new Color(c.r, c.g, c.b, a);
             }
@@ -456,7 +467,7 @@ namespace BuildV7
             if (_villagerLabel.gameObject.activeSelf != show)
                 _villagerLabel.gameObject.SetActive(show);
             if (!show) return;
-            _villagerLabel.transform.position = Villager.transform.position + new Vector3(0f, 2.18f, 0f);
+            _villagerLabel.transform.position = Villager.transform.position + new Vector3(0f, 2.34f, 0f);
             _villagerLabel.transform.rotation = Quaternion.LookRotation(
                 _villagerLabel.transform.position - Cam.transform.position);
         }

@@ -41,6 +41,8 @@ Shader "LittlePlanet/GrassBlade"
 
             // v3.6 资源层：全局 uniform，草地跟随整屏去饱和
             float _ResLayerOn;
+            float _BlueprintOn;
+            float _BlueprintDesat;
 
             struct appdata
             {
@@ -66,6 +68,7 @@ Shader "LittlePlanet/GrassBlade"
             {
                 fixed3 col = i.col;
                 if (_ResLayerOn > 0.5) col = dot(col, fixed3(0.299, 0.587, 0.114)).xxx;
+                if (_BlueprintOn > 0.5) col = lerp(col, dot(col, fixed3(0.299, 0.587, 0.114)).xxx, saturate(_BlueprintDesat));
                 return fixed4(col, 1.0);
             }
             ENDCG

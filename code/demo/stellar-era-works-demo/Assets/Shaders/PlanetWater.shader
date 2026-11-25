@@ -79,6 +79,8 @@ Shader "LittlePlanet/PlanetWater"
             // 游戏速率器模拟时（秒）；_UseGameSimTime>0.5 时启用
             float _GameSimTime;
             float _UseGameSimTime;
+            float _BlueprintOn;
+            float _BlueprintDesat;
 
             struct appdata
             {
@@ -199,6 +201,12 @@ Shader "LittlePlanet/PlanetWater"
                     col = lerp(col, lum.xxx, 0.85);
                     col = lerp(col, float3(0.16, 0.58, 0.98), _ResLayerMask.w * 0.85);
                     a = lerp(a, 0.90, _ResLayerMask.w);
+                }
+
+                if (_BlueprintOn > 0.5)
+                {
+                    float lum = dot(col, float3(0.299, 0.587, 0.114));
+                    col = lerp(col, lum.xxx, saturate(_BlueprintDesat));
                 }
 
                 UNITY_APPLY_FOG(i.fogCoord, col);

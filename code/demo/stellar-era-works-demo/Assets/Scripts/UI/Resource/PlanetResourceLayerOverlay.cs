@@ -143,7 +143,11 @@ public class PlanetResourceLayerOverlay : MonoBehaviour
     /// <returns>void；副作用：写入 _ResLayerOn / _ResLayerMask 全局量。</returns>
     void SetOpen(bool open)
     {
-        if (open) PlanetDayNightLayerOverlay.CloseIfOpen();
+        if (open)
+        {
+            PlanetDayNightLayerOverlay.CloseIfOpen();
+            PlanetBlueprintOverlay.CloseIfOpen();
+        }
         IsOpen = open;
         ApplyState(open);
     }
@@ -152,6 +156,12 @@ public class PlanetResourceLayerOverlay : MonoBehaviour
     public static void CloseIfOpen()
     {
         if (_instance != null && IsOpen) _instance.SetOpen(false);
+    }
+
+    /// <summary>供蓝图模式的左侧「资源分布」按钮调用；没有实例时忽略。</summary>
+    public static void ToggleExternal()
+    {
+        if (_instance != null) _instance.SetOpen(!IsOpen);
     }
 
     /// <summary>把当前开关状态写入着色器全局量，并同步树木可见性。</summary>
@@ -180,7 +190,7 @@ public class PlanetResourceLayerOverlay : MonoBehaviour
         EnsureStyles();
 
         _buttonRect = new Rect(Margin, Screen.height - Margin - ButtonH, ButtonW, ButtonH);
-        if (GUI.Button(_buttonRect, IsOpen ? "资源层  ●" : "资源层", IsOpen ? _btnOnStyle : _btnStyle))
+        if (GUI.Button(_buttonRect, IsOpen ? "资源分布  ●" : "资源分布", IsOpen ? _btnOnStyle : _btnStyle))
             SetOpen(!IsOpen);
 
         PointerOverUi = _buttonRect.Contains(Event.current.mousePosition);
@@ -189,7 +199,7 @@ public class PlanetResourceLayerOverlay : MonoBehaviour
         float panelH = 44f + RowH * 4f + 34f;
         _panelRect = new Rect(Margin, _buttonRect.y - 12f - panelH, PanelW, panelH);
         GUI.Box(_panelRect, GUIContent.none, _panelStyle);
-        GUI.Label(new Rect(_panelRect.x + 14f, _panelRect.y + 8f, PanelW - 28f, 28f), "资源层", _titleStyle);
+        GUI.Label(new Rect(_panelRect.x + 14f, _panelRect.y + 8f, PanelW - 28f, 28f), "资源分布", _titleStyle);
 
         float y = _panelRect.y + 42f;
         DrawRow(ref y, "森林", _swForest, ResourceLayerSettings.Forest, ResourceLayerSettings.SetForest);

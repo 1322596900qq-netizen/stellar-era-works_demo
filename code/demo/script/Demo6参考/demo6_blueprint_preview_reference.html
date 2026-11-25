@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Demo6 星球原型 · 四大陆地形 + 戴森球式蓝图模式 + 上下空间预览</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #04070d; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #e2f1f8; user-select: none; touch-action: none; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; }
+    #canvas-container:active { cursor: grabbing; }
+    .glass { background: rgba(8, 15, 26, 0.84); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.24); }
+    .btn-chip { transition: all 0.16s ease; }
+    .btn-chip:hover { filter: brightness(1.15); }
+    input[type="range"] { accent-color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left: Demo6 Left Sidebar (Resource / Work / Blueprint Mode) - Fully Collapsible for Mobile -->
+  <div class="fixed top-3 left-3 z-20 pointer-events-auto">
+    <button id="btn-open-menu" class="hidden glass btn-chip px-3 py-2 rounded-xl text-xs font-bold text-cyan-200 shadow-xl">
+      ☰ 视图菜单
+    </button>
+
+    <div id="left-sidebar" class="glass rounded-2xl p-3 w-[235px] sm:w-[255px] max-w-[calc(100vw-24px)] shadow-2xl space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xs sm:text-sm font-bold text-slate-100 tracking-wide">Demo6 星球视图原型</h1>
+          <p class="text-[10px] text-slate-400">R=3km · 四大陆 · 蓝图去饱和参考</p>
+        </div>
+        <button id="btn-close-menu" class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-[11px] text-slate-300">✕</button>
+      </div>
+
+      <!-- Left Layer Mode Buttons (Mutually Exclusive) -->
+      <div class="space-y-1.5">
+        <div class="text-[10px] text-slate-400 uppercase tracking-wider">左侧图层模式（互斥 · 再点关闭）</div>
+        <button id="btn-layer-resource" class="btn-chip w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/85 border border-slate-700 text-slate-200">
+          <span>⛏ 资源分布</span>
+          <span id="tag-resource" class="text-[10px] text-slate-400">关</span>
+        </button>
+        <button id="btn-layer-work" class="btn-chip w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/85 border border-slate-700 text-slate-200">
+          <span>📋 作业图</span>
+          <span id="tag-work" class="text-[10px] text-slate-400">关</span>
+        </button>
+        <button id="btn-layer-blueprint" class="btn-chip w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-sky-500/20 border border-sky-400/70 text-sky-100">
+          <span>📐 蓝图模式 (B)</span>
+          <span id="tag-blueprint" class="text-[10px] text-sky-300">关</span>
+        </button>
+      </div>
+
+      <!-- Desaturation & Blueprint Controls -->
+      <div class="pt-2 border-t border-slate-800 space-y-2 text-[11px]">
+        <div class="flex items-center justify-between text-slate-300">
+          <span>蓝图去饱和强度</span>
+          <span id="val-desat" class="font-mono text-sky-300">92%</span>
+        </div>
+        <input id="inp-desat" type="range" min="0" max="100" step="2" value="92" class="w-full" />
+
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>预览上下空间规划区(红/黄)</span>
+          <input id="chk-zone-preview" type="checkbox" class="rounded" />
+        </label>
+      </div>
+
+      <!-- Camera Quick Views -->
+      <div class="pt-2 border-t border-slate-800">
+        <div class="text-[10px] text-slate-400 mb-1.5">快速观察视角</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <button data-cam="global" class="cam-btn btn-chip px-2 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">全球全景</button>
+          <button data-cam="village" class="cam-btn btn-chip px-2 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/50 text-sky-200 font-semibold">大陆建筑近景</button>
+          <button data-cam="mountain" class="cam-btn btn-chip px-2 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">山脉海岸</button>
+          <button data-cam="pole" class="cam-btn btn-chip px-2 py-1.5 rounded-lg bg-slate-800/90 border border-rose-700/60 text-rose-200">极点 8 三角</button>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="pt-2 border-t border-slate-800 text-[10px] text-slate-400 space-y-1 leading-relaxed">
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-300 inline-block"></span><span>已建成建筑 / 小人（蓝图模式下灰白去饱和）</span></div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block shadow shadow-sky-400"></span><span>未建 / 施工中建筑（蓝色蓝图高亮）</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right: Active Mode Badge -->
+  <div class="fixed top-3 right-3 z-20 pointer-events-none">
+    <div id="mode-badge" class="glass px-3 py-1.5 rounded-xl text-xs font-bold text-slate-200 shadow-lg">
+      常规视图 · 四大陆生态
+    </div>
+  </div>
+
+  <!-- Bottom Center: Mutually Exclusive Grid / Upper / Lower Space Bar -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 pointer-events-auto max-w-[calc(100vw-12px)]">
+    <div class="glass rounded-2xl p-1.5 flex flex-wrap justify-center items-center gap-1.5 shadow-2xl">
+      <button id="btn-grid-surface" class="btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-slate-100 whitespace-nowrap">
+        地表网格
+      </button>
+      <button id="btn-grid-upper" class="btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-100 whitespace-nowrap">
+        上空间 +10%R
+      </button>
+      <button id="btn-grid-lower" class="btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-orange-100 whitespace-nowrap">
+        下空间 -10%R
+      </button>
+      <button id="btn-toggle-shell" class="btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-emerald-200 whitespace-nowrap" title="手动开关星球表皮（开下空间时自动隐藏，也可手动恢复）">
+        地表壳：开
+      </button>
+      <div class="w-px h-6 bg-slate-700/80 hidden sm:block"></div>
+      <button id="btn-zoom-in" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-200">＋</button>
+      <button id="btn-zoom-out" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-200">－</button>
+    </div>
+    <div class="text-[10px] text-slate-400 bg-slate-950/75 px-3 py-0.5 rounded-full border border-slate-800/80 whitespace-nowrap">
+      B 蓝图 · G 网格 · U 上空间 · L 下空间 · 高度 <span id="cam-alt" class="font-mono text-sky-300">--</span>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. State & Audited 6km Planet Grid Parameters
+    // ============================================================
+    const R_METERS = 3000;
+    const CELL_METERS = 4;
+    const CHUNK_SIZE = 16;
+    const SHELL_RATIO = 0.10;
+    const POLAR_SECTORS = 8;
+
+    const state = {
+      layerMode: 'none',       // 'none' | 'resource' | 'work' | 'blueprint'
+      gridMode: 'none',        // 'none' | 'surface' | 'upper' | 'lower'
+      hidePlanetShell: false,  // independent planet terrain shell toggle (auto-enabled on Lower Space, user-overridable!)
+      desatStrength: 0.92,     // 0..1 desaturation amount in Blueprint Mode
+      showZonePreview: false,  // preview future red/yellow dig & dump zone coloring
+    };
+
+    // Build exact 7-band adaptive layout (identical to audited Demo3)
+    const H = 7;
+    const polarCapLat = 84;
+    const cosCap = Math.cos((polarCapLat * Math.PI) / 180);
+    const latEdges = [];
+    for (let k = 0; k < H - 1; k++) {
+      latEdges.push((Math.acos(Math.pow(cosCap, (k + 1) / (H - 1))) * 180) / Math.PI);
+    }
+    latEdges[H - 2] = polarCapLat;
+    latEdges.push(90);
+
+    const alignUnit = CHUNK_SIZE * 4;
+    const eqLon = Math.round(((2 * Math.PI * R_METERS) / CELL_METERS) / alignUnit) * alignUnit; // 4736
+    const bandLon = [], bandRows = [];
+    for (let k = 0; k < H; k++) {
+      const a0 = k === 0 ? 0 : latEdges[k - 1];
+      const a1 = latEdges[k];
+      const arc = R_METERS * ((a1 - a0) * Math.PI) / 180;
+      const rows = Math.max(CHUNK_SIZE, Math.round(arc / CELL_METERS / CHUNK_SIZE) * CHUNK_SIZE);
+      let lon = eqLon;
+      if (k > 0) {
+        const mid = 0.5 * (a0 + a1);
+        lon = Math.max(CHUNK_SIZE, Math.round(((2 * Math.PI * R_METERS * Math.cos((mid * Math.PI) / 180)) / CELL_METERS) / CHUNK_SIZE) * CHUNK_SIZE);
+      }
+      bandRows.push(rows);
+      bandLon.push(lon);
+    }
+
+    // ============================================================
+    // 2. Three.js Scene & Procedural 4-Continent Terrain Generator
+    // ============================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.0002, 100);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x04070d, 1);
+    container.appendChild(renderer.domElement);
+
+    // Subtle starfield background
+    const starPts = [];
+    for (let i = 0; i < 600; i++) {
+      const u = Math.random(), v = Math.random();
+      const th = 2 * Math.PI * u, ph = Math.acos(2 * v - 1);
+      const r = 18 + Math.random() * 25;
+      starPts.push(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th));
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPts, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.06, transparent: true, opacity: 0.55 })));
+
+    // Smooth deterministic 3D value noise for continents & mountains
+    function hash3(x, y, z) {
+      const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+    function noise3(x, y, z) {
+      const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+      const fx = x - ix, fy = y - iy, fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const n000 = hash3(ix, iy, iz), n100 = hash3(ix + 1, iy, iz);
+      const n010 = hash3(ix, iy + 1, iz), n110 = hash3(ix + 1, iy + 1, iz);
+      const n001 = hash3(ix, iy, iz + 1), n101 = hash3(ix + 1, iy, iz + 1);
+      const n011 = hash3(ix, iy + 1, iz + 1), n111 = hash3(ix + 1, iy + 1, iz + 1);
+      return lerp(
+        lerp(lerp(n000, n100, ux), lerp(n010, n110, ux), uy),
+        lerp(lerp(n001, n101, ux), lerp(n011, n111, ux), uy),
+        uz
+      );
+    }
+    function fbm(x, y, z) {
+      return 0.52 * noise3(x, y, z) + 0.28 * noise3(x * 2.1, y * 2.1, z * 2.1) + 0.14 * noise3(x * 4.3, y * 4.3, z * 4.3) + 0.06 * noise3(x * 8.7, y * 8.7, z * 8.7);
+    }
+
+    // 4 distinct continent centers evenly spaced in longitude (mid-low latitudes)
+    const continentCenters = [
+      new THREE.Vector3(0.95, 0.22, 0.22).normalize(),   // Continent 1 (Primary Village & Blueprint Demo)
+      new THREE.Vector3(-0.22, -0.20, 0.95).normalize(), // Continent 2
+      new THREE.Vector3(-0.95, 0.24, -0.20).normalize(), // Continent 3
+      new THREE.Vector3(0.20, -0.22, -0.95).normalize(), // Continent 4
+    ];
+
+    function sampleElevation(dir) {
+      let maxInf = -1;
+      for (const c of continentCenters) {
+        const d = dir.dot(c);
+        if (d > maxInf) maxInf = d;
+      }
+      // Continent mask (~50% land) + organic coastline + mountain ridges
+      const nCoast = fbm(dir.x * 2.6 + 4.1, dir.y * 2.6 - 1.7, dir.z * 2.6 + 2.3);
+      const nMtn = fbm(dir.x * 6.5 - 3.2, dir.y * 6.5 + 5.1, dir.z * 6.5 - 1.4);
+      const landVal = (maxInf - 0.56) * 2.1 + (nCoast - 0.5) * 0.62;
+      if (landVal <= 0) {
+        return Math.max(-0.02, landVal * 0.025); // deep ocean separating the 4 continents
+      }
+      const ridge = Math.pow(Math.max(0, nMtn - 0.50) * 1.9, 2.0);
+      return Math.min(0.055, landVal * 0.016 + ridge * 0.042); // lush continents + crisp mountain peaks
+    }
+
+    // Build displaced planet terrain mesh with vertex colors (biomes) & elevation attribute
+    const terrainGeo = new THREE.SphereGeometry(1.0, 160, 120);
+    const posAttr = terrainGeo.attributes.position;
+    const count = posAttr.count;
+    const colors = new Float32Array(count * 3);
+    const dirs = new Float32Array(count * 3);
+    const elevs = new Float32Array(count);
+
+    const tmp = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      tmp.set(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i)).normalize();
+      dirs[i * 3] = tmp.x; dirs[i * 3 + 1] = tmp.y; dirs[i * 3 + 2] = tmp.z;
+
+      const e = sampleElevation(tmp);
+      elevs[i] = e;
+      const r = 1.0 + Math.max(0, e); // ocean stays smooth at r=1.0
+      posAttr.setXYZ(i, tmp.x * r, tmp.y * r, tmp.z * r);
+
+      const absLat = Math.abs(Math.asin(Math.max(-1, Math.min(1, tmp.y))) * 180 / Math.PI);
+      let cr, cg, cb;
+      if (e <= 0.0005) {
+        // Ocean: shallow turquoise near coast, deep sapphire offshore
+        const shallow = Math.max(0, 1 + e * 65);
+        cr = 0.05 + shallow * 0.06;
+        cg = 0.16 + shallow * 0.22;
+        cb = 0.34 + shallow * 0.24;
+      } else if (absLat > 78) {
+        // Polar snow/ice
+        cr = 0.80; cg = 0.86; cb = 0.92;
+      } else if (e < 0.004) {
+        // Sandy beach / coast
+        cr = 0.72; cg = 0.66; cb = 0.46;
+      } else if (e < 0.020) {
+        // Lush grassland & forest
+        const f = noise3(tmp.x * 14, tmp.y * 14, tmp.z * 14);
+        cr = 0.18 + f * 0.10;
+        cg = 0.46 + f * 0.14;
+        cb = 0.20 + f * 0.06;
+      } else if (e < 0.036) {
+        // Rocky highlands / mountains
+        cr = 0.46; cg = 0.43; cb = 0.40;
+      } else {
+        // Snow-capped peaks
+        cr = 0.86; cg = 0.89; cb = 0.93;
+      }
+      colors[i * 3] = cr; colors[i * 3 + 1] = cg; colors[i * 3 + 2] = cb;
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    terrainGeo.setAttribute('aDir', new THREE.BufferAttribute(dirs, 3));
+    terrainGeo.setAttribute('aElev', new THREE.BufferAttribute(elevs, 1));
+    terrainGeo.computeVertexNormals();
+
+    // ============================================================
+    // 3. Planet Surface Shader (Lighting + Desaturation Blueprint + LOD Grid + Resource/Work Overlay)
+    // ============================================================
+    const COMMON_GRID_GLSL = `
+      uniform float uPlanetRadius;
+      uniform float uCellSize;
+      uniform float uBandCount;
+      uniform vec4 uBandLatMaxA;
+      uniform vec4 uBandLatMaxB;
+      uniform vec4 uBandLonA;
+      uniform vec4 uBandLonB;
+      uniform vec4 uBandRowsA;
+      uniform vec4 uBandRowsB;
+      uniform float uPolarSectors;
+      uniform float uChunkSize;
+
+      float pickBand(vec4 a, vec4 b, int i) {
+        if (i == 0) return a.x; if (i == 1) return a.y; if (i == 2) return a.z; if (i == 3) return a.w;
+        if (i == 4) return b.x; if (i == 5) return b.y; if (i == 6) return b.z; return b.w;
+      }
+
+      float gridLineWithFw(float coord, float period, float fwCoord, float widthPx) {
+        period = max(period, 1e-4);
+        float c = coord / period;
+        float f = abs(fract(c + 0.5) - 0.5);
+        float fw = max(fwCoord / period, 1e-6);
+        float mask = 1.0 - smoothstep(0.0, max(widthPx, 0.85), f / fw);
+        float fade = 1.0 - smoothstep(0.36, 0.92, fw);
+        return mask * fade;
+      }
+
+      float gridLine(float coord, float period, float widthPx) {
+        period = max(period, 1e-4);
+        float c = coord / period;
+        float cShift = fract(c + 0.5) - 0.5;
+        float fw = min(fwidth(c), fwidth(cShift));
+        float mask = 1.0 - smoothstep(0.0, max(widthPx, 0.85), abs(cShift) / max(fw, 1e-6));
+        float fade = 1.0 - smoothstep(0.36, 0.92, fw);
+        return mask * fade;
+      }
+
+      struct GridVal { float fine; float chunk; float band; };
+
+      GridVal sampleGrid(vec3 dir) {
+        GridVal g; g.fine = 0.0; g.chunk = 0.0; g.band = 0.0;
+        float absLat = min(abs(degrees(asin(clamp(dir.y, -1.0, 1.0)))), 89.9999);
+        float lon01 = fract(atan(dir.z, dir.x) / 6.28318530718 + 1.0);
+        float fwLon01 = min(fwidth(lon01), fwidth(fract(lon01 + 0.5) - 0.5));
+
+        int bc = int(uBandCount);
+        int bi = bc - 1;
+        float latMin = 0.0, latMax = 90.0;
+        bool found = false;
+        for (int k = 0; k < 8; k++) {
+          if (k < bc && !found) {
+            float e = pickBand(uBandLatMaxA, uBandLatMaxB, k);
+            if (absLat < e) { bi = k; latMax = e; latMin = (k == 0) ? 0.0 : pickBand(uBandLatMaxA, uBandLatMaxB, k - 1); found = true; }
+          }
+        }
+        if (!found && bc > 1) { latMin = pickBand(uBandLatMaxA, uBandLatMaxB, bc - 2); latMax = 90.0; }
+
+        if (bi == bc - 1 && bc >= 2) {
+          float poleDistM = radians(90.0 - absLat) * uPlanetRadius;
+          float fwDistM = max(fwidth(poleDistM), 1e-4);
+          float r0 = sqrt(uPolarSectors * uCellSize * uCellSize / 3.14159265);
+          float coreEdge = 1.0 - smoothstep(0.0, 1.8, abs(poleDistM - r0) / fwDistM);
+          if (poleDistM < r0) {
+            g.chunk = max(gridLineWithFw(lon01 * uPolarSectors, 1.0, fwLon01 * uPolarSectors, 1.6), coreEdge);
+          } else {
+            float ringF = (poleDistM - r0) / uCellSize;
+            float ringMidR = r0 + (floor(ringF) + 0.5) * uCellSize;
+            float ringLon = max(uPolarSectors, uPolarSectors * floor((6.2831853 * ringMidR / (uCellSize * uPolarSectors)) + 0.5));
+            g.fine = max(gridLineWithFw(lon01 * ringLon, 1.0, fwLon01 * ringLon, 1.05), gridLineWithFw(ringF, 1.0, fwDistM / uCellSize, 1.05));
+            g.chunk = max(max(gridLineWithFw(lon01 * uPolarSectors, 1.0, fwLon01 * uPolarSectors, 1.5), gridLineWithFw(ringF, 4.0, fwDistM / uCellSize, 1.4)), coreEdge);
+          }
+        } else {
+          float rows = pickBand(uBandRowsA, uBandRowsB, bi);
+          float lonCount = pickBand(uBandLonA, uBandLonB, bi);
+          float v = (absLat - latMin) / (max(latMax - latMin, 1e-4) / max(rows, 1.0));
+          float u = lon01 * max(lonCount, 1.0);
+          g.fine = max(gridLine(u, 1.0, 1.05), gridLine(v, 1.0, 1.05));
+          g.chunk = max(gridLine(u, uChunkSize, 1.6), gridLine(v, uChunkSize, 1.6));
+        }
+
+        float edgeDist = (bi == bc - 1) ? (absLat - latMin) : min(absLat - latMin, latMax - absLat);
+        g.band = 1.0 - smoothstep(0.0, 2.0, edgeDist / max(fwidth(absLat), 1e-6));
+        return g;
+      }
+    `;
+
+    function makeGridUniforms() {
+      return {
+        uPlanetRadius: { value: R_METERS },
+        uCellSize: { value: CELL_METERS },
+        uBandCount: { value: H },
+        uBandLatMaxA: { value: new THREE.Vector4(latEdges[0], latEdges[1], latEdges[2], latEdges[3]) },
+        uBandLatMaxB: { value: new THREE.Vector4(latEdges[4], latEdges[5], latEdges[6], 90) },
+        uBandLonA: { value: new THREE.Vector4(bandLon[0], bandLon[1], bandLon[2], bandLon[3]) },
+        uBandLonB: { value: new THREE.Vector4(bandLon[4], bandLon[5], bandLon[6], bandLon[6]) },
+        uBandRowsA: { value: new THREE.Vector4(bandRows[0], bandRows[1], bandRows[2], bandRows[3]) },
+        uBandRowsB: { value: new THREE.Vector4(bandRows[4], bandRows[5], bandRows[6], bandRows[6]) },
+        uPolarSectors: { value: POLAR_SECTORS },
+        uChunkSize: { value: CHUNK_SIZE },
+      };
+    }
+
+    const terrainMat = new THREE.ShaderMaterial({
+      uniforms: {
+        ...makeGridUniforms(),
+        uDesat: { value: 0.0 },
+        uShowGrid: { value: 0.0 },
+        uBlueprintStyle: { value: 0.0 },
+        uOverlayMode: { value: 0.0 }, // 0=none, 1=resource, 2=work
+        uLightDir: { value: new THREE.Vector3(0.75, 0.55, 0.45).normalize() },
+      },
+      vertexShader: `
+        attribute vec3 aDir;
+        attribute float aElev;
+        varying vec3 vColor;
+        varying vec3 vNormal;
+        varying vec3 vDir;
+        varying vec3 vWorldPos;
+        varying float vElev;
+        void main() {
+          vColor = color;
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          vDir = aDir;
+          vElev = aElev;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        ${COMMON_GRID_GLSL}
+        uniform float uDesat;
+        uniform float uShowGrid;
+        uniform float uBlueprintStyle;
+        uniform float uOverlayMode;
+        uniform vec3 uLightDir;
+        varying vec3 vColor;
+        varying vec3 vNormal;
+        varying vec3 vDir;
+        varying vec3 vWorldPos;
+        varying float vElev;
+
+        void main() {
+          vec3 n = normalize(vNormal);
+          vec3 dir = normalize(vDir);
+          float ndl = max(dot(n, uLightDir), 0.0);
+          float hemi = 0.42 + 0.58 * ndl;
+          vec3 col = vColor * hemi;
+
+          // Subtle atmospheric rim in normal view
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float rim = pow(clamp(1.0 - dot(dir, viewDir), 0.0, 1.0), 3.4);
+          col += vec3(0.18, 0.48, 0.85) * rim * (1.0 - uDesat * 0.7) * 0.35;
+
+          // Resource Distribution overlay (Mode 1)
+          if (uOverlayMode > 0.5 && uOverlayMode < 1.5 && vElev > 0.001) {
+            float iron = smoothstep(0.68, 0.88, sin(dir.x * 16.0) * cos(dir.z * 16.0) + 0.35);
+            float copper = smoothstep(0.70, 0.90, cos(dir.y * 18.0 + 1.2) * sin(dir.x * 14.0) + 0.35);
+            col = mix(col, vec3(0.25, 0.65, 1.0), iron * 0.65);
+            col = mix(col, vec3(0.95, 0.52, 0.18), copper * 0.65);
+          }
+          // Work Zone overlay (Mode 2)
+          if (uOverlayMode > 1.5 && vElev > 0.001) {
+            float work = smoothstep(0.45, 0.72, sin(dir.x * 10.0 + dir.z * 8.0) * cos(dir.y * 10.0) + 0.35);
+            col = mix(col, vec3(0.95, 0.78, 0.18), work * 0.48);
+          }
+
+          // Dyson-Sphere-Style Desaturation (Luminance + cool slate tone so relief stays crisp!)
+          if (uDesat > 0.001) {
+            float lum = dot(col, vec3(0.299, 0.587, 0.114));
+            // Slightly compress contrast into calm blueprint slate grey
+            vec3 mono = vec3(lum * 0.78 + 0.06) * vec3(0.94, 0.97, 1.02);
+            col = mix(col, mono, uDesat);
+          }
+
+          // Planetary Grid Overlay (LOD: fine 4m cells auto-appear only when zoomed in!)
+          if (uShowGrid > 0.5) {
+            GridVal g = sampleGrid(dir);
+            if (uBlueprintStyle > 0.5) {
+              // DSP Blueprint crisp silver-white grid on desaturated grey planet
+              col = mix(col, vec3(0.72, 0.80, 0.88), clamp(g.fine, 0.0, 1.0) * 0.42);
+              col = mix(col, vec3(0.86, 0.92, 0.98), clamp(g.chunk, 0.0, 1.0) * 0.55);
+              col = mix(col, vec3(0.55, 0.82, 1.0), clamp(g.band, 0.0, 1.0) * 0.75);
+            } else {
+              // Standard cyan/orange engineering grid
+              col = mix(col, vec3(0.32, 0.80, 1.0), clamp(g.fine, 0.0, 1.0) * 0.55);
+              col = mix(col, vec3(0.58, 0.96, 1.0), clamp(g.chunk, 0.0, 1.0) * 0.82);
+              col = mix(col, vec3(1.0, 0.70, 0.26), clamp(g.band, 0.0, 1.0) * 0.92);
+            }
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      vertexColors: true,
+      extensions: { derivatives: true },
+    });
+
+    const planetMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    scene.add(planetMesh);
+
+    // ============================================================
+    // 4. Built Medieval Buildings, Villagers & Blueprint Buildings
+    // ============================================================
+    const builtGroup = new THREE.Group();
+    const blueprintGroup = new THREE.Group();
+    const villagerList = [];
+    scene.add(builtGroup);
+    scene.add(blueprintGroup);
+
+    // Custom Desaturatable Material for Built Buildings & Villagers (mirrors Unity shader _Desat!)
+    const builtMaterials = [];
+    function makeBuiltMat(hexColor) {
+      const c = new THREE.Color(hexColor);
+      const m = new THREE.ShaderMaterial({
+        uniforms: {
+          uBaseColor: { value: c },
+          uDesat: { value: 0.0 },
+          uLightDir: { value: new THREE.Vector3(0.75, 0.55, 0.45).normalize() },
+        },
+        vertexShader: `
+          varying vec3 vNormal;
+          void main() {
+            vNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uBaseColor;
+          uniform float uDesat;
+          uniform vec3 uLightDir;
+          varying vec3 vNormal;
+          void main() {
+            float lit = 0.48 + 0.52 * max(dot(normalize(vNormal), uLightDir), 0.0);
+            vec3 col = uBaseColor * lit;
+            float lum = dot(col, vec3(0.299, 0.587, 0.114));
+            vec3 grey = vec3(lum * 0.85 + 0.14);
+            gl_FragColor = vec4(mix(col, grey, uDesat), 1.0);
+          }
+        `,
+      });
+      builtMaterials.push(m);
+      return m;
+    }
+
+    const matWall = makeBuiltMat(0xd6c7b2);
+    const matRoofRed = makeBuiltMat(0xb84a39);
+    const matRoofWood = makeBuiltMat(0x8c5a36);
+    const matCastle = makeBuiltMat(0x94a3b8);
+    const matVillager = makeBuiltMat(0xf59e0b);
+
+    // Luminous Blueprint Material for Unbuilt / Under-Construction Buildings (ALWAYS bright blue!)
+    const bpBodyMat = new THREE.MeshBasicMaterial({
+      color: 0x0ea5e9, transparent: true, opacity: 0.68, depthWrite: false
+    });
+    const bpEdgeMat = new THREE.LineBasicMaterial({
+      color: 0x7dd3fc, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending
+    });
+
+    function placeOnSurface(obj, dir, extraAlt = 0) {
+      const e = Math.max(0, sampleElevation(dir));
+      const r = 1.0 + e + extraAlt;
+      obj.position.copy(dir).multiplyScalar(r);
+      obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    }
+
+    function createHouse(isBlueprint, scale = 1.0) {
+      const g = new THREE.Group();
+      const s = 0.0055 * scale; // visible medieval settlement scale
+      const bodyGeo = new THREE.BoxGeometry(s * 1.4, s * 0.9, s * 1.4);
+      const roofGeo = new THREE.ConeGeometry(s * 1.15, s * 0.85, 4);
+      roofGeo.rotateY(Math.PI * 0.25);
+
+      if (isBlueprint) {
+        const bMesh = new THREE.Mesh(bodyGeo, bpBodyMat); bMesh.position.y = s * 0.45;
+        const rMesh = new THREE.Mesh(roofGeo, bpBodyMat); rMesh.position.y = s * 1.32;
+        const bWire = new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo), bpEdgeMat); bWire.position.y = s * 0.45;
+        const rWire = new THREE.LineSegments(new THREE.EdgesGeometry(roofGeo), bpEdgeMat); rWire.position.y = s * 1.32;
+        // Glowing blueprint footprint square
+        const padGeo = new THREE.RingGeometry(s * 0.95, s * 1.15, 4);
+        padGeo.rotateX(-Math.PI * 0.5); padGeo.rotateY(Math.PI * 0.25);
+        const pad = new THREE.Mesh(padGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+        pad.position.y = s * 0.05;
+        g.add(bMesh, rMesh, bWire, rWire, pad);
+      } else {
+        const bMesh = new THREE.Mesh(bodyGeo, scale > 1.5 ? matCastle : matWall); bMesh.position.y = s * 0.45;
+        const rMesh = new THREE.Mesh(roofGeo, scale > 1.2 ? matRoofRed : matRoofWood); rMesh.position.y = s * 1.32;
+        g.add(bMesh, rMesh);
+      }
+      return g;
+    }
+
+    // Populate Continent 1 (main demo view) + other continents with built buildings, villagers & blueprint sites!
+    const mainDir = continentCenters[0].clone();
+    const tangentA = new THREE.Vector3(0, 1, 0).cross(mainDir).normalize();
+    const tangentB = mainDir.clone().cross(tangentA).normalize();
+
+    function offsetDir(base, dx, dy) {
+      return base.clone().addScaledVector(tangentA, dx).addScaledVector(tangentB, dy).normalize();
+    }
+
+    // Built Castle + 14 Medieval Houses on Continent 1
+    const builtSpecs = [
+      [0, 0, 2.0], [0.025, 0.015, 1.0], [0.032, -0.012, 1.1], [-0.024, 0.020, 1.0],
+      [-0.030, -0.018, 1.2], [0.012, 0.036, 0.9], [-0.010, -0.034, 1.0], [0.048, 0.026, 1.1],
+      [-0.045, 0.008, 0.95], [0.018, -0.042, 1.05], [0.055, -0.022, 1.0], [-0.052, -0.032, 1.1],
+      [0.068, 0.005, 1.3], [-0.018, 0.050, 1.0], [0.040, 0.046, 0.95]
+    ];
+    for (const [dx, dy, sc] of builtSpecs) {
+      const d = offsetDir(mainDir, dx, dy);
+      if (sampleElevation(d) > 0.002) {
+        const h = createHouse(false, sc);
+        placeOnSurface(h, d);
+        builtGroup.add(h);
+      }
+    }
+
+    // Unbuilt / Under-Construction Blueprint Buildings (glow bright blue!)
+    const bpSpecs = [
+      [0.022, 0.002, 1.35], [0.042, 0.006, 1.15], [0.034, 0.028, 1.1],
+      [-0.022, -0.004, 1.4], [-0.038, 0.026, 1.15], [0.004, -0.024, 1.25],
+      [0.060, -0.008, 1.5], [-0.006, 0.028, 1.2]
+    ];
+    for (const [dx, dy, sc] of bpSpecs) {
+      const d = offsetDir(mainDir, dx, dy);
+      if (sampleElevation(d) > 0.002) {
+        const bp = createHouse(true, sc);
+        placeOnSurface(bp, d);
+        blueprintGroup.add(bp);
+      }
+    }
+
+    // Little Villagers walking around the settlement
+    const vilGeo = new THREE.CylinderGeometry(0.0009, 0.0011, 0.0042, 8);
+    for (let i = 0; i < 24; i++) {
+      const mesh = new THREE.Mesh(vilGeo, matVillager);
+      const angle = (i / 24) * Math.PI * 2;
+      const rad = 0.015 + (i % 5) * 0.010;
+      const vObj = { mesh, angle, rad, speed: (0.12 + (i % 4) * 0.05) * (i % 2 === 0 ? 1 : -1) };
+      builtGroup.add(mesh);
+      villagerList.push(vObj);
+    }
+
+    // ============================================================
+    // 5. Upper & Lower Space Shells (Hide Planet Surface + Future Red/Yellow Zone Preview!)
+    // ============================================================
+    const SHELL_FRAG = `
+      ${COMMON_GRID_GLSL}
+      uniform vec3 uTintColor;
+      uniform vec3 uLineColor;
+      uniform vec3 uBandColor;
+      uniform float uAlpha;
+      uniform float uLineInt;
+      uniform float uBackAtten;
+      uniform float uZonePreview; // 1 = show demo red/yellow planned dig/dump regions!
+      varying vec3 vDir;
+      varying vec3 vWorldPos;
+      void main() {
+        float side = gl_FrontFacing ? 1.0 : uBackAtten;
+        vec3 dir = normalize(vDir);
+        GridVal g = sampleGrid(dir);
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float rim = pow(1.0 - abs(dot(dir, viewDir)), 2.2);
+
+        vec3 tint = uTintColor;
+        vec3 lineC = uLineColor;
+        float boost = 0.0;
+        if (uZonePreview > 0.5) {
+          float redZone = smoothstep(0.955, 0.975, dot(dir, normalize(vec3(0.92, 0.25, 0.28))));
+          float yelZone = smoothstep(0.955, 0.975, dot(dir, normalize(vec3(0.96, 0.14, 0.12))));
+          tint = mix(tint, vec3(0.95, 0.18, 0.18), redZone);
+          lineC = mix(lineC, vec3(1.0, 0.35, 0.30), redZone);
+          tint = mix(tint, vec3(0.98, 0.78, 0.14), yelZone);
+          lineC = mix(lineC, vec3(1.0, 0.88, 0.28), yelZone);
+          boost = max(redZone, yelZone) * 0.35;
+        }
+
+        vec3 col = tint * (uAlpha + boost) * (0.15 + 1.5 * rim);
+        col += lineC * clamp(max(g.chunk, g.fine * 0.45), 0.0, 1.0) * (uLineInt + boost);
+        col += uBandColor * clamp(g.band, 0.0, 1.0) * 0.38;
+        col += tint * rim * 0.32;
+        gl_FragColor = vec4(col * side, 1.0);
+      }
+    `;
+
+    function makeShellMat(tint, line, band, alpha, lineInt, chunkMult) {
+      const u = makeGridUniforms();
+      u.uChunkSize.value = CHUNK_SIZE * chunkMult;
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          ...u,
+          uTintColor: { value: new THREE.Color(tint) },
+          uLineColor: { value: new THREE.Color(line) },
+          uBandColor: { value: new THREE.Color(band) },
+          uAlpha: { value: alpha },
+          uLineInt: { value: lineInt },
+          uBackAtten: { value: 0.16 },
+          uZonePreview: { value: 0.0 },
+        },
+        vertexShader: `
+          varying vec3 vDir; varying vec3 vWorldPos;
+          void main() {
+            vDir = normalize(position);
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: SHELL_FRAG,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        extensions: { derivatives: true },
+      });
+    }
+
+    const shellGeo = new THREE.SphereGeometry(1.0, 112, 84);
+    const upperMat = makeShellMat(0x2ea0ff, 0x7dd3fc, 0xffb347, 0.004, 0.42, 4);
+    const lowerMat = makeShellMat(0xff6b35, 0xffa659, 0xff944d, 0.015, 0.34, 4);
+    const bedrockMat = makeShellMat(0x992416, 0xff5938, 0xff8c4d, 0.070, 0.46, 4);
+
+    function makeRulers(r0, r1, hex) {
+      const pts = [];
+      for (let lat = -72; lat <= 72; lat += 24) {
+        const lr = lat * Math.PI / 180, cl = Math.cos(lr), sl = Math.sin(lr);
+        for (let lon = 0; lon < 360; lon += 20) {
+          const r = lon * Math.PI / 180;
+          const x = cl * Math.cos(r), y = sl, z = cl * Math.sin(r);
+          pts.push(x * r0, y * r0, z * r0, x * r1, y * r1, z * r1);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    }
+
+    const upperGroup = new THREE.Group();
+    const uMid = new THREE.Mesh(shellGeo, upperMat); uMid.scale.setScalar(1 + SHELL_RATIO * 0.5);
+    const uTop = new THREE.Mesh(shellGeo, upperMat); uTop.scale.setScalar(1 + SHELL_RATIO);
+    upperGroup.add(uMid, uTop, makeRulers(1.0, 1 + SHELL_RATIO, 0x56d8ff));
+    upperGroup.visible = false;
+    scene.add(upperGroup);
+
+    const lowerGroup = new THREE.Group();
+    const lBase = new THREE.Mesh(shellGeo, lowerMat);
+    const lMid = new THREE.Mesh(shellGeo, lowerMat); lMid.scale.setScalar(1 - SHELL_RATIO * 0.5);
+    const lBed = new THREE.Mesh(shellGeo, bedrockMat); lBed.scale.setScalar(1 - SHELL_RATIO);
+    lowerGroup.add(lBase, lMid, lBed, makeRulers(1.0, 1 - SHELL_RATIO, 0xff8a4c));
+    lowerGroup.visible = false;
+    scene.add(lowerGroup);
+
+    // ============================================================
+    // 6. State Synchronization (Blueprint Desat + Mutually Exclusive Controls)
+    // ============================================================
+    function syncVisualState() {
+      const isBP = state.layerMode === 'blueprint';
+      const isRes = state.layerMode === 'resource';
+      const isWork = state.layerMode === 'work';
+
+      const isUpper = state.gridMode === 'upper';
+      const isLower = state.gridMode === 'lower';
+      const isSurfGrid = state.gridMode === 'surface';
+
+      // Planet surface shell visibility: Upper Space ALWAYS shows terrain through hollow grid;
+      // Lower Space auto-hides shell on enter, and user can toggle '地表壳：开/关' anytime!
+      const showShell = !state.hidePlanetShell;
+      planetMesh.visible = showShell;
+      builtGroup.visible = showShell;
+      blueprintGroup.visible = showShell;
+      upperGroup.visible = isUpper;
+      lowerGroup.visible = isLower;
+
+      // Desaturation in Blueprint Mode (terrain + built buildings + villagers => monochrome grey; unbuilt blueprint stays bright blue!)
+      const desatVal = isBP ? state.desatStrength : 0.0;
+      terrainMat.uniforms.uDesat.value = desatVal;
+      terrainMat.uniforms.uBlueprintStyle.value = isBP ? 1.0 : 0.0;
+      terrainMat.uniforms.uShowGrid.value = (isBP || isSurfGrid) ? 1.0 : 0.0;
+      terrainMat.uniforms.uOverlayMode.value = isRes ? 1.0 : (isWork ? 2.0 : 0.0);
+
+      for (const m of builtMaterials) m.uniforms.uDesat.value = desatVal;
+
+      const zp = state.showZonePreview ? 1.0 : 0.0;
+      upperMat.uniforms.uZonePreview.value = zp;
+      lowerMat.uniforms.uZonePreview.value = zp;
+      bedrockMat.uniforms.uZonePreview.value = zp;
+
+      // Update Sidebar Button Styles
+      const setSideBtn = (id, tagId, active, activeCls) => {
+        const el = document.getElementById(id);
+        const tg = document.getElementById(tagId);
+        tg.textContent = active ? '开' : '关';
+        el.className = active
+          ? `btn-chip w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold ${activeCls}`
+          : 'btn-chip w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/85 border border-slate-700 text-slate-200';
+      };
+      setSideBtn('btn-layer-resource', 'tag-resource', isRes, 'bg-emerald-600/80 border border-emerald-300 text-white');
+      setSideBtn('btn-layer-work', 'tag-work', isWork, 'bg-amber-600/80 border border-amber-300 text-white');
+      setSideBtn('btn-layer-blueprint', 'tag-blueprint', isBP, 'bg-sky-600/85 border border-sky-300 text-white shadow-lg shadow-sky-500/30');
+
+      // Update Bottom Grid/Space Buttons
+      const setBotBtn = (id, active, activeCls, idleTextColor) => {
+        document.getElementById(id).className = active
+          ? `btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold ${activeCls} whitespace-nowrap`
+          : `btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 ${idleTextColor} whitespace-nowrap`;
+      };
+      setBotBtn('btn-grid-surface', isSurfGrid, 'bg-teal-600/85 border border-teal-300 text-white', 'text-slate-100');
+      setBotBtn('btn-grid-upper', isUpper, 'bg-cyan-600/85 border border-cyan-300 text-white', 'text-cyan-100');
+      setBotBtn('btn-grid-lower', isLower, 'bg-orange-600/85 border border-orange-300 text-white', 'text-orange-100');
+
+      const shellBtn = document.getElementById('btn-toggle-shell');
+      shellBtn.textContent = state.hidePlanetShell ? '地表壳：关' : '地表壳：开';
+      shellBtn.className = state.hidePlanetShell
+        ? 'btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-rose-600/80 border border-rose-300 text-white whitespace-nowrap'
+        : 'btn-chip px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-emerald-500/60 text-emerald-200 whitespace-nowrap';
+
+      // Top-Right Mode Badge
+      const badge = document.getElementById('mode-badge');
+      if (isUpper) badge.textContent = '上空间 +10%R（镂空网格 · 透见地表）';
+      else if (isLower) badge.textContent = state.hidePlanetShell ? '下空间 -10%R（已自动隐藏地表壳）' : '下空间 -10%R（地表壳已恢复 · 遮挡地下）';
+      else if (isBP) badge.textContent = '📐 蓝图模式 · 地形/建筑去饱和 + 蓝图高亮';
+      else if (isRes) badge.textContent = '⛏ 资源分布视图';
+      else if (isWork) badge.textContent = '📋 作业图视图';
+      else if (isSurfGrid) badge.textContent = '🌐 地表网格视图';
+      else badge.textContent = '常规视图 · 四大陆生态';
+    }
+
+    // ============================================================
+    // 7. Camera Controller (Correct Right-Drag Direction + Pinch-Zoom)
+    // ============================================================
+    const camState = {
+      theta: 0.22,
+      phi: 1.32,
+      dist: 2.75,
+      targetTheta: 0.22,
+      targetPhi: 1.32,
+      targetDist: 2.75,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+    };
+
+    function updateCamera() {
+      camState.theta += (camState.targetTheta - camState.theta) * 0.14;
+      camState.phi += (camState.targetPhi - camState.phi) * 0.14;
+      camState.dist += (camState.targetDist - camState.dist) * 0.14;
+      const sp = Math.sin(camState.phi);
+      camera.position.set(
+        camState.dist * sp * Math.cos(camState.theta),
+        camState.dist * Math.cos(camState.phi),
+        camState.dist * sp * Math.sin(camState.theta)
+      );
+      camera.lookAt(0, 0, 0);
+      const altM = Math.max(0, (camState.dist - 1.0) * R_METERS);
+      document.getElementById('cam-alt').textContent = altM >= 1000 ? `${(altM / 1000).toFixed(2)}km` : `${altM.toFixed(0)}m`;
+    }
+
+    function zoomBy(factor) {
+      const alt = Math.max(0.004, camState.targetDist - 1.0);
+      camState.targetDist = 1.0 + Math.max(0.012, Math.min(4.0, alt * factor));
+    }
+
+    container.addEventListener('pointerdown', (e) => { camState.dragging = true; camState.lastX = e.clientX; camState.lastY = e.clientY; });
+    window.addEventListener('pointerup', () => { camState.dragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!camState.dragging) return;
+      const dx = e.clientX - camState.lastX, dy = e.clientY - camState.lastY;
+      camState.lastX = e.clientX; camState.lastY = e.clientY;
+      const speed = 0.0045 * Math.min(1.0, Math.max(0.02, (camState.dist - 1.0) * 1.2));
+      camState.targetTheta += dx * speed; // Fixed natural direction
+      camState.targetPhi = Math.max(0.002, Math.min(Math.PI - 0.002, camState.targetPhi - dy * speed));
+    });
+    container.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY > 0 ? 1.18 : 0.84); }, { passive: false });
+
+    let pinchDist = 0;
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchDist > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        if (d > 0) zoomBy(pinchDist / d);
+        pinchDist = d;
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { pinchDist = 0; });
+
+    // ============================================================
+    // 8. UI Events
+    // ============================================================
+    const leftSidebar = document.getElementById('left-sidebar');
+    const btnOpenMenu = document.getElementById('btn-open-menu');
+    const setMenuOpen = (open) => { leftSidebar.classList.toggle('hidden', !open); btnOpenMenu.classList.toggle('hidden', open); };
+    document.getElementById('btn-close-menu').addEventListener('click', () => setMenuOpen(false));
+    btnOpenMenu.addEventListener('click', () => setMenuOpen(true));
+    if (window.innerWidth < 640) setMenuOpen(false);
+
+    const toggleLayer = (mode) => { state.layerMode = state.layerMode === mode ? 'none' : mode; syncVisualState(); };
+    const toggleGrid = (mode) => {
+      const next = state.gridMode === mode ? 'none' : mode;
+      state.gridMode = next;
+      // Auto-hide planet shell when entering Lower Space; auto-restore when switching to Upper Space, Surface Grid, or Off
+      state.hidePlanetShell = (next === 'lower');
+      syncVisualState();
+    };
+
+    document.getElementById('btn-layer-resource').addEventListener('click', () => toggleLayer('resource'));
+    document.getElementById('btn-layer-work').addEventListener('click', () => toggleLayer('work'));
+    document.getElementById('btn-layer-blueprint').addEventListener('click', () => toggleLayer('blueprint'));
+
+    document.getElementById('btn-grid-surface').addEventListener('click', () => toggleGrid('surface'));
+    document.getElementById('btn-grid-upper').addEventListener('click', () => toggleGrid('upper'));
+    document.getElementById('btn-grid-lower').addEventListener('click', () => toggleGrid('lower'));
+    document.getElementById('btn-toggle-shell').addEventListener('click', () => {
+      state.hidePlanetShell = !state.hidePlanetShell;
+      syncVisualState();
+    });
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(0.65));
+    document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(1.50));
+
+    document.getElementById('inp-desat').addEventListener('input', (e) => {
+      state.desatStrength = parseInt(e.target.value, 10) / 100;
+      document.getElementById('val-desat').textContent = `${e.target.value}%`;
+      syncVisualState();
+    });
+    document.getElementById('chk-zone-preview').addEventListener('change', (e) => {
+      state.showZonePreview = e.target.checked;
+      syncVisualState();
+    });
+
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = btn.getAttribute('data-cam');
+        if (c === 'global') { camState.targetTheta = 0.22; camState.targetPhi = 1.32; camState.targetDist = 2.75; }
+        else if (c === 'village') { camState.targetTheta = 0.228; camState.targetPhi = 1.35; camState.targetDist = 1.14; }
+        else if (c === 'mountain') { camState.targetTheta = 1.55; camState.targetPhi = 1.72; camState.targetDist = 1.25; }
+        else if (c === 'pole') { camState.targetPhi = 0.002; camState.targetDist = 1.03; }
+        if (window.innerWidth < 640) setMenuOpen(false);
+      });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'b') toggleLayer('blueprint');
+      else if (k === 'g') toggleGrid('surface');
+      else if (k === 'u') toggleGrid('upper');
+      else if (k === 'l') toggleGrid('lower');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Animation Loop (villagers stroll around the settlement + smooth camera)
+    syncVisualState();
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      for (const v of villagerList) {
+        v.angle += v.speed * dt;
+        const d = offsetDir(mainDir, Math.cos(v.angle) * v.rad, Math.sin(v.angle) * v.rad);
+        placeOnSurface(v.mesh, d, 0.0021);
+      }
+      updateCamera();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

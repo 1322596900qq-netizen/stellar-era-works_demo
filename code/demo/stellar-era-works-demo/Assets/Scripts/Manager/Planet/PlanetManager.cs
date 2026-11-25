@@ -239,6 +239,10 @@ public class PlanetManager : CelestialBody
     /// <summary>树木子物体；由 BuildTreeObject 在主线程创建，OnDestroy 销毁。</summary>
     GameObject _treesGo;
 
+    // 地形可见性：蓝图模式可隐藏“星球实体”，只留下地下网格；村民仍作为星球子物体保留。
+    bool _terrainVisible = true;
+    bool _treesVisible = true;
+
     /// <summary>山脉规格：方向、峰高与基础半径，供 MountainHeight 叠加地形。</summary>
     struct MountainSpec
     {
@@ -380,6 +384,7 @@ public class PlanetManager : CelestialBody
             BuildWaterObject();
             SetStage("生成树木", 99);
             BuildTreeObject();
+            ApplyTerrainVisibility();
             IsBuilt = true;
             SetStage("", 100);
         }
@@ -423,6 +428,7 @@ public class PlanetManager : CelestialBody
         SetStage("生成树木", 99);
         yield return null;
         BuildTreeObject();
+        ApplyTerrainVisibility();
         IsBuilt = true;
         IsGenerating = false;
         SetStage("", 100);
@@ -2885,7 +2891,45 @@ public class PlanetManager : CelestialBody
     /// <returns>void；树木子物体尚未创建时什么都不做。</returns>
     public void SetTreesVisible(bool visible)
     {
-        if (_treesGo != null && _treesGo.activeSelf != visible) _treesGo.SetActive(visible);
+        _treesVisible = visible;
+        if (_treesGo != null && _treesGo.activeSelf != (visible && _terrainVisible))
+            _treesGo.SetActive(visible && _terrainVisible);
+    }
+
+    /// <summary>当前“星球实体”（陆地 / 水面 / 树木 / 草地）是否可见。</summary>
+    public bool TerrainVisible => _terrainVisible;
+
+    /// <summary>
+    /// 显示/隐藏星球实体，保留村民、网格壳层与天空。
+    /// 这是蓝图模式【隐藏星球 / 显示星球】的运行时接口；隐藏后下空间网格不再被地形遮挡。
+    /// </summary>
+    public void SetTerrainVisible(bool visible)
+    {
+        _terrainVisible = visible;
+        ApplyTerrainVisibility();
+    }
+
+    void ApplyTerrainVisibility()
+    {
+        if (_landGo != null) _landGo.SetActive(_terrainVisible);
+        if (_waterGo != null) _waterGo.SetActive(_terrainVisible);
+        if (_treesGo != null) _treesGo.SetActive(_terrainVisible && _treesVisible);
+        // GrassField 是 PlanetTerrainDemo 的子物体，不属于 PlanetManager 的网格；一并隐藏。
+        var grass = transform.Find("GrassField");
+        if (grass != null) grass.gameObject.SetActive(_terrainVisible);
+        // 兼容旧版大气球壳 / 内胆遮挡球：隐藏星球时必须一起关掉，否则中间黑盘露馅。
+        HideChildIfExists("AtmosphereShell", _terrainVisible);
+        HideChildIfExists("AtmosphereGlow", _terrainVisible);
+        HideChildIfExists("InnerDarkSphere", _terrainVisible);
+        HideChildIfExists("PlanetOccluder", _terrainVisible);
+        var atmo = GetComponent<AtmosphereManager>();
+        if (atmo != null) atmo.SetVisible(_terrainVisible);
+    }
+
+    void HideChildIfExists(string childName, bool visible)
+    {
+        var t = transform.Find(childName);
+        if (t != null && t.gameObject.activeSelf != visible) t.gameObject.SetActive(visible);
     }
 
     /// <summary>

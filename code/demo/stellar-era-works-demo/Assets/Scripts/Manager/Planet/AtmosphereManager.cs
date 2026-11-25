@@ -131,10 +131,24 @@ public class AtmosphereManager : MonoBehaviour
         _skyMat.SetVector("_SunDir", sunDir);
     }
 
+    /// <summary>
+    /// 显示/隐藏大气穹顶（SkyDome）。隐藏星球时必须关掉，否则中心会出现黑色行星圆盘遮挡。
+    /// </summary>
+    public void SetVisible(bool visible)
+    {
+        if (_sky == null) _sky = transform.Find("SkyDome");
+        if (_sky != null && _sky.gameObject.activeSelf != visible)
+            _sky.gameObject.SetActive(visible);
+    }
+
+    /// <summary>当前大气穹顶是否可见。</summary>
+    public bool IsVisible => _sky != null && _sky.gameObject.activeSelf;
+
     /// <summary>Unity 生命周期回调（主线程，每帧）：解析相机后跟随相机刷新穹顶位置与光照参数。</summary>
     /// <returns>void；无相机时直接返回，不产生副作用。</returns>
     void LateUpdate()
     {
+        if (_sky != null && !_sky.gameObject.activeSelf) return;
         if (targetCamera == null) targetCamera = Camera.main;
         if (targetCamera == null) return;
         UpdateView(targetCamera, RenderSettings.sun);
