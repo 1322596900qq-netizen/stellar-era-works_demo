@@ -1,0 +1,1927 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>木板屋 · 1㎡蓝图网格与村民比例 3D 审核</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #232b1e;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", sans-serif;
+      color: #f6eedc;
+      user-select: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 6;
+    }
+
+    .house-tag {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(20, 18, 14, 0.84);
+      border: 1px solid rgba(229, 179, 82, 0.65);
+      color: #fbf2de;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(5px);
+    }
+
+    .house-tag.dim {
+      background: rgba(8, 30, 48, 0.86);
+      border-color: rgba(56, 219, 255, 0.82);
+      color: #ccf4ff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .house-tag.villager {
+      background: rgba(34, 52, 28, 0.88);
+      border-color: rgba(162, 224, 114, 0.78);
+      color: #ebffe0;
+    }
+
+    /* 顶部栏 */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .title-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 12px;
+      background: rgba(24, 21, 16, 0.86);
+      border: 1px solid rgba(224, 188, 122, 0.35);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+      min-width: 0;
+    }
+
+    .title-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+      flex-shrink: 0;
+    }
+
+    .title-dot.solid {
+      background: #8ad65e;
+      box-shadow: 0 0 10px rgba(138, 214, 94, 0.85);
+    }
+
+    .title-text { min-width: 0; }
+    .title-text h1 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fbf2de;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .title-text p {
+      font-size: 10.5px;
+      color: #7ee3ff;
+      margin-top: 1px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      pointer-events: auto;
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      height: 34px;
+      padding: 0 9px;
+      border-radius: 10px;
+      border: 1px solid rgba(224, 188, 122, 0.35);
+      background: rgba(24, 21, 16, 0.86);
+      color: #f6eedc;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      white-space: nowrap;
+    }
+
+    .icon-btn.active {
+      background: rgba(209, 152, 58, 0.34);
+      border-color: #e5b352;
+      color: #fff8e6;
+    }
+
+    .icon-btn.bp-active {
+      background: rgba(14, 165, 233, 0.32);
+      border-color: #38bdf8;
+      color: #e0f7ff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.38);
+    }
+
+    /* 方案切换条 */
+    .roof-bar-wrap {
+      position: fixed;
+      top: 56px;
+      left: 10px;
+      right: 10px;
+      z-index: 20;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .roof-bar {
+      pointer-events: auto;
+      display: flex;
+      gap: 5px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(24, 21, 16, 0.86);
+      border: 1px solid rgba(138, 214, 94, 0.4);
+      backdrop-filter: blur(10px);
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+
+    .roof-bar::-webkit-scrollbar { display: none; }
+
+    .roof-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #d0c3aa;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .roof-btn.active {
+      background: linear-gradient(135deg, #5d9b3a, #3f7225);
+      color: #ffffff;
+    }
+
+    /* 0~6步建造快捷切换条 */
+    .step-bar-wrap {
+      position: fixed;
+      top: 100px;
+      left: 10px;
+      right: 10px;
+      z-index: 19;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .step-bar {
+      pointer-events: auto;
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      background: rgba(24, 21, 16, 0.8);
+      border: 1px solid rgba(224, 188, 122, 0.26);
+      backdrop-filter: blur(10px);
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+
+    .step-bar::-webkit-scrollbar { display: none; }
+
+    .step-btn {
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: #cab898;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .step-btn.active {
+      background: linear-gradient(135deg, #d1983a, #9e6a1f);
+      color: #fffaf0;
+    }
+
+    .step-btn.bp-step.active {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff;
+    }
+
+    /* 底部主控台 */
+    .bottom-dock {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .panel {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 465px;
+      border-radius: 16px;
+      background: rgba(24, 20, 15, 0.9);
+      border: 1px solid rgba(224, 188, 122, 0.34);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.52);
+      overflow: hidden;
+    }
+
+    .progress-strip {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .progress-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #faf0da;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pct-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f3c66b;
+      font-variant-numeric: tabular-nums;
+      background: rgba(229, 179, 82, 0.14);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .step-subline {
+      font-size: 10.5px;
+      color: #c9ba9d;
+    }
+
+    .progress-actions { display: flex; align-items: center; gap: 5px; }
+
+    .mini-btn {
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(224, 188, 122, 0.36);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f7eedb;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mini-btn.primary {
+      background: linear-gradient(135deg, #d1983a, #9e6a1f);
+      border-color: #e5b352;
+      color: #fffaf0;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: #e5b352;
+      border: 2px solid #2b2216;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48);
+      cursor: pointer;
+    }
+
+    .drawer-body {
+      padding: 10px 14px 13px;
+      border-top: 1px solid rgba(224, 188, 122, 0.16);
+      display: grid;
+      gap: 9px;
+      max-height: 44vh;
+      overflow-y: auto;
+    }
+
+    .panel.collapsed .drawer-body { display: none; }
+
+    .control-row { display: flex; flex-direction: column; gap: 4px; }
+    .control-label { display: flex; justify-content: space-between; font-size: 11.5px; color: #ded0b5; }
+    .control-val { color: #f0c264; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .chip-group { display: flex; gap: 6px; }
+
+    .chip-btn {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(224, 188, 122, 0.28);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e8dcc4;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip-btn.active {
+      background: rgba(209, 152, 58, 0.3);
+      border-color: #e5b352;
+      color: #fff7e3;
+    }
+
+    .action-row { display: flex; gap: 8px; }
+    .hint-text { font-size: 10.5px; color: #b7a78a; text-align: center; }
+
+    /* 导出弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 9, 6, 0.76);
+      backdrop-filter: blur(6px);
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 84vh;
+      background: #1f1b15;
+      border: 1px solid rgba(224, 188, 122, 0.38);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 14px;
+      border-bottom: 1px solid rgba(224, 188, 122, 0.16);
+    }
+
+    .modal-head h2 { font-size: 13.5px; color: #f9eed9; }
+    .modal-close { border: none; background: transparent; color: #cbbba0; font-size: 18px; cursor: pointer; }
+
+    .modal-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 8px 14px;
+      background: #181410;
+      border-bottom: 1px solid rgba(224, 188, 122, 0.12);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(224, 188, 122, 0.24);
+      background: transparent;
+      color: #c7b89c;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(209, 152, 58, 0.28);
+      border-color: #e5b352;
+      color: #fff7e3;
+    }
+
+    .modal-pre {
+      padding: 12px 14px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.55;
+      color: #eadbc0;
+      background: #14110d;
+      flex: 1;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+    }
+
+    .modal-foot {
+      padding: 10px 14px;
+      display: flex;
+      gap: 8px;
+      border-top: 1px solid rgba(224, 188, 122, 0.16);
+    }
+
+    .toast {
+      position: fixed;
+      top: 146px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(20, 26, 34, 0.94);
+      border: 1px solid #38bdf8;
+      color: #e6f7ff;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (min-width: 768px) {
+      .bottom-dock {
+        left: auto;
+        right: 16px;
+        bottom: 16px;
+        width: 382px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer"></div>
+
+  <div class="top-bar">
+    <div class="title-pill">
+      <span id="title-dot" class="title-dot"></span>
+      <div class="title-text">
+        <h1 id="main-title">方案1 · 叠压木瓦顶（蓝图开）</h1>
+        <p id="dim-summary">占地 4.6m × 6.2m (28.5㎡) · 墙高 2.5m · 总高 5.3m</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btn-blueprint" class="icon-btn bp-active" type="button">蓝图:开</button>
+      <button id="btn-mode" class="icon-btn" type="button">材质</button>
+      <button id="btn-wire" class="icon-btn" type="button">线框</button>
+    </div>
+  </div>
+
+  <div class="roof-bar-wrap">
+    <div class="roof-bar" role="tablist" aria-label="屋顶替代方案">
+      <button class="roof-btn active" data-roof="shingle" type="button">方案1 叠压木瓦</button>
+      <button class="roof-btn" data-roof="turf" type="button">方案2 北欧草皮</button>
+      <button class="roof-btn" data-roof="bark" type="button">方案3 粗糙树皮</button>
+      <button class="roof-btn" data-roof="compare" type="button">三方案并排对比</button>
+    </div>
+  </div>
+
+  <div class="step-bar-wrap">
+    <div class="step-bar" role="tablist" aria-label="分步建造阶段">
+      <button class="step-btn bp-step" data-pct="0" type="button">0 蓝图规划</button>
+      <button class="step-btn" data-pct="16" type="button">1 立柱打桩</button>
+      <button class="step-btn" data-pct="36" type="button">2 人字屋架</button>
+      <button class="step-btn" data-pct="56" type="button">3 封闭木墙与门</button>
+      <button class="step-btn" data-pct="78" type="button">4 铺设屋顶</button>
+      <button class="step-btn" data-pct="90" type="button">5 压杆加固</button>
+      <button class="step-btn active" data-pct="100" type="button">6 杂物完工</button>
+    </div>
+  </div>
+
+  <div class="bottom-dock">
+    <div id="panel" class="panel collapsed">
+      <div class="progress-strip">
+        <div class="progress-head">
+          <div class="progress-title">
+            <span>分步建造进度</span>
+            <span id="pct-badge" class="pct-badge">100%</span>
+          </div>
+          <div class="progress-actions">
+            <button id="btn-door" class="mini-btn" type="button">🚪 开门入住</button>
+            <button id="btn-play" class="mini-btn primary" type="button">▶ 自动建造</button>
+            <button id="btn-toggle" class="mini-btn" type="button">尺寸 ▲</button>
+          </div>
+        </div>
+        <div id="step-desc" class="step-subline">封闭式四面木墙 + 可开门洞 (1.4m × 2.15m) · 旁站 1:1 村民 (1.76m/戴帽1.88m)</div>
+        <input id="slider-progress" type="range" min="0" max="100" step="1" value="100" />
+      </div>
+
+      <div class="drawer-body">
+        <div class="control-row">
+          <div class="control-label">
+            <span>房屋宽度 (X)</span>
+            <span id="val-width" class="control-val">4.6m</span>
+          </div>
+          <input id="slider-width" type="range" min="3.6" max="7.0" step="0.2" value="4.6" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>房屋进深 (Z)</span>
+            <span id="val-depth" class="control-val">6.2m</span>
+          </div>
+          <input id="slider-depth" type="range" min="4.6" max="9.0" step="0.2" value="6.2" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>墙体净高（对比 1.88m 戴帽村民）</span>
+            <span id="val-wallh" class="control-val">2.5m</span>
+          </div>
+          <input id="slider-wallh" type="range" min="2.0" max="3.6" step="0.1" value="2.5" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>屋顶坡度高度</span>
+            <span id="val-roofh" class="control-val">2.8m</span>
+          </div>
+          <input id="slider-roofh" type="range" min="2.0" max="4.0" step="0.1" value="2.8" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>审核视角</span></div>
+          <div class="chip-group">
+            <button class="chip-btn active" data-cam="iso" type="button">经典45°</button>
+            <button class="chip-btn" data-cam="front" type="button">村民比例特写</button>
+            <button class="chip-btn" data-cam="roof" type="button">俯视1㎡网格</button>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button id="btn-export" class="mini-btn primary" style="flex:1;padding:8px;" type="button">导出给其他 AI 的提示词 / JSON</button>
+        </div>
+        <div class="hint-text">地面蓝色网格每小格严格等于 1.0m × 1.0m（1 平方米）</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="export-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>跨 AI 开发交接（含精确尺寸 + 蓝图 + 6步建造）</h2>
+        <button id="modal-close" class="modal-close" type="button">&times;</button>
+      </div>
+      <div class="modal-tabs">
+        <button id="tab-prompt" class="tab-btn active" type="button">给其他 AI 的完整提示词</button>
+        <button id="tab-json" class="tab-btn" type="button">结构化参数 JSON</button>
+      </div>
+      <pre id="export-json" class="modal-pre"></pre>
+      <div class="modal-foot">
+        <button id="btn-copy" class="mini-btn primary" style="flex:1;padding:8px;" type="button">一键复制当前内容</button>
+        <button id="btn-close" class="mini-btn" style="flex:1;padding:8px;" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const ROOF_META = {
+        shingle: { title: '方案1 · 叠压木瓦顶', resource: '纯木材（砍森林直接造）', step4: '铺设错落叠压木瓦顶', step5: '屋脊盖板与木压条加固' },
+        turf:    { title: '方案2 · 北欧草皮顶', resource: '木材 + 星球普通草皮', step4: '铺设防潮木板与厚绿草皮', step5: '檐口防滑挡草木梁与石烟囱' },
+        bark:    { title: '方案3 · 粗糙树皮顶', resource: '砍树副产物（粗树皮+压石）', step4: '铺设不规则粗糙树皮板', step5: '压风圆木杆、麻绳与压顶石块' },
+        compare: { title: '三方案并排对比', resource: '三种零干草方案同步分步建造', step4: '三种屋顶同步铺设对比', step5: '压杆、石烟囱与压风石同步加固' }
+      };
+
+      const state = {
+        roofStyle: 'shingle',
+        blueprintMode: true,
+        progress: 100,
+        width: 4.6,
+        depth: 6.2,
+        wallH: 2.5, // 对照 1.88m 戴草帽 Q 版村民，2.5m 墙高进出更舒展
+        roofH: 2.8,
+        doorW: 1.4,
+        doorH: 2.15,
+        doorOpen: false,
+        doorAngle: 0,
+        villagerInsideT: 0,
+        clayMode: false,
+        wireframe: false,
+        playing: false,
+        modalTab: 'prompt'
+      };
+
+      // ---------- 程序化纹理 ----------
+      function makeTex(w, h, fn, rx, ry) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        fn(c.getContext('2d'), w, h);
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(rx || 1, ry || 1);
+        t.encoding = THREE.sRGBEncoding;
+        return t;
+      }
+
+      const textures = {
+        darkWood: makeTex(256, 256, (ctx, w, h) => {
+          // 明亮柔和的原木纹理底图，避免与材质色相乘后变暗发黑
+          ctx.fillStyle = '#d9c5a7'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 360; i++) {
+            ctx.fillStyle = i % 2 ? 'rgba(155,112,68,0.20)' : 'rgba(255,248,236,0.26)';
+            ctx.fillRect((i * 23) % w, (i * 41) % h, 3, 52);
+          }
+        }, 1, 1),
+
+        shingleWood: makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#dfd0b8'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 420; i++) {
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(255,245,228,0.28)' : 'rgba(148,88,50,0.20)';
+            ctx.fillRect((i * 31) % w, (i * 19) % h, 4, 36);
+          }
+        }, 1, 1),
+
+        turfGrass: makeTex(256, 256, (ctx, w, h) => {
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, '#7cc94e'); g.addColorStop(0.75, '#64ad3a'); g.addColorStop(1, '#528730');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 900; i++) {
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(182,238,118,0.34)' : (i % 3 === 1 ? 'rgba(54,96,30,0.22)' : 'rgba(248,232,128,0.24)');
+            ctx.fillRect((i * 37) % w, (i * 61) % h, 3, 14);
+          }
+        }, 2, 2),
+
+        roughBark: makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#c8bba8'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 560; i++) {
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(105,86,66,0.30)' : (i % 3 === 1 ? 'rgba(245,235,218,0.24)' : 'rgba(142,118,92,0.24)');
+            ctx.fillRect((i * 29) % w, (i * 47) % h, 5, 36);
+          }
+        }, 1, 1),
+
+        rope: makeTex(128, 128, (ctx, w, h) => {
+          ctx.fillStyle = '#d4c7aa'; ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#998b6c'; ctx.lineWidth = 6;
+          for (let y = -w; y < h + w; y += 14) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y + w * 0.45); ctx.stroke();
+          }
+        }, 2, 1),
+
+        planetGrass: makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#7ac151'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 700; i++) {
+            ctx.fillStyle = i % 2 ? 'rgba(146,214,96,0.24)' : 'rgba(84,148,50,0.22)';
+            ctx.fillRect((i * 43) % w, (i * 71) % h, 10, 10);
+          }
+        }, 6, 6),
+
+        dirt: makeTex(128, 128, (ctx, w, h) => {
+          ctx.fillStyle = '#9b835f'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 360; i++) {
+            ctx.fillStyle = i % 2 ? 'rgba(122,100,68,0.28)' : 'rgba(182,158,118,0.22)';
+            ctx.fillRect((i * 37) % w, (i * 59) % h, 5, 5);
+          }
+        }, 3, 3)
+      };
+
+      // ---------- Three.js 场景 ----------
+      const wrap = document.getElementById('canvas-wrap');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#95bfd1');
+      scene.fog = new THREE.FogExp2('#9bc1cf', 0.013);
+
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 180);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.01;
+      wrap.appendChild(renderer.domElement);
+
+      const hemiLight = new THREE.HemisphereLight('#f6f4ea', '#5f8245', 0.86);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight('#ffefd0', 1.32);
+      sunLight.position.set(14, 22, 12);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 70;
+      const sd = 20;
+      sunLight.shadow.camera.left = -sd; sunLight.shadow.camera.right = sd;
+      sunLight.shadow.camera.top = sd; sunLight.shadow.camera.bottom = -sd;
+      sunLight.shadow.bias = -0.0006;
+      scene.add(sunLight);
+
+      // 星球绿草地 + 针叶林
+      const groundGroup = new THREE.Group();
+      scene.add(groundGroup);
+
+      const grassPlane = new THREE.Mesh(
+        new THREE.CylinderGeometry(45, 45, 0.4, 48),
+        new THREE.MeshStandardMaterial({ map: textures.planetGrass, roughness: 0.94 })
+      );
+      grassPlane.position.y = -0.22;
+      grassPlane.receiveShadow = true;
+      groundGroup.add(grassPlane);
+
+      const pineTrunkMat = new THREE.MeshStandardMaterial({ color: '#473322', roughness: 0.95 });
+      const pineLeafMat = new THREE.MeshStandardMaterial({ color: '#244720', roughness: 0.92 });
+      [
+        [-15, -11, 1.1], [-11, -14, 1.3], [-5, -15, 1.0], [5, -16, 1.25],
+        [12, -14, 1.15], [16, -11, 1.35], [-17, 4, 1.1], [18, 5, 1.2]
+      ].forEach(([tx, tz, sc]) => {
+        const tg = new THREE.Group();
+        tg.position.set(tx, 0, tz); tg.scale.setScalar(sc);
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.2, 6), pineTrunkMat);
+        tr.position.y = 0.6; tr.castShadow = true; tg.add(tr);
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 7), pineLeafMat);
+        c1.position.y = 2.0; c1.castShadow = true; tg.add(c1);
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.8, 7), pineLeafMat);
+        c2.position.y = 3.2; c2.castShadow = true; tg.add(c2);
+        groundGroup.add(tg);
+      });
+
+      // 材质库（含用户村民 Blender 脚本的精确色板！）
+      const mats = {
+        timberPost: new THREE.MeshStandardMaterial({ color: '#785437', map: textures.darkWood, roughness: 0.88 }),
+        plankA: new THREE.MeshStandardMaterial({ color: '#b3895d', map: textures.darkWood, roughness: 0.85 }),
+        plankB: new THREE.MeshStandardMaterial({ color: '#a47b51', map: textures.darkWood, roughness: 0.87 }),
+        plankLight: new THREE.MeshStandardMaterial({ color: '#bf9668', map: textures.darkWood, roughness: 0.84 }),
+        shingleA: new THREE.MeshStandardMaterial({ color: '#a85e3b', map: textures.shingleWood, roughness: 0.84 }),
+        shingleB: new THREE.MeshStandardMaterial({ color: '#965132', map: textures.shingleWood, roughness: 0.86 }),
+        shingleCap: new THREE.MeshStandardMaterial({ color: '#763e26', map: textures.darkWood, roughness: 0.86 }),
+        turf: new THREE.MeshStandardMaterial({ map: textures.turfGrass, roughness: 0.92 }),
+        flower: new THREE.MeshStandardMaterial({ color: '#f5dc69', roughness: 0.78 }),
+        barkA: new THREE.MeshStandardMaterial({ color: '#856f56', map: textures.roughBark, roughness: 0.94 }),
+        barkB: new THREE.MeshStandardMaterial({ color: '#735f48', map: textures.roughBark, roughness: 0.95 }),
+        stone: new THREE.MeshStandardMaterial({ color: '#9e988c', roughness: 0.89 }),
+        rope: new THREE.MeshStandardMaterial({ map: textures.rope, roughness: 0.92 }),
+        iron: new THREE.MeshStandardMaterial({ color: '#393d42', roughness: 0.5, metalness: 0.7 }),
+        dirt: new THREE.MeshStandardMaterial({ map: textures.dirt, roughness: 0.96 }),
+        clay: new THREE.MeshStandardMaterial({ color: '#d8d2c6', roughness: 0.76 }),
+        lantern: new THREE.MeshBasicMaterial({ color: '#ffbd52' }),
+
+        // 蓝图全息材质 + 精确 1m×1m 网格线材质
+        blueprintGhost: new THREE.MeshStandardMaterial({
+          color: '#22c8ff', emissive: '#0284c7', emissiveIntensity: 0.85,
+          transparent: true, opacity: 0.34, roughness: 0.25, depthWrite: false
+        }),
+        bpFill: new THREE.MeshBasicMaterial({
+          color: '#0ea5e9', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide
+        }),
+        bpGridLine: new THREE.LineBasicMaterial({ color: '#7ceeff', transparent: true, opacity: 0.88 }),
+        bpBorderLine: new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95 }),
+        bpRulerLine: new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.95 }),
+
+        // 用户粘贴脚本中的精确 Villager M01 色板
+        vSkin: new THREE.MeshStandardMaterial({ color: '#F2B47E', roughness: 0.56 }),
+        vEye: new THREE.MeshStandardMaterial({ color: '#3E241B', roughness: 0.42 }),
+        vHair: new THREE.MeshStandardMaterial({ color: '#6A4631', roughness: 0.78 }),
+        vStraw: new THREE.MeshStandardMaterial({ color: '#D8B36A', roughness: 0.88 }),
+        vMoss: new THREE.MeshStandardMaterial({ color: '#5A744D', roughness: 0.82 }),
+        vPants: new THREE.MeshStandardMaterial({ color: '#5D4535', roughness: 0.84 }),
+        vLeather: new THREE.MeshStandardMaterial({ color: '#543624', roughness: 0.68 }),
+        vBoot: new THREE.MeshStandardMaterial({ color: '#442C1E', roughness: 0.65 }),
+        vGold: new THREE.MeshStandardMaterial({ color: '#D4A34A', roughness: 0.55 })
+      };
+
+      // ---------- 1:1 复刻用户的 Blender 村民 M01（农夫，严格按脚本米制尺寸！） ----------
+      function buildExactVillagerM01() {
+        const g = new THREE.Group();
+
+        // 脚/靴子 (z=0.048, rx=0.094, ry=0.135, rz=0.062)
+        for (const side of [-1, 1]) {
+          const foot = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), mats.vBoot);
+          foot.scale.set(0.094, 0.062, 0.135);
+          foot.position.set(side * 0.145, 0.048, 0.045);
+          g.add(foot);
+
+          // 小腿 Shin (0.09 -> 0.25) & 大腿 Thigh (0.25 -> 0.44)
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.088, 0.36, 8), mats.vPants);
+          leg.position.set(side * 0.145, 0.26, 0);
+          g.add(leg);
+
+          // 上臂 UpperArm (0.89 -> 0.70, moss_green)
+          const uarm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.078, 0.21, 7), mats.vMoss);
+          uarm.position.set(side * 0.30, 0.795, 0);
+          uarm.rotation.z = side * 0.28;
+          g.add(uarm);
+
+          // 前臂 Forearm (0.70 -> 0.52, skin)
+          const farm = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.068, 0.20, 7), mats.vSkin);
+          farm.position.set(side * 0.35, 0.61, 0);
+          farm.rotation.z = side * 0.15;
+          g.add(farm);
+        }
+
+        // 躯干 Torso (Lathe 0.43 -> 1.01) + 短袍下摆 TunicHem (0.34 -> 0.57)
+        const torsoPts = [
+          new THREE.Vector2(0.001, 0.34),
+          new THREE.Vector2(0.305, 0.34),
+          new THREE.Vector2(0.275, 0.56),
+          new THREE.Vector2(0.260, 0.71),
+          new THREE.Vector2(0.236, 0.89),
+          new THREE.Vector2(0.130, 1.01),
+          new THREE.Vector2(0.001, 1.01)
+        ];
+        const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 12), mats.vMoss);
+        torso.scale.set(1.0, 1.0, 0.82);
+        g.add(torso);
+
+        // 皮革腰带 (0.55 -> 0.63) + 金色扣 (y=0.59)
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.282, 0.285, 0.08, 12), mats.vLeather);
+        belt.scale.set(1.0, 1.0, 0.83);
+        belt.position.y = 0.59;
+        g.add(belt);
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.045), mats.vGold);
+        buckle.position.set(0, 0.59, 0.235);
+        g.add(buckle);
+
+        // 脖子 (0.96 -> 1.10)
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.118, 0.16, 8), mats.vSkin);
+        neck.position.y = 1.03;
+        g.add(neck);
+
+        // Q 版圆润大头 (中心 y=1.40, rx=0.41, ry_height=0.36, rz_depth=0.37 -> 头顶精准 1.76m!)
+        const head = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mats.vSkin);
+        head.scale.set(0.41, 0.36, 0.37);
+        head.position.y = 1.40;
+        g.add(head);
+
+        // 后脑短发 (under_hat)
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), mats.vHair);
+        hair.scale.set(0.45, 0.39, 0.41);
+        hair.position.set(0, 1.41, -0.02);
+        g.add(hair);
+
+        // 两只紧贴脸面的竖胶囊深棕眼睛 (x=±0.165, y=1.355)
+        for (const side of [-1, 1]) {
+          const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.11, 8), mats.vEye);
+          eye.scale.set(1, 1, 0.35);
+          eye.position.set(side * 0.165, 1.355, 0.348);
+          g.add(eye);
+        }
+
+        // 农夫草帽 Straw Hat (brim y=1.60 r=0.74 -> y=1.65 r=0.46 -> crown top y=1.88 r=0.34!)
+        const hatPts = [
+          new THREE.Vector2(0.74, 1.60),
+          new THREE.Vector2(0.46, 1.65),
+          new THREE.Vector2(0.34, 1.88),
+          new THREE.Vector2(0.001, 1.89)
+        ];
+        const hat = new THREE.Mesh(new THREE.LatheGeometry(hatPts, 14), mats.vStraw);
+        hat.scale.set(1.0, 1.0, 0.95);
+        hat.rotation.x = -0.05;
+        g.add(hat);
+
+        g.traverse(ch => {
+          if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; }
+        });
+        return g;
+      }
+
+      // ---------- 精确每平米（1.0m × 1.0m）蓝图地面网格与三维尺寸标尺 ----------
+      function buildExactMeterBlueprintGrid(W, D, H, RH) {
+        const g = new THREE.Group();
+        const hw = W * 0.5, hd = D * 0.5;
+        const totalH = H + RH;
+
+        // 1. 精确占地半透明青蓝底板（严格 W × D）
+        const fpPlane = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mats.bpFill);
+        fpPlane.rotation.x = -Math.PI * 0.5;
+        fpPlane.position.y = 0.055;
+        g.add(fpPlane);
+
+        // 2. 精确 1.0m × 1.0m 每平米小格子（外扩至少 1m 方便数格子）
+        const halfCols = Math.ceil(hw) + 1;
+        const halfRows = Math.ceil(hd) + 1;
+        const gridPos = [];
+        const yGrid = 0.068;
+
+        for (let x = -halfCols; x <= halfCols; x += 1) {
+          gridPos.push(x, yGrid, -halfRows, x, yGrid, halfRows);
+        }
+        for (let z = -halfRows; z <= halfRows; z += 1) {
+          gridPos.push(-halfCols, yGrid, z, halfCols, yGrid, z);
+        }
+        const gridGeo = new THREE.BufferGeometry();
+        gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPos, 3));
+        g.add(new THREE.LineSegments(gridGeo, mats.bpGridLine));
+
+        // 3. 建筑实际净占地白色高亮框（W × D）
+        const borderPts = [
+          -hw, yGrid + 0.015, -hd,  hw, yGrid + 0.015, -hd,
+           hw, yGrid + 0.015, -hd,  hw, yGrid + 0.015,  hd,
+           hw, yGrid + 0.015,  hd, -hw, yGrid + 0.015,  hd,
+          -hw, yGrid + 0.015,  hd, -hw, yGrid + 0.015, -hd
+        ];
+        const bGeo = new THREE.BufferGeometry();
+        bGeo.setAttribute('position', new THREE.Float32BufferAttribute(borderPts, 3));
+        g.add(new THREE.LineSegments(bGeo, mats.bpBorderLine));
+
+        // 4. 三维尺寸标尺线（宽 X、深 Z、总高 Y）
+        const rulerPts = [
+          // 宽 X 标尺线（前缘外侧）
+          -hw, 0.08, hd + 0.65,  hw, 0.08, hd + 0.65,
+          -hw, 0.08, hd + 0.45, -hw, 0.08, hd + 0.85,
+           hw, 0.08, hd + 0.45,  hw, 0.08, hd + 0.85,
+          // 深 Z 标尺线（右侧外侧）
+          hw + 0.65, 0.08, -hd,  hw + 0.65, 0.08, hd,
+          hw + 0.45, 0.08, -hd,  hw + 0.85, 0.08, -hd,
+          hw + 0.45, 0.08,  hd,  hw + 0.85, 0.08,  hd,
+          // 总高 Y 标尺线（左后角竖直）
+          -hw - 0.8, 0.08, -hd, -hw - 0.8, totalH, -hd,
+          -hw - 1.0, totalH, -hd, -hw - 0.6, totalH, -hd
+        ];
+        const rGeo = new THREE.BufferGeometry();
+        rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rulerPts, 3));
+        g.add(new THREE.LineSegments(rGeo, mats.bpRulerLine));
+
+        return g;
+      }
+
+      // ---------- 房屋构建器 ----------
+      const worldRoot = new THREE.Group();
+      scene.add(worldRoot);
+
+      let buildParts = [];
+      let blueprintPads = [];
+      let floatingTags = [];
+      let doorPivots = [];
+      let refVillager = null;
+      let villagerTag = null;
+
+      function createTimberPole(p1, p2, radius, mat) {
+        const dir = new THREE.Vector3().subVectors(p2, p1);
+        const len = dir.length();
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.92, radius, len, 7), mat);
+        mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        return mesh;
+      }
+
+      function createRopeKnot(pos, radius) {
+        const g = new THREE.Group();
+        g.position.copy(pos);
+        const t1 = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.34, 6, 12), mats.rope);
+        t1.rotation.x = Math.PI * 0.45; g.add(t1);
+        const t2 = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.04, radius * 0.3, 6, 12), mats.rope);
+        t2.rotation.y = Math.PI * 0.4; t2.rotation.x = -Math.PI * 0.35; g.add(t2);
+        return g;
+      }
+
+      function createBarrel(x, y, z) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z); g.rotation.x = Math.PI * 0.5;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.74, 10), mats.plankLight);
+        body.scale.set(1.08, 1, 1.08); g.add(body);
+        for (const hy of [-0.22, 0.22]) {
+          const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.024, 5, 12), mats.iron);
+          hoop.rotation.x = Math.PI * 0.5; hoop.position.y = hy; g.add(hoop);
+        }
+        return g;
+      }
+
+      function buildSingleHouse(roofType, offsetX, withDimensions) {
+        const houseGroup = new THREE.Group();
+        houseGroup.position.set(offsetX, 0, 0);
+        worldRoot.add(houseGroup);
+
+        function reg(obj, startPct, endPct, animType) {
+          const meshes = [];
+          obj.traverse(ch => {
+            if (ch.isMesh) {
+              ch.castShadow = true;
+              ch.receiveShadow = true;
+              meshes.push({ mesh: ch, origMat: ch.material });
+            }
+          });
+          houseGroup.add(obj);
+          buildParts.push({
+            obj, meshes, start: startPct, end: endPct,
+            animType: animType || 'rise',
+            baseY: obj.position.y, baseScale: obj.scale.clone()
+          });
+        }
+
+        const W = state.width, D = state.depth, H = state.wallH, RH = state.roofH;
+        const hw = W * 0.5, hd = D * 0.5;
+        const eaveDrop = 0.42, eaveOut = 0.68;
+        const ridgeY = H + RH;
+        const eaveX = hw + eaveOut, eaveY = H - eaveDrop;
+        const slopeDx = eaveX, slopeDy = ridgeY - eaveY;
+        const slopeAngle = Math.atan2(slopeDy, slopeDx);
+        const fullSlopeLen = Math.hypot(slopeDx, slopeDy);
+
+        // 屋下微磨损黄土基址
+        const dirtBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(Math.max(W, D) * 0.68, Math.max(W, D) * 0.76, 0.04, 24),
+          mats.dirt
+        );
+        dirtBase.position.y = 0.015; dirtBase.receiveShadow = true;
+        houseGroup.add(dirtBase);
+
+        // 精确 1m × 1m 蓝图网格与尺寸标尺
+        const bpPad = buildExactMeterBlueprintGrid(W, D, H, RH);
+        houseGroup.add(bpPad);
+        blueprintPads.push(bpPad);
+
+        // ===== 阶段 1 (0~18%)：工地木料堆 + 圆木立柱打桩 =====
+        const logPile = new THREE.Group();
+        logPile.position.set(hw + 1.05, 0.14, -hd * 0.25);
+        for (let i = 0; i < 3; i++) {
+          const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 1.5, 7), mats.plankLight);
+          lg.rotation.x = Math.PI * 0.5;
+          lg.position.set((i % 2) * 0.24, Math.floor(i / 2) * 0.19, 0);
+          logPile.add(lg);
+        }
+        reg(logPile, 1, 8, 'scale');
+
+        let pIdx = 0;
+        for (const sx of [-hw, hw]) {
+          for (const pz of [-hd, 0, hd]) {
+            reg(createTimberPole(new THREE.Vector3(sx, 0, pz), new THREE.Vector3(sx, H + 0.14, pz), 0.135, mats.timberPost),
+              3 + pIdx * 2, 11 + pIdx * 1.4, 'rise');
+            pIdx++;
+          }
+        }
+        reg(createTimberPole(new THREE.Vector3(0, 0, -hd), new THREE.Vector3(0, ridgeY, -hd), 0.125, mats.timberPost), 13, 19, 'rise');
+
+        // ===== 阶段 2 (18~38%)：横梁与人字屋架 =====
+        reg(createTimberPole(new THREE.Vector3(-hw, H, -hd - 0.45), new THREE.Vector3(-hw, H, hd + 0.65), 0.11, mats.timberPost), 18, 24, 'scale');
+        reg(createTimberPole(new THREE.Vector3(hw, H, -hd - 0.45), new THREE.Vector3(hw, H, hd + 0.65), 0.11, mats.timberPost), 20, 26, 'scale');
+        reg(createTimberPole(new THREE.Vector3(0, ridgeY, -hd - 0.55), new THREE.Vector3(0, ridgeY, hd + 0.8), 0.13, mats.timberPost), 22, 28, 'scale');
+
+        [-hd, -hd * 0.33, hd * 0.33, hd + 0.4].forEach((tz, ti) => {
+          const st = 24 + ti * 3;
+          reg(createTimberPole(new THREE.Vector3(-eaveX, eaveY, tz), new THREE.Vector3(0.08, ridgeY + 0.08, tz), 0.09, mats.timberPost), st, st + 6, 'scale');
+          reg(createTimberPole(new THREE.Vector3(eaveX, eaveY, tz), new THREE.Vector3(-0.08, ridgeY + 0.08, tz), 0.09, mats.timberPost), st + 1, st + 7, 'scale');
+          reg(createTimberPole(new THREE.Vector3(-hw * 0.85, H + 0.35, tz), new THREE.Vector3(hw * 0.85, H + 0.35, tz), 0.075, mats.plankLight), st + 2, st + 7, 'scale');
+          if (ti === 3) {
+            reg(createRopeKnot(new THREE.Vector3(0, ridgeY, tz), 0.16), 34, 38, 'scale');
+            reg(createRopeKnot(new THREE.Vector3(-hw, H, hd), 0.15), 34, 38, 'scale');
+            reg(createRopeKnot(new THREE.Vector3(hw, H, hd), 0.15), 35, 38, 'scale');
+          }
+        });
+
+        // ===== 阶段 3 (38~58%)：竖排粗木板墙 =====
+        const plankW = 0.4;
+        const sideCount = Math.floor(D / plankW);
+        for (let i = 0; i < sideCount; i++) {
+          const pz = -hd + (i + 0.5) * (D / sideCount);
+          const pr = 38 + (i / sideCount) * 14;
+          for (const sx of [-hw + 0.04, hw - 0.04]) {
+            const ph = H - 0.04 + ((i * 17) % 5) * 0.028;
+            const pl = new THREE.Mesh(new THREE.BoxGeometry(0.11, ph, (D / sideCount) * 0.92), i % 2 ? mats.plankB : mats.plankA);
+            pl.position.set(sx, ph * 0.5, pz);
+            pl.rotation.z = ((i % 3) - 1) * 0.014;
+            reg(pl, pr, pr + 4, 'rise');
+          }
+        }
+        const backCount = Math.floor(W / plankW);
+        for (let i = 0; i < backCount; i++) {
+          const px = -hw + (i + 0.5) * (W / backCount);
+          const ph = H + (1 - Math.abs(px) / hw) * (RH - 0.18);
+          const pl = new THREE.Mesh(new THREE.BoxGeometry((W / backCount) * 0.92, ph, 0.11), i % 2 ? mats.plankA : mats.plankB);
+          pl.position.set(px, ph * 0.5, -hd + 0.04);
+          reg(pl, 48 + (i / backCount) * 6, 54 + (i / backCount) * 4, 'rise');
+        }
+        // 室内木地板（封闭居住空间底板）
+        const floorBoard = new THREE.Mesh(new THREE.BoxGeometry(W - 0.16, 0.08, D - 0.16), mats.plankB);
+        floorBoard.position.set(0, 0.08, 0);
+        reg(floorBoard, 8, 16, 'scale');
+
+        // 封闭式前墙 + 山墙三角封板（留出精确门洞 doorW x doorH 与右侧小木窗）
+        const doorCenterX = -hw * 0.18;
+        const doorW = Math.min(state.doorW, W * 0.42);
+        const doorH = Math.min(state.doorH, H - 0.22);
+        const doorLeft = doorCenterX - doorW * 0.5;
+        const doorRight = doorCenterX + doorW * 0.5;
+
+        const winCenterX = hw * 0.48;
+        const winW = 0.78, winH = 0.72, winY = 1.38;
+        const winLeft = winCenterX - winW * 0.5, winRight = winCenterX + winW * 0.5;
+
+        const frontCount = Math.floor(W / plankW);
+        for (let i = 0; i < frontCount; i++) {
+          const px = -hw + (i + 0.5) * (W / frontCount);
+          const pw = (W / frontCount) * 0.92;
+          const fullH = H + (1 - Math.abs(px) / hw) * (RH - 0.18);
+          const pr = 50 + (i / frontCount) * 6;
+          const pMat = i % 2 ? mats.plankA : mats.plankB;
+
+          if (px > doorLeft && px < doorRight) {
+            // 门洞上方门楣封板（山墙上部封闭）
+            const topH = Math.max(0.2, fullH - doorH);
+            const topPlank = new THREE.Mesh(new THREE.BoxGeometry(pw, topH, 0.11), pMat);
+            topPlank.position.set(px, doorH + topH * 0.5, hd - 0.04);
+            reg(topPlank, pr, pr + 3, 'rise');
+          } else if (px > winLeft && px < winRight) {
+            // 窗户下墙板 + 上墙板
+            const botH = winY - winH * 0.5;
+            const botP = new THREE.Mesh(new THREE.BoxGeometry(pw, botH, 0.11), pMat);
+            botP.position.set(px, botH * 0.5, hd - 0.04);
+            reg(botP, pr, pr + 3, 'rise');
+            const topY = winY + winH * 0.5;
+            const topH = Math.max(0.2, fullH - topY);
+            const topP = new THREE.Mesh(new THREE.BoxGeometry(pw, topH, 0.11), pMat);
+            topP.position.set(px, topY + topH * 0.5, hd - 0.04);
+            reg(topP, pr, pr + 3, 'rise');
+          } else {
+            // 完整封闭前墙木板
+            const pl = new THREE.Mesh(new THREE.BoxGeometry(pw, fullH, 0.11), pMat);
+            pl.position.set(px, fullH * 0.5, hd - 0.04);
+            reg(pl, pr, pr + 3, 'rise');
+          }
+        }
+
+        // 粗木门框（左门柱、右门柱、厚门楣）
+        const doorFrame = new THREE.Group();
+        const jambL = new THREE.Mesh(new THREE.BoxGeometry(0.14, doorH, 0.22), mats.timberPost);
+        jambL.position.set(doorLeft - 0.05, doorH * 0.5, hd - 0.02); doorFrame.add(jambL);
+        const jambR = new THREE.Mesh(new THREE.BoxGeometry(0.14, doorH, 0.22), mats.timberPost);
+        jambR.position.set(doorRight + 0.05, doorH * 0.5, hd - 0.02); doorFrame.add(jambR);
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.36, 0.18, 0.24), mats.timberPost);
+        lintel.position.set(doorCenterX, doorH + 0.07, hd - 0.02); doorFrame.add(lintel);
+        reg(doorFrame, 53, 57, 'rise');
+
+        // 前墙暖光小木窗（带十字窗棂与木框）
+        const winFrame = new THREE.Group();
+        winFrame.position.set(winCenterX, winY, hd - 0.02);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, 0.06), mats.lantern);
+        winFrame.add(pane);
+        const wfT = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.14, 0.09, 0.18), mats.timberPost);
+        wfT.position.y = winH * 0.5; winFrame.add(wfT);
+        const wfB = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.18, 0.1, 0.22), mats.timberPost);
+        wfB.position.y = -winH * 0.5; winFrame.add(wfB);
+        const mulV = new THREE.Mesh(new THREE.BoxGeometry(0.06, winH, 0.12), mats.timberPost);
+        winFrame.add(mulV);
+        const mulH = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.06, 0.12), mats.timberPost);
+        winFrame.add(mulH);
+        reg(winFrame, 55, 58, 'scale');
+
+        // 可打开的铰链木门（以左门框为旋转轴 pivot，可向外/向内流畅旋转开门！）
+        const doorPivot = new THREE.Group();
+        doorPivot.position.set(doorLeft, 0.08, hd + 0.02);
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.04, doorH - 0.08, 0.09), mats.plankLight);
+        doorLeaf.position.set((doorW - 0.04) * 0.5, (doorH - 0.08) * 0.5, 0);
+        doorPivot.add(doorLeaf);
+        // 门板 Z 字加固木条 + 铁铰链 + 铁门环
+        for (const by of [0.38, doorH - 0.45]) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.16, 0.13, 0.13), mats.timberPost);
+          bar.position.set(doorW * 0.5, by, 0.02);
+          doorPivot.add(bar);
+          const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.15), mats.iron);
+          hinge.position.set(0.16, by, 0.02);
+          doorPivot.add(hinge);
+        }
+        const diag = new THREE.Mesh(new THREE.BoxGeometry(doorW * 0.85, 0.11, 0.12), mats.timberPost);
+        diag.position.set(doorW * 0.5, doorH * 0.5, 0.02);
+        diag.rotation.z = 0.78;
+        doorPivot.add(diag);
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.022, 6, 12), mats.iron);
+        handle.position.set(doorW - 0.22, 1.02, 0.09);
+        doorPivot.add(handle);
+
+        reg(doorPivot, 56, 60, 'scale');
+        doorPivots.push(doorPivot);
+
+        // ===== 阶段 4 & 5 (58~90%)：三种屋顶 =====
+        const roofDepth = D + 1.45;
+        if (roofType === 'shingle') {
+          const rows = 5;
+          const rowOverlapLen = (fullSlopeLen / rows) * 1.24;
+          for (let r = 0; r < rows; r++) {
+            const st = 58 + (r / rows) * 18;
+            const frac = 1 - (r + 0.5) / rows;
+            for (const side of [-1, 1]) {
+              const rowGroup = new THREE.Group();
+              const tiles = 7;
+              const tileZ = roofDepth / tiles;
+              for (let t = 0; t < tiles; t++) {
+                const zPos = -roofDepth * 0.5 + (t + 0.5) * tileZ + 0.1;
+                const jitterLen = rowOverlapLen * (0.94 + ((r * 7 + t * 13) % 5) * 0.03);
+                const tile = new THREE.Mesh(
+                  new THREE.BoxGeometry(jitterLen, 0.085, tileZ * 0.94),
+                  (r + t) % 2 === 0 ? mats.shingleA : mats.shingleB
+                );
+                tile.position.set(0, (t % 2) * 0.015, zPos);
+                rowGroup.add(tile);
+              }
+              rowGroup.position.set(side * slopeDx * frac, ridgeY - slopeDy * frac + 0.16 + r * 0.025, 0);
+              rowGroup.rotation.z = -side * (slopeAngle - 0.05);
+              reg(rowGroup, st, st + 5, 'drop');
+            }
+          }
+          const ridgeCap = new THREE.Group();
+          for (const side of [-1, 1]) {
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, roofDepth + 0.15), mats.shingleCap);
+            cap.position.set(side * 0.16, ridgeY + 0.34, 0.1);
+            cap.rotation.z = -side * slopeAngle;
+            ridgeCap.add(cap);
+          }
+          reg(ridgeCap, 78, 84, 'drop');
+
+          [-hd - 0.1, 0, hd + 0.3].forEach((pz, pi) => {
+            for (const side of [-1, 1]) {
+              reg(createTimberPole(
+                new THREE.Vector3(side * 0.16, ridgeY + 0.44, pz),
+                new THREE.Vector3(side * (eaveX + 0.05), eaveY + 0.32, pz),
+                0.06, mats.timberPost
+              ), 82 + pi * 2, 88 + pi, 'drop');
+            }
+            reg(createRopeKnot(new THREE.Vector3(0, ridgeY + 0.46, pz), 0.13), 86, 90, 'scale');
+          });
+        } else if (roofType === 'turf') {
+          for (const side of [-1, 1]) {
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(fullSlopeLen, 0.12, roofDepth), mats.plankB);
+            deck.position.set(side * slopeDx * 0.5, ridgeY - slopeDy * 0.5 + 0.1, 0.1);
+            deck.rotation.z = -side * slopeAngle;
+            reg(deck, 58, 65, 'drop');
+          }
+          for (const side of [-1, 1]) {
+            const geo = new THREE.BoxGeometry(fullSlopeLen * 0.96, 0.36, roofDepth * 0.96, 12, 2, 16);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+              const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+              if (vy > 0) pos.setY(i, vy + Math.sin(vx * 2.2 + side) * 0.07 + Math.cos(vz * 1.9) * 0.08 + 0.06);
+            }
+            geo.computeVertexNormals();
+            const sod = new THREE.Mesh(geo, mats.turf);
+            sod.position.set(side * slopeDx * 0.5, ridgeY - slopeDy * 0.5 + 0.32, 0.1);
+            sod.rotation.z = -side * slopeAngle;
+            reg(sod, 66 + (side > 0 ? 3 : 0), 76 + (side > 0 ? 2 : 0), 'drop');
+
+            const flowers = new THREE.Group();
+            for (let f = 0; f < 8; f++) {
+              const frac = 0.22 + ((f * 37) % 60) / 100;
+              const fz = -hd * 0.8 + (f / 7) * D * 0.85;
+              const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08, 0), mats.flower);
+              fl.position.set(side * slopeDx * frac, ridgeY - slopeDy * frac + 0.56, fz);
+              flowers.add(fl);
+            }
+            reg(flowers, 75, 79, 'scale');
+          }
+          reg(createTimberPole(new THREE.Vector3(0, ridgeY + 0.45, -hd - 0.65), new THREE.Vector3(0, ridgeY + 0.45, hd + 0.85), 0.16, mats.timberPost), 78, 84, 'drop');
+          for (const side of [-1, 1]) {
+            reg(createTimberPole(new THREE.Vector3(side * (eaveX - 0.08), eaveY + 0.25, -hd - 0.6), new THREE.Vector3(side * (eaveX - 0.08), eaveY + 0.25, hd + 0.8), 0.13, mats.timberPost), 80, 86, 'drop');
+          }
+          const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.2, 0.75), mats.stone);
+          chimney.position.set(hw * 0.35, ridgeY - 0.15, -hd * 0.35);
+          reg(chimney, 84, 90, 'rise');
+        } else if (roofType === 'bark') {
+          const cols = 6;
+          const slabZ = roofDepth / cols;
+          for (let c = 0; c < cols; c++) {
+            const st = 58 + (c / cols) * 18;
+            const pz = -roofDepth * 0.5 + (c + 0.5) * slabZ + 0.1;
+            for (const side of [-1, 1]) {
+              const geo = new THREE.BoxGeometry(fullSlopeLen * (0.95 + ((c * 11) % 4) * 0.04), 0.14, slabZ * 1.06, 6, 1, 4);
+              const pos = geo.attributes.position;
+              for (let i = 0; i < pos.count; i++) {
+                const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+                pos.setY(i, vy + Math.abs(vz / (slabZ * 0.5)) * 0.05 + Math.sin(vx * 3 + c) * 0.04);
+              }
+              geo.computeVertexNormals();
+              const slab = new THREE.Mesh(geo, (c + (side > 0 ? 1 : 0)) % 2 === 0 ? mats.barkA : mats.barkB);
+              slab.position.set(side * slopeDx * 0.5, ridgeY - slopeDy * 0.5 + 0.16 + (c % 2) * 0.05, pz);
+              slab.rotation.z = -side * slopeAngle;
+              slab.rotation.y = ((c % 3) - 1) * 0.04;
+              reg(slab, st, st + 6, 'drop');
+            }
+          }
+          for (const side of [-1, 1]) {
+            for (const frac of [0.35, 0.68]) {
+              const px = side * slopeDx * frac;
+              const py = ridgeY - slopeDy * frac + 0.34;
+              reg(createTimberPole(new THREE.Vector3(px, py, -hd - 0.45), new THREE.Vector3(px, py, hd + 0.65), 0.08, mats.timberPost), 79, 85, 'drop');
+              for (const sz of [-hd * 0.55, 0.15, hd * 0.65]) {
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), mats.stone);
+                rock.scale.set(1.2, 0.72, 1.0);
+                rock.position.set(px + side * 0.12, py + 0.14, sz);
+                reg(rock, 84, 90, 'drop');
+              }
+            }
+          }
+        }
+
+        // ===== 阶段 6 (90~100%)：侧檐雨棚 + 木桶 + 杂物 =====
+        const awning = new THREE.Group();
+        const awX = -hw - 0.52, awZ = hd * 0.32;
+        awning.add(createTimberPole(new THREE.Vector3(awX - 0.52, 0, awZ - 0.85), new THREE.Vector3(awX - 0.52, 1.22, awZ - 0.85), 0.065, mats.timberPost));
+        awning.add(createTimberPole(new THREE.Vector3(awX - 0.52, 0, awZ + 0.85), new THREE.Vector3(awX - 0.52, 1.22, awZ + 0.85), 0.065, mats.timberPost));
+        const awMat = roofType === 'turf' ? mats.turf : (roofType === 'bark' ? mats.barkA : mats.shingleA);
+        const awRoof = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 2.1), awMat);
+        awRoof.position.set(awX - 0.05, 1.46, awZ); awRoof.rotation.z = 0.42; awning.add(awRoof);
+        reg(awning, 90, 95, 'rise');
+
+        const barrels = new THREE.Group();
+        barrels.add(createBarrel(-hw - 0.4, 0.32, awZ - 0.34));
+        barrels.add(createBarrel(-hw - 0.4, 0.32, awZ + 0.38));
+        barrels.add(createBarrel(-hw - 0.4, 0.86, awZ + 0.02));
+        reg(barrels, 93, 98, 'scale');
+
+        const props = new THREE.Group();
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.62), mats.plankLight);
+        crate.position.set(hw - 0.52, 0.26, hd - 0.62); props.add(crate);
+        const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), mats.lantern);
+        lantern.position.set(0, H - 0.2, hd * 0.3); props.add(lantern);
+        reg(props, 95, 100, 'scale');
+
+        if (withDimensions) {
+          addFloatingTag(`宽 ${W.toFixed(1)}m`, new THREE.Vector3(offsetX, 0.3, hd + 1.05), 'dim', true);
+          addFloatingTag(`深 ${D.toFixed(1)}m`, new THREE.Vector3(offsetX + hw + 1.15, 0.3, 0), 'dim', true);
+          addFloatingTag(`总高 ${ridgeY.toFixed(1)}m`, new THREE.Vector3(offsetX - hw - 1.1, ridgeY, -hd), 'dim', true);
+        }
+      }
+
+      function addFloatingTag(text, pos, kind, bpOnly) {
+        const el = document.createElement('div');
+        el.className = 'house-tag' + (kind ? ' ' + kind : '');
+        el.textContent = text;
+        document.getElementById('labels-layer').appendChild(el);
+        floatingTags.push({ el, pos, bpOnly: !!bpOnly });
+      }
+
+      function rebuildScene() {
+        while (worldRoot.children.length > 0) {
+          const o = worldRoot.children[0];
+          worldRoot.remove(o);
+          o.traverse(ch => { if (ch.geometry) ch.geometry.dispose(); });
+        }
+        buildParts = [];
+        blueprintPads = [];
+        floatingTags = [];
+        doorPivots = [];
+        refVillager = null;
+        villagerTag = null;
+        document.getElementById('labels-layer').innerHTML = '';
+
+        const hw = state.width * 0.5;
+        const hd = state.depth * 0.5;
+
+        if (state.roofStyle === 'compare') {
+          const gap = state.width + 4.8;
+          buildSingleHouse('shingle', -gap, false);
+          buildSingleHouse('turf', 0, true);
+          buildSingleHouse('bark', gap, false);
+
+          addFloatingTag('方案1 · 叠压木瓦', new THREE.Vector3(-gap, state.wallH + state.roofH + 1.2, 0), '', false);
+          addFloatingTag('方案2 · 北欧草皮', new THREE.Vector3(0, state.wallH + state.roofH + 1.2, 0), '', false);
+          addFloatingTag('方案3 · 粗糙树皮', new THREE.Vector3(gap, state.wallH + state.roofH + 1.2, 0), '', false);
+        } else {
+          buildSingleHouse(state.roofStyle, 0, true);
+        }
+
+        // 放置 1:1 精确比例参考村民 M01（站在正门前 1㎡ 网格上，点击“开门入住”可走入封闭屋内！）
+        const villager = buildExactVillagerM01();
+        const doorCenterX = -hw * 0.18;
+        const vx = doorCenterX + 1.15;
+        const vz = hd + 1.35;
+        villager.position.set(vx, 0, vz);
+        villager.rotation.y = -0.35;
+        villager.userData = { outX: vx, outZ: vz, doorX: doorCenterX, doorZ: hd + 0.85, inX: doorCenterX, inZ: hd - 1.4 };
+        worldRoot.add(villager);
+        refVillager = villager;
+        const vPos = new THREE.Vector3(vx, 2.22, vz);
+        addFloatingTag('村民 M01 · 1.76m (戴帽 1.88m)', vPos, 'villager', false);
+        villagerTag = floatingTags[floatingTags.length - 1];
+
+        updateBuildProgress(state.progress);
+      }
+
+      // ---------- 蓝图模式 + 尺寸面板同步 ----------
+      function updateBuildProgress(pct) {
+        state.progress = pct;
+        document.getElementById('pct-badge').textContent = Math.round(pct) + '%';
+        document.getElementById('slider-progress').value = Math.round(pct);
+
+        const bpOn = state.blueprintMode;
+        const area = (state.width * state.depth).toFixed(1);
+        const totalH = (state.wallH + state.roofH).toFixed(1);
+        document.getElementById('dim-summary').textContent =
+          `占地 ${state.width.toFixed(1)}m × ${state.depth.toFixed(1)}m (${area}㎡) · 墙高 ${state.wallH.toFixed(1)}m · 门洞 ${state.doorW.toFixed(1)}×${state.doorH.toFixed(2)}m · 总高 ${totalH}m`;
+
+        // 1㎡ 蓝图网格与标尺：蓝图模式下始终显示（哪怕 100% 也方便核对占地格数！）
+        blueprintPads.forEach(pad => { pad.visible = bpOn; });
+
+        for (const item of buildParts) {
+          const isUnbuilt = pct <= item.start;
+          if (isUnbuilt) {
+            if (bpOn) {
+              item.obj.visible = true;
+              item.obj.position.y = item.baseY;
+              item.obj.scale.copy(item.baseScale);
+              for (const m of item.meshes) {
+                m.mesh.material = mats.blueprintGhost;
+                m.mesh.material.wireframe = state.wireframe;
+                m.mesh.castShadow = false;
+              }
+            } else {
+              item.obj.visible = false;
+            }
+          } else {
+            item.obj.visible = true;
+            const localT = Math.min(1, (pct - item.start) / Math.max(0.1, item.end - item.start));
+            const ease = 1 - Math.pow(1 - localT, 3);
+            if (item.animType === 'rise') {
+              item.obj.scale.set(item.baseScale.x, item.baseScale.y * Math.max(0.05, ease), item.baseScale.z);
+              item.obj.position.y = item.baseY - (1 - ease) * 0.35;
+            } else if (item.animType === 'drop') {
+              item.obj.scale.copy(item.baseScale).multiplyScalar(0.86 + 0.14 * ease);
+              item.obj.position.y = item.baseY + (1 - ease) * 1.1;
+            } else {
+              item.obj.scale.copy(item.baseScale).multiplyScalar(Math.max(0.05, ease));
+              item.obj.position.y = item.baseY;
+            }
+            for (const m of item.meshes) {
+              m.mesh.material = state.clayMode ? mats.clay : m.origMat;
+              m.mesh.material.wireframe = state.wireframe;
+              m.mesh.castShadow = true;
+            }
+          }
+        }
+
+        const meta = ROOF_META[state.roofStyle];
+        document.getElementById('main-title').textContent = meta.title + (bpOn ? '（蓝图开）' : '（纯实体）');
+        document.getElementById('title-dot').classList.toggle('solid', !bpOn);
+
+        let stepIdx = 0, desc = '';
+        if (pct === 0) {
+          stepIdx = 0;
+          desc = bpOn ? '阶段 0 · 纯蓝图规划（每格 1㎡，可直观对比 1.88m 戴帽村民）' : '阶段 0 · 空地（开启右上角“蓝图”可看 1㎡ 网格与虚影）';
+        } else if (pct >= 91) {
+          stepIdx = 6; desc = '阶段 6/6 · 侧檐雨棚、木桶与农具完工';
+        } else if (pct >= 79) {
+          stepIdx = 5; desc = '阶段 5/6 · ' + meta.step5;
+        } else if (pct >= 59) {
+          stepIdx = 4; desc = '阶段 4/6 · ' + meta.step4;
+        } else if (pct >= 39) {
+          stepIdx = 3; desc = '阶段 3/6 · 竖排粗木板墙（蓝图每格 1m × 1m）';
+        } else if (pct >= 19) {
+          stepIdx = 2; desc = '阶段 2/6 · 横梁与人字屋架（蓝图每格 1m × 1m）';
+        } else {
+          stepIdx = 1; desc = '阶段 1/6 · 地基木料与立柱打桩';
+        }
+        document.getElementById('step-desc').textContent = desc;
+        document.querySelectorAll('.step-btn').forEach((b, i) => b.classList.toggle('active', i === stepIdx));
+      }
+
+      // ---------- 跨 AI 完整交接提示词 ----------
+      function buildCrossAIPrompt() {
+        const meta = ROOF_META[state.roofStyle];
+        const area = (state.width * state.depth).toFixed(1);
+        const totalH = (state.wallH + state.roofH).toFixed(1);
+        return `你是一位资深 Unity C# 程序化建模与 Shader 工程师。请把以下已审核通过的“分步建造木板屋（含蓝图 1㎡ 网格与比例规格）”写成可直接挂载在 Unity 场景中运行的完整 C# 脚本。
+
+【一、严格米制尺寸与比例基准（对照 1.76m / 戴帽 1.88m 的 Q 版村民）】
+- 选定屋顶方案：${meta.title}（所需资源：${meta.resource}）
+- 占地宽 (X) = ${state.width.toFixed(1)}f 米
+- 占地深 (Z) = ${state.depth.toFixed(1)}f 米（净占地面积 ${area} ㎡）
+- 墙体净高 (Y) = ${state.wallH.toFixed(1)}f 米（确保 1.88m 戴草帽 Q 版村民自由进出不顶头）
+- 屋顶坡高 = ${state.roofH.toFixed(1)}f 米（建筑总高 = ${totalH}f 米）
+
+【二、蓝图模式与每平米网格（1m × 1m）】
+- 提供 bool isBlueprintMode 与 [Range(0f, 100f)] float buildProgress。
+- 蓝图模式开启时：
+  1. 地面渲染精确 1.0m × 1.0m 的青蓝色网格线，并在建筑实际占地 (width × depth) 边缘绘制白色高亮框与三维尺寸标尺；
+  2. 所有 buildProgress <= startPct 的未建部件，保持完整尺寸并切换为半透明发光全息蓝图材质（BlueprintGhostMaterial）；
+  3. 随 buildProgress 推进，部件切换为实体材质并按 rise / drop / scale 动画逐步填实；完工（100%）时可调用 Mesh.CombineMeshes 合并静态网格优化星球同屏性能。
+- 蓝图模式关闭时：未建部件直接 SetActive(false) 隐藏。
+
+【三、6 个标准分步建造阶段】
+- Step 0 (0%)：纯蓝图规划预览（整栋全息蓝图虚影 + 1㎡ 地面网格）。
+- Step 1 (0%~18%)：工地木料堆 + 6根承重圆木立柱 + 后山墙中柱（rise）。
+- Step 2 (18%~38%)：左右纵梁 + 屋脊主梁 + 4组人字屋架 + 前山墙麻绳结（scale）。
+- Step 3 (38%~60%)：四面全封闭竖排粗木板墙 + 粗木门框（门洞 1.4m × 2.15m，确保 1.88m 戴帽村民顺利入住）+ 暖光十字小木窗 + 以左侧门框为轴的可旋转铰链木门（0°~105° 开门动画，支持村民走入室内）。
+- Step 4 (58%~78%)：${meta.step4}（drop）。
+- Step 5 (78%~90%)：${meta.step5}。
+- Step 6 (90%~100%)：左侧小雨棚 + 3只品字形木桶 + 入口木箱灯笼（scale）。`;
+      }
+
+      function buildSpecJSON() {
+        return JSON.stringify({
+          assetName: 'Procedural_Wooden_House_' + state.roofStyle,
+          scaleReferenceVillager: { id: 'Villager_M01', bodyHeightM: 1.76, withStrawHatHeightM: 1.88 },
+          dimensionsMeters: {
+            widthX: state.width,
+            depthZ: state.depth,
+            footprintAreaSqM: Number((state.width * state.depth).toFixed(2)),
+            wallHeightY: state.wallH,
+            roofPeakHeightY: state.roofH,
+            totalHeightY: Number((state.wallH + state.roofH).toFixed(2)),
+            blueprintGridCellSizeM: 1.0
+          },
+          blueprintModeEnabled: state.blueprintMode,
+          currentProgressPct: Math.round(state.progress),
+          selectedRoofScheme: state.roofStyle
+        }, null, 2);
+      }
+
+      // ---------- 移动端相机 ----------
+      const camCtrl = {
+        target: new THREE.Vector3(0.4, 1.9, 0.3),
+        goalTarget: new THREE.Vector3(0.4, 1.9, 0.3),
+        theta: -0.58, phi: 1.04, radius: 14.5,
+        goalTheta: -0.58, goalPhi: 1.04, goalRadius: 14.5
+      };
+
+      function setCamPreset(p) {
+        const isComp = state.roofStyle === 'compare';
+        if (p === 'iso') {
+          camCtrl.goalTarget.set(0.4, 1.9, 0.3);
+          camCtrl.goalTheta = isComp ? -0.32 : -0.58;
+          camCtrl.goalPhi = 1.04;
+          camCtrl.goalRadius = isComp ? 27.5 : 14.5;
+        } else if (p === 'front') {
+          camCtrl.goalTarget.set(state.width * 0.25, 1.4, state.depth * 0.45);
+          camCtrl.goalTheta = 0.22; camCtrl.goalPhi = 1.32;
+          camCtrl.goalRadius = 9.2;
+        } else if (p === 'roof') {
+          camCtrl.goalTarget.set(0, 1.2, 0);
+          camCtrl.goalTheta = -0.25; camCtrl.goalPhi = 0.45;
+          camCtrl.goalRadius = isComp ? 29.0 : 15.5;
+        }
+      }
+
+      const pointers = new Map();
+      let prevPinch = 0;
+      const domEl = renderer.domElement;
+
+      domEl.addEventListener('pointerdown', e => {
+        domEl.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          prevPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      domEl.addEventListener('pointermove', e => {
+        if (!pointers.has(e.pointerId)) return;
+        const prev = pointers.get(e.pointerId);
+        const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          camCtrl.goalTheta -= dx * 0.0072;
+          camCtrl.goalPhi = Math.max(0.24, Math.min(1.48, camCtrl.goalPhi - dy * 0.0058));
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (prevPinch > 0) camCtrl.goalRadius = Math.max(5.5, Math.min(46, camCtrl.goalRadius + (prevPinch - dist) * 0.06));
+          prevPinch = dist;
+        }
+      });
+
+      function endPtr(e) {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) prevPinch = 0;
+      }
+      domEl.addEventListener('pointerup', endPtr);
+      domEl.addEventListener('pointercancel', endPtr);
+      domEl.addEventListener('wheel', e => {
+        e.preventDefault();
+        camCtrl.goalRadius = Math.max(5.5, Math.min(46, camCtrl.goalRadius + e.deltaY * 0.02));
+      }, { passive: false });
+
+      // ---------- UI 事件 ----------
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(m) {
+        toastEl.textContent = m;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100);
+      }
+
+      document.getElementById('btn-blueprint').addEventListener('click', e => {
+        state.blueprintMode = !state.blueprintMode;
+        const btn = e.currentTarget;
+        btn.textContent = state.blueprintMode ? '蓝图:开' : '蓝图:关';
+        btn.classList.toggle('bp-active', state.blueprintMode);
+        updateBuildProgress(state.progress);
+        showToast(state.blueprintMode ? '已开启蓝图与 1㎡ 地面网格' : '已切换为纯实体模式');
+      });
+
+      document.querySelectorAll('.roof-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.roof-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.roofStyle = btn.dataset.roof;
+          rebuildScene();
+          setCamPreset('iso');
+          document.querySelectorAll('.chip-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === 'iso'));
+        });
+      });
+
+      document.getElementById('slider-progress').addEventListener('input', e => {
+        stopPlay();
+        updateBuildProgress(Number(e.target.value));
+      });
+
+      document.querySelectorAll('.step-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopPlay();
+          const p = Number(btn.dataset.pct);
+          if (p === 0 && !state.blueprintMode) {
+            state.blueprintMode = true;
+            const bpBtn = document.getElementById('btn-blueprint');
+            bpBtn.textContent = '蓝图:开';
+            bpBtn.classList.add('bp-active');
+          }
+          updateBuildProgress(p);
+        });
+      });
+
+      function stopPlay() {
+        state.playing = false;
+        document.getElementById('btn-play').textContent = '▶ 自动建造';
+      }
+
+      document.getElementById('btn-door').addEventListener('click', e => {
+        if (state.progress < 60) {
+          stopPlay();
+          updateBuildProgress(100);
+        }
+        state.doorOpen = !state.doorOpen;
+        e.currentTarget.textContent = state.doorOpen ? '🚪 关门出来' : '🚪 开门入住';
+        e.currentTarget.classList.toggle('primary', state.doorOpen);
+        showToast(state.doorOpen ? '木门打开，村民 M01 正在步入封闭屋内！' : '村民走出屋外，木门关闭');
+      });
+
+      document.getElementById('btn-play').addEventListener('click', () => {
+        if (state.playing) { stopPlay(); return; }
+        state.playing = true;
+        if (state.progress >= 99) updateBuildProgress(0);
+        document.getElementById('btn-play').textContent = '⏸ 暂停';
+      });
+
+      const panel = document.getElementById('panel');
+      document.getElementById('btn-toggle').addEventListener('click', e => {
+        const c = panel.classList.toggle('collapsed');
+        e.currentTarget.textContent = c ? '尺寸 ▲' : '收起 ▼';
+      });
+
+      document.getElementById('btn-mode').addEventListener('click', e => {
+        state.clayMode = !state.clayMode;
+        e.currentTarget.textContent = state.clayMode ? '白模' : '材质';
+        e.currentTarget.classList.toggle('active', state.clayMode);
+        updateBuildProgress(state.progress);
+      });
+
+      document.getElementById('btn-wire').addEventListener('click', e => {
+        state.wireframe = !state.wireframe;
+        e.currentTarget.classList.toggle('active', state.wireframe);
+        updateBuildProgress(state.progress);
+      });
+
+      document.getElementById('slider-width').addEventListener('input', e => {
+        state.width = Number(e.target.value);
+        document.getElementById('val-width').textContent = state.width.toFixed(1) + 'm';
+        rebuildScene();
+      });
+
+      document.getElementById('slider-depth').addEventListener('input', e => {
+        state.depth = Number(e.target.value);
+        document.getElementById('val-depth').textContent = state.depth.toFixed(1) + 'm';
+        rebuildScene();
+      });
+
+      document.getElementById('slider-wallh').addEventListener('input', e => {
+        state.wallH = Number(e.target.value);
+        document.getElementById('val-wallh').textContent = state.wallH.toFixed(1) + 'm';
+        rebuildScene();
+      });
+
+      document.getElementById('slider-roofh').addEventListener('input', e => {
+        state.roofH = Number(e.target.value);
+        document.getElementById('val-roofh').textContent = state.roofH.toFixed(1) + 'm';
+        rebuildScene();
+      });
+
+      document.querySelectorAll('.chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          setCamPreset(btn.dataset.cam);
+        });
+      });
+
+      // 弹窗
+      const modal = document.getElementById('export-modal');
+      const pre = document.getElementById('export-json');
+      const tabPrompt = document.getElementById('tab-prompt');
+      const tabJson = document.getElementById('tab-json');
+
+      function refreshModalContent() {
+        tabPrompt.classList.toggle('active', state.modalTab === 'prompt');
+        tabJson.classList.toggle('active', state.modalTab === 'json');
+        pre.textContent = state.modalTab === 'prompt' ? buildCrossAIPrompt() : buildSpecJSON();
+      }
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        state.modalTab = 'prompt';
+        refreshModalContent();
+        modal.classList.add('open');
+      });
+
+      tabPrompt.addEventListener('click', () => { state.modalTab = 'prompt'; refreshModalContent(); });
+      tabJson.addEventListener('click', () => { state.modalTab = 'json'; refreshModalContent(); });
+
+      function closeModal() { modal.classList.remove('open'); }
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('btn-close').addEventListener('click', closeModal);
+      modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+      document.getElementById('btn-copy').addEventListener('click', () => {
+        const txt = pre.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast('已复制！可直接粘贴给其他 AI')).catch(() => fallbackCopy(txt));
+        } else fallbackCopy(txt);
+      });
+
+      function fallbackCopy(txt) {
+        const ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('已复制！可直接粘贴给其他 AI'); } catch (e) { showToast('请长按复制'); }
+        document.body.removeChild(ta);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      const projVec = new THREE.Vector3();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, clock.getDelta());
+        const t = clock.elapsedTime;
+
+        if (state.blueprintMode) {
+          mats.blueprintGhost.opacity = 0.28 + Math.sin(t * 3.2) * 0.06;
+        }
+
+        // 铰链木门平滑开关动画（向外开启 105°）
+        const targetDoorAngle = state.doorOpen ? -1.82 : 0;
+        state.doorAngle += (targetDoorAngle - state.doorAngle) * Math.min(1, dt * 6);
+        for (const dp of doorPivots) {
+          dp.rotation.y = state.doorAngle;
+        }
+
+        // 参考村民入住/走出动画（先走到门前，再迈步进门）
+        if (refVillager) {
+          const targetT = state.doorOpen ? 1 : 0;
+          const prevT = state.villagerInsideT;
+          state.villagerInsideT += (targetT - state.villagerInsideT) * Math.min(1, dt * 2.2);
+          const u = state.villagerInsideT;
+          const ud = refVillager.userData;
+          let cx, cz, yaw;
+          if (u < 0.4) {
+            const k = u / 0.4;
+            cx = ud.outX + (ud.doorX - ud.outX) * k;
+            cz = ud.outZ + (ud.doorZ - ud.outZ) * k;
+            yaw = state.doorOpen ? -2.3 : -0.35;
+          } else {
+            const k = (u - 0.4) / 0.6;
+            cx = ud.doorX + (ud.inX - ud.doorX) * k;
+            cz = ud.doorZ + (ud.inZ - ud.doorZ) * k;
+            yaw = state.doorOpen ? Math.PI : 0;
+          }
+          const moving = Math.abs(targetT - prevT) > 0.015;
+          const bob = moving ? Math.abs(Math.sin(t * 11)) * 0.12 : 0;
+          refVillager.position.set(cx, bob, cz);
+          refVillager.rotation.y = yaw;
+          if (villagerTag) {
+            villagerTag.pos.set(cx, 2.22 + bob, cz);
+          }
+        }
+
+        if (state.playing) {
+          const next = state.progress + dt * 15;
+          if (next >= 100) {
+            updateBuildProgress(100);
+            stopPlay();
+            showToast('建筑已由蓝图完全填实完工！');
+          } else {
+            updateBuildProgress(next);
+          }
+        }
+
+        camCtrl.theta += (camCtrl.goalTheta - camCtrl.theta) * 0.12;
+        camCtrl.phi += (camCtrl.goalPhi - camCtrl.phi) * 0.12;
+        camCtrl.radius += (camCtrl.goalRadius - camCtrl.radius) * 0.12;
+        camCtrl.target.lerp(camCtrl.goalTarget, 0.12);
+
+        const sp = Math.sin(camCtrl.phi);
+        camera.position.set(
+          camCtrl.target.x + camCtrl.radius * sp * Math.sin(camCtrl.theta),
+          camCtrl.target.y + camCtrl.radius * Math.cos(camCtrl.phi),
+          camCtrl.target.z + camCtrl.radius * sp * Math.cos(camCtrl.theta)
+        );
+        camera.lookAt(camCtrl.target);
+
+        renderer.render(scene, camera);
+
+        const w = window.innerWidth, h = window.innerHeight;
+        for (const tag of floatingTags) {
+          if (tag.bpOnly && !state.blueprintMode) {
+            tag.el.style.display = 'none';
+            continue;
+          }
+          tag.el.style.display = 'block';
+          projVec.copy(tag.pos).project(camera);
+          tag.el.style.left = (projVec.x * 0.5 + 0.5) * w + 'px';
+          tag.el.style.top = (-projVec.y * 0.5 + 0.5) * h + 'px';
+          tag.el.style.opacity = projVec.z > 1 ? '0' : '1';
+        }
+      }
+
+      rebuildScene();
+      animate();
+    })();
+  </script>
+</body>
+</html>
