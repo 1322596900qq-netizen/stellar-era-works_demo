@@ -35,6 +35,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/PathfindingV8Bench.unity
     guid: 3058df6eaa9f49b4b9143e01001ffba7
+  - enabled: 1
+    path: Assets/Scenes/VillagerShowcase.unity
+    guid: fce2af0832a4c1d4eb8a3f2c76c95802
+  - enabled: 1
+    path: Assets/Scenes/VillagerWalk.unity
+    guid: ab80fc6cf566af84484cb4f0f574ecf8
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

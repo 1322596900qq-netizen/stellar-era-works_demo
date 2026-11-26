@@ -72,8 +72,13 @@ public class DemoMenuPage : MonoBehaviour
             "10 树种单株陈列 · 群落成林势撒树 · 换种子刷新森林", "TreeShowcase"));
         _groups.Add(nature);
 
-        // 人物：本期只做分类壳子
-        _groups.Add(new DemoGroup("人物", false));
+        // 人物：静态陈列 + 行走展示
+        var people = new DemoGroup("人物", false);
+        people.cases.Add(new DemoCase("人物展示",
+            "10 位程序化村民单株陈列 · 头顶名称 · 正面/侧面/自动环绕", "VillagerShowcase"));
+        people.cases.Add(new DemoCase("人物行走",
+            "程序化步态 · 圆环与横队两种队形 · 可调速暂停 · 相位由位移推进不滑步", "VillagerWalk"));
+        _groups.Add(people);
 
         // 建筑：壳子（沿用现有 v7.0 场景，不细化）
         var building = new DemoGroup("建筑", false);
@@ -118,6 +123,10 @@ public class DemoMenuPage : MonoBehaviour
         else if (action == "expand-scene")
         {
             for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "场景";
+        }
+        else if (action == "expand-people")
+        {
+            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "人物";
         }
     }
 

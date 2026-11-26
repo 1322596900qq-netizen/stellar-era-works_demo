@@ -147,47 +147,11 @@ public static class SetupTreeShowcase
     }
 
     /// <summary>
-    /// 主菜单能点到的场景全部注册进 Build Settings（enabled=true）：
-    /// 先清掉已被删除的条目，再补缺失的，最后把 MainMenu 置顶为首场景。
-    /// 主菜单用 Application.CanStreamedLevelBeLoaded 判断，未注册会直接拒绝加载。
+    /// 主菜单能点到的场景全部注册进 Build Settings（enabled=true）。
+    /// 白名单集中在 MenuSceneRegistry，本函数只做转发，避免多份清单漂移。
     /// </summary>
     static void EnsureMenuScenes()
     {
-        string[] menuScenes =
-        {
-            "Assets/Scenes/MainMenu.unity",
-            "Assets/Scenes/Demo4PlanetTerrain.unity",
-            "Assets/Scenes/Demo6PlanetTerrain.unity",
-            "Assets/Scenes/GrassLab.unity",
-            "Assets/Scenes/TreeShowcase.unity",
-            "Assets/Scenes/BuildV7Demo.unity",
-            "Assets/Scenes/Demo5Entry.unity",
-            "Assets/Scenes/Demo5SaveLoad.unity",
-            "Assets/Scenes/Pack16Demo.unity",
-            "Assets/Scenes/PathfindingV8Bench.unity",
-        };
-
-        var list = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-        // 清掉磁盘上已不存在的场景（例如删掉的 Demo3）
-        list.RemoveAll(s => string.IsNullOrEmpty(s.path) || !System.IO.File.Exists(s.path));
-
-        foreach (string path in menuScenes)
-        {
-            if (!System.IO.File.Exists(path)) continue;
-            int idx = list.FindIndex(s => s.path == path);
-            if (idx >= 0) list[idx] = new EditorBuildSettingsScene(path, true);
-            else list.Add(new EditorBuildSettingsScene(path, true));
-        }
-
-        // MainMenu 必须是第一个场景
-        int menuIndex = list.FindIndex(s => s.path.EndsWith("MainMenu.unity"));
-        if (menuIndex > 0)
-        {
-            EditorBuildSettingsScene menu = list[menuIndex];
-            list.RemoveAt(menuIndex);
-            list.Insert(0, menu);
-        }
-
-        EditorBuildSettings.scenes = list.ToArray();
+        MenuSceneRegistry.Ensure();
     }
 }
