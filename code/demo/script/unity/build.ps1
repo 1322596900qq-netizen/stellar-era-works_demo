@@ -165,7 +165,11 @@ Write-Host "[StellarEraWorks] 输出：$exePath" -ForegroundColor Cyan
 
 if ($Clean) { Clear-CompileCache -Project $ProjectPath }
 
-if (Test-Path $logPath) { Remove-Item $logPath -Force }
+if (Test-Path $logPath) {
+    # 日志可能被杀毒/索引占用导致删不掉：删不掉不算错，编辑器会用 -logFile 覆盖写
+    try { Remove-Item -Path $logPath -Force -ErrorAction Stop }
+    catch { Write-Host "[StellarEraWorks] 旧日志删不掉（被占用），交由编辑器覆盖：$logPath" -ForegroundColor Yellow }
+}
 $arguments = "-batchmode -nographics -projectPath `"$ProjectPath`" -executeMethod BuildPlayerTool.BuildWin64 -logFile `"$logPath`""
 Write-Host '[StellarEraWorks] 打包中（首次或清缓存后需全量导入，耗时较长）...' -ForegroundColor Yellow
 
