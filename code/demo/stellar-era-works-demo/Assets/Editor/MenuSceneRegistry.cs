@@ -21,10 +21,12 @@ public static class MenuSceneRegistry
         "Assets/Scenes/VillagerShowcase.unity",
         "Assets/Scenes/VillagerWalk.unity",
         // 建筑
-        "Assets/Scenes/BuildV7Demo.unity",
+        "Assets/Scenes/CabinBuild.unity",
+        "Assets/Scenes/MedievalBuild.unity",
         // 未分类
         "Assets/Scenes/Demo5Entry.unity",
         "Assets/Scenes/Demo5SaveLoad.unity",
+        "Assets/Scenes/BuildV7Demo.unity",
         "Assets/Scenes/Pack16Demo.unity",
         "Assets/Scenes/PathfindingV8Bench.unity",
     };

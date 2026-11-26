@@ -80,18 +80,18 @@ public class DemoMenuPage : MonoBehaviour
             "程序化步态 · 圆环与横队两种队形 · 可调速暂停 · 相位由位移推进不滑步", "VillagerWalk"));
         _groups.Add(people);
 
-        // 建筑：壳子（沿用现有 v7.0 场景，不细化）
+        // 建筑：小木屋建设 + 16 栋中世纪建筑建设
         var building = new DemoGroup("建筑", false);
-        building.cases.Add(new DemoCase("建筑 v7.0",
-            "程序化木屋与建造阶段演示（本期仅保留入口）", "BuildV7Demo"));
+        building.cases.Add(new DemoCase("小木屋建设",
+            "蓝图 → 六阶段逐步建造 → 开门 → 村民进屋、出屋循环", "CabinBuild"));
+        building.cases.Add(new DemoCase("中世纪 16 建筑",
+            "16 款石木建筑逐步落成 · 每栋完工即有村民进出 · 可切同步建造", "MedievalBuild"));
         _groups.Add(building);
 
         // 未分类
         var other = new DemoGroup("未分类", false);
         other.cases.Add(new DemoCase("游戏数据导入与导出",
             "先选「新建世界 / 加载存档」· 左侧面板切换导入导出 · 数据层 JSON", "Demo5Entry"));
-        other.cases.Add(new DemoCase("中世纪建筑包 16",
-            "16 款已验收中世纪建筑资产展示", "Pack16Demo"));
         other.cases.Add(new DemoCase("寻路 v8.0 压测台",
             "HPA* + 版本 LRU + 限流调度 · 双视角录制 · seed=20261126", "PathfindingV8Bench"));
         other.cases.Add(new DemoCase("地图脚本",
@@ -127,6 +127,10 @@ public class DemoMenuPage : MonoBehaviour
         else if (action == "expand-people")
         {
             for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "人物";
+        }
+        else if (action == "expand-building")
+        {
+            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "建筑";
         }
     }
 
