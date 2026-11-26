@@ -1,0 +1,4 @@
+# Vehicle Multi-LOD Decimation Report
+- Excavator_Heavy: LOD0=1408 tris | LOD1=516 tris | LOD2=180 tris
+- Truck_Mega797F: LOD0=1784 tris | LOD1=672 tris | LOD2=236 tris
+- Truck_PickupDump: LOD0=1096 tris | LOD1=420 tris | LOD2=148 tris

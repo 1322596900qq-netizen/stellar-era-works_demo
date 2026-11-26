@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 山体开凿 / 30°分层下挖 / 柔和土黄地貌与真实体积倾倒模拟</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f1926; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #e2f1f8; user-select: none; touch-action: none; }
+    #viewport { position: fixed; inset: 0; width: 100%; height: 100%; }
+    .glass { background: rgba(10, 17, 30, 0.85); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.25); }
+    .btn-chip { transition: all 0.15s ease; }
+    .btn-chip:hover { filter: brightness(1.15); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+    input[type="range"] { accent-color: #f59e0b; }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Top-Left: Collapsible Control Panel -->
+  <div class="fixed top-3 left-3 z-20 pointer-events-auto space-y-2">
+    <button id="btn-open-left" class="hidden glass btn-chip px-3 py-1.5 rounded-xl text-xs font-bold text-amber-200 shadow-xl">
+      ☰ 控制台
+    </button>
+
+    <div id="left-panel" class="glass rounded-2xl p-3 w-[276px] sm:w-[300px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-110px)] overflow-y-auto custom-scroll shadow-2xl space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-sm font-bold text-amber-300">3D 挖掘与土黄地貌模拟</h1>
+          <p class="text-[10px] text-slate-400">逻辑4m + 渲染2m平滑细分 · 单车8m³</p>
+        </div>
+        <button id="btn-close-left" class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-[11px] text-slate-300">✕</button>
+      </div>
+
+      <!-- Mode Selector -->
+      <div class="space-y-1.5">
+        <div class="text-[10px] text-slate-400">挖掘作业模式（切换即重置演示）</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-mode-cut" class="btn-chip px-2 py-2 rounded-lg text-[11px] font-bold bg-amber-500/30 border border-amber-400 text-amber-100">
+            ⛰️ 模式1: 穿山挖通
+          </button>
+          <button id="btn-mode-pit" class="btn-chip px-2 py-2 rounded-lg text-[11px] font-bold bg-slate-800/80 border border-slate-600 text-slate-300">
+            ⛏️ 模式2: 30°分层下挖
+          </button>
+        </div>
+      </div>
+
+      <!-- Fleet Selector (Pickup 8m³ vs Giant 797F 48m³) -->
+      <div class="space-y-1.5 pt-1 border-t border-slate-800">
+        <div class="text-[10px] text-slate-400">运土车队配置（高精度模型替换）</div>
+        <div class="grid grid-cols-3 gap-1 text-[10px]">
+          <button id="btn-fleet-mix" class="btn-chip px-1.5 py-1.5 rounded-lg font-bold bg-sky-500/30 border border-sky-400 text-sky-100">3皮卡+1巨卡</button>
+          <button id="btn-fleet-pick" class="btn-chip px-1.5 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-300">4小皮卡</button>
+          <button id="btn-fleet-mega" class="btn-chip px-1.5 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-300">2巨无霸</button>
+        </div>
+      </div>
+
+      <!-- Landslide Rule Toggle -->
+      <div class="space-y-1.5 pt-1 border-t border-slate-800">
+        <div class="text-[10px] text-slate-400">边坡稳定机制（挖完绝不二次塌方）</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-rule-instant" class="btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/25 border border-emerald-400/70 text-emerald-200">
+            挖时瞬时削坡
+          </button>
+          <button id="btn-rule-strict" class="btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-600 text-slate-300">
+            纯规则无塌方
+          </button>
+        </div>
+      </div>
+
+      <!-- Speed Slider & Overlays -->
+      <div class="space-y-2 pt-1.5 border-t border-slate-800 text-[11px]">
+        <div>
+          <div class="flex justify-between text-slate-300"><span>精细倍速微调</span><span id="val-speed" class="font-mono text-amber-300">1.0x</span></div>
+          <input id="inp-speed" type="range" min="1" max="20" step="1" value="1" class="w-full" />
+        </div>
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>显示 2.5D 30% 坡度网格层</span>
+          <input id="chk-overlay" type="checkbox" checked class="rounded" />
+        </label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btn-pause" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 font-semibold">⏸ 暂停</button>
+          <button id="btn-reset" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200">重置</button>
+          <button id="btn-cam" class="btn-chip px-2 py-1.5 rounded-lg bg-sky-500/25 border border-sky-400/60 text-sky-200">换视角</button>
+        </div>
+      </div>
+
+      <!-- 2.5D Passability Legend -->
+      <div class="pt-1.5 border-t border-slate-800 space-y-1 text-[10px] text-slate-300">
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-transparent border border-white/60"></span>&lt; 15° 平地（完全透明，直看真实土壤）</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-yellow-400/45 border border-yellow-300"></span>15°~45° 斜坡（30% 黄色，30°坡道可走）</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-red-500/45 border border-red-400"></span>&gt; 45° 陡壁（30% 红色禁行，必须先挖）</div>
+        <div class="text-slate-400 leading-relaxed pt-0.5">
+          关闭上方「坡度网格层」可直接欣赏纯土黄地貌、地质分层与圆润护坡轮廓。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right: Live Telemetry -->
+  <div class="fixed top-3 right-3 z-20 pointer-events-auto">
+    <div class="glass rounded-2xl p-2.5 sm:p-3 w-[198px] sm:w-[244px] shadow-2xl space-y-1.5 text-[11px]">
+      <div class="flex items-center justify-between">
+        <span class="font-bold text-amber-300">实时作业监控</span>
+        <span id="stat-mode-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 font-semibold">穿山挖通</span>
+      </div>
+
+      <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-2 space-y-0.5 font-mono text-[10px]">
+        <div class="flex justify-between"><span class="text-slate-400">挖掘机状态:</span><span id="st-exc" class="text-amber-300 font-bold">初始化</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">总计挖出土方:</span><span id="st-dug" class="text-cyan-300">0.0 m³</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">已倾倒堆积量:</span><span id="st-dumped" class="text-emerald-300">0.0 m³</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">运输中 / 铲斗:</span><span id="st-transit" class="text-amber-200">0.0 m³</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">作业进度:</span><span id="st-prog" class="text-white font-bold">0%</span></div>
+      </div>
+
+      <div class="space-y-0.5 font-mono text-[10px]" id="truck-list">
+        <div class="flex justify-between"><span>🚛 小车 #1:</span><span id="st-t0" class="text-slate-300">待命</span></div>
+        <div class="flex justify-between"><span>🚛 小车 #2:</span><span id="st-t1" class="text-slate-300">待命</span></div>
+        <div class="flex justify-between"><span>🚛 小车 #3:</span><span id="st-t2" class="text-slate-300">待命</span></div>
+        <div class="flex justify-between"><span>🚛 小车 #4:</span><span id="st-t3" class="text-slate-300">待命</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Dock: 1-Tap Passability View + 1x/5x/10x/20x Speed (ZERO mobile overlap!) -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-col items-center gap-1.5 max-w-[96vw]">
+    <div id="bottom-toast" class="hidden sm:block glass px-3 py-1 rounded-xl text-[10px] text-slate-300 shadow-lg max-w-[88vw] truncate pointer-events-none">
+      左键旋转 · 滚轮缩放 | 点下方按钮一键切换纯土壤/通路视图与 20x 倍速
+    </div>
+    <div class="flex items-center gap-1.5 flex-wrap justify-center">
+      <button id="btn-toggle-view" class="glass btn-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/25 border border-emerald-400/80 text-emerald-100 shadow-xl">
+        🗺️ 通路视图: 开
+      </button>
+      <div class="glass rounded-xl p-1 flex items-center gap-1 shadow-xl text-[11px] font-mono">
+        <button id="btn-spd-1" class="btn-chip px-2 py-1 rounded-lg bg-amber-500/35 border border-amber-400 text-amber-100 font-bold">1x</button>
+        <button id="btn-spd-5" class="btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold">5x</button>
+        <button id="btn-spd-10" class="btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold">10x</button>
+        <button id="btn-spd-20" class="btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold">20x</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. Dual-Resolution Terrain Architecture:
+    //    - LOGICAL Grid: 40 × 40 cells (4m × 4m) -> exact volume conservation (8m³ truck / 4m³ scoop) & pathfinding
+    //    - VISUAL Mesh : 80 × 80 quads (2m × 2m) -> smooth bicubic/gaussian rounding + organic loess/ochre soil shader!
+    // ============================================================
+    const GRID_N = 40;
+    const CELL = 4.0;
+    const CELL_AREA = CELL * CELL; // 16 m²
+    const HALF_WORLD = (GRID_N * CELL) * 0.5;
+
+    const SUB = 2;                 // 2x visual subdivision (2m visual vertices on 4m logical grid!)
+    const VIS_N = GRID_N * SUB;    // 80 × 80 visual quads
+    const VIS_VN = VIS_N + 1;      // 81 × 81 visual vertices
+    const VIS_CELL = CELL / SUB;   // 2.0m
+
+    const SCOOP_VOL = 4.0;         // Strictly 4.0 m³ per scoop
+    const TRUCK_CAP = 8.0;         // Strictly 8.0 m³ per truck (2 scoops = 1 truckload)
+
+    const TAN_30 = Math.tan(30 * Math.PI / 180);
+    const TAN_45 = 1.0;
+    const TAN_60 = Math.tan(60 * Math.PI / 180);
+
+    const state = {
+      mode: 'cut',
+      fleetMode: 'mix', // Default: 3 Pickups + 1 Giant 797F!
+      instantCollapse: true,
+      showOverlay: true,
+      speed: 1.0,
+      paused: false,
+      camPreset: 0,
+      dugVolume: 0,
+      dumpedVolume: 0,
+      excavatorBucketVol: 0,
+      meshDirty: true,
+      meshBatchTimer: 0,
+    };
+
+    const VN = GRID_N + 1;
+    const heights = new Float32Array(VN * VN);
+    const exposedSoil = new Float32Array(VN * VN); // 0 = grassy top, 1 = freshly excavated/dumped earthy yellow soil
+    const dumpTargetHeights = new Float32Array(VN * VN);
+    const isDumpZone = new Uint8Array(VN * VN);
+
+    // Real Versioned Passability Grid (synced 1-to-1 with 45° red cliff rule!)
+    const navPassable = new Uint8Array(VN * VN);   // 1 = walkable (<=45°), 0 = RED cliff (>45°, strictly forbidden!)
+    const navCost = new Float32Array(VN * VN);     // 1.0 flat (<15°), 1.8 slope (15°~45°), Infinity red (>45°)
+    const navVersion = new Uint32Array(VN * VN);   // Bumped on terrain/passability change for mid-route re-planning!
+    let replanCount = 0;
+
+    function rebuildNavGrid() {
+      const maxAllowStep = CELL * 0.99; // Strictly <= 44.7° (any >45° RED slope is 100% impassable!)
+      for (let iz = 0; iz < VN; iz++) {
+        for (let ix = 0; ix < VN; ix++) {
+          const id = vIdx(ix, iz);
+          const hC = heights[id];
+          const hL = ix > 0 ? heights[vIdx(ix - 1, iz)] : hC;
+          const hR = ix < GRID_N ? heights[vIdx(ix + 1, iz)] : hC;
+          const hD = iz > 0 ? heights[vIdx(ix, iz - 1)] : hC;
+          const hU = iz < GRID_N ? heights[vIdx(ix, iz + 1)] : hC;
+          const maxDh = Math.max(Math.abs(hR - hC), Math.abs(hL - hC), Math.abs(hU - hC), Math.abs(hD - hC));
+          const slopeDeg = Math.atan2(maxDh, CELL) * 180 / Math.PI;
+          const pass = (maxDh <= maxAllowStep && ix >= 1 && ix < GRID_N && iz >= 1 && iz < GRID_N) ? 1 : 0;
+          if (navPassable[id] !== pass) navVersion[id]++;
+          navPassable[id] = pass;
+          navCost[id] = pass ? (slopeDeg < 15.0 ? 1.0 : 1.8) : Infinity;
+        }
+      }
+    }
+
+    function worldToNode(wx, wz) {
+      const ix = Math.max(1, Math.min(GRID_N - 1, Math.round(worldToGridF(wx))));
+      const iz = Math.max(1, Math.min(GRID_N - 1, Math.round(worldToGridF(wz))));
+      return vIdx(ix, iz);
+    }
+
+    function findNearestPassableNode(prefIx, prefIz, maxR = 10) {
+      const clampX = Math.max(1, Math.min(GRID_N - 1, Math.round(prefIx)));
+      const clampZ = Math.max(1, Math.min(GRID_N - 1, Math.round(prefIz)));
+      const direct = vIdx(clampX, clampZ);
+      if (navPassable[direct]) return direct;
+      let best = -1, bestD2 = Infinity;
+      for (let r = 1; r <= maxR; r++) {
+        for (let dz = -r; dz <= r; dz++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const nx = clampX + dx, nz = clampZ + dz;
+            if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+            const nid = vIdx(nx, nz);
+            if (!navPassable[nid]) continue;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < bestD2) { bestD2 = d2; best = nid; }
+          }
+        }
+        if (best !== -1) return best;
+      }
+      return direct;
+    }
+
+    // Real A* Pathfinder on the 4m grid: STRICTLY avoids all RED (>45°) cells & diagonal red-corner cutting!
+    const astarGen = new Uint32Array(VN * VN);
+    const astarClosed = new Uint32Array(VN * VN);
+    const astarG = new Float32Array(VN * VN);
+    const astarParent = new Int32Array(VN * VN);
+    let curAstarGen = 1;
+
+    function findGridPath(startId, goalId) {
+      if (!navPassable[startId]) startId = findNearestPassableNode(startId % VN, Math.floor(startId / VN));
+      if (!navPassable[goalId]) goalId = findNearestPassableNode(goalId % VN, Math.floor(goalId / VN));
+      if (startId === goalId) return { nodes: [startId], versions: [navVersion[startId]] };
+
+      curAstarGen++;
+      const gen = curAstarGen;
+      const gx = goalId % VN, gz = Math.floor(goalId / VN);
+      const openIds = [startId];
+      const openF = [Math.hypot(gx - (startId % VN), gz - Math.floor(startId / VN))];
+      astarGen[startId] = gen; astarG[startId] = 0; astarParent[startId] = -1;
+
+      const dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+      let found = false;
+      while (openIds.length > 0) {
+        // Pop min F
+        let bestIdx = 0;
+        for (let i = 1; i < openF.length; i++) if (openF[i] < openF[bestIdx]) bestIdx = i;
+        const cur = openIds[bestIdx];
+        openIds[bestIdx] = openIds[openIds.length - 1]; openIds.pop();
+        openF[bestIdx] = openF[openF.length - 1]; openF.pop();
+
+        if (astarClosed[cur] === gen) continue;
+        astarClosed[cur] = gen;
+        if (cur === goalId) { found = true; break; }
+
+        const cx = cur % VN, cz = Math.floor(cur / VN), cg = astarG[cur];
+        for (let d = 0; d < 8; d++) {
+          const nx = cx + dirs[d][0], nz = cz + dirs[d][1];
+          if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+          const nid = vIdx(nx, nz);
+          if (!navPassable[nid] || astarClosed[nid] === gen) continue;
+          // Prevent diagonal corner-cutting across RED (>45°) cliffs!
+          if (d >= 4 && (!navPassable[vIdx(nx, cz)] || !navPassable[vIdx(cx, nz)])) continue;
+          // Also reject any single step whose direct height jump exceeds 45°!
+          const stepDh = Math.abs(heights[nid] - heights[cur]);
+          if (stepDh > CELL * dirs[d][2] * 0.99) continue;
+
+          const ng = cg + dirs[d][2] * navCost[nid];
+          if (astarGen[nid] !== gen || ng < astarG[nid]) {
+            astarGen[nid] = gen; astarG[nid] = ng; astarParent[nid] = cur;
+            openIds.push(nid);
+            openF.push(ng + Math.hypot(gx - nx, gz - nz));
+          }
+        }
+      }
+      if (!found) return null;
+      const rev = [];
+      for (let c = goalId; c !== -1; c = astarParent[c]) rev.push(c);
+      rev.reverse();
+      const versions = rev.map(c => navVersion[c]);
+      return { nodes: rev, versions };
+    }
+
+    function vIdx(ix, iz) { return iz * VN + ix; }
+    function visIdx(vx, vz) { return vz * VIS_VN + vx; }
+    function gridToWorldX(ix) { return ix * CELL - HALF_WORLD; }
+    function gridToWorldZ(iz) { return iz * CELL - HALF_WORLD; }
+    function worldToGridF(w) { return (w + HALF_WORLD) / CELL; }
+
+    function hash2(x, z) {
+      const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+      return n - Math.floor(n);
+    }
+
+    // Smooth Catmull-Rom cubic interpolation for organic rounded hilltops & dump shoulders!
+    function cubic1D(p0, p1, p2, p3, t) {
+      const a0 = -0.5*p0 + 1.5*p1 - 1.5*p2 + 0.5*p3;
+      const a1 = p0 - 2.5*p1 + 2.0*p2 - 0.5*p3;
+      const a2 = -0.5*p0 + 0.5*p2;
+      const a3 = p1;
+      return ((a0 * t + a1) * t + a2) * t + a3;
+    }
+
+    function sampleSmoothHeight(fx, fz) {
+      const ix = Math.floor(fx), iz = Math.floor(fz);
+      const tx = fx - ix, tz = fz - iz;
+      const clamp = (v) => Math.max(0, Math.min(GRID_N, v));
+      const row = [0, 0, 0, 0];
+      for (let m = -1; m <= 2; m++) {
+        const z = clamp(iz + m);
+        const h0 = heights[vIdx(clamp(ix - 1), z)];
+        const h1 = heights[vIdx(clamp(ix), z)];
+        const h2 = heights[vIdx(clamp(ix + 1), z)];
+        const h3 = heights[vIdx(clamp(ix + 2), z)];
+        row[m + 1] = cubic1D(h0, h1, h2, h3, tx);
+      }
+      // Blend 70% bicubic + 30% bilinear to avoid ringing/overshoot at flat ground transitions!
+      const bicubic = cubic1D(row[0], row[1], row[2], row[3], tz);
+      const x0 = clamp(ix), x1 = clamp(ix + 1), z0 = clamp(iz), z1 = clamp(iz + 1);
+      const b00 = heights[vIdx(x0, z0)], b10 = heights[vIdx(x1, z0)];
+      const b01 = heights[vIdx(x0, z1)], b11 = heights[vIdx(x1, z1)];
+      const bilin = (b00 * (1 - tx) + b10 * tx) * (1 - tz) + (b01 * (1 - tx) + b11 * tx) * tz;
+      return bicubic * 0.65 + bilin * 0.35;
+    }
+
+    function sampleHeight(wx, wz) {
+      const fx = Math.max(0, Math.min(GRID_N - 0.001, worldToGridF(wx)));
+      const fz = Math.max(0, Math.min(GRID_N - 0.001, worldToGridF(wz)));
+      return sampleSmoothHeight(fx, fz);
+    }
+
+    function sampleExposedSoil(fx, fz) {
+      const x0 = Math.max(0, Math.min(GRID_N, Math.floor(fx)));
+      const z0 = Math.max(0, Math.min(GRID_N, Math.floor(fz)));
+      const x1 = Math.min(GRID_N, x0 + 1), z1 = Math.min(GRID_N, z0 + 1);
+      const tx = fx - x0, tz = fz - z0;
+      return (exposedSoil[vIdx(x0, z0)] * (1 - tx) + exposedSoil[vIdx(x1, z0)] * tx) * (1 - tz)
+           + (exposedSoil[vIdx(x0, z1)] * (1 - tx) + exposedSoil[vIdx(x1, z1)] * tx) * tz;
+    }
+
+    // ============================================================
+    // 2. Three.js Scene & Warm Natural Sunlight
+    // ============================================================
+    const container = document.getElementById('viewport');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x162436);
+    scene.fog = new THREE.FogExp2(0x162436, 0.0028);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 900);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xfef3c7, 0x334155, 0.72));
+    const sun = new THREE.DirectionalLight(0xfff4e0, 0.98);
+    sun.position.set(70, 105, 65);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
+    sun.shadow.camera.top = 95; sun.shadow.camera.bottom = -95;
+    sun.shadow.camera.near = 10; sun.shadow.camera.far = 280;
+    scene.add(sun);
+
+    const orbit = { target: new THREE.Vector3(4, 2, 2), yaw: -0.58, pitch: 0.56, dist: 108 };
+    const CAM_PRESETS = [
+      { target: new THREE.Vector3(4, 2, 2), yaw: -0.58, pitch: 0.56, dist: 108, name: '全景斜俯视' },
+      { target: new THREE.Vector3(-18, 3, 4), yaw: -0.92, pitch: 0.42, dist: 52, name: '近看挖掘机与土黄山体' },
+      { target: new THREE.Vector3(34, 3, 4), yaw: 0.68, pitch: 0.44, dist: 52, name: '近看土黄矩形屋脊堆' },
+    ];
+
+    function updateCameraTransform() {
+      const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+      camera.position.set(
+        orbit.target.x + Math.sin(orbit.yaw) * cp * orbit.dist,
+        orbit.target.y + sp * orbit.dist,
+        orbit.target.z + Math.cos(orbit.yaw) * cp * orbit.dist
+      );
+      camera.lookAt(orbit.target);
+    }
+    updateCameraTransform();
+
+    let dragBtn = -1, lastPx = 0, lastPy = 0;
+    renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+    renderer.domElement.addEventListener('pointerdown', e => { dragBtn = e.button; lastPx = e.clientX; lastPy = e.clientY; });
+    window.addEventListener('pointerup', () => { dragBtn = -1; });
+    window.addEventListener('pointermove', e => {
+      if (dragBtn < 0) return;
+      const dx = e.clientX - lastPx, dy = e.clientY - lastPy;
+      lastPx = e.clientX; lastPy = e.clientY;
+      if (dragBtn === 0) {
+        orbit.yaw -= dx * 0.0065;
+        orbit.pitch = Math.max(0.18, Math.min(1.42, orbit.pitch + dy * 0.0065));
+      } else {
+        const right = new THREE.Vector3(Math.cos(orbit.yaw), 0, -Math.sin(orbit.yaw));
+        const fwd = new THREE.Vector3(-Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw));
+        const scale = orbit.dist * 0.0014;
+        orbit.target.addScaledVector(right, -dx * scale);
+        orbit.target.addScaledVector(fwd, dy * scale);
+      }
+      updateCameraTransform();
+    });
+    renderer.domElement.addEventListener('wheel', e => {
+      e.preventDefault();
+      orbit.dist = Math.max(20, Math.min(220, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.91)));
+      updateCameraTransform();
+    }, { passive: false });
+
+    // ============================================================
+    // 3. Smooth 2x-Subdivided Indexed Terrain Mesh + Procedural Loess/Ochre Soil Shader
+    //    - Smooth rounded silhouettes (zero sharp origami pyramid facets!)
+    //    - Separate exact max-slope attribute (aSlopeDeg) so >45° red passability is 100% accurate!
+    // ============================================================
+    const terrainGeo = new THREE.BufferGeometry();
+    const tPos = new Float32Array(VIS_VN * VIS_VN * 3);
+    const tNorm = new Float32Array(VIS_VN * VIS_VN * 3);
+    const tSoil = new Float32Array(VIS_VN * VIS_VN);     // 0 = grass, 1 = exposed yellow-ochre earth
+    const tSlope = new Float32Array(VIS_VN * VIS_VN);    // true max logical slope degrees
+
+    const tIndices = [];
+    for (let z = 0; z < VIS_N; z++) {
+      for (let x = 0; x < VIS_N; x++) {
+        const a = visIdx(x, z), b = visIdx(x + 1, z), c = visIdx(x, z + 1), d = visIdx(x + 1, z + 1);
+        tIndices.push(a, c, b, b, c, d);
+      }
+    }
+    terrainGeo.setIndex(tIndices);
+    terrainGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+    terrainGeo.setAttribute('normal', new THREE.BufferAttribute(tNorm, 3));
+    terrainGeo.setAttribute('aSoil', new THREE.BufferAttribute(tSoil, 1));
+    terrainGeo.setAttribute('aSlopeDeg', new THREE.BufferAttribute(tSlope, 1));
+
+    const terrainUniforms = {
+      uShowOverlay: { value: 1.0 },
+      uCellSize: { value: CELL },
+      uLightDir: { value: new THREE.Vector3(0.55, 0.82, 0.48).normalize() },
+    };
+
+    const terrainMat = new THREE.ShaderMaterial({
+      uniforms: terrainUniforms,
+      vertexShader: `
+        attribute float aSoil;
+        attribute float aSlopeDeg;
+        varying vec3 vWorldPos;
+        varying vec3 vSmoothNormal;
+        varying float vSoil;
+        varying float vSlopeDeg;
+        void main() {
+          vSoil = aSoil;
+          vSlopeDeg = aSlopeDeg;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vSmoothNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uShowOverlay;
+        uniform float uCellSize;
+        uniform vec3 uLightDir;
+        varying vec3 vWorldPos;
+        varying vec3 vSmoothNormal;
+        varying float vSoil;
+        varying float vSlopeDeg;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        void main() {
+          vec3 n = normalize(vSmoothNormal);
+          float ndl = max(dot(n, uLightDir), 0.0);
+
+          // Procedural earthy loess / ochre soil texture + horizontal geological strata contour lines!
+          float nLarge = vnoise(vWorldPos.xz * 0.22);
+          float nFine  = vnoise(vWorldPos.xz * 1.45);
+          float strata = sin(vWorldPos.y * 2.4 + nLarge * 1.6) * 0.5 + 0.5;
+          // Soft contour band every 1m vertical layer (gives Captain-of-Industry earthy depth!)
+          float contour = smoothstep(0.88, 0.98, abs(fract(vWorldPos.y * 0.5) - 0.5) * 2.0);
+
+          // Rich warm yellow-ochre / loess soil palette
+          vec3 grassCol = mix(vec3(0.30, 0.49, 0.25), vec3(0.38, 0.54, 0.28), nLarge);
+          vec3 loessLight = vec3(0.76, 0.58, 0.34); // Warm sandy yellow-ochre earth
+          vec3 loessMid   = vec3(0.62, 0.45, 0.26); // Rich packed earth brown-yellow
+          vec3 loessDark  = vec3(0.46, 0.33, 0.20); // Deep clay / strata shadow
+          vec3 soilCol = mix(loessDark, mix(loessMid, loessLight, strata), 0.55 + 0.45 * nFine);
+          // Subtle 1m contour rim accentuates the rounded earth silhouette!
+          soilCol = mix(soilCol, loessDark * 0.85, contour * 0.22);
+
+          // Exposed soil appears automatically on steeper slopes (>20°), freshly dug cuts, pits, & dump pile!
+          float slopeExpose = smoothstep(18.0, 34.0, vSlopeDeg);
+          float earthMask = clamp(max(vSoil, slopeExpose), 0.0, 1.0);
+          vec3 albedo = mix(grassCol, soilCol, earthMask);
+
+          // Warm hemispherical + rim lighting for soft, non-faceted 3D soil volume
+          float skyFill = 0.45 + 0.20 * n.y;
+          vec3 lit = albedo * (skyFill + 0.62 * ndl);
+
+          // 2.5D Toggleable Passability Membrane:
+          //   <15°     -> 100% TRANSPARENT (shows pure real soil/grass, only subtle 4m grid line)
+          //   15°~45°  -> 30% Yellow
+          //   >45°     -> 30% Red
+          //   Toggle OFF -> Completely removes membrane & grid to view 100% raw real soil!
+          if (uShowOverlay > 0.5) {
+            float effectiveSlope = max(vSlopeDeg, degrees(acos(clamp(n.y, 0.0, 1.0))));
+            vec2 g = abs(fract(vWorldPos.xz / uCellSize - 0.5) - 0.5);
+            float line = 1.0 - smoothstep(0.012, 0.045, min(g.x, g.y));
+
+            if (effectiveSlope > 45.0) {
+              vec3 redCol = vec3(0.94, 0.20, 0.18);
+              lit = mix(lit, redCol, 0.30);
+              lit = mix(lit, redCol, line * 0.40);
+            } else if (effectiveSlope >= 15.0) {
+              vec3 yelCol = vec3(0.98, 0.84, 0.16);
+              lit = mix(lit, yelCol, 0.30);
+              lit = mix(lit, yelCol, line * 0.36);
+            } else {
+              // <15° flat ground: 100% transparent fill, only subtle 4m grid outline
+              lit = mix(lit, vec3(0.95, 0.98, 1.0), line * 0.22);
+            }
+          }
+
+          gl_FragColor = vec4(lit, 1.0);
+        }
+      `
+    });
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    const zoneMarkersGroup = new THREE.Group();
+    scene.add(zoneMarkersGroup);
+
+    function createRectOutline(x0, z0, x1, z1, yOffset, colorHex) {
+      const pts = [
+        new THREE.Vector3(x0, yOffset, z0),
+        new THREE.Vector3(x1, yOffset, z0),
+        new THREE.Vector3(x1, yOffset, z1),
+        new THREE.Vector3(x0, yOffset, z1),
+        new THREE.Vector3(x0, yOffset, z0),
+      ];
+      return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: colorHex }));
+    }
+
+    // ============================================================
+    // 4. Rounded Organic Loess Mountain (Front ~46° / Back ~60°) &
+    //    Soft-Crested Rectangular-Base Earth Embankment Dump Zone!
+    // ============================================================
+    // Localized Ramp-Climbing Dump Zone (West->East):
+    // Trucks enter from West (DUMP_X0), build a 30° walkable ramp going Eastward & upward,
+    // climb onto their own 30° ramp, and dump locally at the active crest -> opposite/back face cascades at ~60°!
+    const DUMP_X0 = 24, DUMP_X1 = 33; // 9 cells along ramp climb direction (West -> East)
+    const DUMP_Z0 = 16, DUMP_Z1 = 24; // 8 cells wide (32m)
+    const DUMP_MID_Z = Math.round((DUMP_Z0 + DUMP_Z1) * 0.5); // Center line of climbing ramp (z=20)
+
+    let digTasks = [];
+    let totalInitialDigVol = 1;
+    let dumpCells = [];
+    let activeDumpFront = { ix: DUMP_X0 + 1, iz: DUMP_MID_Z };
+
+    function buildDumpWedgeProfile() {
+      isDumpZone.fill(0);
+      dumpTargetHeights.fill(0);
+      dumpCells = [];
+      // Build asymmetric target mountain/ramp envelope:
+      //   - West approach face (+X from DUMP_X0): exact 30° walkable ramp (CELL * TAN_30 = 2.31m per cell)!
+      //   - East back face (-X from DUMP_X1): steep ~60° repose drop (CELL * TAN_60 = 6.93m per cell)!
+      //   - North/South flanks: natural ~42° side slopes so it grows into a realistic mound/mountain!
+      for (let iz = DUMP_Z0; iz <= DUMP_Z1; iz++) {
+        for (let ix = DUMP_X0; ix <= DUMP_X1; ix++) {
+          const id = vIdx(ix, iz);
+          isDumpZone[id] = 1;
+          const hFront30 = (ix - DUMP_X0) * (CELL * TAN_30);        // 30° climbable ramp from West!
+          const hBack60  = (DUMP_X1 - ix) * (CELL * TAN_60);        // 60° steep back face on East!
+          const hSide    = Math.min(iz - DUMP_Z0, DUMP_Z1 - iz) * (CELL * 0.92);
+          const envH = Math.max(0, Math.min(13.5, Math.min(hFront30, Math.min(hBack60, hSide))));
+          dumpTargetHeights[id] = envH;
+          if (envH > 0.1) dumpCells.push({ ix, iz, id });
+        }
+      }
+      // Order from West entry edge -> East crest, center-outward so trucks build the 30° ramp step-by-step and climb it!
+      dumpCells.sort((a, b) => (a.ix - b.ix) || (Math.abs(a.iz - DUMP_MID_Z) - Math.abs(b.iz - DUMP_MID_Z)));
+      activeDumpFront = dumpCells.length ? { ix: dumpCells[0].ix, iz: dumpCells[0].iz } : { ix: DUMP_X0 + 1, iz: DUMP_MID_Z };
+    }
+
+    function initTerrainAndTasks() {
+      heights.fill(0);
+      exposedSoil.fill(0);
+      state.dugVolume = 0;
+      state.dumpedVolume = 0;
+      state.excavatorBucketVol = 0;
+      digTasks = [];
+
+      while (zoneMarkersGroup.children.length) zoneMarkersGroup.remove(zoneMarkersGroup.children[0]);
+
+      // Organic rounded-shoulder mountain (front face ~47° RED, back face ~60° RED, soft dome summit instead of sharp cone spike!)
+      const mCx = 13, mCz = 19;
+      const peakH = 12.0;
+      const frontTan = Math.tan(47 * Math.PI / 180);
+
+      for (let iz = 0; iz < VN; iz++) {
+        for (let ix = 0; ix < VN; ix++) {
+          const id = vIdx(ix, iz);
+          const dx = (ix - mCx) * CELL;
+          const dz = (iz - mCz) * CELL;
+          // Organic contour perturbation so the mountain isn't a sterile geometric cone
+          const angle = Math.atan2(dz, dx);
+          const organicR = 1.0 + 0.09 * Math.sin(angle * 3.0 + 0.6) + 0.05 * Math.cos(angle * 5.0 - 0.4);
+          const effDz = (dz >= 0 ? dz * frontTan : dz * TAN_60) / organicR;
+          const effDx = (dx * 0.95) / organicR;
+          const dist = Math.hypot(effDx, effDz);
+          // Soft rounded dome cap at the very top (smoothly rounds off the sharp cone tip!)
+          const rawH = Math.max(0, peakH - dist);
+          const roundedH = rawH > 0 ? peakH * Math.tanh(rawH / (peakH * 0.82)) * 1.08 : 0;
+          heights[id] = Math.min(peakH, roundedH);
+          // Give the mountain natural warm yellow-earth rocky exposed slopes
+          if (heights[id] > 1.8) exposedSoil[id] = 0.72;
+        }
+      }
+
+      buildDumpWedgeProfile();
+
+      zoneMarkersGroup.add(createRectOutline(
+        gridToWorldX(DUMP_X0), gridToWorldZ(DUMP_Z0),
+        gridToWorldX(DUMP_X1), gridToWorldZ(DUMP_Z1),
+        0.22, 0x34d399
+      ));
+
+      if (state.mode === 'cut') {
+        const cutX0 = 12, cutX1 = 14, cutZ0 = 15, cutZ1 = 24;
+        zoneMarkersGroup.add(createRectOutline(
+          gridToWorldX(cutX0), gridToWorldZ(cutZ0),
+          gridToWorldX(cutX1), gridToWorldZ(cutZ1),
+          0.30, 0xfbbf24
+        ));
+        for (let iz = cutZ1; iz >= cutZ0; iz--) {
+          for (let ix = cutX0; ix <= cutX1; ix++) {
+            const id = vIdx(ix, iz);
+            if (heights[id] > 0.2) digTasks.push({ ix, iz, id, targetH: 0.0 });
+          }
+        }
+      } else {
+        const pitX0 = 10, pitX1 = 16;
+        const rampStartZ = 31, pitEndZ = 25;
+        zoneMarkersGroup.add(createRectOutline(
+          gridToWorldX(pitX0), gridToWorldZ(pitEndZ),
+          gridToWorldX(pitX1), gridToWorldZ(rampStartZ),
+          0.28, 0x38bdf8
+        ));
+        const stepDrop = CELL * TAN_30; // 2.31m per 4m cell = exact 30°
+        for (let layer = 1; layer <= 3; layer++) {
+          const layerDepth = -layer * stepDrop;
+          for (let iz = rampStartZ; iz >= pitEndZ; iz--) {
+            const rampLimit = -(rampStartZ - iz) * stepDrop;
+            const targetH = Math.max(layerDepth, rampLimit);
+            if (targetH >= -0.1) continue;
+            for (let ix = pitX0; ix <= pitX1; ix++) {
+              const distSide = Math.min(ix - pitX0, pitX1 - ix);
+              const sideLimit = -(distSide + 1) * (CELL * 0.90);
+              const finalH = Math.max(targetH, sideLimit);
+              if (finalH < -0.1) digTasks.push({ ix, iz, id: vIdx(ix, iz), targetH: finalH });
+            }
+          }
+        }
+      }
+
+      totalInitialDigVol = 0;
+      const maxDropMap = new Map();
+      for (const t of digTasks) {
+        const drop = Math.max(0, heights[t.id] - t.targetH);
+        const prev = maxDropMap.get(t.id) || 0;
+        if (drop > prev) maxDropMap.set(t.id, drop);
+      }
+      maxDropMap.forEach(d => { totalInitialDigVol += d * CELL_AREA; });
+      totalInitialDigVol = Math.max(1, totalInitialDigVol);
+
+      rebuildTerrainGeometry();
+    }
+
+    function rebuildTerrainGeometry() {
+      rebuildNavGrid();
+      // 1) Sample 2x-subdivided smooth heightfield (2m visual vertices)
+      for (let vz = 0; vz < VIS_VN; vz++) {
+        for (let vx = 0; vx < VIS_VN; vx++) {
+          const fx = vx / SUB, fz = vz / SUB;
+          const wx = vx * VIS_CELL - HALF_WORLD;
+          const wz = vz * VIS_CELL - HALF_WORLD;
+          let h = sampleSmoothHeight(fx, fz);
+          // Subtle organic micro-relief on non-flat soil so it looks like real packed earth, not CAD geometry!
+          const soil = sampleExposedSoil(fx, fz);
+          if (Math.abs(h) > 0.15) {
+            h += (hash2(vx * 0.7, vz * 0.7) - 0.5) * 0.16 * (0.4 + 0.6 * soil);
+          }
+          const id = visIdx(vx, vz);
+          const p3 = id * 3;
+          tPos[p3] = wx;
+          tPos[p3 + 1] = h;
+          tPos[p3 + 2] = wz;
+          tSoil[id] = soil;
+        }
+      }
+
+      // 2) Compute smooth visual normals AND exact local max slope (so >45° red faces never wash out!)
+      for (let vz = 0; vz < VIS_VN; vz++) {
+        for (let vx = 0; vx < VIS_VN; vx++) {
+          const id = visIdx(vx, vz);
+          const hC = tPos[id * 3 + 1];
+          const hL = tPos[visIdx(Math.max(0, vx - 1), vz) * 3 + 1];
+          const hR = tPos[visIdx(Math.min(VIS_N, vx + 1), vz) * 3 + 1];
+          const hD = tPos[visIdx(vx, Math.max(0, vz - 1)) * 3 + 1];
+          const hU = tPos[visIdx(vx, Math.min(VIS_N, vz + 1)) * 3 + 1];
+
+          // Smooth central normal for soft organic soil shading
+          const nx = -(hR - hL) / (2 * VIS_CELL);
+          const nz = -(hU - hD) / (2 * VIS_CELL);
+          const len = Math.hypot(nx, 1.0, nz);
+          const p3 = id * 3;
+          tNorm[p3] = nx / len; tNorm[p3 + 1] = 1.0 / len; tNorm[p3 + 2] = nz / len;
+
+          // Max one-sided gradient detects true >45° cliffs even right at the summit or ridge!
+          const maxDh = Math.max(Math.abs(hR - hC), Math.abs(hL - hC), Math.abs(hU - hC), Math.abs(hD - hC));
+          const maxSlopeDeg = Math.atan2(maxDh, VIS_CELL) * 180 / Math.PI;
+          const centralSlopeDeg = Math.acos(Math.min(1, 1.0 / len)) * 180 / Math.PI;
+          tSlope[id] = Math.max(centralSlopeDeg, maxSlopeDeg * 0.92);
+        }
+      }
+
+      terrainGeo.attributes.position.needsUpdate = true;
+      terrainGeo.attributes.normal.needsUpdate = true;
+      terrainGeo.attributes.aSoil.needsUpdate = true;
+      terrainGeo.attributes.aSlopeDeg.needsUpdate = true;
+      terrainGeo.computeBoundingSphere();
+      state.meshDirty = false;
+    }
+
+    function excavateScoop(task, maxVol) {
+      let budget = maxVol; // Strictly 4.0 m³
+      let harvested = 0;
+
+      if (state.instantCollapse) {
+        const maxDiff = state.mode === 'cut' ? CELL * TAN_60 : CELL * TAN_45;
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (const [dx, dz] of dirs) {
+          if (budget <= 0.05) break;
+          const nx = task.ix + dx, nz = task.iz + dz;
+          if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+          const nid = vIdx(nx, nz);
+          if (isDumpZone[nid]) continue;
+          const excess = (heights[nid] - heights[task.id]) - maxDiff;
+          if (excess > 0.05) {
+            const takeH = Math.min(excess, budget / CELL_AREA);
+            heights[nid] -= takeH;
+            exposedSoil[nid] = 1.0;
+            const v = takeH * CELL_AREA;
+            harvested += v;
+            budget -= v;
+          }
+        }
+      }
+
+      if (budget > 0.05) {
+        const remDrop = heights[task.id] - task.targetH;
+        if (remDrop > 0.02) {
+          const takeH = Math.min(remDrop, budget / CELL_AREA);
+          heights[task.id] -= takeH;
+          exposedSoil[task.id] = 1.0;
+          harvested += takeH * CELL_AREA;
+        }
+      }
+
+      if (harvested > 0.01) state.meshDirty = true;
+      return harvested;
+    }
+
+    // TRUE Captain-of-Industry Localized Ramp Dumping:
+    // Drops the truck's 8m³ right onto the local front cell behind the truck, then locally cascades
+    // any excess above the 30° front / 60° back / 45° side repose limits to immediate neighbors (100% volume conserved!).
+    function findNextLocalDumpCell() {
+      for (const c of dumpCells) {
+        if (dumpTargetHeights[c.id] - heights[c.id] > 0.15) return c;
+      }
+      return dumpCells[dumpCells.length - 1];
+    }
+
+    function depositSoilVolume(vol, targetCell) {
+      const c = targetCell || findNextLocalDumpCell();
+      if (!c) return;
+      // Deposit entire 8m³ locally at this single cell (+0.50m)
+      heights[c.id] += vol / CELL_AREA;
+      exposedSoil[c.id] = 1.0;
+
+      // Local cellular repose relaxation (strictly volume-conserving, propagates only around the dump cell!):
+      //   - West (-X, ramp approach side): max 30° (CELL * TAN_30 = 2.31m) -> keeps climbable 30° ramp!
+      //   - East (+X, back falloff side):  max 60° (CELL * TAN_60 = 6.93m) -> steep 60° complementary back slope!
+      //   - North/South (+/-Z flanks):     max 42° (CELL * 0.90 = 3.60m) -> natural rounded earth flanks!
+      const dirs = [
+        [-1, 0, CELL * TAN_30],
+        [ 1, 0, CELL * TAN_60],
+        [ 0,-1, CELL * 0.90],
+        [ 0, 1, CELL * 0.90],
+      ];
+      for (let iter = 0; iter < 5; iter++) {
+        for (let iz = DUMP_Z0; iz <= DUMP_Z1; iz++) {
+          for (let ix = DUMP_X0; ix <= DUMP_X1; ix++) {
+            const id = vIdx(ix, iz);
+            if (heights[id] <= 0.05) continue;
+            for (const [dx, dz, maxDiff] of dirs) {
+              const nx = ix + dx, nz = iz + dz;
+              if (nx < DUMP_X0 || nx > DUMP_X1 || nz < DUMP_Z0 || nz > DUMP_Z1) continue;
+              const nid = vIdx(nx, nz);
+              const excess = (heights[id] - heights[nid]) - maxDiff;
+              if (excess > 0.04) {
+                const transfer = excess * 0.45;
+                heights[id] -= transfer;
+                heights[nid] += transfer;
+                exposedSoil[nid] = 1.0;
+              }
+            }
+          }
+        }
+      }
+      activeDumpFront = findNextLocalDumpCell();
+      state.meshDirty = true;
+    }
+
+    // Truck drives UP the already-dumped 30° West ramp and stops 1 cell West of the active dump crest!
+    function getRampDumpPos(truckId) {
+      const c = findNextLocalDumpCell();
+      activeDumpFront = c;
+      // Stand 1.15 cells West of the target dump cell (on the walkable <=30° ramp!), slight Z offset per truck
+      const standIx = Math.max(DUMP_X0 - 0.8, c.ix - 1.15);
+      const standIz = Math.max(DUMP_Z0 + 1, Math.min(DUMP_Z1 - 1, c.iz + ((truckId % 2) ? 0.35 : -0.35)));
+      const wx = standIx * CELL - HALF_WORLD;
+      const wz = standIz * CELL - HALF_WORLD;
+      return { pos: new THREE.Vector3(wx, sampleHeight(wx, wz), wz), cell: c };
+    }
+
+    // ============================================================
+    // 5. High-Detail 3D Vehicles (Heavy Excavator + Detailed Pickup 8m³ + Giant 797F 48m³)
+    //    with Wall-to-Wall Deformable Soft Soil Surface & Correct Rearward Dump (-X rotation)!
+    // ============================================================
+    const VMAT = {
+      catYellow:  new THREE.MeshStandardMaterial({ color: 0xf5a614, roughness: 0.36, metalness: 0.20 }),
+      catDarkYel: new THREE.MeshStandardMaterial({ color: 0xd98a0b, roughness: 0.48, metalness: 0.18 }),
+      steelDark:  new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55, metalness: 0.48 }),
+      steelMid:   new THREE.MeshStandardMaterial({ color: 0x525d6b, roughness: 0.48, metalness: 0.58 }),
+      steelTrack: new THREE.MeshStandardMaterial({ color: 0x5c5346, roughness: 0.78, metalness: 0.35 }),
+      chrome:     new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.14, metalness: 0.92 }),
+      glass:      new THREE.MeshStandardMaterial({ color: 0x99d6e0, roughness: 0.10, metalness: 0.30, transparent: true, opacity: 0.72 }),
+      tire:       new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.92, metalness: 0.05 }),
+      headlight:  new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfde047, emissiveIntensity: 0.8 }),
+      beacon:     new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.9 }),
+      softSoil:   new THREE.MeshLambertMaterial({ color: 0xa67c46 }),
+    };
+
+    function buildDeformableBedSoil(width, maxH, length) {
+      const geo = new THREE.BoxGeometry(width, 1.0, length, 6, 2, 8);
+      const baseXYZ = new Float32Array(geo.attributes.position.array);
+      const mesh = new THREE.Mesh(geo, VMAT.softSoil);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      function updateDeform(fill01, slumpRear01) {
+        mesh.visible = fill01 > 0.02;
+        if (!mesh.visible) return;
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const bx = baseXYZ[i * 3], by = baseXYZ[i * 3 + 1], bz = baseXYZ[i * 3 + 2];
+          const nx = bx / (width * 0.5), nz = bz / (length * 0.5);
+          const arch = Math.max(0, 1.0 - (nx * nx * 0.32 + nz * nz * 0.22));
+          const frontDrain = Math.max(0, 1.0 - slumpRear01 * (0.45 + (nz + 1.0) * 0.55));
+          const topY = maxH * Math.max(0.02, fill01 * frontDrain) * (0.72 + 0.40 * arch);
+          p.setXYZ(i, bx, by > 0 ? topY : (by < 0 ? 0.0 : topY * 0.5), bz + (by > 0 ? -slumpRear01 * length * 0.14 : 0));
+        }
+        p.needsUpdate = true;
+        geo.computeVertexNormals();
+      }
+      updateDeform(0.0, 0.0);
+      return { mesh, updateDeform };
+    }
+
+    function buildExcavatorModel() {
+      const root = new THREE.Group();
+      for (const sx of [-1.25, 1.25]) {
+        const tb = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.95, 4.5), VMAT.steelTrack); tb.position.set(sx, 0.48, 0); tb.castShadow = true; root.add(tb);
+        for (const sz of [-2.25, 2.25]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.82, 14), VMAT.steelTrack); w.rotation.z = Math.PI * 0.5; w.position.set(sx, 0.48, sz); root.add(w);
+        }
+      }
+      const cf = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 2.6), VMAT.steelDark); cf.position.y = 0.72; root.add(cf);
+
+      const turret = new THREE.Group(); turret.position.y = 1.2; root.add(turret);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.15, 3.8), VMAT.catYellow); deck.position.set(0, 0.62, -0.45); deck.castShadow = true; turret.add(deck);
+      const cabB = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 1.8), VMAT.steelDark); cabB.position.set(-0.78, 1.32, 0.55); turret.add(cabB);
+      const cabG = new THREE.Mesh(new THREE.BoxGeometry(1.10, 1.25, 1.65), VMAT.glass); cabG.position.set(-0.78, 2.0, 0.55); turret.add(cabG);
+      const cabR = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.14, 1.85), VMAT.steelDark); cabR.position.set(-0.78, 2.68, 0.55); turret.add(cabR);
+      const beac = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 8), VMAT.beacon); beac.position.set(-0.78, 2.84, 0.1); turret.add(beac);
+
+      const boomPivot = new THREE.Group(); boomPivot.position.set(0.45, 1.05, 0.85); turret.add(boomPivot);
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.74, 3.1), VMAT.catYellow); b1.position.set(0, 1.1, 1.05); b1.rotation.x = -0.75; b1.castShadow = true; boomPivot.add(b1);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.64, 2.7), VMAT.catYellow); b2.position.set(0, 2.5, 2.85); b2.rotation.x = -0.22; b2.castShadow = true; boomPivot.add(b2);
+
+      const stickPivot = new THREE.Group(); stickPivot.position.set(0, 2.8, 4.0); boomPivot.add(stickPivot);
+      const stick = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.2, 0.50), VMAT.catYellow); stick.position.set(0, -1.4, 0.22); stick.rotation.x = 0.16; stickPivot.add(stick);
+      const bucket = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 1.15), VMAT.steelTrack); bucket.position.set(0, -3.1, 0.65); stickPivot.add(bucket);
+      const bucketSoil = buildDeformableBedSoil(1.22, 0.62, 0.95);
+      bucketSoil.mesh.position.set(0, -3.45, 0.65); stickPivot.add(bucketSoil.mesh);
+
+      // Visual ground ring showing Excavator's exact arm reach radius (7.6m)!
+      const reachPts = [];
+      for (let a = 0; a <= 48; a++) {
+        const ang = (a / 48) * Math.PI * 2;
+        reachPts.push(new THREE.Vector3(Math.cos(ang) * 8.8, 0.22, Math.sin(ang) * 8.8));
+      }
+      const reachRing = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(reachPts),
+        new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.50 })
+      );
+      root.add(reachRing);
+
+      scene.add(root);
+      return { root, turret, boomPivot, stickPivot, bucketSoil, reachRing };
+    }
+
+    function buildPickupTruckModel(accentHex) {
+      const root = new THREE.Group();
+      const matBody = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.36, metalness: 0.25 });
+      const matBed = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.35 });
+
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.24, 4.4), VMAT.steelDark); frame.position.set(0, 0.58, 0.05); root.add(frame);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.68, 1.25), matBody); hood.position.set(0, 1.06, 1.72); hood.castShadow = true; root.add(hood);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.74, 1.25), matBody); cab.position.set(0, 1.09, 0.62); cab.castShadow = true; root.add(cab);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.62, 1.08), VMAT.glass); glass.position.set(0, 1.72, 0.58); root.add(glass);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.12, 1.24), matBody); roof.position.set(0, 2.08, 0.58); root.add(roof);
+      const beac = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.15, 8), VMAT.beacon); beac.position.set(0, 2.20, 0.62); root.add(beac);
+      for (const sx of [-0.72, 0.72]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.08), VMAT.headlight); hl.position.set(sx, 1.06, 2.36); root.add(hl);
+      }
+
+      // Hinged at REAR (-2.10): NEGATIVE rotation.x lifts front UP and pours out BACK!
+      const bedPivot = new THREE.Group(); bedPivot.position.set(0, 0.78, -2.10); root.add(bedPivot);
+      const bFloor = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.14, 2.28), matBed); bFloor.position.set(0, 0.07, 1.14); bFloor.castShadow = true; bedPivot.add(bFloor);
+      const bFront = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.0, 0.12), matBed); bFront.position.set(0, 0.56, 2.22); bedPivot.add(bFront);
+      for (const sx of [-0.96, 0.96]) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.78, 2.28), matBed); wall.position.set(sx, 0.46, 1.14); bedPivot.add(wall);
+      }
+      const tailgatePivot = new THREE.Group(); tailgatePivot.position.set(0, 0.82, 0.02); bedPivot.add(tailgatePivot);
+      const tg = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.72, 0.10), matBed); tg.position.set(0, -0.36, 0); tailgatePivot.add(tg);
+
+      const soilBed = buildDeformableBedSoil(1.82, 0.82, 2.12);
+      soilBed.mesh.position.set(0, 0.14, 1.14); bedPivot.add(soilBed.mesh);
+      const bedTarget = new THREE.Object3D(); bedTarget.position.set(0, 1.35, 1.14); bedPivot.add(bedTarget);
+
+      for (const [wx, wz] of [[-0.98, 1.48], [0.98, 1.48], [-0.98, -1.22], [0.98, -1.22]]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.36, 14), VMAT.tire); w.rotation.z = Math.PI * 0.5; w.position.set(wx, 0.48, wz); root.add(w);
+      }
+      scene.add(root);
+      return { root, bedPivot, tailgatePivot, soilBed, bedTarget, isMega: false };
+    }
+
+    function buildMegaTruckModel() {
+      const root = new THREE.Group();
+      // Scaled 0.72x visually for the 40x40 demo arena while keeping towering presence vs pickups & 48m³ capacity!
+      const s = 0.72;
+      const g = new THREE.Group(); g.scale.set(s, s, s); root.add(g);
+
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 8.6), VMAT.steelDark); ch.position.set(0, 1.85, -0.3); g.add(ch);
+      const fd = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.55, 2.2), VMAT.catYellow); fd.position.set(0, 2.75, 3.6); fd.castShadow = true; g.add(fd);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.52, 2.5, 0.16), VMAT.catYellow); st.position.set(-0.35, 2.45, 4.9); st.rotation.z = -0.58; g.add(st);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.55, 2.15), VMAT.steelDark); cab.position.set(-1.35, 4.25, 3.15); g.add(cab);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 0.14), VMAT.glass); win.position.set(-1.35, 4.42, 4.22); g.add(win);
+
+      const bedPivot = new THREE.Group(); bedPivot.position.set(0, 2.15, -4.45); g.add(bedPivot);
+      const bf = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.42, 7.6), VMAT.catYellow); bf.position.set(0, 0.35, 3.6); bf.castShadow = true; bedPivot.add(bf);
+      const bw = new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.65, 0.38), VMAT.catYellow); bw.position.set(0, 1.85, 7.25); bedPivot.add(bw);
+      const can = new THREE.Mesh(new THREE.BoxGeometry(5.95, 0.48, 3.4), VMAT.catYellow); can.position.set(0, 3.25, 8.65); can.castShadow = true; bedPivot.add(can);
+      for (const sx of [-2.85, 2.85]) {
+        const side = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.25, 7.5), VMAT.catYellow); side.position.set(sx, 1.75, 3.65); bedPivot.add(side);
+      }
+
+      const soilBed = buildDeformableBedSoil(5.40, 2.35, 6.90);
+      soilBed.mesh.position.set(0, 0.56, 3.65); bedPivot.add(soilBed.mesh);
+      const bedTarget = new THREE.Object3D(); bedTarget.position.set(0, 3.05, 3.65); bedPivot.add(bedTarget);
+
+      for (const [wx, wz] of [[-2.55, 2.85], [2.55, 2.85], [-2.05, -2.55], [-3.10, -2.55], [2.05, -2.55], [3.10, -2.55]]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.96, 18), VMAT.tire); w.rotation.z = Math.PI * 0.5; w.position.set(wx, 1.48, wz); w.castShadow = true; g.add(w);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.02, 12), VMAT.catYellow); rim.rotation.z = Math.PI * 0.5; rim.position.set(wx, 1.48, wz); g.add(rim);
+      }
+      scene.add(root);
+      return { root, bedPivot, tailgatePivot: null, soilBed, bedTarget, isMega: true };
+    }
+
+    const dustParticles = [];
+    const dustGeo = new THREE.SphereGeometry(0.45, 6, 6);
+    const dustMat = new THREE.MeshBasicMaterial({ color: 0xd4aa70, transparent: true, opacity: 0.60 });
+    function spawnDust(pos, count = 6) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(dustGeo, dustMat);
+        m.position.copy(pos).add(new THREE.Vector3((Math.random()-0.5)*1.8, Math.random()*1.0, (Math.random()-0.5)*1.8));
+        scene.add(m);
+        dustParticles.push({ m, vy: 1.8 + Math.random()*2.0, life: 0.55 + Math.random()*0.3 });
+      }
+    }
+
+    // ============================================================
+    // 6. State Machine (Excavator + 4 Dump Trucks)
+    // ============================================================
+    const excModel = buildExcavatorModel();
+    const TRUCK_COLORS = [0x2563eb, 0x0284c7, 0x16a34a, 0xd97706];
+    let trucks = [];
+    let loadingQueue = []; // Fair FIFO queue: prevents pickups from cutting ahead of Giant 797F!
+
+    function rebuildTruckFleet() {
+      for (const tr of trucks) scene.remove(tr.model.root);
+      trucks = [];
+      const specs = state.fleetMode === 'mega'
+        ? [{ mega: true, cap: 48.0, name: '巨无霸#1' }, { mega: true, cap: 48.0, name: '巨无霸#2' }]
+        : state.fleetMode === 'mix'
+          ? [{ mega: false, cap: 8.0, name: '皮卡#1' }, { mega: false, cap: 8.0, name: '皮卡#2' }, { mega: false, cap: 8.0, name: '皮卡#3' }, { mega: true, cap: 48.0, name: '巨卡797F' }]
+          : [{ mega: false, cap: 8.0, name: '皮卡#1' }, { mega: false, cap: 8.0, name: '皮卡#2' }, { mega: false, cap: 8.0, name: '皮卡#3' }, { mega: false, cap: 8.0, name: '皮卡#4' }];
+
+      for (let i = 0; i < specs.length; i++) {
+        const sp = specs[i];
+        const model = sp.mega ? buildMegaTruckModel() : buildPickupTruckModel(TRUCK_COLORS[i % TRUCK_COLORS.length]);
+        trucks.push({
+          id: i, name: sp.name, isMega: sp.mega, model,
+          pos: new THREE.Vector3(), yaw: 0, state: 'to_queue',
+          load: 0, capacity: sp.cap, timer: 0,
+          dumpTarget: new THREE.Vector3(), dumpCell: null,
+          navPath: null, navGoal: -1, navStep: 0,
+        });
+      }
+      // Sync HUD rows
+      const listEl = document.getElementById('truck-list');
+      listEl.innerHTML = trucks.map((tr, idx) =>
+        `<div class="flex justify-between"><span>${tr.isMega ? '🚚' : '🛻'} ${tr.name}:</span><span id="st-t${idx}" class="text-slate-300">待命</span></div>`
+      ).join('');
+    }
+
+    const excavator = {
+      pos: new THREE.Vector3(),
+      yaw: Math.PI,
+      turretYaw: 0,
+      state: 'move_to_dig',
+      timer: 0,
+      curTask: null,
+      loadingTruck: null,
+      navPath: null,
+      navGoal: -1,
+      navStep: 0,
+    };
+
+    function resetSimulation() {
+      initTerrainAndTasks();
+      excavator.pos.set(gridToWorldX(13), 0, gridToWorldZ(28));
+      excavator.pos.y = sampleHeight(excavator.pos.x, excavator.pos.z);
+      excavator.yaw = Math.PI;
+      excavator.turretYaw = 0;
+      excavator.state = 'move_to_dig';
+      excavator.timer = 0;
+      excavator.curTask = null;
+      excavator.loadingTruck = null;
+      excavator.navPath = null; excavator.navGoal = -1; excavator.navStep = 0;
+
+      rebuildTruckFleet();
+      loadingQueue = trucks.slice();
+      for (let i = 0; i < trucks.length; i++) {
+        const t = trucks[i];
+        t.pos.set(gridToWorldX(19 + i * 2.0), 0, gridToWorldZ(29 + (i % 2) * 2.0));
+        t.pos.y = sampleHeight(t.pos.x, t.pos.z);
+        t.state = 'to_queue'; t.load = 0; t.timer = 0;
+        t.navPath = null; t.navGoal = -1; t.navStep = 0;
+        t.model.soilBed.updateDeform(0, 0);
+        t.model.bedPivot.rotation.x = 0;
+        if (t.model.tailgatePivot) t.model.tailgatePivot.rotation.x = 0;
+      }
+      excModel.bucketSoil.updateDeform(0, 0);
+      document.getElementById('stat-mode-tag').textContent = state.mode === 'cut' ? '穿山挖通' : '30°分层下挖';
+    }
+
+    function nextValidDigTask() {
+      while (digTasks.length > 0) {
+        const t = digTasks[0];
+        if (heights[t.id] - t.targetH > 0.04) return t;
+        digTasks.shift();
+      }
+      return null;
+    }
+
+    function followNavPath(unit, goalNode, speed, dt) {
+      const curNode = worldToNode(unit.pos.x, unit.pos.z);
+      if (!navPassable[goalNode]) goalNode = findNearestPassableNode(goalNode % VN, Math.floor(goalNode / VN));
+
+      // Check if we need a new path OR if any cell ahead turned RED / changed version (mid-route re-planning!)
+      let needPlan = !unit.navPath || unit.navGoal !== goalNode || unit.navStep >= unit.navPath.nodes.length;
+      if (!needPlan && unit.navPath) {
+        const nodes = unit.navPath.nodes, vers = unit.navPath.versions;
+        const lookEnd = Math.min(nodes.length, unit.navStep + 5);
+        for (let k = unit.navStep; k < lookEnd; k++) {
+          if (!navPassable[nodes[k]] || navVersion[nodes[k]] !== vers[k]) {
+            needPlan = true;
+            replanCount++;
+            break;
+          }
+        }
+      }
+
+      if (needPlan) {
+        unit.navPath = findGridPath(curNode, goalNode);
+        unit.navGoal = goalNode;
+        unit.navStep = 0;
+        if (unit.navPath && unit.navPath.nodes.length > 1) unit.navStep = 1;
+      }
+
+      if (!unit.navPath || unit.navPath.nodes.length === 0) return { arrived: true, yaw: unit.yaw };
+
+      const targetNode = unit.navPath.nodes[Math.min(unit.navStep, unit.navPath.nodes.length - 1)];
+      const tx = gridToWorldX(targetNode % VN);
+      const tz = gridToWorldZ(Math.floor(targetNode / VN));
+      const dx = tx - unit.pos.x, dz = tz - unit.pos.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist < 0.45) {
+        if (unit.navStep < unit.navPath.nodes.length - 1) {
+          unit.navStep++;
+          return { arrived: false, yaw: unit.yaw };
+        }
+        return { arrived: true, yaw: unit.yaw };
+      }
+
+      const step = Math.min(dist, speed * dt);
+      unit.pos.x += (dx / dist) * step;
+      unit.pos.z += (dz / dist) * step;
+      unit.pos.y = sampleHeight(unit.pos.x, unit.pos.z);
+      return { arrived: false, yaw: Math.atan2(dx, dz) };
+    }
+
+    // Pick a GUARANTEED passable (non-RED) loading cell beside/behind the excavator!
+    function getSafeLoadNode() {
+      const ex = Math.round(worldToGridF(excavator.pos.x));
+      const ez = Math.round(worldToGridF(excavator.pos.z));
+      // Prefer right-rear, rear, left-rear of excavator (always inside excavated flat pass or plain, NEVER on red mountain cliff!)
+      const candidates = [
+        [ex + 1, ez + 1], [ex - 1, ez + 1], [ex + 1, ez], [ex - 1, ez],
+        [ex, ez + 1], [ex + 1, ez + 2], [ex - 1, ez + 2], [ex, ez + 2]
+      ];
+      for (const [cx, cz] of candidates) {
+        if (cx >= 1 && cx < GRID_N && cz >= 1 && cz < GRID_N && navPassable[vIdx(cx, cz)]) {
+          return vIdx(cx, cz);
+        }
+      }
+      return findNearestPassableNode(ex, ez + 2, 10);
+    }
+
+    function stepSimulation(dt) {
+      const subSteps = Math.max(1, Math.ceil(state.speed));
+      const subDt = (dt * state.speed) / subSteps;
+
+      for (let s = 0; s < subSteps; s++) {
+        const loadNode = getSafeLoadNode();
+        const loadX = gridToWorldX(loadNode % VN), loadZ = gridToWorldZ(Math.floor(loadNode / VN));
+
+        if (excavator.state === 'move_to_dig') {
+          excavator.curTask = nextValidDigTask();
+          if (!excavator.curTask) {
+            excavator.state = 'done';
+          } else {
+            // Stand on a GUARANTEED passable cell 1~2 cells South of the dig face (never climbing a RED wall!)
+            const standNode = findNearestPassableNode(excavator.curTask.ix, excavator.curTask.iz + 2, 6);
+            const res = followNavPath(excavator, standNode, 8.0, subDt);
+            if (!res.arrived) excavator.yaw = res.yaw;
+            else {
+              const dxFace = gridToWorldX(excavator.curTask.ix) - excavator.pos.x;
+              const dzFace = gridToWorldZ(excavator.curTask.iz) - excavator.pos.z;
+              excavator.yaw = Math.atan2(dxFace, dzFace);
+              excavator.state = 'digging';
+              excavator.timer = 0;
+            }
+          }
+        } else if (excavator.state === 'digging') {
+          excavator.timer += subDt;
+          excavator.turretYaw += (0 - excavator.turretYaw) * Math.min(1, subDt * 6);
+          excModel.boomPivot.rotation.x = Math.sin(excavator.timer * 4.5) * 0.28 + 0.15;
+          excModel.stickPivot.rotation.x = -Math.sin(excavator.timer * 4.5) * 0.35;
+          if (excavator.timer >= 0.75) {
+            const scooped = excavateScoop(excavator.curTask, SCOOP_VOL);
+            if (scooped > 0.01) {
+              state.dugVolume += scooped;
+              state.excavatorBucketVol = scooped;
+              excModel.bucketSoil.updateDeform(1.0, 0.0);
+              if (s === 0) spawnDust(new THREE.Vector3(gridToWorldX(excavator.curTask.ix), heights[excavator.curTask.id] + 0.5, gridToWorldZ(excavator.curTask.iz)), 5);
+              excavator.state = 'wait_truck';
+            } else {
+              excavator.state = 'move_to_dig';
+            }
+          }
+        } else if (excavator.state === 'wait_truck') {
+          const tr = excavator.loadingTruck;
+          excModel.boomPivot.rotation.x += (-0.28 - excModel.boomPivot.rotation.x) * Math.min(1, subDt * 6);
+          excModel.stickPivot.rotation.x += (0.12 - excModel.stickPivot.rotation.x) * Math.min(1, subDt * 6);
+          if (tr) {
+            // Exact analytical cargo bed world position (zero Three.js matrix lag!)
+            const backOff = tr.isMega ? -0.8 : -0.95;
+            const bedX = tr.pos.x + Math.sin(tr.yaw) * backOff;
+            const bedZ = tr.pos.z + Math.cos(tr.yaw) * backOff;
+            const dx = bedX - excavator.pos.x, dz = bedZ - excavator.pos.z;
+            const distToBed = Math.hypot(dx, dz);
+            const desiredTurret = Math.atan2(dx, dz) - excavator.yaw;
+            const normDiff = Math.atan2(Math.sin(desiredTurret - excavator.turretYaw), Math.cos(desiredTurret - excavator.turretYaw));
+            excavator.turretYaw += normDiff * Math.min(1, subDt * 6.0);
+
+            if (tr.state === 'loading' && distToBed <= 10.5) {
+              excavator.state = 'pouring';
+              excavator.timer = 0;
+            }
+          }
+        } else if (excavator.state === 'pouring') {
+          const tr = excavator.loadingTruck;
+          if (!tr) {
+            excavator.state = 'wait_truck';
+          } else {
+            const backOff = tr.isMega ? -0.8 : -0.95;
+            const bedX = tr.pos.x + Math.sin(tr.yaw) * backOff;
+            const bedZ = tr.pos.z + Math.cos(tr.yaw) * backOff;
+            const bedPos = new THREE.Vector3(bedX, tr.pos.y + (tr.isMega ? 3.2 : 1.6), bedZ);
+            const dx = bedX - excavator.pos.x, dz = bedZ - excavator.pos.z;
+            const distToBed = Math.hypot(dx, dz);
+            const desiredTurret = Math.atan2(dx, dz) - excavator.yaw;
+            const normDiff = Math.atan2(Math.sin(desiredTurret - excavator.turretYaw), Math.cos(desiredTurret - excavator.turretYaw));
+            excavator.turretYaw += normDiff * Math.min(1, subDt * 10.0);
+
+            // Dynamically extend Boom & Stick directly OVER & INTO the truck's cargo bed!
+            const reachFrac = Math.max(0, Math.min(1, (distToBed - 3.0) / 5.5));
+            const targetBoomX = (tr.isMega ? -0.44 : -0.05) + reachFrac * 0.24;
+            const targetStickX = (tr.isMega ? -0.32 : 0.14) - reachFrac * 0.48;
+            excModel.boomPivot.rotation.x += (targetBoomX - excModel.boomPivot.rotation.x) * Math.min(1, subDt * 8.0);
+            excModel.stickPivot.rotation.x += (targetStickX - excModel.stickPivot.rotation.x) * Math.min(1, subDt * 8.0);
+
+            // Wait until turret physically swings over truck bed before pouring soil in!
+            if (Math.abs(normDiff) < 0.22) {
+              excavator.timer += subDt;
+            }
+
+            if (excavator.timer >= 0.45) {
+              const canTake = Math.min(state.excavatorBucketVol, tr.capacity - tr.load);
+              tr.load += canTake;
+              state.excavatorBucketVol -= canTake;
+              tr.model.soilBed.updateDeform(tr.load / tr.capacity, 0.0);
+              if (s === 0) spawnDust(bedPos, tr.isMega ? 8 : 5);
+              if (tr.load >= tr.capacity - 0.15 || !nextValidDigTask()) {
+                tr.state = 'to_dump';
+                const dp = getRampDumpPos(tr.id); tr.dumpTarget = dp.pos; tr.dumpCell = dp.cell;
+                excavator.loadingTruck = null;
+              }
+              if (state.excavatorBucketVol <= 0.05) {
+                state.excavatorBucketVol = 0;
+                excModel.bucketSoil.updateDeform(0.0, 0.0);
+                excavator.state = 'move_to_dig';
+              } else {
+                excavator.state = 'wait_truck';
+              }
+            }
+          }
+        }
+
+        // Fair FIFO dispatch: whoever reached the queue first gets the excavator lock — NO cutting ahead of Giant 797F!
+        if (excavator.loadingTruck === null && excavator.state !== 'done') {
+          while (loadingQueue.length > 0 && loadingQueue[0].state !== 'to_queue') loadingQueue.shift();
+          if (loadingQueue.length > 0) {
+            excavator.loadingTruck = loadingQueue.shift();
+          }
+        }
+
+        let queueSlot = 0;
+        for (const tr of trucks) {
+          if (tr.state === 'to_queue') {
+            if (excavator.loadingTruck === tr) {
+              const res = followNavPath(tr, loadNode, tr.isMega ? 11.5 : 14.0, subDt);
+              tr.yaw = res.yaw;
+              const distExc = Math.hypot(tr.pos.x - excavator.pos.x, tr.pos.z - excavator.pos.z);
+              // Arrive cleanly as soon as truck reaches loadNode OR enters comfortably inside the 8.8m arm reach!
+              if ((res.arrived && distExc <= 9.2) || distExc <= 6.2) {
+                tr.state = 'loading';
+                tr.yaw = excavator.yaw;
+              }
+            } else {
+              if (!loadingQueue.includes(tr)) loadingQueue.push(tr);
+              const qIdx = loadingQueue.indexOf(tr);
+              const waitNode = findNearestPassableNode((loadNode % VN) + 3 + qIdx * 2, Math.floor(loadNode / VN) + 3, 10);
+              queueSlot++;
+              const res = followNavPath(tr, waitNode, tr.isMega ? 10.5 : 12.0, subDt);
+              if (!res.arrived) tr.yaw = res.yaw;
+            }
+          } else if (tr.state === 'loading') {
+            tr.pos.y = sampleHeight(tr.pos.x, tr.pos.z);
+            const distExc = Math.hypot(tr.pos.x - excavator.pos.x, tr.pos.z - excavator.pos.z);
+            // If excavator moved forward out of reach, keep THIS truck locked as loadingTruck while it pulls forward!
+            if (distExc > 9.4 && excavator.state !== 'done') {
+              excavator.loadingTruck = tr;
+              tr.state = 'to_queue';
+            } else if (excavator.state === 'done' && tr.load > 0.05) {
+              tr.state = 'to_dump';
+              const dp = getRampDumpPos(tr.id); tr.dumpTarget = dp.pos; tr.dumpCell = dp.cell;
+              excavator.loadingTruck = null;
+      excavator.navPath = null; excavator.navGoal = -1; excavator.navStep = 0;
+            }
+          } else if (tr.state === 'to_dump') {
+            const dumpGoalNode = findNearestPassableNode(Math.round(worldToGridF(tr.dumpTarget.x)), Math.round(worldToGridF(tr.dumpTarget.z)), 6);
+            const res = followNavPath(tr, dumpGoalNode, 15.0, subDt);
+            tr.yaw = res.yaw;
+            if (res.arrived) { tr.state = 'dumping'; tr.timer = 0; tr.yaw = -Math.PI * 0.5; tr.pos.y = sampleHeight(tr.pos.x, tr.pos.z); }
+          } else if (tr.state === 'dumping') {
+            tr.timer += subDt;
+            const tip = Math.min(1.0, tr.timer / 0.70);
+            tr.model.bedPivot.rotation.x = -tip * 0.70; // CORRECT REARWARD DUMP!
+            if (tr.model.tailgatePivot) tr.model.tailgatePivot.rotation.x = tip * 0.70;
+            tr.model.soilBed.updateDeform((tr.load / tr.capacity) * (1.0 - tip * 0.85), tip);
+            if (tr.timer >= 0.70) {
+              depositSoilVolume(tr.load, tr.dumpCell);
+              state.dumpedVolume += tr.load;
+              tr.load = 0;
+              tr.model.soilBed.updateDeform(0, 0);
+              if (s === 0) spawnDust(tr.pos.clone().add(new THREE.Vector3(4.2, 1.2, 0)), tr.isMega ? 12 : 6);
+              tr.state = 'return';
+            }
+          } else if (tr.state === 'return') {
+            tr.model.bedPivot.rotation.x = Math.min(0, tr.model.bedPivot.rotation.x + subDt * 2.2);
+            if (tr.model.tailgatePivot) tr.model.tailgatePivot.rotation.x = -tr.model.bedPivot.rotation.x;
+            const midNode = findNearestPassableNode((loadNode % VN) + 3, Math.floor(loadNode / VN) + 3, 8);
+            const res = followNavPath(tr, midNode, 16.0, subDt);
+            tr.yaw = res.yaw;
+            if (res.arrived) { tr.state = 'to_queue'; if (!loadingQueue.includes(tr)) loadingQueue.push(tr); }
+          }
+        }
+      }
+
+      // Batched dirty-mesh rebuild (same dirty-chunk throttling pattern used on 6km planets!)
+      state.meshBatchTimer += dt;
+      if (state.meshDirty && state.meshBatchTimer >= 0.08) {
+        state.meshBatchTimer = 0;
+        rebuildTerrainGeometry();
+      }
+
+      excModel.root.position.copy(excavator.pos);
+      excModel.root.rotation.y = excavator.yaw;
+      excModel.turret.rotation.y = excavator.turretYaw;
+      for (const tr of trucks) {
+        tr.pos.y = sampleHeight(tr.pos.x, tr.pos.z);
+        tr.model.root.position.copy(tr.pos);
+        tr.model.root.rotation.order = 'YXZ';
+        tr.model.root.rotation.y = tr.yaw;
+        // Align truck pitch to the 30° ramp slope so it visibly climbs up the mound!
+        const fx = Math.sin(tr.yaw) * 1.8, fz = Math.cos(tr.yaw) * 1.8;
+        const hAhead = sampleHeight(tr.pos.x + fx, tr.pos.z + fz);
+        const hBehind = sampleHeight(tr.pos.x - fx, tr.pos.z - fz);
+        const pitch = -Math.atan2(hAhead - hBehind, 3.6);
+        tr.model.root.rotation.x = Math.max(-0.55, Math.min(0.55, pitch));
+      }
+
+      for (let i = dustParticles.length - 1; i >= 0; i--) {
+        const dp = dustParticles[i];
+        dp.life -= dt;
+        dp.m.position.y += dp.vy * dt;
+        dp.m.scale.multiplyScalar(1 + dt * 0.7);
+        if (dp.life <= 0) { scene.remove(dp.m); dustParticles.splice(i, 1); }
+      }
+    }
+
+    // ============================================================
+    // 7. UI Bindings & Telemetry
+    // ============================================================
+    const leftPanel = document.getElementById('left-panel');
+    const btnOpenLeft = document.getElementById('btn-open-left');
+    const setLeftOpen = (open) => { leftPanel.classList.toggle('hidden', !open); btnOpenLeft.classList.toggle('hidden', open); };
+    document.getElementById('btn-close-left').addEventListener('click', () => setLeftOpen(false));
+    btnOpenLeft.addEventListener('click', () => setLeftOpen(true));
+    if (window.innerWidth < 640) setLeftOpen(false);
+
+    function setSpeed(val) {
+      state.speed = val;
+      document.getElementById('inp-speed').value = val;
+      document.getElementById('val-speed').textContent = val.toFixed(1) + 'x';
+      for (const s of [1, 5, 10, 20]) {
+        const btn = document.getElementById('btn-spd-' + s);
+        const active = Math.abs(val - s) < 0.05;
+        btn.className = active
+          ? 'btn-chip px-2 py-1 rounded-lg bg-amber-500/35 border border-amber-400 text-amber-100 font-bold'
+          : 'btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold';
+      }
+    }
+    document.getElementById('btn-spd-1').addEventListener('click', () => setSpeed(1));
+    document.getElementById('btn-spd-5').addEventListener('click', () => setSpeed(5));
+    document.getElementById('btn-spd-10').addEventListener('click', () => setSpeed(10));
+    document.getElementById('btn-spd-20').addEventListener('click', () => setSpeed(20));
+    document.getElementById('inp-speed').addEventListener('input', e => setSpeed(parseFloat(e.target.value)));
+
+    function refreshModeButtons() {
+      const isCut = state.mode === 'cut';
+      document.getElementById('btn-mode-cut').className = isCut
+        ? 'btn-chip px-2 py-2 rounded-lg text-[11px] font-bold bg-amber-500/30 border border-amber-400 text-amber-100'
+        : 'btn-chip px-2 py-2 rounded-lg text-[11px] font-bold bg-slate-800/80 border border-slate-600 text-slate-300';
+      document.getElementById('btn-mode-pit').className = !isCut
+        ? 'btn-chip px-2 py-2 rounded-lg text-[11px] font-bold bg-sky-500/30 border border-sky-400 text-sky-100'
+        : 'btn-chip px-2 py-2 rounded-lg text-[11px] font-bold bg-slate-800/80 border border-slate-600 text-slate-300';
+    }
+    function refreshRuleButtons() {
+      const ins = state.instantCollapse;
+      document.getElementById('btn-rule-instant').className = ins
+        ? 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/25 border border-emerald-400/70 text-emerald-200'
+        : 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-600 text-slate-300';
+      document.getElementById('btn-rule-strict').className = !ins
+        ? 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/25 border border-emerald-400/70 text-emerald-200'
+        : 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-600 text-slate-300';
+    }
+
+    function refreshFleetButtons() {
+      for (const [id, k] of [['btn-fleet-pick','pickup'], ['btn-fleet-mix','mix'], ['btn-fleet-mega','mega']]) {
+        document.getElementById(id).className = state.fleetMode === k
+          ? 'btn-chip px-1.5 py-1.5 rounded-lg font-bold bg-sky-500/30 border border-sky-400 text-sky-100'
+          : 'btn-chip px-1.5 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-300';
+      }
+    }
+    document.getElementById('btn-fleet-pick').addEventListener('click', () => { state.fleetMode = 'pickup'; refreshFleetButtons(); resetSimulation(); });
+    document.getElementById('btn-fleet-mix').addEventListener('click', () => { state.fleetMode = 'mix'; refreshFleetButtons(); resetSimulation(); });
+    document.getElementById('btn-fleet-mega').addEventListener('click', () => { state.fleetMode = 'mega'; refreshFleetButtons(); resetSimulation(); });
+    document.getElementById('btn-mode-cut').addEventListener('click', () => { state.mode = 'cut'; refreshModeButtons(); resetSimulation(); });
+    document.getElementById('btn-mode-pit').addEventListener('click', () => { state.mode = 'pit'; refreshModeButtons(); resetSimulation(); });
+    document.getElementById('btn-rule-instant').addEventListener('click', () => { state.instantCollapse = true; refreshRuleButtons(); });
+    document.getElementById('btn-rule-strict').addEventListener('click', () => { state.instantCollapse = false; refreshRuleButtons(); });
+    function setPassView(on) {
+      state.showOverlay = on;
+      terrainUniforms.uShowOverlay.value = on ? 1.0 : 0.0;
+      zoneMarkersGroup.visible = on;
+      if (excModel.reachRing) excModel.reachRing.visible = on;
+      document.getElementById('chk-overlay').checked = on;
+      const btn = document.getElementById('btn-toggle-view');
+      btn.textContent = on ? '🗺️ 通路视图: 开' : '🌱 纯土壤视图: 关';
+      btn.className = on
+        ? 'glass btn-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/25 border border-emerald-400/80 text-emerald-100 shadow-xl'
+        : 'glass btn-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-800/90 border border-slate-500 text-slate-200 shadow-xl';
+    }
+    document.getElementById('chk-overlay').addEventListener('change', e => setPassView(e.target.checked));
+    document.getElementById('btn-toggle-view').addEventListener('click', () => setPassView(!state.showOverlay));
+    document.getElementById('btn-pause').addEventListener('click', e => {
+      state.paused = !state.paused;
+      e.target.textContent = state.paused ? '▶ 继续' : '⏸ 暂停';
+    });
+    document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+    document.getElementById('btn-cam').addEventListener('click', () => {
+      state.camPreset = (state.camPreset + 1) % CAM_PRESETS.length;
+      const p = CAM_PRESETS[state.camPreset];
+      orbit.target.copy(p.target); orbit.yaw = p.yaw; orbit.pitch = p.pitch; orbit.dist = p.dist;
+      updateCameraTransform();
+      document.getElementById('bottom-toast').textContent = `已切换镜头：${p.name}（可自由拖动旋转 / 滚轮缩放）`;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const EXC_LABELS = { move_to_dig: '前往作业面', digging: '挥臂挖掘中', wait_truck: '满斗等小车', pouring: '向小车倒土', done: '作业完成 ✓' };
+    const TR_LABELS = { to_queue: '排队接土', loading: '正在装土', to_dump: '满载去倾倒', dumping: '坡顶局部倒土', return: '空车返回' };
+
+    resetSimulation();
+
+    let lastT = performance.now(), hudAcc = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      if (!state.paused) stepSimulation(dt);
+      renderer.render(scene, camera);
+
+      hudAcc += dt;
+      if (hudAcc >= 0.15) {
+        hudAcc = 0;
+        let transit = state.excavatorBucketVol;
+        for (let i = 0; i < trucks.length; i++) {
+          transit += trucks[i].load;
+          const el = document.getElementById('st-t' + i);
+          if (el) el.textContent = `${TR_LABELS[trucks[i].state]} (${trucks[i].load.toFixed(0)}/${trucks[i].capacity}m³)`;
+        }
+        document.getElementById('st-exc').textContent = EXC_LABELS[excavator.state] || excavator.state;
+        document.getElementById('st-dug').textContent = `${state.dugVolume.toFixed(1)} m³`;
+        document.getElementById('st-dumped').textContent = `${state.dumpedVolume.toFixed(1)} m³`;
+        document.getElementById('st-transit').textContent = `${transit.toFixed(1)} m³`;
+        const pct = Math.min(100, Math.round((state.dugVolume / totalInitialDigVol) * 100));
+        document.getElementById('st-prog').textContent = `${pct}%`;
+      }
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
