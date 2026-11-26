@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 网格可视化用的 Mesh 构建工具（纯函数，不持有场景对象）。
 /// 职责：生成「纬度带扇区球面片」与「整球壳层」两类网格，以及线段网格（垂直标尺）。
-/// 不做：不创建 GameObject、不赋材质、不处理 LOD（由 PlanetGridDemoController 负责）。
+/// 不做：不创建 GameObject、不赋材质、不处理 LOD（由 PlanetGridOverlay 负责）。
 /// </summary>
 public static class PlanetGridMeshBuilder
 {

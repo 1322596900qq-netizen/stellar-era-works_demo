@@ -18,7 +18,6 @@ public static class SetupDemo5SaveScene
     const string ScenePath = "Assets/Scenes/Demo5SaveLoad.unity";
     const string EntryScenePath = "Assets/Scenes/Demo5Entry.unity";
     const string MenuScene = "Assets/Scenes/MainMenu.unity";
-    const string GridScene = "Assets/Scenes/Demo3PlanetGrid.unity";
 
     [MenuItem("Stellar Era/Setup Demo5 Save Load Scene")]
     public static void Run()
@@ -97,7 +96,6 @@ public static class SetupDemo5SaveScene
                 list.Add(new EditorBuildSettingsScene(path, true));
         }
         Add(MenuScene);
-        Add(GridScene);
         Add(Demo4Scene);
         Add(EntryScenePath);
         Add(ScenePath);
