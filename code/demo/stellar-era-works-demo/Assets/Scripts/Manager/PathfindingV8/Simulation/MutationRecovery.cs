@@ -16,6 +16,7 @@ namespace PathfindingV8.Simulation
         readonly FramePathJobBarrier _barrier;
         readonly DeterministicRng _rng;
         readonly List<int> _roadCells;
+        readonly List<int> _degradedRoadCells = new List<int>();
         bool _roadDegradeToggle;
 
         /// <summary>红格表现回调：nodeId, isPeak（true=山峰上凸，false=天堑下凹）。</summary>
@@ -56,29 +57,67 @@ namespace PathfindingV8.Simulation
 
             if (mode == MutationMode.Road)
             {
-                // CRITICAL FIX: Mutate 10% of ROAD cells (contiguous local segment), NEVER 100% of all roads!
+                // Mutate 10% of ROAD cells (contiguous local segment), NEVER 100% of all roads.
+                // FIX (2026-11-26): Track degraded road cells so ROAD_REPAIR at t=80s actually repairs
+                // degraded segments instead of randomly sampling already-intact roads (changed=0 bug).
                 _roadDegradeToggle = !_roadDegradeToggle;
                 if (_roadCells.Count > 0)
                 {
                     int patchLen = System.Math.Max(12, _roadCells.Count / 10);
-                    int startIdx = _rng.RangeInt(0, _roadCells.Count);
-                    for (int k = 0; k < patchLen; k++)
+                    if (_roadDegradeToggle)
                     {
-                        int id = _roadCells[(startIdx + k) % _roadCells.Count];
-                        if (_space.IsBuilding(id)) continue;
-                        var nextT = _roadDegradeToggle ? TerrainType.Green : TerrainType.Road;
-                        if (_space.GetTerrain(id) != nextT)
+                        int startIdx = _rng.RangeInt(0, _roadCells.Count);
+                        for (int k = 0; k < patchLen; k++)
                         {
-                            _space.SetTerrain(id, nextT);
-                            _space.BumpVersion(id);
-                            changed++;
+                            int id = _roadCells[(startIdx + k) % _roadCells.Count];
+                            if (_space.IsBuilding(id)) continue;
+                            if (_space.GetTerrain(id) == TerrainType.Road)
+                            {
+                                _space.SetTerrain(id, TerrainType.Green);
+                                _space.BumpVersion(id);
+                                _degradedRoadCells.Add(id);
+                                changed++;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        // Repair previously degraded road cells first so ROAD_REPAIR always takes real effect
+                        int repairCount = System.Math.Min(patchLen, _degradedRoadCells.Count);
+                        for (int k = repairCount - 1; k >= 0; k--)
+                        {
+                            int id = _degradedRoadCells[k];
+                            _degradedRoadCells.RemoveAt(k);
+                            if (_space.IsBuilding(id)) continue;
+                            if (_space.GetTerrain(id) != TerrainType.Road)
+                            {
+                                _space.SetTerrain(id, TerrainType.Road);
+                                _space.BumpVersion(id);
+                                changed++;
+                            }
+                        }
+
+                        // Fallback: if degraded list had fewer entries, scan _roadCells for any non-Road cell
+                        if (changed == 0)
+                        {
+                            for (int k = 0; k < _roadCells.Count && changed < patchLen; k++)
+                            {
+                                int id = _roadCells[k];
+                                if (_space.IsBuilding(id)) continue;
+                                if (_space.GetTerrain(id) == TerrainType.Green)
+                                {
+                                    _space.SetTerrain(id, TerrainType.Road);
+                                    _space.BumpVersion(id);
+                                    changed++;
+                                }
+                            }
                         }
                     }
                 }
             }
             else
             {
-                // CRITICAL FIX: Mutate in 6 localized organic blobs/canyon ribbons (no single-vertex needle spikes!)
+                // Mutate in 6 localized organic blobs/canyon ribbons (no single-vertex needle spikes!)
                 const int blobs = 6;
                 float radius = (float)System.Math.Sqrt((target / (double)blobs) / System.Math.PI);
                 int rInt = (int)System.Math.Ceiling(radius);

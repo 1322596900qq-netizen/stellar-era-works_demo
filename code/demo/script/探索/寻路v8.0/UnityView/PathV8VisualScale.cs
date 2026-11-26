@@ -7,7 +7,7 @@ namespace PathfindingV8.UnityView
         public const float CellMeters = 4f;
         public const float UpperSpaceM = 40f;
         public const float LowerSpaceM = 40f;
-        public const float WalkSpeedMps = 2.0f;
+        public const float WalkSpeedMps = 1.6f;
         public const float WalkSpeedMin = 1.2f;
         public const float WalkSpeedMax = 2.5f;
 

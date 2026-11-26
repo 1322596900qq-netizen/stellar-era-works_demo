@@ -27,6 +27,9 @@ namespace PathfindingV8.UnityView
         Vector3 _overviewFocus;
         GUIStyle _hud;
 
+        // 跟随相机偏移：距小人约 7.7m，便于清晰验收双腿迈步、交替摆臂与脚底贴地效果
+        static readonly Vector3 FollowCamOffset = new Vector3(-4.8f, 2.8f, -5.4f);
+
         public void BuildAll(string overrideLog = null)
         {
             if (!string.IsNullOrEmpty(overrideLog)) logPath = overrideLog;
@@ -65,7 +68,6 @@ namespace PathfindingV8.UnityView
 
             // 2.5D terrain mesh with built-in medieval dirt road + 30% slope passability projection
             // (<15° White, 15°~45° Yellow, >45° Red) & anti-aliased 4m surface grid.
-            // Floating Upper/Lower Space slab grids removed per 2.5D requirement.
             var terrainGo = new GameObject("Terrain25D");
             _terrain = terrainGo.AddComponent<PathV8TerrainMesh>();
             _terrain.Build(Bench.Space, HeightField);
@@ -118,7 +120,10 @@ namespace PathfindingV8.UnityView
                 _terrain.Rebuild();
             }
 
-            Villagers.Tick(dt);
+            Vector3 activeCamPos = (Villagers.FollowLogical != null && FollowCam != null)
+                ? FollowCam.transform.position
+                : (OverviewCam != null ? OverviewCam.transform.position : _overviewFocus);
+            Villagers.Tick(dt, activeCamPos, animCullDist: 95f);
             UpdateFollowCamera(dt);
 
             if (Bench.Time >= BenchDriver120s.Duration)
@@ -188,23 +193,26 @@ namespace PathfindingV8.UnityView
         public void BeginFollow()
         {
             if (Villagers.FollowLogical == null)
-                Villagers.PickFollow(Bench.Agents.PickActiveMover());
+            {
+                var candidate = Villagers.PickActiveVisualMover(Bench.Agents.PickActiveMover());
+                Villagers.PickFollow(candidate);
+            }
             // Snap FollowCam cleanly once at t=30s so it starts right behind the villager (no fly-in jump!)
             Vector3 target = Villagers.FollowWorldPos;
-            FollowCam.transform.position = target + new Vector3(-7.5f, 4.2f, -8.5f);
-            FollowCam.transform.LookAt(target + Vector3.up * 1.4f);
+            FollowCam.transform.position = target + FollowCamOffset;
+            FollowCam.transform.LookAt(target + Vector3.up * 1.15f);
         }
 
         void UpdateFollowCamera(float dt)
         {
             if (FollowCam == null || Villagers.FollowLogical == null) return;
             Vector3 target = Villagers.FollowWorldPos;
-            Vector3 eye = target + new Vector3(-7.5f, 4.2f, -8.5f);
+            Vector3 eye = target + FollowCamOffset;
             // Keep camera safely above local terrain surface
-            float camGround = HeightField.SampleWorld(eye.x, eye.z) + 1.8f;
+            float camGround = HeightField.SampleWorld(eye.x, eye.z) + 1.5f;
             if (eye.y < camGround) eye.y = camGround;
             FollowCam.transform.position = Vector3.Lerp(FollowCam.transform.position, eye, 1f - Mathf.Exp(-6f * dt));
-            Vector3 look = target + Vector3.up * 1.3f;
+            Vector3 look = target + Vector3.up * 1.1f;
             Vector3 dir = look - FollowCam.transform.position;
             if (dir.sqrMagnitude > 0.001f)
             {
