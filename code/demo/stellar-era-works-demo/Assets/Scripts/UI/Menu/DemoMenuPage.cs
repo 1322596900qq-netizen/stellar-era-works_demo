@@ -4,10 +4,9 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 主菜单页（UI 层，场景入口 Page）：IMGUI 分类折叠列表（类似 Android RecyclerView）。
-/// 每个「分类」是一行黄色长条 + 左侧红色三角指示展开状态；展开后内部以 2 列蓝色卡片展示该分类的 Demo。
-/// 分类：星球（晨昏线4km星球 / 4大陆6km直径星球）、未分类（其余 Demo）。
+/// 一级分类是一行独立的深蓝灰 bar（左橙金三角指示展开），展开后二级卡片排在 bar 下方并缩进。
+/// 分类：星球 / 场景 / 人物 / 建筑 / 未分类。
 /// 职责：绘制标题、分类列表、卡片按钮，把点击转发成场景加载；进入 Demo 场景时隐藏自身，回到主菜单时恢复。
-/// 依赖：仅 Unity 的 SceneManager 与 IMGUI；通过 RuntimeInitializeOnLoadMethod 自举挂载并 DontDestroyOnLoad 常驻。
 /// </summary>
 public class DemoMenuPage : MonoBehaviour
 {
@@ -20,7 +19,7 @@ public class DemoMenuPage : MonoBehaviour
         { title = t; subtitle = s; scene = sc; action = a; }
     }
 
-    /// <summary>一个分类：名称 + 展开状态 + 内部用例列表。</summary>
+    /// <summary>一个分类：名称 + 展开状态 + 内部用例列表（空列表 = 壳子，展开显示“待建设”）。</summary>
     sealed class DemoGroup
     {
         public string name;
@@ -31,13 +30,20 @@ public class DemoMenuPage : MonoBehaviour
 
     /// <summary>进程内唯一实例（常驻场景）；由 Boot 写入，用于防止重复创建。</summary>
     static DemoMenuPage _instance;
-    /// <summary>分类列表（首页只展示两行分类长条）。</summary>
+    /// <summary>分类列表。</summary>
     readonly List<DemoGroup> _groups = new List<DemoGroup>();
     /// <summary>菜单是否显示（默认 true）；进入 Demo 场景时置 false。</summary>
     bool _visible = true;
+    /// <summary>分类列表滚动位置（五组全展开时超出一屏）。</summary>
+    Vector2 _scroll;
     /// <summary>懒加载的 IMGUI 样式。</summary>
-    GUIStyle _titleStyle, _subStyle, _groupStyle, _groupText, _cardStyle, _cardTitle, _cardSub, _btnStyle, _triStyle;
+    GUIStyle _titleStyle, _subStyle, _groupText, _cardTitle, _cardSub, _btnStyle, _triStyle, _emptyStyle;
     bool _stylesReady;
+
+    const float HeaderH = 52f;
+    const float CardH = 118f;
+    const float CardGap = 16f;
+    const float GroupGap = 14f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -50,7 +56,7 @@ public class DemoMenuPage : MonoBehaviour
 
     void Awake()
     {
-        // 星球（用户指定：Demo4 / Demo6，并按新名称展示）
+        // 星球：Demo4 / Demo6（按新名称展示）
         var planet = new DemoGroup("星球", true);
         planet.cases.Add(new DemoCase("晨昏线4km星球",
             "4km 直径 · 运行时程序化地形 · 大气海洋 · 森林低山 · 晨昏线光照", "Demo4PlanetTerrain"));
@@ -58,18 +64,36 @@ public class DemoMenuPage : MonoBehaviour
             "6km 直径 · 四洲分离 · 每洲一城 · 分洲资源 · 蓝图模式", "Demo6PlanetTerrain"));
         _groups.Add(planet);
 
-        // 未分类（其余 Demo）
+        // 场景：自然场景（草原暂为占位，树木展示已实现）
+        var nature = new DemoGroup("场景", false);
+        nature.cases.Add(new DemoCase("草原",
+            "自然场景 · 占位：暂时复用草原实验室场景，草原内容待实现", "GrassLab"));
+        nature.cases.Add(new DemoCase("树木展示",
+            "10 树种单株陈列 · 群落成林势撒树 · 换种子刷新森林", "TreeShowcase"));
+        _groups.Add(nature);
+
+        // 人物：静态陈列 + 行走展示
+        var people = new DemoGroup("人物", false);
+        people.cases.Add(new DemoCase("人物展示",
+            "10 位程序化村民单株陈列 · 头顶名称 · 正面/侧面/自动环绕", "VillagerShowcase"));
+        people.cases.Add(new DemoCase("人物行走",
+            "程序化步态 · 圆环与横队两种队形 · 可调速暂停 · 相位由位移推进不滑步", "VillagerWalk"));
+        _groups.Add(people);
+
+        // 建筑：小木屋建设 + 16 栋中世纪建筑建设
+        var building = new DemoGroup("建筑", false);
+        building.cases.Add(new DemoCase("小木屋建设",
+            "蓝图 → 六阶段逐步建造 → 开门 → 村民进屋、出屋循环", "CabinBuild"));
+        building.cases.Add(new DemoCase("中世纪 16 建筑",
+            "16 款石木建筑逐步落成 · 每栋完工即有村民进出 · 可切同步建造", "MedievalBuild"));
+        _groups.Add(building);
+
+        // 未分类
         var other = new DemoGroup("未分类", false);
         other.cases.Add(new DemoCase("游戏数据导入与导出",
             "先选「新建世界 / 加载存档」· 左侧面板切换导入导出 · 数据层 JSON", "Demo5Entry"));
-        other.cases.Add(new DemoCase("建筑 v7.0",
-            "程序化木屋与建造阶段演示（脚本自举场景）", "BuildV7Demo"));
-        other.cases.Add(new DemoCase("中世纪建筑包 16",
-            "16 款已验收中世纪建筑资产展示", "Pack16Demo"));
         other.cases.Add(new DemoCase("寻路 v8.0 压测台",
             "HPA* + 版本 LRU + 限流调度 · 双视角录制 · seed=20261126", "PathfindingV8Bench"));
-        other.cases.Add(new DemoCase("草原实验室",
-            "草地性能基准 + 挖掘坑洞实验场", "GrassLab"));
         other.cases.Add(new DemoCase("地图脚本",
             "地形生成 Python：code/demo/script/map/build_m0_planet.py", "", () => { }));
         _groups.Add(other);
@@ -89,10 +113,31 @@ public class DemoMenuPage : MonoBehaviour
         _visible = scene.name == "MainMenu";
     }
 
+    /// <summary>无人值守验收动作（由 DemoCaptureAgent 广播 -pageAction）。</summary>
+    void OnCaptureAction(string action)
+    {
+        if (action == "expand-all")
+        {
+            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = true;
+        }
+        else if (action == "expand-scene")
+        {
+            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "场景";
+        }
+        else if (action == "expand-people")
+        {
+            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "人物";
+        }
+        else if (action == "expand-building")
+        {
+            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "建筑";
+        }
+    }
+
     void EnsureStyles()
     {
         if (_stylesReady) return;
-        // 沿用项目统一 UI 风格：深蓝灰底、白色标题、浅灰说明（与原 DemoMenu / 各 Demo 页一致）
+        // 项目统一 UI 风格：深蓝灰底、白色标题、浅灰说明
         _titleStyle = new GUIStyle(GUI.skin.label)
         {
             fontSize = 42, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
@@ -103,18 +148,9 @@ public class DemoMenuPage : MonoBehaviour
             fontSize = 18, alignment = TextAnchor.MiddleCenter,
             normal = { textColor = new Color(0.65f, 0.72f, 0.82f) }
         };
-        _groupStyle = new GUIStyle(GUI.skin.box)
-        {
-            fontSize = 21, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft,
-            normal = { textColor = Color.white }
-        };
         _groupText = new GUIStyle(GUI.skin.label)
         {
             fontSize = 21, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft,
-            normal = { textColor = Color.white }
-        };
-        _cardStyle = new GUIStyle(GUI.skin.box)
-        {
             normal = { textColor = Color.white }
         };
         _cardTitle = new GUIStyle(GUI.skin.label)
@@ -133,6 +169,11 @@ public class DemoMenuPage : MonoBehaviour
             fontSize = 16, alignment = TextAnchor.MiddleCenter,
             normal = { textColor = new Color(0.92f, 0.65f, 0.30f) }
         };
+        _emptyStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 15, alignment = TextAnchor.MiddleLeft,
+            normal = { textColor = new Color(0.52f, 0.58f, 0.68f) }
+        };
         _stylesReady = true;
     }
 
@@ -147,18 +188,27 @@ public class DemoMenuPage : MonoBehaviour
         GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        GUI.Label(new Rect(0, h * 0.16f, w, 70), "Stellar Era Works Demo", _titleStyle);
-        GUI.Label(new Rect(0, h * 0.16f + 68, w, 30), "PC Demo · 点击分类展开 / 收起", _subStyle);
+        GUI.Label(new Rect(0, h * 0.09f, w, 64), "Stellar Era Works Demo", _titleStyle);
+        GUI.Label(new Rect(0, h * 0.09f + 62, w, 28), "PC Demo · 点击分类展开 / 收起", _subStyle);
 
         float pad = Mathf.Max(40f, w * 0.12f);
-        float y = h * 0.30f;
         float listW = w - pad * 2f;
+        float listTop = h * 0.09f + 108f;
+        float listH = h - listTop - 28f;
+        float viewW = listW - 18f;
 
+        float contentH = CalcContentHeight();
+        _scroll = GUI.BeginScrollView(
+            new Rect(pad, listTop, listW, listH), _scroll,
+            new Rect(0f, 0f, viewW, Mathf.Max(contentH, listH)));
+
+        float y = 0f;
         for (int g = 0; g < _groups.Count; g++)
         {
-            var group = _groups[g];
-            // 一级分类 bar：独立一行（深蓝灰底 + 白色文字 + 状态三角），不包含卡片
-            Rect head = new Rect(pad, y, listW, 52f);
+            DemoGroup group = _groups[g];
+
+            // 一级分类 bar：独立一行，不包含卡片
+            Rect head = new Rect(0f, y, viewW, HeaderH);
             GUI.color = new Color(0.12f, 0.16f, 0.24f, 0.96f);
             GUI.DrawTexture(head, Texture2D.whiteTexture);
             GUI.color = Color.white;
@@ -166,34 +216,54 @@ public class DemoMenuPage : MonoBehaviour
                 group.expanded ? "▼" : "▶", _triStyle);
             if (GUI.Button(new Rect(head.x + 46, head.y + 6, head.width - 58, 40), group.name, _groupText))
                 group.expanded = !group.expanded;
-            y += 52f;
+            y += HeaderH + GroupGap;
 
-            if (!group.expanded)
+            if (!group.expanded) continue;
+
+            // 空分类（壳子）：提示待建设
+            if (group.cases.Count == 0)
             {
-                y += 16f;
+                GUI.Label(new Rect(34f, y + 2f, viewW - 34f, 26f), "（该分类待建设）", _emptyStyle);
+                y += 34f;
                 continue;
             }
 
             // 二级卡片：在 bar 下方缩进排列（2 列），不属于 bar
             int n = group.cases.Count;
             int rows = Mathf.CeilToInt(n / 2f);
-            float cardH = 118f, gap = 16f;
-            float indent = 34f;
-            float cardW = (listW - indent - gap) * 0.5f;
-            float innerX = pad + indent;
+            const float indent = 34f;
+            float cardW = (viewW - indent - CardGap) * 0.5f;
             for (int i = 0; i < n; i++)
             {
                 int col = i % 2, row = i / 2;
-                Rect r = new Rect(innerX + col * (cardW + gap), y + 10f + row * (cardH + gap), cardW, cardH);
+                Rect r = new Rect(indent + col * (cardW + CardGap),
+                    y + 10f + row * (CardH + CardGap), cardW, CardH);
                 DrawCard(r, group.cases[i]);
             }
-            y += 10f + rows * (cardH + gap) + 22f;
+            y += 10f + rows * (CardH + CardGap) + 16f;
         }
+
+        GUI.EndScrollView();
+    }
+
+    /// <summary>预计算滚动内容高度（与 OnGUI 的累加保持一致）。</summary>
+    float CalcContentHeight()
+    {
+        float y = 0f;
+        for (int g = 0; g < _groups.Count; g++)
+        {
+            DemoGroup group = _groups[g];
+            y += HeaderH + GroupGap;
+            if (!group.expanded) continue;
+            if (group.cases.Count == 0) { y += 34f; continue; }
+            int rows = Mathf.CeilToInt(group.cases.Count / 2f);
+            y += 10f + rows * (CardH + CardGap) + 16f;
+        }
+        return y;
     }
 
     void DrawCard(Rect r, DemoCase c)
     {
-        // 卡片底色沿用原 DemoMenu 的深蓝灰统一风格
         GUI.color = new Color(0.12f, 0.16f, 0.24f, 0.96f);
         GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = Color.white;
