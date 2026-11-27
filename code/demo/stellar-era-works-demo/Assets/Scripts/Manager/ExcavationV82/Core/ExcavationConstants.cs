@@ -23,7 +23,10 @@ namespace ExcavationV82.Core
         public static readonly float Tan45 = 1f;
         public static readonly float Tan60 = (float)Math.Tan(60 * Math.PI / 180);
 
-        public const int DumpX0 = 24, DumpX1 = 33, DumpZ0 = 16, DumpZ1 = 24;
+        // 倾倒区收窄到 8×8 顶点（28×28m）：上一版 36×32m 摊得太开，1300m³ 土铺上去只有 1m 厚，
+        // 屏幕上根本看不出「堆土长高」。收窄后同样方量能堆到 10m 上下的锥形土丘。
+        // 同时把整块土场往山体方向挪 3 格，让「山体—挖机—卡车—土堆」能压进同一个 16:9 画幅。
+        public const int DumpX0 = 22, DumpX1 = 29, DumpZ0 = 17, DumpZ1 = 24;
         public static int DumpMidZ => (DumpZ0 + DumpZ1) / 2;
 
         public static int VIdx(int ix, int iz) => iz * Vn + ix;

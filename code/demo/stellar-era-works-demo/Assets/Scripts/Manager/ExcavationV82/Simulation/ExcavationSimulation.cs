@@ -145,7 +145,12 @@ namespace ExcavationV82.Simulation
             float tan60 = ExcavationConstants.Tan60;
             float frontTan = (float)Math.Tan(47 * Math.PI / 180);
             const int mCx = 13, mCz = 19;
-            const float peakH = 12f;
+            const float peakH = 15f;
+            // 上一版 tanh 剖面把山体收成了「尖锥」：只有 3 格顶点有高度，挖穿中间 3 格山就没了，
+            // 画面上看到的是一片被削平的散土。改成幂函数圆锥：底径 44m、峰高 15m、山坡 40° 上下
+            // （黄），只有新切出来的槽壁 >45°（红），红黄膜才有意义。
+            const float hillR = 22f;
+            const float hillP = 1.4f;
 
             for (int iz = 0; iz < vn; iz++)
             for (int ix = 0; ix < vn; ix++)
@@ -158,9 +163,8 @@ namespace ExcavationV82.Simulation
                 float effDz = ((dz >= 0 ? dz * frontTan : dz * tan60) / organicR);
                 float effDx = (dx * 0.95f) / organicR;
                 float dist = (float)Math.Sqrt(effDx * effDx + effDz * effDz);
-                float rawH = Math.Max(0, peakH - dist);
-                float roundedH = rawH > 0 ? peakH * (float)Math.Tanh(rawH / (peakH * 0.82f)) * 1.08f : 0;
-                Terrain.Heights[id] = Math.Min(peakH, roundedH);
+                float t = 1f - dist / hillR;
+                Terrain.Heights[id] = t > 0f ? peakH * (float)Math.Pow(t, hillP) : 0f;
                 if (Terrain.Heights[id] > 1.8f) Terrain.ExposedSoil[id] = 0.72f;
             }
 
@@ -168,7 +172,9 @@ namespace ExcavationV82.Simulation
             DigTasks.Clear();
             if (Mode == DigMode.Cut)
             {
-                for (int iz = 24; iz >= 15; iz--)
+                // 切坡：沿山体中线（顶点 12/13/14 = 8m 宽槽底）从山前 iz26 一路切到峰顶 iz19，
+                // 两侧山体保留下来形成 6~7m 高的槽壁——这才是「切坡开路」而不是把山削平。
+                for (int iz = 26; iz >= 19; iz--)
                 for (int ix = 12; ix <= 14; ix++)
                 {
                     int id = ExcavationConstants.VIdx(ix, iz);
@@ -211,21 +217,47 @@ namespace ExcavationV82.Simulation
             Terrain.RebuildNavGrid();
         }
 
+        void GetActiveDumpBounds(out int x0, out int x1, out int z0, out int z1, out float dumpPeak, out float dumpRim)
+        {
+            x0 = ExcavationConstants.DumpX0;
+            if (Mode == DigMode.Pit)
+            {
+                // 分层基坑总方量约 3600 m³，放宽倾倒区至 11×11 顶点（40×40m，半径 20m）防止满挖后沿溢出成尖刺
+                x1 = Math.Min(ExcavationConstants.GridN - 2, ExcavationConstants.DumpX1 + 3);
+                z0 = Math.Max(2, ExcavationConstants.DumpZ0 - 1);
+                z1 = Math.Min(ExcavationConstants.GridN - 2, ExcavationConstants.DumpZ1 + 2);
+                dumpPeak = 14.5f;
+                dumpRim = 20f;
+            }
+            else
+            {
+                x1 = ExcavationConstants.DumpX1;
+                z0 = ExcavationConstants.DumpZ0;
+                z1 = ExcavationConstants.DumpZ1;
+                dumpPeak = 13.5f;
+                dumpRim = 14f;
+            }
+        }
+
         void BuildDumpWedge()
         {
             Array.Clear(Terrain.IsDumpZone, 0, Terrain.IsDumpZone.Length);
             Array.Clear(Terrain.DumpTargetHeights, 0, Terrain.DumpTargetHeights.Length);
             DumpCells.Clear();
             float cell = ExcavationConstants.Cell;
-            for (int iz = ExcavationConstants.DumpZ0; iz <= ExcavationConstants.DumpZ1; iz++)
-            for (int ix = ExcavationConstants.DumpX0; ix <= ExcavationConstants.DumpX1; ix++)
+            GetActiveDumpBounds(out int x0, out int x1, out int z0, out int z1, out float dumpPeak, out float dumpRim);
+            float cx = (x0 + x1) * 0.5f;
+            float cz = (z0 + z1) * 0.5f;
+            for (int iz = z0; iz <= z1; iz++)
+            for (int ix = x0; ix <= x1; ix++)
             {
                 int id = ExcavationConstants.VIdx(ix, iz);
                 Terrain.IsDumpZone[id] = 1;
-                float hFront = (ix - ExcavationConstants.DumpX0) * (cell * ExcavationConstants.Tan30);
-                float hBack = (ExcavationConstants.DumpX1 - ix) * (cell * ExcavationConstants.Tan60);
-                float hSide = Math.Min(iz - ExcavationConstants.DumpZ0, ExcavationConstants.DumpZ1 - iz) * (cell * 0.92f);
-                float envH = Math.Max(0, Math.Min(13.5f, Math.Min(hFront, Math.Min(hBack, hSide))));
+                // 锥形土丘包络：切坡模式 14m 半径保证显著堆高，基坑模式自动扩至 20m 半径避免 3600m³ 溢出
+                float dx = (ix - cx) * cell;
+                float dz = (iz - cz) * cell;
+                float r = (float)Math.Sqrt(dx * dx + dz * dz) / dumpRim;
+                float envH = dumpPeak * Math.Max(0f, 1f - r);
                 Terrain.DumpTargetHeights[id] = envH;
                 if (envH > 0.1f) DumpCells.Add(new DumpCell { Ix = ix, Iz = iz, Id = id });
             }
@@ -309,17 +341,17 @@ namespace ExcavationV82.Simulation
                 new[] { 0f, -1f, cell * 0.90f },
                 new[] { 0f, 1f, cell * 0.90f },
             };
+            GetActiveDumpBounds(out int dx0, out int dx1, out int dz0, out int dz1, out _, out _);
             for (int iter = 0; iter < 5; iter++)
-            for (int iz = ExcavationConstants.DumpZ0; iz <= ExcavationConstants.DumpZ1; iz++)
-            for (int ix = ExcavationConstants.DumpX0; ix <= ExcavationConstants.DumpX1; ix++)
+            for (int iz = dz0; iz <= dz1; iz++)
+            for (int ix = dx0; ix <= dx1; ix++)
             {
                 int id = ExcavationConstants.VIdx(ix, iz);
                 if (Terrain.Heights[id] <= 0.05f) continue;
                 foreach (var dir in dirs)
                 {
                     int nx = ix + (int)dir[0], nz = iz + (int)dir[1];
-                    if (nx < ExcavationConstants.DumpX0 || nx > ExcavationConstants.DumpX1
-                        || nz < ExcavationConstants.DumpZ0 || nz > ExcavationConstants.DumpZ1) continue;
+                    if (nx < dx0 || nx > dx1 || nz < dz0 || nz > dz1) continue;
                     int nid = ExcavationConstants.VIdx(nx, nz);
                     float excess = (Terrain.Heights[id] - Terrain.Heights[nid]) - dir[2];
                     if (excess > 0.04f)
@@ -339,8 +371,9 @@ namespace ExcavationV82.Simulation
         {
             var c = FindNextLocalDumpCell();
             ActiveDumpFront = c;
-            float standIx = Math.Max(ExcavationConstants.DumpX0 - 0.8f, c.Ix - 1.15f);
-            float standIz = Math.Max(ExcavationConstants.DumpZ0 + 1, Math.Min(ExcavationConstants.DumpZ1 - 1, c.Iz + ((truckId % 2) != 0 ? 0.35f : -0.35f)));
+            GetActiveDumpBounds(out int rx0, out _, out int rz0, out int rz1, out _, out _);
+            float standIx = Math.Max(rx0 - 0.8f, c.Ix - 1.15f);
+            float standIz = Math.Max(rz0 + 1, Math.Min(rz1 - 1, c.Iz + ((truckId % 2) != 0 ? 0.35f : -0.35f)));
             float wx = ExcavationConstants.GridToWorldX(standIx);
             float wz = ExcavationConstants.GridToWorldZ(standIz);
             return (new Vector3(wx, Terrain.SampleHeight(wx, wz), wz), c);

@@ -10,6 +10,7 @@ namespace ExcavationV82.UnityView
         MeshFilter _mf;
         MeshRenderer _mr;
         Mesh _mesh;
+        Material _mat;
         ExcavationSimulation _sim;
         Vector3[] _verts;
         Vector3[] _norms;
@@ -26,11 +27,13 @@ namespace ExcavationV82.UnityView
             _mesh = new Mesh { name = "ExcavationTerrain" };
             _mesh.indexFormat = IndexFormat.UInt32;
             _mf.sharedMesh = _mesh;
+            var baseMat = Resources.Load<Material>("Foundation/ExcavationTerrain");
             var sh = Shader.Find("StellarEra/ExcavationTerrain") ?? Shader.Find("Standard");
-            var mat = new Material(sh);
-            mat.SetFloat("_ShowOverlay", 1f);
-            mat.SetFloat("_CellSize", ExcavationConstants.Cell);
-            _mr.sharedMaterial = mat;
+            if (_mat != null) Destroy(_mat);
+            _mat = baseMat != null ? new Material(baseMat) : new Material(sh);
+            _mat.SetFloat("_ShowOverlay", 1f);
+            _mat.SetFloat("_CellSize", ExcavationConstants.Cell);
+            _mr.sharedMaterial = _mat;
             int vn = ExcavationConstants.VisVn;
             _verts = new Vector3[vn * vn];
             _norms = new Vector3[vn * vn];
@@ -129,6 +132,12 @@ namespace ExcavationV82.UnityView
         {
             float n = Mathf.Sin(x * 127.1f + z * 311.7f) * 43758.5453f;
             return n - Mathf.Floor(n);
+        }
+
+        void OnDestroy()
+        {
+            if (_mesh != null) { Destroy(_mesh); _mesh = null; }
+            if (_mat != null) { Destroy(_mat); _mat = null; }
         }
     }
 }

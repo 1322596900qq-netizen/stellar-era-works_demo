@@ -22,21 +22,33 @@ public class ShowcaseOrbitCamera : MonoBehaviour
     public float rotateSpeed = 3.0f;
     public float zoomSpeed = 0.9f;
     public float panSpeed = 0.0016f;
+    /// <summary>屏幕左上角坐标系下的 UI 屏蔽矩形（宽/高 > 0 时屏蔽该区域内的拖拽与滚轮）。</summary>
+    public Rect uiBlockRect;
+
+    public bool IsUserInteracting => _rotating || _panning;
 
     bool _rotating;
     bool _panning;
     Vector3 _lastMouse;
 
+    bool IsPointerOverUi()
+    {
+        if (uiBlockRect.width <= 0f || uiBlockRect.height <= 0f) return false;
+        Vector2 guiPos = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+        return uiBlockRect.Contains(guiPos);
+    }
+
     void LateUpdate()
     {
-        if (Input.GetMouseButtonDown(1))
+        bool overUi = IsPointerOverUi();
+        if (!overUi && Input.GetMouseButtonDown(1))
         {
             _rotating = true;
             _lastMouse = Input.mousePosition;
         }
         if (Input.GetMouseButtonUp(1)) _rotating = false;
 
-        if (Input.GetMouseButtonDown(2))
+        if (!overUi && Input.GetMouseButtonDown(2))
         {
             _panning = true;
             _lastMouse = Input.mousePosition;
@@ -60,7 +72,7 @@ public class ShowcaseOrbitCamera : MonoBehaviour
             _lastMouse = Input.mousePosition;
         }
 
-        float scroll = Input.GetAxis("Mouse ScrollWheel");
+        float scroll = overUi ? 0f : Input.GetAxis("Mouse ScrollWheel");
         if (Mathf.Abs(scroll) > 0.0001f)
             distance = Mathf.Clamp(distance * (1f - scroll * zoomSpeed), minDistance, maxDistance);
 

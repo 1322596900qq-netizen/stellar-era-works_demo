@@ -53,12 +53,21 @@ namespace ExcavationV82.UnityView
         /// 内翻网格在 Unity 中顶面和侧面全部被剔除，从上方只能看到 z=0 的平底面（看起来像薄薄一层）。
         /// 此处通过有向体积检测自动识别内翻网格，翻转三角形绕序并重算法线，无需重新导出 FBX。
         /// </summary>
+        static readonly System.Collections.Generic.Dictionary<int, Mesh> _fixedSoilMeshCache =
+            new System.Collections.Generic.Dictionary<int, Mesh>();
+
         static void FixInvertedSoilMesh(Transform soilTf)
         {
             if (soilTf == null) return;
             var mf = soilTf.GetComponent<MeshFilter>();
             if (mf == null || mf.sharedMesh == null) return;
             var src = mf.sharedMesh;
+            int key = src.GetInstanceID();
+            if (_fixedSoilMeshCache.TryGetValue(key, out Mesh cached) && cached != null)
+            {
+                mf.sharedMesh = cached;
+                return;
+            }
             var verts = src.vertices;
             if (verts == null || verts.Length < 4) return;
             Vector3 center = src.bounds.center;
@@ -93,6 +102,7 @@ namespace ExcavationV82.UnityView
                 }
                 fixedMesh.RecalculateNormals();
                 fixedMesh.RecalculateBounds();
+                _fixedSoilMeshCache[key] = fixedMesh;
                 mf.sharedMesh = fixedMesh;
                 Debug.Log("[ExcavationV82] Fixed inverted soil mesh normals on " + soilTf.name);
             }
