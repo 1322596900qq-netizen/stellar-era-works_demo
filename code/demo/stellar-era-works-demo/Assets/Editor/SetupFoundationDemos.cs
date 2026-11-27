@@ -1,0 +1,128 @@
+using System;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+/// <summary>
+/// 生成「底层模块」大类的两个场景：
+///   • Assets/Scenes/PathfindingShowcase.unity —— 44×44 网格上的 A*/Dijkstra/BFS/贪心可视化
+///   • Assets/Scenes/ExcavationShowcase.unity  —— 复用 v8.2 高度场挖掘与载具循环
+/// 场景只放一个挂导演 + 页面的空物体，棋盘/地形/相机/车辆全部运行时程序化生成。
+/// 批处理入口：Tuanjie.exe -batchmode -quit -executeMethod SetupFoundationDemos.RunBatch
+/// </summary>
+public static class SetupFoundationDemos
+{
+    const string PathScenePath = "Assets/Scenes/PathfindingShowcase.unity";
+    const string ExcavationScenePath = "Assets/Scenes/ExcavationShowcase.unity";
+
+    [MenuItem("Stellar Era/Setup Foundation Demo Scenes")]
+    public static void Run()
+    {
+        BuildAll();
+    }
+
+    public static void RunBatch()
+    {
+        try
+        {
+            BuildAll();
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[SetupFoundationDemos] 失败：" + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    static void BuildAll()
+    {
+        EnsureMaterials();
+        BuildPathfinding();
+        BuildExcavation();
+
+        MenuSceneRegistry.Ensure();
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log("[SetupFoundationDemos] 两个场景已生成：" + PathScenePath + " / " + ExcavationScenePath);
+    }
+
+    /// <summary>
+    /// 自定义着色器只靠 Shader.Find 会在打包时被剥离（SearchBoard 变纯白）。
+    /// 放到 Resources 下做成材质资产，运行时用 Resources.Load，保证一定进包。
+    /// </summary>
+    static void EnsureMaterials()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Resources/Foundation"))
+            AssetDatabase.CreateFolder("Assets/Resources", "Foundation");
+
+        EnsureMaterial("Assets/Resources/Foundation/SearchBoard.mat", "StellarEra/SearchBoard", m =>
+        {
+            m.SetFloat("_CellSize", SearchGrid.CellSize);
+            m.SetColor("_LineColor", new Color(0.055f, 0.075f, 0.10f, 1f));
+            m.SetFloat("_LineWidth", 0.030f);
+            m.SetFloat("_Ambient", 0.46f);
+        });
+
+        EnsureMaterial("Assets/Resources/Foundation/SearchOverlay.mat", "StellarEra/SearchOverlay", m =>
+        {
+            m.color = Color.white;
+        });
+
+        EnsureMaterial("Assets/Resources/Foundation/ExcavationTerrain.mat", "StellarEra/ExcavationTerrain", m =>
+        {
+            m.SetFloat("_ShowOverlay", 1f);
+            m.SetFloat("_CellSize", 4f);
+        });
+    }
+
+    static void EnsureMaterial(string path, string shaderName, Action<Material> configure)
+    {
+        Shader sh = Shader.Find(shaderName);
+        if (sh == null)
+        {
+            Debug.LogError("[SetupFoundationDemos] 找不到着色器：" + shaderName);
+            return;
+        }
+
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null)
+        {
+            mat = new Material(sh) { name = System.IO.Path.GetFileNameWithoutExtension(path) };
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        else
+        {
+            mat.shader = sh;
+        }
+        configure?.Invoke(mat);
+        EditorUtility.SetDirty(mat);
+    }
+
+    static void BuildPathfinding()
+    {
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var root = new GameObject("PathfindingShowcase");
+        var director = root.AddComponent<PathfindingShowcaseDirector>();
+        var page = root.AddComponent<PathfindingShowcasePage>();
+        page.director = director;
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, PathScenePath);
+        Debug.Log("[SetupFoundationDemos] 场景已生成：" + PathScenePath);
+    }
+
+    static void BuildExcavation()
+    {
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var root = new GameObject("ExcavationShowcase");
+        var director = root.AddComponent<ExcavationShowcaseDirector>();
+        var page = root.AddComponent<ExcavationShowcasePage>();
+        page.director = director;
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, ExcavationScenePath);
+        Debug.Log("[SetupFoundationDemos] 场景已生成：" + ExcavationScenePath);
+    }
+}
