@@ -26,6 +26,17 @@ namespace CityBuilder.Core
         public bool NavDirty = true;
         public int Seed;
 
+        /// <summary>「测试无人口限制」：开启后忽略人口/木材/建造工上限，蓝图按固定工时自动施工。</summary>
+        public bool NoPopLimit { get; private set; }
+        public float AutoRoadSeconds = 0.45f;
+        public float AutoHouseSeconds = 0.9f;
+
+        public void SetNoPopulationLimit(bool on)
+        {
+            NoPopLimit = on;
+            if (Growth != null) Growth.SetUnlimited(on);
+        }
+
         public int ActiveBuilders { get; private set; }
         public int ActiveChoppers { get; private set; }
 
@@ -142,6 +153,7 @@ namespace CityBuilder.Core
         {
             SimTime += dt;
             Growth.Tick(dt);
+            if (NoPopLimit) AutoConstruct(dt);
             AssignJobs();
             UpdateAgents(dt);
 
@@ -192,7 +204,7 @@ namespace CityBuilder.Core
                 {
                     if (choppers < 10 && TryAssignChop(a)) { choppers++; assigned = true; }
                 }
-                if (!assigned && builders < 14)
+                if (!assigned && !NoPopLimit && builders < 14)
                 {
                     if (TryAssignBuild(a)) { builders++; assigned = true; }
                     else
@@ -212,6 +224,36 @@ namespace CityBuilder.Core
                 if (assigned) assignedCount++;
             }
             _jobCursor = (_jobCursor + 5) % Mathf.Max(1, n);
+        }
+
+        /// <summary>测试模式：所有无人认领的蓝图按固定工时自动长高完工（不耗木材、不占居民）。</summary>
+        void AutoConstruct(float dt)
+        {
+            float roadRate = 100f / Mathf.Max(0.05f, AutoRoadSeconds);
+            float houseRate = 100f / Mathf.Max(0.05f, AutoHouseSeconds);
+            foreach (var kv in Roads.Segments)
+            {
+                var s = kv.Value;
+                if (s.Built || s.Builder >= 0) continue;
+                s.Progress = Mathf.Min(100f, s.Progress + roadRate * dt);
+                if (s.Progress >= 100f)
+                {
+                    s.Built = true;
+                    NavDirty = true;
+                }
+            }
+            for (int i = 0; i < Houses.Count; i++)
+            {
+                var h = Houses[i];
+                if (h.Built || h.Builder >= 0) continue;
+                h.Progress = Mathf.Min(100f, h.Progress + houseRate * dt);
+                if (h.Progress >= 100f)
+                {
+                    h.Built = true;
+                    h.Residents = CityConfig.CapacityPerHouse;
+                    AssignHome(h);
+                }
+            }
         }
 
         bool HasPendingBuildTask()
@@ -511,6 +553,24 @@ namespace CityBuilder.Core
                 float d = CityGeometry.DistPointSegment(h.P, Roads.NodePos(seg.A), Roads.NodePos(seg.B), out _);
                 if (d < CityConfig.UpgradeDemolishDist)
                 {
+                    int hid = h.Id;
+                    // [修复] 释放正在施工该房屋的居民 + 重置住在该房屋的居民住房状态，避免幽灵任务与人口统计失真
+                    for (int a = 0; a < Agents.Count; a++)
+                    {
+                        var ag = Agents[a];
+                        if (ag.Job == AgentJob.BuildHouse && ag.TargetId == hid)
+                        {
+                            ag.Job = AgentJob.None;
+                            ag.State = AgentState.Idle;
+                            ag.TargetId = -1;
+                            ag.IdleTimer = 0.2f;
+                        }
+                        if (ag.HasHome && ag.HomeHouseId == hid)
+                        {
+                            ag.HasHome = false;
+                            ag.HomeHouseId = -1;
+                        }
+                    }
                     Houses.RemoveAt(i);
                     demolished++;
                 }

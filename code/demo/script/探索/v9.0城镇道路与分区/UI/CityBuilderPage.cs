@@ -127,6 +127,11 @@ namespace CityBuilder.UI
             }
             GUILayout.EndHorizontal();
 
+            GUILayout.Space(4f);
+            bool noLimit = _d.Sim.NoPopLimit;
+            if (GUILayout.Button(noLimit ? "测试无人口限制：开（点击关闭）" : "测试无人口限制", noLimit ? _btnOn : _btn))
+                _d.ToggleNoPopulationLimit();
+
             GUILayout.Space(8f);
             GUILayout.Label("状态", _body);
             var sim = _d.Sim;

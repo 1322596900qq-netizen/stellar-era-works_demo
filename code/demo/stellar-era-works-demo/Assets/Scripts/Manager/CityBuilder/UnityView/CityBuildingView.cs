@@ -106,8 +106,8 @@ namespace CityBuilder.UnityView
                 }
             }
 
-            // 拆迁（升石路占用房屋）
-            if (_houses.Count > houses.Count)
+            // [修复] 拆迁同步：不再用 _houses.Count > houses.Count 偷懒判断，防止同帧「拆2栋+新建2栋」导致已拆房屋变成永久幽灵建筑！
+            if (_houses.Count > 0)
             {
                 var alive = new HashSet<int>();
                 for (int i = 0; i < houses.Count; i++) alive.Add(houses[i].Id);

@@ -19,6 +19,8 @@ namespace CityBuilder.UnityView
         readonly TextMesh[] _barValues = new TextMesh[4];
         readonly Transform[] _barFills = new Transform[4];
         readonly Transform[] _barBgs = new Transform[4];
+        Transform _panelBg;
+        bool _compact;
         Material _panelMat, _barBgMat, _barResMat, _barComMat, _barWorkMat, _barSpiritMat, _barLockMat;
 
         public Camera Camera => _cam;
@@ -59,7 +61,7 @@ namespace CityBuilder.UnityView
             _barLockMat = MakeMat("HudBarLock", new Color(0.35f, 0.35f, 0.38f, 1f));
 
             // 左侧面板（左下角锚点 + 尺寸）
-            Quad("HudPanelBg", _panelMat, new Vector3(-8.85f, 1.02f, 0.5f), new Vector2(5.5f, 3.95f));
+            _panelBg = Quad("HudPanelBg", _panelMat, new Vector3(-8.85f, 1.02f, 0.5f), new Vector2(5.5f, 3.95f));
 
             _title = MakeText("3D 城镇道路与分区规划", new Vector3(-8.65f, 4.42f, 0f), 0.34f, new Color(0.95f, 0.98f, 1f), TextAnchor.LowerLeft);
             _stats = MakeText("", new Vector3(-8.6f, 3.94f, 0f), 0.24f, new Color(0.9f, 0.95f, 1f), TextAnchor.LowerLeft);
@@ -238,6 +240,12 @@ namespace CityBuilder.UnityView
             _wood.text = string.Format("木材 {0}　（伐木 +{1}/棵　盖房 -{2}　修路 -{3}）",
                 eco.Wood, CityConfig.WoodPerTree, CityConfig.WoodPerHouse, CityConfig.WoodPerRoad);
             _zoneInfo.text = zoneInfo;
+            if (sim.NoPopLimit)
+            {
+                _stats.text = string.Format("住宅 {0} 栋　施工中 {1}　（无人口上限）", eco.HousesBuilt, sim.Growth.QueuedHouses);
+                _wood.text = string.Format("道路 {0} 段　·　测试模式不耗木材", sim.Roads.SegmentCount);
+                _zoneInfo.text = "测试无人口限制：开 · 各区按风格建满";
+            }
             _tool.text = "工具：" + toolName;
             _speed.text = paused ? "已暂停" : "倍速：" + speedText;
 
@@ -267,6 +275,24 @@ namespace CityBuilder.UnityView
                 label.text = new[] { "住宅", "商业", "工作", "精神" }[i];
                 label.color = Color.white;
                 _barValues[i].text = Mathf.RoundToInt(value) + "%";
+            }
+        }
+
+        /// <summary>紧凑模式（测试无人口限制时开启）：只保留标题 + 两行统计，隐藏需求柱状条，面板缩到左上角一条。</summary>
+        public void SetCompact(bool on)
+        {
+            _compact = on;
+            if (_panelBg != null)
+            {
+                _panelBg.localPosition = on ? new Vector3(-8.85f, 3.18f, 0.5f) : new Vector3(-8.85f, 1.02f, 0.5f);
+                _panelBg.localScale = on ? new Vector3(5.5f, 1.79f, 1f) : new Vector3(5.5f, 3.95f, 1f);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                if (_barLabels[i] != null) _barLabels[i].gameObject.SetActive(!on);
+                if (_barValues[i] != null) _barValues[i].gameObject.SetActive(!on);
+                if (_barFills[i] != null) _barFills[i].gameObject.SetActive(!on);
+                if (_barBgs[i] != null) _barBgs[i].gameObject.SetActive(!on);
             }
         }
 

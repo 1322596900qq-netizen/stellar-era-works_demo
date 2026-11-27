@@ -475,6 +475,22 @@ namespace CityBuilder.UnityView
             Sim.Paused = Sim.Speed <= 0f;
         }
 
+        /// <summary>
+        /// 「测试无人口限制」按钮（UI 与录制脚本共用同一入口）：
+        /// 取消 50 栋总上限、分区配额与人口门槛，每块住宅区按自身风格把二级路网和沿街房屋建满；
+        /// 同时把左上角 HUD 收成紧凑条，避免遮挡街区。
+        /// </summary>
+        public void SetNoPopulationLimit(bool on)
+        {
+            Sim.SetNoPopulationLimit(on);
+            if (Hud != null) Hud.SetCompact(on);
+            if (on && Sim.Paused) SetSpeed(1f);
+            Notify(on ? "测试无人口限制：已开启 —— 取消人口/配额上限，各区按风格建满"
+                      : "测试无人口限制：已关闭，恢复按人口需求生长", false);
+        }
+
+        public void ToggleNoPopulationLimit() => SetNoPopulationLimit(!Sim.NoPopLimit);
+
         public void TogglePause()
         {
             Sim.Paused = !Sim.Paused;
