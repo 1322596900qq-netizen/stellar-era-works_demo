@@ -1,0 +1,56 @@
+[17:15:14] 城镇道路与分区 交付录制开始
+[17:15:15] Boot 完成 t=0.0 pop=0/100 houses=0 planned=0 wood=30 roads=0 agents=100 builders=0 choppers=0 trees=0 navY=2.0% navR=0.0%
+[17:15:15] ffmpeg 启动 -> 城镇道路与分区.mp4
+[17:15:18] 截图 01_初始全景.png
+[17:15:19] 截图 02_城镇机位.png
+[17:15:19] 铺主干 1 ok=True segs=1 nodes=2
+[17:15:20] 铺主干 2 ok=True segs=2 nodes=3
+[17:15:21] 铺主干 3 ok=True segs=3 nodes=4
+[17:15:22] 截图 03_主干三段.png
+[17:15:22] 横穿预览 ok=False cross=True reason=禁止直接横穿已有道路：请吸附到路面打点建路口 at=(-170.0,-45.0)
+[17:15:23] 横穿预览 ok=False cross=True reason=禁止直接横穿已有道路：请吸附到路面打点建路口 at=(-30.0,-25.0)
+[17:15:25] 横穿拦截 2/2 均被拒
+[17:15:25] 接驳预览 ok=True reason=
+[17:15:26] 跨街吸附 ok=True 节点 7→10 路段 5→7
+[17:15:27] 截图 04_吸附路口.png
+[17:15:27] 铺补充段 1 ok=True segs=8
+[17:15:28] 铺补充段 2 ok=True segs=9
+[17:15:28] 铺补充段 3 ok=True segs=10
+[17:15:29] 截图 05_主干路网.png
+[17:15:32] 住宅区确认=True 区域数=1
+[17:15:33] 截图 06_住宅区确认.png
+[17:15:33] 同类重叠草稿点 1 ok=True
+[17:15:34] 同类重叠草稿点 2 ok=True
+[17:15:34] 同类重叠草稿点 3 ok=True
+[17:15:35] 同类重叠草稿点 4 ok=False
+[17:15:36] 重叠草稿 invalid=True reason=与同类区域重叠 红边数=3
+[17:15:37] 截图 07_同类重叠报红.png
+[17:15:37] 同类重叠草稿已撤回
+[17:15:39] 林区确认=True
+[17:15:40] 截图 08_林区确认.png
+[17:15:40] 住宅区 id=1
+[17:15:40] 非法拖拽 ok=False reason=多边形自相交
+[17:15:42] 截图 09_非法拖拽标红.png
+[17:15:42] 回弹后 valid=True 顶点数=4
+[17:15:49] 5× t=10.0 pop=0/100 houses=0 planned=40 wood=0 roads=10 agents=100 builders=3 choppers=10 trees=1 navY=2.0% navR=0.0%
+[17:15:57] 5× t=20.0 pop=0/100 houses=0 planned=50 wood=0 roads=10 agents=100 builders=3 choppers=10 trees=10 navY=2.0% navR=0.0%
+[17:16:04] 5× t=30.0 pop=0/100 houses=0 planned=50 wood=5 roads=10 agents=100 builders=10 choppers=10 trees=11 navY=2.0% navR=0.0%
+[17:16:11] 5× t=40.0 pop=4/100 houses=2 planned=48 wood=20 roads=10 agents=100 builders=14 choppers=10 trees=16 navY=2.0% navR=0.0%
+[17:16:19] 5× t=50.0 pop=14/100 houses=7 planned=43 wood=15 roads=10 agents=100 builders=14 choppers=10 trees=21 navY=2.0% navR=0.0%
+[17:16:22] 截图 10_生长5倍.png
+[17:16:22] 5× 阶段结束 t=53.7 pop=24/100 houses=12 planned=38 wood=5 roads=10 agents=100 builders=14 choppers=10 trees=23 navY=2.0% navR=0.0%
+[17:16:22] 选中升石路演示 seg=4 已建=2 贴线总数=2
+[17:16:23] 升石路 seg=4 拆迁房屋=2
+[17:16:26] 截图 11_升石路拆迁.png
+[17:16:30] 截图 12_生长10倍.png
+[17:16:30] 切巴黎风格 houses 20→20 路段数=10
+[17:16:35] 截图 13_切风格不拆旧路.png
+[17:16:40] 生长中 t=115.7 pop=84/100 houses=42 planned=8 wood=50 roads=10 agents=100 builders=8 choppers=8 trees=43 navY=2.0% navR=0.0%
+[17:16:45] 生长中 t=155.7 pop=98/100 houses=49 planned=1 wood=200 roads=10 agents=100 builders=1 choppers=2 trees=51 navY=2.0% navR=0.0%
+[17:16:45] 住满检查 housed=100 frames=123
+[17:16:49] 截图 14_住满100人.png
+[17:16:52] 截图 15_收尾全景.png
+[17:16:52] 最终 t=231.0 pop=100/100 houses=50 planned=0 wood=305 roads=10 agents=100 builders=0 choppers=2 trees=53 navY=2.0% navR=0.0%
+[17:16:52] 需求条 res=0 com=10 work=1 spirit=True housingRatio=1.000
+[17:16:52] ffmpeg exit=0 frames=1200
+[17:16:52] done

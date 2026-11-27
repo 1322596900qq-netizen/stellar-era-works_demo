@@ -26,6 +26,8 @@ public static class MenuSceneRegistry
         // 底层模块
         "Assets/Scenes/PathfindingShowcase.unity",
         "Assets/Scenes/ExcavationShowcase.unity",
+        // 城镇
+        "Assets/Scenes/CityBuilderDemo.unity",
         // 未分类
         "Assets/Scenes/Demo5Entry.unity",
         "Assets/Scenes/Demo5SaveLoad.unity",

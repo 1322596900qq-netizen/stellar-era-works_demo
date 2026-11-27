@@ -98,6 +98,13 @@ public class DemoMenuPage : MonoBehaviour
             "44×44 小图 · A* / Dijkstra / BFS / 贪心同图对比（不是 v8.0，只用于讲清排序键差异）", "PathfindingShowcase"));
         _groups.Add(foundation);
 
+        // 城镇：3D 道路拓扑 + 多边形分区 + 按需生长 + 木材经济
+        var town = new DemoGroup("城镇", false);
+        town.cases.Add(new DemoCase("3D 城镇道路与分区规划",
+            "800m 世界 · 3.5m 土路 / 7.0m 石路 · 禁止横穿与 ≤6 支路圆形路口 · CS2 多边形分区 · 5 种街区风格 · 100 人按需生长 · 木材经济与四项需求",
+            "CityBuilderDemo"));
+        _groups.Add(town);
+
         // 未分类
         var other = new DemoGroup("未分类", false);
         other.cases.Add(new DemoCase("游戏数据导入与导出",
