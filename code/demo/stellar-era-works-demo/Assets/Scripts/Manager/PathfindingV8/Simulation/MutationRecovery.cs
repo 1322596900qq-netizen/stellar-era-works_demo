@@ -125,9 +125,9 @@ namespace PathfindingV8.Simulation
                 for (int b = 0; b < blobs; b++)
                 {
                     int bx, by;
-                    if (b < 2)
+                    if (b < 4)
                     {
-                        // Place 2 of the 6 patches near the focus town ring so overview camera sees real 3D deformation
+                        // 4/6 落在机位能看到的环带（原来只有 2/6，其余撒在全图 4500m，屏幕里几乎看不到形变）
                         float ang = _rng.NextFloat() * 6.2831853f;
                         float dist = FocusRadius * (0.55f + _rng.NextFloat() * 0.45f);
                         bx = ClampInt((int)(FocusCx + System.Math.Cos(ang) * dist), 12, gw - 13);
@@ -150,7 +150,7 @@ namespace PathfindingV8.Simulation
                             if (d2 > radius * radius) continue;
                             int id = _space.Idx(cx, cy);
                             if (_space.IsBuilding(id) || _space.GetTerrain(id) == TerrainType.Road) continue;
-                            if (Hypot(cx - FocusCx, cy - FocusCy) < 24f) continue; // Keep core town plaza intact
+                            if (Hypot(cx - FocusCx, cy - FocusCy) < 3f) continue; // 24 chunk(432m) 把突变全推到机位视野外，主城永远看不到山/堑
 
                             TerrainType nextT = _space.GetTerrain(id);
                             if (mode == MutationMode.Chasm)

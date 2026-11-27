@@ -10,25 +10,27 @@ namespace PathfindingV8.UnityView
         public string logPath = "D:/gitcode/stellar-era-works/art/探索/寻路v8.0/pathfinding_v8_bench.log";
 
         public BenchDriver120s Bench { get; private set; }
-        /// <summary>独立全景相机（15~45s 全程稳定鸟瞰，绝不中途跳切到跟随视角）。</summary>
         public Camera OverviewCam { get; private set; }
-        /// <summary>独立跟随相机（30~60s 全程平滑第三人称跟随同一名活跃小人）。</summary>
         public Camera FollowCam { get; private set; }
-        /// <summary>兼容旧引用，默认指向 OverviewCam。</summary>
         public Camera Cam => OverviewCam;
 
         public PathV8HeightField HeightField { get; private set; }
         public PathV8VillagerView Villagers { get; private set; }
+        public PathV8RoadRibbonMesh RoadRibbons { get; private set; }
 
         PathV8TerrainMesh _terrain;
-        bool _ready, _finished;
+        bool _ready, _finished, _hideHud;
+        bool _followActive;
+        bool _showPassOverlay = true;
+        float _diagAcc;
         float _meshDirtyAcc;
         bool _meshDirty;
         Vector3 _overviewFocus;
         GUIStyle _hud;
 
-        // 跟随相机偏移：距小人约 7.7m，便于清晰验收双腿迈步、交替摆臂与脚底贴地效果
-        static readonly Vector3 FollowCamOffset = new Vector3(-4.8f, 2.8f, -5.4f);
+        const float FollowCamDistance = 5.0f;
+        const float FollowCamHeight = 2.35f;
+        const float FollowCamSide = 3.3f;
 
         public void BuildAll(string overrideLog = null)
         {
@@ -66,21 +68,24 @@ namespace PathfindingV8.UnityView
             BuildLighting();
             BuildCameras();
 
-            // 2.5D terrain mesh with built-in medieval dirt road + 30% slope passability projection
-            // (<15° White, 15°~45° Yellow, >45° Red) & anti-aliased 4m surface grid.
             var terrainGo = new GameObject("Terrain25D");
             _terrain = terrainGo.AddComponent<PathV8TerrainMesh>();
             _terrain.Build(Bench.Space, HeightField);
+
+            // 真实连续路带（双道 7.0m + 单道 3.5m），独立于 4m 土壤网格
+            var roadGo = new GameObject("RoadRibbons_3_5m_7m");
+            RoadRibbons = roadGo.AddComponent<PathV8RoadRibbonMesh>();
+            RoadRibbons.Build(Bench.Space, HeightField);
 
             var bldGo = new GameObject("BuildingsV7");
             bldGo.AddComponent<PathV8BuildingSpawner>().Spawn(Bench.Town, HeightField);
 
             var villGo = new GameObject("VillagerView");
             Villagers = villGo.AddComponent<PathV8VillagerView>();
-            Villagers.Build(Bench.Agents, Bench.Space, HeightField);
+            Villagers.Build(Bench.Agents, Bench.Space, HeightField, RoadRibbons);
 
             float cs = PathV8VisualScale.ChunkMeters;
-            _overviewFocus = new Vector3(focus * cs, 4f, (focus + 10) * cs);
+            _overviewFocus = new Vector3(focus * cs, 0f, focus * cs);
             PlaceOverviewCamera();
             _ready = true;
         }
@@ -118,19 +123,39 @@ namespace PathfindingV8.UnityView
                 _meshDirtyAcc = 0f;
                 HeightField.SmoothPublic(1);
                 _terrain.Rebuild();
+                if (RoadRibbons != null) RoadRibbons.Rebuild();
             }
 
-            Vector3 activeCamPos = (Villagers.FollowLogical != null && FollowCam != null)
+            Vector3 activeCamPos = (_followActive && FollowCam != null)
                 ? FollowCam.transform.position
                 : (OverviewCam != null ? OverviewCam.transform.position : _overviewFocus);
-            Villagers.Tick(dt, activeCamPos, animCullDist: 95f);
+            Villagers.Tick(dt, activeCamPos, animCullDist: 360f, isFollowMode: _followActive);
             UpdateFollowCamera(dt);
+
+            _diagAcc += dt;
+            if (_diagAcc >= 2f)
+            {
+                _diagAcc = 0f;
+                Debug.Log(string.Format("[PathV8Diag] t={0:F1} pathAgents={1} attached={2} walking={3} resync={4} bound={5} a0={6}",
+                    Bench.Time, Villagers.PathAgentCount, Villagers.AttachedCount, Villagers.WalkingCount,
+                    Villagers.ResyncCount, Villagers.BoundCount, Villagers.ActorPos(0)));
+            }
 
             if (Bench.Time >= BenchDriver120s.Duration)
             {
                 Bench.Finish();
                 _finished = true;
             }
+        }
+
+        void TriggerManualMutation(MutationMode mode)
+        {
+            if (Bench == null) return;
+            Bench.Mutator.Mutate10Percent(mode, Bench.Agents);
+            if (mode == MutationMode.Road) SyncRoadHeights();
+            HeightField.SmoothPublic(1);
+            _terrain.Rebuild();
+            if (RoadRibbons != null) RoadRibbons.Rebuild();
         }
 
         void SyncRoadHeights()
@@ -150,16 +175,16 @@ namespace PathfindingV8.UnityView
         void BuildLighting()
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.58f, 0.62f, 0.66f);
-            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.47f, 0.42f);
-            RenderSettings.ambientGroundColor = new Color(0.28f, 0.30f, 0.24f);
+            RenderSettings.ambientSkyColor = new Color(0.65f, 0.69f, 0.72f);
+            RenderSettings.ambientEquatorColor = new Color(0.50f, 0.52f, 0.47f);
+            RenderSettings.ambientGroundColor = new Color(0.32f, 0.35f, 0.28f);
             var sun = new GameObject("Sun");
             var light = sun.AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(1f, 0.96f, 0.88f);
-            light.intensity = 0.90f;
+            light.intensity = 0.88f;
             light.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(44f, -35f, 0f);
+            sun.transform.rotation = Quaternion.Euler(46f, -35f, 0f);
         }
 
         void BuildCameras()
@@ -167,10 +192,10 @@ namespace PathfindingV8.UnityView
             var ovGo = new GameObject("PathV8_OverviewCam");
             OverviewCam = ovGo.AddComponent<Camera>();
             OverviewCam.nearClipPlane = 0.5f;
-            OverviewCam.farClipPlane = 2500f;
-            OverviewCam.fieldOfView = 40f;
+            OverviewCam.farClipPlane = 3000f;
+            OverviewCam.fieldOfView = 42f;
             OverviewCam.clearFlags = CameraClearFlags.SolidColor;
-            OverviewCam.backgroundColor = new Color(0.55f, 0.72f, 0.88f);
+            OverviewCam.backgroundColor = new Color(0.62f, 0.78f, 0.91f);
             ovGo.AddComponent<AudioListener>();
 
             var flGo = new GameObject("PathV8_FollowCam");
@@ -179,15 +204,25 @@ namespace PathfindingV8.UnityView
             FollowCam.farClipPlane = 1800f;
             FollowCam.fieldOfView = 42f;
             FollowCam.clearFlags = CameraClearFlags.SolidColor;
-            FollowCam.backgroundColor = new Color(0.55f, 0.72f, 0.88f);
-            FollowCam.enabled = false; // Rendered explicitly on-demand during capture
+            FollowCam.backgroundColor = new Color(0.62f, 0.78f, 0.91f);
+            FollowCam.enabled = false;
         }
 
         void PlaceOverviewCamera()
         {
-            Vector3 eye = _overviewFocus + new Vector3(-125f, 100f, -145f);
+            Vector3 eye = _overviewFocus + new Vector3(-165f, 290f, -195f);
             OverviewCam.transform.position = eye;
-            OverviewCam.transform.LookAt(_overviewFocus + Vector3.up * 6f);
+            OverviewCam.transform.LookAt(_overviewFocus + Vector3.up * 2f);
+        }
+
+        Vector3 DesiredFollowEye(Vector3 target)
+        {
+            Vector3 fwd = Villagers != null ? Villagers.FollowForward : Vector3.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Vector3 side = Vector3.Cross(Vector3.up, fwd).normalized;
+            return target - fwd * FollowCamDistance + side * FollowCamSide + Vector3.up * FollowCamHeight;
         }
 
         public void BeginFollow()
@@ -197,42 +232,190 @@ namespace PathfindingV8.UnityView
                 var candidate = Villagers.PickActiveVisualMover(Bench.Agents.PickActiveMover());
                 Villagers.PickFollow(candidate);
             }
-            // Snap FollowCam cleanly once at t=30s so it starts right behind the villager (no fly-in jump!)
             Vector3 target = Villagers.FollowWorldPos;
-            FollowCam.transform.position = target + FollowCamOffset;
-            FollowCam.transform.LookAt(target + Vector3.up * 1.15f);
+            FollowCam.transform.position = DesiredFollowEye(target);
+            FollowCam.transform.LookAt(target + Vector3.up * 0.58f);
+        }
+
+        void SwitchToFollow()
+        {
+            var candidate = Villagers.PickActiveVisualMover(Bench.Agents.PickActiveMover());
+            Villagers.PickFollow(candidate);
+            BeginFollow();
+            _followActive = true;
+            if (OverviewCam != null) OverviewCam.enabled = false;
+            if (FollowCam != null) FollowCam.enabled = true;
+        }
+
+        void SwitchToOverview()
+        {
+            _followActive = false;
+            if (OverviewCam != null) OverviewCam.enabled = true;
+            if (FollowCam != null) FollowCam.enabled = false;
         }
 
         void UpdateFollowCamera(float dt)
         {
             if (FollowCam == null || Villagers.FollowLogical == null) return;
             Vector3 target = Villagers.FollowWorldPos;
-            Vector3 eye = target + FollowCamOffset;
-            // Keep camera safely above local terrain surface
-            float camGround = HeightField.SampleWorld(eye.x, eye.z) + 1.5f;
+            Vector3 look = target + Vector3.up * 0.58f;
+            Vector3 eye = DesiredFollowEye(target);
+
+            float camGround = HeightField.SampleWorld(eye.x, eye.z) + 0.35f;
             if (eye.y < camGround) eye.y = camGround;
-            FollowCam.transform.position = Vector3.Lerp(FollowCam.transform.position, eye, 1f - Mathf.Exp(-6f * dt));
-            Vector3 look = target + Vector3.up * 1.1f;
+
+            Vector3 toEye = eye - look;
+            if (toEye.magnitude < 2.4f)
+                eye = look + (toEye.sqrMagnitude > 1e-4f ? toEye.normalized : Vector3.back) * 2.4f;
+
+            FollowCam.transform.position = Vector3.Lerp(FollowCam.transform.position, eye, 1f - Mathf.Exp(-8f * dt));
             Vector3 dir = look - FollowCam.transform.position;
             if (dir.sqrMagnitude > 0.001f)
             {
                 var rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-                FollowCam.transform.rotation = Quaternion.Slerp(FollowCam.transform.rotation, rot, 1f - Mathf.Exp(-7f * dt));
+                FollowCam.transform.rotation = Quaternion.Slerp(FollowCam.transform.rotation, rot, 1f - Mathf.Exp(-9f * dt));
             }
+        }
+
+        void OnCaptureAction(string action)
+        {
+            if (action == "follow")
+            {
+                SwitchToFollow();
+                Debug.Log("[PathV8] follow action, agent=" + (Villagers.FollowLogical != null ? Villagers.FollowLogical.Id : -1)
+                          + " bound=" + Villagers.BoundCount + " walking=" + Villagers.WalkingCount);
+            }
+            else if (action == "overview")
+            {
+                SwitchToOverview();
+            }
+            else if (action == "gait")
+            {
+                BuildGaitStripScene();
+            }
+            else if (action == "gaitrun")
+            {
+                BuildGaitRunnerScene();
+            }
+        }
+
+        void BuildGaitRunnerScene()
+        {
+            _finished = true;
+            _hideHud = true;
+            if (OverviewCam != null) OverviewCam.enabled = false;
+            if (FollowCam != null) FollowCam.enabled = false;
+
+            var runner = Villagers.BuildGaitRunner(new Vector3(0f, 260f, -1.2f), 0.95f);
+            var go = new GameObject("GaitRunCam");
+            var cam = go.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.16f, 0.19f, 0.24f);
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 400f;
+            cam.fieldOfView = 30f;
+            cam.transform.position = new Vector3(7.2f, 260.9f, 0f);
+            cam.transform.LookAt(new Vector3(0f, 260.9f, 0f));
+            go.AddComponent<AudioListener>();
+
+            if (runner != null)
+            {
+                runner.sideCam = cam.transform;
+                runner.camSideX = 7.2f;
+                runner.camHeight = 1.15f;
+                runner.camTargetHeight = 1.0f;
+            }
+
+            var fillGo = new GameObject("GaitFillLight");
+            var fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = new Color(1f, 0.97f, 0.92f);
+            fill.intensity = 0.85f;
+            fillGo.transform.rotation = Quaternion.Euler(16f, 120f, 0f);
+        }
+
+        void BuildGaitStripScene()
+        {
+            _finished = true;
+            _hideHud = true;
+            if (OverviewCam != null) OverviewCam.enabled = false;
+            if (FollowCam != null) FollowCam.enabled = false;
+
+            const int count = 8;
+            const float spacing = 0.98f;
+            var origin = new Vector3(0f, 260f, -count * spacing * 0.5f);
+            Villagers.BuildGaitStrip(origin, spacing, count);
+
+            var go = new GameObject("GaitStripCam");
+            var cam = go.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.16f, 0.19f, 0.24f);
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 400f;
+            cam.fieldOfView = 32f;
+            Vector3 center = origin + new Vector3(0f, 0f, (count - 1) * spacing * 0.5f);
+            cam.transform.position = center + new Vector3(7.6f, 1.35f, -4.4f);
+            cam.transform.LookAt(center + Vector3.up * 0.52f);
+
+            var fillGo = new GameObject("GaitFillLight");
+            var fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.color = new Color(1f, 0.97f, 0.92f);
+            fill.intensity = 0.75f;
+            fillGo.transform.rotation = Quaternion.Euler(18f, 128f, 0f);
+
+            go.AddComponent<AudioListener>();
+            Debug.Log("[PathV8] gait strip built, bound=" + Villagers.BoundCount);
         }
 
         void OnGUI()
         {
-            if (Bench == null) return;
+            if (Bench == null || _hideHud) return;
             if (_hud == null)
             {
                 _hud = new GUIStyle(GUI.skin.box) { fontSize = 13, alignment = TextAnchor.UpperLeft };
                 _hud.normal.textColor = Color.white;
             }
-            GUI.Box(new Rect(10, 10, 660, 56),
-                string.Format("PathV8 2.5D  t={0:F1}s  hit200={1}%  cum={2}%  seed={3}  chunk={4}m\nSlope 30% Overlay: <15deg White | 15-45deg Yellow | >45deg Red (4m surface grid)",
+
+            GUI.Box(new Rect(10, 10, 700, 56),
+                string.Format("PathV8 2.5D  t={0:F1}s  hit200={1}%  cum={2}%  seed={3}  chunk={4}m  bld={5}\n真实路带: 双道7.0m / 单道3.5m（与4m土壤格解耦） | 坡度膜: <15°白 / 15-45°黄 / >45°红",
                     Bench.Time, Bench.Pipe.RecentHitRatePercent(), Bench.Pipe.CumHitRatePercent(),
-                    Bench.Seed, PathV8VisualScale.ChunkMeters), _hud);
+                    Bench.Seed, PathV8VisualScale.ChunkMeters, Bench.Town.AllBuildings.Count), _hud);
+
+            GUI.Box(new Rect(10, 70, 700, 34),
+                string.Format("行人  bound={0}/{1}  attached={2}  walking={3}  speed={4:F0}x  视角={5}",
+                    Villagers.BoundCount, Bench.Agents.Agents.Count, Villagers.AttachedCount,
+                    Villagers.WalkingCount, Villagers.VisualSpeedScale,
+                    _followActive && Villagers.FollowLogical != null ? "跟拍 #" + Villagers.FollowLogical.Id : "城镇鸟瞰"), _hud);
+
+            float y = Screen.height - 44f;
+            float x = 10f;
+            if (GUI.Button(new Rect(x, y, 88, 32), _followActive ? "切回鸟瞰" : "跟拍小人"))
+            {
+                if (_followActive) SwitchToOverview();
+                else SwitchToFollow();
+            }
+            x += 94f;
+            if (GUI.Button(new Rect(x, y, 52, 32), "1x")) Villagers.VisualSpeedScale = 1f;
+            x += 56f;
+            if (GUI.Button(new Rect(x, y, 52, 32), "5x")) Villagers.VisualSpeedScale = 5f;
+            x += 56f;
+            if (GUI.Button(new Rect(x, y, 56, 32), "10x")) Villagers.VisualSpeedScale = 10f;
+            x += 64f;
+            if (GUI.Button(new Rect(x, y, 96, 32), _showPassOverlay ? "坡度膜: 开" : "坡度膜: 关"))
+            {
+                _showPassOverlay = !_showPassOverlay;
+                if (_terrain != null) _terrain.SetShowPassOverlay(_showPassOverlay);
+            }
+            x += 102f;
+            if (GUI.Button(new Rect(x, y, 96, 32), Villagers.ShowPathLines ? "路径线: 开" : "路径线: 关"))
+                Villagers.ShowPathLines = !Villagers.ShowPathLines;
+            x += 104f;
+            if (GUI.Button(new Rect(x, y, 82, 32), "山体突变")) TriggerManualMutation(MutationMode.Mountain);
+            x += 86f;
+            if (GUI.Button(new Rect(x, y, 82, 32), "天堑突变")) TriggerManualMutation(MutationMode.Chasm);
+            x += 86f;
+            if (GUI.Button(new Rect(x, y, 82, 32), "道路变更")) TriggerManualMutation(MutationMode.Road);
         }
     }
 }

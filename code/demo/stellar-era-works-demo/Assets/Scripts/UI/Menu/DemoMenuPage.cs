@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// 主菜单页（UI 层，场景入口 Page）：IMGUI 分类折叠列表（类似 Android RecyclerView）。
 /// 一级分类是一行独立的深蓝灰 bar（左橙金三角指示展开），展开后二级卡片排在 bar 下方并缩进。
-/// 分类：星球 / 场景 / 人物 / 建筑 / 未分类。
+/// 分类：星球 / 场景 / 人物 / 建筑 / 底层模块 / 未分类。
 /// 职责：绘制标题、分类列表、卡片按钮，把点击转发成场景加载；进入 Demo 场景时隐藏自身，回到主菜单时恢复。
 /// </summary>
 public class DemoMenuPage : MonoBehaviour
@@ -88,12 +88,20 @@ public class DemoMenuPage : MonoBehaviour
             "16 款石木建筑逐步落成 · 每栋完工即有村民进出 · 可切同步建造", "MedievalBuild"));
         _groups.Add(building);
 
+        // 底层模块：寻路算法 + 挖掘（水由另一台电脑负责，暂不加入）
+        var foundation = new DemoGroup("底层模块", false);
+        foundation.cases.Add(new DemoCase("寻路算法 v8.0",
+            "5000×5000 · 4m 网格 · HPA* 双层 · 100 小人 · 7 分区 · 地形突变重规划 · 跟拍可看步态", "PathfindingV8Bench"));
+        foundation.cases.Add(new DemoCase("挖掘",
+            "工程全景：山体开挖 / 分层基坑 · 挖掘机装车 · 卡车爬坡卸土 · 堆土长高 · 坡度图层", "ExcavationShowcase"));
+        foundation.cases.Add(new DemoCase("算法对比（教学）",
+            "44×44 小图 · A* / Dijkstra / BFS / 贪心同图对比（不是 v8.0，只用于讲清排序键差异）", "PathfindingShowcase"));
+        _groups.Add(foundation);
+
         // 未分类
         var other = new DemoGroup("未分类", false);
         other.cases.Add(new DemoCase("游戏数据导入与导出",
             "先选「新建世界 / 加载存档」· 左侧面板切换导入导出 · 数据层 JSON", "Demo5Entry"));
-        other.cases.Add(new DemoCase("寻路 v8.0 压测台",
-            "HPA* + 版本 LRU + 限流调度 · 双视角录制 · seed=20261126", "PathfindingV8Bench"));
         other.cases.Add(new DemoCase("地图脚本",
             "地形生成 Python：code/demo/script/map/build_m0_planet.py", "", () => { }));
         _groups.Add(other);
@@ -131,6 +139,10 @@ public class DemoMenuPage : MonoBehaviour
         else if (action == "expand-building")
         {
             for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "建筑";
+        }
+        else if (action == "expand-foundation")
+        {
+            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "底层模块";
         }
     }
 

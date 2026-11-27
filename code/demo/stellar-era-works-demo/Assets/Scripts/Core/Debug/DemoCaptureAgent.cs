@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -14,6 +15,8 @@ using UnityEngine.SceneManagement;
 ///   -startScene &lt;场景名&gt; 先切到指定场景再截（留空 = 当前首场景）。
 ///   -pageAction &lt;动作&gt;  截图前向场景内所有 MonoBehaviour 广播 OnCaptureAction(动作)。
 ///   -shotDelay &lt;秒&gt;     进入场景后等待多久再截，默认 4 秒。
+///   -shotCount &lt;张&gt;     连拍张数，默认 1；&gt;1 时输出 xxx_000.png、xxx_001.png…
+///   -shotEvery &lt;秒&gt;     连拍间隔，默认 1 秒（用于把过程录成视频）。
 ///
 /// 之所以不抓屏而是让游戏自己截：打包后的窗口可能在另一个会话里，外部工具拿不到窗口表面。
 /// </summary>
@@ -61,8 +64,29 @@ public class DemoCaptureAgent : MonoBehaviour
         }
 
         yield return new WaitForEndOfFrame();
-        ScreenCapture.CaptureScreenshot(shotPath, 1);
-        Debug.Log("[DemoCaptureAgent] 截图已写入：" + shotPath);
+
+        int shotCount = Mathf.Max(1, (int)GetFloatArg("-shotCount", 1f));
+        float shotEvery = Mathf.Max(0.02f, GetFloatArg("-shotEvery", 1f));
+
+        if (shotCount == 1)
+        {
+            ScreenCapture.CaptureScreenshot(shotPath, 1);
+            Debug.Log("[DemoCaptureAgent] 截图已写入：" + shotPath);
+        }
+        else
+        {
+            // 连拍：xxx_000.png, xxx_001.png ... 用于把过程录成视频，而不是只交一张静帧
+            string dir = Path.GetDirectoryName(shotPath) ?? ".";
+            string stem = Path.GetFileNameWithoutExtension(shotPath);
+            for (int i = 0; i < shotCount; i++)
+            {
+                string framePath = Path.Combine(dir, stem + "_" + i.ToString("000") + ".png");
+                ScreenCapture.CaptureScreenshot(framePath, 1);
+                Debug.Log("[DemoCaptureAgent] 连拍 " + (i + 1) + "/" + shotCount + "：" + framePath);
+                yield return new WaitForEndOfFrame();
+                yield return new WaitForSeconds(shotEvery);
+            }
+        }
 
         // 等文件落盘再退出
         yield return new WaitForSeconds(1.5f);

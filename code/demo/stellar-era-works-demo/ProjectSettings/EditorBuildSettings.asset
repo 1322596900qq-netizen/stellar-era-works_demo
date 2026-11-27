@@ -47,6 +47,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/MedievalBuild.unity
     guid: 9d05c398fe869aa4cae4132f5c57d3d6
+  - enabled: 1
+    path: Assets/Scenes/PathfindingShowcase.unity
+    guid: 3446815a49dfd5145a12d86879666460
+  - enabled: 1
+    path: Assets/Scenes/ExcavationShowcase.unity
+    guid: b7452b841de3b4a49ac726fbea2db739
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

@@ -4,6 +4,11 @@ using UnityEngine.Rendering;
 
 namespace PathfindingV8.UnityView
 {
+    /// <summary>
+    /// 2.5D 土壤与地形网格：
+    /// 网格仅负责土壤/地形表现与 4m 坡度通透膜，不再把整格涂死成方块马路；
+    /// 真实道路由 PathV8RoadRibbonMesh 按 7.0m 双车道 / 3.5m 单车道连续路带独立铺设在地表之上。
+    /// </summary>
     public sealed class PathV8TerrainMesh : MonoBehaviour
     {
         MeshFilter _mf;
@@ -25,9 +30,11 @@ namespace PathfindingV8.UnityView
             _mesh.indexFormat = IndexFormat.UInt32;
             _mf.sharedMesh = _mesh;
 
-            var shader = Shader.Find("StellarEra/PathV8TerrainVertex")
-                         ?? Shader.Find("Standard")
-                         ?? Shader.Find("Diffuse");
+            var shader = Shader.Find("StellarEra/PathV8TerrainVertex");
+            if (shader == null) shader = Resources.Load<Shader>("Shaders/PathV8TerrainVertex");
+            if (shader == null) shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Diffuse");
+            Debug.Log("[PathV8] terrain shader=" + (shader != null ? shader.name : "<null>"));
             _mat = new Material(shader);
             _mat.SetFloat("_CellSize", PathV8VisualScale.CellMeters);
             _mat.SetFloat("_OverlayAlpha", 0.30f);
@@ -58,11 +65,9 @@ namespace PathfindingV8.UnityView
                 float h = _hf.Height[i];
                 verts[i] = new Vector3(cx * cs, h, cy * cs);
                 uvs[i] = new Vector2(cx / (float)gw, cy / (float)gw);
-                var terrain = _space.GetTerrain(i);
-                colors[i] = TerrainTint(terrain, _hf.Morphs[i]);
+                colors[i] = TerrainTint(_space.GetTerrain(i), _hf.Morphs[i]);
             }
 
-            // Compute accurate world-space normals (drives 2.5D <15° / 15°~45° / >45° slope overlay!)
             for (int cy = 0; cy < gw; cy++)
             for (int cx = 0; cx < gw; cx++)
             {
@@ -71,7 +76,6 @@ namespace PathfindingV8.UnityView
                 float hR = cx < gw - 1 ? _hf.Height[_space.Idx(cx + 1, cy)] : _hf.Height[i];
                 float hD = cy > 0 ? _hf.Height[_space.Idx(cx, cy - 1)] : _hf.Height[i];
                 float hU = cy < gw - 1 ? _hf.Height[_space.Idx(cx, cy + 1)] : _hf.Height[i];
-                // Cross(tangentZ, tangentX) points UP (+Y) in Unity left-handed coordinates
                 var tx = new Vector3(cs * 2f, hR - hL, 0f);
                 var tz = new Vector3(0f, hU - hD, cs * 2f);
                 var n = Vector3.Cross(tz, tx).normalized;
@@ -105,19 +109,17 @@ namespace PathfindingV8.UnityView
 
         static Color TerrainTint(TerrainType t, PathV8HeightField.Morph m)
         {
-            // Alpha channel encodes medieval dirt road mask (1.0 = dirt road, 0.0 = natural terrain)
+            // Alpha 统一为 0：彻底取消格子方块路涂色，底层地表保持纯自然草地/土坡/岩壁
             switch (t)
             {
-                case TerrainType.Road:
-                    return new Color(0.56f, 0.42f, 0.26f, 1.0f); // Warm medieval packed dirt road
                 case TerrainType.Yellow:
-                    return new Color(0.42f, 0.49f, 0.29f, 0.0f); // Natural highland grass/earth
+                    return new Color(0.42f, 0.49f, 0.29f, 0.0f);
                 case TerrainType.Red:
                     return m == PathV8HeightField.Morph.Chasm
-                        ? new Color(0.28f, 0.23f, 0.19f, 0.0f)   // Dark rocky ravine
-                        : new Color(0.45f, 0.42f, 0.37f, 0.0f);  // Mountain cliff rock
+                        ? new Color(0.28f, 0.23f, 0.19f, 0.0f)
+                        : new Color(0.45f, 0.42f, 0.37f, 0.0f);
                 default:
-                    return new Color(0.30f, 0.49f, 0.27f, 0.0f); // Natural meadow green
+                    return new Color(0.34f, 0.52f, 0.30f, 0.0f);
             }
         }
     }

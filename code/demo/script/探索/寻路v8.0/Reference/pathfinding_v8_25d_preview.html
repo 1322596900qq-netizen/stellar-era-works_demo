@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>寻路算法 v8.0 · 2.5D 真实路宽(3.5m/7m)与混合寻路预览</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #9ec7e8; font-family: "Inter", "Microsoft YaHei", system-ui, sans-serif; color: #f8fafc;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #canvas-wrap { position: fixed; inset: 0; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+
+  .hud-panel {
+    position: fixed; top: 10px; left: 10px; z-index: 10;
+    background: rgba(15, 23, 42, 0.80); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 10px;
+    padding: 9px 12px; font-size: 12px; line-height: 1.5;
+    max-width: min(590px, calc(100vw - 140px));
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    pointer-events: none;
+  }
+  .hud-title { font-weight: 700; font-size: 13px; color: #fef08a; margin-bottom: 2px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .hud-row { color: #e2e8f0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .hud-row strong { color: #38bdf8; }
+  .hud-legend { margin-top: 4px; font-size: 11px; color: #cbd5e1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+  .top-right-bar {
+    position: fixed; top: 10px; right: 10px; z-index: 25;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  }
+  #btn-device-mode {
+    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px);
+    border: 1px solid rgba(56, 189, 248, 0.55); color: #e0f2fe;
+    border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 600;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+  }
+  #btn-device-mode:hover { background: rgba(2, 132, 199, 0.9); color: #fff; }
+
+  #toast {
+    background: rgba(15, 23, 42, 0.9); color: #fef08a;
+    border: 1px solid rgba(254, 240, 138, 0.35); border-radius: 8px;
+    padding: 7px 12px; font-size: 12px; opacity: 0; transform: translateY(-6px);
+    transition: opacity 0.2s, transform 0.2s; pointer-events: none; max-width: 260px; text-align: right;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  .mobile-pad {
+    position: fixed; right: 10px; bottom: 132px; z-index: 18;
+    display: none; flex-direction: column; gap: 6px;
+  }
+  body.mode-mobile .mobile-pad { display: flex; }
+  .mobile-pad button {
+    width: 42px; height: 42px; padding: 0; border-radius: 10px;
+    font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+  }
+  .mobile-pad .drag-toggle {
+    width: auto; min-width: 42px; height: 34px; padding: 0 8px; font-size: 11px; font-weight: 600;
+    background: rgba(2, 132, 199, 0.88); border-color: #38bdf8; color: #fff;
+  }
+
+  .controls {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 15;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    background: rgba(15, 23, 42, 0.84); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 12px;
+    padding: 8px 10px; max-width: calc(100vw - 16px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+  }
+  .btn-group { display: flex; gap: 4px; align-items: center; padding-right: 6px; border-right: 1px solid rgba(255,255,255,0.14); }
+  .btn-group:last-child { border-right: none; padding-right: 0; }
+  button {
+    appearance: none; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(30, 41, 59, 0.88); color: #e2e8f0;
+    border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+  }
+  button:hover { background: rgba(51, 65, 85, 0.96); border-color: rgba(255,255,255,0.34); }
+  button.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; font-weight: 600; }
+  button.warn { background: rgba(180, 83, 9, 0.84); border-color: rgba(251, 191, 36, 0.45); color: #fef3c7; }
+  button.warn:hover { background: rgba(217, 119, 6, 0.94); }
+
+  .hint {
+    position: fixed; bottom: 72px; right: 12px; z-index: 10;
+    background: rgba(15, 23, 42, 0.72); color: #cbd5e1;
+    font-size: 11px; padding: 5px 10px; border-radius: 6px; pointer-events: none;
+  }
+
+  body.mode-mobile .hud-panel { padding: 7px 10px; font-size: 11px; max-width: calc(100vw - 134px); }
+  body.mode-mobile .hud-legend { display: none; }
+  body.mode-mobile .hint { display: none; }
+  body.mode-mobile .controls { bottom: 8px; width: calc(100vw - 14px); padding: 7px 6px; gap: 5px; }
+  body.mode-mobile .btn-group { border-right: none; padding-right: 0; gap: 4px; }
+  body.mode-mobile .controls button { padding: 8px 9px; font-size: 12px; min-height: 36px; }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+
+<div class="hud-panel">
+  <div class="hud-title">
+    <span>PathV8 2.5D · 真实路宽(3.5m/7m)与网格解耦预览</span>
+    <span id="hud-time">t=0.0s</span>
+    <span id="hud-cam-label" style="color:#38bdf8;">视角: 城镇鸟瞰</span>
+  </div>
+  <div class="hud-row">
+    <span>LRU近200命中: <strong id="hud-hit200">100%</strong></span>
+    <span>累计: <strong id="hud-cum">100%</strong></span>
+    <span>建筑: <strong id="hud-bld">123/123</strong></span>
+    <span>行走: <strong id="hud-walk">100/100</strong></span>
+    <span>重规划: <strong id="hud-reroute">0</strong></span>
+  </div>
+  <div class="hud-legend">
+    <span><i class="dot" style="background:#f5f7fa"></i>&lt;15° 土壤平原(4m格)</span>
+    <span><i class="dot" style="background:#facc15"></i>15°~45° 斜坡</span>
+    <span><i class="dot" style="background:#ef4444"></i>&gt;45° 陡壁</span>
+    <span><i class="dot" style="background:#8f6b42"></i>双道主路 7.0m</span>
+    <span><i class="dot" style="background:#b0895a"></i>单道支路 3.5m</span>
+    <span><i class="dot" style="background:#38bdf8"></i>常规路径</span>
+    <span><i class="dot" style="background:#fb923c"></i>跟拍路径</span>
+  </div>
+</div>
+
+<div class="top-right-bar">
+  <button id="btn-device-mode">💻 电脑交互</button>
+  <div id="toast"></div>
+</div>
+
+<div class="mobile-pad">
+  <button id="btn-touch-drag" class="drag-toggle" title="切换单指拖动行为">单指: 平移</button>
+  <button id="btn-zoom-in" title="放大">＋</button>
+  <button id="btn-zoom-out" title="缩小">－</button>
+  <button id="btn-rot-left" title="向左旋转">↺</button>
+  <button id="btn-rot-right" title="向右旋转">↻</button>
+</div>
+
+<div class="hint" id="hint-text">左键拖拽旋转 · 右键/Shift拖拽平移 · 滚轮缩放 · WASD移动</div>
+
+<div class="controls">
+  <div class="btn-group">
+    <button id="btn-fullmap">全图全景</button>
+    <button id="btn-overview" class="active">城镇鸟瞰</button>
+    <button id="btn-follow">跟拍小人</button>
+  </div>
+  <div class="btn-group">
+    <button id="btn-s1" class="active">1x 原速</button>
+    <button id="btn-s5">5x</button>
+    <button id="btn-s10">10x</button>
+  </div>
+  <div class="btn-group">
+    <button id="btn-overlay" class="active">坡度膜: 开</button>
+    <button id="btn-paths" class="active">路径线: 开</button>
+  </div>
+  <div class="btn-group">
+    <button id="btn-mut-mtn" class="warn">⛰️ 山体突变</button>
+    <button id="btn-mut-chasm" class="warn">🕳️ 天堑突变</button>
+    <button id="btn-mut-road" class="warn">🛤️ 道路变更</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+  // ===== 1. World & Grid Constants =====
+  // 网格只管土壤/地形与寻路索引；道路是独立于网格的连续真实路带（单道 3.5m / 双道 7.0m）
+  const GRID_W = 84;
+  const CHUNK_M = 10;
+  const HALF_W = (GRID_W * CHUNK_M) * 0.5;
+  const CENTER = GRID_W >> 1;
+  const AGENT_COUNT = 100;
+
+  const ROAD_DOUBLE_W = 7.0; // 双车道主干泥土大道（米）
+  const ROAD_SINGLE_W = 3.5; // 单车道乡间泥土支路（米）
+
+  const T_GREEN = 0, T_YELLOW = 1, T_RED = 2, T_ROAD = 3;
+  const MORPH_NONE = 0, MORPH_PEAK = 1, MORPH_CHASM = 2;
+
+  let rngState = 20261126 >>> 0;
+  function rand() {
+    rngState = (rngState * 1664525 + 1013904223) >>> 0;
+    return (rngState & 0xffffff) / 16777216;
+  }
+  function randInt(lo, hi) { return lo + Math.floor(rand() * (hi - lo)); }
+
+  function hash2(x, y, seed) {
+    let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1274126177);
+    n = Math.imul(n ^ (n >>> 13), 1274126177) >>> 0;
+    return (n & 0xffffff) / 16777216;
+  }
+  function noise2(x, y, seed) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed);
+    const c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+  }
+  function fbm(x, y, seed) {
+    return 0.55 * noise2(x, y, seed) + 0.30 * noise2(x * 2.1, y * 2.1, seed) + 0.15 * noise2(x * 4.3, y * 4.3, seed);
+  }
+
+  const NODE_COUNT = GRID_W * GRID_W;
+  const terrain = new Uint8Array(NODE_COUNT);
+  const morphs = new Uint8Array(NODE_COUNT);
+  const isBuilding = new Uint8Array(NODE_COUNT);
+  const versions = new Uint32Array(NODE_COUNT);
+  const regions = new Int32Array(NODE_COUNT);
+  const heights = new Float32Array(NODE_COUNT);
+
+  // 网格 -> 连续道路空间索引：记录穿过该格的最近道路投影点与道路宽度(3.5m/7.0m)
+  const cellRoadSnapX = new Float32Array(NODE_COUNT);
+  const cellRoadSnapZ = new Float32Array(NODE_COUNT);
+  const cellRoadWidth = new Float32Array(NODE_COUNT); // 0 = 无路, 3.5 = 单道, 7.0 = 双道
+  const cellRoadSegId = new Int32Array(NODE_COUNT).fill(-1);
+
+  const roadSegments = []; // { id, width, points: [{x,z}], cells: [], active: true }
+  let roadMutToggle = false;
+
+  const idx = (x, y) => y * GRID_W + x;
+  const nodeToWorldXZ = (id) => {
+    const cx = id % GRID_W, cy = (id / GRID_W) | 0;
+    return [cx * CHUNK_M - HALF_W, cy * CHUNK_M - HALF_W];
+  };
+  const worldToCell = (wx, wz) => {
+    const cx = Math.max(0, Math.min(GRID_W - 1, Math.round((wx + HALF_W) / CHUNK_M)));
+    const cy = Math.max(0, Math.min(GRID_W - 1, Math.round((wz + HALF_W) / CHUNK_M)));
+    return idx(cx, cy);
+  };
+
+  function isNearBuilding(id) {
+    if (isBuilding[id]) return true;
+    const cx = id % GRID_W, cy = (id / GRID_W) | 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_W && isBuilding[idx(nx, ny)]) return true;
+      }
+    }
+    return false;
+  }
+
+  // ===== 2. Build Real Continuous Road Splines (7.0m Double-Lane & 3.5m Single-Lane) =====
+  function addRoadPolyline(points, width) {
+    const segId = roadSegments.length;
+    const cellsSet = new Set();
+    // 沿真实中心线每 3m 采样一次，将穿过的网格登记为“道路入口/低代价通行索引”
+    // 并缓存该格内精确的道路中心线吸附点 (cellRoadSnapX/Z)，寻路时自动吸附到真实路带！
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const steps = Math.max(2, Math.ceil(len / 3.0));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const px = a.x + (b.x - a.x) * t;
+        const pz = a.z + (b.z - a.z) * t;
+        const cid = worldToCell(px, pz);
+        cellsSet.add(cid);
+        if (width >= cellRoadWidth[cid]) {
+          terrain[cid] = T_ROAD;
+          cellRoadSnapX[cid] = px;
+          cellRoadSnapZ[cid] = pz;
+          cellRoadWidth[cid] = width;
+          cellRoadSegId[cid] = segId;
+        }
+      }
+    }
+    roadSegments.push({ id: segId, width, points, cells: Array.from(cellsSet), active: true });
+  }
+
+  function buildRoadNetwork() {
+    // 1) 双车道 7.0m 环形大道（内环半径 100m，外环半径 200m）—— 真正平滑圆环，无锯齿方块！
+    for (const rMeters of [100, 200]) {
+      const ringPts = [];
+      const N = rMeters === 100 ? 48 : 72;
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        ringPts.push({ x: Math.cos(a) * rMeters, z: Math.sin(a) * rMeters });
+      }
+      addRoadPolyline(ringPts, ROAD_DOUBLE_W);
+    }
+
+    // 2) 双车道 7.0m 东西 & 南北十字主干大道（宽 7m，直通四方工业/农业/森林/高新区）
+    addRoadPolyline([{ x: -330, z: 0 }, { x: 330, z: 0 }], ROAD_DOUBLE_W);
+    addRoadPolyline([{ x: 0, z: -330 }, { x: 0, z: 330 }], ROAD_DOUBLE_W);
+
+    // 3) 单车道 3.5m 乡间支路（连接外环与四个外围分区的平滑弯道）
+    const branches = [
+      [{ x: -200, z: -260 }, { x: -110, z: -245 }, { x: 0, z: -250 }, { x: 110, z: -245 }, { x: 200, z: -260 }],
+      [{ x: -200, z: 260 }, { x: -110, z: 245 }, { x: 0, z: 250 }, { x: 110, z: 245 }, { x: 200, z: 260 }],
+      [{ x: -255, z: -140 }, { x: -245, z: 0 }, { x: -255, z: 140 }],
+      [{ x: 255, z: -140 }, { x: 245, z: 0 }, { x: 255, z: 140 }],
+      [{ x: -140, z: -140 }, { x: -72, z: -72 }],
+      [{ x: 140, z: -140 }, { x: 72, z: -72 }],
+      [{ x: -140, z: 140 }, { x: -72, z: 72 }],
+      [{ x: 140, z: 140 }, { x: 72, z: 72 }]
+    ];
+    for (const pts of branches) addRoadPolyline(pts, ROAD_SINGLE_W);
+  }
+
+  // ===== 3. Generate 7-Zone Medieval Town =====
+  const zones = { core: [], commercial: [], residential: [], forest: [], industrial: [], agriculture: [], hightech: [] };
+  const allBuildings = [];
+
+  function initWorld() {
+    for (let cy = 0; cy < GRID_W; cy++) {
+      for (let cx = 0; cx < GRID_W; cx++) {
+        const id = idx(cx, cy);
+        const distC = Math.hypot(cx - CENTER, cy - CENTER);
+        const n = fbm(cx * 0.085 + 2.1, cy * 0.085 + 3.7, 20261126);
+        const ridge = Math.abs(fbm(cx * 0.055 - 3.3, cy * 0.055 + 1.9, 20261126) - 0.5);
+        let t = T_GREEN;
+        if (distC < 22) t = n > 0.70 ? T_YELLOW : T_GREEN;
+        else if (ridge < 0.032) t = T_RED;
+        else if (n > 0.68) t = T_RED;
+        else if (n > 0.54) t = T_YELLOW;
+        terrain[id] = t;
+        versions[id] = 1;
+      }
+    }
+
+    buildRoadNetwork();
+
+    function spawnZone(name, count, sampler) {
+      let tries = 0;
+      while (zones[name].length < count && tries < count * 50) {
+        tries++;
+        const [cx, cy] = sampler();
+        if (cx < 4 || cx >= GRID_W - 4 || cy < 4 || cy >= GRID_W - 4) continue;
+        const id = idx(cx, cy);
+        if (terrain[id] === T_RED || terrain[id] === T_ROAD || isBuilding[id]) continue;
+        let close = false;
+        for (let dy = -2; dy <= 2 && !close; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = cx + dx, ny = cy + dy;
+            if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_W && isBuilding[idx(nx, ny)]) { close = true; break; }
+          }
+        }
+        if (close) continue;
+        terrain[id] = T_GREEN;
+        isBuilding[id] = 1;
+        const b = { id, cx, cy, zone: name };
+        zones[name].push(b);
+        allBuildings.push(b);
+      }
+    }
+    const sampleRing = (rMin, rMax) => {
+      const a = rand() * Math.PI * 2;
+      const r = Math.sqrt(rMin * rMin + rand() * (rMax * rMax - rMin * rMin));
+      return [Math.round(CENTER + Math.cos(a) * r), Math.round(CENTER + Math.sin(a) * r)];
+    };
+
+    spawnZone('core', 18, () => sampleRing(2, 8));
+    spawnZone('commercial', 20, () => sampleRing(11, 16));
+    spawnZone('residential', 28, () => sampleRing(17, 24));
+    spawnZone('forest', 16, () => [randInt(6, 22), randInt(24, 60)]);
+    spawnZone('industrial', 16, () => [randInt(62, 78), randInt(24, 60)]);
+    spawnZone('agriculture', 16, () => [randInt(20, 64), randInt(6, 20)]);
+    spawnZone('hightech', 16, () => [randInt(20, 64), randInt(64, 78)]);
+
+    rebuildRegions();
+    const mainReg = regions[idx(CENTER, CENTER)];
+    allBuildings.length = 0;
+    for (const k of Object.keys(zones)) {
+      zones[k] = zones[k].filter(b => regions[b.id] === mainReg);
+      for (const b of zones[k]) allBuildings.push(b);
+    }
+
+    rebuildHeightField();
+  }
+
+  function rebuildRegions() {
+    regions.fill(-1);
+    let regId = 0;
+    const q = new Int32Array(NODE_COUNT);
+    for (let i = 0; i < NODE_COUNT; i++) {
+      if (terrain[i] === T_RED || regions[i] >= 0) continue;
+      let h = 0, t = 0;
+      q[t++] = i;
+      regions[i] = regId;
+      while (h < t) {
+        const cur = q[h++];
+        const cx = cur % GRID_W, cy = (cur / GRID_W) | 0;
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (const [dx, dy] of dirs) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_W) continue;
+          const nid = idx(nx, ny);
+          if (terrain[nid] !== T_RED && regions[nid] < 0) {
+            regions[nid] = regId;
+            q[t++] = nid;
+          }
+        }
+      }
+      regId++;
+    }
+  }
+
+  function rebuildHeightField() {
+    for (let i = 0; i < NODE_COUNT; i++) {
+      if (isNearBuilding(i) || terrain[i] === T_ROAD) {
+        morphs[i] = MORPH_NONE;
+        heights[i] = 0;
+        continue;
+      }
+      const t = terrain[i];
+      const cx = i % GRID_W, cy = (i / GRID_W) | 0;
+      if (t === T_RED) {
+        const n = fbm(cx * 0.1 + 1.2, cy * 0.1 + 2.7, 991);
+        const ridge = Math.abs(fbm(cx * 0.06 - 2.1, cy * 0.06 + 0.4, 991) - 0.5);
+        const isChasm = (ridge < 0.04 || n < 0.42);
+        morphs[i] = isChasm ? MORPH_CHASM : MORPH_PEAK;
+        heights[i] = isChasm ? (-8 - (1 - n) * 5.5) : (12 + n * 7.5);
+      } else if (t === T_YELLOW) {
+        morphs[i] = MORPH_NONE;
+        heights[i] = 3.5 + hash2(cx, cy, 33) * 4.2;
+      } else {
+        morphs[i] = MORPH_NONE;
+        heights[i] = 0;
+      }
+    }
+    smoothHeights(2);
+    flattenBuildingsAndRoads();
+  }
+
+  function smoothHeights(passes) {
+    const tmp = new Float32Array(NODE_COUNT);
+    for (let p = 0; p < passes; p++) {
+      for (let i = 0; i < NODE_COUNT; i++) {
+        const cx = i % GRID_W, cy = (i / GRID_W) | 0;
+        let sum = heights[i], cnt = 1;
+        if (cx > 0) { sum += heights[i - 1]; cnt++; }
+        if (cx < GRID_W - 1) { sum += heights[i + 1]; cnt++; }
+        if (cy > 0) { sum += heights[i - GRID_W]; cnt++; }
+        if (cy < GRID_W - 1) { sum += heights[i + GRID_W]; cnt++; }
+        tmp[i] = morphs[i] !== MORPH_NONE ? heights[i] * 0.75 + (sum / cnt) * 0.25 : (sum / cnt);
+      }
+      heights.set(tmp);
+    }
+  }
+
+  function flattenBuildingsAndRoads() {
+    for (let i = 0; i < NODE_COUNT; i++) {
+      if (isBuilding[i]) {
+        const bx = i % GRID_W, by = (i / GRID_W) | 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = bx + dx, ny = by + dy;
+            if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_W) continue;
+            const nid = idx(nx, ny);
+            if (terrain[nid] !== T_RED || (dx === 0 && dy === 0)) heights[nid] = 0;
+          }
+        }
+      } else if (terrain[i] === T_ROAD) {
+        heights[i] = 0;
+      }
+    }
+  }
+
+  function sampleWorldY(wx, wz) {
+    const fx = (wx + HALF_W) / CHUNK_M;
+    const fz = (wz + HALF_W) / CHUNK_M;
+    const x0 = Math.max(0, Math.min(GRID_W - 1, Math.floor(fx)));
+    const z0 = Math.max(0, Math.min(GRID_W - 1, Math.floor(fz)));
+    const x1 = Math.min(x0 + 1, GRID_W - 1);
+    const z1 = Math.min(z0 + 1, GRID_W - 1);
+    const tx = Math.max(0, Math.min(1, fx - x0));
+    const tz = Math.max(0, Math.min(1, fz - z0));
+    const h00 = heights[idx(x0, z0)], h10 = heights[idx(x1, z0)];
+    const h01 = heights[idx(x0, z1)], h11 = heights[idx(x1, z1)];
+    return (h00 + (h10 - h00) * tx) * (1 - tz) + (h01 + (h11 - h01) * tx) * tz;
+  }
+
+  // ===== 4. Hybrid A* + Versioned LRU + Continuous Road Waypoint Snapping =====
+  const lru = new Map();
+  const LRU_CAP = 512;
+  let totalReq = 0, lruHits = 0, reroutes = 0;
+  const recentRing = new Uint8Array(200);
+  let recentIdx = 0, recentCount = 0;
+
+  function recordHit(isHit) {
+    totalReq++;
+    if (isHit) lruHits++;
+    recentRing[recentIdx] = isHit ? 1 : 0;
+    recentIdx = (recentIdx + 1) % 200;
+    if (recentCount < 200) recentCount++;
+  }
+
+  const gScore = new Float32Array(NODE_COUNT);
+  const parentArr = new Int32Array(NODE_COUNT);
+  const closedGen = new Uint32Array(NODE_COUNT);
+  const openGen = new Uint32Array(NODE_COUNT);
+  let searchGen = 1;
+
+  function astar(start, goal) {
+    if (terrain[start] === T_RED || terrain[goal] === T_RED) return null;
+    if (regions[start] !== regions[goal]) return null;
+    if (start === goal) return [start];
+
+    searchGen++;
+    const gx = goal % GRID_W, gy = (goal / GRID_W) | 0;
+    const heapIds = [], heapF = [];
+    const push = (id, f) => {
+      heapIds.push(id); heapF.push(f);
+      let i = heapIds.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapF[p] <= heapF[i]) break;
+        [heapIds[i], heapIds[p]] = [heapIds[p], heapIds[i]];
+        [heapF[i], heapF[p]] = [heapF[p], heapF[i]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = heapIds[0];
+      const lastId = heapIds.pop(), lastF = heapF.pop();
+      if (heapIds.length > 0) {
+        heapIds[0] = lastId; heapF[0] = lastF;
+        let i = 0, n = heapIds.length;
+        while (true) {
+          let l = (i << 1) + 1, r = l + 1, sm = i;
+          if (l < n && heapF[l] < heapF[sm]) sm = l;
+          if (r < n && heapF[r] < heapF[sm]) sm = r;
+          if (sm === i) break;
+          [heapIds[i], heapIds[sm]] = [heapIds[sm], heapIds[i]];
+          [heapF[i], heapF[sm]] = [heapF[sm], heapF[i]];
+          i = sm;
+        }
+      }
+      return top;
+    };
+
+    const hEst = (id) => Math.hypot((id % GRID_W) - gx, ((id / GRID_W) | 0) - gy) * 0.22;
+    openGen[start] = searchGen;
+    gScore[start] = 0;
+    parentArr[start] = -1;
+    push(start, hEst(start));
+
+    const dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+    let found = false;
+    while (heapIds.length > 0) {
+      const cur = pop();
+      if (closedGen[cur] === searchGen) continue;
+      closedGen[cur] = searchGen;
+      if (cur === goal) { found = true; break; }
+      const cx = cur % GRID_W, cy = (cur / GRID_W) | 0;
+      const cg = gScore[cur];
+      for (let d = 0; d < 8; d++) {
+        const nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+        if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_W) continue;
+        const nid = idx(nx, ny);
+        if (closedGen[nid] === searchGen || terrain[nid] === T_RED) continue;
+        if (d >= 4 && (terrain[idx(nx, cy)] === T_RED || terrain[idx(cx, ny)] === T_RED)) continue;
+        // 双道 7m 主路代价 0.22，单道 3.5m 支路代价 0.32，草地 1.0，斜坡 1.9
+        const rw = cellRoadWidth[nid];
+        const step = (terrain[nid] === T_ROAD && rw > 0)
+          ? (rw >= 6.0 ? 0.22 : 0.32)
+          : (terrain[nid] === T_YELLOW ? 1.9 : 1.0);
+        const ng = cg + dirs[d][2] * step;
+        if (openGen[nid] !== searchGen || ng < gScore[nid]) {
+          openGen[nid] = searchGen;
+          gScore[nid] = ng;
+          parentArr[nid] = cur;
+          push(nid, ng + hEst(nid));
+        }
+      }
+    }
+    if (!found) return null;
+    const rev = [];
+    for (let c = goal; c !== -1; c = parentArr[c]) rev.push(c);
+    rev.reverse();
+    return rev;
+  }
+
+  // 将格子节点转为“真实世界航点”：若格内有 3.5m/7.0m 道路，则吸附到真实道路中心线并按双道靠右偏移！
+  function nodeToSnappedWaypoint(nodeId, prevNodeId) {
+    if (terrain[nodeId] === T_ROAD && cellRoadWidth[nodeId] > 0) {
+      let wx = cellRoadSnapX[nodeId];
+      let wz = cellRoadSnapZ[nodeId];
+      // 双车道 7.0m：按行进方向靠右偏移 +1.65m（形成真实双向靠右通行）；单道 3.5m：微偏 +0.45m
+      if (prevNodeId !== undefined && prevNodeId >= 0) {
+        const [px, pz] = (terrain[prevNodeId] === T_ROAD && cellRoadWidth[prevNodeId] > 0)
+          ? [cellRoadSnapX[prevNodeId], cellRoadSnapZ[prevNodeId]]
+          : nodeToWorldXZ(prevNodeId);
+        const dx = wx - px, dz = wz - pz;
+        const len = Math.hypot(dx, dz);
+        if (len > 0.5) {
+          const laneOff = cellRoadWidth[nodeId] >= 6.0 ? 1.65 : 0.45;
+          // 右手法则：前进方向 (dx, dz) 的右侧是 (-dz, dx)
+          wx += (-dz / len) * laneOff;
+          wz += (dx / len) * laneOff;
+        }
+      }
+      return [wx, wz];
+    }
+    return nodeToWorldXZ(nodeId);
+  }
+
+  function requestPath(start, goal, cacheable) {
+    const key = start * 100000 + goal;
+    if (cacheable && lru.has(key)) {
+      const entry = lru.get(key);
+      let valid = true;
+      for (let i = 0; i < entry.path.length; i++) {
+        if (versions[entry.path[i]] !== entry.vers[i] || terrain[entry.path[i]] === T_RED) { valid = false; break; }
+      }
+      if (valid) {
+        lru.delete(key); lru.set(key, entry);
+        recordHit(true);
+        return entry.path;
+      }
+      lru.delete(key);
+    }
+    recordHit(false);
+    const p = astar(start, goal);
+    if (p && cacheable) {
+      const vers = new Uint32Array(p.length);
+      for (let i = 0; i < p.length; i++) vers[i] = versions[p[i]];
+      if (lru.size >= LRU_CAP) lru.delete(lru.keys().next().value);
+      lru.set(key, { path: p, vers });
+    }
+    return p;
+  }
+
+  // ===== 5. Three.js Scene Setup =====
+  initWorld();
+  const wrap = document.getElementById('canvas-wrap');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.94;
+  wrap.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#9ec7e8');
+  scene.fog = new THREE.Fog('#9ec7e8', 650, 1550);
+
+  const hemi = new THREE.HemisphereLight('#faf8f2', '#8fa878', 0.58);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#fff6e5', 0.78);
+  sun.position.set(160, 260, 120);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 20; sun.shadow.camera.far = 750;
+  const sc = 320;
+  sun.shadow.camera.left = -sc; sun.shadow.camera.right = sc;
+  sun.shadow.camera.top = sc; sun.shadow.camera.bottom = -sc;
+  scene.add(sun);
+
+  const camera = new THREE.PerspectiveCamera(44, wrap.clientWidth / wrap.clientHeight, 0.5, 2600);
+
+  // ===== 6. 2.5D Soil Terrain Mesh (NO blocky road tiles painted on terrain!) =====
+  const terrainUniforms = {
+    uCellSize: { value: 4.0 },
+    uOverlayAlpha: { value: 0.30 },
+    uShowOverlay: { value: 1.0 },
+    uLightDir: { value: sun.position.clone().normalize() }
+  };
+
+  const terrainMat = new THREE.ShaderMaterial({
+    uniforms: terrainUniforms,
+    vertexShader: `
+      attribute vec3 aColor;
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying vec3 vColor;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vNormal = normalize(mat3(modelMatrix) * normal);
+        vColor = aColor;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uCellSize;
+      uniform float uOverlayAlpha;
+      uniform float uShowOverlay;
+      uniform vec3 uLightDir;
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying vec3 vColor;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      void main() {
+        vec3 n = normalize(vNormal);
+        float ndl = clamp(dot(n, uLightDir), 0.0, 1.0);
+        float gv = hash21(floor(vWorldPos.xz * 0.4)) * 0.04 - 0.02;
+        vec3 baseCol = vColor + vec3(gv * 0.5, gv, gv * 0.4);
+        vec3 lit = baseCol * (0.52 + 0.56 * ndl);
+
+        if (uShowOverlay > 0.5) {
+          float slopeDeg = degrees(acos(clamp(n.y, 0.0, 1.0)));
+          vec3 passCol = slopeDeg < 15.0 ? vec3(0.96, 0.97, 0.98)
+                       : (slopeDeg <= 45.0 ? vec3(0.98, 0.84, 0.18) : vec3(0.92, 0.20, 0.18));
+          vec2 uv = vWorldPos.xz / uCellSize;
+          vec2 fw = max(fwidth(uv), vec2(0.001));
+          vec2 gr = abs(fract(uv - 0.5) - 0.5) / fw;
+          float line = 1.0 - smoothstep(0.6, 1.8, min(gr.x, gr.y));
+          vec3 ov = mix(lit, passCol, uOverlayAlpha);
+          lit = mix(ov, passCol, clamp(line * uOverlayAlpha * 1.45, 0.0, 1.0));
+        }
+        gl_FragColor = vec4(lit, 1.0);
+      }
+    `,
+    extensions: { derivatives: true }
+  });
+
+  const terrainGeo = new THREE.BufferGeometry();
+  const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+  terrainMesh.receiveShadow = true;
+  scene.add(terrainMesh);
+
+  function rebuildTerrainMesh() {
+    const verts = new Float32Array(NODE_COUNT * 3);
+    const norms = new Float32Array(NODE_COUNT * 3);
+    const cols = new Float32Array(NODE_COUNT * 3);
+
+    for (let cy = 0; cy < GRID_W; cy++) {
+      for (let cx = 0; cx < GRID_W; cx++) {
+        const i = idx(cx, cy);
+        verts[i * 3] = cx * CHUNK_M - HALF_W;
+        verts[i * 3 + 1] = heights[i];
+        verts[i * 3 + 2] = cy * CHUNK_M - HALF_W;
+
+        const t = terrain[i];
+        if (t === T_YELLOW) { cols[i*3]=0.62; cols[i*3+1]=0.74; cols[i*3+2]=0.44; }
+        else if (t === T_RED) {
+          if (morphs[i] === MORPH_CHASM) { cols[i*3]=0.36; cols[i*3+1]=0.31; cols[i*3+2]=0.26; }
+          else { cols[i*3]=0.55; cols[i*3+1]=0.53; cols[i*3+2]=0.48; }
+        } else { cols[i*3]=0.64; cols[i*3+1]=0.80; cols[i*3+2]=0.50; }
+      }
+    }
+
+    for (let cy = 0; cy < GRID_W; cy++) {
+      for (let cx = 0; cx < GRID_W; cx++) {
+        const i = idx(cx, cy);
+        const hL = cx > 0 ? heights[idx(cx - 1, cy)] : heights[i];
+        const hR = cx < GRID_W - 1 ? heights[idx(cx + 1, cy)] : heights[i];
+        const hD = cy > 0 ? heights[idx(cx, cy - 1)] : heights[i];
+        const hU = cy < GRID_W - 1 ? heights[idx(cx, cy + 1)] : heights[i];
+        const nx = -(hR - hL), ny = CHUNK_M * 2, nz = -(hU - hD);
+        const len = Math.hypot(nx, ny, nz) || 1;
+        norms[i * 3] = nx / len; norms[i * 3 + 1] = ny / len; norms[i * 3 + 2] = nz / len;
+      }
+    }
+
+    const indices = [];
+    for (let cy = 0; cy < GRID_W - 1; cy++) {
+      for (let cx = 0; cx < GRID_W - 1; cx++) {
+        const a = idx(cx, cy), b = idx(cx + 1, cy), c = idx(cx, cy + 1), d = idx(cx + 1, cy + 1);
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    terrainGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    terrainGeo.setAttribute('normal', new THREE.BufferAttribute(norms, 3));
+    terrainGeo.setAttribute('aColor', new THREE.BufferAttribute(cols, 3));
+    terrainGeo.setIndex(indices);
+    terrainGeo.computeBoundingSphere();
+  }
+  rebuildTerrainMesh();
+
+  // ===== 7. Real Continuous Road Ribbon Meshes (7.0m Double-Lane & 3.5m Single-Lane) =====
+  const roadGroup = new THREE.Group();
+  scene.add(roadGroup);
+
+  function createRoadTexture(isDouble) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    // Warm packed-earth medieval dirt road base
+    ctx.fillStyle = isDouble ? '#8e6b43' : '#a37f54';
+    ctx.fillRect(0, 0, 128, 128);
+    // Subtle organic grain
+    for (let k = 0; k < 600; k++) {
+      ctx.fillStyle = (k % 2 === 0) ? 'rgba(65,45,25,0.12)' : 'rgba(225,200,165,0.10)';
+      ctx.fillRect((k * 37) % 128, (k * 53) % 128, 2, 2);
+    }
+    // Soft road shoulder edges
+    ctx.fillStyle = 'rgba(72,56,36,0.38)';
+    ctx.fillRect(0, 0, 7, 128);
+    ctx.fillRect(121, 0, 7, 128);
+    if (isDouble) {
+      // Subtle center grass/worn divider strip on 7m double-lane road (clearly shows 2 lanes!)
+      ctx.fillStyle = 'rgba(122,138,88,0.34)';
+      ctx.fillRect(60, 0, 8, 128);
+      // Faint cart wheel ruts in each 3.5m lane
+      ctx.fillStyle = 'rgba(70,48,26,0.22)';
+      ctx.fillRect(22, 0, 5, 128);
+      ctx.fillRect(42, 0, 5, 128);
+      ctx.fillRect(81, 0, 5, 128);
+      ctx.fillRect(101, 0, 5, 128);
+    } else {
+      // Single 3.5m lane cart ruts
+      ctx.fillStyle = 'rgba(70,48,26,0.20)';
+      ctx.fillRect(36, 0, 6, 128);
+      ctx.fillRect(86, 0, 6, 128);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  const doubleRoadMat = new THREE.MeshStandardMaterial({
+    map: createRoadTexture(true), roughness: 0.92, metalness: 0.0,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+  const singleRoadMat = new THREE.MeshStandardMaterial({
+    map: createRoadTexture(false), roughness: 0.92, metalness: 0.0,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+  });
+
+  function rebuildRoadMeshes() {
+    while (roadGroup.children.length > 0) {
+      const m = roadGroup.children.pop();
+      if (m.geometry) m.geometry.dispose();
+    }
+    for (const seg of roadSegments) {
+      if (!seg.active) continue;
+      // Subdivide long segments every ~8m so road smoothly hugs terrain elevation
+      const pts = [];
+      for (let i = 0; i < seg.points.length - 1; i++) {
+        const a = seg.points[i], b = seg.points[i + 1];
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        const subs = Math.max(1, Math.ceil(len / 8));
+        for (let s = 0; s < subs; s++) {
+          const t = s / subs;
+          pts.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+        }
+      }
+      pts.push(seg.points[seg.points.length - 1]);
+
+      const halfW = seg.width * 0.5;
+      const yLift = seg.width >= 6.0 ? 0.14 : 0.10;
+      const verts = [], uvs = [], indices = [];
+      let distAcc = 0;
+
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        let tx = next.x - prev.x, tz = next.z - prev.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        tx /= tl; tz /= tl;
+        // Perpendicular left/right
+        const rx = -tz, rz = tx;
+        if (i > 0) distAcc += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+
+        const lx = p.x - rx * halfW, lz = p.z - rz * halfW;
+        const rxp = p.x + rx * halfW, rzp = p.z + rz * halfW;
+        const ly = sampleWorldY(lx, lz) + yLift;
+        const ry = sampleWorldY(rxp, rzp) + yLift;
+
+        verts.push(lx, ly, lz, rxp, ry, rzp);
+        uvs.push(0, distAcc / 12, 1, distAcc / 12);
+
+        if (i > 0) {
+          const base = (i - 1) * 2;
+          indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const mesh = new THREE.Mesh(geo, seg.width >= 6.0 ? doubleRoadMat : singleRoadMat);
+      mesh.receiveShadow = true;
+      roadGroup.add(mesh);
+    }
+  }
+  rebuildRoadMeshes();
+
+  // ===== 8. Spawn ALL Buildings =====
+  const buildingGroup = new THREE.Group();
+  scene.add(buildingGroup);
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#eae5d8', roughness: 0.86, metalness: 0.02 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#b6b4aa', roughness: 0.88, metalness: 0.04 });
+  const roofColors = {
+    core: '#c96f4b', commercial: '#d69d5c', residential: '#d6b385',
+    forest: '#8b6f4e', industrial: '#7c7872', agriculture: '#cfa968', hightech: '#6487a8'
+  };
+  const roofMats = {};
+  for (const k of Object.keys(roofColors)) {
+    roofMats[k] = new THREE.MeshStandardMaterial({ color: roofColors[k], roughness: 0.82, metalness: 0.04 });
+  }
+
+  for (let i = 0; i < allBuildings.length; i++) {
+    const b = allBuildings[i];
+    const [wx, wz] = nodeToWorldXZ(b.id);
+    const wy = sampleWorldY(wx, wz);
+    const g = new THREE.Group();
+    const isCore = b.zone === 'core' || b.zone === 'hightech';
+    const w = isCore ? 6.2 : 4.8, d = isCore ? 5.6 : 4.2, h = isCore ? 5.2 : 3.4;
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), isCore ? stoneMat : wallMat);
+    body.position.y = h * 0.5 - 0.1;
+    body.castShadow = true; body.receiveShadow = true;
+    g.add(body);
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, isCore ? 3.4 : 2.3, 4), roofMats[b.zone]);
+    roof.position.y = h + (isCore ? 1.55 : 1.0);
+    roof.rotation.y = Math.PI * 0.25;
+    roof.castShadow = true;
+    g.add(roof);
+
+    g.position.set(wx, wy, wz);
+    g.rotation.y = ((i * 37) % 360) * Math.PI / 180;
+    buildingGroup.add(g);
+  }
+
+  // ===== 9. Spawn 100 Chibi Villagers (with Real-Road Snapping & Lane Offset) =====
+  const villagerGroup = new THREE.Group();
+  scene.add(villagerGroup);
+  const pathLineGroup = new THREE.Group();
+  scene.add(pathLineGroup);
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#f3cfb3', roughness: 0.82 });
+  const tunicPalette = ['#4b7bec', '#e17055', '#00b894', '#d6a2e8', '#e58e26', '#38ada9', '#b71540'];
+  const tunicMats = tunicPalette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82 }));
+  const pantsMat = new THREE.MeshStandardMaterial({ color: '#4a4238', roughness: 0.88 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: '#d4a359', roughness: 0.82 });
+  const beaconMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+
+  function createVillagerMesh(idxNum) {
+    const root = new THREE.Group();
+    const tMat = tunicMats[idxNum % tunicMats.length];
+    const pelvis = new THREE.Group();
+    pelvis.position.y = 0.72;
+    root.add(pelvis);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.26), tMat);
+    torso.position.y = 0.26; torso.castShadow = true;
+    pelvis.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), skinMat);
+    head.position.y = 0.72; head.castShadow = true;
+    pelvis.add(head);
+
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.30, 0.14, 10), hatMat);
+    hat.position.y = 0.92;
+    pelvis.add(hat);
+
+    const legGeo = new THREE.BoxGeometry(0.14, 0.54, 0.16);
+    const armGeo = new THREE.BoxGeometry(0.11, 0.44, 0.12);
+
+    const legL = new THREE.Group(); legL.position.set(-0.12, 0, 0);
+    const legLM = new THREE.Mesh(legGeo, pantsMat); legLM.position.y = -0.27; legL.add(legLM);
+    pelvis.add(legL);
+
+    const legR = new THREE.Group(); legR.position.set(0.12, 0, 0);
+    const legRM = new THREE.Mesh(legGeo, pantsMat); legRM.position.y = -0.27; legR.add(legRM);
+    pelvis.add(legR);
+
+    const armL = new THREE.Group(); armL.position.set(-0.28, 0.44, 0);
+    const armLM = new THREE.Mesh(armGeo, tMat); armLM.position.y = -0.20; armL.add(armLM);
+    pelvis.add(armL);
+
+    const armR = new THREE.Group(); armR.position.set(0.28, 0.44, 0);
+    const armRM = new THREE.Mesh(armGeo, tMat); armRM.position.y = -0.20; armR.add(armRM);
+    pelvis.add(armR);
+
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), beaconMat);
+    beacon.position.y = 3.2;
+    root.add(beacon);
+
+    return { root, pelvis, legL, legR, armL, armR, beacon };
+  }
+
+  const agents = [];
+  const homes = zones.residential.length ? zones.residential : allBuildings;
+  const works = [...zones.industrial, ...zones.forest, ...zones.agriculture, ...zones.hightech];
+  const shops = [...zones.commercial, ...zones.core];
+  const workPool = works.length ? works : allBuildings;
+  const shopPool = shops.length ? shops : allBuildings;
+
+  for (let i = 0; i < AGENT_COUNT; i++) {
+    const home = homes[i % homes.length];
+    const work = workPool[randInt(0, workPool.length)];
+    const shop = shopPool[randInt(0, shopPool.length)];
+    const mesh = createVillagerMesh(i);
+    const [wx, wz] = nodeToWorldXZ(home.id);
+    const wy = sampleWorldY(wx, wz);
+    mesh.root.position.set(wx, wy, wz);
+    villagerGroup.add(mesh.root);
+
+    const ag = {
+      id: i, mesh,
+      triangle: [home, work, shop],
+      legIdx: 1,
+      anchorNode: home.id,
+      path: null,
+      segIdx: 1,
+      pause: rand() * 0.4,
+      phase: (i * 0.37) % 1,
+      weight: 0,
+      pos: new THREE.Vector3(wx, wy, wz),
+      fwd: new THREE.Vector3(0, 0, 1)
+    };
+    ag.path = requestPath(home.id, work.id, true);
+    agents.push(ag);
+  }
+
+  const regularLines = [];
+  const lineMatNorm = new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.72 });
+  const lineMatFollow = new THREE.LineBasicMaterial({ color: '#fb923c' });
+  for (let i = 0; i < 24; i++) {
+    const line = new THREE.Line(new THREE.BufferGeometry(), lineMatNorm);
+    pathLineGroup.add(line);
+    regularLines.push(line);
+  }
+  const followLine = new THREE.Line(new THREE.BufferGeometry(), lineMatFollow);
+  pathLineGroup.add(followLine);
+
+  // ===== 10. Dual-Mode (Mobile Touch + Desktop Mouse/Keyboard) Camera Controller =====
+  let camMode = 'overview';
+  let followIdx = 0;
+  let speedScale = 1.0;
+  let showPaths = true;
+  let simTime = 0;
+
+  let isMobileMode = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 820);
+  let mobileDragAction = 'pan';
+
+  const orbitTarget = new THREE.Vector3(0, 0, 0);
+  let orbitYaw = -0.68, orbitPitch = 0.96, orbitDist = 285;
+  const MIN_DIST = 42, MAX_DIST = 920;
+
+  function clampOrbitTarget() {
+    orbitTarget.x = Math.max(-HALF_W * 0.85, Math.min(HALF_W * 0.85, orbitTarget.x));
+    orbitTarget.z = Math.max(-HALF_W * 0.85, Math.min(HALF_W * 0.85, orbitTarget.z));
+  }
+
+  function updateOverviewCamera() {
+    clampOrbitTarget();
+    const cy = Math.cos(orbitPitch) * orbitDist;
+    const h = Math.sin(orbitPitch) * orbitDist;
+    camera.position.set(
+      orbitTarget.x + Math.cos(orbitYaw) * cy,
+      orbitTarget.y + h,
+      orbitTarget.z + Math.sin(orbitYaw) * cy
+    );
+    camera.lookAt(orbitTarget);
+  }
+  updateOverviewCamera();
+
+  function panByPixels(dx, dy) {
+    const panScale = orbitDist * 0.0022;
+    const right = new THREE.Vector3(Math.sin(orbitYaw), 0, -Math.cos(orbitYaw));
+    const fwd = new THREE.Vector3(-Math.cos(orbitYaw), 0, -Math.sin(orbitYaw));
+    orbitTarget.addScaledVector(right, -dx * panScale);
+    orbitTarget.addScaledVector(fwd, dy * panScale);
+    updateOverviewCamera();
+  }
+
+  function rotateByPixels(dx, dy) {
+    orbitYaw -= dx * 0.0065;
+    orbitPitch = Math.max(0.26, Math.min(1.48, orbitPitch + dy * 0.0055));
+    updateOverviewCamera();
+  }
+
+  function zoomByFactor(factor) {
+    orbitDist = Math.max(MIN_DIST, Math.min(MAX_DIST, orbitDist * factor));
+    updateOverviewCamera();
+  }
+
+  let mouseDragMode = 0, lastMX = 0, lastMY = 0;
+  const keysHeld = {};
+  renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+  renderer.domElement.addEventListener('mousedown', e => {
+    if (camMode === 'follow') return;
+    mouseDragMode = (e.button === 2 || e.shiftKey) ? 2 : 1;
+    lastMX = e.clientX; lastMY = e.clientY;
+  });
+  window.addEventListener('mouseup', () => { mouseDragMode = 0; });
+  window.addEventListener('mousemove', e => {
+    if (!mouseDragMode || camMode === 'follow') return;
+    const dx = e.clientX - lastMX, dy = e.clientY - lastMY;
+    lastMX = e.clientX; lastMY = e.clientY;
+    if (mouseDragMode === 1) rotateByPixels(dx, dy);
+    else panByPixels(dx, dy);
+  });
+  renderer.domElement.addEventListener('wheel', e => {
+    if (camMode === 'follow') return;
+    e.preventDefault();
+    zoomByFactor(1 + Math.sign(e.deltaY) * 0.11);
+  }, { passive: false });
+
+  window.addEventListener('keydown', e => { keysHeld[e.key.toLowerCase()] = true; });
+  window.addEventListener('keyup', e => { keysHeld[e.key.toLowerCase()] = false; });
+
+  let touchMode = 0, tLastX = 0, tLastY = 0, tLastDist = 0, tLastMidY = 0;
+  function touchDist(t0, t1) { return Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY); }
+
+  renderer.domElement.addEventListener('touchstart', e => {
+    if (camMode === 'follow') return;
+    e.preventDefault();
+    if (e.touches.length === 1) {
+      touchMode = 1; tLastX = e.touches[0].clientX; tLastY = e.touches[0].clientY;
+    } else if (e.touches.length >= 2) {
+      touchMode = 2; tLastDist = touchDist(e.touches[0], e.touches[1]);
+      tLastMidY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+    }
+  }, { passive: false });
+
+  renderer.domElement.addEventListener('touchmove', e => {
+    if (camMode === 'follow') return;
+    e.preventDefault();
+    if (e.touches.length === 1 && touchMode === 1) {
+      const dx = e.touches[0].clientX - tLastX, dy = e.touches[0].clientY - tLastY;
+      tLastX = e.touches[0].clientX; tLastY = e.touches[0].clientY;
+      if (isMobileMode && mobileDragAction === 'pan') panByPixels(dx, dy);
+      else rotateByPixels(dx, dy);
+    } else if (e.touches.length >= 2) {
+      const d = touchDist(e.touches[0], e.touches[1]);
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
+      if (touchMode === 2 && tLastDist > 10) {
+        zoomByFactor(tLastDist / Math.max(10, d));
+        orbitPitch = Math.max(0.26, Math.min(1.48, orbitPitch + (midY - tLastMidY) * 0.004));
+        updateOverviewCamera();
+      }
+      touchMode = 2; tLastDist = d; tLastMidY = midY;
+    }
+  }, { passive: false });
+
+  renderer.domElement.addEventListener('touchend', e => {
+    if (e.touches.length === 0) touchMode = 0;
+    else if (e.touches.length === 1) { touchMode = 1; tLastX = e.touches[0].clientX; tLastY = e.touches[0].clientY; }
+  });
+
+  // ===== 11. Device Mode & Mutation Controls =====
+  const btnDeviceMode = document.getElementById('btn-device-mode');
+  const btnTouchDrag = document.getElementById('btn-touch-drag');
+  const hintText = document.getElementById('hint-text');
+
+  function applyDeviceMode() {
+    document.body.classList.toggle('mode-mobile', isMobileMode);
+    btnDeviceMode.textContent = isMobileMode ? '📱 手机交互（点切电脑）' : '💻 电脑交互（点切手机）';
+    hintText.textContent = isMobileMode
+      ? '单指平移/旋转 · 双指捏合缩放 · 右侧快捷缩放键'
+      : '左键拖拽旋转 · 右键/Shift拖拽平移 · 滚轮缩放 · WASD移动';
+  }
+  applyDeviceMode();
+
+  btnDeviceMode.addEventListener('click', () => {
+    isMobileMode = !isMobileMode;
+    applyDeviceMode();
+    showToast(isMobileMode ? '已切换：📱 手机友好交互' : '已切换：💻 电脑友好交互');
+  });
+
+  btnTouchDrag.addEventListener('click', () => {
+    mobileDragAction = mobileDragAction === 'pan' ? 'rotate' : 'pan';
+    btnTouchDrag.textContent = mobileDragAction === 'pan' ? '单指: 平移' : '单指: 旋转';
+    showToast(mobileDragAction === 'pan' ? '单指拖动已切为：平移地图' : '单指拖动已切为：旋转视角');
+  });
+
+  document.getElementById('btn-zoom-in').addEventListener('click', () => { if (camMode !== 'follow') zoomByFactor(0.78); });
+  document.getElementById('btn-zoom-out').addEventListener('click', () => { if (camMode !== 'follow') zoomByFactor(1.28); });
+  document.getElementById('btn-rot-left').addEventListener('click', () => { if (camMode !== 'follow') { orbitYaw += 0.35; updateOverviewCamera(); } });
+  document.getElementById('btn-rot-right').addEventListener('click', () => { if (camMode !== 'follow') { orbitYaw -= 0.35; updateOverviewCamera(); } });
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function triggerMutation(kind) {
+    let changed = 0;
+    if (kind === 'road') {
+      // 真实路带拆/修：按整条支路或局部路段切换，同步更新关联格版本号！
+      roadMutToggle = !roadMutToggle;
+      const targetSeg = roadSegments[4 + (randInt(0, Math.max(1, roadSegments.length - 4)))];
+      if (targetSeg) {
+        targetSeg.active = !roadMutToggle;
+        for (const cid of targetSeg.cells) {
+          if (isBuilding[cid]) continue;
+          terrain[cid] = targetSeg.active ? T_ROAD : T_GREEN;
+          cellRoadWidth[cid] = targetSeg.active ? targetSeg.width : 0;
+          versions[cid]++;
+          changed++;
+        }
+        rebuildRoadMeshes();
+      }
+      showToast((roadMutToggle ? '支路拆除' : '支路修复') + `：影响 ${changed} 个索引格，LRU 局部失效重算`);
+    } else {
+      const blobs = 3, radius = 6.5;
+      for (let b = 0; b < blobs; b++) {
+        const ang = rand() * Math.PI * 2;
+        const dist = 13 + rand() * 14;
+        const bx = Math.max(6, Math.min(GRID_W - 7, Math.round(CENTER + Math.cos(ang) * dist)));
+        const by = Math.max(6, Math.min(GRID_W - 7, Math.round(CENTER + Math.sin(ang) * dist)));
+        for (let dy = -7; dy <= 7; dy++) {
+          for (let dx = -7; dx <= 7; dx++) {
+            const cx = bx + dx, cy = by + dy;
+            if (cx < 2 || cx >= GRID_W - 2 || cy < 2 || cy >= GRID_W - 2) continue;
+            const d = Math.hypot(dx, dy);
+            if (d > radius) continue;
+            const id = idx(cx, cy);
+            if (isNearBuilding(id) || terrain[id] === T_ROAD) continue;
+            if (Math.hypot(cx - CENTER, cy - CENTER) < 9) continue;
+            if (kind === 'chasm') {
+              if (Math.abs(dx * 0.7 - dy * 0.7) < radius * 0.34) {
+                terrain[id] = T_RED; morphs[id] = MORPH_CHASM; heights[id] = -10 - rand() * 4;
+                versions[id]++; changed++;
+              }
+            } else {
+              const r = d / radius;
+              if (r < 0.45) { terrain[id] = T_RED; morphs[id] = MORPH_PEAK; heights[id] = 14 + rand() * 6; }
+              else { terrain[id] = T_YELLOW; morphs[id] = MORPH_NONE; heights[id] = 4.5 + rand() * 4; }
+              versions[id]++; changed++;
+            }
+          }
+        }
+      }
+      showToast((kind === 'chasm' ? '天堑突变' : '山体隆起') + `：变更 ${changed} 格，小人实时绕开红区`);
+    }
+    rebuildRegions();
+    smoothHeights(1);
+    flattenBuildingsAndRoads();
+    rebuildTerrainMesh();
+    rebuildRoadMeshes();
+  }
+
+  const btnFullmap = document.getElementById('btn-fullmap');
+  const btnOverview = document.getElementById('btn-overview');
+  const btnFollow = document.getElementById('btn-follow');
+  const btnS1 = document.getElementById('btn-s1');
+  const btnS5 = document.getElementById('btn-s5');
+  const btnS10 = document.getElementById('btn-s10');
+  const btnOverlay = document.getElementById('btn-overlay');
+  const btnPaths = document.getElementById('btn-paths');
+
+  function setCamMode(m) {
+    camMode = m;
+    btnFullmap.classList.toggle('active', m === 'fullmap');
+    btnOverview.classList.toggle('active', m === 'overview');
+    btnFollow.classList.toggle('active', m === 'follow');
+    if (m === 'fullmap') {
+      orbitTarget.set(0, 0, 0); orbitPitch = 1.18; orbitDist = 740; updateOverviewCamera();
+      document.getElementById('hud-cam-label').textContent = '视角: 全图全景';
+    } else if (m === 'overview') {
+      orbitTarget.set(0, 0, 0); orbitPitch = 0.96; orbitDist = 285; updateOverviewCamera();
+      document.getElementById('hud-cam-label').textContent = '视角: 城镇鸟瞰';
+    } else {
+      const active = agents.find(a => a.path && a.path.length > 3 && terrain[a.anchorNode] === T_ROAD)
+                  || agents.find(a => a.path && a.path.length > 3);
+      if (active) followIdx = active.id;
+      document.getElementById('hud-cam-label').textContent = '视角: 跟拍小人 #' + followIdx;
+    }
+  }
+  btnFullmap.addEventListener('click', () => setCamMode('fullmap'));
+  btnOverview.addEventListener('click', () => setCamMode('overview'));
+  btnFollow.addEventListener('click', () => setCamMode('follow'));
+
+  function setSpeed(s, btn) {
+    speedScale = s;
+    [btnS1, btnS5, btnS10].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  btnS1.addEventListener('click', () => setSpeed(1, btnS1));
+  btnS5.addEventListener('click', () => setSpeed(5, btnS5));
+  btnS10.addEventListener('click', () => setSpeed(10, btnS10));
+
+  btnOverlay.addEventListener('click', () => {
+    const on = terrainUniforms.uShowOverlay.value < 0.5;
+    terrainUniforms.uShowOverlay.value = on ? 1.0 : 0.0;
+    btnOverlay.textContent = on ? '坡度膜: 开' : '坡度膜: 关';
+    btnOverlay.classList.toggle('active', on);
+  });
+  btnPaths.addEventListener('click', () => {
+    showPaths = !showPaths;
+    pathLineGroup.visible = showPaths;
+    btnPaths.textContent = showPaths ? '路径线: 开' : '路径线: 关';
+    btnPaths.classList.toggle('active', showPaths);
+  });
+
+  document.getElementById('btn-mut-mtn').addEventListener('click', () => triggerMutation('mountain'));
+  document.getElementById('btn-mut-chasm').addEventListener('click', () => triggerMutation('chasm'));
+  document.getElementById('btn-mut-road').addEventListener('click', () => triggerMutation('road'));
+
+  // ===== 12. Main Loop =====
+  let lastNow = performance.now();
+  let hudAcc = 0, lineAcc = 0;
+
+  function refreshLines() {
+    if (!showPaths) return;
+    let used = 0;
+    for (let i = 0; i < agents.length && used < regularLines.length; i++) {
+      const ag = agents[i];
+      if (!ag.path || ag.segIdx >= ag.path.length || ag.id === followIdx) continue;
+      const pts = [new THREE.Vector3(ag.pos.x, ag.pos.y + 0.35, ag.pos.z)];
+      for (let k = ag.segIdx; k < ag.path.length; k++) {
+        const prevId = k > 0 ? ag.path[k - 1] : ag.anchorNode;
+        const [x, z] = nodeToSnappedWaypoint(ag.path[k], prevId);
+        pts.push(new THREE.Vector3(x, sampleWorldY(x, z) + 0.35, z));
+      }
+      regularLines[used++].geometry.setFromPoints(pts);
+    }
+    for (let i = used; i < regularLines.length; i++) regularLines[i].geometry.setFromPoints([]);
+
+    const fa = agents[followIdx];
+    if (fa && fa.path && fa.segIdx < fa.path.length) {
+      const pts = [new THREE.Vector3(fa.pos.x, fa.pos.y + 0.45, fa.pos.z)];
+      for (let k = fa.segIdx; k < fa.path.length; k++) {
+        const prevId = k > 0 ? fa.path[k - 1] : fa.anchorNode;
+        const [x, z] = nodeToSnappedWaypoint(fa.path[k], prevId);
+        pts.push(new THREE.Vector3(x, sampleWorldY(x, z) + 0.45, z));
+      }
+      followLine.geometry.setFromPoints(pts);
+    } else {
+      followLine.geometry.setFromPoints([]);
+    }
+  }
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastNow) * 0.001);
+    lastNow = now;
+    simTime += dt;
+
+    if (camMode !== 'follow') {
+      let kx = 0, ky = 0;
+      if (keysHeld['a'] || keysHeld['arrowleft']) kx += 1;
+      if (keysHeld['d'] || keysHeld['arrowright']) kx -= 1;
+      if (keysHeld['w'] || keysHeld['arrowup']) ky += 1;
+      if (keysHeld['s'] || keysHeld['arrowdown']) ky -= 1;
+      if (kx !== 0 || ky !== 0) panByPixels(kx * 260 * dt, ky * 260 * dt);
+    }
+
+    let walking = 0;
+    const showBeacons = camMode !== 'follow';
+    const baseWalk = 1.6 * speedScale;
+
+    for (let i = 0; i < agents.length; i++) {
+      const ag = agents[i];
+      ag.mesh.beacon.visible = showBeacons;
+
+      if (!ag.path || ag.segIdx >= ag.path.length) {
+        if (ag.pause > 0) { ag.pause -= dt; }
+        else {
+          const goal = ag.triangle[ag.legIdx].id;
+          const p = requestPath(ag.anchorNode, goal, true);
+          if (p && p.length > 1) { ag.path = p; ag.segIdx = 1; }
+          else { ag.legIdx = (ag.legIdx + 1) % 3; ag.pause = 0.5; }
+        }
+      }
+
+      let movedDist = 0;
+      if (ag.path && ag.segIdx < ag.path.length) {
+        let blocked = false;
+        const end = Math.min(ag.segIdx + 5, ag.path.length - 1);
+        for (let k = ag.segIdx; k <= end; k++) {
+          if (terrain[ag.path[k]] === T_RED) { blocked = true; break; }
+        }
+        if (blocked) {
+          reroutes++;
+          const goal = ag.triangle[ag.legIdx].id;
+          const detour = requestPath(ag.anchorNode, goal, false);
+          if (detour && detour.length > 1) { ag.path = detour; ag.segIdx = 1; }
+          else { ag.path = null; ag.legIdx = (ag.legIdx + 1) % 3; ag.pause = 0.6; }
+        }
+
+        if (ag.path && ag.segIdx < ag.path.length) {
+          const tType = terrain[ag.path[ag.segIdx]];
+          const spd = tType === T_ROAD ? baseWalk * 1.35 : (tType === T_YELLOW ? baseWalk * 0.72 : baseWalk);
+          let rem = spd * dt;
+          while (rem > 1e-4 && ag.path && ag.segIdx < ag.path.length) {
+            const nid = ag.path[ag.segIdx];
+            const prevId = ag.segIdx > 0 ? ag.path[ag.segIdx - 1] : ag.anchorNode;
+            const [tx, tz] = nodeToSnappedWaypoint(nid, prevId);
+            const dx = tx - ag.pos.x, dz = tz - ag.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d <= rem) {
+              ag.pos.x = tx; ag.pos.z = tz;
+              movedDist += d; rem -= d;
+              ag.anchorNode = nid;
+              ag.segIdx++;
+              if (ag.segIdx >= ag.path.length) {
+                ag.path = null;
+                ag.legIdx = (ag.legIdx + 1) % 3;
+                ag.pause = 0.6;
+                break;
+              }
+            } else {
+              const inv = 1 / d;
+              ag.pos.x += dx * inv * rem;
+              ag.pos.z += dz * inv * rem;
+              ag.fwd.set(dx * inv, 0, dz * inv);
+              movedDist += rem;
+              rem = 0;
+            }
+          }
+        }
+      }
+
+      if (movedDist > 1e-4) walking++;
+      const roadLift = terrain[ag.anchorNode] === T_ROAD ? 0.12 : 0;
+      ag.pos.y = sampleWorldY(ag.pos.x, ag.pos.z) + roadLift;
+      ag.mesh.root.position.copy(ag.pos);
+      if (ag.fwd.lengthSq() > 0.01) ag.mesh.root.rotation.y = Math.atan2(ag.fwd.x, ag.fwd.z);
+
+      const instSpd = movedDist / Math.max(dt, 1e-4);
+      const targetW = instSpd > 0.08 ? Math.min(1, instSpd / 0.6) : 0;
+      ag.weight += (targetW - ag.weight) * (1 - Math.exp(-12 * dt));
+      if (movedDist > 1e-5) ag.phase = (ag.phase + movedDist / 1.45) % 1;
+      const sw = Math.sin(ag.phase * Math.PI * 2) * ag.weight;
+      ag.mesh.legL.rotation.x = 0.45 * sw;
+      ag.mesh.legR.rotation.x = -0.45 * sw;
+      ag.mesh.armL.rotation.x = -0.35 * sw;
+      ag.mesh.armR.rotation.x = 0.35 * sw;
+      ag.mesh.pelvis.position.y = 0.72 + Math.abs(sw) * 0.04;
+    }
+
+    if (camMode === 'follow') {
+      const fa = agents[followIdx];
+      const side = new THREE.Vector3(-fa.fwd.z, 0, fa.fwd.x).normalize();
+      const desired = fa.pos.clone().addScaledVector(fa.fwd, -5.2).addScaledVector(side, 3.2).add(new THREE.Vector3(0, 2.6, 0));
+      const minY = sampleWorldY(desired.x, desired.z) + 0.6;
+      if (desired.y < minY) desired.y = minY;
+      camera.position.lerp(desired, 1 - Math.exp(-7 * dt));
+      camera.lookAt(fa.pos.x, fa.pos.y + 0.9, fa.pos.z);
+    }
+
+    lineAcc += dt;
+    if (lineAcc >= 0.16) { lineAcc = 0; refreshLines(); }
+
+    hudAcc += dt;
+    if (hudAcc >= 0.2) {
+      hudAcc = 0;
+      let rSum = 0;
+      for (let k = 0; k < recentCount; k++) rSum += recentRing[k];
+      const rPct = recentCount ? Math.round((rSum / recentCount) * 100) : 100;
+      const cPct = totalReq ? Math.round((lruHits / totalReq) * 100) : 100;
+      document.getElementById('hud-time').textContent = 't=' + simTime.toFixed(1) + 's';
+      document.getElementById('hud-hit200').textContent = rPct + '%';
+      document.getElementById('hud-cum').textContent = cPct + '%';
+      document.getElementById('hud-bld').textContent = allBuildings.length + '/' + allBuildings.length;
+      document.getElementById('hud-walk').textContent = walking + '/' + AGENT_COUNT;
+      document.getElementById('hud-reroute').textContent = String(reroutes);
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = wrap.clientWidth / wrap.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  });
+
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
