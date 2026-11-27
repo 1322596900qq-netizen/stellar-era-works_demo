@@ -138,7 +138,11 @@ def add_deformable_soil_bed(name, size, loc, mat, parent):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.extrude_region_move(TRANSFORM_OT_translate={"value": (0, 0, -size[2])})
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.normals_make_consistent(outside=True)
+    # Blender 5.x 移除了 outside 关键字，等价写法为 inside=False（法线统一朝外）
+    try:
+        bpy.ops.mesh.normals_make_consistent(outside=True)
+    except TypeError:
+        bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode="OBJECT")
     for v in obj.data.vertices:
         v.co.x *= size[0]

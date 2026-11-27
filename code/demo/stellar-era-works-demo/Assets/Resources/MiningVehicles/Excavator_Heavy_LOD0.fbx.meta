@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: DHsY5nuvByhjUvrvL6UQ859Y9CyqmnX3UdQmocvP7EpN/0MO8HSuxQg=
+guid: C3kfsC78U3h/ML0hQCEjvk6li+6At5R6u0X0e4do06GBz0p8++01YSA=
 ModelImporter:
   serializedVersion: 22361
   internalIDToNameTable: []
@@ -96,348 +96,348 @@ ModelImporter:
     virtualGeometryPlatformSettings: []
     selectedVGMeshes:
     - index: 0
-      meshName: TrackBelt_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 1
-      meshName: TrackFrame_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 2
-      meshName: TrackWheel_L_F
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 3
-      meshName: TrackWheel_L_B
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 4
-      meshName: TrackRoller_L_0
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 5
-      meshName: TrackRoller_L_1
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 6
-      meshName: TrackRoller_L_2
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 7
-      meshName: TrackRoller_L_3
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 8
-      meshName: TrackRoller_L_4
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 9
-      meshName: TrackBelt_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 10
-      meshName: TrackFrame_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 11
-      meshName: TrackWheel_R_F
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 12
-      meshName: TrackWheel_R_B
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 13
-      meshName: TrackRoller_R_0
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 14
-      meshName: TrackRoller_R_1
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 15
-      meshName: TrackRoller_R_2
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 16
-      meshName: TrackRoller_R_3
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 17
-      meshName: TrackRoller_R_4
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 18
-      meshName: Undercarriage_Center
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 19
       meshName: SlewRing
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 20
-      meshName: Turret_Deck
+    - index: 1
+      meshName: TrackBelt_L
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 21
-      meshName: Engine_Hood
+    - index: 2
+      meshName: TrackBelt_R
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 22
-      meshName: Exhaust_Stack
+    - index: 3
+      meshName: TrackFrame_L
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 23
-      meshName: SideVent_L
+    - index: 4
+      meshName: TrackFrame_R
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 24
-      meshName: SideVent_R
+    - index: 5
+      meshName: TrackRoller_L_0
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 25
-      meshName: Cab_Base
+    - index: 6
+      meshName: TrackRoller_L_1
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 26
-      meshName: Cab_Glass
+    - index: 7
+      meshName: TrackRoller_L_2
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 27
-      meshName: Cab_Roof
+    - index: 8
+      meshName: TrackRoller_L_3
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 28
-      meshName: Cab_Beacon
+    - index: 9
+      meshName: TrackRoller_L_4
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 29
-      meshName: Cab_WorkLamp
+    - index: 10
+      meshName: TrackRoller_R_0
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 30
-      meshName: Boom_Lower
+    - index: 11
+      meshName: TrackRoller_R_1
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 31
-      meshName: Boom_Upper
+    - index: 12
+      meshName: TrackRoller_R_2
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 32
+    - index: 13
+      meshName: TrackRoller_R_3
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 14
+      meshName: TrackRoller_R_4
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 15
+      meshName: TrackWheel_L_B
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 16
+      meshName: TrackWheel_L_F
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 17
+      meshName: TrackWheel_R_B
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 18
+      meshName: TrackWheel_R_F
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 19
       meshName: BoomCyl_L
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 33
-      meshName: BoomRod_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 34
+    - index: 20
       meshName: BoomCyl_R
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 35
+    - index: 21
+      meshName: BoomRod_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 22
       meshName: BoomRod_R
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 36
-      meshName: Stick_Arm
+    - index: 23
+      meshName: Boom_Lower
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 37
-      meshName: Stick_Cyl
+    - index: 24
+      meshName: Boom_Upper
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 38
+    - index: 25
+      meshName: BucketSoil_Deform
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 26
       meshName: Bucket_Back
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 39
-      meshName: Bucket_Floor
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 40
+    - index: 27
       meshName: Bucket_Cheek_L
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 41
+    - index: 28
       meshName: Bucket_Cheek_R
       lodLevel: 0
       meshGeometryBuffer: 0
+    - index: 29
+      meshName: Bucket_Floor
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 30
+      meshName: Stick_Arm
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 31
+      meshName: Stick_Cyl
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 32
+      meshName: Cab_Base
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 33
+      meshName: Cab_Beacon
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 34
+      meshName: Cab_Glass
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 35
+      meshName: Cab_Roof
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 36
+      meshName: Cab_WorkLamp
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 37
+      meshName: Engine_Hood
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 38
+      meshName: Exhaust_Stack
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 39
+      meshName: SideVent_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 40
+      meshName: SideVent_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 41
+      meshName: Turret_Deck
+      lodLevel: 0
+      meshGeometryBuffer: 0
     - index: 42
-      meshName: BucketSoil_Deform
+      meshName: Undercarriage_Center
       lodLevel: 0
       meshGeometryBuffer: 0
     supportVGMeshes:
     - index: 0
-      meshName: TrackBelt_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 1
-      meshName: TrackFrame_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 2
-      meshName: TrackWheel_L_F
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 3
-      meshName: TrackWheel_L_B
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 4
-      meshName: TrackRoller_L_0
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 5
-      meshName: TrackRoller_L_1
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 6
-      meshName: TrackRoller_L_2
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 7
-      meshName: TrackRoller_L_3
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 8
-      meshName: TrackRoller_L_4
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 9
-      meshName: TrackBelt_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 10
-      meshName: TrackFrame_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 11
-      meshName: TrackWheel_R_F
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 12
-      meshName: TrackWheel_R_B
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 13
-      meshName: TrackRoller_R_0
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 14
-      meshName: TrackRoller_R_1
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 15
-      meshName: TrackRoller_R_2
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 16
-      meshName: TrackRoller_R_3
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 17
-      meshName: TrackRoller_R_4
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 18
-      meshName: Undercarriage_Center
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 19
       meshName: SlewRing
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 20
-      meshName: Turret_Deck
+    - index: 1
+      meshName: TrackBelt_L
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 21
-      meshName: Engine_Hood
+    - index: 2
+      meshName: TrackBelt_R
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 22
-      meshName: Exhaust_Stack
+    - index: 3
+      meshName: TrackFrame_L
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 23
-      meshName: SideVent_L
+    - index: 4
+      meshName: TrackFrame_R
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 24
-      meshName: SideVent_R
+    - index: 5
+      meshName: TrackRoller_L_0
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 25
-      meshName: Cab_Base
+    - index: 6
+      meshName: TrackRoller_L_1
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 26
-      meshName: Cab_Glass
+    - index: 7
+      meshName: TrackRoller_L_2
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 27
-      meshName: Cab_Roof
+    - index: 8
+      meshName: TrackRoller_L_3
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 28
-      meshName: Cab_Beacon
+    - index: 9
+      meshName: TrackRoller_L_4
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 29
-      meshName: Cab_WorkLamp
+    - index: 10
+      meshName: TrackRoller_R_0
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 30
-      meshName: Boom_Lower
+    - index: 11
+      meshName: TrackRoller_R_1
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 31
-      meshName: Boom_Upper
+    - index: 12
+      meshName: TrackRoller_R_2
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 32
+    - index: 13
+      meshName: TrackRoller_R_3
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 14
+      meshName: TrackRoller_R_4
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 15
+      meshName: TrackWheel_L_B
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 16
+      meshName: TrackWheel_L_F
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 17
+      meshName: TrackWheel_R_B
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 18
+      meshName: TrackWheel_R_F
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 19
       meshName: BoomCyl_L
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 33
-      meshName: BoomRod_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 34
+    - index: 20
       meshName: BoomCyl_R
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 35
+    - index: 21
+      meshName: BoomRod_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 22
       meshName: BoomRod_R
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 36
-      meshName: Stick_Arm
+    - index: 23
+      meshName: Boom_Lower
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 37
-      meshName: Stick_Cyl
+    - index: 24
+      meshName: Boom_Upper
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 38
+    - index: 25
+      meshName: BucketSoil_Deform
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 26
       meshName: Bucket_Back
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 39
-      meshName: Bucket_Floor
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 40
+    - index: 27
       meshName: Bucket_Cheek_L
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 41
+    - index: 28
       meshName: Bucket_Cheek_R
       lodLevel: 0
       meshGeometryBuffer: 0
+    - index: 29
+      meshName: Bucket_Floor
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 30
+      meshName: Stick_Arm
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 31
+      meshName: Stick_Cyl
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 32
+      meshName: Cab_Base
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 33
+      meshName: Cab_Beacon
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 34
+      meshName: Cab_Glass
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 35
+      meshName: Cab_Roof
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 36
+      meshName: Cab_WorkLamp
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 37
+      meshName: Engine_Hood
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 38
+      meshName: Exhaust_Stack
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 39
+      meshName: SideVent_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 40
+      meshName: SideVent_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 41
+      meshName: Turret_Deck
+      lodLevel: 0
+      meshGeometryBuffer: 0
     - index: 42
-      meshName: BucketSoil_Deform
+      meshName: Undercarriage_Center
       lodLevel: 0
       meshGeometryBuffer: 0
   tangentSpace:

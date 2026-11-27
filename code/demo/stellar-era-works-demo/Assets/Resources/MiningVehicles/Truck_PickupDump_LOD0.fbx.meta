@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: CHpOsyj5U3h28DjYvE8G9balpkhSBPw7UaNlLIc2j0sNISqq71CVxkk=
+guid: DH4Xs3iqUnK4z9uCa6eYF0Gw4WoYVvtuGiWk+vXKWf18jbMART1c+oc=
 ModelImporter:
   serializedVersion: 22361
   internalIDToNameTable: []
@@ -96,316 +96,316 @@ ModelImporter:
     virtualGeometryPlatformSettings: []
     selectedVGMeshes:
     - index: 0
-      meshName: ChassisRail_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 1
-      meshName: ChassisRail_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 2
-      meshName: FuelTank
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 3
-      meshName: ExhaustPipe
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 4
-      meshName: Hood
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 5
-      meshName: Grille
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 6
-      meshName: FrontBumper
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 7
-      meshName: Cab_Lower
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 8
-      meshName: Cab_Glass
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 9
-      meshName: Cab_Roof
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 10
-      meshName: Roof_Beacon
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 11
-      meshName: Headlight_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 12
-      meshName: Taillight_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 13
-      meshName: Mirror_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 14
-      meshName: Headlight_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 15
-      meshName: Taillight_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 16
-      meshName: Mirror_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 17
-      meshName: Bed_Floor
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 18
-      meshName: Bed_FrontWall
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 19
-      meshName: Bed_Side_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 20
-      meshName: Bed_Rib_L_0
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 21
-      meshName: Bed_Rib_L_1
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 22
-      meshName: Bed_Rib_L_2
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 23
-      meshName: Bed_Rib_L_3
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 24
-      meshName: Bed_Side_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 25
-      meshName: Bed_Rib_R_0
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 26
-      meshName: Bed_Rib_R_1
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 27
-      meshName: Bed_Rib_R_2
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 28
-      meshName: Bed_Rib_R_3
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 29
-      meshName: Tailgate_Door
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 30
       meshName: BedSoil_Deform
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 31
-      meshName: Wheel_FL_Tire
+    - index: 1
+      meshName: Bed_Floor
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 32
+    - index: 2
+      meshName: Bed_FrontWall
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 3
+      meshName: Bed_Rib_L_0
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 4
+      meshName: Bed_Rib_L_1
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 5
+      meshName: Bed_Rib_L_2
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 6
+      meshName: Bed_Rib_L_3
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 7
+      meshName: Bed_Rib_R_0
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 8
+      meshName: Bed_Rib_R_1
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 9
+      meshName: Bed_Rib_R_2
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 10
+      meshName: Bed_Rib_R_3
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 11
+      meshName: Bed_Side_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 12
+      meshName: Bed_Side_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 13
+      meshName: Tailgate_Door
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 14
+      meshName: Cab_Glass
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 15
+      meshName: Cab_Lower
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 16
+      meshName: Cab_Roof
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 17
+      meshName: ChassisRail_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 18
+      meshName: ChassisRail_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 19
+      meshName: ExhaustPipe
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 20
+      meshName: FrontBumper
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 21
+      meshName: FuelTank
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 22
+      meshName: Grille
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 23
+      meshName: Headlight_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 24
+      meshName: Headlight_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 25
+      meshName: Hood
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 26
+      meshName: Mirror_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 27
+      meshName: Mirror_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 28
+      meshName: Roof_Beacon
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 29
+      meshName: Taillight_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 30
+      meshName: Taillight_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 31
       meshName: Wheel_FL_Rim
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 33
-      meshName: Wheel_FR_Tire
+    - index: 32
+      meshName: Wheel_FL_Tire
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 34
+    - index: 33
       meshName: Wheel_FR_Rim
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 35
-      meshName: Wheel_RL_Tire
+    - index: 34
+      meshName: Wheel_FR_Tire
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 36
+    - index: 35
       meshName: Wheel_RL_Rim
       lodLevel: 0
       meshGeometryBuffer: 0
+    - index: 36
+      meshName: Wheel_RL_Tire
+      lodLevel: 0
+      meshGeometryBuffer: 0
     - index: 37
-      meshName: Wheel_RR_Tire
+      meshName: Wheel_RR_Rim
       lodLevel: 0
       meshGeometryBuffer: 0
     - index: 38
-      meshName: Wheel_RR_Rim
+      meshName: Wheel_RR_Tire
       lodLevel: 0
       meshGeometryBuffer: 0
     supportVGMeshes:
     - index: 0
-      meshName: ChassisRail_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 1
-      meshName: ChassisRail_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 2
-      meshName: FuelTank
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 3
-      meshName: ExhaustPipe
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 4
-      meshName: Hood
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 5
-      meshName: Grille
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 6
-      meshName: FrontBumper
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 7
-      meshName: Cab_Lower
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 8
-      meshName: Cab_Glass
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 9
-      meshName: Cab_Roof
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 10
-      meshName: Roof_Beacon
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 11
-      meshName: Headlight_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 12
-      meshName: Taillight_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 13
-      meshName: Mirror_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 14
-      meshName: Headlight_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 15
-      meshName: Taillight_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 16
-      meshName: Mirror_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 17
-      meshName: Bed_Floor
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 18
-      meshName: Bed_FrontWall
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 19
-      meshName: Bed_Side_L
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 20
-      meshName: Bed_Rib_L_0
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 21
-      meshName: Bed_Rib_L_1
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 22
-      meshName: Bed_Rib_L_2
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 23
-      meshName: Bed_Rib_L_3
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 24
-      meshName: Bed_Side_R
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 25
-      meshName: Bed_Rib_R_0
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 26
-      meshName: Bed_Rib_R_1
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 27
-      meshName: Bed_Rib_R_2
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 28
-      meshName: Bed_Rib_R_3
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 29
-      meshName: Tailgate_Door
-      lodLevel: 0
-      meshGeometryBuffer: 0
-    - index: 30
       meshName: BedSoil_Deform
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 31
-      meshName: Wheel_FL_Tire
+    - index: 1
+      meshName: Bed_Floor
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 32
+    - index: 2
+      meshName: Bed_FrontWall
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 3
+      meshName: Bed_Rib_L_0
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 4
+      meshName: Bed_Rib_L_1
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 5
+      meshName: Bed_Rib_L_2
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 6
+      meshName: Bed_Rib_L_3
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 7
+      meshName: Bed_Rib_R_0
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 8
+      meshName: Bed_Rib_R_1
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 9
+      meshName: Bed_Rib_R_2
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 10
+      meshName: Bed_Rib_R_3
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 11
+      meshName: Bed_Side_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 12
+      meshName: Bed_Side_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 13
+      meshName: Tailgate_Door
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 14
+      meshName: Cab_Glass
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 15
+      meshName: Cab_Lower
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 16
+      meshName: Cab_Roof
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 17
+      meshName: ChassisRail_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 18
+      meshName: ChassisRail_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 19
+      meshName: ExhaustPipe
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 20
+      meshName: FrontBumper
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 21
+      meshName: FuelTank
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 22
+      meshName: Grille
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 23
+      meshName: Headlight_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 24
+      meshName: Headlight_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 25
+      meshName: Hood
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 26
+      meshName: Mirror_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 27
+      meshName: Mirror_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 28
+      meshName: Roof_Beacon
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 29
+      meshName: Taillight_L
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 30
+      meshName: Taillight_R
+      lodLevel: 0
+      meshGeometryBuffer: 0
+    - index: 31
       meshName: Wheel_FL_Rim
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 33
-      meshName: Wheel_FR_Tire
+    - index: 32
+      meshName: Wheel_FL_Tire
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 34
+    - index: 33
       meshName: Wheel_FR_Rim
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 35
-      meshName: Wheel_RL_Tire
+    - index: 34
+      meshName: Wheel_FR_Tire
       lodLevel: 0
       meshGeometryBuffer: 0
-    - index: 36
+    - index: 35
       meshName: Wheel_RL_Rim
       lodLevel: 0
       meshGeometryBuffer: 0
+    - index: 36
+      meshName: Wheel_RL_Tire
+      lodLevel: 0
+      meshGeometryBuffer: 0
     - index: 37
-      meshName: Wheel_RR_Tire
+      meshName: Wheel_RR_Rim
       lodLevel: 0
       meshGeometryBuffer: 0
     - index: 38
-      meshName: Wheel_RR_Rim
+      meshName: Wheel_RR_Tire
       lodLevel: 0
       meshGeometryBuffer: 0
   tangentSpace:
