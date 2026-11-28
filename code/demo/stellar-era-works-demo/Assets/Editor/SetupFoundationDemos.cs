@@ -17,6 +17,7 @@ public static class SetupFoundationDemos
     const string ExcavationScenePath = "Assets/Scenes/ExcavationShowcase.unity";
     const string PlannerScenePath = "Assets/Scenes/ExcavationPlannerDemo.unity";
     const string V83ScenePath = "Assets/Scenes/ExcavationV83Demo.unity";
+    const string C4ScenePath = "Assets/Scenes/C4BlastDemo.unity";
 
     [MenuItem("Stellar Era/Setup Foundation Demo Scenes")]
     public static void Run()
@@ -62,6 +63,25 @@ public static class SetupFoundationDemos
         }
     }
 
+    /// <summary>只补生成新增的 C4 爆破场景，不重写已有场景。</summary>
+    public static void RunBatchC4()
+    {
+        try
+        {
+            BuildC4Demo();
+            MenuSceneRegistry.Ensure();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[SetupFoundationDemos] C4 场景已生成：" + C4ScenePath);
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[SetupFoundationDemos] 失败：" + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
     public static void RunBatch()
     {
         try
@@ -83,12 +103,13 @@ public static class SetupFoundationDemos
         BuildExcavation();
         BuildPlannerDemo();
         BuildV83Demo();
+        BuildC4Demo();
 
         MenuSceneRegistry.Ensure();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         Debug.Log("[SetupFoundationDemos] 场景已生成：" + PathScenePath + " / " + ExcavationScenePath
-            + " / " + PlannerScenePath + " / " + V83ScenePath);
+            + " / " + PlannerScenePath + " / " + V83ScenePath + " / " + C4ScenePath);
     }
 
     /// <summary>
@@ -207,5 +228,16 @@ public static class SetupFoundationDemos
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, V83ScenePath);
         Debug.Log("[SetupFoundationDemos] 场景已生成：" + V83ScenePath);
+    }
+
+    static void BuildC4Demo()
+    {
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var root = new GameObject("C4BlastDemo");
+        root.AddComponent<C4Blast.UnityView.C4DemoPage>();
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, C4ScenePath);
+        Debug.Log("[SetupFoundationDemos] 场景已生成：" + C4ScenePath);
     }
 }

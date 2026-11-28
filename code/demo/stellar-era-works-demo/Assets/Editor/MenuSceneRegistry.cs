@@ -28,6 +28,7 @@ public static class MenuSceneRegistry
         "Assets/Scenes/ExcavationShowcase.unity",
         "Assets/Scenes/ExcavationPlannerDemo.unity",
         "Assets/Scenes/ExcavationV83Demo.unity",
+        "Assets/Scenes/C4BlastDemo.unity",
         // 城镇
         "Assets/Scenes/CityBuilderDemo.unity",
         // 未分类

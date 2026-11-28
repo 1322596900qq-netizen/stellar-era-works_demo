@@ -96,6 +96,8 @@ public class DemoMenuPage : MonoBehaviour
             "框选矿区/堆区 → 坡度可通行校验 → 开工后挖机装车 · 卡车爬坡卸土 · 海湾边界 · Esc 退出", "ExcavationPlannerDemo"));
         foundation.cases.Add(new DemoCase("水流与刚体岩石山挖掘",
             "SDF 连续山体 + 浅水 · 投球注水 · 30× 挖穿 · 水体沿洞底泄流 · 硬岩/软土 · 皮卡/混合/巨型车队", "ExcavationV83Demo"));
+        foundation.cases.Add(new DemoCase("C4 爆破穿山隧道",
+            "3D SDF 山体 · 8 段 C4 爆破成洞 · 软土 1.5s 渐进塌方 · 砂石休止角流散 · 挖掘机清运 · 3D 天平称重 · 体积守恒", "C4BlastDemo"));
         foundation.cases.Add(new DemoCase("挖掘",
             "工程全景：山体开挖 / 分层基坑 · 挖掘机装车 · 卡车爬坡卸土 · 堆土长高 · 坡度图层", "ExcavationShowcase"));
         foundation.cases.Add(new DemoCase("算法对比（教学）",

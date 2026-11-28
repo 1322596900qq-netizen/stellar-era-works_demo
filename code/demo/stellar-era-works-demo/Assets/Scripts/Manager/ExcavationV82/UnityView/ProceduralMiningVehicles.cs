@@ -207,6 +207,54 @@ namespace ExcavationV82.UnityView
             v.Root.position = new Vector3(pos.x, baseH + v.GroundOffset + 0.08f + slopeClearance, pos.z);
         }
 
+        /// <summary>同 PlaceOnGround，但高度来自任意采样函数（用于 C4 爆破 demo 的 SDF 洞底/砂石面）。</summary>
+        public static void PlaceOnGround(VehicleView v, Vector3 pos, float yawRad, System.Func<float, float, float> sampleHeight)
+        {
+            if (v?.Root == null) return;
+            if (sampleHeight == null)
+            {
+                v.LastPitchDeg = 0f;
+                v.Root.rotation = Quaternion.Euler(0f, yawRad * Mathf.Rad2Deg, 0f) * v.Upright;
+                v.Root.position = new Vector3(pos.x, v.GroundOffset + 0.05f, pos.z);
+                return;
+            }
+
+            float sinY = Mathf.Sin(yawRad);
+            float cosY = Mathf.Cos(yawRad);
+            float fx = sinY * v.HalfLen;
+            float fz = cosY * v.HalfLen;
+            float rx = cosY * v.HalfWid;
+            float rz = -sinY * v.HalfWid;
+
+            float hC = sampleHeight(pos.x, pos.z);
+            float hFL = sampleHeight(pos.x + fx - rx, pos.z + fz - rz);
+            float hFR = sampleHeight(pos.x + fx + rx, pos.z + fz + rz);
+            float hRL = sampleHeight(pos.x - fx - rx, pos.z - fz - rz);
+            float hRR = sampleHeight(pos.x - fx + rx, pos.z - fz + rz);
+
+            float hFront = 0.5f * (hFL + hFR);
+            float hRear = 0.5f * (hRL + hRR);
+            float hRight = 0.5f * (hFR + hRR);
+            float hLeft = 0.5f * (hFL + hRL);
+            float hPlane = 0.25f * (hFL + hFR + hRL + hRR);
+
+            float pitchRad = -Mathf.Atan2(hFront - hRear, Mathf.Max(0.5f, 2f * v.HalfLen));
+            float rollRad = Mathf.Atan2(hRight - hLeft, Mathf.Max(0.5f, 2f * v.HalfWid));
+            const float maxPitch = 35f * Mathf.Deg2Rad;
+            const float maxRoll = 26f * Mathf.Deg2Rad;
+            pitchRad = Mathf.Clamp(pitchRad, -maxPitch, maxPitch);
+            rollRad = Mathf.Clamp(rollRad, -maxRoll, maxRoll);
+            v.LastPitchDeg = pitchRad * Mathf.Rad2Deg;
+
+            var yawQ = Quaternion.Euler(0f, yawRad * Mathf.Rad2Deg, 0f);
+            var tiltQ = Quaternion.Euler(pitchRad * Mathf.Rad2Deg, 0f, rollRad * Mathf.Rad2Deg);
+            v.Root.rotation = yawQ * tiltQ * v.Upright;
+
+            float slopeClearance = Mathf.Sin(Mathf.Abs(pitchRad)) * 0.26f + Mathf.Sin(Mathf.Abs(rollRad)) * 0.14f;
+            float baseH = Mathf.Max(hC, hPlane);
+            v.Root.position = new Vector3(pos.x, baseH + v.GroundOffset + 0.08f + slopeClearance, pos.z);
+        }
+
         static Transform Find(Transform root, string name)
         {
             var all = root.GetComponentsInChildren<Transform>(true);
