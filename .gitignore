@@ -19,6 +19,7 @@ resource.zip
 *.7z
 *.rar
 temp/
+package/
 **/Downloads/
 
 # --- Resource modeling assets ---
