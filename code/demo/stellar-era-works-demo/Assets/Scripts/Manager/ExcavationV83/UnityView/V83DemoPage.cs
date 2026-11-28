@@ -222,7 +222,8 @@ namespace ExcavationV83.UnityView
             float y = 18f;
             float bw = PanelW - 24f;
 
-            GUI.Label(new Rect(x, y, bw, 24f), "水流与刚体岩石山挖掘", _title);
+            GUI.Label(new Rect(x, y, bw, 24f),
+                _mode == V83DigMode.HardRock ? "挖山放水 · 硬岩山" : "挖山放水 · 软土山", _title);
             y += 22f;
             GUI.Label(new Rect(x, y, bw, 16f), "v8.3 · SDF 连续山体 + 浅水 + 刚体车队", _hint);
             y += 20f;

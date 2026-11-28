@@ -67,6 +67,19 @@ namespace ExcavationPlannerV2
             GUI.color = old;
         }
 
+        /// <summary>把内部枚举翻成「挖掘区域 / 填埋区域」的口径，避免界面上分不清当前在选择哪一类区域。</summary>
+        string ToolLabel()
+        {
+            if (Sim.Tool == PlanTool.Mine)
+                return Sim.MineMode == MineSub.Flat ? "挖掘区域 · 平地矿"
+                    : Sim.MineMode == MineSub.Down30 ? "挖掘区域 · 下 30° 坡道" : "挖掘区域 · 上 30° 坡道";
+            if (Sim.Tool == PlanTool.Dump)
+                return Sim.DumpMode == DumpSub.Level ? "填埋区域 · 平堆"
+                    : Sim.DumpMode == DumpSub.Ramp30 ? "填埋区域 · 30° 坡" : "填埋区域 · 45° 坡";
+            if (Sim.Tool == PlanTool.Erase) return "擦除已选区域";
+            return "仅浏览（左键不规划）";
+        }
+
         void OnGUI()
         {
             if (Director == null || Sim == null) return;
@@ -112,26 +125,36 @@ namespace ExcavationPlannerV2
                 "车队 装载{0} · 在途{1} · 卸土{2} · 斗容 {3:F1} m³", loading, hauling, dumping, Sim.BucketVol), _text);
             y += 17f;
             GUI.Label(new Rect(x, y, bw, 18f),
-                Sim.Running ? "状态：施工中" : "状态：规划中（框选矿区/堆区后开工）", _text);
+                Sim.Running ? "状态：施工中" : "状态：规划中（需框选挖掘区/填埋区）", _text);
             y += 22f;
 
-            // —— 工具 ——
-            GUI.Label(new Rect(x, y, bw, 18f), "规划工具（数字键 1-7）", _text);
+            // —— 规划区域：先选「挖掘区域 / 填埋区域」，再选具体形状 ——
+            GUI.Label(new Rect(x, y, bw, 18f), "规划区域（数字键 1-7）", _text);
             y += 19f;
-            if (GUI.Button(new Rect(x, y, bw * 0.5f - 3f, 24f), "平地矿", _btn)) { Sim.Tool = PlanTool.Mine; Sim.MineMode = MineSub.Flat; }
-            if (GUI.Button(new Rect(x + bw * 0.5f + 3f, y, bw * 0.5f - 3f, 24f), "下 30°", _btn)) { Sim.Tool = PlanTool.Mine; Sim.MineMode = MineSub.Down30; }
-            y += 26f;
-            if (GUI.Button(new Rect(x, y, bw * 0.5f - 3f, 24f), "上 30°", _btn)) { Sim.Tool = PlanTool.Mine; Sim.MineMode = MineSub.Up30; }
-            if (GUI.Button(new Rect(x + bw * 0.5f + 3f, y, bw * 0.5f - 3f, 24f), "擦除", _btn)) { Sim.Tool = PlanTool.Erase; }
-            y += 26f;
-            if (GUI.Button(new Rect(x, y, bw / 3f - 3f, 24f), "堆土", _btn)) { Sim.Tool = PlanTool.Dump; Sim.DumpMode = DumpSub.Level; }
-            if (GUI.Button(new Rect(x + bw / 3f, y, bw / 3f - 3f, 24f), "30°坡", _btn)) { Sim.Tool = PlanTool.Dump; Sim.DumpMode = DumpSub.Ramp30; }
-            if (GUI.Button(new Rect(x + bw * 2f / 3f + 3f, y, bw / 3f - 3f, 24f), "45°坡", _btn)) { Sim.Tool = PlanTool.Dump; Sim.DumpMode = DumpSub.Steep45; }
+            bool digSel = Sim.Tool == PlanTool.Mine;
+            bool fillSel = Sim.Tool == PlanTool.Dump;
+            if (GUI.Button(new Rect(x, y, bw * 0.5f - 3f, 26f), digSel ? "● 挖掘区域" : "○ 挖掘区域", _btn)) Sim.Tool = PlanTool.Mine;
+            if (GUI.Button(new Rect(x + bw * 0.5f + 3f, y, bw * 0.5f - 3f, 26f), fillSel ? "● 填埋区域" : "○ 填埋区域", _btn)) Sim.Tool = PlanTool.Dump;
             y += 28f;
-            GUI.Label(new Rect(x, y, bw, 18f), string.Format("当前：{0} {1}", Sim.Tool,
-                Sim.Tool == PlanTool.Mine ? Sim.MineMode.ToString() :
-                Sim.Tool == PlanTool.Dump ? Sim.DumpMode.ToString() : ""), _text);
-            y += 22f;
+
+            float sx = x + 32f;
+            float sw = (bw - 32f) / 3f;
+            GUI.Label(new Rect(x, y + 4f, 30f, 18f), "挖掘", _text);
+            if (GUI.Button(new Rect(sx, y, sw - 3f, 24f), "平地矿", _btn)) { Sim.Tool = PlanTool.Mine; Sim.MineMode = MineSub.Flat; }
+            if (GUI.Button(new Rect(sx + sw, y, sw - 3f, 24f), "下 30°", _btn)) { Sim.Tool = PlanTool.Mine; Sim.MineMode = MineSub.Down30; }
+            if (GUI.Button(new Rect(sx + sw * 2f, y, sw - 3f, 24f), "上 30°", _btn)) { Sim.Tool = PlanTool.Mine; Sim.MineMode = MineSub.Up30; }
+            y += 26f;
+            GUI.Label(new Rect(x, y + 4f, 30f, 18f), "填埋", _text);
+            if (GUI.Button(new Rect(sx, y, sw - 3f, 24f), "平堆", _btn)) { Sim.Tool = PlanTool.Dump; Sim.DumpMode = DumpSub.Level; }
+            if (GUI.Button(new Rect(sx + sw, y, sw - 3f, 24f), "30° 坡", _btn)) { Sim.Tool = PlanTool.Dump; Sim.DumpMode = DumpSub.Ramp30; }
+            if (GUI.Button(new Rect(sx + sw * 2f, y, sw - 3f, 24f), "45° 坡", _btn)) { Sim.Tool = PlanTool.Dump; Sim.DumpMode = DumpSub.Steep45; }
+            y += 26f;
+            if (GUI.Button(new Rect(x, y, bw, 24f), "擦除已选区域", _btn)) Sim.Tool = PlanTool.Erase;
+            y += 26f;
+            GUI.Label(new Rect(x, y, bw, 18f), "当前：" + ToolLabel(), _text);
+            y += 17f;
+            GUI.Label(new Rect(x, y, bw, 16f), "橙=待挖 · 蓝=挖空 · 青/绿/紫=填埋", _hint);
+            y += 20f;
 
             // —— 预设 ——
             GUI.Label(new Rect(x, y, bw, 18f), "预设地形（F5 / F6 / F7）", _text);
@@ -177,7 +200,7 @@ namespace ExcavationPlannerV2
             y += 24f;
 
             GUI.Label(new Rect(x, Screen.height - 84f, bw, 74f),
-                "左键在矿区/堆区拉框规划（先规划再开工）\n右键拖拽旋转 · 中键平移 · 滚轮缩放\n坡度 >30° 的坡道会被判定不可通行\nEsc 退出", _hint);
+                "左键在挖掘区域/填埋区域拉框规划（先规划再开工）\n右键拖拽旋转 · 中键平移 · 滚轮缩放\n坡度 >30° 的坡道会被判定不可通行\nEsc 退出", _hint);
         }
     }
 }

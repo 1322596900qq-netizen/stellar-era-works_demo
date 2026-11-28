@@ -174,14 +174,15 @@ namespace C4Blast.UnityView
         {
             if (_rubbleMesh == null) return;
             var terr = _sim.Terrain;
-            // 共享顶点的高度场网格：与主地形同拓扑，避免逐格独立四边形造成「方块瓷砖」硬边
             if (_rVerts == null) { _rVerts = new Vector3[C4Config.VN * C4Config.VN]; _rCols = new Color[C4Config.VN * C4Config.VN]; }
+
+            float[] smoothH = new float[C4Config.VN * C4Config.VN];
             for (int z = 0; z < C4Config.VN; z++)
             {
                 for (int x = 0; x < C4Config.VN; x++)
                 {
                     int i = C4Config.VIdx(x, z);
-                    // 渲染用 3×3 加权平滑，消掉 2m 网格堆土的台阶硬边（不动仿真数据）
+                    // 3×3 高斯加权平滑，消掉 2m 网格堆土的台阶硬边（不修改仿真数据，100% 保持体积守恒）
                     float hs = terr.RubbleH[i] * 4f;
                     hs += (terr.RubbleH[C4Config.VIdx(Mathf.Max(0, x - 1), z)] + terr.RubbleH[C4Config.VIdx(Mathf.Min(C4Config.GridN, x + 1), z)]
                          + terr.RubbleH[C4Config.VIdx(x, Mathf.Max(0, z - 1))] + terr.RubbleH[C4Config.VIdx(x, Mathf.Min(C4Config.GridN, z + 1))]) * 2f;
@@ -190,7 +191,12 @@ namespace C4Blast.UnityView
                         + terr.RubbleH[C4Config.VIdx(Mathf.Max(0, x - 1), Mathf.Min(C4Config.GridN, z + 1))]
                         + terr.RubbleH[C4Config.VIdx(Mathf.Min(C4Config.GridN, x + 1), Mathf.Min(C4Config.GridN, z + 1))];
                     float hSmooth = hs / 16f;
-                    _rVerts[i] = new Vector3(C4Config.G2WX(x), terr.EffFloor[i] + hSmooth + 0.03f, C4Config.G2WZ(z));
+                    smoothH[i] = hSmooth;
+
+                    // 关键修复：无土的外圈顶点压入地表下方 -0.14m，让散土边缘自然斜插进草地，彻底消除方格锯齿边！
+                    float yOff = hSmooth > 0.015f ? (hSmooth + 0.015f) : -0.14f;
+                    _rVerts[i] = new Vector3(C4Config.G2WX(x), terr.EffFloor[i] + yOff, C4Config.G2WZ(z));
+
                     float hL = terr.RubbleH[C4Config.VIdx(Mathf.Max(0, x - 1), z)];
                     float hR = terr.RubbleH[C4Config.VIdx(Mathf.Min(C4Config.GridN, x + 1), z)];
                     float hD = terr.RubbleH[C4Config.VIdx(x, Mathf.Max(0, z - 1))];
@@ -201,18 +207,21 @@ namespace C4Blast.UnityView
                     _rCols[i] = new Color(1f, 0.10f + slope * 0.55f, 0f, 1f);
                 }
             }
+
             _rTris.Clear();
             bool mountain = terr.IsMountainScene;
             for (int z = 0; z < C4Config.GridN; z++)
             {
                 for (int x = 0; x < C4Config.GridN; x++)
                 {
-                    if (terr.RubbleH[C4Config.VIdx(x, z)] < 0.012f) continue;
+                    int i00 = C4Config.VIdx(x, z), i10 = C4Config.VIdx(x + 1, z);
+                    int i01 = C4Config.VIdx(x, z + 1), i11 = C4Config.VIdx(x + 1, z + 1);
+                    // 只要 4 个角点中有任意一点有散土，就输出该格过渡裙边（外侧角点已压入地下，自然收口成平滑曲线）
+                    if (smoothH[i00] < 0.015f && smoothH[i10] < 0.015f && smoothH[i01] < 0.015f && smoothH[i11] < 0.015f)
+                        continue;
                     if (mountain && C4Config.InMountain(
                             C4Config.G2WX(x) + C4Config.Cell * 0.5f, C4Config.G2WZ(z) + C4Config.Cell * 0.5f))
                         continue;
-                    int i00 = C4Config.VIdx(x, z), i10 = C4Config.VIdx(x + 1, z);
-                    int i01 = C4Config.VIdx(x, z + 1), i11 = C4Config.VIdx(x + 1, z + 1);
                     _rTris.Add(i00); _rTris.Add(i01); _rTris.Add(i10);
                     _rTris.Add(i10); _rTris.Add(i01); _rTris.Add(i11);
                 }
