@@ -8,7 +8,7 @@ namespace C4Blast.UnityView
 {
     /// <summary>
     /// C4 demo 的演员与特效：爆破手（复用 Villager 已审核人物 + 程序化步态）、
-    /// 挖掘机（复用 v8.2 ProceduralMiningVehicles 的 FBX 与关节）、C4 炸药包、爆炸特效。
+    /// 挖掘机（复用 v8.2 ProceduralMiningVehicles 的 FBX 与关节）、C4 炸药包、透明渐变爆炸与烟尘特效。
     /// </summary>
     public sealed class C4ActorViews : MonoBehaviour
     {
@@ -23,30 +23,56 @@ namespace C4Blast.UnityView
 
         sealed class Explosion
         {
-            public GameObject Flash;
-            public GameObject Ring;
+            public GameObject CoreFlash;
+            public Material CoreMat;
             public float Age;
             public float Life;
             public bool Soft;
+            public readonly List<Transform> Smokes = new List<Transform>();
+            public readonly List<Material> SmokeMats = new List<Material>();
+            public readonly List<Vector3> SmokeVel = new List<Vector3>();
             public readonly List<Transform> Debris = new List<Transform>();
             public readonly List<Vector3> DebrisVel = new List<Vector3>();
         }
 
         readonly List<Explosion> _fx = new List<Explosion>();
-        Material _flashMat, _ringMat, _debrisMat;
+        Material _debrisMat;
 
         public void Build(C4Simulation sim)
         {
             _sim = sim;
-            _flashMat = C4ScaleView.Mat(new Color(1f, 0.62f, 0.18f), 0f, 0.15f);
-            _flashMat.EnableKeyword("_EMISSION");
-            _flashMat.SetColor("_EmissionColor", new Color(1f, 0.55f, 0.12f) * 2.2f);
-            _ringMat = C4ScaleView.Mat(new Color(0.72f, 0.60f, 0.42f), 0f, 0.1f);
-            _debrisMat = C4ScaleView.Mat(new Color(0.48f, 0.38f, 0.26f), 0f, 0.1f);
+            _debrisMat = C4ScaleView.Mat(new Color(0.46f, 0.37f, 0.27f), 0f, 0.1f);
 
             BuildBomber();
             BuildExcavator();
             BuildC4();
+        }
+
+        static Material CreateTransparentMat(Color color, bool additive)
+        {
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh == null) sh = Shader.Find("Sprites/Default");
+            if (sh == null) sh = Shader.Find("Standard");
+            var m = new Material(sh);
+            m.color = color;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f); // Transparent in URP
+            if (m.HasProperty("_Mode")) m.SetFloat("_Mode", 3f);       // Transparent in Built-in Standard
+            m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            m.SetInt("_ZWrite", 0);
+            m.DisableKeyword("_ALPHATEST_ON");
+            m.EnableKeyword("_ALPHABLEND_ON");
+            m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            return m;
+        }
+
+        static void SetMatColor(Material m, Color c)
+        {
+            if (m == null) return;
+            m.color = c;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
         }
 
         void BuildBomber()
@@ -141,42 +167,72 @@ namespace C4Blast.UnityView
                 SpawnExplosion(e);
             }
 
+            // 20x 倍速下同步加快特效推进，防止多个爆炸球重叠滞留画面
+            float fxScale = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(1f, _sim.Speed)), 1f, 3.2f);
+            float fxDt = dt * fxScale;
+
             for (int i = _fx.Count - 1; i >= 0; i--)
             {
                 var x = _fx[i];
-                x.Age += dt;
+                x.Age += fxDt;
                 float p = Mathf.Clamp01(x.Age / x.Life);
-                if (x.Flash != null)
+
+                // 1. 短促火球核心（前 45% 快速膨胀并淡出，不再长期挂着大黄球）
+                if (x.CoreFlash != null)
                 {
-                    float s = Mathf.Lerp(1.5f, 9f, Mathf.Sqrt(p));
-                    x.Flash.transform.localScale = Vector3.one * s;
-                    float alpha = 1f - p;
-                    var r = x.Flash.GetComponent<MeshRenderer>();
-                    if (r != null)
+                    float fp = Mathf.Clamp01(p / 0.45f);
+                    if (fp >= 1f)
                     {
-                        var c = Color.Lerp(new Color(1f, 0.75f, 0.25f), new Color(0.35f, 0.18f, 0.08f), p);
-                        r.sharedMaterial.color = new Color(c.r, c.g, c.b, alpha);
+                        x.CoreFlash.SetActive(false);
+                    }
+                    else
+                    {
+                        float s = Mathf.Lerp(0.8f, x.Soft ? 3.8f : 3.2f, Mathf.Sqrt(fp));
+                        x.CoreFlash.transform.localScale = Vector3.one * s;
+                        var c = Color.Lerp(new Color(1f, 0.82f, 0.35f, 0.85f), new Color(0.95f, 0.32f, 0.08f, 0f), fp);
+                        SetMatColor(x.CoreMat, c);
                     }
                 }
-                if (x.Ring != null)
+
+                // 2. 半透明烟尘团（自然上升扩散并淡出）
+                for (int k = 0; k < x.Smokes.Count; k++)
                 {
-                    float s = Mathf.Lerp(3f, 22f, p);
-                    x.Ring.transform.localScale = new Vector3(s, 0.08f, s);
+                    var st = x.Smokes[k];
+                    if (st == null) continue;
+                    st.position += x.SmokeVel[k] * fxDt;
+                    x.SmokeVel[k] *= Mathf.Max(0f, 1f - 2.2f * fxDt);
+                    float s = Mathf.Lerp(1.0f, x.Soft ? 4.2f : 3.4f, p);
+                    st.localScale = Vector3.one * s;
+                    float a = Mathf.Sin(p * Mathf.PI) * 0.42f * (1f - p * 0.5f);
+                    Color baseCol = x.Soft ? new Color(0.68f, 0.56f, 0.40f, a) : new Color(0.45f, 0.45f, 0.47f, a);
+                    SetMatColor(x.SmokeMats[k], baseCol);
                 }
+
+                // 3. 飞溅碎块（抛物线落地并随尾声缩小消失）
                 for (int d = 0; d < x.Debris.Count; d++)
                 {
                     var t = x.Debris[d];
                     if (t == null) continue;
                     var v = x.DebrisVel[d];
-                    v.y -= 9.8f * dt;
-                    t.position += v * dt;
-                    t.Rotate(180f * dt, 90f * dt, 0f);
+                    v.y -= 14.0f * fxDt;
+                    x.DebrisVel[d] = v;
+                    t.position += v * fxDt;
+                    t.Rotate(240f * fxDt, 140f * fxDt, 0f);
+                    if (p > 0.7f)
+                        t.localScale *= Mathf.Max(0f, 1f - 4f * fxDt);
                 }
-                if (x.Age >= x.Life + 0.6f)
+
+                if (x.Age >= x.Life)
                 {
-                    Kill(x.Flash);
-                    Kill(x.Ring);
-                    for (int d = 0; d < x.Debris.Count; d++) Kill(x.Debris[d] != null ? x.Debris[d].gameObject : null);
+                    Kill(x.CoreFlash);
+                    KillObj(x.CoreMat);
+                    for (int k = 0; k < x.Smokes.Count; k++)
+                    {
+                        Kill(x.Smokes[k] != null ? x.Smokes[k].gameObject : null);
+                        KillObj(x.SmokeMats[k]);
+                    }
+                    for (int d = 0; d < x.Debris.Count; d++)
+                        Kill(x.Debris[d] != null ? x.Debris[d].gameObject : null);
                     _fx.RemoveAt(i);
                 }
             }
@@ -184,39 +240,52 @@ namespace C4Blast.UnityView
 
         void SpawnExplosion(C4BlastFx e)
         {
-            var root = new Explosion { Age = 0f, Life = 0.55f, Soft = e.Soft };
+            var root = new Explosion { Age = 0f, Life = 0.65f, Soft = e.Soft };
 
+            // 短促透明火球核心
             var flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             flash.name = "BlastFlash";
             Object.DestroyImmediate(flash.GetComponent<Collider>());
-            flash.transform.position = e.Pos + Vector3.up * 1.2f;
-            flash.transform.localScale = Vector3.one * (e.Soft ? 6f : 4f);
-            flash.GetComponent<MeshRenderer>().sharedMaterial = new Material(_flashMat);
-            root.Flash = flash;
+            flash.transform.position = e.Pos + Vector3.up * 0.9f;
+            flash.transform.localScale = Vector3.one * 0.8f;
+            var coreMat = CreateTransparentMat(new Color(1f, 0.82f, 0.35f, 0.85f), true);
+            flash.GetComponent<MeshRenderer>().sharedMaterial = coreMat;
+            root.CoreFlash = flash;
+            root.CoreMat = coreMat;
 
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ring.name = "BlastRing";
-            Object.DestroyImmediate(ring.GetComponent<Collider>());
-            ring.transform.position = e.Pos + Vector3.up * 0.25f;
-            ring.transform.localScale = new Vector3(4f, 0.06f, 4f);
-            ring.GetComponent<MeshRenderer>().sharedMaterial = _ringMat;
-            root.Ring = ring;
+            // 6 团半透明烟尘（替代原先 22 米实心土黄色大圆盘）
+            int smokeCount = 6;
+            for (int k = 0; k < smokeCount; k++)
+            {
+                var sm = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                sm.name = "BlastSmoke" + k;
+                Object.DestroyImmediate(sm.GetComponent<Collider>());
+                float ang = (k / (float)smokeCount) * Mathf.PI * 2f + Random.Range(-0.3f, 0.3f);
+                sm.transform.position = e.Pos + new Vector3(Mathf.Cos(ang) * 0.9f, 0.8f + Random.Range(0f, 0.8f), Mathf.Sin(ang) * 0.9f);
+                sm.transform.localScale = Vector3.one * 1.0f;
+                var smMat = CreateTransparentMat(new Color(0.55f, 0.50f, 0.44f, 0.0f), false);
+                sm.GetComponent<MeshRenderer>().sharedMaterial = smMat;
+                root.Smokes.Add(sm.transform);
+                root.SmokeMats.Add(smMat);
+                root.SmokeVel.Add(new Vector3(Mathf.Cos(ang) * Random.Range(2.5f, 5.0f), Random.Range(3.2f, 6.2f), Mathf.Sin(ang) * Random.Range(2.5f, 5.0f)));
+            }
 
-            int n = e.Soft ? 16 : 10;
+            // 飞溅碎块
+            int n = e.Soft ? 14 : 10;
             for (int i = 0; i < n; i++)
             {
                 var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 cube.name = "Debris" + i;
                 Object.DestroyImmediate(cube.GetComponent<Collider>());
-                float ang = i * Mathf.PI * 2f / n;
-                cube.transform.position = e.Pos + new Vector3(Mathf.Cos(ang) * 1.5f, 0.8f, Mathf.Sin(ang) * 1.5f);
-                float s = Random.Range(0.35f, 0.85f);
-                cube.transform.localScale = new Vector3(s, s * 0.8f, s);
+                float ang = i * Mathf.PI * 2f / n + Random.Range(-0.2f, 0.2f);
+                cube.transform.position = e.Pos + new Vector3(Mathf.Cos(ang) * 1.0f, 0.8f, Mathf.Sin(ang) * 1.0f);
+                float s = Random.Range(0.28f, 0.65f);
+                cube.transform.localScale = new Vector3(s, s * 0.75f, s);
                 cube.transform.rotation = Random.rotation;
                 cube.GetComponent<MeshRenderer>().sharedMaterial = _debrisMat;
                 root.Debris.Add(cube.transform);
-                float spd = e.Soft ? Random.Range(4f, 9f) : Random.Range(7f, 15f);
-                root.DebrisVel.Add(new Vector3(Mathf.Cos(ang) * spd, Random.Range(6f, 13f), Mathf.Sin(ang) * spd));
+                float spd = e.Soft ? Random.Range(4f, 8f) : Random.Range(6f, 12f);
+                root.DebrisVel.Add(new Vector3(Mathf.Cos(ang) * spd, Random.Range(6f, 12f), Mathf.Sin(ang) * spd));
             }
             _fx.Add(root);
         }
@@ -226,6 +295,13 @@ namespace C4Blast.UnityView
             if (go == null) return;
             if (Application.isPlaying) Object.Destroy(go);
             else Object.DestroyImmediate(go);
+        }
+
+        static void KillObj(Object obj)
+        {
+            if (obj == null) return;
+            if (Application.isPlaying) Object.Destroy(obj);
+            else Object.DestroyImmediate(obj);
         }
     }
 }

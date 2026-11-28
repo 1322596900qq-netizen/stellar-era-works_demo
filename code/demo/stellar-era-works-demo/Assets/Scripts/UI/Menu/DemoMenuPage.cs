@@ -88,18 +88,18 @@ public class DemoMenuPage : MonoBehaviour
             "16 款石木建筑逐步落成 · 每栋完工即有村民进出 · 可切同步建造", "MedievalBuild"));
         _groups.Add(building);
 
-        // 底层模块：寻路算法 + 挖掘（土地挖掘规划 / 水流与刚体岩石山挖掘）
+        // 底层模块：寻路算法 + 挖掘（土地挖掘规划 / C4 爆破 / 挖掘 / 挖山放水）
         var foundation = new DemoGroup("底层模块", false);
         foundation.cases.Add(new DemoCase("寻路算法 v8.0",
             "5000×5000 · 4m 网格 · HPA* 双层 · 100 小人 · 7 分区 · 地形突变重规划 · 跟拍可看步态", "PathfindingV8Bench"));
         foundation.cases.Add(new DemoCase("土地挖掘规划",
-            "框选矿区/堆区 → 坡度可通行校验 → 开工后挖机装车 · 卡车爬坡卸土 · 海湾边界 · Esc 退出", "ExcavationPlannerDemo"));
-        foundation.cases.Add(new DemoCase("水流与刚体岩石山挖掘",
-            "SDF 连续山体 + 浅水 · 投球注水 · 30× 挖穿 · 水体沿洞底泄流 · 硬岩/软土 · 皮卡/混合/巨型车队", "ExcavationV83Demo"));
+            "先选挖掘区域或填埋区域再拉框 → 坡度可通行校验 → 开工后挖机装车 · 卡车爬坡卸土 · 海湾边界 · Esc 退出", "ExcavationPlannerDemo"));
         foundation.cases.Add(new DemoCase("C4 爆破穿山隧道",
             "3D SDF 山体 · 8 段 C4 爆破成洞 · 软土 1.5s 渐进塌方 · 砂石休止角流散 · 挖掘机清运 · 3D 天平称重 · 体积守恒", "C4BlastDemo"));
         foundation.cases.Add(new DemoCase("挖掘",
             "工程全景：山体开挖 / 分层基坑 · 挖掘机装车 · 卡车爬坡卸土 · 堆土长高 · 坡度图层", "ExcavationShowcase"));
+        foundation.cases.Add(new DemoCase("挖山放水",
+            "山顶投水球注水 → 掏洞挖穿山体 → 水体沿洞底泄出 · 硬岩/软土、皮卡/混合/巨型车队均为页内可选项", "ExcavationV83Demo"));
         foundation.cases.Add(new DemoCase("算法对比（教学）",
             "44×44 小图 · A* / Dijkstra / BFS / 贪心同图对比（不是 v8.0，只用于讲清排序键差异）", "PathfindingShowcase"));
         _groups.Add(foundation);

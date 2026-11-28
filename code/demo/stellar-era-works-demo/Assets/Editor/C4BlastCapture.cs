@@ -281,7 +281,7 @@ public static class C4BlastCapture
             {
                 FileName = exe,
                 Arguments = "-hide_banner -loglevel error -y -f rawvideo -pixel_format rgba -video_size " + W + "x" + H
-                            + " -framerate " + VideoFps + " -i - -an -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 20 \"" + path + "\"",
+                            + " -framerate " + VideoFps + " -i - -vf vflip -an -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 20 \"" + path + "\"",
                 UseShellExecute = false,
                 RedirectStandardInput = true,
                 RedirectStandardError = true,
