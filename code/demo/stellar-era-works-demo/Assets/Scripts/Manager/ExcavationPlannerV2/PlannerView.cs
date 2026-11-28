@@ -6,6 +6,21 @@ using UnityEngine.Rendering;
 
 namespace ExcavationPlannerV2
 {
+    /// <summary>
+    /// 自定义 Shader 只靠 Shader.Find 在打包时会被剥离（Editor 里正常、Build 里变 null）。
+    /// 统一先取 Resources 下的材质资产，取不到再退回 Shader.Find。
+    /// </summary>
+    static class PlannerMaterials
+    {
+        public static Material Create(string resourcePath, string shaderName)
+        {
+            var baseMat = Resources.Load<Material>(resourcePath);
+            if (baseMat != null) return new Material(baseMat);
+            var sh = Shader.Find(shaderName);
+            return sh != null ? new Material(sh) : null;
+        }
+    }
+
     public sealed class PlannerDirector : MonoBehaviour
     {
         public PlannerSim Sim;
@@ -85,11 +100,12 @@ namespace ExcavationPlannerV2
             mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
             mesh.RecalculateNormals();
             mf.sharedMesh = mesh;
-            var sh = Shader.Find("StellarEra/PlannerStamp") ?? Shader.Find("Unlit/Color");
-            _seaMat = new Material(sh);
-            _seaMat.SetColor("_Color", new Color(0.20f, 0.48f, 0.72f, 0.45f));
-            if (_seaMat.HasProperty("_Color") == false) _seaMat.color = new Color(0.2f, 0.48f, 0.72f, 0.55f);
-            r.sharedMaterial = _seaMat;
+            _seaMat = PlannerMaterials.Create("Foundation/PlannerStamp", "StellarEra/PlannerStamp");
+            if (_seaMat != null)
+            {
+                _seaMat.SetColor("_Color", new Color(0.20f, 0.48f, 0.72f, 0.45f));
+                r.sharedMaterial = _seaMat;
+            }
         }
 
         public void ApplyCamera()
@@ -272,8 +288,8 @@ namespace ExcavationPlannerV2
 
         public void Build()
         {
-            _solid = new Material(Shader.Find("StellarEra/PlannerStamp"));
-            _xray = new Material(Shader.Find("StellarEra/PlannerStampXRay"));
+            _solid = PlannerMaterials.Create("Foundation/PlannerStamp", "StellarEra/PlannerStamp");
+            _xray = PlannerMaterials.Create("Foundation/PlannerStampXRay", "StellarEra/PlannerStampXRay");
         }
 
         readonly List<Mesh> _meshes = new List<Mesh>();

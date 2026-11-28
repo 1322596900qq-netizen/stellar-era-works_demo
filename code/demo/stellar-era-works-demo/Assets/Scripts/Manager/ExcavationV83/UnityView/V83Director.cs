@@ -81,18 +81,18 @@ namespace ExcavationV83.UnityView
             Shader terrainShader = Shader.Find("ExcavationV83/Terrain");
             Shader waterShader = Shader.Find("ExcavationV83/Water");
             Shader ballShader = Shader.Find("ExcavationV83/WaterBall");
-            if (terrainShader == null || waterShader == null || ballShader == null)
-                Debug.LogError("[V83] 自定义 Shader 未找到，检查 Assets/Shaders/ExcavationV83");
 
-            _terrainRockMat = new Material(terrainShader) { name = "V83_Rock" };
+            // 打包会剥离仅被 Shader.Find 引用的自定义 Shader（Editor 正常、Build 下为 null），
+            // 所以优先用 Resources 下的材质资产，取不到才退回 Shader.Find。
+            _terrainRockMat = NewMaterial("Foundation/V83Terrain", terrainShader, "V83_Rock");
             _terrainRockMat.SetVector("_LightDir", new Vector4(0.55f, 0.82f, 0.48f, 0f));
             _terrainRockMat.SetFloat("_IsRock", 1f);
-            _terrainPlainMat = new Material(terrainShader) { name = "V83_Plain" };
+            _terrainPlainMat = NewMaterial("Foundation/V83Terrain", terrainShader, "V83_Plain");
             _terrainPlainMat.SetVector("_LightDir", new Vector4(0.55f, 0.82f, 0.48f, 0f));
             _terrainPlainMat.SetFloat("_IsRock", 0f);
-            _waterMat = new Material(waterShader) { name = "V83_Water" };
+            _waterMat = NewMaterial("Foundation/V83Water", waterShader, "V83_Water");
             _waterMat.SetVector("_SunDir", new Vector4(0.55f, 0.82f, 0.48f, 0f));
-            _ballMat = new Material(ballShader) { name = "V83_Ball" };
+            _ballMat = NewMaterial("Foundation/V83WaterBall", ballShader, "V83_Ball");
             _ballMat.SetVector("_SunDir", new Vector4(0.55f, 0.82f, 0.48f, 0f));
 
             // 3D SDF 山体
@@ -145,6 +145,15 @@ namespace ExcavationV83.UnityView
             var v = ProceduralMiningVehicles.SpawnFbx(transform, resource);
             if (v == null && fallback != null) v = fallback();
             return v;
+        }
+
+        static Material NewMaterial(string resourcePath, Shader fallbackShader, string name)
+        {
+            var baseMat = Resources.Load<Material>(resourcePath);
+            Material mat = baseMat != null ? new Material(baseMat)
+                : (fallbackShader != null ? new Material(fallbackShader) : null);
+            if (mat != null) mat.name = name;
+            return mat;
         }
 
         VehicleView CreateExcavatorFallback()
@@ -260,6 +269,11 @@ namespace ExcavationV83.UnityView
             _camTarget = target;
             _camBlending = false;
         }
+
+        /// <summary>交互模式由页面驱动：只刷新相机过渡与变换（不再重复 Cam.Render）。</summary>
+        public void TickCamera(float dt) => UpdateCamera(dt);
+        public bool CameraBlending => _camBlending;
+        public Vector3 CameraTarget => _camTarget;
 
         void UpdateCamera(float dt)
         {

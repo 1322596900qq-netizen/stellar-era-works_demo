@@ -375,6 +375,49 @@ namespace PathfindingV8.UnityView
             return best ?? crowdedBest ?? fallback;
         }
 
+        /// <summary>屏幕空间拾取：取投影到点击位置最近、且在相机前方的已绑定小人（无碰撞体也可点）。</summary>
+        public NavAgent PickNearestToScreen(Vector2 screenPos, Camera cam, float maxPixels = 55f)
+        {
+            if (cam == null || _agents == null || _actors.Count == 0) return null;
+            NavAgent best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < _actors.Count && i < _agents.Agents.Count; i++)
+            {
+                var act = _actors[i];
+                if (act.Rig == null || !act.Rig.Bound) continue;
+                Vector3 sp = cam.WorldToScreenPoint(act.WorldPos + Vector3.up * 0.95f);
+                if (sp.z <= 0.1f) continue;
+                float d = ((Vector2)sp - screenPos).magnitude;
+                if (d > maxPixels) continue;
+                float depthPenalty = Mathf.Clamp((sp.z - 20f) / 400f, 0f, 1f) * 12f;
+                float score = d + depthPenalty;
+                if (score < bestScore) { bestScore = score; best = _agents.Agents[i]; }
+            }
+            return best;
+        }
+
+        /// <summary>按 dir(±1) 循环找下一个有路径的行人，用于「上一个 / 下一个」跟拍切换。</summary>
+        public NavAgent PickNext(int dir, NavAgent current)
+        {
+            int n = _agents == null ? 0 : Mathf.Min(_actors.Count, _agents.Agents.Count);
+            if (n <= 0) return null;
+
+            int start = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (current != null && _agents.Agents[i].Id == current.Id) { start = i; break; }
+            }
+            if (start < 0) start = dir >= 0 ? -1 : 0;
+
+            for (int k = 1; k <= n; k++)
+            {
+                int idx = ((start + dir * k) % n + n) % n;
+                var ag = _agents.Agents[idx];
+                if (ag.Path != null && ag.Path.Length > 1) return ag;
+            }
+            return _agents.Agents[((start + dir) % n + n) % n];
+        }
+
         public void PickFollow(NavAgent ag)
         {
             FollowLogical = ag;

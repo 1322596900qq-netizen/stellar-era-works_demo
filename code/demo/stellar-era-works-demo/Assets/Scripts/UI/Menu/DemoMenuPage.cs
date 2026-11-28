@@ -88,10 +88,14 @@ public class DemoMenuPage : MonoBehaviour
             "16 款石木建筑逐步落成 · 每栋完工即有村民进出 · 可切同步建造", "MedievalBuild"));
         _groups.Add(building);
 
-        // 底层模块：寻路算法 + 挖掘（水由另一台电脑负责，暂不加入）
+        // 底层模块：寻路算法 + 挖掘（土地挖掘规划 / 水流与刚体岩石山挖掘）
         var foundation = new DemoGroup("底层模块", false);
         foundation.cases.Add(new DemoCase("寻路算法 v8.0",
             "5000×5000 · 4m 网格 · HPA* 双层 · 100 小人 · 7 分区 · 地形突变重规划 · 跟拍可看步态", "PathfindingV8Bench"));
+        foundation.cases.Add(new DemoCase("土地挖掘规划",
+            "框选矿区/堆区 → 坡度可通行校验 → 开工后挖机装车 · 卡车爬坡卸土 · 海湾边界 · Esc 退出", "ExcavationPlannerDemo"));
+        foundation.cases.Add(new DemoCase("水流与刚体岩石山挖掘",
+            "SDF 连续山体 + 浅水 · 投球注水 · 30× 挖穿 · 水体沿洞底泄流 · 硬岩/软土 · 皮卡/混合/巨型车队", "ExcavationV83Demo"));
         foundation.cases.Add(new DemoCase("挖掘",
             "工程全景：山体开挖 / 分层基坑 · 挖掘机装车 · 卡车爬坡卸土 · 堆土长高 · 坡度图层", "ExcavationShowcase"));
         foundation.cases.Add(new DemoCase("算法对比（教学）",

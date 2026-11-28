@@ -15,11 +15,51 @@ public static class SetupFoundationDemos
 {
     const string PathScenePath = "Assets/Scenes/PathfindingShowcase.unity";
     const string ExcavationScenePath = "Assets/Scenes/ExcavationShowcase.unity";
+    const string PlannerScenePath = "Assets/Scenes/ExcavationPlannerDemo.unity";
+    const string V83ScenePath = "Assets/Scenes/ExcavationV83Demo.unity";
 
     [MenuItem("Stellar Era/Setup Foundation Demo Scenes")]
     public static void Run()
     {
         BuildAll();
+    }
+
+    /// <summary>只补生成新增的两个挖掘场景（土地挖掘规划 / 水流与刚体岩石山挖掘），不重写已有场景。</summary>
+    public static void RunBatchNewDemos()
+    {
+        try
+        {
+            BuildPlannerDemo();
+            BuildV83Demo();
+            MenuSceneRegistry.Ensure();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[SetupFoundationDemos] 新增场景已生成：" + PlannerScenePath + " / " + V83ScenePath);
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[SetupFoundationDemos] 失败：" + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    /// <summary>只补齐 Resources/Foundation 下的材质资产（打包防 Shader 剥离），不动场景。</summary>
+    public static void RunBatchMaterials()
+    {
+        try
+        {
+            EnsureMaterials();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[SetupFoundationDemos] Resources/Foundation 材质已补齐");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[SetupFoundationDemos] 失败：" + e);
+            EditorApplication.Exit(1);
+        }
     }
 
     public static void RunBatch()
@@ -41,11 +81,14 @@ public static class SetupFoundationDemos
         EnsureMaterials();
         BuildPathfinding();
         BuildExcavation();
+        BuildPlannerDemo();
+        BuildV83Demo();
 
         MenuSceneRegistry.Ensure();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[SetupFoundationDemos] 两个场景已生成：" + PathScenePath + " / " + ExcavationScenePath);
+        Debug.Log("[SetupFoundationDemos] 场景已生成：" + PathScenePath + " / " + ExcavationScenePath
+            + " / " + PlannerScenePath + " / " + V83ScenePath);
     }
 
     /// <summary>
@@ -74,6 +117,24 @@ public static class SetupFoundationDemos
         {
             m.SetFloat("_ShowOverlay", 1f);
             m.SetFloat("_CellSize", 4f);
+        });
+
+        // 土地挖掘规划（规划色块 / 透视色块）与 v8.3 山体/水体同样只能靠 Shader.Find 找到，
+        // 打包会被剥离导致 Material(shader=null) 抛异常、整个 Build 中断，所以一并做成 Resources 资产。
+        EnsureMaterial("Assets/Resources/Foundation/PlannerStamp.mat", "StellarEra/PlannerStamp", null);
+        EnsureMaterial("Assets/Resources/Foundation/PlannerStampXRay.mat", "StellarEra/PlannerStampXRay", null);
+        EnsureMaterial("Assets/Resources/Foundation/V83Terrain.mat", "ExcavationV83/Terrain", m =>
+        {
+            m.SetVector("_LightDir", new Vector4(0.55f, 0.82f, 0.48f, 0f));
+            m.SetFloat("_IsRock", 1f);
+        });
+        EnsureMaterial("Assets/Resources/Foundation/V83Water.mat", "ExcavationV83/Water", m =>
+        {
+            m.SetVector("_SunDir", new Vector4(0.55f, 0.82f, 0.48f, 0f));
+        });
+        EnsureMaterial("Assets/Resources/Foundation/V83WaterBall.mat", "ExcavationV83/WaterBall", m =>
+        {
+            m.SetVector("_SunDir", new Vector4(0.55f, 0.82f, 0.48f, 0f));
         });
     }
 
@@ -124,5 +185,27 @@ public static class SetupFoundationDemos
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ExcavationScenePath);
         Debug.Log("[SetupFoundationDemos] 场景已生成：" + ExcavationScenePath);
+    }
+
+    static void BuildPlannerDemo()
+    {
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var root = new GameObject("ExcavationPlannerDemo");
+        root.AddComponent<ExcavationPlannerV2.PlannerDemoPage>();
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, PlannerScenePath);
+        Debug.Log("[SetupFoundationDemos] 场景已生成：" + PlannerScenePath);
+    }
+
+    static void BuildV83Demo()
+    {
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var root = new GameObject("ExcavationV83Demo");
+        root.AddComponent<ExcavationV83.UnityView.V83DemoPage>();
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, V83ScenePath);
+        Debug.Log("[SetupFoundationDemos] 场景已生成：" + V83ScenePath);
     }
 }

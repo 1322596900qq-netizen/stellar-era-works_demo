@@ -56,6 +56,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/CityBuilderDemo.unity
     guid: 4da25f98d00767b428e673c09d9cff06
+  - enabled: 1
+    path: Assets/Scenes/ExcavationPlannerDemo.unity
+    guid: 3e4baed0012a0874d880157720073ce1
+  - enabled: 1
+    path: Assets/Scenes/ExcavationV83Demo.unity
+    guid: e5d95f050a492234bab936e41f640611
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

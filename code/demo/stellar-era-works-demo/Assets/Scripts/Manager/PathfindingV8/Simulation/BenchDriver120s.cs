@@ -29,6 +29,11 @@ namespace PathfindingV8.Simulation
             (90f, MutationMode.Mountain), (100f, MutationMode.Chasm), (110f, MutationMode.Road),
         };
 
+        /// <summary>已触发的突变次数（用于表现层判断是否需要重建地形网格）。</summary>
+        public int MutationCount => _mutIndex;
+        /// <summary>最近一次触发的突变类型。</summary>
+        public MutationMode LastMutationMode { get; private set; }
+
         float _nextTick = 1f;
         int _warnCount;
         float _hitAt30 = -1;
@@ -87,14 +92,21 @@ namespace PathfindingV8.Simulation
             Pipe.ProcessFrame();
             Agents.Update(dt);
 
-            while (_mutIndex < Schedule.Length && Time + 1e-4f >= Schedule[_mutIndex].t)
+            // 突变档期无限循环：30/40/…/110s 为一轮，之后按 120s 周期复读，
+            // 保证长时间运行（不再有 120s 上限）时山体/天堑/道路持续变化。
+            while (true)
             {
-                var (t, mode) = Schedule[_mutIndex];
+                int idx = _mutIndex % Schedule.Length;
+                float at = Schedule[idx].t + (_mutIndex / Schedule.Length) * Duration;
+                if (Time + 1e-4f < at) break;
+
+                var mode = Schedule[idx].mode;
                 var r = Mutator.Mutate10Percent(mode, Agents);
                 int round = _mutIndex / 3 + 1;
                 Log.Line("EVENT", string.Format(
                     "t={0:F1}s round={1} type={2} changed={3} pct~10 relocated={4} regionMs={5:F2} versionsBumped={3}",
-                    t, round, r.Label, r.Changed, r.Relocated, r.RegionRebuildMs));
+                    at, round, r.Label, r.Changed, r.Relocated, r.RegionRebuildMs));
+                LastMutationMode = mode;
                 _mutIndex++;
             }
 
