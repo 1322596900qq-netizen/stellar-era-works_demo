@@ -5,7 +5,8 @@ namespace C4Blast.Core
 {
     /// <summary>
     /// C4 demo 地形真源：2D 高度场（平原 / 砂石 / 弹坑） + 3D SDF 山体。
-    /// 所有爆破、塌方、砂石流散、体积统计都在这里完成，UI 只读。
+    /// 复用已签收的 ExcavationV83 平滑 CSG（Smooth Min k=1.6）与自下而上洞底反查算法，
+    /// 所有爆破、软土 V 形渐进塌方、砂石流散与 100% 体积守恒统计均在此完成。
     /// </summary>
     public sealed class C4Terrain
     {
@@ -31,6 +32,8 @@ namespace C4Blast.Core
 
         public readonly List<Collapse> Collapses = new List<Collapse>();
 
+        const float CsgK = 1.6f;
+
         public void ClearDirty()
         {
             SdfDirty = PlainDirty = RubbleDirty = false;
@@ -54,6 +57,7 @@ namespace C4Blast.Core
                 }
             }
             BuildSdf();
+            SyncEffFloorFromSdf();
             SdfDirty = PlainDirty = RubbleDirty = true;
         }
 
@@ -61,29 +65,20 @@ namespace C4Blast.Core
         {
             for (int z = 0; z < C4Config.SZ; z++)
             {
-                for (int y = 0; y < C4Config.SY; y++)
+                float wz = C4Config.SdfOz + z * C4Config.SdfStep;
+                for (int x = 0; x < C4Config.SX; x++)
                 {
-                    for (int x = 0; x < C4Config.SX; x++)
+                    float wx = C4Config.SdfOx + x * C4Config.SdfStep;
+                    float surf = Scene == C4SceneType.Plain ? (C4Config.BaseY - 2f) : C4Config.MountainH(wx, wz);
+                    // 边界平滑过渡到 BaseY，避免体素盒外缘出现硬切台阶（对齐 V83TerrainCore）
+                    int edgeDist = Mathf.Min(Mathf.Min(x, C4Config.SX - 1 - x), Mathf.Min(z, C4Config.SZ - 1 - z));
+                    float borderFade = Mathf.Min(1f, edgeDist / 4.0f);
+                    float effectiveH = C4Config.BaseY + (surf - C4Config.BaseY) * borderFade;
+
+                    for (int y = 0; y < C4Config.SY; y++)
                     {
-                        float wx = C4Config.SdfOx + x * C4Config.SdfStep;
                         float wy = C4Config.SdfOy + y * C4Config.SdfStep;
-                        float wz = C4Config.SdfOz + z * C4Config.SdfStep;
-                        float dx = (wx - C4Config.MtnCx) / C4Config.MtnRx;
-                        float dz = (wz - C4Config.MtnCz) / C4Config.MtnRz;
-                        float r = Mathf.Sqrt(dx * dx + dz * dz);
-                        float rho;
-                        if (r > 1.02f)
-                        {
-                            rho = -0.5f;
-                        }
-                        else
-                        {
-                            float surf = C4Config.MountainH(wx, wz);
-                            rho = surf - wy;
-                            // 山体边缘收口：低于基准面后逐渐转空，避免出现悬空薄片
-                            if (r > 0.94f && wy < C4Config.BaseY)
-                                rho = Mathf.Min(rho, (C4Config.BaseY - wy) * 0.5f + 0.02f);
-                        }
+                        float rho = effectiveH - wy;
                         int i = C4Config.SIdx(x, y, z);
                         Rho[i] = rho;
                         Rho0[i] = rho;
@@ -95,57 +90,62 @@ namespace C4Blast.Core
         public bool IsMountainScene => Scene != C4SceneType.Plain;
 
         // =========================================================
-        // 采样
+        // 采样（对齐 V83TerrainCore：自下而上找真实洞底 + 双线性插值）
         // =========================================================
         public float SampleDriveHeight(float wx, float wz)
         {
-            if (IsMountainScene)
-            {
-                float f = SampleSdfFloor(wx, wz);
-                if (f > 0.1f) return f;
-            }
-            return C4Config.SampleBilinear(EffFloor, wx, wz);
+            float floorH = IsMountainScene
+                ? SampleSdfFloor(wx, wz)
+                : C4Config.SampleBilinear(EffFloor, wx, wz);
+            if (floorH <= 0.1f) floorH = C4Config.SampleBilinear(EffFloor, wx, wz);
+            float rub = C4Config.SampleBilinear(RubbleH, wx, wz);
+            return floorH + rub * 0.35f;
         }
 
         public Vector3 SampleDriveNormal(float wx, float wz)
         {
-            const float e = 1.2f;
+            const float e = 1.4f;
             float hL = SampleDriveHeight(wx - e, wz), hR = SampleDriveHeight(wx + e, wz);
             float hD = SampleDriveHeight(wx, wz - e), hU = SampleDriveHeight(wx, wz + e);
             var n = new Vector3(hL - hR, 2f * e, hD - hU).normalized;
             return n.y < 0.2f ? Vector3.up : n;
         }
 
-        /// <summary>从体素柱里找“上方已空、再往下遇到的第一个实心面”，即洞底/坑底。</summary>
+        /// <summary>在 2.0m 原始 SDF 密度场上执行四角双线性插值反查精确洞底/地表高程。</summary>
         public float SampleSdfFloor(float wx, float wz)
         {
-            float fx = Mathf.Clamp((wx - C4Config.SdfOx) / C4Config.SdfStep, 0f, C4Config.SX - 1.001f);
-            float fz = Mathf.Clamp((wz - C4Config.SdfOz) / C4Config.SdfStep, 0f, C4Config.SZ - 1.001f);
-            int x0 = (int)fx, z0 = (int)fz;
-            int x1 = Mathf.Min(x0 + 1, C4Config.SX - 1), z1 = Mathf.Min(z0 + 1, C4Config.SZ - 1);
+            float fx = (wx - C4Config.SdfOx) / C4Config.SdfStep;
+            float fz = (wz - C4Config.SdfOz) / C4Config.SdfStep;
+            int x0 = Mathf.FloorToInt(fx);
+            int z0 = Mathf.FloorToInt(fz);
+            if (x0 < 1 || x0 >= C4Config.SX - 2 || z0 < 1 || z0 >= C4Config.SZ - 2)
+                return C4Config.BaseY;
+
             float tx = fx - x0, tz = fz - z0;
-            float f00 = ColumnFloor(x0, z0), f10 = ColumnFloor(x1, z0);
-            float f01 = ColumnFloor(x0, z1), f11 = ColumnFloor(x1, z1);
+            float f00 = ColumnFloor(x0, z0);
+            float f10 = ColumnFloor(x0 + 1, z0);
+            float f01 = ColumnFloor(x0, z0 + 1);
+            float f11 = ColumnFloor(x0 + 1, z0 + 1);
             float a = f00 + (f10 - f00) * tx;
             float b = f01 + (f11 - f01) * tx;
             return a + (b - a) * tz;
         }
 
+        /// <summary>自下而上扫描寻找第一个 实心→空气 零交点：掏洞后自动返回真实隧道洞底。</summary>
         float ColumnFloor(int ix, int iz)
         {
-            bool passedEmpty = false;
-            for (int y = C4Config.SY - 1; y >= 0; y--)
+            for (int y = 1; y < C4Config.SY - 1; y++)
             {
-                bool solid = Rho[C4Config.SIdx(ix, y, iz)] > 0f;
-                if (!solid)
+                float r0 = Rho[C4Config.SIdx(ix, y - 1, iz)];
+                float r1 = Rho[C4Config.SIdx(ix, y, iz)];
+                if (r0 >= 0f && r1 < 0f)
                 {
-                    passedEmpty = true;
-                    continue;
+                    float t = r0 / (r0 - r1);
+                    float h = C4Config.SdfOy + (y - 1 + t) * C4Config.SdfStep;
+                    return Mathf.Max(C4Config.BaseY - 0.1f, h);
                 }
-                if (passedEmpty)
-                    return C4Config.SdfOy + y * C4Config.SdfStep + C4Config.SdfStep * 0.5f;
             }
-            return 0f;
+            return C4Config.BaseY;
         }
 
         public void SyncEffFloorFromSdf()
@@ -155,9 +155,9 @@ namespace C4Blast.Core
             {
                 for (int x = 0; x < C4Config.VN; x++)
                 {
+                    int id = C4Config.VIdx(x, z);
                     float wx = C4Config.G2WX(x), wz = C4Config.G2WZ(z);
-                    float f = SampleSdfFloor(wx, wz);
-                    EffFloor[C4Config.VIdx(x, z)] = f > 0.1f ? f : BaseH[C4Config.VIdx(x, z)];
+                    EffFloor[id] = SampleSdfFloor(wx, wz);
                 }
             }
         }
@@ -195,7 +195,7 @@ namespace C4Blast.Core
             return sum * C4Config.CellArea;
         }
 
-        /// <summary>从指定位置铲走最多 want 方砂石，返回实际铲走量。</summary>
+        /// <summary>从指定位置铲走最多 want 方砂石，返回实际铲走量（自动清扫 &lt;0.12m³ 微小残渣）。</summary>
         public float RemoveRubbleAt(float wx, float wz, float radius, float want)
         {
             if (want <= 0f) return 0f;
@@ -205,9 +205,10 @@ namespace C4Blast.Core
             int z0 = Mathf.Max(0, (int)C4Config.W2GFZ(wz - radius));
             int z1 = Mathf.Min(C4Config.GridN, (int)C4Config.W2GFZ(wz + radius) + 1);
             float avail = SumRubbleInRadius(wx, wz, radius);
-            if (avail <= 0.01f) return 0f;
-            float take = Mathf.Min(want, avail);
-            float ratio = take / avail;
+            if (avail <= 0.005f) return 0f;
+
+            float take = (avail <= want + 0.12f) ? avail : want;
+            float ratio = Mathf.Clamp01(take / avail);
             for (int z = z0; z <= z1; z++)
             {
                 for (int x = x0; x <= x1; x++)
@@ -215,7 +216,7 @@ namespace C4Blast.Core
                     float dx = C4Config.G2WX(x) - wx, dz = C4Config.G2WZ(z) - wz;
                     if (dx * dx + dz * dz > r2) continue;
                     int i = C4Config.VIdx(x, z);
-                    RubbleH[i] *= (1f - ratio);
+                    RubbleH[i] = ratio >= 0.999f ? 0f : RubbleH[i] * (1f - ratio);
                 }
             }
             PlainDirty = true;
@@ -224,47 +225,51 @@ namespace C4Blast.Core
         }
 
         // =========================================================
-        // 爆破
+        // 爆破：平原碗状深坑 / 山体平滑 CSG 穿山与软土 V 形塌方
         // =========================================================
-        /// <summary>平原弹坑：重复爆破会继续往下加深，直到 MinCraterY。</summary>
+        /// <summary>平原弹坑：下切清晰干土碗状坑，未炸边缘保持坑状，散土落回坑底与内坡。</summary>
         public float BlastCrater(float cx, float cz)
         {
             const float R = 9.5f;
             const float MaxCut = 4.2f;
             float removed = 0f;
             float r2 = R * R;
-            int x0 = Mathf.Max(0, (int)C4Config.W2GFX(cx - R));
-            int x1 = Mathf.Min(C4Config.GridN, (int)C4Config.W2GFX(cx + R) + 1);
-            int z0 = Mathf.Max(0, (int)C4Config.W2GFZ(cz - R));
-            int z1 = Mathf.Min(C4Config.GridN, (int)C4Config.W2GFZ(cz + R) + 1);
+            int x0 = Mathf.Max(1, (int)C4Config.W2GFX(cx - R));
+            int x1 = Mathf.Min(C4Config.GridN - 1, (int)C4Config.W2GFX(cx + R) + 1);
+            int z0 = Mathf.Max(1, (int)C4Config.W2GFZ(cz - R));
+            int z1 = Mathf.Min(C4Config.GridN - 1, (int)C4Config.W2GFZ(cz + R) + 1);
+
             for (int z = z0; z <= z1; z++)
             {
                 for (int x = x0; x <= x1; x++)
                 {
-                    float dx = C4Config.G2WX(x) - cx, dz = C4Config.G2WZ(z) - cz;
+                    float wx = C4Config.G2WX(x), wz = C4Config.G2WZ(z);
+                    if (Vector2.Distance(new Vector2(wx, wz), new Vector2(C4Config.ScalePos.x, C4Config.ScalePos.z)) < 12f)
+                        continue;
+                    float dx = wx - cx, dz = wz - cz;
                     float d2 = dx * dx + dz * dz;
                     if (d2 > r2) continue;
-                    float w = 1f - Mathf.Sqrt(d2) / R;
-                    w = w * w;
+                    float u = 1f - d2 / r2;
+                    float cutWant = MaxCut * u * u;
                     int i = C4Config.VIdx(x, z);
-                    float newH = Mathf.Max(C4Config.MinCraterY, BaseH[i] - MaxCut * w);
+                    float newH = Mathf.Max(C4Config.MinCraterY, BaseH[i] - cutWant);
                     float cut = BaseH[i] - newH;
                     if (cut <= 0.001f) continue;
                     removed += cut * C4Config.CellArea;
                     BaseH[i] = newH;
-                    EffFloor[i] = Mathf.Min(EffFloor[i], newH);
-                    CraterAmt[i] = Mathf.Clamp01(CraterAmt[i] + cut * 0.3f);
+                    EffFloor[i] = newH;
+                    CraterAmt[i] = Mathf.Clamp01(CraterAmt[i] + u * 1.4f);
                 }
             }
             if (removed <= 0.01f) return 0f;
 
-            // 40% 落回坑底，60% 抛到坑缘（沉积半径取大值，避免形成离散小块砂石）
-            DepositRubbleAt(cx, cz, removed * 0.40f, 5.5f);
-            for (int k = 0; k < 12; k++)
+            // 65% 落回弹坑底部与内壁，35% 轻撒在坑口内缘（保持碗状轮廓清晰，不在草地上摊成大片锯齿）
+            DepositRubbleAt(cx, cz, removed * 0.65f, 4.8f);
+            for (int k = 0; k < 8; k++)
             {
-                float ang = k * Mathf.PI * 2f / 12f;
-                float rr = R * 0.92f;
-                DepositRubbleAt(cx + Mathf.Cos(ang) * rr, cz + Mathf.Sin(ang) * rr, removed * 0.05f, 5.5f);
+                float ang = k * Mathf.PI * 2f / 8f;
+                float rr = R * 0.62f;
+                DepositRubbleAt(cx + Mathf.Cos(ang) * rr, cz + Mathf.Sin(ang) * rr, removed * (0.35f / 8f), 3.6f);
             }
             PlainDirty = true;
             RubbleDirty = true;
@@ -286,51 +291,98 @@ namespace C4Blast.Core
             return false;
         }
 
-        /// <summary>隧道爆破：椭球 CSG 挖掉山体，碎石落到洞外，软土追加渐进塌方。</summary>
-        public float BlastTunnel(float cx, float cz, bool soft)
+        /// <summary>
+        /// 复用 V83TerrainCore 的平滑 3D SDF CSG 笔刷（Smooth Min k=1.6），
+        /// 返回本次精确剥离的体素体积（m³），保证 100% 体积守恒且 Surface Nets 洞壁圆润无锯齿。
+        /// </summary>
+        float CarveSdfSmooth(float cx, float cy, float cz, float rx, float ry, float rz, bool isSoftSoil, float maxYLimit)
         {
-            float cy = C4Config.TunnelCy;
-            float rx = C4Config.TunnelRx, ry = C4Config.TunnelRy, rz = C4Config.TunnelRz;
+            int minX = Mathf.Max(2, Mathf.FloorToInt((cx - rx * 1.8f - C4Config.SdfOx) / C4Config.SdfStep));
+            int maxX = Mathf.Min(C4Config.SX - 3, Mathf.CeilToInt((cx + rx * 1.8f - C4Config.SdfOx) / C4Config.SdfStep));
+            int minZ = Mathf.Max(2, Mathf.FloorToInt((cz - rz * 1.8f - C4Config.SdfOz) / C4Config.SdfStep));
+            int maxZ = Mathf.Min(C4Config.SZ - 3, Mathf.CeilToInt((cz + rz * 1.8f - C4Config.SdfOz) / C4Config.SdfStep));
+            int minY = Mathf.Max(1, Mathf.FloorToInt((C4Config.BaseY + 0.05f - C4Config.SdfOy) / C4Config.SdfStep));
+            int maxY = isSoftSoil
+                ? Mathf.Min(C4Config.SY - 2, Mathf.CeilToInt((maxYLimit - C4Config.SdfOy) / C4Config.SdfStep))
+                : Mathf.Min(C4Config.SY - 3, Mathf.CeilToInt((cy + ry * 1.6f - C4Config.SdfOy) / C4Config.SdfStep));
+
             float removed = 0f;
-            for (int z = 0; z < C4Config.SZ; z++)
+            float scale = Mathf.Min(rx, ry);
+
+            for (int z = minZ; z <= maxZ; z++)
             {
                 float wz = C4Config.SdfOz + z * C4Config.SdfStep;
-                float dz = (wz - cz) / rz;
-                if (Mathf.Abs(dz) > 1.05f) continue;
-                for (int y = 0; y < C4Config.SY; y++)
+                for (int x = minX; x <= maxX; x++)
                 {
-                    float wy = C4Config.SdfOy + y * C4Config.SdfStep;
-                    float dy = (wy - cy) / ry;
-                    if (Mathf.Abs(dy) > 1.05f) continue;
-                    for (int x = 0; x < C4Config.SX; x++)
+                    float wx = C4Config.SdfOx + x * C4Config.SdfStep;
+                    for (int y = minY; y <= maxY; y++)
                     {
-                        float wx = C4Config.SdfOx + x * C4Config.SdfStep;
-                        float dx = (wx - cx) / rx;
-                        float q = dx * dx + dy * dy + dz * dz;
-                        if (q >= 1f) continue;
-                        int i = C4Config.SIdx(x, y, z);
-                        if (Rho[i] <= 0f) continue;
-                        float frac = 1f - q;          // 中心完全挖掉，边缘按比例
-                        removed += C4Config.VoxelVol * frac;
-                        Rho[i] = -0.06f;
+                        float wy = C4Config.SdfOy + y * C4Config.SdfStep;
+                        if (wy < C4Config.BaseY + 0.05f) continue;
+
+                        float dist;
+                        if (!isSoftSoil)
+                        {
+                            float dx = (wx - cx) / rx;
+                            float dy = (wy - cy) / ry;
+                            float dz = (wz - cz) / rz;
+                            dist = Mathf.Sqrt(dx * dx + dy * dy + dz * dz) - 1.0f;
+                        }
+                        else
+                        {
+                            // 软土：向上 36° 休止角 V 形外扩（对齐 V83TerrainCore）
+                            float upY = Mathf.Max(0f, wy - cy);
+                            float flareW = rx + upY * 0.72f;
+                            float flareZ = rz + upY * 0.55f;
+                            float fdx = (wx - cx) / flareW;
+                            float fdz = (wz - cz) / flareZ;
+                            float fdy = wy < cy ? (wy - cy) / ry : 0f;
+                            dist = Mathf.Sqrt(fdx * fdx + fdy * fdy + fdz * fdz) - 1.0f;
+                        }
+
+                        float brushSdf = dist * scale;
+                        int i3 = C4Config.SIdx(x, y, z);
+                        float cur = Rho[i3];
+
+                        // Smooth Min CSG 减法：保留连续梯度，彻底消除硬切方块锯齿
+                        float h = Mathf.Max(CsgK - Mathf.Abs(cur - brushSdf), 0f) / CsgK;
+                        float next = Mathf.Min(cur, brushSdf) - h * h * CsgK * 0.25f;
+
+                        if (next < cur)
+                        {
+                            float prevSolid = Mathf.Clamp01(cur / C4Config.SdfStep);
+                            float nextSolid = Mathf.Clamp01(next / C4Config.SdfStep);
+                            float deltaSolid = prevSolid - nextSolid;
+                            if (deltaSolid > 0f)
+                                removed += C4Config.VoxelVol * deltaSolid;
+                            Rho[i3] = next;
+                        }
                     }
                 }
             }
+            return removed;
+        }
+
+        /// <summary>隧道爆破：平滑 CSG 挖掉山体，碎石从洞口自然流散，软土追加 1.5s 渐进 V 形塌方。</summary>
+        public float BlastTunnel(float cx, float cz, bool soft)
+        {
+            float removed = CarveSdfSmooth(
+                cx, C4Config.TunnelCy, cz,
+                C4Config.TunnelRx, C4Config.TunnelRy, C4Config.TunnelRz,
+                false, C4Config.TunnelCy + C4Config.TunnelRy * 1.6f);
+
             if (removed <= 0.01f) return 0f;
 
             SyncEffFloorFromSdf();
             SdfDirty = true;
             PlainDirty = true;
 
-            // 70% 抛到洞口弃渣场，30% 沿弃渣场外圈摊开（统一堆在山体足迹外，避免砂石糊在山坡上）
-            float outZ = C4Config.PortalSpoilPos.y;
-            float ox = C4Config.MtnCx + ((Mathf.RoundToInt(cz) & 1) == 0 ? 2.5f : -2.5f);
-            DepositRubbleAt(ox, outZ, removed * 0.70f, 4.5f);
-            for (int k = 0; k < 10; k++)
-            {
-                float ang = k * Mathf.PI * 2f / 10f;
-                DepositRubbleAt(ox + Mathf.Cos(ang) * 5.5f, outZ + Mathf.Sin(ang) * 5.5f, removed * 0.03f, 4f);
-            }
+            // 碎石从实际爆破掌子面朝洞口外侧自然倾泻，再由休止角松弛向外流散
+            float outZ = Mathf.Min(C4Config.PortalSpoilPos.y, cz + 8.5f);
+            float ox = cx + ((Mathf.RoundToInt(cz) & 1) == 0 ? 1.5f : -1.5f);
+            DepositRubbleAt(ox, outZ, removed * 0.65f, 4.5f);
+            DepositRubbleAt(ox - 2.6f, outZ + 2.4f, removed * 0.175f, 3.8f);
+            DepositRubbleAt(ox + 2.6f, outZ + 2.4f, removed * 0.175f, 3.8f);
 
             if (soft)
             {
@@ -349,7 +401,7 @@ namespace C4Blast.Core
         /// <summary>取走并清零累计塌方体积。</summary>
         public void DrainCollapseVol() { CollapseVolAccum = 0f; }
 
-        /// <summary>软土塌方：1.5s 内坑口按 36° 休止角逐级塌陷，挖掉的体积 1:1 补成碎石。</summary>
+        /// <summary>软土塌方：1.5s 内按 V83 V 形休止角自洞顶向上逐级塌陷，剥离体积 1:1 补成流散砂土。</summary>
         public void StepCollapses(float dt)
         {
             if (Collapses.Count == 0) return;
@@ -359,42 +411,19 @@ namespace C4Blast.Core
                 var c = Collapses[ci];
                 c.Elapsed += dt;
                 float p = Mathf.Clamp01(c.Elapsed / c.Duration);
-                float rx = 7f + 7f * p;
-                float ry = 5f + 6f * p;
-                float rz = 7f + 7f * p;
-                float cy = C4Config.BaseY + 6f + 6f * p;
+                float maxYLimit = C4Config.TunnelCy + 2f + p * 24f;
 
-                float removed = 0f;
-                for (int z = 0; z < C4Config.SZ; z++)
-                {
-                    float wz = C4Config.SdfOz + z * C4Config.SdfStep;
-                    float dz = (wz - c.Cz) / rz;
-                    if (Mathf.Abs(dz) > 1.05f) continue;
-                    for (int y = 0; y < C4Config.SY; y++)
-                    {
-                        float wy = C4Config.SdfOy + y * C4Config.SdfStep;
-                        float dy = (wy - cy) / ry;
-                        if (Mathf.Abs(dy) > 1.05f) continue;
-                        for (int x = 0; x < C4Config.SX; x++)
-                        {
-                            float wx = C4Config.SdfOx + x * C4Config.SdfStep;
-                            float dx = (wx - c.Cx) / rx;
-                            float q = dx * dx + dy * dy + dz * dz;
-                            if (q >= 1f) continue;
-                            int i = C4Config.SIdx(x, y, z);
-                            if (Rho[i] <= 0f) continue;
-                            float frac = 1f - q;
-                            removed += C4Config.VoxelVol * frac;
-                            Rho[i] = -0.06f;
-                        }
-                    }
-                }
+                float removed = CarveSdfSmooth(
+                    c.Cx, C4Config.TunnelCy, c.Cz,
+                    C4Config.TunnelRx + 0.8f, C4Config.TunnelRy, C4Config.TunnelRz + 0.6f,
+                    true, maxYLimit);
+
                 if (removed > 0.01f)
                 {
                     any = true;
                     CollapseVolAccum += removed;
-                    // 塌方土体 1:1 流散到洞口弃渣场外圈（山体足迹内不铺砂石，避免糊在山坡上）
-                    DepositRubbleAt(C4Config.PortalSpoilPos.x, C4Config.PortalSpoilPos.y + 5f, removed, 7f);
+                    float outZ = Mathf.Min(C4Config.PortalSpoilPos.y + 3f, c.Cz + 9.5f);
+                    DepositRubbleAt(c.Cx, outZ, removed, 6.0f);
                 }
                 if (p >= 1f) Collapses.RemoveAt(ci);
             }
@@ -407,15 +436,15 @@ namespace C4Blast.Core
         }
 
         // =========================================================
-        // 砂石沉积与流散
+        // 砂石沉积与流散（按总高程 EffFloor + RubbleH 松弛，严格守恒）
         // =========================================================
         public void DepositRubbleAt(float wx, float wz, float vol, float radius)
         {
             if (vol <= 0.0001f) return;
-            int x0 = Mathf.Max(0, (int)C4Config.W2GFX(wx - radius));
-            int x1 = Mathf.Min(C4Config.GridN, (int)C4Config.W2GFX(wx + radius) + 1);
-            int z0 = Mathf.Max(0, (int)C4Config.W2GFZ(wz - radius));
-            int z1 = Mathf.Min(C4Config.GridN, (int)C4Config.W2GFZ(wz + radius) + 1);
+            int x0 = Mathf.Max(1, (int)C4Config.W2GFX(wx - radius));
+            int x1 = Mathf.Min(C4Config.GridN - 1, (int)C4Config.W2GFX(wx + radius) + 1);
+            int z0 = Mathf.Max(1, (int)C4Config.W2GFZ(wz - radius));
+            int z1 = Mathf.Min(C4Config.GridN - 1, (int)C4Config.W2GFZ(wz + radius) + 1);
             float wsum = 0f;
             for (int z = z0; z <= z1; z++)
             {
@@ -445,7 +474,7 @@ namespace C4Blast.Core
             PlainDirty = true;
         }
 
-        /// <summary>休止角松弛：高于邻居 tan30°·cell 的部分向低处转移，严格守恒，天平周围屏蔽。</summary>
+        /// <summary>休止角松弛：按总高程 (EffFloor + RubbleH) 向低处自然滑落，严格守恒，天平周围屏蔽。</summary>
         public void StepRubbleFlow(int iterations)
         {
             float tanStep = C4Config.TanRepose * C4Config.Cell;
@@ -459,11 +488,12 @@ namespace C4Blast.Core
                     {
                         int i = C4Config.VIdx(x, z);
                         float h = RubbleH[i];
-                        if (h <= 0.16f) continue;
+                        if (h <= 0.06f) continue;
                         float wx = C4Config.G2WX(x), wz = C4Config.G2WZ(z);
                         float sdx = wx - C4Config.ScalePos.x, sdz = wz - C4Config.ScalePos.z;
                         if (sdx * sdx + sdz * sdz < scaleR2) continue;
 
+                        float totI = EffFloor[i] + h;
                         for (int k = 0; k < 4; k++)
                         {
                             int nx = x + (k == 0 ? 1 : k == 1 ? -1 : 0);
@@ -473,14 +503,15 @@ namespace C4Blast.Core
                             float ndx = nwx - C4Config.ScalePos.x, ndz = nwz - C4Config.ScalePos.z;
                             if (ndx * ndx + ndz * ndz < scaleR2) continue;
 
-                            float dh = RubbleH[i] - RubbleH[n];
+                            float dh = totI - (EffFloor[n] + RubbleH[n]);
                             if (dh <= tanStep) continue;
-                            float move = Mathf.Min((dh - tanStep) * 0.25f, RubbleH[i] * 0.5f);
+                            float move = Mathf.Min((dh - tanStep) * 0.25f, RubbleH[i] * 0.35f);
                             if (move <= 1e-4f) continue;
                             RubbleH[i] -= move;
                             RubbleH[n] += move;
                             moved = true;
                             h = RubbleH[i];
+                            totI = EffFloor[i] + h;
                         }
                     }
                 }

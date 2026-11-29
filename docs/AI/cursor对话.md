@@ -1632,3 +1632,18 @@ esc需要退出。接下来做新的任务，我看 土地挖掘规划 和 水�
 2. 软硬山防水属于同一个demo的可选项，修复
 
 3. 水流与刚体岩石山挖掘与软硬山防水重复，删掉
+拉取远端提交代码推送github和origin
+
+D:\Download\tech_tree_v15
+这个是我跟Gemini设计的科技树，这个是定稿，你现在放在docs/产品设计里面
+
+拉取远端提交代码推送github和origin
+
+@d:\Download\C4Blast_Core_And_View_Fix_v3.zip gemini修改了一些问题，你现在将zip解压然后替换对应的代码，当然我希望你能写一个全局替换代码，你首先要看它是按照我们的文件夹格式来的吗？如果是就能写这样即便他新创建文件夹之后也能一键替换，这次你写手动替换进去然后用 code/demo/script/unity/build-run.ps1 编译运行。但是这次你要给我思考怎么去约束gemini给的代码能实现一键更新到我们的项目
+
+那你写一个readme-for-gemini在 code/demo/stellar-era-works-demo ，就写格式好球，然后现在需要你创建blender文件夹在 code/demo/stellar-era-works-demo ，用来放所有的blender脚本，然后把现在所有的资源的blender生成脚本分类放在blender里面。然后再在里面创建一个js_demo的文件夹，把之前所有的js demo分类放进去。然后这些都写道readme-for-gemini
+然后你再编写脚本，这个脚本就是这样，我直接把脚本放在命令行，然后空格输入参数，我直接把zip拖进去，然后就自动解压替换代码然后调用 code/demo/script/unity/build-run.ps1 。比如说".\xx.ps1 d:\Download\C4Blast_Core_And_View_Fix_v3.zip"然后就直接运行了
+
+怎么没有调用编译及运行？用的是 .\apply_gemini_overlay.cmd d:\Download\C4Blast_Core_And_View_Fix_v3.zip
+
+cmd和ps1运行命令都一样吧？然后我现在需要你把我跟你对话中我的话记录到 docs/AI/cursor对话.md 。然后把现在新增的脚本提交git，把迁移的东西比如blender和html统一提交一次git，这两题推送到origin 和 github的dev

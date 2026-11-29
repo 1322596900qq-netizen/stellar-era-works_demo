@@ -219,8 +219,7 @@ namespace C4Blast.UnityView
                     // 只要 4 个角点中有任意一点有散土，就输出该格过渡裙边（外侧角点已压入地下，自然收口成平滑曲线）
                     if (smoothH[i00] < 0.015f && smoothH[i10] < 0.015f && smoothH[i01] < 0.015f && smoothH[i11] < 0.015f)
                         continue;
-                    if (mountain && C4Config.InMountain(
-                            C4Config.G2WX(x) + C4Config.Cell * 0.5f, C4Config.G2WZ(z) + C4Config.Cell * 0.5f))
+                    if (mountain && terr.EffFloor[i00] > C4Config.BaseY + 3.5f && terr.EffFloor[i11] > C4Config.BaseY + 3.5f)
                         continue;
                     _rTris.Add(i00); _rTris.Add(i01); _rTris.Add(i10);
                     _rTris.Add(i10); _rTris.Add(i01); _rTris.Add(i11);
