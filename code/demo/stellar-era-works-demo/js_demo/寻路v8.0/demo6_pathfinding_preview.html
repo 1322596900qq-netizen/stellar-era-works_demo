@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Demo6 星球大地图寻路全量测试 · 640m×640m 复杂地貌 + 绿黄红通路图层</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #04070d; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #e2f1f8; user-select: none; touch-action: none; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+    .glass { background: rgba(8, 15, 26, 0.85); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.24); }
+    .btn-chip { transition: all 0.16s ease; }
+    .btn-chip:hover { filter: brightness(1.14); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left: Collapsible Control Drawer -->
+  <div class="fixed top-3 left-3 z-20 pointer-events-auto">
+    <button id="btn-open-menu" class="hidden glass btn-chip px-3 py-2 rounded-xl text-xs font-bold text-cyan-200 shadow-xl">
+      ☰ 寻路与图层
+    </button>
+
+    <div id="left-drawer" class="glass rounded-2xl p-3 w-[290px] sm:w-[315px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-120px)] overflow-y-auto custom-scroll shadow-2xl space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 class="text-sm font-bold text-emerald-300 tracking-wide">星球大地图寻路全量测试</h1>
+          <p class="text-[10px] text-slate-400">160×160 格 (640m×640m · 25,600 命中格)</p>
+        </div>
+        <button id="btn-close-menu" class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-[11px] text-slate-300">✕</button>
+      </div>
+
+      <!-- Layer Toggles -->
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="btn-pass-layer" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-600/80 border border-emerald-300 text-white">
+          ✓ 通路图层 (30%)
+        </button>
+        <button id="btn-bp-layer" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/90 border border-slate-700 text-slate-200">
+          📐 蓝图去饱和
+        </button>
+      </div>
+
+      <!-- Click Behavior Mode -->
+      <div class="rounded-lg bg-slate-950/75 border border-slate-800 p-2 text-[11px] space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300">点击地图模式</span>
+          <div class="flex gap-1">
+            <button id="btn-pick-target" class="btn-chip px-2 py-0.5 rounded bg-sky-500/30 border border-sky-400 text-sky-200 font-semibold">设终点</button>
+            <button id="btn-pick-start" class="btn-chip px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">设起点</button>
+          </div>
+        </div>
+        <label class="flex items-center justify-between cursor-pointer text-emerald-200">
+          <span>随点随走（点终点自动运行）</span>
+          <input id="chk-auto-run" type="checkbox" class="rounded" />
+        </label>
+      </div>
+
+      <!-- Passability Legend -->
+      <div class="rounded-lg bg-slate-950/75 border border-slate-800 p-1.5 text-[10px] grid grid-cols-3 gap-1 text-center">
+        <div class="rounded bg-emerald-500/20 border border-emerald-500/40 py-1 text-emerald-200 font-semibold">绿 · 平路</div>
+        <div class="rounded bg-amber-500/20 border border-amber-500/40 py-1 text-amber-200 font-semibold">黄 · 缓坡</div>
+        <div class="rounded bg-rose-500/20 border border-rose-500/40 py-1 text-rose-200 font-semibold">红 · 天堑/陡壁</div>
+      </div>
+
+      <!-- One-Click Stress Scenarios -->
+      <div class="space-y-1">
+        <div class="text-[10px] text-slate-400">一键压力测试场景（也可任意点击全图）</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+          <button data-demo="chasm" class="demo-btn btn-chip text-left px-2 py-1.5 rounded-lg bg-slate-800/90 border border-cyan-700/60 text-cyan-100">🌉 绕S形大天堑</button>
+          <button data-demo="mountain" class="demo-btn btn-chip text-left px-2 py-1.5 rounded-lg bg-slate-800/90 border border-amber-600/60 text-amber-100">⛰️ 绕崖爬黄坡顶</button>
+          <button data-demo="utrap" class="demo-btn btn-chip text-left px-2 py-1.5 rounded-lg bg-slate-800/90 border border-indigo-600/60 text-indigo-200">🧲 逃出U形峡谷</button>
+          <button data-demo="unreachable" class="demo-btn btn-chip text-left px-2 py-1.5 rounded-lg bg-slate-800/90 border border-rose-700/60 text-rose-200">🚫 孤崖O(1)秒判</button>
+        </div>
+      </div>
+
+      <!-- Live Pathfinder Readout -->
+      <div class="rounded-lg bg-slate-950/80 border border-slate-800 p-2 text-[11px] font-mono space-y-0.5">
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">状态</span>
+          <span id="pf-status" class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 font-semibold">点击全图任意位置</span>
+        </div>
+        <div class="flex justify-between"><span class="text-slate-400">起点 → 终点:</span><span id="pf-target" class="text-slate-100">--</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">算法策略:</span><span id="pf-algo" class="text-amber-300">--</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">耗时 / 展开:</span><span id="pf-perf" class="text-emerald-300">--</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">路径总长:</span><span id="pf-len" class="text-slate-100">--</span></div>
+      </div>
+
+      <!-- Camera Quick Jump -->
+      <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+        <button data-cam="arena" class="cam-btn btn-chip px-2 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/50 text-sky-200 font-semibold">大地图全景</button>
+        <button data-cam="global" class="cam-btn btn-chip px-2 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-200">星球外轨</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right Hint -->
+  <div class="fixed top-3 right-3 z-20 pointer-events-none">
+    <div id="top-toast" class="glass px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 shadow-lg">
+      640m×640m 大地图就绪：轻点任意处插旗 → 点「▶ 运行寻路」
+    </div>
+  </div>
+
+  <!-- Bottom Action Bar -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1 pointer-events-auto max-w-[calc(100vw-12px)]">
+    <div class="glass rounded-2xl p-1.5 flex flex-wrap justify-center items-center gap-1.5 shadow-2xl">
+      <button id="btn-run-pf" class="btn-chip px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/30 whitespace-nowrap">
+        ▶ 运行寻路
+      </button>
+      <button id="btn-reset-agent" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-slate-200 whitespace-nowrap">
+        重置小人
+      </button>
+      <div class="w-px h-6 bg-slate-700/80 hidden sm:block"></div>
+      <button id="btn-upper" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-100 whitespace-nowrap">上空间</button>
+      <button id="btn-lower" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-orange-100 whitespace-nowrap">下空间</button>
+      <button id="btn-hide-planet" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-emerald-500/60 text-emerald-200 whitespace-nowrap">隐藏星球</button>
+      <button id="btn-zoom-in" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-200">＋</button>
+      <button id="btn-zoom-out" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-200">－</button>
+    </div>
+    <div class="text-[10px] text-slate-400 bg-slate-950/75 px-3 py-0.5 rounded-full border border-slate-800/80 whitespace-nowrap">
+      拖拽旋转 · 轻点任意处设终点(可开随点随走) · 高度 <span id="cam-alt" class="font-mono text-cyan-300">--</span>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. Expanded 160×160 (640m × 640m = 25,600 cells) Curved Planet Arena
+    // ============================================================
+    const R_METERS = 3000;
+    const CELL_M = 4.0;
+    const GRID_N = 160; // 160×160 = 25,600 real 4m×4m cells (640m × 640m!)
+    const HALF_N = GRID_N / 2;
+    const SHELL_RATIO = 0.10;
+
+    const CELL_GREEN = 0;  // Flat ground (cost 1.0)
+    const CELL_YELLOW = 1; // Walkable slope (cost 1.85)
+    const CELL_RED = 2;    // Chasm / Cliff / Water (impassable)
+
+    const state = {
+      showPassLayer: true,
+      blueprintMode: false,
+      upperOn: false,
+      lowerOn: false,
+      planetHidden: false,
+      pickMode: 'target', // 'target' | 'start'
+      autoRun: false,
+      targetCell: null,
+      agentCell: { gx: 36, gy: 82 },
+      currentPath: [],
+      pathIdx: 0,
+      pathProgress: 0,
+      walking: false,
+    };
+
+    // ============================================================
+    // 2. Three.js Scene & Lighting
+    // ============================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.0001, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x04070d, 1);
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x8fa8c8, 0.74));
+    const sun = new THREE.DirectionalLight(0xfff6e5, 0.95);
+    sun.position.set(4, 3, 2);
+    scene.add(sun);
+
+    const ARENA_DIR = new THREE.Vector3(0.956, 0.208, 0.203).normalize();
+    const EAST_AXIS = new THREE.Vector3(0, 1, 0).cross(ARENA_DIR).normalize();
+    const NORTH_AXIS = ARENA_DIR.clone().cross(EAST_AXIS).normalize();
+
+    function gridToDir(gx, gy) {
+      const mx = (gx - HALF_N + 0.5) * CELL_M;
+      const my = (gy - HALF_N + 0.5) * CELL_M;
+      return ARENA_DIR.clone()
+        .addScaledVector(EAST_AXIS, mx / R_METERS)
+        .addScaledVector(NORTH_AXIS, my / R_METERS)
+        .normalize();
+    }
+
+    function gridCornerToDir(ix, iy) {
+      const mx = (ix - HALF_N) * CELL_M;
+      const my = (iy - HALF_N) * CELL_M;
+      return ARENA_DIR.clone()
+        .addScaledVector(EAST_AXIS, mx / R_METERS)
+        .addScaledVector(NORTH_AXIS, my / R_METERS)
+        .normalize();
+    }
+
+    // ============================================================
+    // 3. Large 640m×640m Stress-Test Terrain:
+    //    - S-Curve Grand Chasm (天堑) with 2 narrow land bridges (North & South)
+    //    - Twin Mountain Massif (sheer red cliffs + winding yellow ramps)
+    //    - U-Shaped Concave Canyon Trap (tests escape from concave obstacles!)
+    //    - Large Lake & River + Isolated Trench Island (O(1) unreachable test)
+    // ============================================================
+    function sampleArenaHeightMeters(mx, my) {
+      let h = 14.0 + 1.6 * Math.sin(mx * 0.015) * Math.cos(my * 0.015);
+
+      // 1) S-Curve Grand Chasm running North-South near x = +16m
+      const chasmX = 16.0 + 42.0 * Math.sin(my * 0.011);
+      const dChasm = Math.abs(mx - chasmX);
+      // Two narrow natural land bridges: south at y = -130m, north at y = +175m
+      const brSouth = Math.exp(-Math.pow((my + 130.0) / 26.0, 2));
+      const brNorth = Math.exp(-Math.pow((my - 175.0) / 24.0, 2));
+      const bridgeFactor = Math.max(0, 1.0 - Math.max(brSouth, brNorth) * 1.15);
+      if (dChasm < 26.0) {
+        const wall = Math.max(0, 1.0 - Math.pow(dChasm / 22.0, 4));
+        h -= 48.0 * wall * bridgeFactor;
+      }
+
+      // 2) East High Mountain (center +155m, +55m): SW walkable yellow ramp, NE sheer red cliff
+      const dx1 = mx - 155.0, dy1 = my - 55.0;
+      const r1 = Math.hypot(dx1, dy1);
+      if (r1 < 110.0) {
+        const ang = (dx1 * 0.72 + dy1 * 0.70) / Math.max(1.0, r1);
+        const cliffBlend = Math.max(0, Math.min(1, (ang + 0.12) / 0.50));
+        const rampVal = r1 < 28.0 ? 44.0 : Math.max(0, 44.0 * (1.0 - (r1 - 28.0) / 76.0));
+        const cliffVal = r1 < 46.0 ? 44.0 : (r1 < 58.0 ? 44.0 * (1.0 - (r1 - 46.0) / 12.0) : 0);
+        h += rampVal * (1 - cliffBlend) + cliffVal * cliffBlend;
+      }
+
+      // 3) South-East Plateau Mountain (center +175m, -155m): North yellow ramp, other sides steep cliffs
+      const dx2 = mx - 175.0, dy2 = my + 155.0;
+      const r2 = Math.hypot(dx2, dy2);
+      if (r2 < 95.0) {
+        const ang2 = -dy2 / Math.max(1.0, r2); // +1 on South cliff, -1 on North ramp
+        const cBlend2 = Math.max(0, Math.min(1, (ang2 + 0.25) / 0.50));
+        const ramp2 = r2 < 24.0 ? 36.0 : Math.max(0, 36.0 * (1.0 - (r2 - 24.0) / 68.0));
+        const cliff2 = r2 < 38.0 ? 36.0 : (r2 < 48.0 ? 36.0 * (1.0 - (r2 - 38.0) / 10.0) : 0);
+        h += ramp2 * (1 - cBlend2) + cliff2 * cBlend2;
+      }
+
+      // 4) U-Shaped Concave Cliff Trap on West side (center -115m, -10m, opening toward West -X)
+      const dxU = mx + 115.0, dyU = my + 10.0;
+      const rU = Math.hypot(dxU, dyU);
+      const openWest = dxU < -18.0 && Math.abs(dyU) < 36.0;
+      if (rU > 42.0 && rU < 68.0 && !openWest) {
+        const wallU = 1.0 - Math.pow(Math.abs(rU - 55.0) / 13.0, 2.2);
+        h += 38.0 * Math.max(0, wallU);
+      }
+
+      // 5) Isolated Cliff Island in NW (center -175m, +165m) completely ringed by deep trench!
+      const rIso = Math.hypot(mx + 175.0, my - 165.0);
+      if (rIso > 34.0 && rIso < 64.0) {
+        const ring = 1.0 - Math.pow(Math.abs(rIso - 49.0) / 15.0, 2.4);
+        h -= 40.0 * Math.max(0, ring);
+      } else if (rIso <= 34.0) {
+        h += 10.0;
+      }
+
+      // 6) Large Lake in SW (center -155m, -165m)
+      const rLake = Math.hypot(mx + 155.0, my + 165.0);
+      if (rLake < 62.0) {
+        h -= 28.0 * Math.max(0, 1.0 - (rLake / 62.0) * (rLake / 62.0));
+      }
+
+      return Math.round(h);
+    }
+
+    // ============================================================
+    // 4. Build Surface-Hit Cache (height, GREEN/YELLOW/RED, Region ID)
+    // ============================================================
+    const cellHeight = new Float32Array(GRID_N * GRID_N);
+    const cellState = new Uint8Array(GRID_N * GRID_N);
+    const cellRegion = new Int32Array(GRID_N * GRID_N);
+    function idx(gx, gy) { return gy * GRID_N + gx; }
+
+    function buildSurfaceHitNavGrid() {
+      for (let gy = 0; gy < GRID_N; gy++) {
+        for (let gx = 0; gx < GRID_N; gx++) {
+          cellHeight[idx(gx, gy)] = sampleArenaHeightMeters((gx - HALF_N + 0.5) * CELL_M, (gy - HALF_N + 0.5) * CELL_M);
+        }
+      }
+
+      const dirs4 = [[1,0],[-1,0],[0,1],[0,-1]];
+      for (let gy = 0; gy < GRID_N; gy++) {
+        for (let gx = 0; gx < GRID_N; gx++) {
+          const id = idx(gx, gy);
+          const h = cellHeight[id];
+          if (h <= 0 || h < -5) { cellState[id] = CELL_RED; continue; }
+          let maxDh = 0;
+          for (const [dx, dy] of dirs4) {
+            const nx = gx + dx, ny = gy + dy;
+            if (nx < 0 || nx >= GRID_N || ny < 0 || ny >= GRID_N) continue;
+            const dh = Math.abs(cellHeight[idx(nx, ny)] - h);
+            if (dh > maxDh) maxDh = dh;
+          }
+          if (maxDh > 3.0) cellState[id] = CELL_RED;
+          else if (maxDh > 1.0) cellState[id] = CELL_YELLOW;
+          else cellState[id] = CELL_GREEN;
+        }
+      }
+
+      cellRegion.fill(-1);
+      let nextRegion = 1;
+      const queue = new Int32Array(GRID_N * GRID_N);
+      for (let sy = 0; sy < GRID_N; sy++) {
+        for (let sx = 0; sx < GRID_N; sx++) {
+          const sid = idx(sx, sy);
+          if (cellState[sid] === CELL_RED || cellRegion[sid] !== -1) continue;
+          let head = 0, tail = 0;
+          queue[tail++] = sid;
+          cellRegion[sid] = nextRegion;
+          while (head < tail) {
+            const cur = queue[head++];
+            const cx = cur % GRID_N, cy = (cur / GRID_N) | 0;
+            const ch = cellHeight[cur];
+            for (const [dx, dy] of dirs4) {
+              const nx = cx + dx, ny = cy + dy;
+              if (nx < 0 || nx >= GRID_N || ny < 0 || ny >= GRID_N) continue;
+              const nid = idx(nx, ny);
+              if (cellRegion[nid] !== -1 || cellState[nid] === CELL_RED) continue;
+              if (Math.abs(cellHeight[nid] - ch) > 3.0) continue;
+              cellRegion[nid] = nextRegion;
+              queue[tail++] = nid;
+            }
+          }
+          nextRegion++;
+        }
+      }
+    }
+    buildSurfaceHitNavGrid();
+
+    // ============================================================
+    // 5. 3D Planet Base + 160×160 Terrain + 30% Alpha Passability Mesh
+    // ============================================================
+    const basePlanetMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 96, 64),
+      new THREE.MeshLambertMaterial({ color: 0x163858 })
+    );
+    basePlanetMesh.scale.setScalar(0.980);
+    scene.add(basePlanetMesh);
+
+    function buildArenaTerrainMesh() {
+      const verts = [], cols = [], uvs = [], indices = [];
+      const stride = GRID_N + 1;
+      for (let iy = 0; iy <= GRID_N; iy++) {
+        for (let ix = 0; ix <= GRID_N; ix++) {
+          const h = sampleArenaHeightMeters((ix - HALF_N) * CELL_M, (iy - HALF_N) * CELL_M);
+          const dir = gridCornerToDir(ix, iy);
+          const r = 1.0 + h / R_METERS;
+          verts.push(dir.x * r, dir.y * r, dir.z * r);
+          uvs.push(ix / GRID_N, iy / GRID_N);
+
+          let c;
+          if (h <= 0) c = new THREE.Color(0x0c3454);
+          else if (h < 7) c = new THREE.Color(0x4b3f35);
+          else if (h < 25) c = new THREE.Color(0x3a6e38);
+          else if (h < 44) c = new THREE.Color(0x6d655b);
+          else c = new THREE.Color(0xdbe4ee);
+          cols.push(c.r, c.g, c.b);
+        }
+      }
+      for (let iy = 0; iy < GRID_N; iy++) {
+        for (let ix = 0; ix < GRID_N; ix++) {
+          const a = iy * stride + ix, b = a + 1, c = a + stride, d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const arenaTerrainMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uDesat: { value: 0.0 },
+        uLightDir: { value: new THREE.Vector3(0.75, 0.55, 0.45).normalize() },
+      },
+      vertexShader: `
+        varying vec3 vColor; varying vec3 vNormal;
+        void main() {
+          vColor = color;
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uDesat; uniform vec3 uLightDir;
+        varying vec3 vColor; varying vec3 vNormal;
+        void main() {
+          float lit = 0.44 + 0.56 * max(dot(normalize(vNormal), uLightDir), 0.0);
+          vec3 col = vColor * lit;
+          if (uDesat > 0.01) {
+            float lum = dot(col, vec3(0.299, 0.587, 0.114));
+            col = mix(col, vec3(lum * 0.85 + 0.08), uDesat);
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      vertexColors: true,
+      side: THREE.DoubleSide,
+    });
+    const arenaMesh = new THREE.Mesh(buildArenaTerrainMesh(), arenaTerrainMat);
+    scene.add(arenaMesh);
+
+    function buildPassabilityOverlayMesh() {
+      const verts = new Float32Array(GRID_N * GRID_N * 4 * 3);
+      const cols = new Float32Array(GRID_N * GRID_N * 4 * 3);
+      const indices = new Uint32Array(GRID_N * GRID_N * 6);
+      const pad = 0.04;
+      const cGreen = new THREE.Color(0x22c55e);
+      const cYellow = new THREE.Color(0xfacc15);
+      const cRed = new THREE.Color(0xef4444);
+
+      let vi = 0, ii = 0, vBase = 0;
+      for (let gy = 0; gy < GRID_N; gy++) {
+        for (let gx = 0; gx < GRID_N; gx++) {
+          const st = cellState[idx(gx, gy)];
+          const col = st === CELL_GREEN ? cGreen : (st === CELL_YELLOW ? cYellow : cRed);
+          const pts = [[gx + pad, gy + pad], [gx + 1 - pad, gy + pad], [gx + 1 - pad, gy + 1 - pad], [gx + pad, gy + 1 - pad]];
+          for (let p = 0; p < 4; p++) {
+            const px = pts[p][0], py = pts[p][1];
+            const h = sampleArenaHeightMeters((px - HALF_N) * CELL_M, (py - HALF_N) * CELL_M);
+            const dir = gridCornerToDir(px, py);
+            const r = 1.0 + (h + 0.45) / R_METERS;
+            verts[vi] = dir.x * r; verts[vi + 1] = dir.y * r; verts[vi + 2] = dir.z * r;
+            cols[vi] = col.r; cols[vi + 1] = col.g; cols[vi + 2] = col.b;
+            vi += 3;
+          }
+          indices[ii++] = vBase; indices[ii++] = vBase + 3; indices[ii++] = vBase + 1;
+          indices[ii++] = vBase + 1; indices[ii++] = vBase + 3; indices[ii++] = vBase + 2;
+          vBase += 4;
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      geo.setIndex(new THREE.BufferAttribute(indices, 1));
+      return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        vertexColors: true, transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide
+      }));
+    }
+    const passOverlayMesh = buildPassabilityOverlayMesh();
+    scene.add(passOverlayMesh);
+
+    const spaceGeo = new THREE.SphereGeometry(1.0, 64, 48);
+    const upperSpaceMesh = new THREE.Mesh(spaceGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.14 }));
+    upperSpaceMesh.scale.setScalar(1 + SHELL_RATIO);
+    upperSpaceMesh.visible = false;
+    scene.add(upperSpaceMesh);
+
+    const lowerSpaceMesh = new THREE.Mesh(spaceGeo, new THREE.MeshBasicMaterial({ color: 0xf97316, wireframe: true, transparent: true, opacity: 0.18 }));
+    lowerSpaceMesh.scale.setScalar(1 - SHELL_RATIO);
+    lowerSpaceMesh.visible = false;
+    scene.add(lowerSpaceMesh);
+
+    // ============================================================
+    // 6. Villager Agent, Target Flag & 3D Path Line
+    // ============================================================
+    function cellToWorldPos(gx, gy, extraM = 0) {
+      const h = cellHeight[idx(gx, gy)];
+      return gridToDir(gx, gy).multiplyScalar(1.0 + (h + extraM) / R_METERS);
+    }
+
+    const agentGroup = new THREE.Group();
+    const aBody = new THREE.Mesh(new THREE.CylinderGeometry(0.0007, 0.0009, 0.0024, 10), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+    aBody.position.y = 0.0012;
+    const aHead = new THREE.Mesh(new THREE.SphereGeometry(0.00075, 10, 10), new THREE.MeshLambertMaterial({ color: 0xfde68a }));
+    aHead.position.y = 0.0028;
+    const aHat = new THREE.Mesh(new THREE.ConeGeometry(0.0014, 0.0007, 8), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+    aHat.position.y = 0.0034;
+    agentGroup.add(aBody, aHead, aHat);
+    scene.add(agentGroup);
+
+    function placeAgentAt(gx, gy) {
+      const dir = gridToDir(gx, gy);
+      agentGroup.position.copy(cellToWorldPos(gx, gy, 0.15));
+      agentGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    }
+    placeAgentAt(state.agentCell.gx, state.agentCell.gy);
+
+    const flagGroup = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.00024, 0.00024, 0.0060, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    pole.position.y = 0.0030;
+    const banner = new THREE.Mesh(new THREE.ConeGeometry(0.0014, 0.0026, 4), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    banner.position.set(0.0011, 0.0050, 0);
+    banner.rotation.z = -Math.PI * 0.5;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.0012, 0.0019, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI * 0.5;
+    ring.position.y = 0.0004;
+    flagGroup.add(pole, banner, ring);
+    flagGroup.visible = false;
+    scene.add(flagGroup);
+
+    function setTargetCell(gx, gy) {
+      state.targetCell = { gx, gy };
+      const st = cellState[idx(gx, gy)];
+      const h = cellHeight[idx(gx, gy)];
+      const dir = gridToDir(gx, gy);
+      flagGroup.position.copy(cellToWorldPos(gx, gy, 0.3));
+      flagGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const colHex = st === CELL_GREEN ? 0x22c55e : (st === CELL_YELLOW ? 0xfacc15 : 0xef4444);
+      banner.material.color.setHex(colHex);
+      ring.material.color.setHex(colHex);
+      flagGroup.visible = true;
+
+      const label = st === CELL_GREEN ? '绿' : (st === CELL_YELLOW ? '黄' : '红');
+      document.getElementById('pf-target').textContent = `(${state.agentCell.gx},${state.agentCell.gy})→(${gx},${gy})[${label} ${h}m]`;
+      document.getElementById('pf-status').textContent = '已设终点，点「▶ 运行寻路」';
+      document.getElementById('pf-status').className = 'px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 font-semibold';
+      if (state.autoRun) runPathfinding();
+    }
+
+    let pathLineObj = null;
+    function clearPathLine() {
+      if (pathLineObj) { scene.remove(pathLineObj); pathLineObj.geometry.dispose(); pathLineObj.material.dispose(); pathLineObj = null; }
+    }
+    function drawPathLine(pathCells) {
+      clearPathLine();
+      if (!pathCells || pathCells.length < 2) return;
+      const pts = pathCells.map(c => cellToWorldPos(c.gx, c.gy, 1.5));
+      pathLineObj = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+      scene.add(pathLineObj);
+    }
+
+    // ============================================================
+    // 7. Surface-Hit Pathfinder (O(1) Region + Straight-Line + 8-Way A*)
+    // ============================================================
+    function runPathfinding() {
+      if (!state.targetCell) {
+        document.getElementById('top-toast').textContent = '请先在地图上轻点选择一个终点！';
+        return;
+      }
+      const s = state.agentCell, t = state.targetCell;
+      const sId = idx(s.gx, s.gy), tId = idx(t.gx, t.gy);
+      const t0 = performance.now();
+
+      if (cellState[sId] === CELL_RED || cellState[tId] === CELL_RED || cellRegion[sId] !== cellRegion[tId]) {
+        const dt = (performance.now() - t0).toFixed(3);
+        clearPathLine();
+        state.walking = false;
+        document.getElementById('pf-status').textContent = '不可达（被天堑/陡壁隔断）';
+        document.getElementById('pf-status').className = 'px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-semibold';
+        document.getElementById('pf-algo').textContent = 'O(1) 连通域秒判拦截';
+        document.getElementById('pf-perf').textContent = `${dt} ms / 0 节点`;
+        document.getElementById('pf-len').textContent = '无通路';
+        document.getElementById('top-toast').textContent = '🚫 不可达：被天堑或陡壁隔断，O(1) 秒判返回！';
+        return;
+      }
+
+      // Straight-line fast path check
+      const lineCells = [];
+      let x0 = s.gx, y0 = s.gy, x1 = t.gx, y1 = t.gy;
+      let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+      let sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      let err = dx - dy, allGreen = true, prevH = cellHeight[sId];
+      while (true) {
+        const cid = idx(x0, y0);
+        if (cellState[cid] !== CELL_GREEN || Math.abs(cellHeight[cid] - prevH) > 1.0) { allGreen = false; break; }
+        prevH = cellHeight[cid];
+        lineCells.push({ gx: x0, gy: y0 });
+        if (x0 === x1 && y0 === y1) break;
+        const e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; x0 += sx; }
+        if (e2 < dx) { err += dx; y0 += sy; }
+      }
+      if (allGreen && lineCells.length > 1) {
+        startAgentWalk(lineCells, '直线快速通道 (0 A*开销)', (performance.now() - t0).toFixed(3), lineCells.length);
+        return;
+      }
+
+      const total = GRID_N * GRID_N;
+      const gScore = new Float32Array(total).fill(1e9);
+      const cameFrom = new Int32Array(total).fill(-1);
+      const closed = new Uint8Array(total);
+      const openHeap = [];
+
+      function heapPush(id, f) {
+        openHeap.push({ id, f });
+        let i = openHeap.length - 1;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (openHeap[p].f <= openHeap[i].f) break;
+          const tmp = openHeap[p]; openHeap[p] = openHeap[i]; openHeap[i] = tmp; i = p;
+        }
+      }
+      function heapPop() {
+        const top = openHeap[0], last = openHeap.pop();
+        if (openHeap.length > 0) {
+          openHeap[0] = last;
+          let i = 0;
+          while (true) {
+            let l = i * 2 + 1, r = l + 1, sm = i;
+            if (l < openHeap.length && openHeap[l].f < openHeap[sm].f) sm = l;
+            if (r < openHeap.length && openHeap[r].f < openHeap[sm].f) sm = r;
+            if (sm === i) break;
+            const tmp = openHeap[i]; openHeap[i] = openHeap[sm]; openHeap[sm] = tmp; i = sm;
+          }
+        }
+        return top;
+      }
+
+      gScore[sId] = 0;
+      heapPush(sId, Math.hypot(t.gx - s.gx, t.gy - s.gy));
+      const nbrs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+      let expanded = 0, found = false;
+
+      while (openHeap.length > 0) {
+        const cur = heapPop().id;
+        if (closed[cur]) continue;
+        closed[cur] = 1;
+        expanded++;
+        if (cur === tId) { found = true; break; }
+        const cx = cur % GRID_N, cy = (cur / GRID_N) | 0, ch = cellHeight[cur];
+
+        for (const [ox, oy, dist] of nbrs) {
+          const nx = cx + ox, ny = cy + oy;
+          if (nx < 0 || nx >= GRID_N || ny < 0 || ny >= GRID_N) continue;
+          const nid = idx(nx, ny);
+          if (closed[nid] || cellState[nid] === CELL_RED) continue;
+          const dh = Math.abs(cellHeight[nid] - ch);
+          if (dh > 3.0) continue;
+          if (ox !== 0 && oy !== 0) {
+            const c1 = idx(cx + ox, cy), c2 = idx(cx, cy + oy);
+            if (cellState[c1] === CELL_RED || cellState[c2] === CELL_RED) continue;
+            if (Math.abs(cellHeight[c1] - ch) > 3.0 || Math.abs(cellHeight[c2] - ch) > 3.0) continue;
+          }
+          const ng = gScore[cur] + dist * (cellState[nid] === CELL_YELLOW ? 1.85 : 1.0) + dh * 0.25;
+          if (ng < gScore[nid]) {
+            cameFrom[nid] = cur;
+            gScore[nid] = ng;
+            heapPush(nid, ng + Math.hypot(t.gx - nx, t.gy - ny));
+          }
+        }
+      }
+
+      const dt = (performance.now() - t0).toFixed(2);
+      if (!found) { clearPathLine(); state.walking = false; document.getElementById('pf-status').textContent = '未找到通路'; return; }
+
+      const path = [];
+      for (let c = tId; c !== -1; c = cameFrom[c]) path.push({ gx: c % GRID_N, gy: (c / GRID_N) | 0 });
+      path.reverse();
+      startAgentWalk(path, '表皮 A*（避红崖 · 爬黄坡）', dt, expanded);
+    }
+
+    function startAgentWalk(pathCells, algoName, dtMs, expandedNodes) {
+      state.currentPath = pathCells;
+      state.pathIdx = 0;
+      state.pathProgress = 0;
+      state.walking = true;
+      drawPathLine(pathCells);
+
+      let totalM = 0;
+      for (let i = 1; i < pathCells.length; i++) totalM += Math.hypot(pathCells[i].gx - pathCells[i - 1].gx, pathCells[i].gy - pathCells[i - 1].gy) * CELL_M;
+      document.getElementById('pf-status').textContent = '小人行进中...';
+      document.getElementById('pf-status').className = 'px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-semibold';
+      document.getElementById('pf-algo').textContent = algoName;
+      document.getElementById('pf-perf').textContent = `${dtMs} ms / ${expandedNodes} 格`;
+      document.getElementById('pf-len').textContent = `${totalM.toFixed(1)} m (${pathCells.length} 格)`;
+      document.getElementById('top-toast').textContent = `✓ 已规划 ${totalM.toFixed(0)}m 路径 (${dtMs}ms)，小人出发！`;
+    }
+
+    // ============================================================
+    // 8. Camera & Pointer Click Controller
+    // ============================================================
+    const camState = {
+      theta: 0.21, phi: 1.36, dist: 1.24, // ~720m above 640m×640m arena so full map fits nicely
+      targetTheta: 0.21, targetPhi: 1.36, targetDist: 1.24,
+      dragging: false, movedDist: 0, lastX: 0, lastY: 0,
+    };
+
+    function updateCamera() {
+      camState.theta += (camState.targetTheta - camState.theta) * 0.14;
+      camState.phi += (camState.targetPhi - camState.phi) * 0.14;
+      camState.dist += (camState.targetDist - camState.dist) * 0.14;
+      const sp = Math.sin(camState.phi);
+      camera.position.set(
+        camState.dist * sp * Math.cos(camState.theta),
+        camState.dist * Math.cos(camState.phi),
+        camState.dist * sp * Math.sin(camState.theta)
+      );
+      camera.lookAt(0, 0, 0);
+      const altM = Math.max(0, (camState.dist - 1.0) * R_METERS);
+      document.getElementById('cam-alt').textContent = altM >= 1000 ? `${(altM / 1000).toFixed(2)}km` : `${altM.toFixed(0)}m`;
+    }
+
+    function zoomBy(factor) {
+      const alt = Math.max(0.004, camState.targetDist - 1.0);
+      camState.targetDist = 1.0 + Math.max(0.018, Math.min(3.5, alt * factor));
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2();
+
+    container.addEventListener('pointerdown', (e) => { camState.dragging = true; camState.movedDist = 0; camState.lastX = e.clientX; camState.lastY = e.clientY; });
+    window.addEventListener('pointermove', (e) => {
+      if (!camState.dragging) return;
+      const dx = e.clientX - camState.lastX, dy = e.clientY - camState.lastY;
+      camState.movedDist += Math.hypot(dx, dy);
+      camState.lastX = e.clientX; camState.lastY = e.clientY;
+      const speed = 0.0045 * Math.min(1.0, Math.max(0.015, (camState.dist - 1.0) * 1.2));
+      camState.targetTheta += dx * speed;
+      camState.targetPhi = Math.max(0.01, Math.min(Math.PI - 0.01, camState.targetPhi - dy * speed));
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (!camState.dragging) return;
+      camState.dragging = false;
+      if (camState.movedDist < 20 && e.target === renderer.domElement) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouseNDC, camera);
+        const hits = raycaster.intersectObject(arenaMesh, false);
+        if (hits.length > 0 && hits[0].uv) {
+          const gx = Math.max(0, Math.min(GRID_N - 1, Math.floor(hits[0].uv.x * GRID_N)));
+          const gy = Math.max(0, Math.min(GRID_N - 1, Math.floor(hits[0].uv.y * GRID_N)));
+          if (state.pickMode === 'start') {
+            state.walking = false;
+            state.agentCell = { gx, gy };
+            placeAgentAt(gx, gy);
+            clearPathLine();
+            document.getElementById('top-toast').textContent = `📍 已将小人起点移至 (${gx}, ${gy})`;
+          } else {
+            setTargetCell(gx, gy);
+            document.getElementById('top-toast').textContent = `🚩 终点已设在 (${gx}, ${gy})，点「▶ 运行寻路」出发`;
+          }
+        } else {
+          document.getElementById('top-toast').textContent = '请点击带绿/黄/红格子的 640m×640m 陆地测试区';
+        }
+      }
+    });
+    container.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY > 0 ? 1.18 : 0.84); }, { passive: false });
+
+    let pinchDist = 0;
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchDist > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        if (d > 0) zoomBy(pinchDist / d);
+        pinchDist = d;
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { pinchDist = 0; });
+
+    // ============================================================
+    // 9. UI Bindings
+    // ============================================================
+    const leftDrawer = document.getElementById('left-drawer');
+    const btnOpenMenu = document.getElementById('btn-open-menu');
+    const setMenuOpen = (open) => { leftDrawer.classList.toggle('hidden', !open); btnOpenMenu.classList.toggle('hidden', open); };
+    document.getElementById('btn-close-menu').addEventListener('click', () => setMenuOpen(false));
+    btnOpenMenu.addEventListener('click', () => setMenuOpen(true));
+    if (window.innerWidth < 640) setMenuOpen(false);
+
+    function syncVisuals() {
+      passOverlayMesh.visible = state.showPassLayer && !state.planetHidden;
+      arenaMesh.visible = !state.planetHidden;
+      basePlanetMesh.visible = !state.planetHidden;
+      arenaTerrainMat.uniforms.uDesat.value = state.blueprintMode ? 0.90 : 0.0;
+      upperSpaceMesh.visible = state.upperOn;
+      lowerSpaceMesh.visible = state.lowerOn;
+
+      document.getElementById('btn-pass-layer').className = state.showPassLayer
+        ? 'btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-600/80 border border-emerald-300 text-white'
+        : 'btn-chip px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/90 border border-slate-700 text-slate-300';
+      document.getElementById('btn-bp-layer').className = state.blueprintMode
+        ? 'btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-600/85 border border-sky-300 text-white'
+        : 'btn-chip px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/90 border border-slate-700 text-slate-200';
+      document.getElementById('btn-upper').className = state.upperOn
+        ? 'btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-cyan-600/85 border border-cyan-300 text-white whitespace-nowrap'
+        : 'btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-cyan-100 whitespace-nowrap';
+      document.getElementById('btn-lower').className = state.lowerOn
+        ? 'btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-orange-600/85 border border-orange-300 text-white whitespace-nowrap'
+        : 'btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-slate-600 text-orange-100 whitespace-nowrap';
+      const hp = document.getElementById('btn-hide-planet');
+      hp.textContent = state.planetHidden ? '显示星球' : '隐藏星球';
+      hp.className = state.planetHidden
+        ? 'btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-rose-600/80 border border-rose-300 text-white whitespace-nowrap'
+        : 'btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800/90 border border-emerald-500/60 text-emerald-200 whitespace-nowrap';
+
+      document.getElementById('btn-pick-target').className = state.pickMode === 'target'
+        ? 'btn-chip px-2 py-0.5 rounded bg-sky-500/30 border border-sky-400 text-sky-200 font-semibold'
+        : 'btn-chip px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300';
+      document.getElementById('btn-pick-start').className = state.pickMode === 'start'
+        ? 'btn-chip px-2 py-0.5 rounded bg-amber-500/30 border border-amber-400 text-amber-200 font-semibold'
+        : 'btn-chip px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300';
+    }
+
+    document.getElementById('btn-pass-layer').addEventListener('click', () => { state.showPassLayer = !state.showPassLayer; syncVisuals(); });
+    document.getElementById('btn-bp-layer').addEventListener('click', () => { state.blueprintMode = !state.blueprintMode; syncVisuals(); });
+    document.getElementById('btn-upper').addEventListener('click', () => { state.upperOn = !state.upperOn; syncVisuals(); });
+    document.getElementById('btn-lower').addEventListener('click', () => { state.lowerOn = !state.lowerOn; syncVisuals(); });
+    document.getElementById('btn-hide-planet').addEventListener('click', () => { state.planetHidden = !state.planetHidden; syncVisuals(); });
+    document.getElementById('btn-pick-target').addEventListener('click', () => { state.pickMode = 'target'; syncVisuals(); });
+    document.getElementById('btn-pick-start').addEventListener('click', () => { state.pickMode = 'start'; syncVisuals(); });
+    document.getElementById('chk-auto-run').addEventListener('change', (e) => { state.autoRun = e.target.checked; });
+    document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(0.65));
+    document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(1.50));
+
+    document.getElementById('btn-run-pf').addEventListener('click', runPathfinding);
+    document.getElementById('btn-reset-agent').addEventListener('click', () => {
+      state.walking = false; state.agentCell = { gx: 36, gy: 82 }; placeAgentAt(36, 82); clearPathLine();
+      document.getElementById('pf-status').textContent = '小人已重置';
+    });
+
+    document.querySelectorAll('.demo-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const d = btn.getAttribute('data-demo');
+        state.walking = false;
+        if (d === 'chasm') {
+          state.agentCell = { gx: 42, gy: 92 }; placeAgentAt(42, 92);
+          setTargetCell(126, 92); // Across S-chasm -> detours via closest natural land bridge!
+        } else if (d === 'mountain') {
+          state.agentCell = { gx: 136, gy: 112 }; placeAgentAt(136, 112); // NE sheer red cliff side
+          setTargetCell(119, 94); // Summit of East mountain via SW yellow ramp!
+        } else if (d === 'utrap') {
+          state.agentCell = { gx: 51, gy: 77 }; placeAgentAt(51, 77); // Inside U-shaped cliff pocket!
+          setTargetCell(72, 77); // Just outside the blocked east wall -> must exit west & wrap around!
+        } else if (d === 'unreachable') {
+          state.agentCell = { gx: 42, gy: 92 }; placeAgentAt(42, 92);
+          setTargetCell(36, 121); // Isolated NW cliff island!
+        }
+        runPathfinding();
+        if (window.innerWidth < 640) setMenuOpen(false);
+      });
+    });
+
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = btn.getAttribute('data-cam');
+        if (c === 'arena') { camState.targetTheta = 0.21; camState.targetPhi = 1.36; camState.targetDist = 1.24; }
+        else if (c === 'global') { camState.targetTheta = 0.21; camState.targetPhi = 1.36; camState.targetDist = 2.85; }
+        if (window.innerWidth < 640) setMenuOpen(false);
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    syncVisuals();
+    setTargetCell(126, 92);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      if (state.walking && state.currentPath.length >= 2) {
+        const b = state.currentPath[state.pathIdx + 1];
+        const segSpeed = cellState[idx(b.gx, b.gy)] === CELL_YELLOW ? 5.5 : 10.5;
+        state.pathProgress += dt * segSpeed;
+        while (state.pathProgress >= 1.0 && state.pathIdx < state.currentPath.length - 2) {
+          state.pathProgress -= 1.0;
+          state.pathIdx++;
+        }
+        if (state.pathIdx >= state.currentPath.length - 1 || (state.pathIdx === state.currentPath.length - 2 && state.pathProgress >= 1.0)) {
+          const end = state.currentPath[state.currentPath.length - 1];
+          state.agentCell = { gx: end.gx, gy: end.gy };
+          placeAgentAt(end.gx, end.gy);
+          state.walking = false;
+          document.getElementById('pf-status').textContent = '已抵达目标！';
+        } else {
+          const c0 = state.currentPath[state.pathIdx], c1 = state.currentPath[state.pathIdx + 1];
+          const p = cellToWorldPos(c0.gx, c0.gy, 0.15).lerp(cellToWorldPos(c1.gx, c1.gy, 0.15), state.pathProgress);
+          agentGroup.position.copy(p);
+          agentGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize());
+          state.agentCell = { gx: c0.gx, gy: c0.gy };
+        }
+      }
+      updateCamera();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

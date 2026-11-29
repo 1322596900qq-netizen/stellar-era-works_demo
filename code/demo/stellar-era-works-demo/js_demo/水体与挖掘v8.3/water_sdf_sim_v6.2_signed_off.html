@@ -1,0 +1,2289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星球水体 + 3D 连续密度场(SDF)实心挖洞与车队倾倒原型 v6.2</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #1b2d42;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      color: #e2f1f8;
+      user-select: none; -webkit-user-select: none; overscroll-behavior: none;
+    }
+    #viewport { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    #viewport canvas { display: block; touch-action: none; }
+    .glass {
+      background: rgba(10, 17, 30, 0.86);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .btn-chip { transition: all 0.15s ease; }
+    .btn-chip:hover { filter: brightness(1.12); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+    input[type="range"] { accent-color: #f59e0b; }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Top-Left: Collapsible Control Panel -->
+  <div class="fixed top-2.5 left-2.5 z-20 pointer-events-auto space-y-2">
+    <button id="btn-open-left" class="hidden glass btn-chip px-3 py-1.5 rounded-xl text-xs font-bold text-amber-200 shadow-xl">
+      ☰ 控制台
+    </button>
+
+    <div id="left-panel" class="glass rounded-2xl p-3 w-[278px] sm:w-[304px] max-w-[calc(100vw-20px)] max-h-[calc(100vh-115px)] overflow-y-auto custom-scroll shadow-2xl space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-sm font-bold text-amber-300">3D 实心密度场挖洞 + 水体 v6.2</h1>
+          <p class="text-[10px] text-slate-400">SDF Surface Nets 实心山体 · 无贴图 · 无方块</p>
+        </div>
+        <button id="btn-close-left" class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-[11px] text-slate-300">✕</button>
+      </div>
+
+      <!-- Mountain Hardness & SDF Carving Rule -->
+      <div class="space-y-1.5">
+        <div class="text-[10px] text-slate-400">山体硬度（切换自动重置；碎石按土方堆积）</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-rule-strict" class="btn-chip px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-600/40 border border-slate-400 text-slate-100">
+            ⛰️ 硬岩：实心挖洞
+          </button>
+          <button id="btn-rule-instant" class="btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-600 text-slate-300">
+            🏜️ 软土：边挖边塌
+          </button>
+        </div>
+      </div>
+
+      <!-- Fleet Selector -->
+      <div class="space-y-1.5 pt-1 border-t border-slate-800">
+        <div class="text-[10px] text-slate-400">运土/碎石车队配置（30°爬坡倾倒）</div>
+        <div class="grid grid-cols-3 gap-1 text-[10px]">
+          <button id="btn-fleet-mix" class="btn-chip px-1.5 py-1.5 rounded-lg font-bold bg-sky-500/30 border border-sky-400 text-sky-100">3皮卡+1巨卡</button>
+          <button id="btn-fleet-pick" class="btn-chip px-1.5 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-300">4小皮卡</button>
+          <button id="btn-fleet-mega" class="btn-chip px-1.5 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-300">2巨无霸</button>
+        </div>
+      </div>
+
+      <!-- Water Ball Controls -->
+      <div class="space-y-2 pt-1.5 border-t border-slate-800 text-[11px]">
+        <button id="btn-drop-ball" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:brightness-110 text-white font-bold text-xs shadow-md transition">
+          💧 投放 1:1 真实体积晶透水球
+        </button>
+        <div>
+          <div class="flex justify-between text-slate-300 text-[10px]">
+            <span>水球体积 (精确球半径)</span>
+            <span id="val-vol" class="font-mono text-sky-300">8,000 m³ (R=12.4m)</span>
+          </div>
+          <input id="inp-vol" type="range" min="4000" max="24000" step="2000" value="8000" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Speed, Excavation & Overlays -->
+      <div class="space-y-2 pt-1.5 border-t border-slate-800 text-[11px]">
+        <div>
+          <div class="flex justify-between text-slate-300">
+            <span>模拟倍速（最高 30×）</span>
+            <span id="val-speed" class="font-mono text-amber-300">2.0x</span>
+          </div>
+          <input id="inp-speed" type="range" min="1" max="30" step="1" value="2" class="w-full" />
+        </div>
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>显示 2.5D 30% 坡度网格层</span>
+          <input id="chk-overlay" type="checkbox" class="rounded" />
+        </label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btn-exc-toggle" class="btn-chip px-2 py-1.5 rounded-lg bg-amber-500/30 border border-amber-400 text-amber-100 font-bold">🚜 开挖</button>
+          <button id="btn-reset" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200">重置</button>
+          <button id="btn-cam" class="btn-chip px-2 py-1.5 rounded-lg bg-sky-500/25 border border-sky-400/60 text-sky-200">换视角</button>
+        </div>
+      </div>
+
+      <!-- 2.5D Passability Legend -->
+      <div class="pt-1.5 border-t border-slate-800 space-y-1 text-[10px] text-slate-300">
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-transparent border border-white/60"></span>&lt; 15° 平地（透明 + 4m 网格）</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-yellow-400/45 border border-yellow-300"></span>15°~45° 斜坡（30% 黄色可爬坡）</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-red-500/45 border border-red-400"></span>&gt; 45° 陡壁（30% 红色禁行）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right: Live Telemetry -->
+  <div class="fixed top-2.5 right-2.5 z-20 pointer-events-auto">
+    <div class="glass rounded-2xl p-2.5 w-[205px] sm:w-[248px] shadow-2xl space-y-1.5 text-[10px]">
+      <div class="flex items-center justify-between">
+        <span class="font-bold text-sky-300 text-[11px]">水体 & 工程监控 v6.2</span>
+        <span id="stat-cpu" class="font-mono text-emerald-300 font-bold">0.0ms · 60fps</span>
+      </div>
+
+      <div id="cpu-warning" class="hidden rounded-lg bg-rose-500/20 border border-rose-400/70 px-2 py-1 text-[10px] text-rose-200 font-semibold leading-tight">
+        ⚠️ CPU/主线程负载偏高，建议降速或在 PC Unity Compute Shader 运行
+      </div>
+
+      <div class="rounded-xl bg-slate-950/75 border border-sky-900/60 p-1.5 space-y-0.5 font-mono">
+        <div class="flex justify-between"><span class="text-slate-400">高位水坑水深:</span><span id="st-wdepth" class="text-cyan-300 font-bold">0.0 m</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">投放总水量:</span><span id="st-winj" class="text-sky-300">0 m³</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">现存+入海:</span><span id="st-wacc" class="text-emerald-300">0 m³</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">水体休眠省算:</span><span id="st-wsleep" class="text-indigo-300">100%</span></div>
+      </div>
+
+      <div class="rounded-xl bg-slate-950/75 border border-amber-900/50 p-1.5 space-y-0.5 font-mono">
+        <div class="flex justify-between"><span class="text-slate-400">挖掘机:</span><span id="st-exc" class="text-amber-300 font-bold">待命(点开挖)</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">总挖方/已倾倒:</span><span id="st-earth" class="text-amber-200">0 / 0 m³</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">穿山进度:</span><span id="st-prog" class="text-white font-bold">0%</span></div>
+      </div>
+
+      <div class="space-y-0.5 font-mono" id="truck-list"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Dock -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex flex-col items-center gap-1.5 max-w-[96vw]">
+    <div id="bottom-toast" class="hidden sm:block glass px-3 py-1 rounded-xl text-[10px] text-slate-300 shadow-lg max-w-[88vw] truncate pointer-events-none">
+      3D 连续密度场实心山体：硬岩像横着的火山口一样一斗一斗往里凹陷，绝无贴图感
+    </div>
+    <div class="flex items-center gap-1.5 flex-wrap justify-center">
+      <button id="btn-dock-drop" class="glass btn-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-sky-500/35 border border-sky-400 text-sky-100 shadow-xl">
+        💧 放水球
+      </button>
+      <button id="btn-dock-exc" class="glass btn-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/35 border border-amber-400 text-amber-100 shadow-xl">
+        🚜 开始挖掘
+      </button>
+      <button id="btn-toggle-view" class="glass btn-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-800/90 border border-slate-500 text-slate-200 shadow-xl">
+        🌱 纯山体
+      </button>
+      <div class="glass rounded-xl p-1 flex items-center gap-1 shadow-xl text-[11px] font-mono">
+        <button id="btn-spd-1" class="btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold">1x</button>
+        <button id="btn-spd-5" class="btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold">5x</button>
+        <button id="btn-spd-10" class="btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold">10x</button>
+        <button id="btn-spd-30" class="btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold">30x</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. WORLD GRID + 3D CONTINUOUS SDF DENSITY FIELD (SURFACE NETS)
+      // ============================================================
+      const GRID_N = 56;
+      const VN = GRID_N + 1;          // 57 x 57 logical 4m grid
+      const CELL = 4.0;
+      const CELL_AREA = CELL * CELL;
+      const HALF_WORLD = (GRID_N * CELL) * 0.5; // 112m
+
+      const SUB = 2;
+      const VIS_N = GRID_N * SUB;     // 112
+      const VIS_VN = VIS_N + 1;       // 113
+      const VIS_CELL = CELL / SUB;    // 2.0m
+
+      // Mountain Center & Cut Corridor on logical 4m grid
+      const BASIN_IX = 22, BASIN_IZ = 21;
+      const BASIN_WX = BASIN_IX * CELL - HALF_WORLD; // -24m
+      const BASIN_WZ = BASIN_IZ * CELL - HALF_WORLD; // -28m
+      const CUT_Z0 = 23, CUT_Z1 = 31;
+
+      // 3D Continuous Scalar Density Field (SDF) covering the ENTIRE Mountain!
+      // 48 x 20 x 48 grid points at 2.0m spacing -> 94m x 38m x 94m solid volume!
+      const SX = 48, SY = 20, SZ = 48;
+      const SDF_STEP = 2.0;
+      const SDF_OX = BASIN_WX - (SX - 1) * SDF_STEP * 0.5; // -71m
+      const SDF_OY = -2.0;                                 // -2m .. +36m
+      const SDF_OZ = BASIN_WZ - (SZ - 1) * SDF_STEP * 0.5; // -75m
+      const rho = new Float32Array(SX * SY * SZ);          // >0 = solid rock/soil, <0 = air
+      const rho0 = new Float32Array(SX * SY * SZ);
+
+      const CHUNK_SIZE = 8;
+      const CHUNKS_SIDE = Math.ceil(VN / CHUNK_SIZE);
+      const TOTAL_CHUNKS = CHUNKS_SIDE * CHUNKS_SIDE;
+
+      const SCOOP_VOL = 4.0;
+      const TAN_30 = Math.tan(30 * Math.PI / 180);
+      const TAN_60 = Math.tan(60 * Math.PI / 180);
+
+      const SEA_LEVEL = 0.0;
+      const GRAVITY = 22.0;
+      const DAMPING = 0.968;
+      const PIPE_AREA = 11.2;
+      const EVAP_THRESHOLD = 0.008;
+      const EVAP_RATE = 0.005;
+      const SLEEP_THRESHOLD_D = 0.00025;
+      const SLEEP_THRESHOLD_F = 0.015;
+      const SLEEP_TICKS_REQUIRED = 18;
+
+      const state = {
+        fleetMode: 'mix',
+        instantCollapse: false, // false = 硬岩实心挖洞(SDF球刷横向掏洞), true = 软土边挖边塌(SDF V槽削坡)
+        showOverlay: false,
+        speed: 2.0,
+        excEnabled: false,
+        camPreset: 0,
+        dugVolume: 0,
+        dumpedVolume: 0,
+        excavatorBucketVol: 0,
+        plainDirty: true,
+        sdfDirty: true,
+        meshBatchTimer: 0,
+        dropVolume: 8000,
+        totalInjectedVol: 0,
+        drainedToOceanVol: 0,
+      };
+
+      // Plain/Dump heightfield & Effective Floor height (synced directly from 3D SDF!)
+      const plainHeights = new Float32Array(VN * VN);
+      const effFloor = new Float32Array(VN * VN);
+      const exposedSoil = new Float32Array(VN * VN);
+      const dumpTargetHeights = new Float32Array(VN * VN);
+      const isDumpZone = new Uint8Array(VN * VN);
+
+      // Shallow-water arrays
+      const D = new Float32Array(VN * VN);
+      const FL = new Float32Array(VN * VN);
+      const FR = new Float32Array(VN * VN);
+      const FT = new Float32Array(VN * VN);
+      const FB = new Float32Array(VN * VN);
+      const VX = new Float32Array(VN * VN);
+      const VZ = new Float32Array(VN * VN);
+      const IS_OCEAN_BOUNDARY = new Uint8Array(VN * VN);
+      const IS_INITIAL_OCEAN = new Uint8Array(VN * VN);
+
+      const chunkActive = new Uint8Array(TOTAL_CHUNKS);
+      const chunkNextActive = new Uint8Array(TOTAL_CHUNKS);
+      const chunkSleepCounter = new Uint8Array(TOTAL_CHUNKS);
+      let waterVisualDirty = true;
+
+      const navPassable = new Uint8Array(VN * VN);
+      const navCost = new Float32Array(VN * VN);
+      const navVersion = new Uint32Array(VN * VN);
+
+      function vIdx(ix, iz) { return iz * VN + ix; }
+      function visIdx(vx, vz) { return vz * VIS_VN + vx; }
+      function sIdx(x, y, z) { return (z * SY + y) * SX + x; }
+      function gridToWorldX(ix) { return ix * CELL - HALF_WORLD; }
+      function gridToWorldZ(iz) { return iz * CELL - HALF_WORLD; }
+      function worldToGridF(w) { return (w + HALF_WORLD) / CELL; }
+      function getTrueSphereRadius(vol) { return Math.cbrt((3.0 * vol) / (4.0 * Math.PI)); }
+
+      function hash2(x, z) {
+        const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+      }
+
+      function sampleArrayBilinear(arr, fx, fz) {
+        const x0 = Math.max(0, Math.min(GRID_N, Math.floor(fx)));
+        const z0 = Math.max(0, Math.min(GRID_N, Math.floor(fz)));
+        const x1 = Math.min(GRID_N, x0 + 1), z1 = Math.min(GRID_N, z0 + 1);
+        const tx = fx - x0, tz = fz - z0;
+        return (arr[vIdx(x0, z0)] * (1 - tx) + arr[vIdx(x1, z0)] * tx) * (1 - tz) +
+               (arr[vIdx(x0, z1)] * (1 - tx) + arr[vIdx(x1, z1)] * tx) * tz;
+      }
+
+      function sampleVehicleHeight(wx, wz) {
+        const fx = Math.max(0, Math.min(GRID_N - 0.001, worldToGridF(wx)));
+        const fz = Math.max(0, Math.min(GRID_N - 0.001, worldToGridF(wz)));
+        return sampleArrayBilinear(effFloor, fx, fz);
+      }
+
+      function wakeChunkAtNode(ix, iz) {
+        const cx = Math.floor(ix / CHUNK_SIZE);
+        const cz = Math.floor(iz / CHUNK_SIZE);
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const ncx = cx + dx, ncz = cz + dz;
+            if (ncx >= 0 && ncx < CHUNKS_SIDE && ncz >= 0 && ncz < CHUNKS_SIDE) {
+              const cid = ncz * CHUNKS_SIDE + ncx;
+              chunkActive[cid] = 1;
+              chunkSleepCounter[cid] = 0;
+            }
+          }
+        }
+        waterVisualDirty = true;
+      }
+
+      // ============================================================
+      // 2. ANALYTICAL MOUNTAIN PROFILE & 3D SDF INITIALIZATION
+      // ============================================================
+      function evalPlainBaseHeight(wx, wz) {
+        const ix = worldToGridF(wx), iz = worldToGridF(wz);
+        const dxI = (ix - 28) / 23.0;
+        const dzI = (iz - 25) / 22.0;
+        const rCoast = Math.hypot(dxI, dzI);
+        let h = 1.6;
+        if (rCoast < 0.82) {
+          h = 1.6 + Math.max(0, (44 - iz) * 0.05);
+        } else if (rCoast < 1.08) {
+          const t = (rCoast - 0.82) / 0.26;
+          const s = t * t * (3 - 2 * t);
+          h = 1.6 * (1 - s) + (-5.2) * s;
+        } else {
+          h = -5.2;
+        }
+        if (iz > 32 && iz < 50) {
+          const ch = Math.exp(-((ix - BASIN_IX) * (ix - BASIN_IX)) / 10.0);
+          h -= ch * 0.7;
+        }
+        return h;
+      }
+
+      function evalMountainSurfaceHeight(wx, wz) {
+        let h = evalPlainBaseHeight(wx, wz);
+        const dxM = wx - BASIN_WX;
+        const dzM = wz - BASIN_WZ;
+        const angle = Math.atan2(dzM, dxM);
+        const orgR = 1.0 + 0.07 * Math.sin(angle * 3.0 + 0.4);
+        const rM = Math.hypot(dxM, dzM) / (44.0 * orgR);
+        if (rM < 1.15) {
+          const u = Math.max(0, Math.min(1, (rM - 0.48) / 0.62));
+          const drop = 1.0 - u * u * (3 - 2 * u);
+          h += 18.2 * drop;
+        }
+
+        // High-altitude volcano crater basin: floor ~+8.5m, high enclosing rim ~+21.6m
+        const rBasin = Math.hypot(dxM / 21.0, dzM / 18.0);
+        if (rBasin < 1.32) {
+          const rimG = Math.exp(-((rBasin - 1.0) * (rBasin - 1.0)) / 0.05);
+          h = Math.max(h, 21.6 * rimG + h * (1 - rimG));
+          if (rBasin < 0.92) {
+            const ub = rBasin / 0.92;
+            const sb = 1 - ub * ub;
+            const blend = sb * sb * (3 - 2 * sb);
+            h = h * (1 - blend) + (8.5 + ub * ub * 3.5) * blend;
+          }
+        }
+
+        // Pronounced natural waterfall spillway gully on front-left shoulder (channels overflow into a vivid cascade!)
+        const wfDist = Math.hypot((wx - (BASIN_WX - 15.5)) / 9.5, (wz - (BASIN_WZ + 21.0)) / 18.0);
+        if (wfDist < 1.25) {
+          const wfS = Math.max(0, 1 - wfDist / 1.25);
+          h -= wfS * wfS * 5.4;
+        }
+        return h;
+      }
+
+      function initDensityField() {
+        for (let z = 0; z < SZ; z++) {
+          const wz = SDF_OZ + z * SDF_STEP;
+          for (let x = 0; x < SX; x++) {
+            const wx = SDF_OX + x * SDF_STEP;
+            const surfH = evalMountainSurfaceHeight(wx, wz);
+            const plainH = evalPlainBaseHeight(wx, wz);
+            // Taper mountain smoothly below plain outside radius so zero seam at border!
+            const edgeDist = Math.min(x, SX - 1 - x, z, SZ - 1 - z);
+            const borderFade = Math.min(1.0, edgeDist / 4.0);
+            const effectiveH = plainH + (surfH - plainH) * borderFade;
+            for (let y = 0; y < SY; y++) {
+              const wy = SDF_OY + y * SDF_STEP;
+              // Continuous signed distance: >0 inside solid rock/soil, <0 in air!
+              rho0[sIdx(x, y, z)] = effectiveH - wy;
+            }
+          }
+        }
+        rho.set(rho0);
+      }
+
+      // Sync effFloor[id] directly from the 3D SDF density field (finds real lowest open cave/crater floor!)
+      function syncEffFloorFromSDF() {
+        for (let iz = 0; iz < VN; iz++) {
+          for (let ix = 0; ix < VN; ix++) {
+            const id = vIdx(ix, iz);
+            const wx = gridToWorldX(ix), wz = gridToWorldZ(iz);
+            const sx = Math.round((wx - SDF_OX) / SDF_STEP);
+            const sz = Math.round((wz - SDF_OZ) / SDF_STEP);
+
+            if (sx < 2 || sx >= SX - 2 || sz < 2 || sz >= SZ - 2 || isDumpZone[id]) {
+              effFloor[id] = plainHeights[id];
+              continue;
+            }
+
+            // Scan from bottom solid ground upward to find the FIRST solid->air zero crossing!
+            // If a real horizontal cave was carved beneath the mountain roof, this returns the CAVE FLOOR!
+            // Otherwise it returns the normal mountain/crater surface height!
+            let floorH = plainHeights[id];
+            let found = false;
+            for (let y = 1; y < SY - 1; y++) {
+              const r0 = rho[sIdx(sx, y - 1, sz)];
+              const r1 = rho[sIdx(sx, y, sz)];
+              if (r0 >= 0 && r1 < 0) {
+                const t = r0 / (r0 - r1);
+                floorH = SDF_OY + (y - 1 + t) * SDF_STEP;
+                found = true;
+                break;
+              }
+            }
+            effFloor[id] = found ? Math.max(plainHeights[id] - 0.1, floorH) : plainHeights[id];
+          }
+        }
+      }
+
+      // Smooth 3D SDF Carving Brush!
+      // Hard Rock mode: subtracts a smooth 3D ellipsoid right at (cx, cy, cz) -> organic sideways crater cave, intact roof!
+      // Soft Soil mode: subtracts a smooth upward-opening V-canyon brush -> upper mountain collapses naturally!
+      function carveSDFBrush(cx, cy, cz, rx, ry, rz, isSoftSoil) {
+        const minX = Math.max(2, Math.floor((cx - rx * 1.8 - SDF_OX) / SDF_STEP));
+        const maxX = Math.min(SX - 3, Math.ceil((cx + rx * 1.8 - SDF_OX) / SDF_STEP));
+        const minZ = Math.max(2, Math.floor((cz - rz * 1.8 - SDF_OZ) / SDF_STEP));
+        const maxZ = Math.min(SZ - 3, Math.ceil((cz + rz * 1.8 - SDF_OZ) / SDF_STEP));
+        const minY = Math.max(2, Math.floor((cy - ry * 1.5 - SDF_OY) / SDF_STEP));
+        const maxY = isSoftSoil ? (SY - 2) : Math.min(SY - 3, Math.ceil((cy + ry * 1.6 - SDF_OY) / SDF_STEP));
+
+        for (let z = minZ; z <= maxZ; z++) {
+          const wz = SDF_OZ + z * SDF_STEP;
+          for (let x = minX; x <= maxX; x++) {
+            const wx = SDF_OX + x * SDF_STEP;
+            for (let y = minY; y <= maxY; y++) {
+              const wy = SDF_OY + y * SDF_STEP;
+              // Never dig below the flat plain floor (+2.0m)
+              if (wy < 2.0) continue;
+
+              const dx = (wx - cx) / rx;
+              const dz = (wz - cz) / rz;
+              let dist;
+              if (!isSoftSoil) {
+                // Smooth 3D Ellipsoidal Cave Bore (horizontal sideways crater — roof stays 100% solid!)
+                const dy = (wy - cy) / ry;
+                dist = Math.sqrt(dx * dx + dy * dy + dz * dz) - 1.0;
+              } else {
+                // Soft Soil: V-shaped upward-flaring canyon (opens cleanly to sky at ~38° repose slope!)
+                const upY = Math.max(0, wy - cy);
+                const flareW = rx + upY * 0.72;
+                const flareZ = rz + upY * 0.55;
+                const fdx = (wx - cx) / flareW;
+                const fdz = (wz - cz) / flareZ;
+                const fdy = wy < cy ? (wy - cy) / ry : 0.0;
+                dist = Math.sqrt(fdx * fdx + fdy * fdy + fdz * fdz) - 1.0;
+              }
+
+              // Smooth CSG subtraction (rounded organic rock lip like Figure 1's volcano crater!)
+              const brushSDF = dist * Math.min(rx, ry);
+              const idx3 = sIdx(x, y, z);
+              const cur = rho[idx3];
+              // Smooth min(cur, brushSDF) with k = 1.6m rounding radius!
+              const k = 1.6;
+              const h = Math.max(k - Math.abs(cur - brushSDF), 0.0) / k;
+              rho[idx3] = Math.min(cur, brushSDF) - h * h * k * 0.25;
+            }
+          }
+        }
+        state.sdfDirty = true;
+      }
+
+      // ============================================================
+      // 3. SURFACE NETS 3D SMOOTH ISOSURFACE EXTRACTOR (Zero Blocks, Zero Stickers!)
+      // ============================================================
+      const cellVertIdx = new Int32Array(SX * SY * SZ);
+      const CUBE_EDGES = [
+        [0,1],[2,3],[4,5],[6,7], // X edges
+        [0,2],[1,3],[4,6],[5,7], // Y edges
+        [0,4],[1,5],[2,6],[3,7]  // Z edges
+      ];
+      const CORNER_OFF = [
+        [0,0,0],[1,0,0],[0,1,0],[1,1,0],
+        [0,0,1],[1,0,1],[0,1,1],[1,1,1]
+      ];
+
+      function sampleGradNormal(wx, wy, wz) {
+        const fx = (wx - SDF_OX) / SDF_STEP;
+        const fy = (wy - SDF_OY) / SDF_STEP;
+        const fz = (wz - SDF_OZ) / SDF_STEP;
+        const x = Math.max(1, Math.min(SX - 2, Math.round(fx)));
+        const y = Math.max(1, Math.min(SY - 2, Math.round(fy)));
+        const z = Math.max(1, Math.min(SZ - 2, Math.round(fz)));
+        // Analytical central-difference density gradient: N = -grad(rho)
+        const gx = rho[sIdx(x + 1, y, z)] - rho[sIdx(x - 1, y, z)];
+        const gy = rho[sIdx(x, y + 1, z)] - rho[sIdx(x, y - 1, z)];
+        const gz = rho[sIdx(x, y, z + 1)] - rho[sIdx(x, y, z - 1)];
+        const len = Math.hypot(gx, gy, gz) || 1.0;
+        return [-gx / len, -gy / len, -gz / len];
+      }
+
+      const sdfGeo = new THREE.BufferGeometry();
+
+      function rebuildSurfaceNetsMesh() {
+        cellVertIdx.fill(-1);
+        const positions = [];
+        const normals = [];
+        const indices = [];
+        let vCount = 0;
+
+        // Pass 1: Place 1 smooth vertex inside every mixed-sign 3D cell
+        for (let z = 0; z < SZ - 1; z++) {
+          for (let y = 0; y < SY - 1; y++) {
+            for (let x = 0; x < SX - 1; x++) {
+              const vals = [
+                rho[sIdx(x,   y,   z)],   rho[sIdx(x+1, y,   z)],
+                rho[sIdx(x,   y+1, z)],   rho[sIdx(x+1, y+1, z)],
+                rho[sIdx(x,   y,   z+1)], rho[sIdx(x+1, y,   z+1)],
+                rho[sIdx(x,   y+1, z+1)], rho[sIdx(x+1, y+1, z+1)]
+              ];
+              let mask = 0;
+              for (let c = 0; c < 8; c++) if (vals[c] > 0) mask |= (1 << c);
+              if (mask === 0 || mask === 255) continue;
+
+              let px = 0, py = 0, pz = 0, hits = 0;
+              for (let e = 0; e < 12; e++) {
+                const a = CUBE_EDGES[e][0], b = CUBE_EDGES[e][1];
+                const va = vals[a], vb = vals[b];
+                if ((va > 0) !== (vb > 0)) {
+                  const t = va / (va - vb);
+                  const oa = CORNER_OFF[a], ob = CORNER_OFF[b];
+                  px += oa[0] + (ob[0] - oa[0]) * t;
+                  py += oa[1] + (ob[1] - oa[1]) * t;
+                  pz += oa[2] + (ob[2] - oa[2]) * t;
+                  hits++;
+                }
+              }
+              if (hits === 0) continue;
+
+              const wx = SDF_OX + (x + px / hits) * SDF_STEP;
+              const wy = SDF_OY + (y + py / hits) * SDF_STEP;
+              const wz = SDF_OZ + (z + pz / hits) * SDF_STEP;
+              const n = sampleGradNormal(wx, wy, wz);
+
+              cellVertIdx[sIdx(x, y, z)] = vCount++;
+              positions.push(wx, wy, wz);
+              normals.push(n[0], n[1], n[2]);
+            }
+          }
+        }
+
+        // Pass 2: Emit dual quads for every sign-changing grid edge (verified outward CCW winding!)
+        for (let z = 1; z < SZ - 1; z++) {
+          for (let y = 1; y < SY - 1; y++) {
+            for (let x = 1; x < SX - 1; x++) {
+              const r0 = rho[sIdx(x, y, z)];
+
+              // +X edge
+              if (x < SX - 2) {
+                const rx = rho[sIdx(x + 1, y, z)];
+                if ((r0 > 0) !== (rx > 0)) {
+                  const c0 = cellVertIdx[sIdx(x, y - 1, z - 1)];
+                  const c1 = cellVertIdx[sIdx(x, y,     z - 1)];
+                  const c2 = cellVertIdx[sIdx(x, y,     z)];
+                  const c3 = cellVertIdx[sIdx(x, y - 1, z)];
+                  if (c0 >= 0 && c1 >= 0 && c2 >= 0 && c3 >= 0) {
+                    if (r0 > 0) indices.push(c0, c1, c2, c0, c2, c3);
+                    else        indices.push(c0, c2, c1, c0, c3, c2);
+                  }
+                }
+              }
+
+              // +Y edge
+              if (y < SY - 2) {
+                const ry = rho[sIdx(x, y + 1, z)];
+                if ((r0 > 0) !== (ry > 0)) {
+                  const c0 = cellVertIdx[sIdx(x - 1, y, z - 1)];
+                  const c1 = cellVertIdx[sIdx(x - 1, y, z)];
+                  const c2 = cellVertIdx[sIdx(x,     y, z)];
+                  const c3 = cellVertIdx[sIdx(x,     y, z - 1)];
+                  if (c0 >= 0 && c1 >= 0 && c2 >= 0 && c3 >= 0) {
+                    if (r0 > 0) indices.push(c0, c1, c2, c0, c2, c3);
+                    else        indices.push(c0, c2, c1, c0, c3, c2);
+                  }
+                }
+              }
+
+              // +Z edge
+              if (z < SZ - 2) {
+                const rz = rho[sIdx(x, y, z + 1)];
+                if ((r0 > 0) !== (rz > 0)) {
+                  const c0 = cellVertIdx[sIdx(x - 1, y - 1, z)];
+                  const c1 = cellVertIdx[sIdx(x,     y - 1, z)];
+                  const c2 = cellVertIdx[sIdx(x,     y,     z)];
+                  const c3 = cellVertIdx[sIdx(x - 1, y,     z)];
+                  if (c0 >= 0 && c1 >= 0 && c2 >= 0 && c3 >= 0) {
+                    if (r0 > 0) indices.push(c0, c1, c2, c0, c2, c3);
+                    else        indices.push(c0, c2, c1, c0, c3, c2);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        sdfGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        sdfGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        sdfGeo.setIndex(indices);
+        sdfGeo.computeBoundingSphere();
+
+        syncEffFloorFromSDF();
+        rebuildNavGrid();
+        state.sdfDirty = false;
+        waterVisualDirty = true;
+      }
+
+      // ============================================================
+      // 4. NAVIGATION GRID & A* PATHFINDING
+      // ============================================================
+      function rebuildNavGrid() {
+        const maxAllowStep = CELL * 0.99;
+        for (let iz = 0; iz < VN; iz++) {
+          for (let ix = 0; ix < VN; ix++) {
+            const id = vIdx(ix, iz);
+            const hC = effFloor[id];
+            const hL = ix > 0 ? effFloor[vIdx(ix - 1, iz)] : hC;
+            const hR = ix < GRID_N ? effFloor[vIdx(ix + 1, iz)] : hC;
+            const hD = iz > 0 ? effFloor[vIdx(ix, iz - 1)] : hC;
+            const hU = iz < GRID_N ? effFloor[vIdx(ix, iz + 1)] : hC;
+            const maxDh = Math.max(Math.abs(hR - hC), Math.abs(hL - hC), Math.abs(hU - hC), Math.abs(hD - hC));
+            const slopeDeg = Math.atan2(maxDh, CELL) * 180 / Math.PI;
+            const dryEnough = hC > 0.25 && D[id] < 0.65;
+            const inCutCorridor = (Math.abs(ix - BASIN_IX) <= 1 && iz >= CUT_Z0 && iz <= CUT_Z1 + 3);
+            const rearStep = iz < GRID_N ? Math.abs(effFloor[vIdx(ix, iz + 1)] - hC) : 0;
+            const floorWalkable = maxDh <= maxAllowStep || (inCutCorridor && rearStep <= maxAllowStep && hC < 10.5);
+            const pass = (dryEnough && floorWalkable && ix >= 2 && ix < GRID_N - 1 && iz >= 2 && iz < GRID_N - 1) ? 1 : 0;
+            if (navPassable[id] !== pass) navVersion[id]++;
+            navPassable[id] = pass;
+            navCost[id] = pass ? (slopeDeg < 15.0 ? 1.0 : 1.8) : Infinity;
+          }
+        }
+      }
+
+      function worldToNode(wx, wz) {
+        const ix = Math.max(1, Math.min(GRID_N - 1, Math.round(worldToGridF(wx))));
+        const iz = Math.max(1, Math.min(GRID_N - 1, Math.round(worldToGridF(wz))));
+        return vIdx(ix, iz);
+      }
+
+      function findNearestPassableNode(prefIx, prefIz, maxR = 12) {
+        const clampX = Math.max(2, Math.min(GRID_N - 2, Math.round(prefIx)));
+        const clampZ = Math.max(2, Math.min(GRID_N - 2, Math.round(prefIz)));
+        const direct = vIdx(clampX, clampZ);
+        if (navPassable[direct]) return direct;
+        let best = -1, bestD2 = Infinity;
+        for (let r = 1; r <= maxR; r++) {
+          for (let dz = -r; dz <= r; dz++) {
+            for (let dx = -r; dx <= r; dx++) {
+              const nx = clampX + dx, nz = clampZ + dz;
+              if (nx < 2 || nx >= GRID_N - 1 || nz < 2 || nz >= GRID_N - 1) continue;
+              const nid = vIdx(nx, nz);
+              if (!navPassable[nid]) continue;
+              const d2 = dx * dx + dz * dz;
+              if (d2 < bestD2) { bestD2 = d2; best = nid; }
+            }
+          }
+          if (best !== -1) return best;
+        }
+        return direct;
+      }
+
+      const astarGen = new Uint32Array(VN * VN);
+      const astarClosed = new Uint32Array(VN * VN);
+      const astarG = new Float32Array(VN * VN);
+      const astarParent = new Int32Array(VN * VN);
+      let curAstarGen = 1;
+
+      function findGridPath(startId, goalId) {
+        if (!navPassable[startId]) startId = findNearestPassableNode(startId % VN, Math.floor(startId / VN));
+        if (!navPassable[goalId]) goalId = findNearestPassableNode(goalId % VN, Math.floor(goalId / VN));
+        if (startId === goalId) return { nodes: [startId], versions: [navVersion[startId]] };
+
+        curAstarGen++;
+        const gen = curAstarGen;
+        const gx = goalId % VN, gz = Math.floor(goalId / VN);
+        const openIds = [startId];
+        const openF = [Math.hypot(gx - (startId % VN), gz - Math.floor(startId / VN))];
+        astarGen[startId] = gen; astarG[startId] = 0; astarParent[startId] = -1;
+
+        const dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+        let found = false;
+        while (openIds.length > 0) {
+          let bestIdx = 0;
+          for (let i = 1; i < openF.length; i++) if (openF[i] < openF[bestIdx]) bestIdx = i;
+          const cur = openIds[bestIdx];
+          openIds[bestIdx] = openIds[openIds.length - 1]; openIds.pop();
+          openF[bestIdx] = openF[openF.length - 1]; openF.pop();
+
+          if (astarClosed[cur] === gen) continue;
+          astarClosed[cur] = gen;
+          if (cur === goalId) { found = true; break; }
+
+          const cx = cur % VN, cz = Math.floor(cur / VN), cg = astarG[cur];
+          for (let d = 0; d < 8; d++) {
+            const nx = cx + dirs[d][0], nz = cz + dirs[d][1];
+            if (nx < 2 || nx >= GRID_N - 1 || nz < 2 || nz >= GRID_N - 1) continue;
+            const nid = vIdx(nx, nz);
+            if (!navPassable[nid] || astarClosed[nid] === gen) continue;
+            if (d >= 4 && (!navPassable[vIdx(nx, cz)] || !navPassable[vIdx(cx, nz)])) continue;
+            const stepDh = Math.abs(effFloor[nid] - effFloor[cur]);
+            if (stepDh > CELL * dirs[d][2] * 1.15) continue;
+
+            const ng = cg + dirs[d][2] * navCost[nid];
+            if (astarGen[nid] !== gen || ng < astarG[nid]) {
+              astarGen[nid] = gen; astarG[nid] = ng; astarParent[nid] = cur;
+              openIds.push(nid);
+              openF.push(ng + Math.hypot(gx - nx, gz - nz));
+            }
+          }
+        }
+        if (!found) return null;
+        const rev = [];
+        for (let c = goalId; c !== -1; c = astarParent[c]) rev.push(c);
+        rev.reverse();
+        return { nodes: rev, versions: rev.map(c => navVersion[c]) };
+      }
+
+      // ============================================================
+      // 5. THREE.JS SCENE, NATURAL MOUNTAIN SHADER & PLAIN MESH
+      // ============================================================
+      const container = document.getElementById('viewport');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1b2d42);
+      scene.fog = new THREE.FogExp2(0x1b2d42, 0.0020);
+
+      const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 1000);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.HemisphereLight(0xfef3c7, 0x334155, 0.74));
+      const sun = new THREE.DirectionalLight(0xfff4e0, 0.98);
+      sun.position.set(85, 125, 75);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.left = -120; sun.shadow.camera.right = 120;
+      sun.shadow.camera.top = 120; sun.shadow.camera.bottom = -120;
+      sun.shadow.camera.near = 10; sun.shadow.camera.far = 320;
+      scene.add(sun);
+
+      const orbit = { target: new THREE.Vector3(-4, 5, 4), yaw: -0.42, pitch: 0.54, dist: window.innerWidth < 640 ? 168 : 136 };
+      const CAM_PRESETS = [
+        { target: new THREE.Vector3(-4, 5, 4), yaw: -0.42, pitch: 0.54, dist: window.innerWidth < 640 ? 168 : 136, name: '全景斜俯视' },
+        { target: new THREE.Vector3(-24, 6, 12), yaw: -0.22, pitch: 0.30, dist: 54, name: '近看实心山壁弧形挖洞' },
+        { target: new THREE.Vector3(38, 4, 8), yaw: 0.65, pitch: 0.44, dist: 62, name: '近看 30° 爬坡倾倒土堆' },
+        { target: new THREE.Vector3(-26, 12, -16), yaw: -0.58, pitch: 0.68, dist: 72, name: '俯瞰高位水坑与山坡溢流' },
+      ];
+
+      function updateCameraTransform() {
+        const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+        camera.position.set(
+          orbit.target.x + Math.sin(orbit.yaw) * cp * orbit.dist,
+          orbit.target.y + sp * orbit.dist,
+          orbit.target.z + Math.cos(orbit.yaw) * cp * orbit.dist
+        );
+        camera.lookAt(orbit.target);
+      }
+      updateCameraTransform();
+
+      const activePointers = new Map();
+      let prevPinchDist = 0, dragBtn = -1, lastPx = 0, lastPy = 0;
+      renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+      renderer.domElement.addEventListener('pointerdown', e => {
+        renderer.domElement.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) { dragBtn = e.button; lastPx = e.clientX; lastPy = e.clientY; }
+        else if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+      renderer.domElement.addEventListener('pointermove', e => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (prevPinchDist > 0) {
+            orbit.dist = Math.max(24, Math.min(280, orbit.dist * (prevPinchDist / Math.max(10, dist))));
+            updateCameraTransform();
+          }
+          prevPinchDist = dist; return;
+        }
+        if (dragBtn < 0) return;
+        const dx = e.clientX - lastPx, dy = e.clientY - lastPy;
+        lastPx = e.clientX; lastPy = e.clientY;
+        if (dragBtn === 0) {
+          orbit.yaw -= dx * 0.0065;
+          orbit.pitch = Math.max(0.14, Math.min(1.42, orbit.pitch + dy * 0.0065));
+        } else {
+          const right = new THREE.Vector3(Math.cos(orbit.yaw), 0, -Math.sin(orbit.yaw));
+          const fwd = new THREE.Vector3(-Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw));
+          const scale = orbit.dist * 0.0014;
+          orbit.target.addScaledVector(right, -dx * scale);
+          orbit.target.addScaledVector(fwd, dy * scale);
+        }
+        updateCameraTransform();
+      });
+      function endPtr(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size === 0) dragBtn = -1;
+        else if (activePointers.size === 1) {
+          const rem = Array.from(activePointers.values())[0];
+          lastPx = rem.x; lastPy = rem.y; prevPinchDist = 0;
+        }
+      }
+      renderer.domElement.addEventListener('pointerup', endPtr);
+      renderer.domElement.addEventListener('pointercancel', endPtr);
+      renderer.domElement.addEventListener('wheel', e => {
+        e.preventDefault();
+        orbit.dist = Math.max(24, Math.min(280, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.91)));
+        updateCameraTransform();
+      }, { passive: false });
+
+      // Shared Natural Mountain/Plain Shader (used by BOTH the 3D Surface Nets Mountain AND the Plain/Dump Mesh!)
+      const terrainUniforms = {
+        uShowOverlay: { value: 0.0 },
+        uIsRock: { value: 1.0 },
+        uCellSize: { value: CELL },
+        uLightDir: { value: new THREE.Vector3(0.55, 0.82, 0.48).normalize() },
+      };
+
+      const sharedTerrainFrag = `
+        uniform float uShowOverlay;
+        uniform float uIsRock;
+        uniform float uCellSize;
+        uniform vec3 uLightDir;
+        varying vec3 vWorldPos;
+        varying vec3 vSmoothNormal;
+        varying float vSoil;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+        float fbm2(vec2 p) {
+          return vnoise(p) * 0.55 + vnoise(p * 2.1 + 7.3) * 0.30 + vnoise(p * 4.5 + 19.1) * 0.15;
+        }
+
+        void main() {
+          vec3 n = normalize(vSmoothNormal);
+          float ndl = max(dot(n, uLightDir), 0.0);
+          float slopeDeg = degrees(acos(clamp(n.y, -1.0, 1.0)));
+
+          float nMacro = fbm2(vWorldPos.xz * 0.065 + vec2(vWorldPos.y * 0.05));
+          float nDetail = fbm2(vWorldPos.xz * 0.32 + vec2(vWorldPos.y * 0.16));
+
+          vec3 grassCol  = mix(vec3(0.32, 0.51, 0.26), vec3(0.42, 0.58, 0.31), nMacro);
+          vec3 sandCol   = vec3(0.76, 0.69, 0.51);
+          vec3 seabedCol = vec3(0.28, 0.41, 0.46);
+
+          vec3 rockA = vec3(0.48, 0.50, 0.52);
+          vec3 rockB = vec3(0.60, 0.61, 0.59);
+          vec3 rockC = vec3(0.38, 0.40, 0.43);
+          vec3 rockCol = mix(rockC, mix(rockA, rockB, nMacro), 0.45 + 0.55 * nDetail);
+
+          vec3 soilA = vec3(0.66, 0.50, 0.28);
+          vec3 soilB = vec3(0.78, 0.61, 0.36);
+          vec3 soilC = vec3(0.52, 0.38, 0.20);
+          vec3 soilCol = mix(soilC, mix(soilA, soilB, nMacro), 0.45 + 0.55 * nDetail);
+
+          float rockBlend = uIsRock * smoothstep(2.8, 7.5, vWorldPos.y);
+          vec3 mountainCol = mix(soilCol, rockCol, rockBlend);
+
+          float slopeExpose = smoothstep(22.0, 40.0, slopeDeg);
+          // Cave ceilings (n.y < 0.25) always show solid natural interior rock (never grass!)
+          float caveMask = 1.0 - smoothstep(-0.1, 0.35, n.y);
+          float earthMask = clamp(max(max(vSoil * 0.88, slopeExpose), caveMask), 0.0, 1.0);
+          vec3 landCol = mix(grassCol, mountainCol, earthMask);
+
+          vec3 albedo = landCol;
+          if (vWorldPos.y < 1.2) albedo = mix(sandCol, landCol, smoothstep(-0.6, 1.2, vWorldPos.y));
+          if (vWorldPos.y < -0.6) albedo = mix(seabedCol, sandCol, smoothstep(-3.0, -0.6, vWorldPos.y));
+
+          // Natural ambient occlusion inside concave craters & carved caves!
+          float ao = mix(0.46, 1.0, smoothstep(-0.6, 0.55, n.y));
+          float skyFill = (0.42 + 0.22 * max(0.0, n.y)) * ao;
+          vec3 lit = albedo * (skyFill + 0.64 * ndl * ao);
+
+          if (uShowOverlay > 0.5 && vWorldPos.y > 0.1 && n.y > 0.05) {
+            vec2 g = abs(fract(vWorldPos.xz / uCellSize - 0.5) - 0.5);
+            float line = 1.0 - smoothstep(0.012, 0.045, min(g.x, g.y));
+            if (slopeDeg > 45.0) {
+              vec3 redCol = vec3(0.94, 0.20, 0.18);
+              lit = mix(lit, redCol, 0.30);
+              lit = mix(lit, redCol, line * 0.40);
+            } else if (slopeDeg >= 15.0) {
+              vec3 yelCol = vec3(0.98, 0.84, 0.16);
+              lit = mix(lit, yelCol, 0.30);
+              lit = mix(lit, yelCol, line * 0.36);
+            } else {
+              lit = mix(lit, vec3(0.95, 0.98, 1.0), line * 0.22);
+            }
+          }
+
+          gl_FragColor = vec4(lit, 1.0);
+        }
+      `;
+
+      // 3D Surface Nets Solid Mountain Mesh
+      const sdfMat = new THREE.ShaderMaterial({
+        uniforms: terrainUniforms,
+        vertexShader: `
+          varying vec3 vWorldPos;
+          varying vec3 vSmoothNormal;
+          varying float vSoil;
+          void main() {
+            vSoil = smoothstep(2.6, 6.0, position.y) * 0.55;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vSmoothNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: sharedTerrainFrag
+      });
+      const sdfMountainMesh = new THREE.Mesh(sdfGeo, sdfMat);
+      sdfMountainMesh.castShadow = true;
+      sdfMountainMesh.receiveShadow = true;
+      scene.add(sdfMountainMesh);
+
+      // Plain, Beach, Seabed & Dump Zone Mesh
+      const plainGeo = new THREE.BufferGeometry();
+      const tPos = new Float32Array(VIS_VN * VIS_VN * 3);
+      const tNorm = new Float32Array(VIS_VN * VIS_VN * 3);
+      const tSoil = new Float32Array(VIS_VN * VIS_VN);
+
+      const tIndices = [];
+      for (let z = 0; z < VIS_N; z++) {
+        for (let x = 0; x < VIS_N; x++) {
+          const a = visIdx(x, z), b = visIdx(x + 1, z), c = visIdx(x, z + 1), d = visIdx(x + 1, z + 1);
+          tIndices.push(a, c, b, b, c, d);
+        }
+      }
+      plainGeo.setIndex(tIndices);
+      plainGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+      plainGeo.setAttribute('normal', new THREE.BufferAttribute(tNorm, 3));
+      plainGeo.setAttribute('aSoil', new THREE.BufferAttribute(tSoil, 1));
+
+      const plainMat = new THREE.ShaderMaterial({
+        uniforms: terrainUniforms,
+        vertexShader: `
+          attribute float aSoil;
+          varying vec3 vWorldPos;
+          varying vec3 vSmoothNormal;
+          varying float vSoil;
+          void main() {
+            vSoil = aSoil;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            vSmoothNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: sharedTerrainFrag
+      });
+      const plainMesh = new THREE.Mesh(plainGeo, plainMat);
+      plainMesh.receiveShadow = true;
+      scene.add(plainMesh);
+
+      function rebuildPlainGeometry() {
+        for (let vz = 0; vz < VIS_VN; vz++) {
+          for (let vx = 0; vx < VIS_VN; vx++) {
+            const fx = vx / SUB, fz = vz / SUB;
+            const wx = vx * VIS_CELL - HALF_WORLD;
+            const wz = vz * VIS_CELL - HALF_WORLD;
+            let h = sampleArrayBilinear(plainHeights, fx, fz);
+            const soil = sampleArrayBilinear(exposedSoil, fx, fz);
+            // Tuck plain slightly (-0.08m) strictly underneath the 3D SDF mountain core so zero Z-fighting
+            const distM = Math.hypot(wx - BASIN_WX, wz - BASIN_WZ);
+            if (distM < 42.0) h -= 0.12;
+            const id = visIdx(vx, vz);
+            tPos[id * 3] = wx; tPos[id * 3 + 1] = h; tPos[id * 3 + 2] = wz;
+            tSoil[id] = soil;
+          }
+        }
+        for (let vz = 0; vz < VIS_VN; vz++) {
+          for (let vx = 0; vx < VIS_VN; vx++) {
+            const id = visIdx(vx, vz);
+            const hL = tPos[visIdx(Math.max(0, vx - 1), vz) * 3 + 1];
+            const hR = tPos[visIdx(Math.min(VIS_N, vx + 1), vz) * 3 + 1];
+            const hD = tPos[visIdx(vx, Math.max(0, vz - 1)) * 3 + 1];
+            const hU = tPos[visIdx(vx, Math.min(VIS_N, vz + 1)) * 3 + 1];
+            const nx = -(hR - hL) / (2 * VIS_CELL);
+            const nz = -(hU - hD) / (2 * VIS_CELL);
+            const len = Math.hypot(nx, 1.0, nz);
+            tNorm[id * 3] = nx / len; tNorm[id * 3 + 1] = 1.0 / len; tNorm[id * 3 + 2] = nz / len;
+          }
+        }
+        plainGeo.attributes.position.needsUpdate = true;
+        plainGeo.attributes.normal.needsUpdate = true;
+        plainGeo.attributes.aSoil.needsUpdate = true;
+        plainGeo.computeBoundingSphere();
+        state.plainDirty = false;
+      }
+
+      const zoneMarkersGroup = new THREE.Group();
+      zoneMarkersGroup.visible = state.showOverlay;
+      scene.add(zoneMarkersGroup);
+      function createRectOutline(x0, z0, x1, z1, yOffset, colorHex) {
+        const pts = [
+          new THREE.Vector3(x0, yOffset, z0), new THREE.Vector3(x1, yOffset, z0),
+          new THREE.Vector3(x1, yOffset, z1), new THREE.Vector3(x0, yOffset, z1),
+          new THREE.Vector3(x0, yOffset, z0),
+        ];
+        return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: colorHex }));
+      }
+
+      // ============================================================
+      // 6. GPU TRANSLUCENT BLUE LIQUID WATER MESH
+      // ============================================================
+      const waterGeo = new THREE.BufferGeometry();
+      const wPos = new Float32Array(VIS_VN * VIS_VN * 3);
+      const wDepth = new Float32Array(VIS_VN * VIS_VN);
+      const wFlow = new Float32Array(VIS_VN * VIS_VN * 2);
+      const wNorm = new Float32Array(VIS_VN * VIS_VN * 3);
+
+      waterGeo.setIndex(tIndices);
+      waterGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+      waterGeo.setAttribute('aDepth', new THREE.BufferAttribute(wDepth, 1));
+      waterGeo.setAttribute('aFlow', new THREE.BufferAttribute(wFlow, 2));
+      waterGeo.setAttribute('aNormal', new THREE.BufferAttribute(wNorm, 3));
+
+      const waterUniforms = {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(0.55, 0.82, 0.48).normalize() },
+        uShallowColor: { value: new THREE.Color('#32ccf5') },
+        uMidColor: { value: new THREE.Color('#0c84cc') },
+        uDeepColor: { value: new THREE.Color('#074680') },
+        uSkyColor: { value: new THREE.Color('#a6dcf9') },
+        uFoamColor: { value: new THREE.Color('#eaf8ff') }
+      };
+
+      const waterMat = new THREE.ShaderMaterial({
+        uniforms: waterUniforms,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        vertexShader: `
+          attribute float aDepth;
+          attribute vec2 aFlow;
+          attribute vec3 aNormal;
+          varying vec3 vWorldPos;
+          varying float vDepth;
+          varying vec2 vFlow;
+          varying vec3 vNormal;
+          void main() {
+            vDepth = aDepth;
+            vFlow = aFlow;
+            vNormal = aNormal;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uSunDir;
+          uniform vec3 uShallowColor;
+          uniform vec3 uMidColor;
+          uniform vec3 uDeepColor;
+          uniform vec3 uSkyColor;
+          uniform vec3 uFoamColor;
+          varying vec3 vWorldPos;
+          varying float vDepth;
+          varying vec2 vFlow;
+          varying vec3 vNormal;
+
+          float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+          }
+          float vnoise(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+            float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+            return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+          }
+          float waveHeight(vec2 uv, float t) {
+            return vnoise(uv * 0.28 + vec2(t * 0.45, -t * 0.35)) * 0.65
+                 + vnoise(uv * 0.58 + vec2(-t * 0.65, t * 0.52)) * 0.35;
+          }
+          void main() {
+            if (vDepth < 0.012) discard;
+            float speed = length(vFlow);
+            float cascadeBoost = smoothstep(0.25, 1.2, speed);
+            float edgeAlpha = smoothstep(0.012, mix(0.22, 0.08, cascadeBoost), vDepth);
+            vec2 flowDir = speed > 0.02 ? (vFlow / speed) : vec2(0.0, 1.0);
+
+            vec2 advect = -flowDir * min(speed * 1.4, 3.2) * uTime * 2.2;
+            vec2 uv = vWorldPos.xz + advect;
+            float eps = 0.6;
+            float hC = waveHeight(uv, uTime);
+            float hX = waveHeight(uv + vec2(eps, 0.0), uTime);
+            float hZ = waveHeight(uv + vec2(0.0, eps), uTime);
+
+            float rStr = mix(0.26, 0.62, clamp(speed * 0.35, 0.0, 1.0));
+            vec3 rippleN = normalize(vec3((hC - hX) * rStr, 1.0, (hC - hZ) * rStr));
+            vec3 N = normalize(mix(normalize(vNormal), rippleN, 0.55));
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 L = normalize(uSunDir);
+            vec3 Hvec = normalize(L + V);
+
+            float dMid = clamp(vDepth / 2.2, 0.0, 1.0);
+            float dDeep = clamp((vDepth - 1.8) / 7.0, 0.0, 1.0);
+            vec3 baseCol = mix(mix(uShallowColor, uMidColor, dMid), uDeepColor, dDeep);
+
+            float ndotl = max(dot(N, L), 0.0);
+            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
+            float spec = pow(max(dot(N, Hvec), 0.0), 100.0) * 0.9;
+
+            vec3 col = baseCol * (0.68 + 0.36 * ndotl);
+            col = mix(col, uSkyColor, clamp(fresnel * 0.30, 0.0, 0.34));
+            col += vec3(0.85, 0.96, 1.0) * spec;
+
+            float foamNoise = vnoise(uv * 0.72 + vec2(uTime * 0.75, -uTime * 0.55));
+            float rapidFoam = smoothstep(0.85, 3.2, speed) * smoothstep(0.46, 0.82, foamNoise);
+            float shoreFoam = (1.0 - smoothstep(0.04, 0.30, vDepth)) * smoothstep(0.60, 0.86, foamNoise) * 0.22;
+            float foam = clamp(rapidFoam * 0.34 + shoreFoam, 0.0, 0.36);
+            col = mix(col, uFoamColor, foam);
+
+            float alpha = edgeAlpha * mix(0.64, 0.88, clamp(vDepth * 0.18 + cascadeBoost * 0.35 + foam * 0.25, 0.0, 1.0));
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      scene.add(waterMesh);
+
+      function sampleExactSdfFloorAtWorld(wx, wz, fallbackH) {
+        const fx = (wx - SDF_OX) / SDF_STEP;
+        const fz = (wz - SDF_OZ) / SDF_STEP;
+        const sx = Math.round(fx), sz = Math.round(fz);
+        if (sx < 2 || sx >= SX - 2 || sz < 2 || sz >= SZ - 2) return fallbackH;
+        for (let y = 1; y < SY - 1; y++) {
+          const r0 = rho[sIdx(sx, y - 1, sz)];
+          const r1 = rho[sIdx(sx, y, sz)];
+          if (r0 >= 0 && r1 < 0) {
+            const t = r0 / (r0 - r1);
+            return Math.max(fallbackH - 0.1, SDF_OY + (y - 1 + t) * SDF_STEP);
+          }
+        }
+        return fallbackH;
+      }
+
+      function syncWaterGeometry() {
+        for (let vz = 0; vz < VIS_VN; vz++) {
+          for (let vx = 0; vx < VIS_VN; vx++) {
+            const fx = vx / SUB, fz = vz / SUB;
+            const id = visIdx(vx, vz);
+            const p3 = id * 3;
+            const wx = vx * VIS_CELL - HALF_WORLD;
+            const wz = vz * VIS_CELL - HALF_WORLD;
+            const coarseH = sampleArrayBilinear(effFloor, fx, fz);
+            // Sample EXACT 2m SDF floor so water NEVER sags under convex 2m Surface Nets mountain slopes!
+            const h = sampleExactSdfFloorAtWorld(wx, wz, coarseH);
+            const d = sampleArrayBilinear(D, fx, fz);
+            const vxc = sampleArrayBilinear(VX, fx, fz);
+            const vzc = sampleArrayBilinear(VZ, fx, fz);
+            const spd = Math.hypot(vxc, vzc);
+            // Add slope/cascade clearance (+0.15m..+0.42m) on wet slopes so fast thin waterfalls stay 100% visible!
+            const slopeClear = 0.16 + Math.min(0.28, spd * 0.14);
+
+            wPos[p3] = wx;
+            wPos[p3 + 1] = h + (d > 0.010 ? (d + slopeClear) : -0.08);
+            wPos[p3 + 2] = wz;
+            wDepth[id] = d;
+            wFlow[id * 2] = vxc;
+            wFlow[id * 2 + 1] = vzc;
+          }
+        }
+        for (let vz = 0; vz < VIS_VN; vz++) {
+          for (let vx = 0; vx < VIS_VN; vx++) {
+            const id = visIdx(vx, vz);
+            const yL = wPos[visIdx(Math.max(0, vx - 1), vz) * 3 + 1];
+            const yR = wPos[visIdx(Math.min(VIS_N, vx + 1), vz) * 3 + 1];
+            const yD = wPos[visIdx(vx, Math.max(0, vz - 1)) * 3 + 1];
+            const yU = wPos[visIdx(vx, Math.min(VIS_N, vz + 1)) * 3 + 1];
+            const nx = (yL - yR) / (2 * VIS_CELL);
+            const nz = (yD - yU) / (2 * VIS_CELL);
+            const inv = 1.0 / Math.hypot(nx, 1.0, nz);
+            wNorm[id * 3] = nx * inv; wNorm[id * 3 + 1] = inv; wNorm[id * 3 + 2] = nz * inv;
+          }
+        }
+        waterGeo.attributes.position.needsUpdate = true;
+        waterGeo.attributes.aDepth.needsUpdate = true;
+        waterGeo.attributes.aFlow.needsUpdate = true;
+        waterGeo.attributes.aNormal.needsUpdate = true;
+        waterVisualDirty = false;
+      }
+
+      // ============================================================
+      // 7. WORLD INIT, DUMP ZONE & PROGRESSIVE SDF DIGGING TASKS
+      // ============================================================
+      const DUMP_X0 = 35, DUMP_X1 = 44;
+      const DUMP_Z0 = 24, DUMP_Z1 = 32;
+      const DUMP_MID_Z = Math.round((DUMP_Z0 + DUMP_Z1) * 0.5);
+
+      let digTasks = [];
+      let totalInitialDigVol = 1;
+      let dumpCells = [];
+
+      function buildDumpWedgeProfile() {
+        isDumpZone.fill(0);
+        dumpTargetHeights.fill(0);
+        dumpCells = [];
+        for (let iz = DUMP_Z0; iz <= DUMP_Z1; iz++) {
+          for (let ix = DUMP_X0; ix <= DUMP_X1; ix++) {
+            const id = vIdx(ix, iz);
+            isDumpZone[id] = 1;
+            const hFront30 = (ix - DUMP_X0) * (CELL * TAN_30);
+            const hBack60  = (DUMP_X1 - ix) * (CELL * TAN_60);
+            const hSide    = Math.min(iz - DUMP_Z0, DUMP_Z1 - iz) * (CELL * 0.92);
+            const envH = Math.max(0, Math.min(13.5, Math.min(hFront30, Math.min(hBack60, hSide))));
+            dumpTargetHeights[id] = plainHeights[id] + envH;
+            if (envH > 0.1) dumpCells.push({ ix, iz, id });
+          }
+        }
+        dumpCells.sort((a, b) => (a.ix - b.ix) || (Math.abs(a.iz - DUMP_MID_Z) - Math.abs(b.iz - DUMP_MID_Z)));
+      }
+
+      function initWorldAndTasks() {
+        exposedSoil.fill(0);
+        D.fill(0); FL.fill(0); FR.fill(0); FT.fill(0); FB.fill(0); VX.fill(0); VZ.fill(0);
+        IS_OCEAN_BOUNDARY.fill(0);
+        IS_INITIAL_OCEAN.fill(0);
+        state.dugVolume = 0;
+        state.dumpedVolume = 0;
+        state.excavatorBucketVol = 0;
+        state.totalInjectedVol = 0;
+        state.drainedToOceanVol = 0;
+        digTasks = [];
+
+        while (zoneMarkersGroup.children.length) zoneMarkersGroup.remove(zoneMarkersGroup.children[0]);
+
+        for (let iz = 0; iz < VN; iz++) {
+          for (let ix = 0; ix < VN; ix++) {
+            const id = vIdx(ix, iz);
+            const wx = gridToWorldX(ix), wz = gridToWorldZ(iz);
+            plainHeights[id] = evalPlainBaseHeight(wx, wz);
+
+            const rCoast = Math.hypot((ix - 28) / 23.0, (iz - 25) / 22.0);
+            const isEdge = ix <= 2 || ix >= GRID_N - 2 || iz <= 2 || iz >= GRID_N - 2;
+            IS_OCEAN_BOUNDARY[id] = (isEdge || (rCoast >= 1.06 && plainHeights[id] < -3.0)) ? 1 : 0;
+          }
+        }
+
+        // Initialize 3D SDF Density Field for the Solid Mountain & Extract Smooth Surface Nets Mesh!
+        initDensityField();
+        buildDumpWedgeProfile();
+        rebuildSurfaceNetsMesh();
+        rebuildPlainGeometry();
+
+        // Flood-fill initial ocean ONLY from perimeter
+        const visited = new Uint8Array(VN * VN);
+        const queue = new Int32Array(VN * VN);
+        let qH = 0, qT = 0;
+        for (let ix = 0; ix < VN; ix++) {
+          const top = vIdx(ix, 0), bot = vIdx(ix, GRID_N);
+          if (effFloor[top] < SEA_LEVEL) { visited[top] = 1; queue[qT++] = top; }
+          if (effFloor[bot] < SEA_LEVEL) { visited[bot] = 1; queue[qT++] = bot; }
+        }
+        for (let iz = 1; iz < GRID_N; iz++) {
+          const l = vIdx(0, iz), r = vIdx(GRID_N, iz);
+          if (effFloor[l] < SEA_LEVEL) { visited[l] = 1; queue[qT++] = l; }
+          if (effFloor[r] < SEA_LEVEL) { visited[r] = 1; queue[qT++] = r; }
+        }
+        while (qH < qT) {
+          const cur = queue[qH++];
+          D[cur] = SEA_LEVEL - effFloor[cur];
+          IS_INITIAL_OCEAN[cur] = 1;
+          const cx = cur % VN, cz = Math.floor(cur / VN);
+          const nbs = [cx > 0 ? cur - 1 : -1, cx < GRID_N ? cur + 1 : -1, cz > 0 ? cur - VN : -1, cz < GRID_N ? cur + VN : -1];
+          for (let k = 0; k < 4; k++) {
+            const nb = nbs[k];
+            if (nb >= 0 && !visited[nb] && effFloor[nb] < SEA_LEVEL) { visited[nb] = 1; queue[qT++] = nb; }
+          }
+        }
+
+        zoneMarkersGroup.add(createRectOutline(
+          gridToWorldX(DUMP_X0), gridToWorldZ(DUMP_Z0),
+          gridToWorldX(DUMP_X1), gridToWorldZ(DUMP_Z1), 2.1, 0x34d399
+        ));
+        zoneMarkersGroup.add(createRectOutline(
+          gridToWorldX(BASIN_IX - 1), gridToWorldZ(CUT_Z0),
+          gridToWorldX(BASIN_IX + 1), gridToWorldZ(CUT_Z1), 2.3, 0xfbbf24
+        ));
+
+        // Create smooth progressive SDF digging slices from outer mountain foot (z=+14m) into volcano crater floor (z=-20m)!
+        const totalSlices = 18;
+        const startZ = gridToWorldZ(CUT_Z1) + 2.0;
+        const endZ = gridToWorldZ(CUT_Z0) - 2.0;
+        for (let k = 0; k < totalSlices; k++) {
+          const frac = k / (totalSlices - 1);
+          const wz = startZ + (endZ - startZ) * frac;
+          const floorY = 2.4 + frac * 5.0; // Gently rises from 2.4m at foot to 7.4m inside 8.5m crater floor!
+          const iz = Math.round(worldToGridF(wz));
+          digTasks.push({
+            ix: BASIN_IX,
+            iz,
+            wx: BASIN_WX,
+            wy: floorY + 3.2, // Center of smooth 3D cave bore
+            wz,
+            remainScoops: state.instantCollapse ? 6 : 4, // 16-24 m^3 per slice
+            totalScoops: state.instantCollapse ? 6 : 4,
+          });
+        }
+
+        totalInitialDigVol = digTasks.reduce((acc, t) => acc + t.remainScoops * SCOOP_VOL, 0);
+
+        chunkActive.fill(0);
+        chunkNextActive.fill(0);
+        chunkSleepCounter.fill(0);
+        syncWaterGeometry();
+      }
+
+      function excavateSDFScoop(task) {
+        if (task.remainScoops <= 0) return 0;
+        task.remainScoops--;
+        const stepProg = (task.totalScoops - task.remainScoops) / task.totalScoops;
+
+        // Progressive 3D SDF brush: gently grows & deepens with each scoop (like sculpting clay/rock!)
+        const rx = 2.6 + stepProg * 2.8;  // Widens naturally from 2.6m -> 5.4m
+        const ry = 2.4 + stepProg * 2.0;  // Smooth arched cave height ~4.4m radius
+        const rz = 2.8 + stepProg * 2.4;
+
+        carveSDFBrush(task.wx, task.wy, task.wz, rx, ry, rz, state.instantCollapse);
+        wakeChunkAtNode(task.ix, task.iz);
+        wakeChunkAtNode(BASIN_IX, BASIN_IZ);
+        return SCOOP_VOL;
+      }
+
+      function findNextLocalDumpCell() {
+        for (const c of dumpCells) {
+          if (dumpTargetHeights[c.id] - plainHeights[c.id] > 0.15) return c;
+        }
+        return dumpCells[dumpCells.length - 1];
+      }
+
+      function depositSoilVolume(vol, targetCell) {
+        const c = targetCell || findNextLocalDumpCell();
+        if (!c) return;
+        plainHeights[c.id] += vol / CELL_AREA;
+        effFloor[c.id] = plainHeights[c.id];
+        exposedSoil[c.id] = 1.0;
+
+        const dirs = [
+          [-1, 0, CELL * TAN_30],
+          [ 1, 0, CELL * TAN_60],
+          [ 0,-1, CELL * 0.90],
+          [ 0, 1, CELL * 0.90],
+        ];
+        for (let iter = 0; iter < 5; iter++) {
+          for (let iz = DUMP_Z0; iz <= DUMP_Z1; iz++) {
+            for (let ix = DUMP_X0; ix <= DUMP_X1; ix++) {
+              const id = vIdx(ix, iz);
+              if (plainHeights[id] <= 1.8) continue;
+              for (const [dx, dz, maxDiff] of dirs) {
+                const nx = ix + dx, nz = iz + dz;
+                if (nx < DUMP_X0 || nx > DUMP_X1 || nz < DUMP_Z0 || nz > DUMP_Z1) continue;
+                const nid = vIdx(nx, nz);
+                const excess = (plainHeights[id] - plainHeights[nid]) - maxDiff;
+                if (excess > 0.04) {
+                  const transfer = excess * 0.45;
+                  plainHeights[id] -= transfer; effFloor[id] = plainHeights[id];
+                  plainHeights[nid] += transfer; effFloor[nid] = plainHeights[nid];
+                  exposedSoil[nid] = 1.0;
+                }
+              }
+            }
+          }
+        }
+        wakeChunkAtNode(c.ix, c.iz);
+        state.plainDirty = true;
+      }
+
+      function getRampDumpPos(truckId) {
+        const c = findNextLocalDumpCell();
+        const standIx = Math.max(DUMP_X0 - 0.8, c.ix - 1.15);
+        const standIz = Math.max(DUMP_Z0 + 1, Math.min(DUMP_Z1 - 1, c.iz + ((truckId % 2) ? 0.35 : -0.35)));
+        const wx = standIx * CELL - HALF_WORLD;
+        const wz = standIz * CELL - HALF_WORLD;
+        return { pos: new THREE.Vector3(wx, sampleVehicleHeight(wx, wz), wz), cell: c };
+      }
+
+      // ============================================================
+      // 8. STRICTLY VOLUME-CONSERVING SHALLOW-WATER SOLVER
+      // ============================================================
+      function stepShallowWater(dt) {
+        const invL = 1.0 / CELL;
+        const invArea = 1.0 / CELL_AREA;
+        const accelFactor = dt * PIPE_AREA * GRAVITY * invL;
+
+        chunkNextActive.set(chunkActive);
+
+        for (let cid = 0; cid < TOTAL_CHUNKS; cid++) {
+          if (!chunkActive[cid]) continue;
+          const cx = cid % CHUNKS_SIDE;
+          const cz = (cid - cx) / CHUNKS_SIDE;
+          const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+          const x1 = Math.min(VN, x0 + CHUNK_SIZE), z1 = Math.min(VN, z0 + CHUNK_SIZE);
+
+          for (let iz = z0; iz < z1; iz++) {
+            const row = iz * VN;
+            for (let ix = x0; ix < x1; ix++) {
+              const i = row + ix;
+              const d = D[i];
+              if (d <= 0.0001) { FL[i] = FR[i] = FT[i] = FB[i] = 0; continue; }
+
+              const W = effFloor[i] + d;
+              let fL = 0, fR = 0, fT = 0, fB = 0;
+              if (ix > 0) fL = Math.max(0, DAMPING * FL[i] + accelFactor * (W - (effFloor[i - 1] + D[i - 1])));
+              if (ix < GRID_N) fR = Math.max(0, DAMPING * FR[i] + accelFactor * (W - (effFloor[i + 1] + D[i + 1])));
+              if (iz > 0) fT = Math.max(0, DAMPING * FT[i] + accelFactor * (W - (effFloor[i - VN] + D[i - VN])));
+              if (iz < GRID_N) fB = Math.max(0, DAMPING * FB[i] + accelFactor * (W - (effFloor[i + VN] + D[i + VN])));
+
+              const sumF = fL + fR + fT + fB;
+              if (sumF > 0) {
+                const maxOut = (d * CELL_AREA) / dt;
+                if (sumF > maxOut) { const K = maxOut / sumF; fL *= K; fR *= K; fT *= K; fB *= K; }
+              }
+              FL[i] = fL; FR[i] = fR; FT[i] = fT; FB[i] = fB;
+
+              if (ix === x0 && fL > 1e-5 && cx > 0) { chunkNextActive[cid - 1] = 1; chunkSleepCounter[cid - 1] = 0; }
+              if (ix === x1 - 1 && fR > 1e-5 && cx < CHUNKS_SIDE - 1) { chunkNextActive[cid + 1] = 1; chunkSleepCounter[cid + 1] = 0; }
+              if (iz === z0 && fT > 1e-5 && cz > 0) { chunkNextActive[cid - CHUNKS_SIDE] = 1; chunkSleepCounter[cid - CHUNKS_SIDE] = 0; }
+              if (iz === z1 - 1 && fB > 1e-5 && cz < CHUNKS_SIDE - 1) { chunkNextActive[cid + CHUNKS_SIDE] = 1; chunkSleepCounter[cid + CHUNKS_SIDE] = 0; }
+            }
+          }
+        }
+
+        chunkActive.set(chunkNextActive);
+
+        for (let cid = 0; cid < TOTAL_CHUNKS; cid++) {
+          if (!chunkActive[cid]) continue;
+          const cx = cid % CHUNKS_SIDE;
+          const cz = (cid - cx) / CHUNKS_SIDE;
+          const x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+          const x1 = Math.min(VN, x0 + CHUNK_SIZE), z1 = Math.min(VN, z0 + CHUNK_SIZE);
+
+          let maxDeltaD = 0, maxFlux = 0;
+
+          for (let iz = z0; iz < z1; iz++) {
+            const row = iz * VN;
+            for (let ix = x0; ix < x1; ix++) {
+              const i = row + ix;
+              const fOut = FL[i] + FR[i] + FT[i] + FB[i];
+              const fIn =
+                (ix > 0 ? FR[i - 1] : 0) +
+                (ix < GRID_N ? FL[i + 1] : 0) +
+                (iz > 0 ? FB[i - VN] : 0) +
+                (iz < GRID_N ? FT[i + VN] : 0);
+
+              let newD = D[i] + dt * (fIn - fOut) * invArea;
+              if (IS_OCEAN_BOUNDARY[i]) {
+                const targetSeaD = Math.max(0, SEA_LEVEL - effFloor[i]);
+                const absorbed = (newD - targetSeaD) * 0.28;
+                if (absorbed > 0) state.drainedToOceanVol += absorbed * CELL_AREA;
+                newD -= absorbed;
+              } else if (newD < EVAP_THRESHOLD && newD > 0) {
+                newD = Math.max(0, newD - EVAP_RATE * dt);
+                if (newD < 0.001) newD = 0;
+              }
+
+              const absD = Math.abs(newD - D[i]);
+              if (absD > maxDeltaD) maxDeltaD = absD;
+              if (fOut > maxFlux) maxFlux = fOut;
+              D[i] = newD;
+
+              const qx = ((ix > 0 ? FR[i - 1] : 0) - FL[i] + FR[i] - (ix < GRID_N ? FL[i + 1] : 0)) * 0.5 * invArea;
+              const qz = ((iz > 0 ? FB[i - VN] : 0) - FT[i] + FB[i] - (iz < GRID_N ? FT[i + VN] : 0)) * 0.5 * invArea;
+              VX[i] = VX[i] * 0.65 + qx * 0.35;
+              VZ[i] = VZ[i] * 0.65 + qz * 0.35;
+            }
+          }
+
+          waterVisualDirty = true;
+
+          if (maxDeltaD < SLEEP_THRESHOLD_D && maxFlux < SLEEP_THRESHOLD_F) {
+            chunkSleepCounter[cid]++;
+            if (chunkSleepCounter[cid] >= SLEEP_TICKS_REQUIRED) {
+              chunkActive[cid] = 0;
+              chunkSleepCounter[cid] = 0;
+              for (let iz = z0; iz < z1; iz++) {
+                const row = iz * VN;
+                for (let ix = x0; ix < x1; ix++) {
+                  FL[row + ix] = FR[row + ix] = FT[row + ix] = FB[row + ix] = 0;
+                }
+              }
+            }
+          } else {
+            chunkSleepCounter[cid] = 0;
+          }
+        }
+      }
+
+      // ============================================================
+      // 9. 3D VEHICLE MODELS (from 3d_30.html)
+      // ============================================================
+      const VMAT = {
+        catYellow:  new THREE.MeshStandardMaterial({ color: 0xf5a614, roughness: 0.36, metalness: 0.20 }),
+        steelDark:  new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55, metalness: 0.48 }),
+        steelTrack: new THREE.MeshStandardMaterial({ color: 0x5c5346, roughness: 0.78, metalness: 0.35 }),
+        glass:      new THREE.MeshStandardMaterial({ color: 0x99d6e0, roughness: 0.10, metalness: 0.30, transparent: true, opacity: 0.72 }),
+        tire:       new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.92, metalness: 0.05 }),
+        headlight:  new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfde047, emissiveIntensity: 0.8 }),
+        beacon:     new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.9 }),
+        softSoil:   new THREE.MeshLambertMaterial({ color: 0xa67c46 }),
+      };
+
+      function buildDeformableBedSoil(width, maxH, length) {
+        const geo = new THREE.BoxGeometry(width, 1.0, length, 6, 2, 8);
+        const baseXYZ = new Float32Array(geo.attributes.position.array);
+        const mesh = new THREE.Mesh(geo, VMAT.softSoil);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        function updateDeform(fill01, slumpRear01) {
+          mesh.visible = fill01 > 0.02;
+          if (!mesh.visible) return;
+          const p = geo.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const bx = baseXYZ[i * 3], by = baseXYZ[i * 3 + 1], bz = baseXYZ[i * 3 + 2];
+            const nx = bx / (width * 0.5), nz = bz / (length * 0.5);
+            const arch = Math.max(0, 1.0 - (nx * nx * 0.32 + nz * nz * 0.22));
+            const frontDrain = Math.max(0, 1.0 - slumpRear01 * (0.45 + (nz + 1.0) * 0.55));
+            const topY = maxH * Math.max(0.02, fill01 * frontDrain) * (0.72 + 0.40 * arch);
+            p.setXYZ(i, bx, by > 0 ? topY : (by < 0 ? 0.0 : topY * 0.5), bz + (by > 0 ? -slumpRear01 * length * 0.14 : 0));
+          }
+          p.needsUpdate = true;
+          geo.computeVertexNormals();
+        }
+        updateDeform(0.0, 0.0);
+        return { mesh, updateDeform };
+      }
+
+      function buildExcavatorModel() {
+        const root = new THREE.Group();
+        for (const sx of [-1.25, 1.25]) {
+          const tb = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.95, 4.5), VMAT.steelTrack); tb.position.set(sx, 0.48, 0); tb.castShadow = true; root.add(tb);
+          for (const sz of [-2.25, 2.25]) {
+            const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.82, 14), VMAT.steelTrack); w.rotation.z = Math.PI * 0.5; w.position.set(sx, 0.48, sz); root.add(w);
+          }
+        }
+        const cf = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 2.6), VMAT.steelDark); cf.position.y = 0.72; root.add(cf);
+
+        const turret = new THREE.Group(); turret.position.y = 1.2; root.add(turret);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.15, 3.8), VMAT.catYellow); deck.position.set(0, 0.62, -0.45); deck.castShadow = true; turret.add(deck);
+        const cabB = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 1.8), VMAT.steelDark); cabB.position.set(-0.78, 1.32, 0.55); turret.add(cabB);
+        const cabG = new THREE.Mesh(new THREE.BoxGeometry(1.10, 1.25, 1.65), VMAT.glass); cabG.position.set(-0.78, 2.0, 0.55); turret.add(cabG);
+        const cabR = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.14, 1.85), VMAT.steelDark); cabR.position.set(-0.78, 2.68, 0.55); turret.add(cabR);
+        const beac = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 8), VMAT.beacon); beac.position.set(-0.78, 2.84, 0.1); turret.add(beac);
+
+        const boomPivot = new THREE.Group(); boomPivot.position.set(0.45, 1.05, 0.85); turret.add(boomPivot);
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.74, 3.1), VMAT.catYellow); b1.position.set(0, 1.1, 1.05); b1.rotation.x = -0.75; b1.castShadow = true; boomPivot.add(b1);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.64, 2.7), VMAT.catYellow); b2.position.set(0, 2.5, 2.85); b2.rotation.x = -0.22; b2.castShadow = true; boomPivot.add(b2);
+
+        const stickPivot = new THREE.Group(); stickPivot.position.set(0, 2.8, 4.0); boomPivot.add(stickPivot);
+        const stick = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.2, 0.50), VMAT.catYellow); stick.position.set(0, -1.4, 0.22); stick.rotation.x = 0.16; stickPivot.add(stick);
+        const bucket = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 1.15), VMAT.steelTrack); bucket.position.set(0, -3.1, 0.65); stickPivot.add(bucket);
+        const bucketSoil = buildDeformableBedSoil(1.22, 0.62, 0.95);
+        bucketSoil.mesh.position.set(0, -3.45, 0.65); stickPivot.add(bucketSoil.mesh);
+
+        const reachPts = [];
+        for (let a = 0; a <= 48; a++) {
+          const ang = (a / 48) * Math.PI * 2;
+          reachPts.push(new THREE.Vector3(Math.cos(ang) * 8.8, 0.22, Math.sin(ang) * 8.8));
+        }
+        const reachRing = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(reachPts),
+          new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.50 })
+        );
+        reachRing.visible = state.showOverlay;
+        root.add(reachRing);
+
+        scene.add(root);
+        return { root, turret, boomPivot, stickPivot, bucketSoil, reachRing };
+      }
+
+      function buildPickupTruckModel(accentHex) {
+        const root = new THREE.Group();
+        const matBody = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.36, metalness: 0.25 });
+        const matBed = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.35 });
+
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.24, 4.4), VMAT.steelDark); frame.position.set(0, 0.58, 0.05); root.add(frame);
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.68, 1.25), matBody); hood.position.set(0, 1.06, 1.72); hood.castShadow = true; root.add(hood);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.74, 1.25), matBody); cab.position.set(0, 1.09, 0.62); cab.castShadow = true; root.add(cab);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.62, 1.08), VMAT.glass); glass.position.set(0, 1.72, 0.58); root.add(glass);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.12, 1.24), matBody); roof.position.set(0, 2.08, 0.58); root.add(roof);
+        const beac = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.15, 8), VMAT.beacon); beac.position.set(0, 2.20, 0.62); root.add(beac);
+        for (const sx of [-0.72, 0.72]) {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.08), VMAT.headlight); hl.position.set(sx, 1.06, 2.36); root.add(hl);
+        }
+
+        const bedPivot = new THREE.Group(); bedPivot.position.set(0, 0.78, -2.10); root.add(bedPivot);
+        const bFloor = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.14, 2.28), matBed); bFloor.position.set(0, 0.07, 1.14); bFloor.castShadow = true; bedPivot.add(bFloor);
+        const bFront = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.0, 0.12), matBed); bFront.position.set(0, 0.56, 2.22); bedPivot.add(bFront);
+        for (const sx of [-0.96, 0.96]) {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.78, 2.28), matBed); wall.position.set(sx, 0.46, 1.14); bedPivot.add(wall);
+        }
+        const tailgatePivot = new THREE.Group(); tailgatePivot.position.set(0, 0.82, 0.02); bedPivot.add(tailgatePivot);
+        const tg = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.72, 0.10), matBed); tg.position.set(0, -0.36, 0); tailgatePivot.add(tg);
+
+        const soilBed = buildDeformableBedSoil(1.82, 0.82, 2.12);
+        soilBed.mesh.position.set(0, 0.14, 1.14); bedPivot.add(soilBed.mesh);
+
+        for (const [wx, wz] of [[-0.98, 1.48], [0.98, 1.48], [-0.98, -1.22], [0.98, -1.22]]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.36, 14), VMAT.tire); w.rotation.z = Math.PI * 0.5; w.position.set(wx, 0.48, wz); root.add(w);
+        }
+        scene.add(root);
+        return { root, bedPivot, tailgatePivot, soilBed, isMega: false };
+      }
+
+      function buildMegaTruckModel() {
+        const root = new THREE.Group();
+        const s = 0.72;
+        const g = new THREE.Group(); g.scale.set(s, s, s); root.add(g);
+
+        const ch = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 8.6), VMAT.steelDark); ch.position.set(0, 1.85, -0.3); g.add(ch);
+        const fd = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.55, 2.2), VMAT.catYellow); fd.position.set(0, 2.75, 3.6); fd.castShadow = true; g.add(fd);
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.52, 2.5, 0.16), VMAT.catYellow); st.position.set(-0.35, 2.45, 4.9); st.rotation.z = -0.58; g.add(st);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.55, 2.15), VMAT.steelDark); cab.position.set(-1.35, 4.25, 3.15); g.add(cab);
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 0.14), VMAT.glass); win.position.set(-1.35, 4.42, 4.22); g.add(win);
+
+        const bedPivot = new THREE.Group(); bedPivot.position.set(0, 2.15, -4.45); g.add(bedPivot);
+        const bf = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.42, 7.6), VMAT.catYellow); bf.position.set(0, 0.35, 3.6); bf.castShadow = true; bedPivot.add(bf);
+        const bw = new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.65, 0.38), VMAT.catYellow); bw.position.set(0, 1.85, 7.25); bedPivot.add(bw);
+        const can = new THREE.Mesh(new THREE.BoxGeometry(5.95, 0.48, 3.4), VMAT.catYellow); can.position.set(0, 3.25, 8.65); can.castShadow = true; bedPivot.add(can);
+        for (const sx of [-2.85, 2.85]) {
+          const side = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.25, 7.5), VMAT.catYellow); side.position.set(sx, 1.75, 3.65); bedPivot.add(side);
+        }
+
+        const soilBed = buildDeformableBedSoil(5.40, 2.35, 6.90);
+        soilBed.mesh.position.set(0, 0.56, 3.65); bedPivot.add(soilBed.mesh);
+
+        for (const [wx, wz] of [[-2.55, 2.85], [2.55, 2.85], [-2.05, -2.55], [-3.10, -2.55], [2.05, -2.55], [3.10, -2.55]]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.96, 18), VMAT.tire); w.rotation.z = Math.PI * 0.5; w.position.set(wx, 1.48, wz); w.castShadow = true; g.add(w);
+          const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.02, 12), VMAT.catYellow); rim.rotation.z = Math.PI * 0.5; rim.position.set(wx, 1.48, wz); g.add(rim);
+        }
+        scene.add(root);
+        return { root, bedPivot, tailgatePivot: null, soilBed, isMega: true };
+      }
+
+      // ============================================================
+      // 10. CRYSTAL-CLEAR FRESNEL SKY WATER SPHERE
+      // ============================================================
+      const ballUniforms = {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(0.55, 0.82, 0.48).normalize() }
+      };
+      const waterBallMat = new THREE.ShaderMaterial({
+        uniforms: ballUniforms,
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `
+          uniform float uTime;
+          varying vec3 vWorldPos;
+          varying vec3 vNormal;
+          void main() {
+            float wob = sin(position.x * 4.0 + uTime * 3.0) * cos(position.y * 4.0 - uTime * 2.5) * 0.018;
+            vec3 p = position * (1.0 + wob);
+            vec4 wp = modelMatrix * vec4(p, 1.0);
+            vWorldPos = wp.xyz;
+            vNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uSunDir;
+          varying vec3 vWorldPos;
+          varying vec3 vNormal;
+          void main() {
+            vec3 N = normalize(vNormal);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 L = normalize(uSunDir);
+            vec3 H = normalize(L + V);
+            float ndotv = max(dot(N, V), 0.0);
+            float fresnel = pow(1.0 - ndotv, 2.4);
+            float spec1 = pow(max(dot(N, H), 0.0), 120.0) * 1.4;
+            float spec2 = pow(max(dot(N, normalize(vec3(-0.5, 0.6, -0.5) + V)), 0.0), 40.0) * 0.35;
+            vec3 col = mix(vec3(0.14, 0.68, 0.92), vec3(0.62, 0.92, 1.00), fresnel) + vec3(1.0) * (spec1 + spec2);
+            float alpha = clamp(0.22 + fresnel * 0.62 + spec1 * 0.45, 0.0, 0.92);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+      const waterBall = new THREE.Mesh(new THREE.SphereGeometry(1.0, 32, 24), waterBallMat);
+      scene.add(waterBall);
+
+      const guideLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(BASIN_WX, 10, BASIN_WZ),
+          new THREE.Vector3(BASIN_WX, 54, BASIN_WZ)
+        ]),
+        new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 2.5, gapSize: 2.0, transparent: true, opacity: 0.45 })
+      );
+      guideLine.computeLineDistances();
+      scene.add(guideLine);
+
+      let ballState = 'hover', ballY = 54, ballVy = 0, ballPourTimer = 0, ballRespawnTimer = 0;
+      const BALL_POUR_DURATION = 0.72;
+
+      const pourWeights = [];
+      let pourWeightSum = 0;
+      (function () {
+        const rCells = 4;
+        for (let dz = -rCells; dz <= rCells; dz++) {
+          for (let dx = -rCells; dx <= rCells; dx++) {
+            const r2 = dx * dx + dz * dz;
+            if (r2 <= rCells * rCells) {
+              const w = Math.exp(-r2 / 9.0);
+              pourWeights.push([BASIN_IX + dx, BASIN_IZ + dz, w]);
+              pourWeightSum += w;
+            }
+          }
+        }
+      })();
+
+      function injectWaterFraction(fraction) {
+        const volStep = state.dropVolume * fraction;
+        let injected = 0;
+        for (let k = 0; k < pourWeights.length; k++) {
+          const [ix, iz, w] = pourWeights[k];
+          const addV = volStep * (w / pourWeightSum);
+          D[vIdx(ix, iz)] += addV / CELL_AREA;
+          injected += addV;
+          wakeChunkAtNode(ix, iz);
+        }
+        state.totalInjectedVol += injected;
+      }
+
+      // ============================================================
+      // 11. FLEET & EXCAVATOR STATE MACHINE
+      // ============================================================
+      const excModel = buildExcavatorModel();
+      const TRUCK_COLORS = [0x2563eb, 0x0284c7, 0x16a34a, 0xd97706];
+      let trucks = [];
+      let loadingQueue = [];
+
+      const excavator = {
+        pos: new THREE.Vector3(), yaw: Math.PI, turretYaw: 0,
+        state: 'move_to_dig', timer: 0, curTask: null, loadingTruck: null,
+        navPath: null, navGoal: -1, navStep: 0
+      };
+
+      function rebuildTruckFleet() {
+        for (const tr of trucks) scene.remove(tr.model.root);
+        trucks = [];
+        const specs = state.fleetMode === 'mega'
+          ? [{ mega: true, cap: 48.0, name: '巨无霸#1' }, { mega: true, cap: 48.0, name: '巨无霸#2' }]
+          : state.fleetMode === 'mix'
+            ? [{ mega: false, cap: 8.0, name: '皮卡#1' }, { mega: false, cap: 8.0, name: '皮卡#2' }, { mega: false, cap: 8.0, name: '皮卡#3' }, { mega: true, cap: 48.0, name: '巨卡797F' }]
+            : [{ mega: false, cap: 8.0, name: '皮卡#1' }, { mega: false, cap: 8.0, name: '皮卡#2' }, { mega: false, cap: 8.0, name: '皮卡#3' }, { mega: false, cap: 8.0, name: '皮卡#4' }];
+
+        for (let i = 0; i < specs.length; i++) {
+          const sp = specs[i];
+          const model = sp.mega ? buildMegaTruckModel() : buildPickupTruckModel(TRUCK_COLORS[i % TRUCK_COLORS.length]);
+          trucks.push({
+            id: i, name: sp.name, isMega: sp.mega, model,
+            pos: new THREE.Vector3(), yaw: 0, state: 'to_queue',
+            load: 0, capacity: sp.cap, timer: 0,
+            dumpTarget: new THREE.Vector3(), dumpCell: null,
+            navPath: null, navGoal: -1, navStep: 0
+          });
+        }
+        document.getElementById('truck-list').innerHTML = trucks.map((tr, i) =>
+          `<div class="flex justify-between"><span>${tr.isMega ? '🚚' : '🛻'} ${tr.name}:</span><span id="st-t${i}" class="text-slate-300">待命</span></div>`
+        ).join('');
+      }
+
+      function syncExcButtons() {
+        document.getElementById('btn-exc-toggle').textContent = state.excEnabled ? '⏸ 停挖' : '🚜 开挖';
+        document.getElementById('btn-dock-exc').textContent = state.excEnabled ? '⏸ 暂停挖掘' : '🚜 开始挖掘';
+      }
+
+      function resetSimulation() {
+        initWorldAndTasks();
+        state.excEnabled = false;
+        syncExcButtons();
+
+        excavator.pos.set(BASIN_WX, 0, gridToWorldZ(34));
+        excavator.pos.y = sampleVehicleHeight(excavator.pos.x, excavator.pos.z);
+        excavator.yaw = Math.PI;
+        excavator.turretYaw = 0;
+        excavator.state = 'move_to_dig';
+        excavator.timer = 0; excavator.curTask = null; excavator.loadingTruck = null;
+        excavator.navPath = null; excavator.navGoal = -1; excavator.navStep = 0;
+
+        rebuildTruckFleet();
+        loadingQueue = trucks.slice();
+        for (let i = 0; i < trucks.length; i++) {
+          const t = trucks[i];
+          t.pos.set(gridToWorldX(28 + i * 2), 0, gridToWorldZ(35 + (i % 2) * 2));
+          t.pos.y = sampleVehicleHeight(t.pos.x, t.pos.z);
+          t.state = 'to_queue'; t.load = 0; t.timer = 0;
+          t.navPath = null; t.navGoal = -1; t.navStep = 0;
+          t.model.soilBed.updateDeform(0, 0);
+          t.model.bedPivot.rotation.x = 0;
+          if (t.model.tailgatePivot) t.model.tailgatePivot.rotation.x = 0;
+        }
+        excModel.bucketSoil.updateDeform(0, 0);
+        ballState = 'hover'; ballY = 54; ballVy = 0; ballPourTimer = 0; ballRespawnTimer = 0;
+      }
+
+      function nextValidDigTask() {
+        while (digTasks.length > 0) {
+          if (digTasks[0].remainScoops > 0) return digTasks[0];
+          digTasks.shift();
+        }
+        return null;
+      }
+
+      function followNavPath(unit, goalNode, speed, dt) {
+        const curNode = worldToNode(unit.pos.x, unit.pos.z);
+        if (!navPassable[goalNode]) goalNode = findNearestPassableNode(goalNode % VN, Math.floor(goalNode / VN));
+
+        let needPlan = !unit.navPath || unit.navGoal !== goalNode || unit.navStep >= unit.navPath.nodes.length;
+        if (!needPlan && unit.navPath) {
+          const nodes = unit.navPath.nodes, vers = unit.navPath.versions;
+          for (let k = unit.navStep; k < Math.min(nodes.length, unit.navStep + 5); k++) {
+            if (!navPassable[nodes[k]] || navVersion[nodes[k]] !== vers[k]) { needPlan = true; break; }
+          }
+        }
+        if (needPlan) {
+          unit.navPath = findGridPath(curNode, goalNode);
+          unit.navGoal = goalNode;
+          unit.navStep = (unit.navPath && unit.navPath.nodes.length > 1) ? 1 : 0;
+        }
+        if (!unit.navPath || unit.navPath.nodes.length === 0) return { arrived: true, yaw: unit.yaw };
+
+        const targetNode = unit.navPath.nodes[Math.min(unit.navStep, unit.navPath.nodes.length - 1)];
+        const tx = gridToWorldX(targetNode % VN), tz = gridToWorldZ(Math.floor(targetNode / VN));
+        const dx = tx - unit.pos.x, dz = tz - unit.pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist < 0.45) {
+          if (unit.navStep < unit.navPath.nodes.length - 1) { unit.navStep++; return { arrived: false, yaw: unit.yaw }; }
+          return { arrived: true, yaw: unit.yaw };
+        }
+        const step = Math.min(dist, speed * dt);
+        unit.pos.x += (dx / dist) * step;
+        unit.pos.z += (dz / dist) * step;
+        unit.pos.y = sampleVehicleHeight(unit.pos.x, unit.pos.z);
+        return { arrived: false, yaw: Math.atan2(dx, dz) };
+      }
+
+      function getSafeLoadNode() {
+        const ex = Math.round(worldToGridF(excavator.pos.x));
+        const ez = Math.round(worldToGridF(excavator.pos.z));
+        const cands = [[ex+1,ez+1],[ex-1,ez+1],[ex,ez+1],[ex+1,ez],[ex-1,ez],[ex,ez+2],[ex+1,ez+2],[ex-1,ez+2]];
+        for (const [cx, cz] of cands) {
+          if (cx >= 2 && cx < GRID_N - 1 && cz >= 2 && cz < GRID_N - 1 && navPassable[vIdx(cx, cz)]) return vIdx(cx, cz);
+        }
+        return findNearestPassableNode(ex, ez + 2, 10);
+      }
+
+      function stepVehicles(dt) {
+        if (!state.excEnabled) return;
+        const subSteps = Math.max(1, Math.min(20, Math.ceil(state.speed)));
+        const subDt = (dt * state.speed) / subSteps;
+
+        for (let s = 0; s < subSteps; s++) {
+          const loadNode = getSafeLoadNode();
+
+          if (excavator.state === 'move_to_dig') {
+            excavator.curTask = nextValidDigTask();
+            if (!excavator.curTask) {
+              excavator.state = 'done';
+            } else {
+              const standNode = findNearestPassableNode(excavator.curTask.ix, excavator.curTask.iz + 2, 6);
+              const res = followNavPath(excavator, standNode, 8.5, subDt);
+              if (!res.arrived) excavator.yaw = res.yaw;
+              else {
+                excavator.yaw = Math.atan2(excavator.curTask.wx - excavator.pos.x, excavator.curTask.wz - excavator.pos.z);
+                excavator.state = 'digging'; excavator.timer = 0;
+              }
+            }
+          } else if (excavator.state === 'digging') {
+            excavator.timer += subDt;
+            excavator.turretYaw += (0 - excavator.turretYaw) * Math.min(1, subDt * 6);
+            excModel.boomPivot.rotation.x = Math.sin(excavator.timer * 4.5) * 0.28 + 0.15;
+            excModel.stickPivot.rotation.x = -Math.sin(excavator.timer * 4.5) * 0.35;
+            if (excavator.timer >= 0.70) {
+              const scooped = excavateSDFScoop(excavator.curTask);
+              if (scooped > 0.01) {
+                state.dugVolume += scooped;
+                state.excavatorBucketVol = scooped;
+                excModel.bucketSoil.updateDeform(1.0, 0.0);
+                excavator.state = 'wait_truck';
+              } else {
+                excavator.state = 'move_to_dig';
+              }
+            }
+          } else if (excavator.state === 'wait_truck') {
+            let tr = excavator.loadingTruck;
+            if (!tr) {
+              for (const cand of trucks) {
+                if (cand.state === 'loading' || cand.state === 'to_queue') { tr = cand; excavator.loadingTruck = cand; break; }
+              }
+            }
+            excModel.boomPivot.rotation.x += (-0.28 - excModel.boomPivot.rotation.x) * Math.min(1, subDt * 6);
+            excModel.stickPivot.rotation.x += (0.12 - excModel.stickPivot.rotation.x) * Math.min(1, subDt * 6);
+            if (tr) {
+              const backOff = tr.isMega ? -0.8 : -0.95;
+              const bedX = tr.pos.x + Math.sin(tr.yaw) * backOff;
+              const bedZ = tr.pos.z + Math.cos(tr.yaw) * backOff;
+              const dx = bedX - excavator.pos.x, dz = bedZ - excavator.pos.z;
+              const desiredTurret = Math.atan2(dx, dz) - excavator.yaw;
+              const normDiff = Math.atan2(Math.sin(desiredTurret - excavator.turretYaw), Math.cos(desiredTurret - excavator.turretYaw));
+              excavator.turretYaw += normDiff * Math.min(1, subDt * 6.0);
+              // Unified handoff: once truck enters 'loading', immediately pour (zero secondary distance veto!)
+              if (tr.state === 'loading') {
+                excavator.state = 'pouring'; excavator.timer = 0;
+              }
+            }
+          } else if (excavator.state === 'pouring') {
+            const tr = excavator.loadingTruck;
+            if (!tr) { excavator.state = 'wait_truck'; }
+            else {
+              const backOff = tr.isMega ? -0.8 : -0.95;
+              const bedX = tr.pos.x + Math.sin(tr.yaw) * backOff;
+              const bedZ = tr.pos.z + Math.cos(tr.yaw) * backOff;
+              const dx = bedX - excavator.pos.x, dz = bedZ - excavator.pos.z;
+              const distToBed = Math.hypot(dx, dz);
+              const desiredTurret = Math.atan2(dx, dz) - excavator.yaw;
+              const normDiff = Math.atan2(Math.sin(desiredTurret - excavator.turretYaw), Math.cos(desiredTurret - excavator.turretYaw));
+              excavator.turretYaw += normDiff * Math.min(1, subDt * 10.0);
+
+              const reachFrac = Math.max(0, Math.min(1, (distToBed - 3.0) / 5.5));
+              excModel.boomPivot.rotation.x += (((tr.isMega ? -0.44 : -0.05) + reachFrac * 0.24) - excModel.boomPivot.rotation.x) * Math.min(1, subDt * 8.0);
+              excModel.stickPivot.rotation.x += (((tr.isMega ? -0.32 : 0.14) - reachFrac * 0.48) - excModel.stickPivot.rotation.x) * Math.min(1, subDt * 8.0);
+
+              if (Math.abs(normDiff) < 0.22) excavator.timer += subDt;
+              if (excavator.timer >= 0.40) {
+                const canTake = Math.min(state.excavatorBucketVol, tr.capacity - tr.load);
+                tr.load += canTake;
+                state.excavatorBucketVol -= canTake;
+                tr.model.soilBed.updateDeform(tr.load / tr.capacity, 0.0);
+                if (tr.load >= tr.capacity - 0.15 || !nextValidDigTask()) {
+                  tr.state = 'to_dump';
+                  const dp = getRampDumpPos(tr.id); tr.dumpTarget = dp.pos; tr.dumpCell = dp.cell;
+                  excavator.loadingTruck = null;
+                }
+                if (state.excavatorBucketVol <= 0.05) {
+                  state.excavatorBucketVol = 0;
+                  excModel.bucketSoil.updateDeform(0.0, 0.0);
+                  excavator.state = 'move_to_dig';
+                } else {
+                  excavator.state = 'wait_truck';
+                }
+              }
+            }
+          }
+
+          if (excavator.loadingTruck === null && excavator.state !== 'done') {
+            while (loadingQueue.length > 0 && loadingQueue[0].state !== 'to_queue') loadingQueue.shift();
+            if (loadingQueue.length > 0) excavator.loadingTruck = loadingQueue.shift();
+          }
+
+          for (const tr of trucks) {
+            if (tr.state === 'to_queue') {
+              if (excavator.loadingTruck === tr) {
+                let distExc = Math.hypot(tr.pos.x - excavator.pos.x, tr.pos.z - excavator.pos.z);
+                if (distExc > 14.0) {
+                  const res = followNavPath(tr, loadNode, tr.isMega ? 12.0 : 14.5, subDt);
+                  tr.yaw = res.yaw;
+                  distExc = Math.hypot(tr.pos.x - excavator.pos.x, tr.pos.z - excavator.pos.z);
+                  if (res.arrived && distExc > 7.4) {
+                    const dxE = excavator.pos.x - tr.pos.x, dzE = excavator.pos.z - tr.pos.z;
+                    const stepE = Math.min(distExc - 6.8, (tr.isMega ? 11.0 : 13.5) * subDt);
+                    tr.pos.x += (dxE / distExc) * stepE;
+                    tr.pos.z += (dzE / distExc) * stepE;
+                    tr.pos.y = sampleVehicleHeight(tr.pos.x, tr.pos.z);
+                    tr.yaw = Math.atan2(dxE, dzE);
+                  }
+                } else if (distExc > 7.2) {
+                  // Direct smooth final approach inside 14m (100% immune to A* node-rounding deadlock!)
+                  const dxE = excavator.pos.x - tr.pos.x, dzE = excavator.pos.z - tr.pos.z;
+                  const stepE = Math.min(distExc - 6.6, (tr.isMega ? 11.0 : 13.5) * subDt);
+                  tr.pos.x += (dxE / distExc) * stepE;
+                  tr.pos.z += (dzE / distExc) * stepE;
+                  tr.pos.y = sampleVehicleHeight(tr.pos.x, tr.pos.z);
+                  tr.yaw = Math.atan2(dxE, dzE);
+                }
+                distExc = Math.hypot(tr.pos.x - excavator.pos.x, tr.pos.z - excavator.pos.z);
+                if (distExc <= 7.6) { tr.state = 'loading'; tr.yaw = excavator.yaw; }
+              } else {
+                if (!loadingQueue.includes(tr)) loadingQueue.push(tr);
+                const qIdx = loadingQueue.indexOf(tr);
+                const waitNode = findNearestPassableNode((loadNode % VN) + 3 + qIdx * 2, Math.floor(loadNode / VN) + 2, 10);
+                const res = followNavPath(tr, waitNode, tr.isMega ? 10.5 : 12.0, subDt);
+                if (!res.arrived) tr.yaw = res.yaw;
+              }
+            } else if (tr.state === 'loading') {
+              tr.pos.y = sampleVehicleHeight(tr.pos.x, tr.pos.z);
+              const distExc = Math.hypot(tr.pos.x - excavator.pos.x, tr.pos.z - excavator.pos.z);
+              if (distExc > 12.2 && excavator.state !== 'done') { excavator.loadingTruck = tr; tr.state = 'to_queue'; }
+              else if (excavator.state === 'done' && tr.load > 0.05) {
+                tr.state = 'to_dump';
+                const dp = getRampDumpPos(tr.id); tr.dumpTarget = dp.pos; tr.dumpCell = dp.cell;
+                excavator.loadingTruck = null;
+              }
+            } else if (tr.state === 'to_dump') {
+              const dumpGoalNode = findNearestPassableNode(Math.round(worldToGridF(tr.dumpTarget.x)), Math.round(worldToGridF(tr.dumpTarget.z)), 6);
+              const res = followNavPath(tr, dumpGoalNode, 15.0, subDt);
+              tr.yaw = res.yaw;
+              if (res.arrived) { tr.state = 'dumping'; tr.timer = 0; tr.yaw = -Math.PI * 0.5; }
+            } else if (tr.state === 'dumping') {
+              tr.timer += subDt;
+              const tip = Math.min(1.0, tr.timer / 0.68);
+              tr.model.bedPivot.rotation.x = -tip * 0.70;
+              if (tr.model.tailgatePivot) tr.model.tailgatePivot.rotation.x = tip * 0.70;
+              tr.model.soilBed.updateDeform((tr.load / tr.capacity) * (1.0 - tip * 0.85), tip);
+              if (tr.timer >= 0.68) {
+                depositSoilVolume(tr.load, tr.dumpCell);
+                state.dumpedVolume += tr.load;
+                tr.load = 0;
+                tr.model.soilBed.updateDeform(0, 0);
+                tr.state = 'return';
+              }
+            } else if (tr.state === 'return') {
+              tr.model.bedPivot.rotation.x = Math.min(0, tr.model.bedPivot.rotation.x + subDt * 2.2);
+              if (tr.model.tailgatePivot) tr.model.tailgatePivot.rotation.x = -tr.model.bedPivot.rotation.x;
+              const midNode = findNearestPassableNode((loadNode % VN) + 3, Math.floor(loadNode / VN) + 2, 8);
+              const res = followNavPath(tr, midNode, 16.0, subDt);
+              tr.yaw = res.yaw;
+              if (res.arrived) { tr.state = 'to_queue'; if (!loadingQueue.includes(tr)) loadingQueue.push(tr); }
+            }
+          }
+        }
+      }
+
+      // ============================================================
+      // 12. UI BINDINGS
+      // ============================================================
+      const leftPanel = document.getElementById('left-panel');
+      const btnOpenLeft = document.getElementById('btn-open-left');
+      const setLeftOpen = (open) => { leftPanel.classList.toggle('hidden', !open); btnOpenLeft.classList.toggle('hidden', open); };
+      document.getElementById('btn-close-left').addEventListener('click', () => setLeftOpen(false));
+      btnOpenLeft.addEventListener('click', () => setLeftOpen(true));
+      if (window.innerWidth < 640) setLeftOpen(false);
+
+      function setSpeed(val) {
+        state.speed = Math.max(1, Math.min(30, val));
+        document.getElementById('inp-speed').value = String(state.speed);
+        document.getElementById('val-speed').textContent = state.speed.toFixed(1) + 'x';
+        for (const s of [1, 5, 10, 30]) {
+          const btn = document.getElementById('btn-spd-' + s);
+          const active = Math.abs(state.speed - s) < 0.05;
+          btn.className = active
+            ? 'btn-chip px-2 py-1 rounded-lg bg-amber-500/35 border border-amber-400 text-amber-100 font-bold'
+            : 'btn-chip px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-600 text-slate-300 font-bold';
+        }
+      }
+      for (const s of [1, 5, 10, 30]) {
+        document.getElementById('btn-spd-' + s).addEventListener('click', () => setSpeed(s));
+      }
+      document.getElementById('inp-speed').addEventListener('input', e => setSpeed(parseFloat(e.target.value)));
+
+      document.getElementById('inp-vol').addEventListener('input', e => {
+        state.dropVolume = parseFloat(e.target.value);
+        const r = getTrueSphereRadius(state.dropVolume);
+        document.getElementById('val-vol').textContent = `${state.dropVolume.toLocaleString('en-US')} m³ (R=${r.toFixed(1)}m)`;
+      });
+
+      function refreshRuleButtons() {
+        const ins = state.instantCollapse;
+        terrainUniforms.uIsRock.value = ins ? 0.0 : 1.0;
+        document.getElementById('btn-rule-strict').className = !ins
+          ? 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-600/40 border border-slate-400 text-slate-100'
+          : 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-600 text-slate-300';
+        document.getElementById('btn-rule-instant').className = ins
+          ? 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/30 border border-amber-400 text-amber-100'
+          : 'btn-chip px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-600 text-slate-300';
+      }
+      document.getElementById('btn-rule-strict').addEventListener('click', () => { state.instantCollapse = false; refreshRuleButtons(); resetSimulation(); });
+      document.getElementById('btn-rule-instant').addEventListener('click', () => { state.instantCollapse = true; refreshRuleButtons(); resetSimulation(); });
+
+      function refreshFleetButtons() {
+        for (const [id, k] of [['btn-fleet-pick','pickup'], ['btn-fleet-mix','mix'], ['btn-fleet-mega','mega']]) {
+          document.getElementById(id).className = state.fleetMode === k
+            ? 'btn-chip px-1.5 py-1.5 rounded-lg font-bold bg-sky-500/30 border border-sky-400 text-sky-100'
+            : 'btn-chip px-1.5 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-300';
+        }
+      }
+      document.getElementById('btn-fleet-pick').addEventListener('click', () => { state.fleetMode = 'pickup'; refreshFleetButtons(); resetSimulation(); });
+      document.getElementById('btn-fleet-mix').addEventListener('click', () => { state.fleetMode = 'mix'; refreshFleetButtons(); resetSimulation(); });
+      document.getElementById('btn-fleet-mega').addEventListener('click', () => { state.fleetMode = 'mega'; refreshFleetButtons(); resetSimulation(); });
+
+      function triggerDropBall() {
+        if (ballState === 'falling' || ballState === 'pouring') return;
+        ballState = 'falling';
+        ballY = 54; ballVy = -14;
+        const r = getTrueSphereRadius(state.dropVolume);
+        waterBall.scale.set(r, r, r);
+        waterBall.visible = true;
+        waterBall.position.set(BASIN_WX, ballY, BASIN_WZ);
+        guideLine.visible = true;
+      }
+      document.getElementById('btn-drop-ball').addEventListener('click', triggerDropBall);
+      document.getElementById('btn-dock-drop').addEventListener('click', triggerDropBall);
+
+      function toggleExc() {
+        state.excEnabled = !state.excEnabled;
+        syncExcButtons();
+      }
+      document.getElementById('btn-exc-toggle').addEventListener('click', toggleExc);
+      document.getElementById('btn-dock-exc').addEventListener('click', toggleExc);
+
+      function setPassView(on) {
+        state.showOverlay = on;
+        terrainUniforms.uShowOverlay.value = on ? 1.0 : 0.0;
+        zoneMarkersGroup.visible = on;
+        excModel.reachRing.visible = on;
+        document.getElementById('chk-overlay').checked = on;
+        const btn = document.getElementById('btn-toggle-view');
+        btn.textContent = on ? '🗺️ 通路:开' : '🌱 纯山体';
+        btn.className = on
+          ? 'glass btn-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/25 border border-emerald-400/80 text-emerald-100 shadow-xl'
+          : 'glass btn-chip px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-800/90 border border-slate-500 text-slate-200 shadow-xl';
+      }
+      document.getElementById('chk-overlay').addEventListener('change', e => setPassView(e.target.checked));
+      document.getElementById('btn-toggle-view').addEventListener('click', () => setPassView(!state.showOverlay));
+      document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+      document.getElementById('btn-cam').addEventListener('click', () => {
+        state.camPreset = (state.camPreset + 1) % CAM_PRESETS.length;
+        const p = CAM_PRESETS[state.camPreset];
+        orbit.target.copy(p.target); orbit.yaw = p.yaw; orbit.pitch = p.pitch; orbit.dist = p.dist;
+        updateCameraTransform();
+        document.getElementById('bottom-toast').textContent = `镜头：${p.name}`;
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ============================================================
+      // 13. MAIN LOOP
+      // ============================================================
+      const EXC_LABELS = { move_to_dig: '前往作业面', digging: '实心掘进中', wait_truck: '满斗等车', pouring: '向车斗倒土', done: '穿山贯通 ✓' };
+      const TR_LABELS = { to_queue: '排队接土', loading: '装土中', to_dump: '爬坡倾倒', dumping: '卸土中', return: '返程' };
+
+      resetSimulation();
+
+      let lastT = performance.now(), simAcc = 0, hudAcc = 0;
+      let smoothCpuMs = 0, smoothFps = 60, overloadFrames = 0;
+      const FIXED_WATER_DT = 1 / 32;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastT) / 1000);
+        lastT = now;
+
+        ballUniforms.uTime.value = now * 0.001;
+        waterUniforms.uTime.value = now * 0.001 * Math.max(0.8, Math.min(3.5, Math.sqrt(state.speed)));
+
+        const rTrue = getTrueSphereRadius(state.dropVolume);
+        const targetY = effFloor[vIdx(BASIN_IX, BASIN_IZ)] + D[vIdx(BASIN_IX, BASIN_IZ)];
+        if (ballState === 'hover') {
+          waterBall.visible = true; guideLine.visible = true;
+          waterBall.scale.set(rTrue, rTrue, rTrue);
+          waterBall.position.set(BASIN_WX, 52 + Math.sin(now * 0.003) * 1.2, BASIN_WZ);
+        } else if (ballState === 'falling') {
+          ballVy -= 76.0 * dt;
+          ballY += ballVy * dt;
+          waterBall.position.set(BASIN_WX, ballY, BASIN_WZ);
+          if (ballY <= targetY + rTrue * 0.6) {
+            ballState = 'pouring'; ballPourTimer = 0; guideLine.visible = false;
+          }
+        } else if (ballState === 'pouring') {
+          const stepDt = Math.min(dt * Math.min(state.speed, 4.0), BALL_POUR_DURATION - ballPourTimer);
+          const frac = stepDt / BALL_POUR_DURATION;
+          ballPourTimer += stepDt;
+          const p = Math.min(1, ballPourTimer / BALL_POUR_DURATION);
+          waterBall.scale.set(rTrue * (1 + p * 0.35), rTrue * Math.max(0.05, 1 - p * 0.95), rTrue * (1 + p * 0.35));
+          waterBall.position.set(BASIN_WX, targetY + rTrue * (1 - p) * 0.45, BASIN_WZ);
+          if (frac > 0) injectWaterFraction(frac);
+          if (ballPourTimer >= BALL_POUR_DURATION - 1e-4) {
+            waterBall.visible = false; ballState = 'respawning'; ballRespawnTimer = 1.0;
+          }
+        } else if (ballState === 'respawning') {
+          ballRespawnTimer -= dt;
+          if (ballRespawnTimer <= 0) { ballState = 'hover'; ballY = 54; }
+        }
+
+        const tSim0 = performance.now();
+        stepVehicles(dt);
+
+        simAcc += dt * state.speed;
+        let wSteps = 0;
+        while (simAcc >= FIXED_WATER_DT && wSteps < 16) {
+          stepShallowWater(FIXED_WATER_DT);
+          simAcc -= FIXED_WATER_DT;
+          wSteps++;
+        }
+        if (simAcc > FIXED_WATER_DT * 4) simAcc = 0;
+        const simMs = performance.now() - tSim0;
+
+        // Batched Surface Nets & Plain rebuild (0 ms when idle!)
+        state.meshBatchTimer += dt;
+        if (state.meshBatchTimer >= 0.10) {
+          state.meshBatchTimer = 0;
+          if (state.sdfDirty) rebuildSurfaceNetsMesh();
+          if (state.plainDirty) rebuildPlainGeometry();
+        }
+        if (waterVisualDirty) syncWaterGeometry();
+
+        excavator.pos.y = sampleVehicleHeight(excavator.pos.x, excavator.pos.z);
+        excModel.root.position.copy(excavator.pos);
+        excModel.root.rotation.y = excavator.yaw;
+        excModel.turret.rotation.y = excavator.turretYaw;
+        for (const tr of trucks) {
+          tr.pos.y = sampleVehicleHeight(tr.pos.x, tr.pos.z);
+          tr.model.root.position.copy(tr.pos);
+          tr.model.root.rotation.order = 'YXZ';
+          tr.model.root.rotation.y = tr.yaw;
+          const fx = Math.sin(tr.yaw) * 1.8, fz = Math.cos(tr.yaw) * 1.8;
+          const pitch = -Math.atan2(sampleVehicleHeight(tr.pos.x + fx, tr.pos.z + fz) - sampleVehicleHeight(tr.pos.x - fx, tr.pos.z - fz), 3.6);
+          tr.model.root.rotation.x = Math.max(-0.55, Math.min(0.55, pitch));
+        }
+
+        renderer.render(scene, camera);
+
+        smoothCpuMs = smoothCpuMs * 0.85 + simMs * 0.15;
+        smoothFps = smoothFps * 0.9 + Math.min(120, 1 / Math.max(0.001, dt)) * 0.1;
+        hudAcc += dt;
+        if (hudAcc >= 0.18) {
+          hudAcc = 0;
+          let activeChunks = 0;
+          for (let c = 0; c < TOTAL_CHUNKS; c++) if (chunkActive[c]) activeChunks++;
+          const sleepPct = Math.round(((TOTAL_CHUNKS - activeChunks) / TOTAL_CHUNKS) * 100);
+
+          let landVol = 0;
+          for (let i = 0; i < VN * VN; i++) if (!IS_INITIAL_OCEAN[i] && D[i] > 0) landVol += D[i] * CELL_AREA;
+
+          document.getElementById('stat-cpu').textContent = `${smoothCpuMs.toFixed(1)}ms · ${Math.round(smoothFps)}fps`;
+          document.getElementById('st-wdepth').textContent = `${D[vIdx(BASIN_IX, BASIN_IZ)].toFixed(1)} m`;
+          document.getElementById('st-winj').textContent = `${Math.round(state.totalInjectedVol).toLocaleString('en-US')} m³`;
+          document.getElementById('st-wacc').textContent = `${Math.round(landVol + state.drainedToOceanVol).toLocaleString('en-US')} m³`;
+          document.getElementById('st-wsleep').textContent = `${sleepPct}%`;
+
+          document.getElementById('st-exc').textContent = state.excEnabled ? (EXC_LABELS[excavator.state] || excavator.state) : '待命(点开挖)';
+          document.getElementById('st-earth').textContent = `${state.dugVolume.toFixed(0)} / ${state.dumpedVolume.toFixed(0)} m³`;
+          document.getElementById('st-prog').textContent = `${Math.min(100, Math.round((state.dugVolume / totalInitialDigVol) * 100))}%`;
+
+          for (let i = 0; i < trucks.length; i++) {
+            const el = document.getElementById('st-t' + i);
+            if (el) el.textContent = `${TR_LABELS[trucks[i].state]} ${trucks[i].load.toFixed(0)}/${trucks[i].capacity}m³`;
+          }
+
+          if (smoothCpuMs > 7.0 || (activeChunks > 0 && smoothFps < 28)) overloadFrames++;
+          else overloadFrames = Math.max(0, overloadFrames - 2);
+          document.getElementById('cpu-warning').classList.toggle('hidden', overloadFrames <= 10);
+        }
+      }
+
+      window.onload = function () {
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

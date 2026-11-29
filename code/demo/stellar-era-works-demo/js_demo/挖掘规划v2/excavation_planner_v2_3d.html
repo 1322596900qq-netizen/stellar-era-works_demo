@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 挖掘与倾倒规划系统 v2.1 — 工业巨头风格（双端触控/键鼠）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1120; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    #canvas-wrap { position: fixed; inset: 0; touch-action: none; }
+    #canvas-wrap canvas { display: block; touch-action: none; }
+    .glass {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .tool-btn { transition: all 0.12s ease; }
+    .tool-btn:active { transform: scale(0.96); }
+    .pulse-warn { animation: pulseWarn 1.4s infinite; }
+    @keyframes pulseWarn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    }
+    .custom-scroll::-webkit-scrollbar { width: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="text-slate-100">
+  <div id="canvas-wrap"></div>
+
+  <!-- Top Bar -->
+  <div class="fixed top-2 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 w-[96vw] max-w-[820px] pointer-events-none">
+    <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-2xl glass">
+      <div class="flex items-center bg-slate-900/90 p-0.5 rounded-xl border border-slate-700">
+        <button id="btn-dev-mobile" class="dev-btn px-2 py-1 rounded-lg text-[11px] font-bold">📱 手机</button>
+        <button id="btn-dev-desktop" class="dev-btn px-2 py-1 rounded-lg text-[11px] font-bold">🖥️ 电脑</button>
+      </div>
+
+      <button id="btn-run" class="tool-btn px-3 py-1 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 disabled:cursor-not-allowed">
+        ▶ 开工
+      </button>
+
+      <button id="btn-spd-cycle" class="tool-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-500/30 border border-amber-400 text-amber-100" title="切换倍速">
+        5×
+      </button>
+
+      <button id="btn-overlay" class="tool-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-500/25 border border-sky-400 text-sky-100" title="切换通路坡度图层 (G)">
+        🗺️ 坡度:开
+      </button>
+
+      <button id="btn-xray" class="tool-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-500/30 border border-amber-400 text-amber-100" title="透视地下与山体内部规划 (X)">
+        👁️ 透视:开
+      </button>
+
+      <button id="btn-reset-world" class="tool-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200">
+        ↺ 重置
+      </button>
+    </div>
+
+    <div id="status-pill" class="pointer-events-auto flex items-center gap-1.5 px-3 py-1 rounded-full glass text-[11px] font-semibold max-w-[94vw] truncate">
+      <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+      <span id="status-text" class="truncate">规划待命 · 按起点地形海拔对角拉框规划</span>
+    </div>
+  </div>
+
+  <!-- Desktop Left Dock / Mobile Floating Details Drawer -->
+  <div id="left-dock" class="fixed top-[88px] left-2.5 z-20 w-[290px] max-w-[calc(100vw-20px)] max-h-[calc(100vh-195px)] overflow-y-auto custom-scroll rounded-2xl glass p-3 space-y-2.5 text-xs">
+    <div class="flex items-center justify-between border-b border-slate-700/80 pb-2">
+      <div>
+        <div class="font-bold text-sm text-amber-300">挖掘与倾倒规划 v2.1</div>
+        <div id="dock-hint" class="text-[10px] text-slate-400">以起点地形为基准海拔 · 对角拉矩形规划</div>
+      </div>
+      <button id="btn-hide-dock" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px]">收起</button>
+    </div>
+
+    <!-- Primary Tool Selector -->
+    <div>
+      <div class="text-[11px] text-slate-400 font-semibold mb-1.5">1. 规划工具</div>
+      <div class="grid grid-cols-4 gap-1.5">
+        <button data-tool="orbit" class="main-tool tool-btn py-1.5 rounded-xl border text-center font-bold">
+          <div class="text-sm">👁️</div><div class="text-[10px]">观察</div>
+        </button>
+        <button data-tool="mine" class="main-tool tool-btn py-1.5 rounded-xl border text-center font-bold">
+          <div class="text-sm">⛏️</div><div class="text-[10px]">挖掘</div>
+        </button>
+        <button data-tool="dump" class="main-tool tool-btn py-1.5 rounded-xl border text-center font-bold">
+          <div class="text-sm">⛰️</div><div class="text-[10px]">倾倒</div>
+        </button>
+        <button data-tool="erase" class="main-tool tool-btn py-1.5 rounded-xl border text-center font-bold">
+          <div class="text-sm">🧹</div><div class="text-[10px]">删除</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mining Sub-Panel (NO +/-1m clutter! Anchor terrain elevation directly like Captain of Industry) -->
+    <div id="panel-mine" class="space-y-2 bg-amber-950/25 border border-amber-500/30 rounded-xl p-2">
+      <div class="flex items-center justify-between">
+        <span class="font-bold text-amber-300">⛏️ 挖掘方式（3种）</span>
+        <button class="btn-flip-axis px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-[10px] text-amber-200 font-bold" title="切换矩形坡道走向轴">🔄 坡向:自动</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1">
+        <button data-mine="flat" class="mine-mode tool-btn py-1.5 px-1 rounded-lg border text-[11px] font-bold">━ 水平平挖</button>
+        <button data-mine="down30" class="mine-mode tool-btn py-1.5 px-1 rounded-lg border text-[11px] font-bold">↘ 向下30°</button>
+        <button data-mine="up30" class="mine-mode tool-btn py-1.5 px-1 rounded-lg border text-[11px] font-bold">↗ 向上30°</button>
+      </div>
+      <div class="text-[10px] text-slate-400 leading-relaxed">
+        • 单段 30° 斜坡最多 <b>4 格</b>（宽不限），需挖平平台后继续向下延展。<br/>
+        • 挖机严格按 <b>≤2 格臂长 + 掘深</b> 从高往低逐层边挖边下坡，虚空蓝框不空跑。
+      </div>
+    </div>
+
+    <!-- Dumping Sub-Panel -->
+    <div id="panel-dump" class="hidden space-y-2 bg-emerald-950/25 border border-emerald-500/35 rounded-xl p-2">
+      <div class="flex items-center justify-between">
+        <span class="font-bold text-emerald-300">⛰️ 倾倒方式（3种）</span>
+        <span class="text-[10px] text-emerald-200/80">开工前必须先规划</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1">
+        <button data-dump="level" class="dump-mode tool-btn py-1.5 px-1 rounded-lg border text-[11px] font-bold">🌊 平铺填海</button>
+        <button data-dump="ramp30" class="dump-mode tool-btn py-1.5 px-1 rounded-lg border text-[11px] font-bold">⛰️ 30°缓坡</button>
+        <button data-dump="steep45" class="dump-mode tool-btn py-1.5 px-1 rounded-lg border text-[11px] font-bold">🗻 45°陡山</button>
+      </div>
+      <div class="text-[10px] text-slate-400 leading-relaxed">
+        • <b>平铺填海</b>：严格按海岸基准平齐填平，<b>绝不凸出鼓包</b>。<br/>
+        • <b>30°缓坡 / 45°陡山</b>：在框选矩形内按安息角逐层堆高。
+      </div>
+    </div>
+
+    <!-- Erase Sub-Panel -->
+    <div id="panel-erase" class="hidden space-y-1.5 bg-rose-950/25 border border-rose-500/35 rounded-xl p-2">
+      <div class="font-bold text-rose-300">🧹 平面矩形删除规划</div>
+      <div class="text-[10px] text-slate-300 leading-relaxed">
+        直接在地形上对角拖出红色平面矩形，框到的<b>所有规划</b>（挖掘、虚空挖掘、填海、堆山）会一次性全部删除。
+      </div>
+    </div>
+
+    <!-- One-Click Presets -->
+    <div class="space-y-1.5">
+      <div class="text-[11px] text-slate-400 font-semibold">2. 一键示范规划</div>
+      <button class="preset-sea tool-btn w-full text-left px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 flex items-center justify-between">
+        <span>🌊 水平削山 + 东岸平整填海</span><span class="text-[10px] text-sky-300">推荐</span>
+      </button>
+      <button class="preset-pit30 tool-btn w-full text-left px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 flex items-center justify-between">
+        <span>↘ 向下30°宽坡矿坑 + 30°缓坡堆山</span><span class="text-[10px] text-amber-300">斜坡</span>
+      </button>
+      <button class="preset-up45 tool-btn w-full text-left px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 flex items-center justify-between">
+        <span>↗ 向上30°盘山路 + 45°陡山堆</span><span class="text-[10px] text-emerald-300">陡堆</span>
+      </button>
+      <button class="btn-clear-plans tool-btn w-full text-center px-2.5 py-1.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/40 text-rose-200 font-bold">
+        ✕ 一键清空全部规划
+      </button>
+    </div>
+
+    <!-- Live Telemetry -->
+    <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-2 space-y-1">
+      <div class="flex justify-between text-[11px]">
+        <span class="text-slate-400">规划挖方 / 剩余</span>
+        <span id="stat-mine" class="font-mono font-bold text-amber-300">0 / 0 m³</span>
+      </div>
+      <div class="flex justify-between text-[11px]">
+        <span class="text-slate-400">规划堆容 / 已堆</span>
+        <span id="stat-dump" class="font-mono font-bold text-emerald-300">0 / 0 m³</span>
+      </div>
+      <div class="flex justify-between text-[11px]">
+        <span class="text-slate-400">守恒误差 / 重规划</span>
+        <span id="stat-cons" class="font-mono text-sky-300">0.0 m³ · 0 次</span>
+      </div>
+      <div class="pt-1 border-t border-slate-800 text-[10px] text-slate-400 space-y-0.5" id="stat-fleet"></div>
+    </div>
+  </div>
+
+  <!-- Desktop Show Dock Button -->
+  <button id="btn-show-dock" class="hidden fixed top-[88px] left-2.5 z-20 px-3 py-1.5 rounded-xl glass text-xs font-bold text-amber-300">
+    ☰ 规划面板
+  </button>
+
+  <!-- Mobile Bottom Thumb Bar -->
+  <div id="mobile-bar" class="hidden fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 w-[96vw] max-w-[480px] rounded-2xl glass p-2 space-y-1.5">
+    <div id="mobile-readout" class="text-center text-[11px] font-mono text-slate-300 truncate px-1">
+      单指按当前工具操作 · 双指捏合缩放/平移
+    </div>
+
+    <!-- Context Sub-Row -->
+    <div id="mob-sub-mine" class="flex items-center gap-1">
+      <button data-mine="flat" class="mine-mode tool-btn flex-1 py-1.5 rounded-lg border text-[11px] font-bold">━平挖</button>
+      <button data-mine="down30" class="mine-mode tool-btn flex-1 py-1.5 rounded-lg border text-[11px] font-bold">↘下30°</button>
+      <button data-mine="up30" class="mine-mode tool-btn flex-1 py-1.5 rounded-lg border text-[11px] font-bold">↗上30°</button>
+      <button class="btn-flip-axis tool-btn px-2 py-1.5 rounded-lg bg-slate-800 border border-amber-500/40 text-[10px] font-bold text-amber-200 shrink-0">🔄坡向</button>
+    </div>
+
+    <div id="mob-sub-dump" class="hidden flex items-center gap-1">
+      <button data-dump="level" class="dump-mode tool-btn flex-1 py-1.5 rounded-lg border text-[11px] font-bold">🌊平铺填海</button>
+      <button data-dump="ramp30" class="dump-mode tool-btn flex-1 py-1.5 rounded-lg border text-[11px] font-bold">⛰️30°缓坡</button>
+      <button data-dump="steep45" class="dump-mode tool-btn flex-1 py-1.5 rounded-lg border text-[11px] font-bold">🗻45°陡山</button>
+    </div>
+
+    <div id="mob-sub-erase" class="hidden flex items-center gap-1">
+      <div class="flex-1 text-center text-[11px] text-rose-200 font-semibold py-1">单指对角拉红框，删除框内所有规划</div>
+      <button class="btn-clear-plans tool-btn px-2.5 py-1 rounded-lg bg-rose-950/80 border border-rose-500/50 text-[10px] font-bold text-rose-200">全清</button>
+    </div>
+
+    <div id="mob-sub-orbit" class="hidden flex items-center gap-1">
+      <button class="preset-sea tool-btn flex-1 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-bold text-sky-200">🌊削山填海</button>
+      <button class="preset-pit30 tool-btn flex-1 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-bold text-amber-200">↘下30°矿坑</button>
+      <button class="preset-up45 tool-btn flex-1 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-bold text-emerald-200">↗上30°陡山</button>
+    </div>
+
+    <!-- Primary Thumb Row -->
+    <div class="grid grid-cols-5 gap-1.5">
+      <button data-tool="orbit" class="main-tool tool-btn py-2 rounded-xl border text-center font-bold">
+        <div class="text-sm leading-none">👁️</div><div class="text-[10px] mt-0.5">旋转</div>
+      </button>
+      <button data-tool="mine" class="main-tool tool-btn py-2 rounded-xl border text-center font-bold">
+        <div class="text-sm leading-none">⛏️</div><div class="text-[10px] mt-0.5">挖掘</div>
+      </button>
+      <button data-tool="dump" class="main-tool tool-btn py-2 rounded-xl border text-center font-bold">
+        <div class="text-sm leading-none">⛰️</div><div class="text-[10px] mt-0.5">倾倒</div>
+      </button>
+      <button data-tool="erase" class="main-tool tool-btn py-2 rounded-xl border text-center font-bold">
+        <div class="text-sm leading-none">🧹</div><div class="text-[10px] mt-0.5">删除</div>
+      </button>
+      <button id="btn-mob-drawer" class="tool-btn py-2 rounded-xl border bg-slate-800/90 border-slate-600 text-slate-200 text-center font-bold">
+        <div class="text-sm leading-none">📊</div><div class="text-[10px] mt-0.5">详情</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Desktop Floating Bottom Readout -->
+  <div id="hover-hud" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full glass text-xs font-mono text-slate-200 pointer-events-none">
+    对角拖拽规划宽×长矩形 · 右键旋转 · 滚轮缩放
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. Core Constants & Logical Grid (40x40, 4m/cell, 160m x 160m)
+    // ============================================================
+    const GRID_N = 40;
+    const VN = GRID_N + 1;
+    const CELL = 4.0;
+    const CELL_AREA = CELL * CELL;
+    const HALF_WORLD = (GRID_N * CELL) * 0.5;
+    const SUB = 2;
+    const VIS_N = GRID_N * SUB;
+    const VIS_VN = VIS_N + 1;
+    const VIS_CELL = CELL / SUB;
+    const SEA_LEVEL = -0.22;
+
+    const TAN_28 = Math.tan(28 * Math.PI / 180);
+    const TAN_30 = Math.tan(30 * Math.PI / 180);
+    const TAN_45 = 1.0;
+    const TAN_60 = Math.tan(60 * Math.PI / 180);
+
+    const SCOOP_VOL = 4.0;
+    const PICKUP_CAP = 8.0;
+    const MEGA_CAP = 48.0;
+    const ARM_REACH = 8.8;          // 水平臂长 ≈ 2 格（8m）
+    const ARM_MAX_DEPTH = 4.6;      // 向下最大掘深（相对履带高度），禁止站在坑边隔空挖深坑底
+    const ARM_MAX_HEIGHT = 6.5;     // 向上最大掘高（相对履带高度）
+    const MAX_RAMP_CELLS = 4;       // 单段 30° 斜坡最多 4 格，需先挖平平台再继续向下布置
+    const MAX_BENCH_DEPTH = 6.8;    // 单次规划相对当前实地的最大下挖深度（露天矿台阶规则）
+
+    const vIdx = (ix, iz) => iz * VN + ix;
+    const gridToWorldX = (ix) => ix * CELL - HALF_WORLD;
+    const gridToWorldZ = (iz) => iz * CELL - HALF_WORLD;
+    const worldToGridF = (w) => (w + HALF_WORLD) / CELL;
+
+    const heights = new Float32Array(VN * VN);
+    const exposedSoil = new Float32Array(VN * VN);
+    const navPassable = new Uint8Array(VN * VN);
+    const navCost = new Float32Array(VN * VN);
+    const navVersion = new Uint32Array(VN * VN);
+
+    const mineMask = new Uint8Array(VN * VN);
+    const mineTargetH = new Float32Array(VN * VN);
+    const dumpMask = new Uint8Array(VN * VN);       // 1 = level/sea, 2 = 30° ramp, 3 = 45° steep
+    const dumpTargetH = new Float32Array(VN * VN);
+
+    const isLikelyMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth < 768);
+    const app = {
+      inputMode: isLikelyMobile ? 'mobile' : 'desktop',
+      tool: 'mine',            // 'orbit' | 'mine' | 'dump' | 'erase'
+      mineSub: 'flat',         // 'flat' | 'down30' | 'up30'
+      dumpSub: 'level',        // 'level' | 'ramp30' | 'steep45'
+      slopeAxisMode: 'auto',   // 'auto' | 'x' | 'z' (allows wide-but-short 30° ramps!)
+      running: false,
+      speed: 5.0,
+      showOverlay: true,
+      xrayPlan: true,
+      dugVol: 0,
+      dumpedVol: 0,
+      bucketVol: 0,
+      replanCount: 0,
+      meshDirty: true,
+      planDirty: true,
+      meshTimer: 0
+    };
+
+    // ============================================================
+    // 2. Three.js Scene, Lighting, Ocean & Terrain Shader
+    // ============================================================
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x8db6db);
+    scene.fog = new THREE.Fog(0x8db6db, 165, 340);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 550);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x4b3f2f, 0.78));
+    const sun = new THREE.DirectionalLight(0xfff7e6, 1.15);
+    sun.position.set(62, 95, 54);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
+    sun.shadow.camera.top = 95; sun.shadow.camera.bottom = -95;
+    scene.add(sun);
+
+    const orbit = { target: new THREE.Vector3(6, 1, 2), yaw: -0.52, pitch: 0.64, dist: isLikelyMobile ? 142 : 122 };
+    function updateCamera() {
+      const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+      camera.position.set(
+        orbit.target.x + Math.sin(orbit.yaw) * cp * orbit.dist,
+        orbit.target.y + sp * orbit.dist,
+        orbit.target.z + Math.cos(orbit.yaw) * cp * orbit.dist
+      );
+      camera.lookAt(orbit.target);
+    }
+    updateCamera();
+
+    const terrainGeo = new THREE.BufferGeometry();
+    const tPos = new Float32Array(VIS_VN * VIS_VN * 3);
+    const tNorm = new Float32Array(VIS_VN * VIS_VN * 3);
+    const tSoil = new Float32Array(VIS_VN * VIS_VN);
+    const tSlope = new Float32Array(VIS_VN * VIS_VN);
+    const tIdx = [];
+    for (let vz = 0; vz < VIS_N; vz++) {
+      for (let vx = 0; vx < VIS_N; vx++) {
+        const a = vz * VIS_VN + vx, b = a + 1, c = a + VIS_VN, d = c + 1;
+        tIdx.push(a, c, b, b, c, d);
+      }
+    }
+    terrainGeo.setIndex(tIdx);
+    terrainGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+    terrainGeo.setAttribute('normal', new THREE.BufferAttribute(tNorm, 3));
+    terrainGeo.setAttribute('aSoil', new THREE.BufferAttribute(tSoil, 1));
+    terrainGeo.setAttribute('aSlopeDeg', new THREE.BufferAttribute(tSlope, 1));
+
+    const terrainUniforms = {
+      uShowOverlay: { value: 1.0 },
+      uCellSize: { value: CELL },
+      uLightDir: { value: new THREE.Vector3(0.55, 0.82, 0.48).normalize() },
+      uSeaLevel: { value: SEA_LEVEL }
+    };
+    const terrainMat = new THREE.ShaderMaterial({
+      uniforms: terrainUniforms,
+      vertexShader: `
+        attribute float aSoil;
+        attribute float aSlopeDeg;
+        varying vec3 vWorldPos;
+        varying vec3 vNorm;
+        varying float vSoil;
+        varying float vSlopeDeg;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNorm = normalize(mat3(modelMatrix) * normal);
+          vSoil = aSoil;
+          vSlopeDeg = aSlopeDeg;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uShowOverlay;
+        uniform float uCellSize;
+        uniform vec3 uLightDir;
+        uniform float uSeaLevel;
+        varying vec3 vWorldPos;
+        varying vec3 vNorm;
+        varying float vSoil;
+        varying float vSlopeDeg;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        void main() {
+          vec3 n = normalize(vNorm);
+          float ndl = clamp(dot(n, uLightDir), 0.0, 1.0);
+          float grain = hash(floor(vWorldPos.xz * 2.5));
+          vec3 grass = mix(vec3(0.28, 0.48, 0.24), vec3(0.36, 0.54, 0.28), grain);
+          vec3 sand = mix(vec3(0.68, 0.60, 0.42), vec3(0.56, 0.49, 0.34), grain);
+          vec3 loess = mix(vec3(0.47, 0.34, 0.20), vec3(0.75, 0.56, 0.33), clamp(vWorldPos.y * 0.08 + grain * 0.35, 0.0, 1.0));
+          float beachMask = 1.0 - smoothstep(-0.3, 0.75, vWorldPos.y);
+          vec3 baseCol = mix(grass, sand, beachMask);
+          float slopeExpose = smoothstep(18.0, 34.0, vSlopeDeg);
+          float earthMask = clamp(max(vSoil, slopeExpose), 0.0, 1.0);
+          vec3 albedo = mix(baseCol, loess, earthMask);
+          // NOTE: East coastal bay water is a local shoreline placeholder (worldX > 22m);
+          // inland underground pits stay dry earthy soil until the dedicated Fluid/Water module is integrated.
+          bool inEastBay = vWorldPos.x > 22.0;
+          if (inEastBay && vWorldPos.y < uSeaLevel) {
+            float depth = clamp((uSeaLevel - vWorldPos.y) * 0.25, 0.0, 0.75);
+            albedo = mix(albedo, vec3(0.08, 0.24, 0.36), depth);
+          }
+          vec3 lit = albedo * (0.44 + 0.20 * n.y + 0.62 * ndl);
+
+          vec2 uv = abs(fract(vWorldPos.xz / uCellSize - 0.5) - 0.5);
+          float gridLine = 1.0 - smoothstep(0.012, 0.042, min(uv.x, uv.y));
+
+          if (uShowOverlay > 0.5) {
+            float effSlope = max(vSlopeDeg, degrees(acos(clamp(n.y, 0.0, 1.0))));
+            if (inEastBay && vWorldPos.y < uSeaLevel - 0.35) {
+              lit = mix(lit, vec3(0.12, 0.55, 0.85), 0.22);
+              lit = mix(lit, vec3(0.55, 0.88, 1.0), gridLine * 0.28);
+            } else if (effSlope > 45.0) {
+              vec3 redC = vec3(0.94, 0.20, 0.18);
+              lit = mix(lit, redC, 0.32);
+              lit = mix(lit, redC, gridLine * 0.42);
+            } else if (effSlope >= 15.0) {
+              vec3 yelC = vec3(0.98, 0.84, 0.16);
+              lit = mix(lit, yelC, 0.30);
+              lit = mix(lit, yelC, gridLine * 0.36);
+            } else {
+              lit = mix(lit, vec3(0.95, 0.98, 1.0), gridLine * 0.20);
+            }
+          } else {
+            lit = mix(lit, vec3(0.9, 0.95, 1.0), gridLine * 0.09);
+          }
+          gl_FragColor = vec4(lit, 1.0);
+        }
+      `
+    });
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    // Local coastal sea plane ONLY covering East Bay (x: 24..80m, z: -56..56m) — NOT a global shell,
+    // so digging inland pits never triggers fake underground water! (Real fluid sim will be integrated separately.)
+    const seaGeo = new THREE.PlaneGeometry(56, 112, 1, 1);
+    seaGeo.rotateX(-Math.PI * 0.5);
+    const seaMat = new THREE.MeshPhongMaterial({
+      color: 0x0ea5e9, emissive: 0x032840, specular: 0xbae6fd, shininess: 65,
+      transparent: true, opacity: 0.56, depthWrite: false
+    });
+    const seaMesh = new THREE.Mesh(seaGeo, seaMat);
+    seaMesh.position.set(52, SEA_LEVEL, 0);
+    scene.add(seaMesh);
+
+    // ============================================================
+    // 3. Coastal Mountain + Bay Terrain & Nav Grid
+    // ============================================================
+    function sampleHeight(wx, wz) {
+      const fx = worldToGridF(wx), fz = worldToGridF(wz);
+      const ix = Math.max(0, Math.min(GRID_N - 1, Math.floor(fx)));
+      const iz = Math.max(0, Math.min(GRID_N - 1, Math.floor(fz)));
+      const tx = Math.max(0, Math.min(1, fx - ix));
+      const tz = Math.max(0, Math.min(1, fz - iz));
+      const h00 = heights[vIdx(ix, iz)], h10 = heights[vIdx(ix + 1, iz)];
+      const h01 = heights[vIdx(ix, iz + 1)], h11 = heights[vIdx(ix + 1, iz + 1)];
+      return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+    }
+
+    function initTerrain() {
+      heights.fill(0);
+      exposedSoil.fill(0);
+      navVersion.fill(1);
+      const mCx = 11.5, mCz = 19.5, peakH = 11.8, hillR = 26.0;
+      for (let iz = 0; iz < VN; iz++) {
+        for (let ix = 0; ix < VN; ix++) {
+          const id = vIdx(ix, iz);
+          const dx = (ix - mCx) * CELL, dz = (iz - mCz) * CELL;
+          const ang = Math.atan2(dz, dx);
+          const org = 1.0 + 0.08 * Math.sin(ang * 3 + 0.5) + 0.05 * Math.cos(ang * 5 - 0.3);
+          const dist = Math.hypot(dx * 0.95, dz * 0.85) / org;
+          let h = 0;
+          if (dist < hillR) h = peakH * Math.pow(1 - dist / hillR, 1.35);
+          if (ix >= 26) {
+            const bayT = Math.max(0, Math.min(1, (ix - 26.2) / 5.5));
+            const zEdge = Math.min(1, Math.max(0, 1.0 - Math.max(0, Math.abs(iz - 20) - 9.5) / 4.5));
+            const seaDepth = -4.2 * Math.sin(bayT * Math.PI * 0.5) * zEdge;
+            if (seaDepth < -0.05) h = Math.min(h, seaDepth);
+          }
+          heights[id] = h;
+          if (h > 1.8) exposedSoil[id] = 0.65;
+        }
+      }
+      rebuildNavGrid();
+      rebuildTerrainGeometry();
+    }
+
+    function rebuildNavGrid() {
+      const maxAllow = CELL * 0.99;
+      for (let iz = 0; iz < VN; iz++) {
+        for (let ix = 0; ix < VN; ix++) {
+          const id = vIdx(ix, iz);
+          const hC = heights[id];
+          const dry = (ix < 26) || (hC >= SEA_LEVEL - 0.35);
+          // 陆地/填海码头边缘与水下深海床的落差属于水下海堤，不应把平地码头自身判成 >45° 不可通行红区！
+          const adjH = (nx, nz) => {
+            const nh = heights[vIdx(nx, nz)];
+            return (dry && nx >= 26 && nh < SEA_LEVEL - 0.35) ? Math.max(nh, SEA_LEVEL - 0.35) : nh;
+          };
+          const hL = ix > 0 ? adjH(ix - 1, iz) : hC;
+          const hR = ix < GRID_N ? adjH(ix + 1, iz) : hC;
+          const hD = iz > 0 ? adjH(ix, iz - 1) : hC;
+          const hU = iz < GRID_N ? adjH(ix, iz + 1) : hC;
+          const maxDh = Math.max(Math.abs(hR - hC), Math.abs(hL - hC), Math.abs(hU - hC), Math.abs(hD - hC));
+          const slopeDeg = Math.atan2(maxDh, CELL) * 180 / Math.PI;
+          const pass = (dry && maxDh <= maxAllow && ix >= 1 && ix < GRID_N && iz >= 1 && iz < GRID_N) ? 1 : 0;
+          if (navPassable[id] !== pass) navVersion[id]++;
+          navPassable[id] = pass;
+          navCost[id] = pass ? (slopeDeg < 15 ? 1.0 : 1.85) : Infinity;
+        }
+      }
+    }
+
+    function rebuildTerrainGeometry() {
+      const pAttr = terrainGeo.attributes.position;
+      const nAttr = terrainGeo.attributes.normal;
+      const sAttr = terrainGeo.attributes.aSoil;
+      const slAttr = terrainGeo.attributes.aSlopeDeg;
+      for (let vz = 0; vz < VIS_VN; vz++) {
+        for (let vx = 0; vx < VIS_VN; vx++) {
+          const wx = vx * VIS_CELL - HALF_WORLD, wz = vz * VIS_CELL - HALF_WORLD;
+          const idx = vz * VIS_VN + vx;
+          pAttr.setXYZ(idx, wx, sampleHeight(wx, wz), wz);
+          const ix = Math.max(0, Math.min(GRID_N, Math.round(vx / SUB)));
+          const iz = Math.max(0, Math.min(GRID_N, Math.round(vz / SUB)));
+          sAttr.setX(idx, exposedSoil[vIdx(ix, iz)]);
+        }
+      }
+      for (let vz = 0; vz < VIS_VN; vz++) {
+        for (let vx = 0; vx < VIS_VN; vx++) {
+          const idx = vz * VIS_VN + vx;
+          const hC = pAttr.getY(idx);
+          const hL = pAttr.getY(vz * VIS_VN + Math.max(0, vx - 1));
+          const hR = pAttr.getY(vz * VIS_VN + Math.min(VIS_N, vx + 1));
+          const hD = pAttr.getY(Math.max(0, vz - 1) * VIS_VN + vx);
+          const hU = pAttr.getY(Math.min(VIS_N, vz + 1) * VIS_VN + vx);
+          const nx = -(hR - hL) / (2 * VIS_CELL), nz = -(hU - hD) / (2 * VIS_CELL);
+          const len = Math.hypot(nx, 1, nz);
+          nAttr.setXYZ(idx, nx / len, 1 / len, nz / len);
+          const maxDh = Math.max(Math.abs(hR - hC), Math.abs(hL - hC), Math.abs(hU - hC), Math.abs(hD - hC));
+          const maxSlope = Math.atan2(maxDh, VIS_CELL) * 180 / Math.PI;
+          const central = Math.acos(Math.min(1, 1 / len)) * 180 / Math.PI;
+          slAttr.setX(idx, Math.max(central, maxSlope * 0.92));
+        }
+      }
+      pAttr.needsUpdate = true; nAttr.needsUpdate = true;
+      sAttr.needsUpdate = true; slAttr.needsUpdate = true;
+      terrainGeo.computeBoundingSphere();
+    }
+
+    // ============================================================
+    // 4. Captain-of-Industry 2D-Rect Designation & Void Blueprint Visuals
+    // ============================================================
+    const planGroup = new THREE.Group();
+    scene.add(planGroup);
+    const previewGroup = new THREE.Group();
+    scene.add(previewGroup);
+
+    const hoverBoxGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(CELL, 0.35, CELL));
+    const hoverCursor = new THREE.LineSegments(hoverBoxGeo, new THREE.LineBasicMaterial({ color: 0xfbbf24 }));
+    hoverCursor.visible = false;
+    scene.add(hoverCursor);
+
+    function computeStrokeCells(ax, az, bx, bz, tool, subMode) {
+      const ddx = bx - ax, ddz = bz - az;
+
+      // World-grid aligned 2D rectangle: one axis is ramp length (slope direction), the perpendicular axis is ramp width!
+      let dirX = 0, dirZ = 0;
+      if (app.slopeAxisMode === 'x') dirX = ddx >= 0 ? 1 : -1;
+      else if (app.slopeAxisMode === 'z') dirZ = ddz >= 0 ? 1 : -1;
+      else if (Math.abs(ddx) >= Math.abs(ddz)) dirX = ddx >= 0 ? 1 : -1;
+      else dirZ = ddz >= 0 ? 1 : -1;
+
+      // 露天矿台阶规则：单段 向下30° / 向上30° 斜坡沿坡向最多 4 格（宽度不限），需先挖平作业平台再继续往下布置！
+      let effBx = bx, effBz = bz, rampCapped = false;
+      if (tool === 'mine' && (subMode === 'down30' || subMode === 'up30')) {
+        if (dirX !== 0 && Math.abs(bx - ax) >= MAX_RAMP_CELLS) {
+          effBx = ax + dirX * (MAX_RAMP_CELLS - 1);
+          rampCapped = true;
+        } else if (dirZ !== 0 && Math.abs(bz - az) >= MAX_RAMP_CELLS) {
+          effBz = az + dirZ * (MAX_RAMP_CELLS - 1);
+          rampCapped = true;
+        }
+      }
+
+      const x0 = Math.max(1, Math.min(GRID_N - 1, Math.min(ax, effBx)));
+      const x1 = Math.max(1, Math.min(GRID_N - 1, Math.max(ax, effBx)));
+      const z0 = Math.max(1, Math.min(GRID_N - 1, Math.min(az, effBz)));
+      const z1 = Math.max(1, Math.min(GRID_N - 1, Math.max(az, effBz)));
+
+      // Anchor elevation directly from the clicked terrain cell (NO +/-1m buttons!)
+      const rawAnchorH = heights[vIdx(ax, az)];
+      // For sea-fill / level dump: if user starts in water, snap cleanly to flat coastal land (0.25m); if on land, keep anchor land elevation!
+      const dumpAnchorH = rawAnchorH < 0.05 ? 0.25 : Math.round(rawAnchorH * 2) / 2;
+      const mineAnchorH = Math.round(rawAnchorH * 2) / 2;
+
+      const cells = [];
+      const cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5;
+      const spanX = (x1 - x0 + 1), spanZ = (z1 - z0 + 1);
+      const halfSpan = Math.max(1.5, Math.max(x1 - x0, z1 - z0) * 0.5) * CELL;
+
+      for (let iz = z0; iz <= z1; iz++) {
+        for (let ix = x0; ix <= x1; ix++) {
+          const id = vIdx(ix, iz);
+          const curH = heights[id];
+          let targetH = curH;
+          if (tool === 'mine') {
+            const step = (ix - ax) * dirX + (iz - az) * dirZ;
+            if (subMode === 'flat') targetH = mineAnchorH;
+            else if (subMode === 'down30') targetH = mineAnchorH - Math.min(MAX_RAMP_CELLS - 1, Math.max(0, step)) * CELL * TAN_28;
+            else if (subMode === 'up30') targetH = mineAnchorH + Math.min(MAX_RAMP_CELLS - 1, Math.max(0, step)) * CELL * TAN_28;
+            // 禁止单次无限下挖：相对当前实地的下切深度受台阶深度上限约束（挖平后可继续向下延展）
+            if (subMode === 'down30') targetH = Math.max(curH - MAX_BENCH_DEPTH, targetH);
+            targetH = Math.max(-14.0, Math.min(12.5, targetH));
+          } else if (tool === 'dump') {
+            if (subMode === 'level') {
+              // Strictly flat horizontal reclamation plane (e.g. y = 0.25m for coastal bay)
+              targetH = dumpAnchorH;
+            } else if (subMode === 'ramp30') {
+              const step = (ix - ax) * dirX + (iz - az) * dirZ;
+              const span = (dirX !== 0 ? (x1 - x0) : (z1 - z0));
+              const backStep = Math.max(0, span - step);
+              const sideDist = dirX !== 0 ? Math.min(iz - z0, z1 - iz) : Math.min(ix - x0, x1 - ix);
+              const hFront = Math.max(0, step + 0.4) * CELL * TAN_30;
+              const hBack = Math.max(0, backStep + 0.5) * CELL * TAN_60;
+              const hSide = Math.max(0, sideDist + 0.6) * CELL * 0.90;
+              targetH = Math.max(curH, Math.min(12.0, dumpAnchorH + Math.min(hFront, hBack, hSide)));
+            } else if (subMode === 'steep45') {
+              const dist = Math.hypot((ix - cx) * CELL, (iz - cz) * CELL);
+              const hCone = Math.max(0, (halfSpan + 1.5 - dist) * TAN_45);
+              targetH = Math.max(curH, Math.min(13.5, dumpAnchorH + hCone));
+            }
+          }
+          cells.push({ ix, iz, id, curH, targetH });
+        }
+      }
+      return { x0, x1, z0, z1, spanX, spanZ, dirX, dirZ, rampCapped, cells };
+    }
+
+    function buildTileOverlayGroup(cells, colorHex, fillOpacity, showStems = true, xray = false, drawSurfaceOutline = false) {
+      const g = new THREE.Group();
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: colorHex, transparent: true, opacity: xray ? Math.min(0.46, fillOpacity + 0.06) : fillOpacity,
+        side: THREE.DoubleSide, depthWrite: false, depthTest: !xray
+      });
+      const wireMat = new THREE.LineBasicMaterial({
+        color: colorHex, transparent: true, opacity: xray ? 0.96 : 0.88, depthTest: !xray
+      });
+      const stemMat = new THREE.LineBasicMaterial({
+        color: colorHex, transparent: true, opacity: xray ? 0.62 : 0.42, depthTest: !xray
+      });
+      const surfMat = new THREE.LineBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.72, depthTest: false
+      });
+      const quadPos = [], wirePos = [], stemPos = [], surfPos = [];
+      const r = CELL * 0.48;
+      for (const c of cells) {
+        const wx = gridToWorldX(c.ix), wz = gridToWorldZ(c.iz);
+        const y = c.targetH + 0.10;
+        quadPos.push(wx - r, y, wz - r, wx + r, y, wz - r, wx + r, y, wz + r, wx - r, y, wz - r, wx + r, y, wz + r, wx - r, y, wz + r);
+        wirePos.push(wx - r, y, wz - r, wx + r, y, wz - r, wx + r, y, wz - r, wx + r, y, wz + r, wx + r, y, wz + r, wx - r, y, wz + r, wx - r, y, wz + r, wx - r, y, wz - r);
+        if (showStems && Math.abs(c.curH - c.targetH) > 0.25) stemPos.push(wx, c.curH + 0.08, wz, wx, y, wz);
+        if (drawSurfaceOutline && c.targetH < c.curH - 0.15) {
+          const sy = c.curH + 0.16;
+          surfPos.push(wx - r, sy, wz - r, wx + r, sy, wz - r, wx + r, sy, wz - r, wx + r, sy, wz + r, wx + r, sy, wz + r, wx - r, sy, wz + r, wx - r, sy, wz + r, wx - r, sy, wz - r);
+        }
+      }
+      const ro = xray ? 600 : 10;
+      if (quadPos.length) { const qg = new THREE.BufferGeometry(); qg.setAttribute('position', new THREE.Float32BufferAttribute(quadPos, 3)); const m = new THREE.Mesh(qg, fillMat); m.renderOrder = ro; g.add(m); }
+      if (wirePos.length) { const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wirePos, 3)); const l = new THREE.LineSegments(wg, wireMat); l.renderOrder = ro + 1; g.add(l); }
+      if (stemPos.length) { const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(stemPos, 3)); const l = new THREE.LineSegments(sg, stemMat); l.renderOrder = ro + 1; g.add(l); }
+      if (surfPos.length) { const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(surfPos, 3)); const l = new THREE.LineSegments(fg, surfMat); l.renderOrder = ro + 2; g.add(l); }
+      return g;
+    }
+
+    function disposeGroup(g) {
+      while (g.children.length) {
+        const ch = g.children[0];
+        g.remove(ch);
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) ch.material.dispose();
+        if (ch.children && ch.children.length) disposeGroup(ch);
+      }
+    }
+
+    function rebuildPlanVisuals() {
+      disposeGroup(planGroup);
+      const mineActiveCells = [];  // Has actual soil to dig
+      const mineVoidCells = [];    // Air/void designation (Captain of Industry style: visible blueprint, excavator skips!)
+      const dumpLevelCells = [];
+      const dump30Cells = [];
+      const dump45Cells = [];
+      for (let iz = 1; iz < GRID_N; iz++) {
+        for (let ix = 1; ix < GRID_N; ix++) {
+          const id = vIdx(ix, iz);
+          if (mineMask[id]) {
+            const item = { ix, iz, id, curH: heights[id], targetH: mineTargetH[id] };
+            if (heights[id] - mineTargetH[id] > 0.08) mineActiveCells.push(item);
+            else mineVoidCells.push(item);
+          }
+          if (dumpMask[id] && dumpTargetH[id] - heights[id] > 0.06) {
+            const item = { ix, iz, id, curH: heights[id], targetH: dumpTargetH[id] };
+            if (dumpMask[id] === 1) dumpLevelCells.push(item);
+            else if (dumpMask[id] === 2) dump30Cells.push(item);
+            else dump45Cells.push(item);
+          }
+        }
+      }
+      const xr = app.xrayPlan;
+      if (mineActiveCells.length) planGroup.add(buildTileOverlayGroup(mineActiveCells, 0xf59e0b, 0.36, true, xr, xr));
+      if (mineVoidCells.length) planGroup.add(buildTileOverlayGroup(mineVoidCells, 0x7dd3fc, 0.14, false, xr, false));
+      if (dumpLevelCells.length) planGroup.add(buildTileOverlayGroup(dumpLevelCells, 0x06b6d4, 0.34, true, xr, false));
+      if (dump30Cells.length) planGroup.add(buildTileOverlayGroup(dump30Cells, 0x10b981, 0.34, true, xr, false));
+      if (dump45Cells.length) planGroup.add(buildTileOverlayGroup(dump45Cells, 0xa855f7, 0.34, true, xr, false));
+      app.planDirty = false;
+      refreshPlanStats();
+    }
+
+    function getPlanTotals() {
+      let mineRem = 0, dumpRem = 0, mineCount = 0, voidCount = 0, dumpCount = 0;
+      for (let i = 0; i < VN * VN; i++) {
+        if (mineMask[i]) {
+          if (heights[i] - mineTargetH[i] > 0.08) { mineRem += (heights[i] - mineTargetH[i]) * CELL_AREA; mineCount++; }
+          else voidCount++;
+        }
+        if (dumpMask[i] && dumpTargetH[i] - heights[i] > 0.06) { dumpRem += (dumpTargetH[i] - heights[i]) * CELL_AREA; dumpCount++; }
+      }
+      return { mineRem, dumpRem, mineCount, voidCount, dumpCount };
+    }
+
+    function setReadout(msg) {
+      document.getElementById('hover-hud').textContent = msg;
+      document.getElementById('mobile-readout').textContent = msg;
+    }
+
+    function refreshPlanStats() {
+      const { mineRem, dumpRem, mineCount, voidCount, dumpCount } = getPlanTotals();
+      document.getElementById('stat-mine').textContent = `${Math.round(app.dugVol + mineRem)} / ${Math.round(mineRem)} m³`;
+      document.getElementById('stat-dump').textContent = `${Math.round(app.dumpedVol + dumpRem)} / ${Math.round(app.dumpedVol)} m³`;
+      const transit = app.bucketVol + trucks.reduce((s, t) => s + t.load, 0);
+      const err = Math.abs(app.dugVol - (app.dumpedVol + transit));
+      document.getElementById('stat-cons').textContent = `${err.toFixed(1)} m³ · ${app.replanCount} 次`;
+
+      const dot = document.getElementById('status-dot');
+      const txt = document.getElementById('status-text');
+      const btnRun = document.getElementById('btn-run');
+      document.querySelectorAll('[data-tool="dump"]').forEach(b => b.classList.remove('pulse-warn'));
+
+      if (mineCount === 0 && dumpCount === 0) {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+        txt.textContent = voidCount > 0 ? `仅含虚空挖掘规划 (${voidCount}格，无土可挖)` : '规划待命 · 请在地图上对角拉框规划';
+        btnRun.disabled = true;
+      } else if (mineCount > 0 && dumpCount === 0) {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        txt.textContent = '⚠️ 请先规划「倾倒区与堆积方式」再开工！';
+        btnRun.disabled = true;
+        document.querySelectorAll('[data-tool="dump"]').forEach(b => b.classList.add('pulse-warn'));
+      } else if (mineCount === 0 && dumpCount > 0) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        txt.textContent = voidCount > 0 ? '已画虚空区与倾倒区 · 需画到有土的山体/地面' : '已规划倾倒区 · 请再绘制有土可挖的区域';
+        btnRun.disabled = true;
+      } else {
+        btnRun.disabled = false;
+        if (app.running) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+          txt.textContent = `施工中 · 剩挖 ${Math.round(mineRem)}m³ · 剩堆 ${Math.round(dumpRem)}m³`;
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
+          txt.textContent = `就绪 · 挖 ${Math.round(mineRem)}m³ → 堆 ${Math.round(dumpRem)}m³ · 点「开工」`;
+        }
+      }
+      btnRun.textContent = app.running ? '⏸ 暂停' : '▶ 开工';
+    }
+
+    // ============================================================
+    // 5. High-Detail 3D Vehicles (Excavator + 3 Pickups + 1 Giant 797F)
+    // ============================================================
+    const VMAT = {
+      catYellow:  new THREE.MeshStandardMaterial({ color: 0xf5a614, roughness: 0.36, metalness: 0.20 }),
+      steelDark:  new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55, metalness: 0.48 }),
+      steelTrack: new THREE.MeshStandardMaterial({ color: 0x5c5346, roughness: 0.78, metalness: 0.35 }),
+      glass:      new THREE.MeshStandardMaterial({ color: 0x99d6e0, roughness: 0.10, metalness: 0.30, transparent: true, opacity: 0.72 }),
+      tire:       new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.92, metalness: 0.05 }),
+      beacon:     new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.9 }),
+      softSoil:   new THREE.MeshLambertMaterial({ color: 0xa67c46 }),
+    };
+
+    function buildDeformableBedSoil(width, maxH, length) {
+      const geo = new THREE.BoxGeometry(width, 1.0, length, 6, 2, 8);
+      const baseXYZ = new Float32Array(geo.attributes.position.array);
+      const mesh = new THREE.Mesh(geo, VMAT.softSoil);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      function updateDeform(fill01, slumpRear01) {
+        mesh.visible = fill01 > 0.02;
+        if (!mesh.visible) return;
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const bx = baseXYZ[i * 3], by = baseXYZ[i * 3 + 1], bz = baseXYZ[i * 3 + 2];
+          const nx = bx / (width * 0.5), nz = bz / (length * 0.5);
+          const arch = Math.max(0, 1.0 - (nx * nx * 0.32 + nz * nz * 0.22));
+          const frontDrain = Math.max(0, 1.0 - slumpRear01 * (0.45 + (nz + 1.0) * 0.55));
+          const topY = maxH * Math.max(0.02, fill01 * frontDrain) * (0.76 + 0.44 * arch);
+          p.setXYZ(i, bx, by > 0 ? topY : (by < 0 ? 0.0 : topY * 0.5), bz + (by > 0 ? -slumpRear01 * length * 0.14 : 0));
+        }
+        p.needsUpdate = true; geo.computeVertexNormals();
+      }
+      updateDeform(0, 0);
+      return { mesh, updateDeform };
+    }
+
+    function buildExcavatorModel() {
+      const root = new THREE.Group();
+      for (const sx of [-1.25, 1.25]) {
+        const tb = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.95, 4.5), VMAT.steelTrack); tb.position.set(sx, 0.48, 0); tb.castShadow = true; root.add(tb);
+        for (const sz of [-2.25, 2.25]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.82, 14), VMAT.steelTrack); w.rotation.z = Math.PI * 0.5; w.position.set(sx, 0.48, sz); root.add(w); }
+      }
+      const cf = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 2.6), VMAT.steelDark); cf.position.y = 0.72; root.add(cf);
+      const turret = new THREE.Group(); turret.position.y = 1.2; root.add(turret);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.15, 3.8), VMAT.catYellow); deck.position.set(0, 0.62, -0.45); deck.castShadow = true; turret.add(deck);
+      const cabB = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 1.8), VMAT.steelDark); cabB.position.set(-0.78, 1.32, 0.55); turret.add(cabB);
+      const cabG = new THREE.Mesh(new THREE.BoxGeometry(1.10, 1.25, 1.65), VMAT.glass); cabG.position.set(-0.78, 2.0, 0.55); turret.add(cabG);
+      const cabR = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.14, 1.85), VMAT.steelDark); cabR.position.set(-0.78, 2.68, 0.55); turret.add(cabR);
+      const beac = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 8), VMAT.beacon); beac.position.set(-0.78, 2.84, 0.1); turret.add(beac);
+      const boomPivot = new THREE.Group(); boomPivot.position.set(0.45, 1.05, 0.85); turret.add(boomPivot);
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.74, 3.1), VMAT.catYellow); b1.position.set(0, 1.1, 1.05); b1.rotation.x = -0.75; b1.castShadow = true; boomPivot.add(b1);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.64, 2.7), VMAT.catYellow); b2.position.set(0, 2.5, 2.85); b2.rotation.x = -0.22; b2.castShadow = true; boomPivot.add(b2);
+      const stickPivot = new THREE.Group(); stickPivot.position.set(0, 2.8, 4.0); boomPivot.add(stickPivot);
+      const stick = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.2, 0.50), VMAT.catYellow); stick.position.set(0, -1.4, 0.22); stick.rotation.x = 0.16; stickPivot.add(stick);
+      const bucket = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 1.15), VMAT.steelTrack); bucket.position.set(0, -3.1, 0.65); stickPivot.add(bucket);
+      const bucketSoil = buildDeformableBedSoil(1.22, 0.62, 0.95);
+      bucketSoil.mesh.position.set(0, -3.45, 0.65); stickPivot.add(bucketSoil.mesh);
+      const reachPts = [];
+      for (let a = 0; a <= 48; a++) { const ang = (a / 48) * Math.PI * 2; reachPts.push(new THREE.Vector3(Math.cos(ang) * ARM_REACH, 0.22, Math.sin(ang) * ARM_REACH)); }
+      root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(reachPts), new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.48 })));
+      scene.add(root);
+      return { root, turret, boomPivot, stickPivot, bucketSoil };
+    }
+
+    function buildPickupTruckModel(accentHex) {
+      const root = new THREE.Group();
+      const matBody = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.36, metalness: 0.25 });
+      const matBed = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.35 });
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.24, 4.4), VMAT.steelDark); frame.position.set(0, 0.58, 0.05); root.add(frame);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.68, 1.25), matBody); hood.position.set(0, 1.06, 1.72); hood.castShadow = true; root.add(hood);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.74, 1.25), matBody); cab.position.set(0, 1.09, 0.62); cab.castShadow = true; root.add(cab);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.62, 1.08), VMAT.glass); glass.position.set(0, 1.72, 0.58); root.add(glass);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.12, 1.24), matBody); roof.position.set(0, 2.08, 0.58); root.add(roof);
+      const bedPivot = new THREE.Group(); bedPivot.position.set(0, 0.78, -2.10); root.add(bedPivot);
+      const bFloor = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.14, 2.28), matBed); bFloor.position.set(0, 0.07, 1.14); bFloor.castShadow = true; bedPivot.add(bFloor);
+      const bFront = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.0, 0.12), matBed); bFront.position.set(0, 0.56, 2.22); bedPivot.add(bFront);
+      for (const sx of [-0.96, 0.96]) { const wall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.78, 2.28), matBed); wall.position.set(sx, 0.46, 1.14); bedPivot.add(wall); }
+      const tailgatePivot = new THREE.Group(); tailgatePivot.position.set(0, 0.82, 0.02); bedPivot.add(tailgatePivot);
+      const tg = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.72, 0.10), matBed); tg.position.set(0, -0.36, 0); tailgatePivot.add(tg);
+      const soilBed = buildDeformableBedSoil(1.82, 0.85, 2.12);
+      soilBed.mesh.position.set(0, 0.14, 1.14); bedPivot.add(soilBed.mesh);
+      for (const [wx, wz] of [[-0.98, 1.48], [0.98, 1.48], [-0.98, -1.22], [0.98, -1.22]]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.36, 14), VMAT.tire); w.rotation.z = Math.PI * 0.5; w.position.set(wx, 0.48, wz); root.add(w);
+      }
+      scene.add(root);
+      return { root, bedPivot, tailgatePivot, soilBed, isMega: false };
+    }
+
+    function buildMegaTruckModel() {
+      const root = new THREE.Group();
+      const g = new THREE.Group(); g.scale.set(0.72, 0.72, 0.72); root.add(g);
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 8.6), VMAT.steelDark); ch.position.set(0, 1.85, -0.3); g.add(ch);
+      const fd = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.55, 2.2), VMAT.catYellow); fd.position.set(0, 2.75, 3.6); fd.castShadow = true; g.add(fd);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.55, 2.15), VMAT.steelDark); cab.position.set(-1.35, 4.25, 3.15); g.add(cab);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 0.14), VMAT.glass); win.position.set(-1.35, 4.42, 4.22); g.add(win);
+      const bedPivot = new THREE.Group(); bedPivot.position.set(0, 2.15, -4.45); g.add(bedPivot);
+      const bf = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.42, 7.6), VMAT.catYellow); bf.position.set(0, 0.35, 3.6); bf.castShadow = true; bedPivot.add(bf);
+      const bw = new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.65, 0.38), VMAT.catYellow); bw.position.set(0, 1.85, 7.25); bedPivot.add(bw);
+      const can = new THREE.Mesh(new THREE.BoxGeometry(5.95, 0.48, 3.4), VMAT.catYellow); can.position.set(0, 3.25, 8.65); can.castShadow = true; bedPivot.add(can);
+      for (const sx of [-2.85, 2.85]) { const side = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.25, 7.5), VMAT.catYellow); side.position.set(sx, 1.75, 3.65); bedPivot.add(side); }
+      const soilBed = buildDeformableBedSoil(5.40, 2.75, 6.90);
+      soilBed.mesh.position.set(0, 0.56, 3.65); bedPivot.add(soilBed.mesh);
+      for (const [wx, wz] of [[-2.55, 2.85], [2.55, 2.85], [-2.05, -2.55], [-3.10, -2.55], [2.05, -2.55], [3.10, -2.55]]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.96, 18), VMAT.tire); w.rotation.z = Math.PI * 0.5; w.position.set(wx, 1.48, wz); w.castShadow = true; g.add(w);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.02, 12), VMAT.catYellow); rim.rotation.z = Math.PI * 0.5; rim.position.set(wx, 1.48, wz); g.add(rim);
+      }
+      scene.add(root);
+      return { root, bedPivot, tailgatePivot: null, soilBed, isMega: true };
+    }
+
+    // ============================================================
+    // 6. Versioned A* Pathfinder
+    // ============================================================
+    const gScore = new Float32Array(VN * VN);
+    const fScore = new Float32Array(VN * VN);
+    const cameFrom = new Int32Array(VN * VN);
+    const closedMark = new Uint32Array(VN * VN);
+    let searchStamp = 1;
+
+    function findNearestPassable(gx, gz, maxR = 12) {
+      gx = Math.max(1, Math.min(GRID_N - 1, gx));
+      gz = Math.max(1, Math.min(GRID_N - 1, gz));
+      if (navPassable[vIdx(gx, gz)]) return vIdx(gx, gz);
+      let best = -1, bestD = 1e9;
+      for (let r = 1; r <= maxR; r++) {
+        for (let dz = -r; dz <= r; dz++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+            const nx = gx + dx, nz = gz + dz;
+            if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+            const nid = vIdx(nx, nz);
+            if (!navPassable[nid]) continue;
+            const d = dx * dx + dz * dz;
+            if (d < bestD) { bestD = d; best = nid; }
+          }
+        }
+        if (best >= 0) return best;
+      }
+      return vIdx(21, 20);
+    }
+
+    function findPath(startId, goalId) {
+      if (startId === goalId) return { nodes: [startId], versions: [navVersion[startId]] };
+      if (!navPassable[startId]) startId = findNearestPassable(startId % VN, (startId / VN) | 0, 10);
+      if (!navPassable[goalId]) goalId = findNearestPassable(goalId % VN, (goalId / VN) | 0, 12);
+      searchStamp++; gScore.fill(1e9); cameFrom.fill(-1);
+      const open = [startId]; gScore[startId] = 0;
+      const gx = goalId % VN, gz = (goalId / VN) | 0;
+      fScore[startId] = Math.hypot((startId % VN) - gx, ((startId / VN) | 0) - gz);
+      const dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+      while (open.length) {
+        let bi = 0;
+        for (let i = 1; i < open.length; i++) if (fScore[open[i]] < fScore[open[bi]]) bi = i;
+        const cur = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+        if (closedMark[cur] === searchStamp) continue;
+        closedMark[cur] = searchStamp;
+        if (cur === goalId) {
+          const nodes = [], versions = [];
+          let n = cur;
+          while (n !== -1) { nodes.push(n); versions.push(navVersion[n]); n = cameFrom[n]; }
+          nodes.reverse(); versions.reverse();
+          return { nodes, versions };
+        }
+        const cx = cur % VN, cz = (cur / VN) | 0;
+        for (const [dx, dz, stepC] of dirs) {
+          const nx = cx + dx, nz = cz + dz;
+          if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+          const nid = vIdx(nx, nz);
+          if (!navPassable[nid] || closedMark[nid] === searchStamp) continue;
+          if (dx !== 0 && dz !== 0 && (!navPassable[vIdx(cx + dx, cz)] || !navPassable[vIdx(cx, cz + dz)])) continue;
+          const ng = gScore[cur] + stepC * navCost[nid];
+          if (ng < gScore[nid]) { cameFrom[nid] = cur; gScore[nid] = ng; fScore[nid] = ng + Math.hypot(nx - gx, nz - gz); open.push(nid); }
+        }
+      }
+      return null;
+    }
+
+    function worldToNode(wx, wz) {
+      return vIdx(Math.max(1, Math.min(GRID_N - 1, Math.round(worldToGridF(wx)))), Math.max(1, Math.min(GRID_N - 1, Math.round(worldToGridF(wz)))));
+    }
+
+    // ============================================================
+    // 7. Fleet & Excavator Simulation + RAZOR-FLAT Sea Fill Spreading!
+    // ============================================================
+    const excModel = buildExcavatorModel();
+    const excavator = { pos: new THREE.Vector3(), yaw: 0, turretYaw: 0, state: 'moveToDig', timer: 0, curTask: null, loadingTruck: null, navPath: null, navGoal: -1, navStep: 0, boomX: -0.18, stickX: 0.15, bucketFill: 0 };
+    const trucks = [], loadingQueue = [];
+    const pickupColors = [0x2563eb, 0x059669, 0xd97706];
+
+    function initFleet() {
+      excavator.pos.set(gridToWorldX(19), 0, gridToWorldZ(20));
+      excavator.pos.y = sampleHeight(excavator.pos.x, excavator.pos.z);
+      excavator.yaw = -Math.PI * 0.5; excavator.turretYaw = 0; excavator.state = 'moveToDig'; excavator.loadingTruck = null; excavator.navPath = null;
+      if (trucks.length === 0) {
+        for (let i = 0; i < 3; i++) {
+          trucks.push({ id: i, name: `皮卡#${i + 1}`, isMega: false, cap: PICKUP_CAP, load: 0, pos: new THREE.Vector3(), yaw: 0, state: 'toQueue', timer: 0, bedTip: 0, tailTip: 0, soilFill: 0, soilSlump: 0, dumpCell: null, dumpStand: null, navPath: null, navGoal: -1, navStep: 0, trips: 0, model: buildPickupTruckModel(pickupColors[i]) });
+        }
+        trucks.push({ id: 3, name: '巨卡797F', isMega: true, cap: MEGA_CAP, load: 0, pos: new THREE.Vector3(), yaw: 0, state: 'toQueue', timer: 0, bedTip: 0, tailTip: 0, soilFill: 0, soilSlump: 0, dumpCell: null, dumpStand: null, navPath: null, navGoal: -1, navStep: 0, trips: 0, model: buildMegaTruckModel() });
+      }
+      loadingQueue.length = 0;
+      const spawns = [[22, 24], [22, 26], [22, 28], [24, 26]];
+      trucks.forEach((tr, i) => {
+        const [sx, sz] = spawns[i];
+        tr.pos.set(gridToWorldX(sx), 0, gridToWorldZ(sz)); tr.pos.y = sampleHeight(tr.pos.x, tr.pos.z);
+        tr.yaw = 0; tr.load = 0; tr.state = 'toQueue'; tr.timer = 0; tr.bedTip = 0; tr.tailTip = 0; tr.soilFill = 0; tr.soilSlump = 0;
+        tr.navPath = null; tr.navGoal = -1; tr.navStep = 0; tr.trips = 0;
+        tr.model.soilBed.updateDeform(0, 0);
+        loadingQueue.push(tr);
+      });
+      syncVehicleVisuals();
+    }
+
+    // 在目标格 2 格（ARM_REACH = 8.8m）水平半径 + 垂直掘深/掘高范围内，寻找挖掘机真实可站立的落脚点
+    function findReachableDigStand(tx, tz, cellH) {
+      let bestStand = -1, bestScore = 1e9;
+      const cellWx = gridToWorldX(tx), cellWz = gridToWorldZ(tz);
+      for (let dz = -2; dz <= 2; dz++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          if (dx === 0 && dz === 0) continue;
+          const sx = tx + dx, sz = tz + dz;
+          if (sx < 1 || sx >= GRID_N || sz < 1 || sz >= GRID_N) continue;
+          const sid = vIdx(sx, sz);
+          if (!navPassable[sid]) continue;
+          const swx = gridToWorldX(sx), swz = gridToWorldZ(sz);
+          const horizD = Math.hypot(swx - cellWx, swz - cellWz);
+          if (horizD > ARM_REACH) continue; // 严格遵守 ≤2 格水平臂长
+          const standH = heights[sid];
+          // 严格遵守机械臂垂直深度/高度范围：禁止站在高坑沿隔空挖深坑底！
+          if (standH - cellH > ARM_MAX_DEPTH + 0.4) continue;
+          if (cellH - standH > ARM_MAX_HEIGHT + 0.4) continue;
+          const dExc = Math.hypot(swx - excavator.pos.x, swz - excavator.pos.z);
+          const preferBand = Math.abs(horizD - 5.2) * 1.2;
+          const sc = dExc + preferBand;
+          if (sc < bestScore) { bestScore = sc; bestStand = sid; }
+        }
+      }
+      return bestStand;
+    }
+
+    function nextDesignatedDigCell() {
+      const candidates = [];
+      for (let iz = 1; iz < GRID_N; iz++) {
+        for (let ix = 1; ix < GRID_N; ix++) {
+          const id = vIdx(ix, iz);
+          if (!mineMask[id] || heights[id] - mineTargetH[id] <= 0.08) continue;
+          const curH = heights[id];
+          const stand = findReachableDigStand(ix, iz, curH);
+          if (stand < 0) continue;
+          const dist = Math.hypot(gridToWorldX(ix) - excavator.pos.x, gridToWorldZ(iz) - excavator.pos.z);
+          // 严格从高往低逐层开挖（高海拔优先，同层优先近处）
+          const score = -curH * 8.0 + dist * 0.65;
+          candidates.push({ ix, iz, id, targetH: mineTargetH[id], stand, score });
+        }
+      }
+      if (!candidates.length) return null;
+      candidates.sort((a, b) => a.score - b.score);
+      // 校验前 6 个最优候选的 A* 路径真实可达，彻底避免选中孤岛落脚点卡死
+      const excNode = worldToNode(excavator.pos.x, excavator.pos.z);
+      const limit = Math.min(6, candidates.length);
+      for (let i = 0; i < limit; i++) {
+        if (findPath(excNode, candidates[i].stand)) return candidates[i];
+      }
+      return candidates[0];
+    }
+
+    // 寻找卡车真实 A* 可达的倾倒落脚点（防止选到海湾对岸的孤岛导致卡车全员卡死在 toDump）
+    function findReachableDumpStand(gx, gz, fromPos) {
+      const startNode = worldToNode(fromPos.x, fromPos.z);
+      const candidates = [];
+      for (let r = 0; r <= 12; r++) {
+        for (let dz = -r; dz <= r; dz++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (r > 0 && Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+            const nx = gx + dx, nz = gz + dz;
+            if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+            const nid = vIdx(nx, nz);
+            if (!navPassable[nid]) continue;
+            const dGoal = Math.hypot(dx, dz);
+            const dTruck = Math.hypot(gridToWorldX(nx) - fromPos.x, gridToWorldZ(nz) - fromPos.z);
+            candidates.push({ nid, score: dGoal * 4.0 + dTruck * 0.15 });
+          }
+        }
+        if (candidates.length >= 12) break;
+      }
+      candidates.sort((a, b) => a.score - b.score);
+      for (let i = 0; i < Math.min(12, candidates.length); i++) {
+        if (findPath(startNode, candidates[i].nid)) return candidates[i].nid;
+      }
+      return findNearestPassable(gx, gz, 14);
+    }
+
+    function findNextDumpCell(fromPos) {
+      let best = null, bestScore = 1e9;
+      for (let iz = 1; iz < GRID_N; iz++) {
+        for (let ix = 1; ix < GRID_N; ix++) {
+          const id = vIdx(ix, iz), mode = dumpMask[id];
+          if (!mode || dumpTargetH[id] - heights[id] <= 0.06) continue;
+          const adjDry = (navPassable[vIdx(ix-1,iz)] || navPassable[vIdx(ix+1,iz)] || navPassable[vIdx(ix,iz-1)] || navPassable[vIdx(ix,iz+1)]) ? 0 : 60;
+          const dist = Math.hypot(gridToWorldX(ix) - fromPos.x, gridToWorldZ(iz) - fromPos.z);
+          const score = adjDry + dist * 0.35 + (mode === 1 ? 0 : heights[id] * 2.5);
+          if (score < bestScore) { bestScore = score; best = { ix, iz, id, mode }; }
+        }
+      }
+      return best;
+    }
+
+    function excavateScoop(cell, maxVol) {
+      let budget = maxVol, harvested = 0;
+      // 关键修复：向地下挖坑/斜坡时，侧壁必须按 ≤43°（0.94*CELL）自然塌落，
+      // 否则 60° 陡壁与地表平地高差 >3.96m 会把斜坡本身染红（不可通行），导致挖机下不去斜坡而卡死！
+      // 山体地上切坡保持 60° 陡壁以呈现峭壁效果。
+      const maxDiff = cell.targetH < -0.2 ? (CELL * 0.94) : (CELL * TAN_60);
+      for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        if (budget <= 0.05) break;
+        const nx = cell.ix + dx, nz = cell.iz + dz;
+        if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+        const nid = vIdx(nx, nz);
+        if (dumpMask[nid]) continue;
+        const excess = (heights[nid] - heights[cell.id]) - maxDiff;
+        if (excess > 0.05) {
+          const takeH = Math.min(excess, budget / CELL_AREA);
+          heights[nid] -= takeH; exposedSoil[nid] = 1.0;
+          harvested += takeH * CELL_AREA; budget -= takeH * CELL_AREA;
+        }
+      }
+      if (budget > 0.05) {
+        const rem = heights[cell.id] - cell.targetH;
+        if (rem > 0.02) {
+          const takeH = Math.min(rem, budget / CELL_AREA);
+          heights[cell.id] -= takeH; exposedSoil[cell.id] = 1.0;
+          harvested += takeH * CELL_AREA;
+        }
+      }
+      if (harvested > 0.01) { app.meshDirty = true; app.planDirty = true; }
+      return harvested;
+    }
+
+    // FIXED: Razor-flat BFS level-fill spreading for Sea Reclamation (NEVER protrudes above targetH!)
+    function depositSoil(vol, cell) {
+      if (!cell) cell = findNextDumpCell(excavator.pos);
+      if (!cell) return;
+      const mode = dumpMask[cell.id] || 1;
+
+      if (mode === 1) {
+        // Level Fill / Sea Reclamation: spread volume across unfilled level-fill cells via BFS,
+        // STRICTLY capping every cell at dumpTargetH[id] so a 48m³ Mega dump NEVER creates a bump!
+        let remVol = vol;
+        const visited = new Uint8Array(VN * VN);
+        const queue = [cell.id];
+        visited[cell.id] = 1;
+        let head = 0;
+        while (head < queue.length && remVol > 0.01) {
+          const cur = queue[head++];
+          if (dumpMask[cur] === 1 && heights[cur] < dumpTargetH[cur] - 0.005) {
+            const capVol = (dumpTargetH[cur] - heights[cur]) * CELL_AREA;
+            const take = Math.min(remVol, capVol);
+            heights[cur] += take / CELL_AREA;
+            exposedSoil[cur] = 1.0;
+            remVol -= take;
+          }
+          const cx = cur % VN, cz = (cur / VN) | 0;
+          for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+            const nx = cx + dx, nz = cz + dz;
+            if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+            const nid = vIdx(nx, nz);
+            if (!visited[nid] && dumpMask[nid] === 1) { visited[nid] = 1; queue.push(nid); }
+          }
+        }
+        // If all cells in this connected component filled, spill any tiny remainder into any other unfilled dump cell
+        if (remVol > 0.01) {
+          for (let i = 0; i < VN * VN && remVol > 0.01; i++) {
+            if (dumpMask[i] && heights[i] < dumpTargetH[i] - 0.005) {
+              const take = Math.min(remVol, (dumpTargetH[i] - heights[i]) * CELL_AREA);
+              heights[i] += take / CELL_AREA; exposedSoil[i] = 1.0; remVol -= take;
+            }
+          }
+        }
+        app.meshDirty = true; app.planDirty = true;
+        return;
+      }
+
+      // Mode 2 (30° Ramp Mound) & Mode 3 (45° Steep Mound): envelope-capped deposition + angle-of-repose relaxation
+      let remVol = vol;
+      const room = Math.max(0, (dumpTargetH[cell.id] - heights[cell.id]) * CELL_AREA);
+      const direct = Math.min(remVol, Math.max(room, vol * 0.55));
+      heights[cell.id] += direct / CELL_AREA;
+      exposedSoil[cell.id] = 1.0;
+      remVol -= direct;
+      if (remVol > 0.01) {
+        const cx = cell.ix, cz = cell.iz;
+        for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          if (remVol <= 0.01) break;
+          const nx = cx + dx, nz = cz + dz;
+          if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+          const nid = vIdx(nx, nz);
+          if (!dumpMask[nid]) continue;
+          const nr = Math.max(0, (dumpTargetH[nid] - heights[nid]) * CELL_AREA);
+          const take = Math.min(remVol, nr > 0.05 ? nr : remVol);
+          heights[nid] += take / CELL_AREA; exposedSoil[nid] = 1.0; remVol -= take;
+        }
+        if (remVol > 0.01) { heights[cell.id] += remVol / CELL_AREA; }
+      }
+
+      const reposeDh = mode === 2 ? CELL * TAN_30 : CELL * TAN_45;
+      for (let iter = 0; iter < 5; iter++) {
+        for (let iz = 1; iz < GRID_N; iz++) {
+          for (let ix = 1; ix < GRID_N; ix++) {
+            const id = vIdx(ix, iz);
+            if (dumpMask[id] < 2) continue;
+            for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+              const nx = ix + dx, nz = iz + dz;
+              if (nx < 1 || nx >= GRID_N || nz < 1 || nz >= GRID_N) continue;
+              const nid = vIdx(nx, nz);
+              if (dumpMask[nid] < 2) continue;
+              const excess = (heights[id] - heights[nid]) - reposeDh;
+              if (excess > 0.04) { const tr = excess * 0.45; heights[id] -= tr; heights[nid] += tr; exposedSoil[nid] = 1.0; }
+            }
+          }
+        }
+      }
+      app.meshDirty = true; app.planDirty = true;
+    }
+
+    function followNavPath(unit, goalNode, spd, dt) {
+      if (!unit.navPath || unit.navGoal !== goalNode) {
+        unit.navPath = findPath(worldToNode(unit.pos.x, unit.pos.z), goalNode);
+        unit.navGoal = goalNode; unit.navStep = 0;
+        if (!unit.navPath) return { arrived: false, yaw: unit.yaw };
+      }
+      const p = unit.navPath;
+      for (let i = unit.navStep; i < Math.min(unit.navStep + 5, p.nodes.length); i++) {
+        if (!navPassable[p.nodes[i]] || navVersion[p.nodes[i]] !== p.versions[i]) {
+          app.replanCount++;
+          unit.navPath = findPath(worldToNode(unit.pos.x, unit.pos.z), goalNode);
+          unit.navStep = 0;
+          if (!unit.navPath) return { arrived: false, yaw: unit.yaw };
+          break;
+        }
+      }
+      if (unit.navStep >= unit.navPath.nodes.length - 1) { unit.pos.y = sampleHeight(unit.pos.x, unit.pos.z); return { arrived: true, yaw: unit.yaw }; }
+      const next = unit.navPath.nodes[Math.min(unit.navStep + 1, unit.navPath.nodes.length - 1)];
+      const tx = gridToWorldX(next % VN), tz = gridToWorldZ((next / VN) | 0);
+      const dx = tx - unit.pos.x, dz = tz - unit.pos.z, dist = Math.hypot(dx, dz), step = spd * dt;
+      if (dist <= step + 0.18) {
+        unit.pos.x = tx; unit.pos.z = tz; unit.pos.y = sampleHeight(tx, tz); unit.navStep++;
+        return { arrived: unit.navStep >= unit.navPath.nodes.length - 1, yaw: Math.atan2(dx, dz) };
+      }
+      unit.pos.x += (dx / dist) * step; unit.pos.z += (dz / dist) * step; unit.pos.y = sampleHeight(unit.pos.x, unit.pos.z);
+      return { arrived: false, yaw: Math.atan2(dx, dz) };
+    }
+
+    function getSafeLoadNode() {
+      const ex = Math.round(worldToGridF(excavator.pos.x)), ez = Math.round(worldToGridF(excavator.pos.z));
+      let best = -1, bestD = 1e9;
+      for (const [ox, oz] of [[2,0],[1,1],[1,-1],[0,2],[0,-2],[-1,1],[-1,-1],[-2,0],[2,1],[2,-1]]) {
+        const cx = ex + ox, cz = ez + oz;
+        if (cx < 1 || cx >= GRID_N || cz < 1 || cz >= GRID_N) continue;
+        const nid = vIdx(cx, cz);
+        if (!navPassable[nid]) continue;
+        const d = Math.hypot(gridToWorldX(cx) - excavator.pos.x, gridToWorldZ(cz) - excavator.pos.z);
+        if (d >= 5.2 && d <= ARM_REACH && d < bestD) { bestD = d; best = nid; }
+      }
+      return best >= 0 ? best : findNearestPassable(ex + 2, ez, 10);
+    }
+
+    function stepSimulation(dt) {
+      if (!app.running) return;
+      const { dumpCount } = getPlanTotals();
+      if (dumpCount === 0 && trucks.every(t => t.load < 0.05)) { app.running = false; refreshPlanStats(); return; }
+      const subSteps = Math.max(1, Math.ceil(app.speed));
+      const subDt = (dt * app.speed) / subSteps;
+
+      for (let s = 0; s < subSteps; s++) {
+        const loadNode = getSafeLoadNode();
+        if (excavator.state === 'moveToDig') {
+          // 锁定当前有效目标，避免行进中每帧抖动切换目标导致两格之间来回横跳死锁
+          let task = excavator.curTask;
+          if (!task || !mineMask[task.id] || heights[task.id] - task.targetH <= 0.08 || !navPassable[task.stand]) {
+            task = nextDesignatedDigCell();
+            excavator.curTask = task;
+          }
+          if (!task || dumpCount === 0) excavator.state = 'done';
+          else {
+            const tx = gridToWorldX(task.ix), tz = gridToWorldZ(task.iz);
+            const curHoriz = Math.hypot(tx - excavator.pos.x, tz - excavator.pos.z);
+            const curVert = excavator.pos.y - heights[task.id];
+            // 若当前位置已在 2 格水平臂长与垂直掘深范围内，直接原地转体开挖
+            if (curHoriz >= 1.5 && curHoriz <= ARM_REACH && curVert <= ARM_MAX_DEPTH + 0.4 && (heights[task.id] - excavator.pos.y) <= ARM_MAX_HEIGHT + 0.4) {
+              excavator.yaw = Math.atan2(tx - excavator.pos.x, tz - excavator.pos.z);
+              excavator.state = 'digging'; excavator.timer = 0;
+            } else {
+              const res = followNavPath(excavator, task.stand, 8.5, subDt);
+              if (!excavator.navPath) { excavator.curTask = null; }
+              else if (!res.arrived) excavator.yaw = res.yaw;
+              else {
+                const horizD = Math.hypot(tx - excavator.pos.x, tz - excavator.pos.z);
+                const vertDiff = excavator.pos.y - heights[task.id];
+                if (horizD <= ARM_REACH + 0.4 && vertDiff <= ARM_MAX_DEPTH + 0.4) {
+                  excavator.yaw = Math.atan2(tx - excavator.pos.x, tz - excavator.pos.z);
+                  excavator.state = 'digging'; excavator.timer = 0;
+                } else {
+                  excavator.curTask = null;
+                }
+              }
+            }
+          }
+        } else if (excavator.state === 'digging') {
+          excavator.timer += subDt;
+          excavator.turretYaw += (0 - excavator.turretYaw) * Math.min(1, subDt * 6);
+          excavator.boomX = Math.sin(excavator.timer * 4.5) * 0.28 + 0.15;
+          excavator.stickX = -Math.sin(excavator.timer * 4.5) * 0.35;
+          if (excavator.timer >= 0.72 && excavator.curTask) {
+            const scooped = excavateScoop(excavator.curTask, SCOOP_VOL);
+            if (scooped > 0.01) {
+              rebuildNavGrid(); // 挖完一铲立即刷新通行度，保证新切出的 30° 斜坡立刻可通行供挖机下坡！
+              app.dugVol += scooped; app.bucketVol = scooped; excavator.bucketFill = 1; excavator.state = 'waitTruck';
+            }
+            else excavator.state = 'moveToDig';
+          }
+        } else if (excavator.state === 'waitTruck') {
+          excavator.boomX += (-0.28 - excavator.boomX) * Math.min(1, subDt * 6);
+          excavator.stickX += (0.12 - excavator.stickX) * Math.min(1, subDt * 6);
+          const tr = excavator.loadingTruck;
+          if (tr) {
+            const dx = tr.pos.x - excavator.pos.x, dz = tr.pos.z - excavator.pos.z;
+            const desired = Math.atan2(dx, dz) - excavator.yaw;
+            excavator.turretYaw += Math.atan2(Math.sin(desired - excavator.turretYaw), Math.cos(desired - excavator.turretYaw)) * Math.min(1, subDt * 6);
+            if (tr.state === 'loading' && Math.hypot(dx, dz) <= ARM_REACH + 1.2) { excavator.state = 'pouring'; excavator.timer = 0; }
+          }
+        } else if (excavator.state === 'pouring') {
+          const tr = excavator.loadingTruck;
+          if (!tr) excavator.state = 'waitTruck';
+          else {
+            const dx = tr.pos.x - excavator.pos.x, dz = tr.pos.z - excavator.pos.z;
+            const desired = Math.atan2(dx, dz) - excavator.yaw;
+            const norm = Math.atan2(Math.sin(desired - excavator.turretYaw), Math.cos(desired - excavator.turretYaw));
+            excavator.turretYaw += norm * Math.min(1, subDt * 10);
+            excavator.boomX += ((tr.isMega ? -0.36 : -0.05) - excavator.boomX) * Math.min(1, subDt * 8);
+            excavator.stickX += ((tr.isMega ? -0.35 : -0.10) - excavator.stickX) * Math.min(1, subDt * 8);
+            if (Math.abs(norm) < 0.25) excavator.timer += subDt;
+            if (excavator.timer >= 0.42) {
+              const take = Math.min(app.bucketVol, tr.cap - tr.load);
+              tr.load += take; app.bucketVol -= take; tr.soilFill = tr.load / tr.cap;
+              if (tr.load >= tr.cap - 0.15 || !nextDesignatedDigCell()) {
+                const dc = findNextDumpCell(tr.pos);
+                if (dc) { tr.dumpCell = dc; tr.dumpStand = findReachableDumpStand(dc.ix, dc.iz, tr.pos); tr.state = 'toDump'; excavator.loadingTruck = null; }
+              }
+              if (app.bucketVol <= 0.05) { app.bucketVol = 0; excavator.bucketFill = 0; excavator.state = 'moveToDig'; }
+              else excavator.state = 'waitTruck';
+            }
+          }
+        } else if (excavator.state === 'done') {
+          if (nextDesignatedDigCell() && dumpCount > 0) excavator.state = 'moveToDig';
+        }
+
+        if (!excavator.loadingTruck && excavator.state !== 'done') {
+          while (loadingQueue.length && loadingQueue[0].state !== 'toQueue') loadingQueue.shift();
+          if (loadingQueue.length) excavator.loadingTruck = loadingQueue.shift();
+        }
+
+        for (const tr of trucks) {
+          if (tr.state === 'toQueue') {
+            if (excavator.loadingTruck === tr) {
+              const res = followNavPath(tr, loadNode, tr.isMega ? 11.5 : 14.5, subDt);
+              tr.yaw = res.yaw;
+              const d = Math.hypot(tr.pos.x - excavator.pos.x, tr.pos.z - excavator.pos.z);
+              if ((res.arrived && d <= ARM_REACH + 0.5) || d <= 6.4) tr.state = 'loading';
+            } else {
+              if (!loadingQueue.includes(tr)) loadingQueue.push(tr);
+              const qi = loadingQueue.indexOf(tr);
+              const wn = findNearestPassable((loadNode % VN) + 3 + qi * 2, ((loadNode / VN) | 0) + 3, 10);
+              const res = followNavPath(tr, wn, tr.isMega ? 10.5 : 12.5, subDt);
+              if (!res.arrived) tr.yaw = res.yaw;
+            }
+          } else if (tr.state === 'loading') {
+            tr.pos.y = sampleHeight(tr.pos.x, tr.pos.z);
+            const d = Math.hypot(tr.pos.x - excavator.pos.x, tr.pos.z - excavator.pos.z);
+            if (d > ARM_REACH + 0.8 && excavator.state !== 'done') { excavator.loadingTruck = tr; tr.state = 'toQueue'; }
+            else if (excavator.state === 'done' && tr.load > 0.05) {
+              const dc = findNextDumpCell(tr.pos);
+              if (dc) { tr.dumpCell = dc; tr.dumpStand = findReachableDumpStand(dc.ix, dc.iz, tr.pos); tr.state = 'toDump'; excavator.loadingTruck = null; }
+            }
+          } else if (tr.state === 'toDump') {
+            const dc = tr.dumpCell || findNextDumpCell(tr.pos);
+            if (!dc) { tr.state = 'return'; continue; }
+            tr.dumpCell = dc;
+            let res = followNavPath(tr, tr.dumpStand, 15.0, subDt);
+            if (!tr.navPath) {
+              tr.dumpStand = findReachableDumpStand(dc.ix, dc.iz, tr.pos);
+              res = followNavPath(tr, tr.dumpStand, 15.0, subDt);
+            }
+            tr.yaw = res.yaw;
+            if (res.arrived) {
+              const dx = tr.pos.x - gridToWorldX(dc.ix), dz = tr.pos.z - gridToWorldZ(dc.iz);
+              if (Math.hypot(dx, dz) > 0.2) tr.yaw = Math.atan2(dx, dz);
+              tr.state = 'dumping'; tr.timer = 0;
+            }
+          } else if (tr.state === 'dumping') {
+            tr.timer += subDt;
+            const tip = Math.min(1, tr.timer / 0.68);
+            tr.bedTip = -tip * 0.72; tr.tailTip = tip * 0.72;
+            tr.soilFill = (tr.load / tr.cap) * (1 - tip * 0.85); tr.soilSlump = tip;
+            if (tr.timer >= 0.68) {
+              depositSoil(tr.load, tr.dumpCell); rebuildNavGrid(); app.dumpedVol += tr.load;
+              tr.load = 0; tr.soilFill = 0; tr.soilSlump = 0; tr.trips++; tr.state = 'return';
+            }
+          } else if (tr.state === 'return') {
+            tr.bedTip = Math.min(0, tr.bedTip + subDt * 2.2); tr.tailTip = -tr.bedTip;
+            const mid = findNearestPassable((loadNode % VN) + 3, ((loadNode / VN) | 0) + 2, 10);
+            const res = followNavPath(tr, mid, 16.0, subDt);
+            tr.yaw = res.yaw;
+            if (res.arrived) { tr.state = 'toQueue'; if (!loadingQueue.includes(tr)) loadingQueue.push(tr); }
+          }
+        }
+      }
+
+      app.meshTimer += dt;
+      if (app.meshDirty && app.meshTimer >= 0.08) { app.meshTimer = 0; app.meshDirty = false; rebuildNavGrid(); rebuildTerrainGeometry(); }
+      if (app.planDirty) rebuildPlanVisuals();
+      if (excavator.state === 'done' && trucks.every(t => t.load < 0.05 && t.state !== 'dumping' && t.state !== 'toDump')) { app.running = false; rebuildPlanVisuals(); }
+    }
+
+    function syncVehicleVisuals() {
+      excModel.root.position.copy(excavator.pos);
+      excModel.root.rotation.y = excavator.yaw;
+      excModel.turret.rotation.y = excavator.turretYaw;
+      excModel.boomPivot.rotation.x = excavator.boomX;
+      excModel.stickPivot.rotation.x = excavator.stickX;
+      excModel.bucketSoil.updateDeform(excavator.bucketFill, 0);
+
+      for (const tr of trucks) {
+        tr.pos.y = sampleHeight(tr.pos.x, tr.pos.z);
+        tr.model.root.position.copy(tr.pos);
+        tr.model.root.rotation.order = 'YXZ';
+        tr.model.root.rotation.y = tr.yaw;
+        const hl = tr.isMega ? 2.6 : 1.5;
+        const fx = Math.sin(tr.yaw) * hl, fz = Math.cos(tr.yaw) * hl;
+        tr.model.root.rotation.x = Math.max(-0.58, Math.min(0.58, -Math.atan2(sampleHeight(tr.pos.x + fx, tr.pos.z + fz) - sampleHeight(tr.pos.x - fx, tr.pos.z - fz), hl * 2)));
+        tr.model.bedPivot.rotation.x = tr.bedTip;
+        if (tr.model.tailgatePivot) tr.model.tailgatePivot.rotation.x = tr.tailTip;
+        tr.model.soilBed.updateDeform(tr.soilFill, tr.soilSlump);
+      }
+
+      const stMap = { toQueue: '排队', loading: '装土', toDump: '运土', dumping: '倾倒', return: '返程' };
+      document.getElementById('stat-fleet').innerHTML = trucks.map(t =>
+        `<div class="flex justify-between"><span>${t.name} (${t.trips}趟)</span><span class="font-mono text-slate-300">${stMap[t.state]} ${t.load.toFixed(0)}/${t.cap}m³</span></div>`
+      ).join('');
+    }
+
+    // ============================================================
+    // 8. Unified Desktop Mouse + Mobile Multi-Touch Input Engine
+    // ============================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function raycastGrid(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(terrainMesh, false);
+      if (!hits.length) return null;
+      const pt = hits[0].point;
+      const ix = Math.max(1, Math.min(GRID_N - 1, Math.round(worldToGridF(pt.x))));
+      const iz = Math.max(1, Math.min(GRID_N - 1, Math.round(worldToGridF(pt.z))));
+      return { ix, iz, pt, h: heights[vIdx(ix, iz)] };
+    }
+
+    const activePointers = new Map();
+    let dragState = null;
+
+    function getPinchMetrics() {
+      const pts = Array.from(activePointers.values());
+      return { cx: (pts[0].x + pts[1].x) * 0.5, cy: (pts[0].y + pts[1].y) * 0.5, dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) };
+    }
+
+    renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      renderer.domElement.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        if (dragState && dragState.kind === 'paint') disposeGroup(previewGroup);
+        const pm = getPinchMetrics();
+        dragState = { kind: 'pinch', cx: pm.cx, cy: pm.cy, dist: pm.dist };
+        return;
+      }
+      if (activePointers.size > 2) return;
+
+      const isRight = e.button === 2, isMid = e.button === 1;
+      if (isRight || (e.button === 0 && app.tool === 'orbit')) {
+        dragState = { kind: e.shiftKey ? 'pan' : 'orbit', lastX: e.clientX, lastY: e.clientY };
+      } else if (isMid) {
+        dragState = { kind: 'pan', lastX: e.clientX, lastY: e.clientY };
+      } else if (e.button === 0) {
+        const hit = raycastGrid(e.clientX, e.clientY);
+        if (hit) {
+          dragState = { kind: 'paint', ax: hit.ix, az: hit.iz, bx: hit.ix, bz: hit.iz };
+          updatePaintPreview(hit.ix, hit.iz, hit.ix, hit.iz);
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', e => {
+      if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (dragState && dragState.kind === 'pinch' && activePointers.size >= 2) {
+        const pm = getPinchMetrics();
+        orbit.dist = Math.max(34, Math.min(250, orbit.dist * (dragState.dist / Math.max(10, pm.dist))));
+        const dx = pm.cx - dragState.cx, dy = pm.cy - dragState.cy;
+        const fwd = new THREE.Vector3(-Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw));
+        const right = new THREE.Vector3(Math.cos(orbit.yaw), 0, -Math.sin(orbit.yaw));
+        const panScale = orbit.dist * 0.0016;
+        orbit.target.addScaledVector(right, -dx * panScale).addScaledVector(fwd, dy * panScale);
+        dragState.cx = pm.cx; dragState.cy = pm.cy; dragState.dist = pm.dist;
+        updateCamera();
+        return;
+      }
+
+      if (dragState && dragState.kind === 'orbit') {
+        const dx = e.clientX - dragState.lastX, dy = e.clientY - dragState.lastY;
+        dragState.lastX = e.clientX; dragState.lastY = e.clientY;
+        orbit.yaw -= dx * 0.007;
+        orbit.pitch = Math.max(0.18, Math.min(1.42, orbit.pitch + dy * 0.007));
+        updateCamera();
+        return;
+      }
+      if (dragState && dragState.kind === 'pan') {
+        const dx = e.clientX - dragState.lastX, dy = e.clientY - dragState.lastY;
+        dragState.lastX = e.clientX; dragState.lastY = e.clientY;
+        const fwd = new THREE.Vector3(-Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw));
+        const right = new THREE.Vector3(Math.cos(orbit.yaw), 0, -Math.sin(orbit.yaw));
+        const scale = orbit.dist * 0.0015;
+        orbit.target.addScaledVector(right, -dx * scale).addScaledVector(fwd, dy * scale);
+        updateCamera();
+        return;
+      }
+
+      const hit = raycastGrid(e.clientX, e.clientY);
+      if (!hit) { hoverCursor.visible = false; return; }
+      hoverCursor.visible = app.tool !== 'orbit';
+      hoverCursor.position.set(gridToWorldX(hit.ix), hit.h + 0.18, gridToWorldZ(hit.iz));
+      hoverCursor.material.color.setHex(app.tool === 'mine' ? 0xf59e0b : (app.tool === 'dump' ? 0x10b981 : 0xf43f5e));
+
+      if (dragState && dragState.kind === 'paint') {
+        dragState.bx = hit.ix; dragState.bz = hit.iz;
+        updatePaintPreview(dragState.ax, dragState.az, hit.ix, hit.iz);
+      } else if (e.pointerType === 'mouse') {
+        const seaTag = hit.h < SEA_LEVEL ? ' (浅海湾·可平铺填海)' : '';
+        setReadout(`网格 (${hit.ix}, ${hit.iz}) · 基准海拔 ${hit.h.toFixed(1)}m${seaTag}`);
+      }
+    });
+
+    function endPointer(e) {
+      activePointers.delete(e.pointerId);
+      if (dragState && dragState.kind === 'paint' && activePointers.size === 0) {
+        commitPaintStroke(dragState.ax, dragState.az, dragState.bx, dragState.bz);
+        disposeGroup(previewGroup);
+      }
+      if (activePointers.size === 0) dragState = null;
+      else if (activePointers.size === 1 && dragState && dragState.kind === 'pinch') dragState = null;
+    }
+    renderer.domElement.addEventListener('pointerup', endPointer);
+    renderer.domElement.addEventListener('pointercancel', endPointer);
+
+    renderer.domElement.addEventListener('wheel', e => {
+      e.preventDefault();
+      orbit.dist = Math.max(32, Math.min(240, orbit.dist * (1 + e.deltaY * 0.001)));
+      updateCamera();
+    }, { passive: false });
+
+    function updatePaintPreview(ax, az, bx, bz) {
+      disposeGroup(previewGroup);
+      if (app.tool === 'erase') {
+        // Flat footprint erase preview highlighting ALL planned cells inside (x0..x1, z0..z1)
+        const stroke = computeStrokeCells(ax, az, bx, bz, 'mine', 'flat');
+        let hitPlans = 0;
+        stroke.cells.forEach(c => {
+          const hasPlan = mineMask[c.id] || dumpMask[c.id];
+          if (hasPlan) hitPlans++;
+          const topY = Math.max(c.curH, mineMask[c.id] ? mineTargetH[c.id] : c.curH, dumpMask[c.id] ? dumpTargetH[c.id] : c.curH);
+          c.targetH = topY + 0.35;
+        });
+        previewGroup.add(buildTileOverlayGroup(stroke.cells, 0xf43f5e, 0.44, false, true, false));
+        setReadout(`删除矩形 ${stroke.spanX}×${stroke.spanZ}格 · 命中 ${hitPlans} 格规划 · 松手全删`);
+        return;
+      }
+      const sub = app.tool === 'mine' ? app.mineSub : app.dumpSub;
+      const stroke = computeStrokeCells(ax, az, bx, bz, app.tool, sub);
+      let estVol = 0, voidCnt = 0;
+      const activeCells = [], voidCells = [];
+      for (const c of stroke.cells) {
+        if (app.tool === 'mine') {
+          const d = c.curH - c.targetH;
+          if (d > 0.08) { estVol += d * CELL_AREA; activeCells.push(c); }
+          else { voidCnt++; voidCells.push(c); }
+        } else {
+          estVol += Math.max(0, c.targetH - c.curH) * CELL_AREA;
+          activeCells.push(c);
+        }
+      }
+      const col = app.tool === 'mine' ? 0xfbbf24 : (sub === 'level' ? 0x22d3ee : (sub === 'ramp30' ? 0x34d399 : 0xc084fc));
+      // Live drag preview ALWAYS renders in X-Ray + surface footprint outline so underground 30° ramps are 100% visible while dragging!
+      if (activeCells.length) previewGroup.add(buildTileOverlayGroup(activeCells, col, 0.44, true, true, true));
+      if (voidCells.length) previewGroup.add(buildTileOverlayGroup(voidCells, 0x7dd3fc, 0.18, false, true, false));
+
+      const arrow = stroke.dirX > 0 ? '→东' : stroke.dirX < 0 ? '←西' : stroke.dirZ > 0 ? '↓南' : '↑北';
+      const modeNames = { flat: '水平平挖', down30: `向下30°(${arrow})`, up30: `向上30°(${arrow})`, level: '平整填海', ramp30: `30°缓坡(${arrow})`, steep45: '45°陡山' };
+      const capNote = stroke.rampCapped ? ' · ⚠️单段上限4格(挖平后可续挖)' : '';
+      const voidNote = (voidCnt > 0 ? ` · 含${voidCnt}格虚空` : '') + capNote;
+      setReadout(`${modeNames[sub]} · ${stroke.spanX}×${stroke.spanZ}格 · 约${Math.round(estVol)}m³${voidNote}`);
+    }
+
+    function commitPaintStroke(ax, az, bx, bz) {
+      if (app.tool === 'erase') {
+        // Erase EVERYTHING (mine, void-mine, sea-fill, 30°/45° dump) inside the 2D flat rectangle!
+        const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
+        for (let iz = z0; iz <= z1; iz++) {
+          for (let ix = x0; ix <= x1; ix++) {
+            const id = vIdx(ix, iz);
+            mineMask[id] = 0; dumpMask[id] = 0;
+          }
+        }
+        rebuildPlanVisuals();
+        return;
+      }
+      const sub = app.tool === 'mine' ? app.mineSub : app.dumpSub;
+      const stroke = computeStrokeCells(ax, az, bx, bz, app.tool, sub);
+      const dumpCode = sub === 'level' ? 1 : (sub === 'ramp30' ? 2 : 3);
+      for (const c of stroke.cells) {
+        if (app.tool === 'mine') { dumpMask[c.id] = 0; mineMask[c.id] = 1; mineTargetH[c.id] = c.targetH; }
+        else { mineMask[c.id] = 0; dumpMask[c.id] = dumpCode; dumpTargetH[c.id] = c.targetH; }
+      }
+      if (excavator.state === 'done') excavator.state = 'moveToDig';
+      rebuildPlanVisuals();
+    }
+
+    // ============================================================
+    // 9. Dual-Mode UI Controls & One-Click Presets
+    // ============================================================
+    function setInputMode(mode) {
+      app.inputMode = mode;
+      const isMob = mode === 'mobile';
+      document.getElementById('btn-dev-mobile').className = isMob
+        ? 'dev-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-500/40 border border-sky-400 text-sky-100'
+        : 'dev-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400';
+      document.getElementById('btn-dev-desktop').className = !isMob
+        ? 'dev-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-500/40 border border-sky-400 text-sky-100'
+        : 'dev-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400';
+
+      document.getElementById('mobile-bar').classList.toggle('hidden', !isMob);
+      document.getElementById('hover-hud').classList.toggle('hidden', isMob);
+      document.getElementById('left-dock').classList.toggle('hidden', isMob);
+      document.getElementById('btn-show-dock').classList.add('hidden');
+      setReadout(isMob ? '单指对角拉框规划 · 双指捏合缩放与平移' : '左键对角拉宽×长矩形 · 右键旋转 · 滚轮缩放');
+    }
+
+    function setTool(t) {
+      app.tool = t;
+      document.querySelectorAll('.main-tool').forEach(b => {
+        const on = b.dataset.tool === t;
+        const activeCls = t==='mine' ? 'bg-amber-500/35 border-amber-400 text-amber-100'
+          : t==='dump' ? 'bg-emerald-500/35 border-emerald-400 text-emerald-100'
+          : t==='erase' ? 'bg-rose-500/35 border-rose-400 text-rose-100'
+          : 'bg-sky-500/35 border-sky-400 text-sky-100';
+        b.className = b.className.replace(/bg-\S+|border-\S+|text-\S+/g, '').trim() + ' ' +
+          (on ? activeCls : 'bg-slate-800/80 border-slate-600 text-slate-300');
+      });
+      document.getElementById('panel-mine').classList.toggle('hidden', t !== 'mine');
+      document.getElementById('panel-dump').classList.toggle('hidden', t !== 'dump');
+      document.getElementById('panel-erase').classList.toggle('hidden', t !== 'erase');
+      document.getElementById('mob-sub-mine').classList.toggle('hidden', t !== 'mine');
+      document.getElementById('mob-sub-dump').classList.toggle('hidden', t !== 'dump');
+      document.getElementById('mob-sub-erase').classList.toggle('hidden', t !== 'erase');
+      document.getElementById('mob-sub-orbit').classList.toggle('hidden', t !== 'orbit');
+    }
+
+    function setMineSub(m) {
+      app.mineSub = m;
+      document.querySelectorAll('.mine-mode').forEach(b => {
+        const on = b.dataset.mine === m;
+        b.className = b.className.replace(/bg-\S+|border-\S+|text-\S+/g, '').trim() + ' ' +
+          (on ? 'bg-amber-500/35 border-amber-400 text-amber-100' : 'bg-slate-800/80 border-slate-600 text-slate-300');
+      });
+    }
+
+    function setDumpSub(d) {
+      app.dumpSub = d;
+      document.querySelectorAll('.dump-mode').forEach(b => {
+        const on = b.dataset.dump === d;
+        b.className = b.className.replace(/bg-\S+|border-\S+|text-\S+/g, '').trim() + ' ' +
+          (on ? 'bg-emerald-500/35 border-emerald-400 text-emerald-100' : 'bg-slate-800/80 border-slate-600 text-slate-300');
+      });
+    }
+
+    function cycleSlopeAxis() {
+      const order = ['auto', 'x', 'z'];
+      const labels = { auto: '🔄 坡向:自动', x: '🔄 坡向:东西', z: '🔄 坡向:南北' };
+      app.slopeAxisMode = order[(order.indexOf(app.slopeAxisMode) + 1) % order.length];
+      document.querySelectorAll('.btn-flip-axis').forEach(b => b.textContent = labels[app.slopeAxisMode]);
+    }
+
+    function clearAllPlans() { mineMask.fill(0); dumpMask.fill(0); app.running = false; rebuildPlanVisuals(); }
+    function resetWholeWorld() {
+      app.running = false; app.dugVol = 0; app.dumpedVol = 0; app.bucketVol = 0; app.replanCount = 0;
+      mineMask.fill(0); dumpMask.fill(0); initTerrain(); initFleet(); rebuildPlanVisuals();
+    }
+
+    document.getElementById('btn-dev-mobile').addEventListener('click', () => setInputMode('mobile'));
+    document.getElementById('btn-dev-desktop').addEventListener('click', () => setInputMode('desktop'));
+    document.querySelectorAll('.main-tool').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+    document.querySelectorAll('.mine-mode').forEach(b => b.addEventListener('click', () => setMineSub(b.dataset.mine)));
+    document.querySelectorAll('.dump-mode').forEach(b => b.addEventListener('click', () => setDumpSub(b.dataset.dump)));
+    document.querySelectorAll('.btn-flip-axis').forEach(b => b.addEventListener('click', cycleSlopeAxis));
+
+    document.getElementById('btn-run').addEventListener('click', () => {
+      const { mineCount, dumpCount } = getPlanTotals();
+      if (mineCount === 0 || dumpCount === 0) return;
+      app.running = !app.running;
+      if (app.running && excavator.state === 'done') excavator.state = 'moveToDig';
+      refreshPlanStats();
+    });
+
+    const spdList = [1, 5, 10, 20];
+    document.getElementById('btn-spd-cycle').addEventListener('click', () => {
+      app.speed = spdList[(spdList.indexOf(app.speed) + 1) % spdList.length];
+      document.getElementById('btn-spd-cycle').textContent = app.speed + '×';
+    });
+
+    document.getElementById('btn-xray').addEventListener('click', () => {
+      app.xrayPlan = !app.xrayPlan;
+      const btn = document.getElementById('btn-xray');
+      btn.textContent = app.xrayPlan ? '👁️ 透视:开' : '👁️ 透视:关';
+      btn.className = app.xrayPlan
+        ? 'tool-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-500/30 border border-amber-400 text-amber-100'
+        : 'tool-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-slate-400';
+      rebuildPlanVisuals();
+    });
+
+    document.getElementById('btn-overlay').addEventListener('click', () => {
+      app.showOverlay = !app.showOverlay;
+      terrainUniforms.uShowOverlay.value = app.showOverlay ? 1.0 : 0.0;
+      const btn = document.getElementById('btn-overlay');
+      btn.textContent = app.showOverlay ? '🗺️ 坡度:开' : '🗺️ 坡度:关';
+      btn.className = app.showOverlay
+        ? 'tool-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-500/25 border border-sky-400 text-sky-100'
+        : 'tool-btn px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-slate-400';
+    });
+
+    document.querySelectorAll('.btn-clear-plans').forEach(b => b.addEventListener('click', clearAllPlans));
+    document.getElementById('btn-reset-world').addEventListener('click', resetWholeWorld);
+    document.getElementById('btn-hide-dock').addEventListener('click', () => {
+      document.getElementById('left-dock').classList.add('hidden');
+      if (app.inputMode === 'desktop') document.getElementById('btn-show-dock').classList.remove('hidden');
+    });
+    document.getElementById('btn-show-dock').addEventListener('click', () => {
+      document.getElementById('left-dock').classList.remove('hidden');
+      document.getElementById('btn-show-dock').classList.add('hidden');
+    });
+    document.getElementById('btn-mob-drawer').addEventListener('click', () => {
+      document.getElementById('left-dock').classList.toggle('hidden');
+    });
+
+    function runPresetSea() {
+      resetWholeWorld();
+      setTool('mine'); setMineSub('flat');
+      commitPaintStroke(18, 17, 11, 22);
+      setTool('dump'); setDumpSub('level');
+      commitPaintStroke(27, 16, 33, 24);
+      setTool('orbit');
+      if (app.inputMode === 'mobile') document.getElementById('left-dock').classList.add('hidden');
+    }
+    function runPresetPit30() {
+      resetWholeWorld();
+      setTool('mine'); setMineSub('down30');
+      commitPaintStroke(21, 29, 18, 33);
+      setTool('dump'); setDumpSub('ramp30');
+      commitPaintStroke(22, 7, 29, 13);
+      setTool('orbit');
+      if (app.inputMode === 'mobile') document.getElementById('left-dock').classList.add('hidden');
+    }
+    function runPresetUp45() {
+      resetWholeWorld();
+      setTool('mine'); setMineSub('up30');
+      commitPaintStroke(17, 14, 11, 17);
+      setTool('dump'); setDumpSub('steep45');
+      commitPaintStroke(22, 6, 28, 12);
+      setTool('orbit');
+      if (app.inputMode === 'mobile') document.getElementById('left-dock').classList.add('hidden');
+    }
+    document.querySelectorAll('.preset-sea').forEach(b => b.addEventListener('click', runPresetSea));
+    document.querySelectorAll('.preset-pit30').forEach(b => b.addEventListener('click', runPresetPit30));
+    document.querySelectorAll('.preset-up45').forEach(b => b.addEventListener('click', runPresetUp45));
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'g' || e.key === 'G') document.getElementById('btn-overlay').click();
+      else if (e.key === 'x' || e.key === 'X') document.getElementById('btn-xray').click();
+      else if (e.key === 'r' || e.key === 'R') cycleSlopeAxis();
+      else if (e.key === ' ') { e.preventDefault(); document.getElementById('btn-run').click(); }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Boot!
+    initTerrain();
+    initFleet();
+    setMineSub('flat');
+    setDumpSub('level');
+    setTool('mine');
+    setInputMode(app.inputMode);
+    rebuildPlanVisuals();
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      seaMesh.position.y = SEA_LEVEL + Math.sin(now * 0.0018) * 0.04;
+      stepSimulation(dt);
+      syncVehicleVisuals();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
