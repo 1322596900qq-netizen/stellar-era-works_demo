@@ -115,6 +115,8 @@ public static class C4BlastCapture
         bool hardOk = RunScenario(sim, director, C4SceneType.HardRock, "01_HardRock_Mountain_20x", 3300);
         bool softOk = RunScenario(sim, director, C4SceneType.SoftSoil, "02_SoftSoil_Mountain_20x", 3300);
         bool plainOk = RunScenario(sim, director, C4SceneType.Plain, "03_Plain_Crater_20x", 2600);
+        bool hardPlainOk = RunScenario(sim, director, C4SceneType.HardRockPlain, "04_HardRock_Plain_20x", 2800);
+        plainOk = plainOk && hardPlainOk;
 
         WriteSummary(sim, hardOk, softOk, plainOk);
         Cleanup();
@@ -190,9 +192,9 @@ public static class C4BlastCapture
                    + " cons=" + sim.ConservationPct.ToString("F2"));
                 lastStage = sim.StageIdx;
             }
-            if (scene != C4SceneType.Plain && sim.Finished) break;
+            if (!C4Config.IsPlainScene(scene) && sim.Finished) break;
             // 平原：同一个坑反复下炸到底 + 清运干净后收尾（证明「往下炸能一直炸」）
-            if (scene == C4SceneType.Plain && frames > 120
+            if (C4Config.IsPlainScene(scene) && frames > 120
                 && sim.PlainCurrentPointBottomed() && sim.GroundRubble < 40f) break;
         }
 
@@ -228,7 +230,7 @@ public static class C4BlastCapture
         PS("video_frames=" + FramesPushed + " video_ok=" + VideoOk);
         PS("errors=" + ErrorCount);
         PS("=== 场景结束 " + tag + " ===");
-        return scene == C4SceneType.Plain ? sim.StageIdx >= 8 : sim.Finished;
+        return C4Config.IsPlainScene(scene) ? sim.StageIdx >= 8 : sim.Finished;
     }
 
     // =========================================================

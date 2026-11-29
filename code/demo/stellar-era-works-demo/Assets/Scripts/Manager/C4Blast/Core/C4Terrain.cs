@@ -4,7 +4,7 @@ using UnityEngine;
 namespace C4Blast.Core
 {
     /// <summary>
-    /// C4 demo 地形真源：2D 高度场（平原 / 砂石 / 弹坑） + 3D SDF 山体。
+    /// C4 demo 地形真源：2D 高度场（软土平原 / 硬岩平原 / 砂石 / 弹坑） + 3D SDF 山体。
     /// 复用已签收的 ExcavationV83 平滑 CSG（Smooth Min k=1.6）与自下而上洞底反查算法，
     /// 所有爆破、软土 V 形渐进塌方、砂石流散与 100% 体积守恒统计均在此完成。
     /// </summary>
@@ -44,13 +44,14 @@ namespace C4Blast.Core
             Scene = scene;
             Collapses.Clear();
             CollapseVolAccum = 0f;
+            bool isPlain = C4Config.IsPlainScene(scene);
             for (int z = 0; z < C4Config.VN; z++)
             {
                 for (int x = 0; x < C4Config.VN; x++)
                 {
                     int i = C4Config.VIdx(x, z);
                     float wx = C4Config.G2WX(x), wz = C4Config.G2WZ(z);
-                    BaseH[i] = scene == C4SceneType.Plain ? C4Config.BaseY : C4Config.MountainH(wx, wz);
+                    BaseH[i] = isPlain ? C4Config.BaseY : C4Config.MountainH(wx, wz);
                     CraterAmt[i] = 0f;
                     RubbleH[i] = 0f;
                     EffFloor[i] = BaseH[i];
@@ -63,14 +64,14 @@ namespace C4Blast.Core
 
         void BuildSdf()
         {
+            bool isPlain = C4Config.IsPlainScene(Scene);
             for (int z = 0; z < C4Config.SZ; z++)
             {
                 float wz = C4Config.SdfOz + z * C4Config.SdfStep;
                 for (int x = 0; x < C4Config.SX; x++)
                 {
                     float wx = C4Config.SdfOx + x * C4Config.SdfStep;
-                    float surf = Scene == C4SceneType.Plain ? (C4Config.BaseY - 2f) : C4Config.MountainH(wx, wz);
-                    // 边界平滑过渡到 BaseY，避免体素盒外缘出现硬切台阶（对齐 V83TerrainCore）
+                    float surf = isPlain ? (C4Config.BaseY - 2f) : C4Config.MountainH(wx, wz);
                     int edgeDist = Mathf.Min(Mathf.Min(x, C4Config.SX - 1 - x), Mathf.Min(z, C4Config.SZ - 1 - z));
                     float borderFade = Mathf.Min(1f, edgeDist / 4.0f);
                     float effectiveH = C4Config.BaseY + (surf - C4Config.BaseY) * borderFade;
@@ -87,7 +88,7 @@ namespace C4Blast.Core
             }
         }
 
-        public bool IsMountainScene => Scene != C4SceneType.Plain;
+        public bool IsMountainScene => !C4Config.IsPlainScene(Scene);
 
         // =========================================================
         // 采样（对齐 V83TerrainCore：自下而上找真实洞底 + 双线性插值）
@@ -111,7 +112,6 @@ namespace C4Blast.Core
             return n.y < 0.2f ? Vector3.up : n;
         }
 
-        /// <summary>在 2.0m 原始 SDF 密度场上执行四角双线性插值反查精确洞底/地表高程。</summary>
         public float SampleSdfFloor(float wx, float wz)
         {
             float fx = (wx - C4Config.SdfOx) / C4Config.SdfStep;
@@ -131,7 +131,6 @@ namespace C4Blast.Core
             return a + (b - a) * tz;
         }
 
-        /// <summary>自下而上扫描寻找第一个 实心→空气 零交点：掏洞后自动返回真实隧道洞底。</summary>
         float ColumnFloor(int ix, int iz)
         {
             for (int y = 1; y < C4Config.SY - 1; y++)
@@ -160,6 +159,30 @@ namespace C4Blast.Core
                     EffFloor[id] = SampleSdfFloor(wx, wz);
                 }
             }
+        }
+
+        /// <summary>查找当前存在散料的最深坑底位置，供直升机决定是否吊放挖掘机进坑。</summary>
+        public bool TryGetDeepestRubblePit(out Vector2 pos, out float floorY)
+        {
+            pos = Vector2.zero;
+            floorY = C4Config.BaseY;
+            bool found = false;
+            for (int z = 2; z < C4Config.GridN - 1; z++)
+            {
+                for (int x = 2; x < C4Config.GridN - 1; x++)
+                {
+                    int i = C4Config.VIdx(x, z);
+                    if (RubbleH[i] < 0.04f) continue;
+                    float y = EffFloor[i];
+                    if (!found || y < floorY)
+                    {
+                        found = true;
+                        floorY = y;
+                        pos = new Vector2(C4Config.G2WX(x), C4Config.G2WZ(z));
+                    }
+                }
+            }
+            return found;
         }
 
         // =========================================================
@@ -195,7 +218,7 @@ namespace C4Blast.Core
             return sum * C4Config.CellArea;
         }
 
-        /// <summary>从指定位置铲走最多 want 方砂石，返回实际铲走量（自动清扫 &lt;0.12m³ 微小残渣）。</summary>
+        /// <summary>从指定位置铲走最多 want 方砂石，返回实际铲走量（自动清扫 &lt;0.15m³ 微小残渣）。</summary>
         public float RemoveRubbleAt(float wx, float wz, float radius, float want)
         {
             if (want <= 0f) return 0f;
@@ -207,7 +230,7 @@ namespace C4Blast.Core
             float avail = SumRubbleInRadius(wx, wz, radius);
             if (avail <= 0.005f) return 0f;
 
-            float take = (avail <= want + 0.12f) ? avail : want;
+            float take = (avail <= want + 0.15f) ? avail : want;
             float ratio = Mathf.Clamp01(take / avail);
             for (int z = z0; z <= z1; z++)
             {
@@ -225,13 +248,14 @@ namespace C4Blast.Core
         }
 
         // =========================================================
-        // 爆破：平原碗状深坑 / 山体平滑 CSG 穿山与软土 V 形塌方
+        // 爆破：平原（软土 / 硬岩深坑）与山体平滑 CSG
         // =========================================================
-        /// <summary>平原弹坑：下切清晰干土碗状坑，未炸边缘保持坑状，散土落回坑底与内坡。</summary>
+        /// <summary>平原弹坑：重复爆破逐层加深到底；硬岩地面坑壁更陡峭、石粉对比更鲜明。</summary>
         public float BlastCrater(float cx, float cz)
         {
-            const float R = 9.5f;
-            const float MaxCut = 4.2f;
+            bool hardPlain = Scene == C4SceneType.HardRockPlain;
+            float R = hardPlain ? 8.5f : 9.5f;
+            float maxCut = hardPlain ? 2.4f : 2.8f; // 每次下炸 2.4~2.8m，方便观察“挖空粉末→继续变深”
             float removed = 0f;
             float r2 = R * R;
             int x0 = Mathf.Max(1, (int)C4Config.W2GFX(cx - R));
@@ -250,7 +274,8 @@ namespace C4Blast.Core
                     float d2 = dx * dx + dz * dz;
                     if (d2 > r2) continue;
                     float u = 1f - d2 / r2;
-                    float cutWant = MaxCut * u * u;
+                    float shape = hardPlain ? Mathf.Pow(u, 1.35f) : (u * u);
+                    float cutWant = maxCut * shape;
                     int i = C4Config.VIdx(x, z);
                     float newH = Mathf.Max(C4Config.MinCraterY, BaseH[i] - cutWant);
                     float cut = BaseH[i] - newH;
@@ -263,13 +288,13 @@ namespace C4Blast.Core
             }
             if (removed <= 0.01f) return 0f;
 
-            // 65% 落回弹坑底部与内壁，35% 轻撒在坑口内缘（保持碗状轮廓清晰，不在草地上摊成大片锯齿）
-            DepositRubbleAt(cx, cz, removed * 0.65f, 4.8f);
-            for (int k = 0; k < 8; k++)
+            // 75% 聚在坑底形成立体石粉/砂土堆，25% 轻撒在坑内坡，绝不糊平坑口边缘
+            DepositRubbleAt(cx, cz, removed * 0.75f, 4.4f);
+            for (int k = 0; k < 6; k++)
             {
-                float ang = k * Mathf.PI * 2f / 8f;
-                float rr = R * 0.62f;
-                DepositRubbleAt(cx + Mathf.Cos(ang) * rr, cz + Mathf.Sin(ang) * rr, removed * (0.35f / 8f), 3.6f);
+                float ang = k * Mathf.PI * 2f / 6f;
+                float rr = R * 0.45f;
+                DepositRubbleAt(cx + Mathf.Cos(ang) * rr, cz + Mathf.Sin(ang) * rr, removed * (0.25f / 6f), 3.0f);
             }
             PlainDirty = true;
             RubbleDirty = true;
@@ -291,10 +316,6 @@ namespace C4Blast.Core
             return false;
         }
 
-        /// <summary>
-        /// 复用 V83TerrainCore 的平滑 3D SDF CSG 笔刷（Smooth Min k=1.6），
-        /// 返回本次精确剥离的体素体积（m³），保证 100% 体积守恒且 Surface Nets 洞壁圆润无锯齿。
-        /// </summary>
         float CarveSdfSmooth(float cx, float cy, float cz, float rx, float ry, float rz, bool isSoftSoil, float maxYLimit)
         {
             int minX = Mathf.Max(2, Mathf.FloorToInt((cx - rx * 1.8f - C4Config.SdfOx) / C4Config.SdfStep));
@@ -330,7 +351,6 @@ namespace C4Blast.Core
                         }
                         else
                         {
-                            // 软土：向上 36° 休止角 V 形外扩（对齐 V83TerrainCore）
                             float upY = Mathf.Max(0f, wy - cy);
                             float flareW = rx + upY * 0.72f;
                             float flareZ = rz + upY * 0.55f;
@@ -344,7 +364,6 @@ namespace C4Blast.Core
                         int i3 = C4Config.SIdx(x, y, z);
                         float cur = Rho[i3];
 
-                        // Smooth Min CSG 减法：保留连续梯度，彻底消除硬切方块锯齿
                         float h = Mathf.Max(CsgK - Mathf.Abs(cur - brushSdf), 0f) / CsgK;
                         float next = Mathf.Min(cur, brushSdf) - h * h * CsgK * 0.25f;
 
@@ -363,7 +382,6 @@ namespace C4Blast.Core
             return removed;
         }
 
-        /// <summary>隧道爆破：平滑 CSG 挖掉山体，碎石从洞口自然流散，软土追加 1.5s 渐进 V 形塌方。</summary>
         public float BlastTunnel(float cx, float cz, bool soft)
         {
             float removed = CarveSdfSmooth(
@@ -377,7 +395,6 @@ namespace C4Blast.Core
             SdfDirty = true;
             PlainDirty = true;
 
-            // 碎石从实际爆破掌子面朝洞口外侧自然倾泻，再由休止角松弛向外流散
             float outZ = Mathf.Min(C4Config.PortalSpoilPos.y, cz + 8.5f);
             float ox = cx + ((Mathf.RoundToInt(cz) & 1) == 0 ? 1.5f : -1.5f);
             DepositRubbleAt(ox, outZ, removed * 0.65f, 4.5f);
@@ -395,13 +412,9 @@ namespace C4Blast.Core
             return removed;
         }
 
-        /// <summary>软土塌方累计剥离体积（由仿真层读取后计入 BlastedTotal，保证守恒 100%）。</summary>
         public float CollapseVolAccum { get; private set; }
-
-        /// <summary>取走并清零累计塌方体积。</summary>
         public void DrainCollapseVol() { CollapseVolAccum = 0f; }
 
-        /// <summary>软土塌方：1.5s 内按 V83 V 形休止角自洞顶向上逐级塌陷，剥离体积 1:1 补成流散砂土。</summary>
         public void StepCollapses(float dt)
         {
             if (Collapses.Count == 0) return;
@@ -436,7 +449,7 @@ namespace C4Blast.Core
         }
 
         // =========================================================
-        // 砂石沉积与流散（按总高程 EffFloor + RubbleH 松弛，严格守恒）
+        // 砂石沉积与流散
         // =========================================================
         public void DepositRubbleAt(float wx, float wz, float vol, float radius)
         {
@@ -474,7 +487,6 @@ namespace C4Blast.Core
             PlainDirty = true;
         }
 
-        /// <summary>休止角松弛：按总高程 (EffFloor + RubbleH) 向低处自然滑落，严格守恒，天平周围屏蔽。</summary>
         public void StepRubbleFlow(int iterations)
         {
             float tanStep = C4Config.TanRepose * C4Config.Cell;
