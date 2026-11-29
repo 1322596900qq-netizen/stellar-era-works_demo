@@ -1,4 +1,4 @@
-// 统一科技树数据 v15（严格分时代零折返 DAG · 理论轨 + 时代一/二/三）
+// 统一科技树数据 v16（硬科幻闭环 · 戴森球与拉普拉斯版 · 理论轨 + 时代一/二/三）
 window.ERA_ZONES = [
   {
     "id": "theory",
@@ -11,7 +11,7 @@ window.ERA_ZONES = [
   },
   {
     "id": "era1",
-    "label": "时代一：中世纪拓荒（终点：社会体制）",
+    "label": "时代一：中世纪拓荒（快速序章 · 终点：社会体制）",
     "color": "#d99b66",
     "x": 42,
     "y": 412,
@@ -20,7 +20,7 @@ window.ERA_ZONES = [
   },
   {
     "id": "era2",
-    "label": "时代二：蒸汽与电气化（终点：电灯泡）",
+    "label": "时代二：蒸汽与电气化（快速过渡 · 终点：电灯泡）",
     "color": "#f59e0b",
     "x": 2202,
     "y": 412,
@@ -29,7 +29,7 @@ window.ERA_ZONES = [
   },
   {
     "id": "era3",
-    "label": "时代三：化工、现代重工与信息核能（起点：原油开采 ➔ 终点：太空火箭）",
+    "label": "时代三：化工、自动化流水线与信息核能（起点：原油开采 ➔ 终点：太空火箭）",
     "color": "#38bdf8",
     "x": 4632,
     "y": 412,
@@ -38,7 +38,7 @@ window.ERA_ZONES = [
   },
   {
     "id": "era4",
-    "label": "时代四：星际殖民、行星改造与伊甸园（起点：X射线裂解 ➔ 终极：伊甸园）",
+    "label": "时代四：星际重构、戴森球、拉普拉斯与赤道伊甸园（起点：X射线裂解 ➔ 终极：伊甸园）",
     "color": "#10b981",
     "x": 7872,
     "y": 412,
@@ -183,7 +183,7 @@ window.TECH_NODES = [
       "e1_wheat"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 2,
     "row": 0,
     "x": 600,
@@ -269,7 +269,7 @@ window.TECH_NODES = [
       "e1_wood"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 2,
     "row": 4,
     "x": 600,
@@ -291,7 +291,7 @@ window.TECH_NODES = [
       "e1_mine1"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 3,
     "row": 0,
     "x": 870,
@@ -333,7 +333,7 @@ window.TECH_NODES = [
       "e1_smelt"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 4,
     "row": 0,
     "x": 1140,
@@ -376,7 +376,7 @@ window.TECH_NODES = [
       "e1_smelt",
       "e1_mine1"
     ],
-    "isNew": true,
+    "isNew": false,
     "isUpdated": false,
     "col": 4,
     "row": 2,
@@ -398,7 +398,7 @@ window.TECH_NODES = [
       "e1_smelt2"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 5,
     "row": 0,
     "x": 1410,
@@ -509,7 +509,7 @@ window.TECH_NODES = [
       "e1_port"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 7,
     "row": 0,
     "x": 1950,
@@ -530,7 +530,7 @@ window.TECH_NODES = [
       "e1_regime"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 8,
     "row": 0,
     "x": 2220,
@@ -551,7 +551,7 @@ window.TECH_NODES = [
       "e1_regime"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 8,
     "row": 0,
     "x": 2220,
@@ -573,7 +573,7 @@ window.TECH_NODES = [
       "e1_regime"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 8,
     "row": 1,
     "x": 2220,
@@ -619,7 +619,7 @@ window.TECH_NODES = [
       "e1_ferment"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 9,
     "row": 0,
     "x": 2490,
@@ -661,7 +661,7 @@ window.TECH_NODES = [
       "e2_sulfur"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 9,
     "row": 2,
     "x": 2490,
@@ -705,7 +705,7 @@ window.TECH_NODES = [
       "e1_build2"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 10,
     "row": 0,
     "x": 2760,
@@ -728,7 +728,7 @@ window.TECH_NODES = [
       "t_physics"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 11,
     "row": 0,
     "x": 3030,
@@ -815,7 +815,7 @@ window.TECH_NODES = [
       "e2_build3"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 12,
     "row": 0,
     "x": 3300,
@@ -858,7 +858,7 @@ window.TECH_NODES = [
       "t_thermo"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 12,
     "row": 1,
     "x": 3300,
@@ -923,7 +923,7 @@ window.TECH_NODES = [
       "e2_steam"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 13,
     "row": 0,
     "x": 3570,
@@ -947,7 +947,7 @@ window.TECH_NODES = [
       "t_calc"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 13,
     "row": 1,
     "x": 3570,
@@ -992,7 +992,7 @@ window.TECH_NODES = [
       "e2_boiler"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 14,
     "row": 0,
     "x": 3840,
@@ -1014,7 +1014,7 @@ window.TECH_NODES = [
       "t_em"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 15,
     "row": 0,
     "x": 4110,
@@ -1102,7 +1102,7 @@ window.TECH_NODES = [
       "e1_glass"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 16,
     "row": 0,
     "x": 4380,
@@ -1171,7 +1171,7 @@ window.TECH_NODES = [
       "e2_storage2"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 17,
     "row": 0,
     "x": 4650,
@@ -1218,7 +1218,7 @@ window.TECH_NODES = [
       "e3_oil"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 18,
     "row": 0,
     "x": 4920,
@@ -1241,7 +1241,7 @@ window.TECH_NODES = [
       "e3_oil"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 18,
     "row": 1,
     "x": 4920,
@@ -1264,7 +1264,7 @@ window.TECH_NODES = [
       "e3_oil"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 18,
     "row": 2,
     "x": 4920,
@@ -1286,7 +1286,7 @@ window.TECH_NODES = [
       "e3_oil"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 18,
     "row": 3,
     "x": 4920,
@@ -1297,7 +1297,7 @@ window.TECH_NODES = [
     "era": "era3",
     "icon": "distill",
     "title": "基础原油蒸馏",
-    "desc": "原油初炼制取基础柴油，快速启动早期柴油机械并伴生废气与废水。",
+    "desc": "应用有机化学原理优化原油初炼分馏工艺，高效制取基础柴油，快速启动早期柴油机械并伴生废气与废水。",
     "unlocks": [
       "基础蒸馏器",
       "初级柴油",
@@ -1330,7 +1330,7 @@ window.TECH_NODES = [
       "t_orgchem"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 19,
     "row": 0,
     "x": 5190,
@@ -1458,7 +1458,7 @@ window.TECH_NODES = [
     "prereq": [
       "t_bio"
     ],
-    "isNew": true,
+    "isNew": false,
     "isUpdated": false,
     "col": 20,
     "row": 1,
@@ -1505,7 +1505,7 @@ window.TECH_NODES = [
       "e3_acid"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 20,
     "row": 3,
     "x": 5460,
@@ -1703,7 +1703,7 @@ window.TECH_NODES = [
       "e2_power1"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 21,
     "row": 7,
     "x": 5730,
@@ -1792,7 +1792,7 @@ window.TECH_NODES = [
       "e1_cloth"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 23,
     "row": 1,
     "x": 6270,
@@ -1838,7 +1838,7 @@ window.TECH_NODES = [
       "e1_ferment"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 24,
     "row": 0,
     "x": 6540,
@@ -1932,7 +1932,7 @@ window.TECH_NODES = [
       "e3_chip"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 25,
     "row": 0,
     "x": 6810,
@@ -1954,7 +1954,7 @@ window.TECH_NODES = [
       "e3_chip"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 25,
     "row": 0,
     "x": 6810,
@@ -2018,7 +2018,7 @@ window.TECH_NODES = [
       "t_mobile"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 26,
     "row": 0,
     "x": 7080,
@@ -2288,7 +2288,7 @@ window.TECH_NODES = [
       "e3_nuc1"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 28,
     "row": 0,
     "x": 7620,
@@ -2314,7 +2314,7 @@ window.TECH_NODES = [
       "e3_server_station"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 28,
     "row": 1,
     "x": 7620,
@@ -2337,7 +2337,7 @@ window.TECH_NODES = [
       "e3_titanium"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 28,
     "row": 2,
     "x": 7620,
@@ -2359,7 +2359,7 @@ window.TECH_NODES = [
       "e3_rocket"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 29,
     "row": 0,
     "x": 7890,
@@ -2381,7 +2381,7 @@ window.TECH_NODES = [
       "e4_qcomp"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 33,
     "row": 0,
     "x": 8970,
@@ -2404,7 +2404,7 @@ window.TECH_NODES = [
       "e4_antimatter"
     ],
     "isNew": false,
-    "isUpdated": true,
+    "isUpdated": false,
     "col": 36,
     "row": 0,
     "x": 9780,
