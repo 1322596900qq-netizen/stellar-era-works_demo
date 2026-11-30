@@ -1,4 +1,5 @@
 ﻿# Code pack for Gemini (web): Unity demo tracked sources + cursor对话.md
+# + always include on-disk js_demo/ and blender/ (even if not yet git-added)
 # Excludes FBX / MP4 / PNG and other large binaries.
 # Output: package/stellar-era-works-code_yyyyMMdd_HHmmss.zip
 #
@@ -11,9 +12,9 @@ $ErrorActionPreference = 'Stop'
 
 $repo = Get-RepoRoot
 Write-Host "repo: $repo"
-Write-Host "mode: code (demo + cursor对话.md)"
+Write-Host "mode: code (demo + cursor对话.md + disk js_demo/blender)"
 
-$files = Get-GitTrackedFiles -RepoRoot $repo -PathSpecs @(
+$tracked = Get-GitTrackedFiles -RepoRoot $repo -PathSpecs @(
     'code/demo/stellar-era-works-demo'
 )
 
@@ -22,16 +23,20 @@ $dialogFull = Join-Path $repo $dialog
 if (-not (Test-Path -LiteralPath $dialogFull)) {
     throw "missing $dialog"
 }
-# Prefer tracked path; if gitignored somehow, still force-include via ExtraFiles.
 $trackedDialog = Get-GitTrackedFiles -RepoRoot $repo -PathSpecs @($dialog)
+
+$diskCatalog = Get-DiskFilesUnder -RepoRoot $repo -RelativeDirs @(
+    'code/demo/stellar-era-works-demo/js_demo',
+    'code/demo/stellar-era-works-demo/blender'
+)
+
 $extra = @{}
+$lists = @($tracked, $trackedDialog, $diskCatalog)
 if ($trackedDialog.Count -eq 0) {
     $extra[$dialog] = $dialogFull
 }
-else {
-    $files = @($files) + @($trackedDialog)
-}
 
-Write-Host ("demo files: {0}" -f $files.Count)
+$files = Merge-UniquePaths -Lists $lists
+Write-Host ("demo+catalog files: {0} (disk js_demo/blender extra scan included)" -f $files.Count)
 $result = New-HandoffZip -RepoRoot $repo -ZipStem 'stellar-era-works-code' -RelativeFiles $files -ExtraFiles $extra
-Write-PackSummary $result 'code'
+Write-PackSummary $result 'code' $files
