@@ -27,7 +27,11 @@
 ## 推荐 zip 形态
 
 - 根目录不要再套一层无关文件夹名；若必须有一层，内层第一级仍须是 `code/` 或 `docs/`。
-- 附带一张很短的 `README.txt`（可选，覆盖时会被跳过若不以约定前缀开头——当前脚本会 `SKIP root`；说明文档请放 `docs/...`）。
+- **允许的 zip 根清单**（不复制进仓库，由 `apply_gemini_overlay.ps1` 执行）：
+  - `CLEAN_DIRS_BEFORE_EXTRACT.txt` — 覆盖前整目录删除（每行一个 `code/...` 路径）
+  - `DELETE_FILES.txt` — 覆盖后删除文件（可含 `.meta`）
+  - `PATCH_README.md` / `README.txt` — 说明文档，仅识别不入库
+- 长说明文档请仍放 `docs/...`。
 
 ## 本机一键
 

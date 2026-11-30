@@ -4,24 +4,20 @@
     把 Gemini 交接包按「仓库相对路径」一键覆盖进本仓库。
 
 .DESCRIPTION
-    约定（给 Gemini 的硬约束，也是本脚本的前提）：
-      1. zip / 解压根下的每个文件路径 = 相对 stellar-era-works 仓库根的路径
-         例：code/demo/stellar-era-works-demo/Assets/Scripts/Manager/C4Blast/Core/C4Terrain.cs
-      2. 允许新建尚不存在的目录与文件（会提示 NEW）
-      3. 禁止媒体/大二进制：fbx/mp4/png/jpg/blend/zip 等（与 pack 脚本一致）
-      4. 禁止覆盖 .meta（Unity GUID 由本仓库持有；Gemini 不要交 .meta）
-      5. 禁止覆盖 Library/Temp/Obj/Logs/UserSettings/Build
-
-    用法：
-      powershell -ExecutionPolicy Bypass -File package_script\apply_gemini_overlay.ps1 -Source D:\Download\xxx.zip
-      powershell -ExecutionPolicy Bypass -File package_script\apply_gemini_overlay.ps1 -Source D:\gitcode\...\temp\xxx
-      或双击 apply_gemini_overlay.cmd 后粘贴路径
+    约定：
+      1. zip 内业务文件路径 = 相对仓库根（code/ docs/ package_script/）
+      2. 允许新建目录与文件
+      3. 禁止媒体与 .meta、Library/Temp 等
+      4. 根目录清单（不进仓库，由本脚本执行）：
+         - CLEAN_DIRS_BEFORE_EXTRACT.txt  先整目录删除（每行一个相对路径）
+         - DELETE_FILES.txt               覆盖后删除文件（可含 .meta）
+         - PATCH_README.md / README.txt   说明文档，仅打印摘要，不复制
 
 .PARAMETER Source
-    Gemini zip 完整路径，或已解压目录。
+    Gemini zip 或已解压目录。
 
 .PARAMETER DryRun
-    只列将要覆盖 / 新建的文件，不写盘。
+    只预览，不写盘。
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -33,7 +29,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_common.ps1')
 
 $repo = Get-RepoRoot
-$Source = $Source.Trim().Trim('"')
+$Source = $Source.Trim().Trim('"').Trim("'")
 if (-not (Test-Path -LiteralPath $Source)) { throw "Source not found: $Source" }
 
 $work = $null
@@ -49,15 +45,16 @@ else {
     New-Item -ItemType Directory -Force -Path $work | Out-Null
     Expand-Archive -LiteralPath $Source -DestinationPath $work -Force
     $cleanup = $true
-    # 若 zip 里只有一层同名根目录，下钻一层
     $kids = @(Get-ChildItem -LiteralPath $work -Force)
     if ($kids.Count -eq 1 -and $kids[0].PSIsContainer) {
         $inner = $kids[0].FullName
         $probe = Get-ChildItem -LiteralPath $inner -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($probe) {
             $relProbe = $probe.FullName.Substring($inner.Length + 1) -replace '\\', '/'
-            # 内层已经像仓库路径，则用内层当根；否则保持外层
-            if ($relProbe -match '^(code|docs|art|package_script)/') { $work = $inner }
+            if ($relProbe -match '^(code|docs|package_script)/' -or
+                $relProbe -match '^(DELETE_FILES|CLEAN_DIRS_BEFORE_EXTRACT|PATCH_README)') {
+                $work = $inner
+            }
         }
     }
 }
@@ -72,12 +69,70 @@ $blockedExt = @(
     '.blend', '.blend1', '.zip', '.7z', '.rar', '.dll', '.unitypackage'
 )
 
-$ok = 0; $neu = 0; $skip = 0; $fail = 0
+$manifestNames = @(
+    'DELETE_FILES.txt',
+    'CLEAN_DIRS_BEFORE_EXTRACT.txt',
+    'PATCH_README.md',
+    'README.txt',
+    'README.md'
+)
+
+function Read-ManifestLines {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return @() }
+    Get-Content -LiteralPath $Path -Encoding UTF8 |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ -ne '' -and $_ -notmatch '^\s*#' }
+}
+
+function Assert-SafeRepoRelPath {
+    param([string]$Rel, [switch]$AllowMeta)
+    $n = ($Rel -replace '\\', '/')
+    if ($n -match '\.\.' ) { throw "Unsafe path (contains ..): $Rel" }
+    if ($n -notmatch '^(code|docs|package_script)/') {
+        throw "Path must start with code/ docs/ or package_script/: $Rel"
+    }
+    if ($n -match '(^|/)(Library|Temp|Obj|Logs|UserSettings|MemoryCaptures|Recordings|Build|Builds)(/|$)') {
+        throw "Refusing generated path: $Rel"
+    }
+    $ext = [IO.Path]::GetExtension($n).ToLowerInvariant()
+    if (-not $AllowMeta -and $ext -eq '.meta') { throw "Refusing .meta via clean/delete unless listed for delete: $Rel" }
+    return $n
+}
+
+# ---- 1) CLEAN dirs first ----
+$cleanFile = Join-Path $work 'CLEAN_DIRS_BEFORE_EXTRACT.txt'
+$cleaned = 0
+foreach ($line in (Read-ManifestLines $cleanFile)) {
+    $rel = Assert-SafeRepoRelPath $line
+    $abs = Join-Path $repo ($rel -replace '/', [IO.Path]::DirectorySeparatorChar)
+    if ($DryRun) {
+        Write-Host "CLEAN dir  $rel"
+    }
+    elseif (Test-Path -LiteralPath $abs) {
+        Remove-Item -LiteralPath $abs -Recurse -Force
+        Write-Host "CLEAN dir  $rel" -ForegroundColor Yellow
+        $cleaned++
+    }
+    else {
+        Write-Host "CLEAN miss $rel" -ForegroundColor DarkYellow
+    }
+}
+
+# ---- 2) Copy code/docs/package_script files ----
+$ok = 0; $neu = 0; $skip = 0; $fail = 0; $manifestSkip = 0
 $files = Get-ChildItem -LiteralPath $work -Recurse -File
 foreach ($f in $files) {
     $rel = $f.FullName.Substring($work.Length + 1) -replace '\\', '/'
     $ext = [IO.Path]::GetExtension($rel).ToLowerInvariant()
     $name = [IO.Path]::GetFileName($rel)
+
+    # zip 根清单：不复制进仓库
+    if (($rel -notmatch '/') -and ($manifestNames -contains $name)) {
+        Write-Host "MANIFEST  $rel"
+        $manifestSkip++
+        continue
+    }
 
     if ($blockedExt -contains $ext) {
         Write-Host "SKIP media  $rel" -ForegroundColor DarkYellow
@@ -91,7 +146,6 @@ foreach ($f in $files) {
         Write-Host "SKIP gen    $rel" -ForegroundColor DarkYellow
         $skip++; continue
     }
-    # 必须落在仓库已知树下，防止乱写盘根
     if ($rel -notmatch '^(code|docs|package_script)/') {
         Write-Host "SKIP root   $rel  (path must start with code/ docs/ or package_script/)" -ForegroundColor Red
         $fail++; continue
@@ -115,16 +169,33 @@ foreach ($f in $files) {
     Write-Host "$tag $rel"
 }
 
+# ---- 3) DELETE listed files (after overlay) ----
+$delFile = Join-Path $work 'DELETE_FILES.txt'
+$deleted = 0
+foreach ($line in (Read-ManifestLines $delFile)) {
+    $rel = Assert-SafeRepoRelPath $line -AllowMeta
+    $abs = Join-Path $repo ($rel -replace '/', [IO.Path]::DirectorySeparatorChar)
+    if ($DryRun) {
+        Write-Host "DELETE     $rel"
+    }
+    elseif (Test-Path -LiteralPath $abs) {
+        Remove-Item -LiteralPath $abs -Force
+        Write-Host "DELETE     $rel" -ForegroundColor Yellow
+        $deleted++
+    }
+    else {
+        Write-Host "DELETE miss $rel" -ForegroundColor DarkYellow
+    }
+}
+
 Write-Host ""
 Write-Host "=== overlay done ===" -ForegroundColor Green
-Write-Host "overwrite=$ok  new=$neu  skip=$skip  reject=$fail"
+Write-Host "overwrite=$ok  new=$neu  skip=$skip  reject=$fail  manifests=$manifestSkip  cleanedDirs=$cleaned  deleted=$deleted"
 
-if ($cleanup -and (Test-Path -LiteralPath (Split-Path $work -Parent))) {
-    # 只清本次 Expand 的临时目录（temp\gemini_overlay_*）
-    $top = Join-Path $repo 'temp'
+if ($cleanup) {
     $leaf = Split-Path $work -Leaf
     if ($leaf -like 'gemini_overlay_*') {
-        Remove-Item -LiteralPath (Join-Path $top $leaf) -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
