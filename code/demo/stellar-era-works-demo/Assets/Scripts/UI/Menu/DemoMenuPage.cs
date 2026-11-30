@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TopDesign.TechTree.UI;
 
 /// <summary>
 /// 主菜单页（UI 层，场景入口 Page）：IMGUI 分类折叠列表（类似 Android RecyclerView）。
@@ -56,6 +57,17 @@ public class DemoMenuPage : MonoBehaviour
 
     void Awake()
     {
+        // 顶层设计：科技树等全局文明系统面板
+        var topDesign = new DemoGroup("顶层设计", true);
+        topDesign.cases.Add(new DemoCase("科技树",
+            "自下而上攀升图章式科技树（137 个独一无二专属 Logo · 八边形/圆形奖章 · 打开自动居中当前/最新研究 · 开发者模式一键解锁）",
+            "TechTreePanel", () =>
+            {
+                _visible = false;
+                TechTreePanel.Open(() => { _visible = true; });
+            }));
+        _groups.Add(topDesign);
+
         // 星球：Demo4 / Demo6（按新名称展示）
         var planet = new DemoGroup("星球", true);
         planet.cases.Add(new DemoCase("晨昏线4km星球",
@@ -152,6 +164,10 @@ public class DemoMenuPage : MonoBehaviour
         else if (action == "expand-building")
         {
             for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "建筑";
+        }
+        else if (action == "expand-topdesign")
+        {
+            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "顶层设计";
         }
         else if (action == "expand-foundation")
         {
