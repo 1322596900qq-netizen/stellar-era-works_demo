@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>统一科技树、社会体制与资源批注工作台 v21（社会学研发 + 人类群星闪耀彩蛋弹窗版）</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div id="brandLogo" class="brand-logo"></div>
+      <div class="brand-text">
+        <span class="brand-title">文明演进工作台</span>
+        <span class="brand-ver">v21 · 社会学研发 & 43项群星闪耀弹窗</span>
+      </div>
+    </div>
+
+    <nav class="main-tabs">
+      <button class="tab-btn active" data-tab="tech">统一科技树 <span id="techCountBadge" class="badge"></span></button>
+      <button class="tab-btn" data-tab="regime">社会体制 <span class="badge">5</span></button>
+      <button class="tab-btn" data-tab="resource">全局资源表 <span id="resCountBadge" class="badge"></span></button>
+    </nav>
+
+    <div class="top-actions">
+      <div class="quick-mobile-io-bar">
+        <button id="btnQuickImportJson" class="action-btn import-quick" title="调用手机/电脑本地文件管理器，支持同时多选 persistent_delta_data.json 与 demo_queue_data.json 自动识别恢复">📂 导入JSON</button>
+        <button id="btnQuickExportLatestJson" class="action-btn export-quick-json" title="手机端快捷操作：一键导出最新增量修改 JSON 与 Demo 队列 JSON 文件">⬇️ 导出最新JSON</button>
+      </div>
+      <button id="btnDeviceMode" class="action-btn mobile-toggle" title="切换手机触控友好布局与电脑桌面布局（自动检测也可手动切换）">💻 电脑端</button>
+      <button id="btnDemoView" class="action-btn demo-toggle" title="开启/关闭 Demo 开发视角（关闭后隐藏所有 Demo 标记与队列）">🛠️ Demo 视角: 关</button>
+      <button id="btnPersistFiles" class="action-btn" title="导出/查看独立持久化增量文件与 Demo 队列文件">📁 数据文件</button>
+      <button id="btnTheme" class="action-btn" title="切换日间/夜间模式">☀️ 日间</button>
+      <button id="btnExport" class="action-btn primary">📤 增量导出 <span id="diffBadge" class="diff-badge">0</span></button>
+      <button id="btnBackup" class="action-btn">💾 备份/恢复</button>
+      <button id="btnClear" class="action-btn danger">🗑️ 清空批注</button>
+    </div>
+  </header>
+
+  <!-- ==================== 视图 1：统一科技树 ==================== -->
+  <section id="view-tech" class="view active">
+    <div class="subbar">
+      <div class="era-jumps">
+        <span class="subbar-label">快速定位：</span>
+        <button class="jump-btn era-t" data-jump="theory">理论 & 社会学轨</button>
+        <button class="jump-btn era-1" data-jump="era1">时代一：中世纪</button>
+        <button class="jump-btn era-2" data-jump="era2">时代二：蒸汽电气</button>
+        <button class="jump-btn era-3" data-jump="era3">时代三：现代重工核能</button>
+        <button class="jump-btn era-4" data-jump="era4">时代四：星际与伊甸园</button>
+      </div>
+      <div class="subbar-right">
+        <input id="techSearch" class="search-input" type="text" placeholder="搜索科技节点/解锁项..." />
+        <button id="btnEraNotes" class="action-btn small">📝 时代总批注</button>
+        <button id="btnResetView" class="action-btn small">🎯 重置视角</button>
+      </div>
+    </div>
+
+    <div id="eraNotesDrawer" class="era-notes-bar hidden">
+      <div class="era-note-col">
+        <label>理论科学轨总批注</label>
+        <textarea data-eranote="theory" placeholder="填写理论科学轨的整体修改意见..."></textarea>
+      </div>
+      <div class="era-note-col">
+        <label>时代一：中世纪拓荒总批注</label>
+        <textarea data-eranote="era1" placeholder="填写时代一的整体修改意见..."></textarea>
+      </div>
+      <div class="era-note-col">
+        <label>时代二：蒸汽与电气化总批注</label>
+        <textarea data-eranote="era2" placeholder="填写时代二的整体修改意见..."></textarea>
+      </div>
+      <div class="era-note-col">
+        <label>时代三：现代重工与核能总批注</label>
+        <textarea data-eranote="era3" placeholder="填写时代三的整体修改意见..."></textarea>
+      </div>
+      <div class="era-note-col">
+        <label>时代四：星际殖民与伊甸园总批注</label>
+        <textarea data-eranote="era4" placeholder="填写时代四的整体修改意见..."></textarea>
+      </div>
+    </div>
+
+    <div id="viewport" class="viewport">
+      <div id="world" class="world">
+        <svg id="connections" class="connections"></svg>
+        <div id="eraZones"></div>
+        <div id="nodesLayer"></div>
+      </div>
+      <div class="canvas-hint">鼠标拖拽/单指滑动平移 · 滚轮/双指捏合缩放 · 点击节点查看依赖与批注</div>
+    </div>
+
+    <!-- 右侧节点详情与批注抽屉 -->
+    <aside id="inspector" class="inspector">
+      <div class="insp-header">
+        <div id="inspIcon" class="insp-icon"></div>
+        <div class="insp-titles">
+          <div id="inspEra" class="insp-era"></div>
+          <h2 id="inspTitle" class="insp-title"></h2>
+        </div>
+        <button id="btnCloseInsp" class="close-btn">&times;</button>
+      </div>
+
+      <div class="insp-body">
+
+        <div class="insp-card demo-insp-card demo-only">
+          <h4>🛠️ Demo 队列与开发状态（仅 Demo 视角可见）</h4>
+          <div class="demo-btn-row">
+            <button id="btnInspAddQueue" class="demo-act-btn add-q">➕ 加入 Demo 队列</button>
+            <button id="btnInspMarkDev" class="demo-act-btn done-q">✅ 标记已开发</button>
+            <button id="btnInspMarkSkip" class="demo-act-btn skip-q">🚫 标记不需要开发</button>
+            <button id="btnInspRemQueue" class="demo-act-btn del-q">🗑️ 移出队列</button>
+          </div>
+          <label style="display:block;font-size:11px;color:var(--text-muted);margin-bottom:4px;">该节点在 Demo 视角下的专属批注（与本体批注独立，关闭 Demo 视角即隐藏）：</label>
+          <textarea id="inspDemoNote" rows="3" placeholder="记录该节点的 Demo 实现思路、卡点或美术/逻辑备注..."></textarea>
+        </div>
+
+        <div class="insp-card">
+          <h4>定位与说明</h4>
+          <p id="inspDesc"></p>
+          <blockquote id="inspStory" class="insp-story-box hidden"></blockquote>
+          <button id="btnInspStarlightModal" class="action-btn small insp-story-trigger hidden">✦ 触发解锁彩蛋弹窗（体验对话回应）</button>
+        </div>
+
+        <div class="insp-card">
+          <h4>解锁建筑 / 物品 / 机制</h4>
+          <div id="inspUnlocks" class="tag-list"></div>
+        </div>
+
+        <div class="insp-card">
+          <h4>依赖关系</h4>
+          <div class="dep-row"><span class="dep-label up">上游前置：</span><span id="inspPrereq"></span></div>
+          <div class="dep-row"><span class="dep-label down">下游解锁：</span><span id="inspNext"></span></div>
+        </div>
+
+        <div class="insp-card">
+          <h4>审核状态</h4>
+          <div class="status-group" id="inspStatusGroup">
+            <button class="st-btn" data-st="keep">保留</button>
+            <button class="st-btn" data-st="pending">待定</button>
+            <button class="st-btn" data-st="drop">删减</button>
+          </div>
+        </div>
+
+        <div class="insp-card">
+          <h4>我的节点批注</h4>
+          <textarea id="inspNote" rows="5" placeholder="输入对该科技的修改意见、前后置调整或新想法..."></textarea>
+          <div class="quick-tags">
+            <button class="qtag" data-text="前置需要调整：">+前置调整</button>
+            <button class="qtag" data-text="需要拆分为两个科技：">+拆分</button>
+            <button class="qtag" data-text="与某科技合并：">+合并</button>
+            <button class="qtag" data-text="补充配方/资源：">+补资源</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ==================== 视图 2：社会体制（单槽位） ==================== -->
+  <section id="view-regime" class="view">
+    <div class="regime-container">
+      <div class="regime-top-bar">
+        <div class="active-regime-banner">
+          <div id="activeRegimeIcon" class="active-regime-icon"></div>
+          <div>
+            <div class="banner-label">当前激活社会体制（单槽位 · 开局默认保守主义）</div>
+            <div id="activeRegimeName" class="banner-title"></div>
+            <div id="activeRegimeRule" class="banner-sub"></div>
+          </div>
+        </div>
+        <div class="regime-global-note">
+          <label>社会体制全局总批注</label>
+          <textarea id="regimeGlobalNote" placeholder="记录体制切换冷却、稳定度代价或整体设计想法..."></textarea>
+        </div>
+      </div>
+
+      <div class="endgame-box">
+        <h3>终局体制【星际共同体】三条统一路线</h3>
+        <div class="endgame-routes">
+          <div class="route-card route-war">
+            <div class="route-title">路线 A：武力统一（单一文明）</div>
+            <p>适用：<strong>集权主义 ➔ 星际殖民主义</strong>（无法走联邦路线）</p>
+            <p>达成条件：军事消灭其余所有文明。</p>
+          </div>
+          <div class="route-card route-eco">
+            <div class="route-title">路线 B：经济吞并（单一文明联邦）</div>
+            <p>适用：<strong>自由主义</strong></p>
+            <p>达成条件：通过贸易与金融渗透，将所有其他文明变为<strong>经济傀儡</strong>。</p>
+          </div>
+          <div class="route-card route-tech">
+            <div class="route-title">路线 C：科技合并（单一文明联邦）</div>
+            <p>适用：<strong>集体主义</strong></p>
+            <p>达成条件：科技领先所有其他文明<strong>整整一个时代</strong>，要求全文明合并。</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="regimeGrid" class="regime-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 视图 3：全局资源表 ==================== -->
+  <section id="view-resource" class="view">
+    <div class="resource-container">
+      <div class="res-toolbar">
+        <input id="resSearch" class="search-input" type="text" placeholder="搜索资源名称、来源或用途..." />
+        <select id="resCatFilter" class="select-input">
+          <option value="all">全部分类</option>
+        </select>
+        <select id="resEraFilter" class="select-input">
+          <option value="all">全部时代</option>
+          <option value="时代一">时代一：中世纪</option>
+          <option value="时代二">时代二：蒸汽电气</option>
+          <option value="时代三">时代三：现代重工核能</option>
+          <option value="时代四">时代四：星际与伊甸园</option>
+        </select>
+        <button id="btnAddRes" class="action-btn primary">＋ 新增自定义资源</button>
+      </div>
+
+      <div class="res-table-wrap">
+        <table class="res-table">
+          <thead>
+            <tr>
+              <th style="width:150px">资源名称</th>
+              <th style="width:95px">所属时代</th>
+              <th style="width:110px">分类</th>
+              <th style="width:170px">产出/解锁来源</th>
+              <th style="width:210px">主要用途</th>
+              <th style="width:95px">状态</th>
+              <th>我的用途与修改批注（行内直接编辑）</th>
+            </tr>
+          </thead>
+          <tbody id="resTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 导出弹窗 ==================== -->
+  <div id="exportModal" class="modal hidden">
+    <div class="modal-content large">
+      <div class="modal-header">
+        <h3>导出批注（Markdown）</h3>
+        <div class="export-mode-toggle">
+          <button id="btnModeDelta" class="mode-btn active">增量导出（省 Token）</button>
+          <button id="btnModeFull" class="mode-btn">全量导出</button>
+        </div>
+        <button class="close-btn" data-close="exportModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="exportSummary" class="export-summary"></div>
+        <textarea id="exportOutput" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCopyExport" class="action-btn primary">📋 一键复制发给 AI</button>
+        <button class="action-btn" data-close="exportModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 备份/恢复弹窗 ==================== -->
+  <div id="backupModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>JSON 批注备份与恢复</h3>
+        <button class="close-btn" data-close="backupModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-tip">可导出当前全部批注为 JSON 文件，或粘贴之前备份的 JSON 进行恢复。</p>
+        <textarea id="backupJsonArea" rows="10" placeholder="粘贴 JSON 备份内容..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button id="btnDownloadJson" class="action-btn primary">⬇️ 下载 JSON 备份</button>
+        <button id="btnImportJson" class="action-btn">⬆️ 从文本框导入恢复</button>
+        <button class="action-btn" data-close="backupModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 新增资源弹窗 ==================== -->
+  <div id="addResModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>新增自定义资源</h3>
+        <button class="close-btn" data-close="addResModal">&times;</button>
+      </div>
+      <div class="modal-body form-grid">
+        <label>资源名称 *<input id="newResName" type="text" placeholder="如：稀土矿 / 氦-3" /></label>
+        <label>所属时代
+          <select id="newResEra">
+            <option value="时代一">时代一</option>
+            <option value="时代二">时代二</option>
+            <option value="时代三">时代三</option>
+            <option value="时代四" selected>时代四</option>
+          </select>
+        </label>
+        <label>分类<input id="newResCat" type="text" placeholder="如：矿产 / 能源 / 化工 / 建材" value="矿产" /></label>
+        <label>产出/解锁来源<input id="newResSrc" type="text" placeholder="如：深层采矿" /></label>
+        <label>主要用途<input id="newResUse" type="text" placeholder="如：制造永磁体与芯片" /></label>
+        <label>我的批注<textarea id="newResNote" rows="3" placeholder="可选填写详细规划..."></textarea></label>
+      </div>
+      <div class="modal-footer">
+        <button id="btnConfirmAddRes" class="action-btn primary">确认添加</button>
+        <button class="action-btn" data-close="addResModal">取消</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- ==================== Demo 队列浮动面板（仅 Demo 视角可见） ==================== -->
+  <div id="demoQueueDrawer" class="demo-queue-drawer demo-only">
+    <div class="demo-queue-head">
+      <div class="demo-queue-title">
+        <span>📋 我的 Demo 队列</span>
+        <span id="demoQueueBadge" class="badge">0</span>
+      </div>
+      <div class="demo-queue-tools">
+        <button id="btnAddCurrentToQueue" class="action-btn small primary" title="将当前选中的科技/资源加入 Demo 队列">＋ 选定入列</button>
+        <button id="btnExportDemoFile" class="action-btn small" title="下载独立 Demo 队列数据文件">💾 队列文件</button>
+        <button id="btnToggleQueueCollapse" class="action-btn small">收起</button>
+      </div>
+    </div>
+    <div class="demo-queue-body">
+      <div class="demo-q-filter-bar">
+        <select id="demoQueueFilter" class="select-input" style="flex:1">
+          <option value="queued" selected>仅看队列中（待开发）</option>
+          <option value="all">全部记录（含已开发/无需）</option>
+          <option value="developed">仅看已开发</option>
+          <option value="no_need">仅看不需要开发</option>
+        </select>
+        <button id="btnClearNoNeed" class="action-btn small danger" title="清理标记为不需要开发的项">清理无需开发</button>
+      </div>
+      <div id="demoQueueList"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 独立持久化数据文件管理弹窗 ==================== -->
+  <div id="persistFilesModal" class="modal hidden">
+    <div class="modal-content large">
+      <div class="modal-header">
+        <h3>独立持久化数据文件（增量修改文件 & Demo 队列文件）</h3>
+        <button class="close-btn" data-close="persistFilesModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-mode-toggle" style="margin-bottom:6px;">
+          <button id="btnTabDeltaFile" class="mode-btn active">1. 增量修改持久化文件 (persistent_delta_data.json)</button>
+          <button id="btnTabDemoFile" class="mode-btn">2. Demo 队列持久化文件 (demo_queue_data.json)</button>
+        </div>
+        <div id="persistFileSummary" class="export-summary"></div>
+        <textarea id="persistFilePreview" rows="13"></textarea>
+      </div>
+      <div class="modal-body" style="padding-top:0;">
+        <div class="modal-tip" style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);padding:8px 10px;border-radius:6px;line-height:1.5;">
+          💡 <strong>同目录 JSON 直写说明</strong>：浏览器默认沙盒无法静默改写本地硬盘文件，同目录下已为你预置 <code>persistent_delta_data.json</code> 与 <code>demo_queue_data.json</code>。点击下方<strong>「🔗 关联同目录 JSON 直写」</strong>选中它们一次后，之后每次修改都会<strong>自动直接覆写进同目录 JSON 文件</strong>；手机端或非 Chromium 浏览器可使用「下载/覆盖保存」。
+        </div>
+      </div>
+      <div class="modal-footer" style="flex-wrap:wrap;">
+        <button id="btnModalPickMultiJson" class="action-btn import-quick">📂 选择本地 JSON 恢复（支持多选）</button>
+        <button id="btnModalExportBothJson" class="action-btn export-quick-json">⬇️ 一键导出两个最新 JSON</button>
+        <button id="btnBindLocalJson" class="action-btn primary" style="background:#059669;border-color:#059669;">🔗 关联同目录 JSON 自动直写</button>
+        <button id="btnDownloadPersistFile" class="action-btn primary">⬇️ 下载当前页 JSON</button>
+        <button id="btnApplyPersistText" class="action-btn">⬆️ 应用文本框修改</button>
+        <button class="action-btn" data-close="persistFilesModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <input id="multiJsonFileInput" type="file" accept=".json,application/json" multiple style="display:none" />
+  
+  <!-- ==================== v21: 人类群星闪耀时 · 解锁仪式感弹窗 ==================== -->
+  <div id="starlightModal" class="starlight-modal hidden">
+    <div id="starlightCard" class="starlight-card">
+      <div class="starlight-badge">✦ 人类群星闪耀时 ✦</div>
+      <div id="starlightIconRing" class="starlight-icon-ring"></div>
+      <div id="starlightEraTag" class="starlight-era-tag"></div>
+      <h2 id="starlightTitle" class="starlight-title"></h2>
+      <blockquote id="starlightQuote" class="starlight-quote"></blockquote>
+      <div class="starlight-prompt-tip">—— 作为文明的领航者，你将如何回应这段历史？</div>
+      <button id="btnStarlightReply" class="starlight-reply-btn"></button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="icons.js"></script>
+  <script src="data_eras123.js"></script>
+  <script src="data_era4_space.js"></script>
+  <script src="data_meta.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

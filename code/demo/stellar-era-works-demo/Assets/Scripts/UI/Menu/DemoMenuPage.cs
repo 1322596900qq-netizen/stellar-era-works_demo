@@ -60,7 +60,7 @@ public class DemoMenuPage : MonoBehaviour
         // 顶层设计：科技树等全局文明系统面板
         var topDesign = new DemoGroup("顶层设计", true);
         topDesign.cases.Add(new DemoCase("科技树",
-            "自下而上攀升图章式科技树（137 个独一无二专属 Logo · 八边形/圆形奖章 · 打开自动居中当前/最新研究 · 开发者模式一键解锁）",
+            "自下而上攀升图章式科技树（143 个独一无二专属 Logo（含社会学与五大意识形态研发 · 43 项人类群星闪耀解锁弹窗 · 开发者模式一键解锁））",
             "TechTreePanel", () =>
             {
                 _visible = false;

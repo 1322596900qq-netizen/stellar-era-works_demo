@@ -55,6 +55,8 @@ namespace TopDesign.TechTree.Core
         public string icon;
         public string title;
         public string desc;
+        public string story;
+        public string storyResponse;
         public string[] unlocks;
         public string[] prereq;
         public int col;
@@ -66,13 +68,15 @@ namespace TopDesign.TechTree.Core
         public TechNodeData(
             string id, string era, string icon, string title, string desc,
             string[] unlocks, string[] prereq, int col, int row, float x, float y,
-            TechNodeShape shape = TechNodeShape.Octagon)
+            TechNodeShape shape = TechNodeShape.Octagon, string story = "", string storyResponse = "")
         {
             this.id = id;
             this.era = era;
             this.icon = icon;
             this.title = title;
             this.desc = desc;
+            this.story = story ?? "";
+            this.storyResponse = storyResponse ?? "";
             this.unlocks = unlocks ?? Array.Empty<string>();
             this.prereq = prereq ?? Array.Empty<string>();
             this.col = col;

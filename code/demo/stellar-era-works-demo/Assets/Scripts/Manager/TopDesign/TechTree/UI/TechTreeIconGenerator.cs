@@ -6,7 +6,7 @@ namespace TopDesign.TechTree.UI
 {
     /// <summary>
     /// 科技树专属矢量栅格徽标生成器：
-    /// 1. 为全部 137 个科技节点生成 100% 独一无二的抗锯齿专属 Logo（零外部图片依赖）；
+    /// 1. 为全部 143 个科技节点生成 100% 独一无二的抗锯齿专属 Logo（零外部图片依赖）；
     /// 2. 生成八边形、大型双边八边形、圆形奖章底框纹理，还原自下而上攀升的图章式视觉体系。
     /// </summary>
     public static class TechTreeIconGenerator
@@ -1035,6 +1035,47 @@ namespace TopDesign.TechTree.UI
                     c.Ellipse(0.46f, 0.54f, 0.11f, 0.08f, 0.2f, colEmerald);
                     c.EllipseRing(0.50f, 0.50f, 0.38f, 0.13f, -0.35f, 0.055f, colGold);
                     c.EllipseRing(0.50f, 0.50f, 0.38f, 0.13f, -0.35f, 0.02f, colMint);
+                    break;
+                case "t_sociology":
+                    c.Ring(0.50f, 0.50f, 0.32f, 0.025f, colViolet);
+                    c.Line(0.50f, 0.70f, 0.30f, 0.36f, 0.035f, colGold);
+                    c.Line(0.50f, 0.70f, 0.70f, 0.36f, 0.035f, colGold);
+                    c.Line(0.30f, 0.36f, 0.70f, 0.36f, 0.035f, colGold);
+                    c.Circle(0.50f, 0.70f, 0.09f, colCream);
+                    c.Circle(0.30f, 0.36f, 0.08f, colSky);
+                    c.Circle(0.70f, 0.36f, 0.08f, colMint);
+                    break;
+                case "t_soc_conservative":
+                    c.Polygon(new Vector2[]{ new(0.50f,0.82f), new(0.78f,0.68f), new(0.72f,0.34f), new(0.50f,0.18f), new(0.28f,0.34f), new(0.22f,0.68f) }, colAmber);
+                    c.Polygon(new Vector2[]{ new(0.50f,0.74f), new(0.70f,0.64f), new(0.65f,0.38f), new(0.50f,0.26f), new(0.35f,0.38f), new(0.30f,0.64f) }, colDarkWood);
+                    c.Rect(0.46f, 0.36f, 0.08f, 0.30f, colGold);
+                    c.Rect(0.36f, 0.50f, 0.28f, 0.07f, colGold);
+                    break;
+                case "t_soc_liberal":
+                    c.Line(0.50f, 0.22f, 0.50f, 0.78f, 0.04f, colGold);
+                    c.Line(0.24f, 0.68f, 0.76f, 0.68f, 0.035f, colSky);
+                    c.Triangle(0.16f, 0.44f, 0.36f, 0.44f, 0.26f, 0.66f, colCyan);
+                    c.Triangle(0.64f, 0.44f, 0.84f, 0.44f, 0.74f, 0.66f, colCyan);
+                    c.Rect(0.34f, 0.18f, 0.32f, 0.07f, colGold);
+                    c.Star(0.50f, 0.82f, 0.08f, 0.03f, 4, colWhite);
+                    break;
+                case "t_soc_authoritarian":
+                    c.Star(0.50f, 0.52f, 0.32f, 0.13f, 5, colCrimson);
+                    c.Star(0.50f, 0.52f, 0.16f, 0.07f, 5, colGold);
+                    c.Line(0.50f, 0.18f, 0.50f, 0.84f, 0.03f, colWhite);
+                    break;
+                case "t_soc_collectivist":
+                    c.Ring(0.50f, 0.50f, 0.30f, 0.06f, colEmerald);
+                    c.Line(0.50f, 0.20f, 0.50f, 0.80f, 0.035f, colMint);
+                    c.Line(0.20f, 0.50f, 0.80f, 0.50f, 0.035f, colMint);
+                    c.Circle(0.50f, 0.50f, 0.12f, colGold);
+                    c.Circle(0.50f, 0.50f, 0.05f, colWhite);
+                    break;
+                case "t_soc_interstellar":
+                    c.Circle(0.50f, 0.50f, 0.18f, colSky);
+                    c.EllipseRing(0.50f, 0.50f, 0.36f, 0.14f, -0.42f, 0.045f, colViolet);
+                    c.EllipseRing(0.50f, 0.50f, 0.36f, 0.14f, 0.42f, 0.03f, colCyan);
+                    c.Star(0.76f, 0.72f, 0.09f, 0.03f, 4, colGold);
                     break;
                 default:
                     c.Ring(0.50f, 0.50f, 0.26f, 0.05f, colGold);
