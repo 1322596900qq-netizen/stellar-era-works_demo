@@ -1,7 +1,6 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using TopDesign.TechTree.UI;
 
 /// <summary>
 /// 主菜单页（UI 层，场景入口 Page）：IMGUI 分类折叠列表（类似 Android RecyclerView）。
@@ -38,8 +37,10 @@ public class DemoMenuPage : MonoBehaviour
     /// <summary>分类列表滚动位置（五组全展开时超出一屏）。</summary>
     Vector2 _scroll;
     /// <summary>懒加载的 IMGUI 样式。</summary>
-    GUIStyle _titleStyle, _subStyle, _groupText, _cardTitle, _cardSub, _btnStyle, _triStyle, _emptyStyle;
+    GUIStyle _titleStyle, _subStyle, _groupText, _cardTitle, _cardSub, _btnStyle, _triStyle, _emptyStyle, _warnStyle;
     bool _stylesReady;
+    string _statusMsg;
+    float _statusUntil;
 
     const float HeaderH = 52f;
     const float CardH = 118f;
@@ -69,7 +70,7 @@ public class DemoMenuPage : MonoBehaviour
         _groups.Add(topDesign);
 
         // 星球：Demo4 / Demo6（按新名称展示）
-        var planet = new DemoGroup("星球", true);
+        var planet = new DemoGroup("星球", false);
         planet.cases.Add(new DemoCase("晨昏线4km星球",
             "4km 直径 · 运行时程序化地形 · 大气海洋 · 森林低山 · 晨昏线光照", "Demo4PlanetTerrain"));
         planet.cases.Add(new DemoCase("4大陆6km直径星球",
@@ -119,8 +120,11 @@ public class DemoMenuPage : MonoBehaviour
         // 城镇：3D 道路拓扑 + 多边形分区 + 按需生长 + 木材经济
         var town = new DemoGroup("城镇", false);
         town.cases.Add(new DemoCase("3D 城镇道路与分区规划",
-            "800m 世界 · 3.5m 土路 / 7.0m 石路 · 禁止横穿与 ≤6 支路圆形路口 · CS2 多边形分区 · 5 种街区风格 · 100 人按需生长 · 木材经济与四项需求",
+            "800m 世界 · 2.0m 二级路 / 3.5m 土路 / 7.0m 石路 · 禁止横穿与 ≤6 支路圆形路口 · CS2 多边形分区 · 5 种街区风格 · 100 人按需生长",
             "CityBuilderDemo"));
+        town.cases.Add(new DemoCase("中世纪城市演化 IDemo（竞争文明 AI）",
+            "4KM 平原 · 贴路多边形规划 · 先发散后成环拆迁 · 低密小木屋 / 中密一层 / 高密二层中世纪建筑 · 农田粮仓运粮马车 · 90天/年与23~07夜休 · Esc 退出",
+            "CityEvolutionDemo"));
         _groups.Add(town);
 
         // 未分类
@@ -164,10 +168,6 @@ public class DemoMenuPage : MonoBehaviour
         else if (action == "expand-building")
         {
             for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "建筑";
-        }
-        else if (action == "expand-topdesign")
-        {
-            for (int i = 0; i < _groups.Count; i++) _groups[i].expanded = _groups[i].name == "顶层设计";
         }
         else if (action == "expand-foundation")
         {
@@ -214,6 +214,11 @@ public class DemoMenuPage : MonoBehaviour
         {
             fontSize = 15, alignment = TextAnchor.MiddleLeft,
             normal = { textColor = new Color(0.52f, 0.58f, 0.68f) }
+        };
+        _warnStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
+            normal = { textColor = new Color(1f, 0.45f, 0.40f) }
         };
         _stylesReady = true;
     }
@@ -285,6 +290,15 @@ public class DemoMenuPage : MonoBehaviour
         }
 
         GUI.EndScrollView();
+
+        if (!string.IsNullOrEmpty(_statusMsg) && Time.unscaledTime < _statusUntil)
+        {
+            Rect bar = new Rect(pad, h - 34f, listW, 28f);
+            GUI.color = new Color(0.28f, 0.06f, 0.06f, 0.94f);
+            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(bar, _statusMsg, _warnStyle);
+        }
     }
 
     /// <summary>预计算滚动内容高度（与 OnGUI 的累加保持一致）。</summary>
@@ -323,10 +337,33 @@ public class DemoMenuPage : MonoBehaviour
         {
             _visible = false;
             SceneManager.LoadScene(c.scene);
+            return;
         }
-        else
+
+        // 兜底直启：即使 CityEvolutionDemo.unity 未进 Build Settings（例如编辑器直接 Play），也能直接启动导演进入场景
+        if (c.scene == "CityEvolutionDemo")
         {
-            Debug.LogWarning("[DemoMenu] " + c.scene + " 未加入 Build Settings。");
+            LaunchCityEvolutionFallback();
+            return;
         }
+
+        _statusMsg = "无法打开「" + c.title + "」：场景 " + c.scene + " 未加入 Build Settings，请先执行 Setup 或重新打包。";
+        _statusUntil = Time.unscaledTime + 6f;
+        Debug.LogWarning("[DemoMenu] " + c.scene + " 未加入 Build Settings。");
+    }
+
+    void LaunchCityEvolutionFallback()
+    {
+        _visible = false;
+        Scene active = SceneManager.GetActiveScene();
+        GameObject[] roots = active.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            if (roots[i] != null && roots[i] != gameObject)
+                Destroy(roots[i]);
+        }
+        var go = new GameObject("CityEvolutionDemo");
+        go.AddComponent<CityEvolution.UnityView.CityEvolutionDirector>();
+        Debug.Log("[DemoMenu] CityEvolutionDemo 未在 Build Settings 中，已启用运行时直启兜底。");
     }
 }

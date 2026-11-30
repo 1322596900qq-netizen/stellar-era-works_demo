@@ -1,3 +1,4 @@
+﻿using System.Collections.Generic;
 using UnityEngine;
 using CityBuilder.Core;
 
@@ -10,6 +11,7 @@ namespace CityBuilder.UnityView
     public sealed class CityHudView : MonoBehaviour
     {
         public const int HudLayer = 30;
+        const int HudFontSize = 48;
 
         Camera _cam;
         Transform _root;
@@ -60,7 +62,6 @@ namespace CityBuilder.UnityView
             _barSpiritMat = MakeMat("HudBarSpirit", new Color(0.72f, 0.42f, 0.95f, 1f));
             _barLockMat = MakeMat("HudBarLock", new Color(0.35f, 0.35f, 0.38f, 1f));
 
-            // 左侧面板（左下角锚点 + 尺寸）
             _panelBg = Quad("HudPanelBg", _panelMat, new Vector3(-8.85f, 1.02f, 0.5f), new Vector2(5.5f, 3.95f));
 
             _title = MakeText("3D 城镇道路与分区规划", new Vector3(-8.65f, 4.42f, 0f), 0.34f, new Color(0.95f, 0.98f, 1f), TextAnchor.LowerLeft);
@@ -83,7 +84,7 @@ namespace CityBuilder.UnityView
             _tool = MakeText("", new Vector3(8.72f, 4.72f, 0f), 0.30f, new Color(1f, 0.94f, 0.62f), TextAnchor.LowerRight);
             _speed = MakeText("", new Vector3(8.72f, 4.34f, 0f), 0.26f, new Color(0.75f, 0.92f, 1f), TextAnchor.LowerRight);
             _notice = MakeText("", new Vector3(0f, -4.35f, 0f), 0.34f, new Color(1f, 0.95f, 0.55f), TextAnchor.LowerCenter);
-            _hint = MakeText("左键：铺路/拉分区　右键：旋转视角　中键：平移　滚轮：缩放　ESC：返回主菜单",
+            _hint = MakeText("左键：铺路/拉分区　右键：平移　中键：旋转视角　滚轮：缩放　ESC：返回主菜单",
                 new Vector3(-8.7f, -4.82f, 0f), 0.21f, new Color(0.82f, 0.9f, 1f), TextAnchor.LowerLeft);
         }
 
@@ -101,7 +102,7 @@ namespace CityBuilder.UnityView
             go.transform.localPosition = pos;
             go.transform.localScale = new Vector3(size.x, size.y, 1f);
             var mesh = new Mesh { name = name + "Mesh" };
-            mesh.SetVertices(new System.Collections.Generic.List<Vector3>
+            mesh.SetVertices(new List<Vector3>
             {
                 new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f),
                 new Vector3(0f, 1f, 0f), new Vector3(1f, 1f, 0f)
@@ -130,16 +131,14 @@ namespace CityBuilder.UnityView
                 return tm;
             }
             tm.font = font;
-            tm.fontSize = 64;
+            tm.fontSize = HudFontSize;
             tm.characterSize = 0.1f;
             tm.anchor = anchor;
             tm.alignment = TextAlignment.Left;
             tm.color = color;
             tm.text = text;
-            // TextMesh 带 [RequireComponent(MeshRenderer)]，AddComponent 时渲染器已自动挂好
             var mr = go.GetComponent<MeshRenderer>();
             if (mr == null) mr = go.AddComponent<MeshRenderer>();
-            // 动态字体在首次取字前 font.material 为 null，自己建一份共享材质并在图集重建时刷新贴图
             mr.sharedMaterial = FontMat(font, text);
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
@@ -149,10 +148,12 @@ namespace CityBuilder.UnityView
         }
 
         static Material _fontMat;
+        static bool _fontAtlasDirty;
 
         static Material FontMat(Font font, string text)
         {
-            font.RequestCharactersInTexture(text, 64, FontStyle.Normal);
+            if (!string.IsNullOrEmpty(text))
+                font.RequestCharactersInTexture(text, HudFontSize, FontStyle.Normal);
             if (_fontMat == null)
             {
                 Material baseMat = font.material;
@@ -175,8 +176,29 @@ namespace CityBuilder.UnityView
 
         static void OnFontTextureRebuilt(Font f)
         {
-            if (_fontMat == null || f == null || f.material == null) return;
-            _fontMat.mainTexture = f.material.mainTexture;
+            // 严格过滤字体实例：防止主菜单或 IMGUI 字体图集重建时把 HUD 贴图覆盖成错位乱码
+            if (_fontMat == null || _font == null || f != _font) return;
+            if (f.material != null) _fontMat.mainTexture = f.material.mainTexture;
+            _fontAtlasDirty = true;
+        }
+
+        void FlushFontAtlasIfDirty()
+        {
+            if (!_fontAtlasDirty || _font == null || _fontMat == null) return;
+            _fontAtlasDirty = false;
+            if (_font.material != null) _fontMat.mainTexture = _font.material.mainTexture;
+            for (int i = 0; i < _textItems.Count; i++)
+            {
+                var it = _textItems[i];
+                if (it.Tm == null) continue;
+                string cur = it.Tm.text;
+                if (!string.IsNullOrEmpty(cur))
+                    _font.RequestCharactersInTexture(cur, HudFontSize, FontStyle.Normal);
+                var mr = it.Tm.GetComponent<MeshRenderer>();
+                if (mr != null) mr.sharedMaterial = _fontMat;
+                it.FittedText = null;
+                _textItems[i] = it;
+            }
         }
 
         struct TextItem
@@ -186,14 +208,23 @@ namespace CityBuilder.UnityView
             public string FittedText;
         }
 
-        readonly System.Collections.Generic.List<TextItem> _textItems = new System.Collections.Generic.List<TextItem>();
+        readonly List<TextItem> _textItems = new List<TextItem>();
 
         static Font _font;
         static Font GetFont()
         {
             if (_font != null) return _font;
-            _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 64);
+            _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "PingFang SC", "Noto Sans CJK SC", "Arial" }, HudFontSize);
             if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (_font != null)
+            {
+                _font.RequestCharactersInTexture(
+                    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" +
+                    "城镇道路与分区规划人口住宅栋木材伐木棵盖房修路商业工作精神锁定工具一级土路升石路树木采集区无" +
+                    "已暂停倍速左键铺路拉分区右键平移中键旋转视角滚轮缩放返回主菜单测试无人口限制开各区按风格建满施工中段模式不耗" +
+                    "纽约网格欧洲老城美式郊区巴黎放射环东方里坊顶点草稿未确认待确认修改已生效",
+                    HudFontSize, FontStyle.Normal);
+            }
             return _font;
         }
 
@@ -205,13 +236,10 @@ namespace CityBuilder.UnityView
 
         void LateUpdate()
         {
+            FlushFontAtlasIfDirty();
             FitText();
         }
 
-        /// <summary>
-        /// 逐条把文字缩放到目标高度：文本内容变化才重算，bounds 还没生成时下帧再试。
-        /// 缩放按「当前 bounds 与目标的比值」相乘，重复调用会收敛，不会越缩越离谱。
-        /// </summary>
         public void FitText()
         {
             for (int i = 0; i < _textItems.Count; i++)
@@ -221,6 +249,7 @@ namespace CityBuilder.UnityView
                 string text = it.Tm.text;
                 if (string.IsNullOrEmpty(text)) { it.FittedText = ""; _textItems[i] = it; continue; }
                 if (it.FittedText == text) continue;
+                if (_font != null) _font.RequestCharactersInTexture(text, HudFontSize, FontStyle.Normal);
                 var r = it.Tm.GetComponent<Renderer>();
                 if (r == null || r.bounds.size.y < 0.02f) continue;
                 float cur = it.Tm.transform.localScale.y;
@@ -278,7 +307,6 @@ namespace CityBuilder.UnityView
             }
         }
 
-        /// <summary>紧凑模式（测试无人口限制时开启）：只保留标题 + 两行统计，隐藏需求柱状条，面板缩到左上角一条。</summary>
         public void SetCompact(bool on)
         {
             _compact = on;
@@ -306,7 +334,6 @@ namespace CityBuilder.UnityView
 
         float _noticeTimer;
 
-        /// <summary>提示计时（离屏录制不会走 Update，由 Director 手动推进）。</summary>
         public void TickNotice(float dt)
         {
             if (_noticeTimer <= 0f) return;

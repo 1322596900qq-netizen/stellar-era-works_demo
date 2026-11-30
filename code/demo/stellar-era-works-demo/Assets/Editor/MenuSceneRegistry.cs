@@ -1,5 +1,7 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
+using UnityEngine;
 
 /// <summary>
 /// 主菜单可达场景的唯一白名单。
@@ -31,6 +33,7 @@ public static class MenuSceneRegistry
         "Assets/Scenes/C4BlastDemo.unity",
         // 城镇
         "Assets/Scenes/CityBuilderDemo.unity",
+        "Assets/Scenes/CityEvolutionDemo.unity",
         // 未分类
         "Assets/Scenes/Demo5Entry.unity",
         "Assets/Scenes/Demo5SaveLoad.unity",
@@ -39,21 +42,34 @@ public static class MenuSceneRegistry
         "Assets/Scenes/PathfindingV8Bench.unity",
     };
 
+    static bool SceneFileExists(string assetRelPath)
+    {
+        if (string.IsNullOrEmpty(assetRelPath)) return false;
+        string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+        string full = Path.Combine(projectRoot, assetRelPath.Replace('/', Path.DirectorySeparatorChar));
+        return File.Exists(full);
+    }
+
     /// <summary>
-    /// 同步 Build Settings：先清掉磁盘上已不存在的条目，再补缺失的（enabled=true），
-    /// 最后把 MainMenu 强制挪到第 0 位。
+    /// 同步 Build Settings：基于工程根目录绝对路径校验文件存在性（避免命令行工作目录偏差误删场景），
+    /// 新建场景先强制同步导入拿到合法 GUID 再登记，最后把 MainMenu 强制挪到第 0 位。
     /// </summary>
     public static void Ensure()
     {
         var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-        list.RemoveAll(s => string.IsNullOrEmpty(s.path) || !System.IO.File.Exists(s.path));
+        list.RemoveAll(s => string.IsNullOrEmpty(s.path) || !SceneFileExists(s.path));
 
         foreach (string path in Scenes)
         {
-            if (!System.IO.File.Exists(path)) continue;
+            if (!SceneFileExists(path)) continue;
+            if (string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(path)))
+            {
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            }
             int idx = list.FindIndex(s => s.path == path);
-            if (idx >= 0) list[idx] = new EditorBuildSettingsScene(path, true);
-            else list.Add(new EditorBuildSettingsScene(path, true));
+            var entry = new EditorBuildSettingsScene(path, true);
+            if (idx >= 0) list[idx] = entry;
+            else list.Add(entry);
         }
 
         int menuIndex = list.FindIndex(s => s.path.EndsWith("MainMenu.unity"));

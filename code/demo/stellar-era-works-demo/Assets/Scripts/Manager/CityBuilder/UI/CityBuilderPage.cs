@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using CityBuilder.Core;
 using CityBuilder.UnityView;
 
@@ -146,7 +146,7 @@ namespace CityBuilder.UI
                 GUILayout.Label("缺木材：等待伐木工运回仓库", _warn);
 
             GUILayout.Space(6f);
-            GUILayout.Label("操作：左键拖动铺路/拉分区，右键拖拽旋转视角，中键平移，滚轮缩放；1-5 切风格，空格暂停，回车确认。", _sub);
+            GUILayout.Label("操作：左键拖动铺路/拉分区，右键拖拽平移，中键旋转视角，滚轮缩放；1-5 切风格，空格暂停，回车确认。", _sub);
 
             GUILayout.EndArea();
         }

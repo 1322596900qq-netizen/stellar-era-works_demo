@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -27,12 +27,38 @@ public static class BuildPlayerTool
         Directory.CreateDirectory(outputDir);
         string exePath = Path.Combine(outputDir, ProductName + ".exe");
 
+        // 自动补建、同步导入并登记新增 Demo 场景（防止打包时遗漏 CityEvolutionDemo.unity）
+        SetupCityEvolutionDemo.CreateScene();
+        MenuSceneRegistry.Ensure();
+
         List<string> scenes = new List<string>();
         foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
         {
             if (scene.enabled && !string.IsNullOrEmpty(scene.path))
             {
-                scenes.Add(scene.path);
+                string full = Path.Combine(projectRoot, scene.path.Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(full))
+                {
+                    scenes.Add(scene.path);
+                }
+            }
+        }
+
+        // 双重保险：强校验 CityEvolutionDemo.unity 一定进入打包列表
+        if (!scenes.Contains(SetupCityEvolutionDemo.ScenePath))
+        {
+            string evoFull = Path.Combine(projectRoot, SetupCityEvolutionDemo.ScenePath.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(evoFull))
+            {
+                AssetDatabase.ImportAsset(SetupCityEvolutionDemo.ScenePath, ImportAssetOptions.ForceSynchronousImport);
+                scenes.Add(SetupCityEvolutionDemo.ScenePath);
+                Debug.LogWarning("[BuildPlayerTool] 手动补入场景到打包列表：" + SetupCityEvolutionDemo.ScenePath);
+            }
+            else
+            {
+                Debug.LogError("[BuildPlayerTool] 构建失败：磁盘上缺少 " + evoFull);
+                EditorApplication.Exit(1);
+                return;
             }
         }
 
@@ -42,6 +68,8 @@ public static class BuildPlayerTool
             EditorApplication.Exit(1);
             return;
         }
+
+        Debug.Log("[BuildPlayerTool] 本次打包场景数=" + scenes.Count + "：" + string.Join(", ", scenes));
 
         BuildPlayerOptions options = new BuildPlayerOptions
         {

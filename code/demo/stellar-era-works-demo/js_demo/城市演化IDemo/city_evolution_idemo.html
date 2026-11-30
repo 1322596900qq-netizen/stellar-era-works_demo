@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>城市演化 AI 文明 Demo v8 · 先发散后成环 + 商沿街住入里 + 零浪费高密街景</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #070d14;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      color: #e2f1f8; user-select: none; -webkit-user-select: none; touch-action: none;
+    }
+    #sim-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .glass {
+      background: rgba(9, 16, 28, 0.90);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .btn-chip { transition: all 0.14s ease; }
+    .btn-chip:hover { filter: brightness(1.14); }
+    .btn-chip:active { transform: scale(0.96); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <canvas id="sim-canvas"></canvas>
+
+  <!-- Responsive Top Bar -->
+  <div class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-col gap-1.5 pointer-events-none">
+    <div class="flex items-center justify-between gap-1.5 w-full">
+      <button id="btn-open-left" class="pointer-events-auto hidden glass btn-chip px-2.5 h-8 rounded-full text-[11px] font-bold text-cyan-200 shadow-lg whitespace-nowrap shrink-0">
+        ☰ 控制台
+      </button>
+      <div class="flex-1"></div>
+      <div class="pointer-events-auto flex items-center gap-1 sm:gap-1.5 flex-wrap justify-end">
+        <div class="glass px-2.5 h-8 rounded-full text-[11px] font-bold text-slate-100 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+          <span id="hud-date" class="text-emerald-300">Y1·D1</span>
+          <span id="hud-clock" class="text-amber-200">08:00☀️</span>
+          <span class="text-slate-500">|</span>
+          <span id="hud-pop" class="text-cyan-200">👥100</span>
+        </div>
+        <button id="btn-q-pause" class="glass btn-chip w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0">⏸</button>
+        <button id="btn-q-speed" class="glass btn-chip px-2.5 h-8 rounded-full text-xs font-bold text-amber-300 border-amber-400/40 shrink-0">10×</button>
+        <button id="btn-layout-mode" class="glass btn-chip px-2 h-8 rounded-full text-[11px] font-semibold text-cyan-200 shrink-0">📱</button>
+      </div>
+    </div>
+    <div class="flex justify-end">
+      <div class="pointer-events-auto glass px-2.5 py-1 rounded-full text-[10px] sm:text-[10.5px] flex items-center gap-2 text-slate-200 flex-wrap justify-end">
+        <span id="pill-shift" class="text-emerald-300 font-semibold">☀️ 07~23工作</span>
+        <span id="pill-ring" class="text-amber-200 font-semibold">🌿 发散期(0环)</span>
+        <span id="pill-stone-r" class="text-slate-200 font-semibold">🪨 石路0</span>
+        <span id="pill-mid" class="text-emerald-400 font-semibold">🏢 中密0</span>
+        <span id="pill-high" class="text-teal-200 font-semibold">🏙️ 高密0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Left Collapsible Drawer -->
+  <div id="left-drawer" class="fixed top-14 left-2.5 z-30 glass rounded-2xl p-3 w-[308px] sm:w-[338px] max-w-[calc(100vw-20px)] max-h-[calc(100vh-125px)] overflow-y-auto custom-scroll shadow-2xl space-y-2.5 pointer-events-auto">
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-sm font-bold text-emerald-300 tracking-wide">竞争文明 AI 演化 Demo v8</h1>
+        <p class="text-[10px] text-slate-400">先发散填满再成环 · 商沿一级路/住入里 · 寸土不浪费</p>
+      </div>
+      <button id="btn-close-left" class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-xs text-slate-300">✕</button>
+    </div>
+
+    <!-- 5 Visualization Views -->
+    <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+      <button data-view="normal" class="view-btn btn-chip px-2 py-1.5 rounded-xl border font-semibold">🗺️ 紧凑街景</button>
+      <button data-view="category" class="view-btn btn-chip px-2 py-1.5 rounded-xl border font-semibold">🎨 涩谷式RCI</button>
+      <button data-view="landvalue" class="view-btn btn-chip px-2 py-1.5 rounded-xl border font-semibold">💎 地价与嫌恶度</button>
+      <button data-view="plan" class="view-btn btn-chip px-2 py-1.5 rounded-xl border font-semibold">📐 路网施工图</button>
+      <button data-view="logistics" class="view-btn btn-chip col-span-2 px-2 py-1.5 rounded-xl border font-semibold">🚚 物流马车与资源通道</button>
+    </div>
+
+    <!-- L1 Macro Skeleton & L2 Alley Style Config -->
+    <div class="rounded-xl bg-slate-950/80 border border-emerald-500/35 p-2 text-[11px]">
+      <div class="grid grid-cols-2 gap-1.5">
+        <div>
+          <div class="text-[9px] text-emerald-300 font-semibold mb-0.5">一级路发育模式</div>
+          <select id="sel-l1-style" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-1.5 py-1 text-[10.5px] text-slate-100">
+            <option value="radial">🏛️ 放射发散→成环(巴黎/拜占庭)</option>
+            <option value="grid">🏙️ 正交发散→成格(纽约/北京)</option>
+          </select>
+        </div>
+        <div>
+          <div class="text-[9px] text-cyan-300 font-semibold mb-0.5">街块内二级巷道(2m)</div>
+          <select id="sel-zone-style" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-1.5 py-1 text-[10.5px] text-slate-100">
+            <option value="organic">🏛️ 拜占庭/伦敦紧凑巷</option>
+            <option value="grid">🇺🇸 纽约/东亚方格巷</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Playback & Stress Test -->
+    <div class="space-y-1.5">
+      <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+        <button id="btn-pause" class="btn-chip px-2 py-1.5 rounded-xl bg-slate-800 border border-slate-600 font-semibold">⏸ 暂停</button>
+        <button id="btn-speed" class="btn-chip px-2 py-1.5 rounded-xl bg-amber-950/80 border border-amber-400/50 text-amber-200 font-semibold">10× 速度</button>
+        <button id="btn-reset" class="btn-chip px-2 py-1.5 rounded-xl bg-slate-800 border border-slate-600 font-semibold">↺ 重开</button>
+      </div>
+      <button id="btn-unemp50" class="w-full btn-chip px-2.5 py-2 rounded-xl bg-rose-950/85 border border-rose-400/70 text-rose-100 text-[11px] font-bold shadow">
+        ⚡ 一键测试：触发 50% 人口失业冲击
+      </button>
+    </div>
+
+    <!-- Organic Density Cap Card (50% Low / 30% Mid / 20% High) -->
+    <div class="rounded-xl bg-slate-950/85 border border-emerald-500/35 p-2.5 text-[10.5px] space-y-1.5">
+      <div class="flex justify-between items-center">
+        <span class="text-emerald-300 font-semibold">住宅自然密度（上限 50/30/20%）</span>
+        <span id="st-max-lv" class="text-amber-300 font-bold">最高地价 0</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden flex">
+        <div id="bar-low" class="bg-green-400 h-full transition-all" style="width:100%"></div>
+        <div id="bar-mid" class="bg-green-700 h-full transition-all" style="width:0%"></div>
+        <div id="bar-high" class="bg-emerald-950 border-l border-emerald-300 h-full transition-all" style="width:0%"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-1 text-[10px] text-center">
+        <div class="rounded bg-slate-900/90 py-1"><span class="inline-block w-2 h-2 rounded-sm bg-green-400 mr-1"></span>低密 <span id="st-r-low" class="font-bold text-green-300">0</span></div>
+        <div class="rounded bg-slate-900/90 py-1"><span class="inline-block w-2 h-2 rounded-sm bg-green-700 mr-1"></span>中密 <span id="st-r-mid" class="font-bold text-emerald-400">0</span></div>
+        <div class="rounded bg-slate-900/90 py-1"><span class="inline-block w-2 h-2 rounded-sm bg-emerald-950 border border-emerald-300 mr-1"></span>高密 <span id="st-r-high" class="font-bold text-teal-200">0</span></div>
+      </div>
+      <div class="flex justify-between text-[10px] text-slate-300 pt-0.5">
+        <span>沿街商业 低/中/高: <span id="st-shops" class="font-semibold text-sky-300">0 / 0 / 0</span></span>
+        <span>成环/石路拆迁: <span id="st-demolished" class="font-semibold text-rose-300">0 栋</span></span>
+      </div>
+    </div>
+
+    <!-- Demographics & Road Breakdown -->
+    <div class="rounded-xl bg-slate-950/85 border border-cyan-500/35 p-2.5 text-[11px] space-y-1.5">
+      <div class="flex justify-between items-center">
+        <span class="text-cyan-300 font-semibold">人口结构（90天 = 1年）</span>
+        <span id="stat-growth-badge" class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-[10px] text-emerald-300 font-bold">拓荒 +50%/年</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div class="rounded-lg bg-slate-900/90 py-1"><div class="text-[9px] text-slate-400">总人口</div><div id="st-pop-total" class="text-sm font-bold text-white">100</div></div>
+        <div class="rounded-lg bg-slate-900/90 py-1"><div class="text-[9px] text-pink-300">婴儿/幼童</div><div id="st-pop-babies" class="text-sm font-bold text-pink-300">0</div></div>
+        <div class="rounded-lg bg-slate-900/90 py-1"><div class="text-[9px] text-cyan-300">适龄劳力</div><div id="st-pop-adults" class="text-sm font-bold text-cyan-200">100</div></div>
+      </div>
+      <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px]">
+        <div class="flex justify-between"><span class="text-slate-400">在岗/失业</span><span id="st-emp" class="font-semibold text-emerald-300">0 / 100</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">沿街商业岗</span><span id="st-comm-emp" class="font-semibold text-sky-300">0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">一级路(已建/规)</span><span id="st-l1-roads" class="font-semibold text-amber-200">0 / 0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">二级巷(已建/规)</span><span id="st-l2-roads" class="font-semibold text-lime-300">0 / 0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">7m一级石路</span><span id="st-stone-roads" class="font-semibold text-slate-100">0 段</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">商业/自给农</span><span id="st-farmers" class="font-semibold text-yellow-300">0 / 0</span></div>
+      </div>
+    </div>
+
+    <!-- Resources Card -->
+    <div class="rounded-xl bg-slate-950/85 border border-slate-700/70 p-2 text-[10px]">
+      <div class="grid grid-cols-4 gap-1 text-center">
+        <div class="rounded bg-slate-900/90 py-1"><div class="text-[9px] text-amber-300">🌾 粮食</div><div id="res-food" class="font-bold text-white">140</div></div>
+        <div class="rounded bg-slate-900/90 py-1"><div class="text-[9px] text-orange-300">🪵 木材</div><div id="res-wood" class="font-bold text-white">90</div></div>
+        <div class="rounded bg-slate-900/90 py-1"><div class="text-[9px] text-cyan-300">🧱 煅烧石</div><div id="res-cutstone" class="font-bold text-white">0</div></div>
+        <div class="rounded bg-slate-900/90 py-1"><div class="text-[9px] text-purple-300">🛠️ 精加工品</div><div id="res-goods" class="font-bold text-white">25</div></div>
+      </div>
+    </div>
+
+    <!-- Live AI Log -->
+    <div class="rounded-xl bg-slate-950/85 border border-indigo-500/35 p-2 text-[10px] space-y-1">
+      <div class="text-indigo-300 font-semibold">🧠 竞争文明 AI 实时决策日志</div>
+      <div id="ai-log" class="space-y-1 max-h-24 overflow-y-auto custom-scroll text-slate-300 leading-snug"></div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-1 text-[10px]">
+      <button id="btn-cam-hub" class="btn-chip py-1 rounded-lg bg-slate-800 border border-slate-600">🏛️ 中心街景</button>
+      <button id="btn-cam-city" class="btn-chip py-1 rounded-lg bg-slate-800 border border-slate-600">🏙️ 全城紧凑</button>
+      <button id="btn-cam-all" class="btn-chip py-1 rounded-lg bg-slate-800 border border-slate-600">🗺️ 4KM全览</button>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-box" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="toast-text" class="glass px-4 py-2 rounded-full text-xs font-semibold text-amber-200 shadow-2xl border-amber-400/50 whitespace-nowrap"></div>
+  </div>
+
+  <!-- Bottom Quick Bar -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 glass px-2 py-1.5 rounded-2xl flex items-center gap-1 text-[11px] shadow-2xl max-w-[calc(100vw-16px)] overflow-x-auto">
+    <button data-view="normal" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">🗺️ 街景</button>
+    <button data-view="category" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">🎨 RCI</button>
+    <button data-view="landvalue" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">💎 地价</button>
+    <button data-view="plan" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">📐 路网</button>
+    <button data-view="logistics" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">🚚 物流</button>
+    <div class="w-px h-4 bg-slate-600/70 mx-0.5"></div>
+    <button id="btn-q-unemp50" class="btn-chip px-2.5 py-1 rounded-xl bg-rose-950/90 border border-rose-400/60 text-rose-200 font-bold whitespace-nowrap">⚡ 50%失业</button>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ==================== 1. CONFIG ====================
+    const DemoCiv4Km = {
+      WORLD_M: 4000,
+      DAYS_PER_YEAR: 90,
+      SPEEDS: [1, 2, 3, 4, 10, 20, 30, 100],
+      ROAD_L2_W: 2.0,
+      ROAD_L1_DIRT_W: 3.5,
+      ROAD_L1_STONE_W: 7.0,
+      UPGRADE_DEMOLISH_DIST: 8.6,
+      RING_CUT_DEMOLISH_DIST: 8.2,
+      BUILDING_MIN_GAP: 8.2, // Tight, shoulder-to-shoulder Byzantium / Shibuya zero-waste urban fabric!
+      GRASS_WALK_SPEED: 14,
+      ROAD_WALK_SPEED: 26,
+      CART_SPEED: 46,
+      HOUSE_CAP: { low: 4, mid: 12, high: 24 },
+      MAX_MID_RATIO: 0.30,
+      MAX_HIGH_RATIO: 0.20,
+      NIGHT_START_HOUR: 23,
+      NIGHT_END_HOUR: 7,
+      MAX_VISUAL_WALKERS: 210,
+    };
+
+    let state = null;
+    let viewMode = 'normal';
+    let compactMode = window.innerWidth < 820;
+    const cam = { x: 0, y: 0, zoom: 1.35, targetZoom: 1.35 };
+
+    let rngSeed = 20261130;
+    function rand() { rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0; return rngSeed / 4294967296; }
+    function randRange(a, b) { return a + (b - a) * rand(); }
+    function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+    // ==================== 2. ROAD NETWORK ====================
+    function createRoadNet() { return { nodes: [], segs: [], nextNodeId: 1, nextSegId: 1 }; }
+
+    function getOrAddNode(net, x, y, snapDist = 10) {
+      for (let i = 0; i < net.nodes.length; i++) {
+        const n = net.nodes[i];
+        if (Math.hypot(n.x - x, n.y - y) <= snapDist) return n;
+      }
+      const node = { id: net.nextNodeId++, x, y, segIds: [] };
+      net.nodes.push(node);
+      return node;
+    }
+
+    function getNode(net, id) { return net.nodes.find(n => n.id === id) || null; }
+
+    function addSingleSegment(net, fromPt, toPt, kind, roleTag = 'urban') {
+      const a = getOrAddNode(net, fromPt.x, fromPt.y, 9);
+      const b = getOrAddNode(net, toPt.x, toPt.y, 9);
+      if (a.id === b.id) return null;
+      const dup = net.segs.find(s => (s.a === a.id && s.b === b.id) || (s.a === b.id && s.b === a.id));
+      if (dup) return dup;
+      const seg = {
+        id: net.nextSegId++, a: a.id, b: b.id, kind, roleTag,
+        width: kind === 'L1_stone' ? DemoCiv4Km.ROAD_L1_STONE_W : (kind === 'L2_dirt' ? DemoCiv4Km.ROAD_L2_W : DemoCiv4Km.ROAD_L1_DIRT_W),
+        state: 'planned', progress: 0,
+        upgradeState: 'none', upgradeProgress: 0,
+        length: Math.hypot(b.x - a.x, b.y - a.y),
+      };
+      net.segs.push(seg);
+      a.segIds.push(seg.id);
+      b.segIds.push(seg.id);
+      return seg;
+    }
+
+    function planRoadChain(net, fromPt, toPt, kind, roleTag = 'urban', stepLen = 48) {
+      const total = dist(fromPt, toPt);
+      if (total < 6) return [];
+      const steps = Math.max(1, Math.round(total / stepLen));
+      const added = [];
+      let prev = fromPt;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const cur = { x: fromPt.x + (toPt.x - fromPt.x) * t, y: fromPt.y + (toPt.y - fromPt.y) * t };
+        const seg = addSingleSegment(net, prev, cur, kind, roleTag);
+        if (seg) added.push(seg);
+        prev = cur;
+      }
+      return added;
+    }
+
+    function planL1ToTarget(net, anchor, target, roleTag = 'resource') {
+      if (state.l1Style === 'grid') {
+        const corner = Math.abs(target.x - anchor.x) > Math.abs(target.y - anchor.y)
+          ? { x: target.x, y: anchor.y } : { x: anchor.x, y: target.y };
+        planRoadChain(net, anchor, corner, 'L1_dirt', roleTag, 56);
+        planRoadChain(net, corner, target, 'L1_dirt', roleTag, 56);
+      } else {
+        planRoadChain(net, anchor, target, 'L1_dirt', roleTag, 56);
+      }
+    }
+
+    function segMid(net, seg) {
+      const a = getNode(net, seg.a), b = getNode(net, seg.b);
+      return { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+    }
+
+    function isSegConnectedToBuiltOrHub(net, seg) {
+      const a = getNode(net, seg.a), b = getNode(net, seg.b);
+      if (Math.hypot(a.x, a.y) < 26 || Math.hypot(b.x, b.y) < 26) return true;
+      for (const sid of a.segIds) { const s = net.segs.find(x => x.id === sid); if (s && s.id !== seg.id && s.state === 'built') return true; }
+      for (const sid of b.segIds) { const s = net.segs.find(x => x.id === sid); if (s && s.id !== seg.id && s.state === 'built') return true; }
+      return false;
+    }
+
+    function projectPointToSeg(p, a, b) {
+      const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+      if (l2 < 1e-4) return { x: a.x, y: a.y, d: dist(p, a) };
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+      const px = a.x + t * dx, py = a.y + t * dy;
+      return { x: px, y: py, d: Math.hypot(p.x - px, p.y - py) };
+    }
+
+    function findNearestBuiltSeg(net, p, onlyL1 = false) {
+      let best = null;
+      for (let i = 0; i < net.segs.length; i++) {
+        const s = net.segs[i];
+        if (s.state !== 'built') continue;
+        if (onlyL1 && s.kind === 'L2_dirt') continue;
+        const a = getNode(net, s.a), b = getNode(net, s.b);
+        const pr = projectPointToSeg(p, a, b);
+        if (!best || pr.d < best.d) best = { seg: s, x: pr.x, y: pr.y, d: pr.d, a, b };
+      }
+      return best;
+    }
+
+    function dijkstraRoadNodes(net, startId, goalId) {
+      if (startId === goalId) return [startId];
+      const distMap = new Map([[startId, 0]]), prev = new Map(), visited = new Set(), open = [startId];
+      while (open.length > 0) {
+        let bi = 0, bd = distMap.get(open[0]);
+        for (let i = 1; i < open.length; i++) { const d = distMap.get(open[i]); if (d < bd) { bd = d; bi = i; } }
+        const u = open.splice(bi, 1)[0];
+        if (visited.has(u)) continue;
+        visited.add(u);
+        if (u === goalId) break;
+        const node = getNode(net, u);
+        if (!node) continue;
+        for (const sid of node.segIds) {
+          const seg = net.segs.find(s => s.id === sid);
+          if (!seg || seg.state !== 'built') continue;
+          const v = seg.a === u ? seg.b : seg.a;
+          if (visited.has(v)) continue;
+          const w = seg.kind === 'L1_stone' ? seg.length * 0.70 : seg.length;
+          const nd = bd + w;
+          if (!distMap.has(v) || nd < distMap.get(v)) { distMap.set(v, nd); prev.set(v, u); open.push(v); }
+        }
+      }
+      if (!distMap.has(goalId)) return null;
+      const out = []; let cur = goalId;
+      while (cur !== startId) { out.push(cur); cur = prev.get(cur); if (cur === undefined) return null; }
+      out.push(startId); out.reverse(); return out;
+    }
+
+    function buildRoadFirstPath(net, start, end, forceRoad = false) {
+      const direct = dist(start, end);
+      if (direct < 14) return [start, end];
+      const sNear = findNearestBuiltSeg(net, start), eNear = findNearestBuiltSeg(net, end);
+      if (!sNear || !eNear) return [start, end];
+      if (!forceRoad && (sNear.d > 130 || eNear.d > 130)) return [start, end];
+      if (sNear.seg.id === eNear.seg.id) {
+        const onRoad = dist(sNear, eNear);
+        return (forceRoad || (sNear.d + eNear.d + onRoad * 0.58) < direct)
+          ? [start, { x: sNear.x, y: sNear.y }, { x: eNear.x, y: eNear.y }, end] : [start, end];
+      }
+      const sNode = dist(sNear, sNear.a) <= dist(sNear, sNear.b) ? sNear.a.id : sNear.b.id;
+      const eNode = dist(eNear, eNear.a) <= dist(eNear, eNear.b) ? eNear.a.id : eNear.b.id;
+      const nodeIds = dijkstraRoadNodes(net, sNode, eNode);
+      if (!nodeIds) return [start, end];
+      const pts = [start, { x: sNear.x, y: sNear.y }];
+      let roadLen = dist(sNear, getNode(net, nodeIds[0]));
+      for (let i = 0; i < nodeIds.length; i++) {
+        const np = getNode(net, nodeIds[i]);
+        if (i > 0) roadLen += dist(getNode(net, nodeIds[i - 1]), np);
+        pts.push({ x: np.x, y: np.y });
+      }
+      roadLen += dist(getNode(net, nodeIds[nodeIds.length - 1]), eNear);
+      pts.push({ x: eNear.x, y: eNear.y }, end);
+      if (!forceRoad && (sNear.d + eNear.d + roadLen * 0.58) > direct * 1.15) return [start, end];
+      return pts;
+    }
+
+    // ==================== 3. ROAD-DRIVEN ZERO-WASTE URBAN FABRIC (No Silly Empty Rectangles!) ====================
+    // Every single inch of land along L1 & L2 roads is utilized:
+    // - L1 Arterial Frontage -> Commercial Ribbon (浅蓝->深蓝->靛蓝CBD) + Hub Crossroads CBD!
+    // - Block Interior 2m L2 Alleys -> Tight Shoulder-to-Shoulder Residential (浅绿->深绿->墨绿高密)!
+    function isSpotClearForBuilding(x, y, minGap = DemoCiv4Km.BUILDING_MIN_GAP) {
+      if (Math.hypot(x, y) < 18) return false; // Central Warehouse footprint
+      for (const f of state.forests) if (Math.hypot(x - f.x, y - f.y) < f.r + 6) return false;
+      for (const q of state.quarries) if (Math.hypot(x - q.x, y - q.y) < q.r + 6) return false;
+      for (const fm of state.farms) if (Math.abs(x - fm.x) < fm.w * 0.5 + 8 && Math.abs(y - fm.y) < fm.h * 0.5 + 8) return false;
+      // Don't sit directly on top of ANY built road centerline
+      for (const s of state.roadNet.segs) {
+        if (s.state !== 'built') continue;
+        const a = getNode(state.roadNet, s.a), b = getNode(state.roadNet, s.b);
+        const clearR = s.kind === 'L1_stone' ? 6.8 : (s.kind === 'L1_dirt' ? 4.8 : 3.6);
+        if (projectPointToSeg({ x, y }, a, b).d < clearR) return false;
+      }
+      for (const h of state.houses) if (Math.hypot(h.x - x, h.y - y) < minGap) return false;
+      for (const sh of state.shops) if (Math.hypot(sh.x - x, sh.y - y) < minGap) return false;
+      for (const cr of state.crafts) if (Math.hypot(cr.x - x, cr.y - y) < minGap) return false;
+      return true;
+    }
+
+    // Grow a dense 2m L2 infill alley directly off a built L1 road or existing L2 alley into empty interior land!
+    function tryBranchInfillL2Alley() {
+      const net = state.roadNet;
+      if (net.segs.filter(s => s.kind === 'L2_dirt' && s.state !== 'built').length >= 4) return false;
+
+      // Pick urban built nodes (prefer closer to city center so city fills outward densely without gaps!)
+      const urbanNodes = net.nodes.filter(n => {
+        if (Math.hypot(n.x, n.y) > state.currentUrbanRadius + 40) return false;
+        if (n.segIds.length >= 4) return false;
+        return n.segIds.some(sid => {
+          const s = net.segs.find(x => x.id === sid);
+          return s && s.state === 'built' && (s.roleTag === 'urban' || s.kind === 'L2_dirt');
+        });
+      }).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+
+      if (urbanNodes.length === 0) return false;
+
+      const style = state.alleyStyle;
+      const len = style === 'grid' ? 28 : 26;
+
+      for (let attempt = 0; attempt < 26; attempt++) {
+        // Heavily bias toward inner unfilled nodes so NO holes are left behind!
+        const idx = Math.floor(Math.pow(rand(), 1.8) * urbanNodes.length);
+        const origin = urbanNodes[idx];
+
+        // Determine candidate perpendicular/organic angles relative to existing road at origin
+        const firstSeg = net.segs.find(s => s.id === origin.segIds[0]);
+        let baseAng = 0;
+        if (firstSeg) {
+          const o2 = getNode(net, firstSeg.a === origin.id ? firstSeg.b : firstSeg.a);
+          baseAng = Math.atan2(o2.y - origin.y, o2.x - origin.x);
+        }
+        const offsets = style === 'grid'
+          ? [Math.PI * 0.5, -Math.PI * 0.5, Math.PI, 0]
+          : [Math.PI * 0.5 + randRange(-0.22, 0.22), -Math.PI * 0.5 + randRange(-0.22, 0.22), Math.PI + randRange(-0.25, 0.25)];
+        const ang = baseAng + offsets[Math.floor(rand() * offsets.length)];
+        const tx = origin.x + Math.cos(ang) * len;
+        const ty = origin.y + Math.sin(ang) * len;
+
+        // Keep alleys inside the active urban envelope & clear of forests/quarries/farms
+        if (Math.hypot(tx, ty) > state.currentUrbanRadius + 48) continue;
+        if (state.forests.some(f => Math.hypot(tx - f.x, ty - f.y) < f.r + 12)) continue;
+        if (state.quarries.some(q => Math.hypot(tx - q.x, ty - q.y) < q.r + 12)) continue;
+        if (state.farms.some(fm => Math.abs(tx - fm.x) < fm.w * 0.5 + 14 && Math.abs(ty - fm.y) < fm.h * 0.5 + 14)) continue;
+
+        // Avoid duplicate/narrow-angle branch
+        const narrow = origin.segIds.some(sid => {
+          const s = net.segs.find(x => x.id === sid);
+          if (!s) return false;
+          const other = getNode(net, s.a === origin.id ? s.b : s.a);
+          let diff = Math.abs(Math.atan2(other.y - origin.y, other.x - origin.x) - ang) % (Math.PI * 2);
+          if (diff > Math.PI) diff = Math.PI * 2 - diff;
+          return diff < 0.55;
+        });
+        if (narrow) continue;
+
+        // Avoid crossing too close to an unrelated existing segment midpoint
+        const seg = addSingleSegment(net, origin, { x: tx, y: ty }, 'L2_dirt', 'urban');
+        if (seg) return true;
+      }
+      return false;
+    }
+
+    // Place a building tightly along a built road:
+    // - Commercial ribbon along L1 roads & major hubs!
+    // - Residential shoulder-to-shoulder along 2m L2 alleys (and secondary L1 frontage)!
+    function tryPlaceBuildingAlongRoad(wantCommercial) {
+      const net = state.roadNet;
+      // Candidate segments sorted inner-first so the city fills densely from the center outward!
+      const cands = net.segs.filter(s => {
+        if (s.state !== 'built') return false;
+        const m = segMid(net, s);
+        if (Math.hypot(m.x, m.y) > state.currentUrbanRadius + 55) return false;
+        if (wantCommercial) return s.kind !== 'L2_dirt'; // Commercial hugs L1 arterial roads & crossroads!
+        return true; // Residential prefers L2 alleys inside blocks, and fills remaining L1 edges!
+      }).sort((a, b) => {
+        // For residential: prioritize L2 alleys inside blocks first, then inner distance!
+        if (!wantCommercial) {
+          const aL2 = a.kind === 'L2_dirt' ? 0 : 1, bL2 = b.kind === 'L2_dirt' ? 0 : 1;
+          if (aL2 !== bL2) return aL2 - bL2;
+        }
+        const ma = segMid(net, a), mb = segMid(net, b);
+        return Math.hypot(ma.x, ma.y) - Math.hypot(mb.x, mb.y);
+      });
+
+      if (cands.length === 0) return false;
+
+      for (let attempt = 0; attempt < Math.min(28, cands.length * 2); attempt++) {
+        const s = cands[Math.floor(Math.pow(rand(), 1.6) * cands.length)];
+        const a = getNode(net, s.a), b = getNode(net, s.b);
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+        if (len < 10) continue;
+        const nx = -dy / len, ny = dx / len;
+        const ang = Math.atan2(dy, dx);
+
+        // Scan discrete tight slots along BOTH sides of the road segment (zero wasted frontage!)
+        const slotCount = Math.max(2, Math.floor(len / 9.2));
+        const off = s.kind === 'L1_stone' ? 8.8 : (s.kind === 'L1_dirt' ? 7.0 : 5.6);
+
+        for (let side of (rand() < 0.5 ? [1, -1] : [-1, 1])) {
+          for (let k = 0; k < slotCount; k++) {
+            const t = (k + 0.5) / slotCount;
+            const bx = a.x + dx * t + nx * side * off;
+            const by = a.y + dy * t + ny * side * off;
+            if (!isSpotClearForBuilding(bx, by, DemoCiv4Km.BUILDING_MIN_GAP)) continue;
+
+            // Varied compact footprint (medieval/Shibuya organic lot feel)
+            const w = randRange(6.8, 8.6), h = randRange(5.8, 7.6);
+            if (wantCommercial) {
+              state.shops.push({ id: state.nextId++, x: bx, y: by, w, h, angle: ang, density: 'low', landValue: 45, workerCap: 6 });
+            } else {
+              state.houses.push({ id: state.nextId++, x: bx, y: by, w, h, angle: ang, density: 'low', landValue: 35, nearStoneRoad: false });
+            }
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function demolishAlongRoadSeg(seg, maxD, reason) {
+      const a = getNode(state.roadNet, seg.a), b = getNode(state.roadNet, seg.b);
+      if (!a || !b) return 0;
+      let removed = 0;
+      for (let i = state.houses.length - 1; i >= 0; i--) {
+        if (projectPointToSeg(state.houses[i], a, b).d < maxD) {
+          state.demolishFlashes.push({ x: state.houses[i].x, y: state.houses[i].y, ttl: 2.2 });
+          state.houses.splice(i, 1); removed++;
+        }
+      }
+      for (let i = state.shops.length - 1; i >= 0; i--) {
+        if (projectPointToSeg(state.shops[i], a, b).d < maxD) {
+          state.demolishFlashes.push({ x: state.shops[i].x, y: state.shops[i].y, ttl: 2.2 });
+          state.shops.splice(i, 1); removed++;
+        }
+      }
+      if (removed > 0) {
+        state.demolishedCount += removed;
+        pushAiLog(`🚧 ${reason}：破拆沿途紧贴建筑 ${removed} 栋（居民自动迁入外延街块）`);
+      }
+      return removed;
+    }
+
+    // ==================== 4. INITIAL WORLD (ONLY 1 Warehouse + 4 Short Spokes, ZERO Empty Rings!) ====================
+    function initSimulation() {
+      rngSeed = 20261130;
+      const net = createRoadNet();
+      const l1Style = document.getElementById('sel-l1-style')?.value || 'radial';
+      const alleyStyle = document.getElementById('sel-zone-style')?.value || 'organic';
+
+      const forests = [
+        { id: 1, name: '东北冷杉林', x: 560, y: -400, r: 125, trees: [], tapped: false },
+        { id: 2, name: '西北橡木林', x: -580, y: -330, r: 120, trees: [], tapped: false },
+        { id: 3, name: '东南松木林', x: 510, y: 460, r: 125, trees: [], tapped: false },
+      ];
+      for (const f of forests) {
+        for (let i = 0; i < 34; i++) {
+          const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * (f.r - 14);
+          f.trees.push({ x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r, sz: randRange(7, 13) });
+        }
+      }
+
+      const quarries = [
+        { id: 1, name: '北麓玄武石矿', x: 30, y: -560, r: 95, rocks: [], tapped: false },
+        { id: 2, name: '西坡石灰石矿', x: -560, y: 210, r: 95, rocks: [], tapped: false },
+        { id: 3, name: '南原花岗石矿', x: -50, y: 580, r: 95, rocks: [], tapped: false },
+      ];
+      for (const q of quarries) {
+        for (let i = 0; i < 20; i++) {
+          const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * (q.r - 14);
+          q.rocks.push({ x: q.x + Math.cos(a) * r, y: q.y + Math.sin(a) * r, sz: randRange(7, 14) });
+        }
+      }
+
+      const walkers = [];
+      for (let i = 0; i < 55; i++) walkers.push({ id: i + 1, x: randRange(-16, 16), y: randRange(-16, 16), homeIdx: i, path: [], pathIdx: 0, pause: randRange(0, 1), sleeping: false });
+
+      // 4 Initial Short Radiating Spokes (NO empty rings!)
+      const spokeAngles = l1Style === 'radial'
+        ? [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5, Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]
+        : [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+
+      const spokes = spokeAngles.map((ang, i) => ({
+        ang,
+        len: i < 4 ? 85 : 0, // Only the main N/S/E/W 4 short spokes exist at Day 1!
+        active: i < 4,
+      }));
+
+      state = {
+        day: 1 + 8 / 24,
+        speed: 10,
+        paused: false,
+        l1Style,
+        alleyStyle,
+        roadNet: net,
+        spokes,
+        currentUrbanRadius: 90,
+        ringsCompleted: 0, // 0 = 发散期; Ring 1 ONLY builds after >=42 dense buildings; Ring 2 after >=130; Ring 3 after >=260!
+        forests,
+        quarries,
+        hub: { x: 0, y: 0 },
+        houses: [],
+        shops: [],
+        crafts: [],
+        farms: [],
+        industries: [],
+        carts: [],
+        tents: [],
+        demolishFlashes: [],
+        demolishedCount: 0,
+        walkers,
+        pop: { babies: 0, adults: 100, elders: 0, annualRate: 0.50, stageLabel: '拓荒 +50%/年' },
+        resources: { food: 140, wood: 90, rawStone: 0, cutStone: 0, goods: 25 },
+        rates: { foodNet: 0 },
+        employment: { employed: 0, unemployed: 100, builders: 0, commFarmers: 0, subFarmers: 0, craftWorkers: 0, loggers: 0, miners: 0, kilnWorkers: 0, commerce: 0, logistics: 0 },
+        shockFreezeDays: 0,
+        shockFactor: 1.0,
+        aiTimer: 0,
+        growthTimer: 0,
+        nextId: 100,
+        maxLandValue: 35,
+        isNight: false,
+        logs: [],
+      };
+
+      // Plan ONLY the 4 short 85m center spokes on Day 1!
+      for (let i = 0; i < 4; i++) {
+        const sp = state.spokes[i];
+        planRoadChain(net, { x: 0, y: 0 }, { x: Math.cos(sp.ang) * sp.len, y: Math.sin(sp.ang) * sp.len }, 'L1_dirt', 'urban', 42);
+      }
+
+      // First small commercial farm patch just outside the south spoke
+      spawnCommercialFarmCluster(0, 155);
+
+      pushAiLog('🏛️ v8 文明起家：中心仓库 + 4 条 85m 短干道（零预设空环，先沿路填满发散，再切向成环！）');
+      cam.x = 0; cam.y = 0; cam.zoom = 1.35; cam.targetZoom = 1.35;
+      updateHud();
+    }
+
+    function spawnCommercialFarmCluster(cx, cy) {
+      for (let c = 0; c < 3; c++) {
+        for (let r = 0; r < 2; r++) {
+          state.farms.push({
+            id: state.nextId++, kind: 'commercial',
+            x: cx - 48 + c * 48, y: cy - 18 + r * 36,
+            w: 42, h: 28, workerCap: 6,
+          });
+        }
+      }
+    }
+
+    function pushAiLog(msg) {
+      if (!state) return;
+      const yr = Math.floor((state.day - 1) / DemoCiv4Km.DAYS_PER_YEAR) + 1;
+      const dy = Math.floor((state.day - 1) % DemoCiv4Km.DAYS_PER_YEAR) + 1;
+      state.logs.unshift(`[Y${yr}D${dy}] ${msg}`);
+      if (state.logs.length > 20) state.logs.pop();
+      const el = document.getElementById('ai-log');
+      if (el) el.innerHTML = state.logs.map(l => `<div class="border-l-2 border-indigo-400/60 pl-1.5">${l}</div>`).join('');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box'), txt = document.getElementById('toast-text');
+      if (!box || !txt) return;
+      txt.textContent = msg; box.style.opacity = '1';
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.style.opacity = '0'; }, 3400);
+    }
+
+    // ==================== 5. TRUE ON-DEMAND AI (Spoke-First -> Fill -> Ring-Chord Later!) ====================
+    function findNearestRoadAnchor(pt) {
+      let best = { x: 0, y: 0, d: Math.hypot(pt.x, pt.y) };
+      for (const n of state.roadNet.nodes) { const d = dist(n, pt); if (d < best.d) best = { x: n.x, y: n.y, d }; }
+      return best;
+    }
+
+    function extendOneUrbanSpoke() {
+      const net = state.roadNet;
+      // Pick the shortest spoke (or activate diagonal spokes once urban radius > 120m in radial mode)
+      const activeSpokes = state.spokes.filter(s => s.active);
+      if (state.l1Style === 'radial' && state.currentUrbanRadius >= 120) {
+        const inactive = state.spokes.find(s => !s.active);
+        if (inactive) {
+          inactive.active = true;
+          inactive.len = 95;
+          planRoadChain(net, { x: 0, y: 0 }, { x: Math.cos(inactive.ang) * inactive.len, y: Math.sin(inactive.ang) * inactive.len }, 'L1_dirt', 'urban', 46);
+          pushAiLog('🛣️ 发散延伸：内城渐满，从中心新拉出一条斜向放射主干道');
+          return true;
+        }
+      }
+
+      const sp = activeSpokes.sort((a, b) => a.len - b.len)[0];
+      if (!sp || sp.len >= 460) return false;
+      const prevPt = { x: Math.cos(sp.ang) * sp.len, y: Math.sin(sp.ang) * sp.len };
+      sp.len += 70;
+      const nextPt = { x: Math.cos(sp.ang) * sp.len, y: Math.sin(sp.ang) * sp.len };
+      planRoadChain(net, prevPt, nextPt, 'L1_dirt', 'urban', 48);
+      state.currentUrbanRadius = Math.max(state.currentUrbanRadius, sp.len);
+      pushAiLog(`🛣️ 按需发散：内城临街饱和，主干道向外延伸至 ${Math.round(sp.len)}m`);
+      return true;
+    }
+
+    function buildRingChordWithDemolition(radius, ringNum) {
+      const net = state.roadNet;
+      const addedSegs = [];
+      if (state.l1Style === 'radial') {
+        const n = ringNum === 1 ? 8 : 12;
+        const pts = [];
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; pts.push({ x: Math.cos(a) * radius, y: Math.sin(a) * radius }); }
+        for (let i = 0; i < n; i++) addedSegs.push(...planRoadChain(net, pts[i], pts[(i + 1) % n], 'L1_dirt', 'urban', 52));
+      } else {
+        const c = [{ x: -radius, y: -radius }, { x: radius, y: -radius }, { x: radius, y: radius }, { x: -radius, y: radius }];
+        for (let i = 0; i < 4; i++) addedSegs.push(...planRoadChain(net, c[i], c[(i + 1) % 4], 'L1_dirt', 'urban', 54));
+      }
+      // Demolish any existing buildings directly in the new ring road's right-of-way!
+      let totalDem = 0;
+      for (const s of addedSegs) totalDem += demolishAlongRoadSeg(s, DemoCiv4Km.RING_CUT_DEMOLISH_DIST, `第${ringNum}环成环拆迁`);
+      state.ringsCompleted = ringNum;
+      pushAiLog(`⭕ 先发散后成环：内城建筑已致密，拉通【第 ${ringNum} 环联络干道】（半径 ${radius}m${totalDem > 0 ? `，拆迁 ${totalDem} 栋` : ''}）`);
+    }
+
+    function planForestOrQuarry(list, isQuarry) {
+      const target = list.find(x => !x.tapped);
+      if (!target) return false;
+      target.tapped = true;
+      const anchor = findNearestRoadAnchor(target);
+      const stPt = { x: target.x + (anchor.x - target.x) * 0.26, y: target.y + (anchor.y - target.y) * 0.26 };
+      planL1ToTarget(state.roadNet, anchor, stPt, 'resource');
+      planRoadChain(state.roadNet, stPt, { x: target.x, y: target.y }, 'L1_dirt', 'resource', 54);
+      const station = { id: state.nextId++, kind: 'freight', label: `${target.name}货栈`, x: stPt.x, y: stPt.y, w: 18, h: 13, built: false, progress: 0, workerCap: 4, cargoKind: isQuarry ? 'cutStone' : 'wood' };
+      if (isQuarry) {
+        state.industries.push(station,
+          { id: state.nextId++, kind: 'quarry', label: `${target.name}采石场`, x: target.x - 16, y: target.y - 10, w: 16, h: 13, built: false, progress: 0, workerCap: 12 },
+          { id: state.nextId++, kind: 'kiln', label: `${target.name}煅烧窑`, x: target.x + 22, y: target.y + 12, w: 15, h: 13, built: false, progress: 0, workerCap: 10 });
+        pushAiLog(`🪨 按需开矿：拉通单线干道至 ${target.name}（供应煅烧石）`);
+      } else {
+        state.industries.push(station,
+          { id: state.nextId++, kind: 'logging', label: `${target.name}伐木营`, x: target.x - 18, y: target.y - 12, w: 14, h: 11, built: false, progress: 0, workerCap: 10 },
+          { id: state.nextId++, kind: 'logging', label: `${target.name}护林站`, x: target.x + 20, y: target.y + 14, w: 13, h: 11, built: false, progress: 0, workerCap: 8 });
+        pushAiLog(`🌲 按需伐木：拉通单线干道至 ${target.name}`);
+      }
+      return true;
+    }
+
+    function runCivilizationAI(dtDays) {
+      state.aiTimer += dtDays;
+      if (state.aiTimer < 0.28) return;
+      state.aiTimer = 0;
+
+      const totalPop = Math.round(state.pop.babies + state.pop.adults + state.pop.elders);
+      const housingCap = state.houses.reduce((s, h) => s + DemoCiv4Km.HOUSE_CAP[h.density], 0);
+      const totalBuildings = state.houses.length + state.shops.length;
+      const pendingUrbanL1 = state.roadNet.segs.filter(s => s.roleTag === 'urban' && s.kind !== 'L2_dirt' && s.state !== 'built').length;
+
+      // 1. Center Urban Craft Workshops (Woodwork / Masonry / Mill)
+      const desiredCrafts = Math.min(10, Math.max(2, Math.floor(totalPop / 85)));
+      if (state.crafts.length < desiredCrafts && state.day >= 1.5) {
+        const specs = [
+          { kind: 'carpenter', label: '木工坊', col: '#d97706' },
+          { kind: 'mason', label: '石匠坊', col: '#64748b' },
+          { kind: 'mill', label: '磨坊', col: '#eab308' },
+        ];
+        const sp = specs[state.crafts.length % specs.length];
+        for (let k = 0; k < 20; k++) {
+          const a = rand() * Math.PI * 2, r = randRange(24, 72);
+          const cx = Math.cos(a) * r, cy = Math.sin(a) * r;
+          if (isSpotClearForBuilding(cx, cy, 10)) {
+            state.crafts.push({ id: state.nextId++, kind: sp.kind, label: sp.label, col: sp.col, x: cx, y: cy, w: 11, h: 9, workerCap: 8 });
+            break;
+          }
+        }
+      }
+
+      // 2. STRICT ON-DEMAND SPOKE EXTENSION:
+      //    ONLY extend a spoke if housing is actually needed AND no unfinished urban L1 backlog exists!
+      if (pendingUrbanL1 === 0 && housingCap < totalPop * 1.08 && totalBuildings >= Math.floor(state.currentUrbanRadius * 0.28)) {
+        if (extendOneUrbanSpoke()) return;
+      }
+
+      // 3. STRICT "先发散、后成环":
+      //    Ring 1 ONLY after >= 46 built buildings & radius >= 135m!
+      //    Ring 2 ONLY after >= 135 built buildings & radius >= 245m!
+      //    Ring 3 ONLY after >= 265 built buildings & radius >= 360m!
+      if (pendingUrbanL1 === 0) {
+        if (state.ringsCompleted === 0 && totalBuildings >= 46 && state.currentUrbanRadius >= 135) {
+          buildRingChordWithDemolition(130, 1); return;
+        }
+        if (state.ringsCompleted === 1 && totalBuildings >= 135 && state.currentUrbanRadius >= 245) {
+          buildRingChordWithDemolition(238, 2); return;
+        }
+        if (state.ringsCompleted === 2 && totalBuildings >= 265 && state.currentUrbanRadius >= 360) {
+          buildRingChordWithDemolition(348, 3); return;
+        }
+      }
+
+      // 4. STRICT ON-DEMAND RESOURCES (ZERO resource spam!)
+      const tappedF = state.forests.filter(f => f.tapped).length;
+      const tappedQ = state.quarries.filter(q => q.tapped).length;
+      if ((tappedF === 0 && state.resources.wood < 110) || (tappedF < 3 && state.resources.wood < 180 && totalPop >= 260)) {
+        planForestOrQuarry(state.forests, false); return;
+      }
+      if ((tappedQ === 0 && totalPop >= 120) || (tappedQ < 3 && state.resources.cutStone < 90 && state.resources.rawStone < 120 && totalPop >= 320)) {
+        planForestOrQuarry(state.quarries, true); return;
+      }
+      // Commercial Farms: ONLY if food < max(220, totalPop*0.6) or negative net food!
+      const commFarms = state.farms.filter(f => f.kind === 'commercial').length;
+      if ((state.resources.food < Math.max(220, totalPop * 0.6) || state.rates.foodNet < -2) && commFarms < 36) {
+        const ang = rand() * Math.PI * 2, r = Math.max(state.currentUrbanRadius + 95, 210);
+        const fx = Math.cos(ang) * r, fy = Math.sin(ang) * r;
+        if (!state.forests.some(f => Math.hypot(fx - f.x, fy - f.y) < f.r + 75) && !state.quarries.some(q => Math.hypot(fx - q.x, fy - q.y) < q.r + 75)) {
+          spawnCommercialFarmCluster(fx, fy);
+          pushAiLog(`🌾 按需扩农：粮食偏低(${Math.round(state.resources.food)})，在城郊开辟矩形商业农田`);
+          return;
+        }
+      }
+
+      // 5. Prosperous L1 Dirt Road -> 7.0m Stone Road Upgrade (starting from City Center Crossroads!)
+      if (state.resources.cutStone >= 6) {
+        const cands = state.roadNet.segs
+          .filter(s => s.kind === 'L1_dirt' && s.roleTag === 'urban' && s.state === 'built' && s.upgradeState === 'none')
+          .map(s => {
+            const m = segMid(state.roadNet, s);
+            return { s, score: computeLandValueAt(m.x, m.y) * 2.5 - Math.hypot(m.x, m.y) * 0.35 };
+          })
+          .filter(x => x.score > 25)
+          .sort((a, b) => b.score - a.score);
+        if (cands.length > 0) {
+          cands[0].s.upgradeState = 'planned';
+          state.resources.cutStone -= 6;
+          const cnt = state.roadNet.segs.filter(s => s.kind === 'L1_stone' || s.upgradeState !== 'none').length;
+          if (cnt === 1 || cnt % 6 === 0) pushAiLog(`🪨 繁荣主干道升级：中心十字路段拓宽为 7m 双车道石路（第 ${cnt} 段）`);
+        }
+      }
+    }
+
+    // ==================== 6. CONSTRUCTION & DENSE INFILL GROWTH ====================
+    function stepConstructionAndDenseGrowth(dtDays, workActive) {
+      if (!workActive) return;
+      const net = state.roadNet;
+      const builders = Math.max(10, Math.min(60, Math.round(state.pop.adults * 0.28)));
+      let roadBudget = builders * dtDays * 40;
+
+      for (let i = 0; i < net.segs.length && roadBudget > 0; i++) {
+        const s = net.segs[i];
+        if (s.state === 'built') continue;
+        if (!isSegConnectedToBuiltOrHub(net, s)) continue;
+        s.state = 'building';
+        const step = Math.min(roadBudget, 100 - s.progress);
+        s.progress += step;
+        roadBudget -= step * 0.32;
+        if (s.progress >= 100) { s.progress = 100; s.state = 'built'; }
+      }
+
+      // 7m Stone Road Upgrade Completion -> Roadside Building Demolition!
+      let upgBudget = builders * dtDays * 30;
+      for (let i = 0; i < net.segs.length && upgBudget > 0; i++) {
+        const s = net.segs[i];
+        if (s.upgradeState === 'planned' || s.upgradeState === 'building') {
+          s.upgradeState = 'building';
+          const step = Math.min(upgBudget, 100 - s.upgradeProgress);
+          s.upgradeProgress += step;
+          upgBudget -= step * 0.40;
+          if (s.upgradeProgress >= 100) {
+            s.upgradeProgress = 100; s.upgradeState = 'done';
+            s.kind = 'L1_stone'; s.width = DemoCiv4Km.ROAD_L1_STONE_W;
+            demolishAlongRoadSeg(s, DemoCiv4Km.UPGRADE_DEMOLISH_DIST, '7m石路拓宽拆迁');
+          }
+        }
+      }
+
+      for (const ind of state.industries) {
+        if (ind.built) continue;
+        const near = findNearestBuiltSeg(net, ind, true);
+        if (!near || near.d > 95) continue;
+        ind.progress += dtDays * 82;
+        if (ind.progress >= 100) {
+          ind.progress = 100; ind.built = true;
+          if (ind.kind === 'freight') state.carts.push({ id: state.nextId++, stationId: ind.id, cargo: ind.cargoKind, toHub: true, x: ind.x, y: ind.y, dirX: 1, dirY: 0, path: [], pathIdx: 0 });
+        }
+      }
+
+      // Dense Zero-Waste Infill Growth Loop:
+      // 1) Commercial Ribbon along L1 arteries & crossroads;
+      // 2) 2m L2 alleys branching tightly inside blocks + Residential packing shoulder-to-shoulder!
+      state.growthTimer += dtDays;
+      const steps = Math.min(10, Math.floor(state.growthTimer / 0.10));
+      if (steps > 0) {
+        state.growthTimer -= steps * 0.10;
+        const totalPop = state.pop.babies + state.pop.adults + state.pop.elders;
+
+        for (let k = 0; k < steps; k++) {
+          const housingCap = state.houses.reduce((s, h) => s + DemoCiv4Km.HOUSE_CAP[h.density], 0);
+          const desiredShops = Math.max(4, Math.floor(state.houses.length / 3.2));
+
+          // Grow Commercial Ribbon along L1 Roads
+          if (state.shops.length < desiredShops) {
+            tryPlaceBuildingAlongRoad(true);
+          }
+
+          // Grow Residential tightly along L2 Alleys & remaining frontage; if full, branch a new 2m L2 alley inside block!
+          if (housingCap < totalPop * 1.14 && state.resources.wood >= 1.5) {
+            const placed = tryPlaceBuildingAlongRoad(false);
+            if (placed) {
+              state.resources.wood = Math.max(0, state.resources.wood - 1.5);
+            } else {
+              tryBranchInfillL2Alley();
+            }
+          } else if (net.segs.filter(s => s.kind === 'L2_dirt').length < Math.floor(state.houses.length * 0.45) + 4) {
+            tryBranchInfillL2Alley();
+          }
+        }
+      }
+    }
+
+    // ==================== 7. LAND VALUE & 50/30/20 DENSITY EVOLUTION ====================
+    function computeLandValueAt(x, y) {
+      const dHub = Math.hypot(x, y);
+      let commBoost = 0;
+      for (const sh of state.shops) {
+        const d = Math.hypot(x - sh.x, y - sh.y);
+        if (d < 140) commBoost += (1 - d / 140) * (sh.density === 'high' ? 24 : (sh.density === 'mid' ? 16 : 10));
+      }
+      commBoost = Math.min(42, commBoost);
+      const hubConv = Math.max(0, 26 * (1 - dHub / 380));
+      const supplyScore = (state.resources.food > 30 ? 12 : 3) + (state.resources.goods > 15 ? 10 : 2);
+      let nuisance = 0;
+      for (const ind of state.industries) {
+        if (ind.kind === 'freight') continue;
+        const d = Math.hypot(x - ind.x, y - ind.y);
+        if (d < 210) nuisance += (1 - d / 210) * 35;
+      }
+      let stoneBonus = 0;
+      for (const s of state.roadNet.segs) {
+        if (s.kind !== 'L1_stone' || s.state !== 'built') continue;
+        if (projectPointToSeg({ x, y }, getNode(state.roadNet, s.a), getNode(state.roadNet, s.b)).d < 145) { stoneBonus = 18; break; }
+      }
+      return Math.max(5, Math.min(100, Math.round(hubConv + commBoost + supplyScore + stoneBonus - nuisance)));
+    }
+
+    function stepLandValueAndDensityCaps(dtDays) {
+      const stoneSegs = state.roadNet.segs.filter(s => s.kind === 'L1_stone' && s.state === 'built');
+      let maxLV = 0;
+      for (const h of state.houses) {
+        h.landValue += (computeLandValueAt(h.x, h.y) - h.landValue) * Math.min(1, dtDays * 0.85);
+        h.nearStoneRoad = stoneSegs.some(s => projectPointToSeg(h, getNode(state.roadNet, s.a), getNode(state.roadNet, s.b)).d < 145);
+        if (h.landValue > maxLV) maxLV = h.landValue;
+      }
+      state.maxLandValue = Math.round(maxLV);
+
+      const totalH = state.houses.length;
+      if (totalH >= 6 && stoneSegs.length > 0) {
+        const curMid = state.houses.filter(h => h.density === 'mid').length;
+        const curHigh = state.houses.filter(h => h.density === 'high').length;
+        if (curMid < Math.floor(totalH * DemoCiv4Km.MAX_MID_RATIO) && state.resources.cutStone >= 4 && rand() < dtDays * 1.5) {
+          const best = state.houses.filter(h => h.density === 'low' && h.nearStoneRoad && h.landValue >= 56).sort((a, b) => b.landValue - a.landValue)[0];
+          if (best) { best.density = 'mid'; state.resources.cutStone -= 4; if (curMid === 0) pushAiLog('🏢 商业沿街背后率先演化出【深绿中密度住宅】（上限30%）'); }
+        }
+        if (curHigh < Math.floor(totalH * DemoCiv4Km.MAX_HIGH_RATIO) && curMid >= 2 && state.resources.cutStone >= 6 && rand() < dtDays * 1.0) {
+          const best = state.houses.filter(h => h.density === 'mid' && h.nearStoneRoad && h.landValue >= 72).sort((a, b) => b.landValue - a.landValue)[0];
+          if (best) { best.density = 'high'; state.resources.cutStone -= 6; if (curHigh === 0) pushAiLog('🏙️ 市中心枢纽核心演化出【墨绿高密度住宅】（上限20%）'); }
+        }
+      }
+
+      const totalS = state.shops.length;
+      if (totalS >= 3 && stoneSegs.length > 0) {
+        const curMidS = state.shops.filter(s => s.density === 'mid').length;
+        const curHighS = state.shops.filter(s => s.density === 'high').length;
+        for (const sh of state.shops) {
+          sh.landValue = computeLandValueAt(sh.x, sh.y);
+          sh.nearStoneRoad = stoneSegs.some(s => projectPointToSeg(sh, getNode(state.roadNet, s.a), getNode(state.roadNet, s.b)).d < 145);
+        }
+        if (curMidS < Math.max(1, Math.floor(totalS * 0.30)) && state.resources.cutStone >= 4 && rand() < dtDays * 1.2) {
+          const best = state.shops.filter(s => s.density === 'low' && s.nearStoneRoad && s.landValue >= 58).sort((a, b) => b.landValue - a.landValue)[0];
+          if (best) { best.density = 'mid'; best.workerCap = 12; state.resources.cutStone -= 4; }
+        }
+        if (curHighS < Math.floor(totalS * 0.20) && curMidS >= 1 && state.resources.cutStone >= 6 && rand() < dtDays * 0.8) {
+          const best = state.shops.filter(s => s.density === 'mid' && s.nearStoneRoad && s.landValue >= 74).sort((a, b) => b.landValue - a.landValue)[0];
+          if (best) { best.density = 'high'; best.workerCap = 20; state.resources.cutStone -= 6; pushAiLog('🏬 十字枢纽形成【高密度商业CBD（银座/春熙路效应）】！'); }
+        }
+      }
+    }
+
+    // ==================== 8. ECONOMY, DEMOGRAPHICS & MOVEMENT ====================
+    function stepEconomyAndPopulation(dtDays, workActive) {
+      if (state.shockFreezeDays > 0) {
+        state.shockFreezeDays = Math.max(0, state.shockFreezeDays - dtDays);
+        if (state.shockFreezeDays === 0) { state.shockFactor = 1.0; pushAiLog('📈 市场恢复：正式岗位重新开放'); }
+      }
+      const adults = Math.max(1, Math.round(state.pop.adults));
+      const totalPop = Math.max(1, Math.round(state.pop.babies + state.pop.adults + state.pop.elders));
+      const eff = state.shockFreezeDays > 0 ? state.shockFactor : 1.0;
+
+      const shopCap = Math.floor(state.shops.reduce((s, sh) => s + sh.workerCap, 0) * eff);
+      const craftCap = Math.floor(state.crafts.reduce((s, c) => s + c.workerCap, 0) * eff);
+      const commFarmCap = Math.floor(state.farms.filter(f => f.kind === 'commercial').reduce((s, f) => s + f.workerCap, 0) * eff);
+      const logCap = Math.floor(state.industries.filter(i => i.built && i.kind === 'logging').reduce((s, i) => s + i.workerCap, 0) * eff);
+      const mineCap = Math.floor(state.industries.filter(i => i.built && i.kind === 'quarry').reduce((s, i) => s + i.workerCap, 0) * eff);
+      const kilnCap = Math.floor(state.industries.filter(i => i.built && i.kind === 'kiln').reduce((s, i) => s + i.workerCap, 0) * eff);
+      const freightCap = Math.floor(state.industries.filter(i => i.built && i.kind === 'freight').reduce((s, i) => s + i.workerCap, 0) * eff);
+      const builderCap = Math.floor(Math.min(48, Math.max(12, adults * 0.20)) * eff);
+
+      let rem = adults;
+      const take = cap => { const n = Math.min(rem, Math.max(0, cap)); rem -= n; return n; };
+      const commerce = take(shopCap), craftWorkers = take(craftCap), commFarmers = take(commFarmCap), builders = take(builderCap);
+      const loggers = take(logCap), miners = take(mineCap), kilnWorkers = take(kilnCap), logistics = take(freightCap);
+
+      let subFarmers = 0;
+      const subCap = state.farms.filter(f => f.kind === 'subsistence').length * 4;
+      if (rem > 0) {
+        if (rem > subCap && state.farms.filter(f => f.kind === 'subsistence').length < 30 && rand() < dtDays * 2.0) {
+          const a = rand() * Math.PI * 2, r = state.currentUrbanRadius + randRange(50, 120);
+          const fx = Math.cos(a) * r, fy = Math.sin(a) * r;
+          if (!state.farms.some(f => Math.hypot(f.x - fx, f.y - fy) < 28)) state.farms.push({ id: state.nextId++, kind: 'subsistence', x: fx, y: fy, w: 24, h: 16, workerCap: 4 });
+        }
+        subFarmers = take(state.farms.filter(f => f.kind === 'subsistence').length * 4);
+      } else {
+        const subs = state.farms.filter(f => f.kind === 'subsistence');
+        if (subs.length > 0 && rand() < dtDays * 0.25) state.farms.splice(state.farms.indexOf(subs[subs.length - 1]), 1);
+      }
+
+      const employed = commerce + craftWorkers + commFarmers + builders + loggers + miners + kilnWorkers + logistics + subFarmers;
+      const unemployed = Math.max(0, adults - employed);
+      state.employment = { employed, unemployed, builders, commFarmers, subFarmers, craftWorkers, loggers, miners, kilnWorkers, commerce, logistics };
+
+      const prodMul = workActive ? 1.5 : 0;
+      state.rates.foodNet = (commFarmers * 1.9 + subFarmers * 0.85 + craftWorkers * 0.3) * prodMul - totalPop * 0.095;
+      state.resources.food = Math.max(0, Math.min(2500, state.resources.food + state.rates.foodNet * dtDays));
+      state.resources.wood = Math.max(0, Math.min(2500, state.resources.wood + (loggers * 1.45 + builders * 0.14) * dtDays * prodMul));
+      state.resources.rawStone = Math.max(0, Math.min(2500, state.resources.rawStone + miners * 1.65 * dtDays * prodMul));
+      const kilnIn = Math.min(state.resources.rawStone, kilnWorkers * 1.45 * dtDays * prodMul);
+      if (kilnIn > 0 && state.resources.wood >= kilnIn * 0.25) {
+        state.resources.rawStone -= kilnIn; state.resources.wood -= kilnIn * 0.25;
+        state.resources.cutStone = Math.min(2500, state.resources.cutStone + kilnIn * 1.0);
+      }
+      state.resources.goods = Math.max(0, Math.min(2500, state.resources.goods + (craftWorkers * 0.8 + commerce * 0.25) * dtDays * prodMul - totalPop * 0.025 * dtDays));
+
+      const housingCap = state.houses.reduce((s, h) => s + DemoCiv4Km.HOUSE_CAP[h.density], 0);
+      const homeless = Math.max(0, totalPop - housingCap - (state.day < 5 ? 100 : 0));
+      const targetTents = Math.min(18, Math.floor(homeless / 10));
+      while (state.tents.length < targetTents) { const a = rand() * Math.PI * 2; state.tents.push({ id: state.nextId++, x: Math.cos(a) * randRange(25, 55), y: Math.sin(a) * randRange(25, 55) }); }
+      while (state.tents.length > targetTents) state.tents.pop();
+
+      const dtYears = dtDays / DemoCiv4Km.DAYS_PER_YEAR;
+      const empRatio = adults > 0 ? employed / adults : 1;
+      const foodFactor = state.resources.food > 10 ? 1.0 : 0.45;
+      let annualRate = 0.50, stageLabel = '拓荒 +50%/年';
+      if (totalPop < 500) { annualRate = 0.50 * foodFactor; stageLabel = `拓荒 +${(annualRate * 100).toFixed(0)}%/年`; }
+      else if (totalPop < 1500) { annualRate = 0.25 * foodFactor; stageLabel = `成长 +${(annualRate * 100).toFixed(0)}%/年`; }
+      else { annualRate = Math.max(-0.10, Math.min(0.10, (empRatio - 0.55) * 0.32 + (foodFactor - 0.8) * 0.20)); stageLabel = `成熟 ${annualRate >= 0 ? '+' : ''}${(annualRate * 100).toFixed(1)}%/年`; }
+      state.pop.annualRate = annualRate; state.pop.stageLabel = stageLabel;
+
+      const deltaPop = totalPop * annualRate * dtYears;
+      if (deltaPop >= 0) state.pop.babies += deltaPop;
+      else { const loss = -deltaPop; const el = Math.min(state.pop.elders, loss * 0.5); state.pop.elders -= el; state.pop.adults = Math.max(20, state.pop.adults - (loss - el)); }
+      const growUp = state.pop.babies * (dtYears / 8.0);
+      state.pop.babies = Math.max(0, state.pop.babies - growUp); state.pop.adults += growUp;
+      const retire = state.pop.adults * (dtYears / 42.0);
+      state.pop.adults = Math.max(20, state.pop.adults - retire); state.pop.elders += retire;
+      state.pop.elders = Math.max(0, state.pop.elders - state.pop.elders * (dtYears / 12.0));
+
+      const targetVisual = Math.min(DemoCiv4Km.MAX_VISUAL_WALKERS, Math.max(45, Math.round(totalPop * 0.14)));
+      while (state.walkers.length < targetVisual) {
+        const ref = state.houses.length > 0 ? state.houses[Math.floor(rand() * state.houses.length)] : { x: 0, y: 0 };
+        state.walkers.push({ id: state.nextId++, x: ref.x + randRange(-5, 5), y: ref.y + randRange(-5, 5), homeIdx: state.walkers.length, path: [], pathIdx: 0, pause: randRange(0, 1), sleeping: false });
+      }
+      while (state.walkers.length > targetVisual) state.walkers.pop();
+    }
+
+    function stepMovement(simSec, isNight) {
+      const net = state.roadNet;
+      if (!isNight) {
+        const cartStep = DemoCiv4Km.CART_SPEED * simSec;
+        for (const c of state.carts) {
+          const st = state.industries.find(i => i.id === c.stationId);
+          if (!st) continue;
+          if (!c.path || c.path.length < 2 || c.pathIdx >= c.path.length - 1) {
+            c.path = buildRoadFirstPath(net, c.toHub ? { x: st.x, y: st.y } : { x: 0, y: 0 }, c.toHub ? { x: 0, y: 0 } : { x: st.x, y: st.y }, true);
+            c.pathIdx = 0; c.x = c.path[0].x; c.y = c.path[0].y;
+          }
+          const target = c.path[c.pathIdx + 1], dx = target.x - c.x, dy = target.y - c.y, d = Math.hypot(dx, dy);
+          if (d <= cartStep + 0.5) { c.x = target.x; c.y = target.y; c.pathIdx++; if (c.pathIdx >= c.path.length - 1) { c.toHub = !c.toHub; c.path = []; } }
+          else { c.dirX = dx / d; c.dirY = dy / d; c.x += c.dirX * cartStep; c.y += c.dirY * cartStep; }
+        }
+      }
+
+      for (const w of state.walkers) {
+        if (isNight) {
+          const home = state.houses.length > 0 ? state.houses[w.homeIdx % state.houses.length] : { x: 0, y: 0 };
+          const dHome = Math.hypot(home.x - w.x, home.y - w.y);
+          if (dHome < 5) { w.sleeping = true; continue; }
+          const step = DemoCiv4Km.ROAD_WALK_SPEED * simSec;
+          w.x += ((home.x - w.x) / dHome) * Math.min(step, dHome);
+          w.y += ((home.y - w.y) / dHome) * Math.min(step, dHome);
+          continue;
+        }
+        w.sleeping = false;
+        if (w.pause > 0) { w.pause -= simSec; continue; }
+        if (!w.path || w.path.length < 2 || w.pathIdx >= w.path.length - 1) {
+          const buildingSegs = net.segs.filter(s => s.state === 'building' || s.upgradeState === 'building');
+          let dest = { x: randRange(-14, 14), y: randRange(-14, 14) };
+          if (buildingSegs.length > 0 && rand() < 0.34) dest = segMid(net, buildingSegs[Math.floor(rand() * buildingSegs.length)]);
+          else {
+            const pool = [...state.crafts, ...state.shops];
+            if (state.houses.length > 0) pool.push(state.houses[Math.floor(rand() * state.houses.length)]);
+            if (pool.length > 0) dest = pool[Math.floor(rand() * pool.length)];
+          }
+          w.path = buildRoadFirstPath(net, { x: w.x, y: w.y }, dest, false);
+          w.pathIdx = 0; w.pause = randRange(0.15, 0.7); continue;
+        }
+        const onRoad = w.path.length >= 4 && w.pathIdx >= 1 && w.pathIdx <= w.path.length - 3;
+        const step = (onRoad ? DemoCiv4Km.ROAD_WALK_SPEED : DemoCiv4Km.GRASS_WALK_SPEED) * simSec;
+        const target = w.path[w.pathIdx + 1], dx = target.x - w.x, dy = target.y - w.y, d = Math.hypot(dx, dy);
+        if (d <= step + 0.5) { w.x = target.x; w.y = target.y; w.pathIdx++; }
+        else { w.x += (dx / d) * step; w.y += (dy / d) * step; }
+      }
+
+      for (let i = state.demolishFlashes.length - 1; i >= 0; i--) {
+        state.demolishFlashes[i].ttl -= simSec;
+        if (state.demolishFlashes[i].ttl <= 0) state.demolishFlashes.splice(i, 1);
+      }
+    }
+
+    function trigger50PercentUnemployment() {
+      state.shockFreezeDays = 15; state.shockFactor = 0.5;
+      pushAiLog('⚡ 压力测试：触发 50% 人口失业冲击（持续 15 天）');
+      showToast('⚡ 已触发 50% 人口失业测试！');
+    }
+
+    // ==================== 9. CANVAS RENDERER (Byzantium / Shibuya Dense Streetfront Fabric!) ====================
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+    function resizeCanvas() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function render() {
+      const W = window.innerWidth, H = window.innerHeight;
+      ctx.clearRect(0, 0, W, H);
+      // Dark architectural canvas in Shibuya RCI / LandValue / Plan views; warm medieval grass in Street View!
+      ctx.fillStyle = (viewMode === 'category' || viewMode === 'landvalue' || viewMode === 'logistics') ? '#0d1522' : (viewMode === 'plan' ? '#122019' : '#4f7d3e');
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.x, -cam.y);
+
+      // Forests
+      for (const f of state.forests) {
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(34,84,38,0.52)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(74,222,128,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.stroke(); ctx.setLineDash([]);
+        if (viewMode !== 'logistics') {
+          for (const t of f.trees) {
+            ctx.beginPath(); ctx.arc(t.x, t.y, t.sz, 0, Math.PI * 2); ctx.fillStyle = '#1e5628'; ctx.fill();
+            ctx.beginPath(); ctx.arc(t.x - 2, t.y - 2, t.sz * 0.55, 0, Math.PI * 2); ctx.fillStyle = '#2d7a3a'; ctx.fill();
+          }
+        }
+        drawLabel(f.x, f.y - f.r - 12, `🌲 ${f.name}`, '#bbf7d0');
+      }
+
+      // Stone Quarries
+      for (const q of state.quarries) {
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(100,116,139,0.45)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(203,213,225,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+        for (const r of q.rocks) { ctx.fillStyle = '#94a3b8'; ctx.fillRect(r.x - r.sz * 0.5, r.y - r.sz * 0.4, r.sz, r.sz * 0.8); }
+        drawLabel(q.x, q.y - q.r - 12, `🪨 ${q.name}`, '#e2e8f0');
+      }
+
+      // Land Value & Nuisance Overlay
+      if (viewMode === 'landvalue') {
+        for (const ind of state.industries) {
+          if (ind.kind === 'freight') continue;
+          ctx.beginPath(); ctx.arc(ind.x, ind.y, 175, 0, Math.PI * 2); ctx.fillStyle = 'rgba(239,68,68,0.20)'; ctx.fill();
+        }
+        for (const h of state.houses) {
+          ctx.beginPath(); ctx.arc(h.x, h.y, 18, 0, Math.PI * 2);
+          ctx.fillStyle = h.landValue >= 72 ? 'rgba(250,204,21,0.34)' : (h.landValue >= 56 ? 'rgba(16,185,129,0.28)' : 'rgba(56,189,248,0.14)');
+          ctx.fill();
+        }
+      }
+
+      // Rectangular Farms
+      for (const f of state.farms) {
+        const isComm = f.kind === 'commercial';
+        ctx.fillStyle = isComm ? '#b89436' : '#7b683b';
+        ctx.fillRect(f.x - f.w * 0.5, f.y - f.h * 0.5, f.w, f.h);
+        ctx.strokeStyle = isComm ? 'rgba(254,240,138,0.45)' : 'rgba(163,230,53,0.38)'; ctx.lineWidth = 1.1;
+        for (let fy = -f.h * 0.35; fy <= f.h * 0.38; fy += 5) { ctx.beginPath(); ctx.moveTo(f.x - f.w * 0.44, f.y + fy); ctx.lineTo(f.x + f.w * 0.44, f.y + fy); ctx.stroke(); }
+        ctx.strokeStyle = isComm ? '#facc15' : '#a3e635'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(f.x - f.w * 0.5, f.y - f.h * 0.5, f.w, f.h);
+      }
+
+      // Roads: 7m Stone Road (wide silver-slate double-lane), 3.5m L1 Dirt, 2m L2 Alley
+      for (const s of state.roadNet.segs) {
+        const a = getNode(state.roadNet, s.a), b = getNode(state.roadNet, s.b);
+        if (!a || !b) continue;
+        ctx.lineCap = 'round';
+        const isL2 = s.kind === 'L2_dirt', isStone = s.kind === 'L1_stone';
+        const drawW = isStone ? Math.max(7.2, 7.6 / Math.max(0.45, cam.zoom))
+                    : (isL2 ? Math.max(2.0, 2.3 / Math.max(0.55, cam.zoom)) : Math.max(3.5, 3.8 / Math.max(0.5, cam.zoom)));
+
+        if (s.state === 'planned') {
+          ctx.strokeStyle = isL2 ? 'rgba(163,230,53,0.85)' : 'rgba(125,211,252,0.82)';
+          ctx.lineWidth = Math.max(1.8, drawW * 0.78); ctx.setLineDash([5, 5]);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+        } else if (s.state === 'building') {
+          ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.lineWidth = drawW; ctx.setLineDash([5, 5]);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+          const p = s.progress / 100;
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = drawW + 0.8;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p); ctx.stroke();
+        } else {
+          if (isStone) {
+            ctx.strokeStyle = '#1e293b'; ctx.lineWidth = drawW + 2.6;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = drawW;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.1; ctx.setLineDash([6, 5]);
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+          } else if (isL2) {
+            ctx.strokeStyle = '#5c4b32'; ctx.lineWidth = drawW + 1.2;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.strokeStyle = '#e7d6ad'; ctx.lineWidth = drawW;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          } else {
+            ctx.strokeStyle = '#6b5539'; ctx.lineWidth = drawW + 1.5;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.strokeStyle = '#c8b082'; ctx.lineWidth = drawW;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
+          if (s.upgradeState === 'planned' || s.upgradeState === 'building') {
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = Math.max(7.2, 7.6 / Math.max(0.45, cam.zoom)); ctx.setLineDash([6, 5]);
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+          }
+        }
+      }
+
+      // Central Warehouse
+      ctx.fillStyle = '#d97706'; ctx.fillRect(-13, -10, 26, 20);
+      ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 2; ctx.strokeRect(-13, -10, 26, 20);
+      drawLabel(0, -17, '🏛️ 中心仓库', '#fef08a');
+
+      // Urban Crafts
+      for (const cr of state.crafts) {
+        ctx.fillStyle = cr.col; ctx.fillRect(cr.x - cr.w * 0.5, cr.y - cr.h * 0.5, cr.w, cr.h);
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.4; ctx.strokeRect(cr.x - cr.w * 0.5, cr.y - cr.h * 0.5, cr.w, cr.h);
+      }
+
+      // Houses (Street View: Terracotta/Byzantium roofs for Low, Dark-Green/Stone for Mid/High; RCI View: Shibuya-crisp 浅绿/深绿/墨绿!)
+      for (const h of state.houses) {
+        const isHigh = h.density === 'high', isMid = h.density === 'mid';
+        const scale = isHigh ? 1.48 : (isMid ? 1.24 : 1.0);
+        const bw = h.w * scale, bh = h.h * scale;
+        ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.angle);
+        // Subtle 2.5D shadow for tight Byzantium / Shibuya depth
+        ctx.fillStyle = 'rgba(0,0,0,0.34)';
+        ctx.fillRect(-bw * 0.5 + 1.8, -bh * 0.5 + 1.8, bw, bh);
+
+        if (viewMode === 'normal') {
+          ctx.fillStyle = isHigh ? '#064e3b' : (isMid ? '#15803d' : '#c96f43'); // Byzantium terracotta for low-density houses; Deep Green/Emerald for Mid/High!
+          ctx.strokeStyle = isHigh ? '#fde047' : (isMid ? '#bbf7d0' : '#5e2c18');
+        } else {
+          ctx.fillStyle = isHigh ? '#064e3b' : (isMid ? '#15803d' : '#4ade80');
+          ctx.strokeStyle = isHigh ? '#fde047' : (isMid ? '#bbf7d0' : '#052e16');
+        }
+        ctx.lineWidth = isHigh ? 2.2 : (isMid ? 1.6 : 0.9);
+        ctx.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
+        ctx.strokeRect(-bw * 0.5, -bh * 0.5, bw, bh);
+        if (isHigh) { ctx.fillStyle = '#34d399'; ctx.fillRect(-bw * 0.22, -bh * 0.22, bw * 0.44, bh * 0.44); }
+        else if (state.isNight && state.speed <= 20) { ctx.fillStyle = '#fde047'; ctx.fillRect(-1.4, -1.2, 2.8, 2.4); }
+        ctx.restore();
+      }
+
+      // Commercial Ribbon & Crossroads CBD (Shallow Blue -> Deep Blue -> Indigo CBD!)
+      for (const sh of state.shops) {
+        const isHigh = sh.density === 'high', isMid = sh.density === 'mid';
+        const scale = isHigh ? 1.52 : (isMid ? 1.26 : 1.04);
+        const bw = sh.w * scale, bh = sh.h * scale;
+        ctx.save(); ctx.translate(sh.x, sh.y); ctx.rotate(sh.angle || 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.36)';
+        ctx.fillRect(-bw * 0.5 + 2.0, -bh * 0.5 + 2.0, bw, bh);
+        ctx.fillStyle = isHigh ? '#1e1b4b' : (isMid ? '#1d4ed8' : '#38bdf8');
+        ctx.strokeStyle = isHigh ? '#93c5fd' : '#e0f2fe';
+        ctx.lineWidth = isHigh ? 2.4 : (isMid ? 1.8 : 1.1);
+        ctx.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
+        ctx.strokeRect(-bw * 0.5, -bh * 0.5, bw, bh);
+        ctx.restore();
+      }
+
+      // Demolition Flash Rings
+      for (const fl of state.demolishFlashes) {
+        ctx.beginPath(); ctx.arc(fl.x, fl.y, 13, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(244, 63, 94, ${Math.min(1, fl.ttl)})`; ctx.lineWidth = 2.8; ctx.stroke();
+      }
+
+      // Outer Industries
+      for (const ind of state.industries) {
+        const col = ind.kind === 'freight' ? '#f97316' : (ind.kind === 'quarry' ? '#64748b' : (ind.kind === 'kiln' ? '#dc2626' : '#ea580c'));
+        ctx.fillStyle = ind.built ? col : 'rgba(245,158,11,0.35)';
+        ctx.strokeStyle = ind.built ? '#fff7ed' : '#fbbf24'; ctx.lineWidth = 1.5;
+        ctx.fillRect(ind.x - ind.w * 0.5, ind.y - ind.h * 0.5, ind.w, ind.h);
+        ctx.strokeRect(ind.x - ind.w * 0.5, ind.y - ind.h * 0.5, ind.w, ind.h);
+      }
+
+      // Tents
+      for (const t of state.tents) {
+        ctx.beginPath(); ctx.moveTo(t.x, t.y - 5); ctx.lineTo(t.x + 5, t.y + 4); ctx.lineTo(t.x - 5, t.y + 4); ctx.closePath();
+        ctx.fillStyle = '#f43f5e'; ctx.fill();
+      }
+
+      // Logistics Polylines
+      if (viewMode === 'logistics') {
+        for (const c of state.carts) {
+          if (!c.path || c.path.length < 2) continue;
+          ctx.strokeStyle = c.cargo === 'cutStone' ? '#38bdf8' : '#fb923c'; ctx.lineWidth = 3.0;
+          ctx.beginPath(); ctx.moveTo(c.path[0].x, c.path[0].y);
+          for (let i = 1; i < c.path.length; i++) ctx.lineTo(c.path[i].x, c.path[i].y);
+          ctx.stroke();
+        }
+      }
+
+      // Carts & Awake Citizens
+      for (const c of state.carts) {
+        ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(Math.atan2(c.dirY, c.dirX));
+        ctx.fillStyle = c.cargo === 'cutStone' ? '#e2e8f0' : '#92400e';
+        ctx.fillRect(-5, -3, 9, 6); ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 1.1; ctx.strokeRect(-5, -3, 9, 6);
+        ctx.fillStyle = '#451a03'; ctx.fillRect(4, -2, 3.5, 4);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#fefce8';
+      for (const w of state.walkers) { if (!w.sleeping) { ctx.beginPath(); ctx.arc(w.x, w.y, 1.8, 0, Math.PI * 2); ctx.fill(); } }
+
+      ctx.restore();
+
+      if (state.isNight && state.speed <= 20 && viewMode === 'normal') {
+        ctx.fillStyle = 'rgba(7, 15, 36, 0.36)'; ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    function drawLabel(x, y, text, color) {
+      ctx.font = 'bold 11px Inter, sans-serif';
+      const tw = ctx.measureText(text).width + 10;
+      ctx.fillStyle = 'rgba(9,16,28,0.78)'; ctx.fillRect(x - tw * 0.5, y - 9, tw, 17);
+      ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y - 0.5);
+    }
+
+    // ==================== 10. HUD SYNC ====================
+    function updateHud() {
+      const yr = Math.floor((state.day - 1) / DemoCiv4Km.DAYS_PER_YEAR) + 1;
+      const dy = Math.floor((state.day - 1) % DemoCiv4Km.DAYS_PER_YEAR) + 1;
+      const frac = state.day - Math.floor(state.day);
+      const hr = Math.floor(frac * 24), mn = Math.floor((frac * 24 - hr) * 60);
+      const hhmm = `${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
+      const babies = Math.round(state.pop.babies), adults = Math.round(state.pop.adults);
+      const total = Math.round(state.pop.babies + state.pop.adults + state.pop.elders);
+
+      document.getElementById('hud-date').textContent = `Y${yr}·D${dy}`;
+      document.getElementById('hud-clock').textContent = state.isNight ? `${hhmm}🌙` : `${hhmm}☀️`;
+      document.getElementById('hud-pop').textContent = `👥${total}`;
+      document.getElementById('pill-shift').textContent = state.isNight ? '🌙 23~07休息' : '☀️ 07~23工作';
+      document.getElementById('pill-shift').className = state.isNight ? 'text-indigo-300 font-semibold' : 'text-emerald-300 font-semibold';
+      document.getElementById('pill-ring').textContent = state.ringsCompleted === 0 ? '🌿 发散期(0环)' : `⭕ 已成${state.ringsCompleted}环`;
+
+      document.getElementById('st-pop-total').textContent = total;
+      document.getElementById('st-pop-babies').textContent = babies;
+      document.getElementById('st-pop-adults').textContent = adults;
+      document.getElementById('stat-growth-badge').textContent = state.pop.stageLabel;
+
+      const emp = state.employment;
+      document.getElementById('st-emp').textContent = `${emp.employed} / ${emp.unemployed}`;
+      document.getElementById('st-comm-emp').textContent = emp.commerce;
+      document.getElementById('st-farmers').textContent = `${emp.commFarmers} / ${emp.subFarmers}`;
+
+      const rLow = state.houses.filter(h => h.density === 'low').length;
+      const rMid = state.houses.filter(h => h.density === 'mid').length;
+      const rHigh = state.houses.filter(h => h.density === 'high').length;
+      const rTot = Math.max(1, rLow + rMid + rHigh);
+      document.getElementById('bar-low').style.width = `${(rLow / rTot) * 100}%`;
+      document.getElementById('bar-mid').style.width = `${(rMid / rTot) * 100}%`;
+      document.getElementById('bar-high').style.width = `${(rHigh / rTot) * 100}%`;
+      document.getElementById('st-r-low').textContent = rLow;
+      document.getElementById('st-r-mid').textContent = rMid;
+      document.getElementById('st-r-high').textContent = rHigh;
+      document.getElementById('st-max-lv').textContent = `最高地价 ${state.maxLandValue}`;
+
+      const sLow = state.shops.filter(s => s.density === 'low').length;
+      const sMid = state.shops.filter(s => s.density === 'mid').length;
+      const sHigh = state.shops.filter(s => s.density === 'high').length;
+      document.getElementById('st-shops').textContent = `${sLow} / ${sMid} / ${sHigh}`;
+      document.getElementById('st-demolished').textContent = `${state.demolishedCount} 栋`;
+
+      const l1Built = state.roadNet.segs.filter(s => s.kind !== 'L2_dirt' && s.state === 'built').length;
+      const l1Plan  = state.roadNet.segs.filter(s => s.kind !== 'L2_dirt' && s.state !== 'built').length;
+      const l2Built = state.roadNet.segs.filter(s => s.kind === 'L2_dirt' && s.state === 'built').length;
+      const l2Plan  = state.roadNet.segs.filter(s => s.kind === 'L2_dirt' && s.state !== 'built').length;
+      const stoneR  = state.roadNet.segs.filter(s => s.kind === 'L1_stone' && s.state === 'built').length;
+
+      document.getElementById('st-l1-roads').textContent = `${l1Built} / ${l1Plan}`;
+      document.getElementById('st-l2-roads').textContent = `${l2Built} / ${l2Plan}`;
+      document.getElementById('st-stone-roads').textContent = `${stoneR} 段`;
+      document.getElementById('pill-stone-r').textContent = `🪨 石路${stoneR}`;
+      document.getElementById('pill-mid').textContent = `🏢 中密${rMid + sMid}`;
+      document.getElementById('pill-high').textContent = `🏙️ 高密${rHigh + sHigh}`;
+
+      document.getElementById('res-food').textContent = Math.round(state.resources.food);
+      document.getElementById('res-wood').textContent = Math.round(state.resources.wood);
+      document.getElementById('res-cutstone').textContent = Math.round(state.resources.cutStone);
+      document.getElementById('res-goods').textContent = Math.round(state.resources.goods);
+    }
+
+    // ==================== 11. CONTROLS & LOOP ====================
+    function setView(v) {
+      viewMode = v;
+      document.querySelectorAll('.view-btn, .qview-btn').forEach(btn => {
+        const active = btn.dataset.view === v;
+        btn.classList.toggle('bg-emerald-600/80', active); btn.classList.toggle('border-emerald-300', active); btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-slate-900/70', !active); btn.classList.toggle('border-slate-700', !active); btn.classList.toggle('text-slate-300', !active);
+      });
+    }
+    function applyLayoutMode() {
+      document.getElementById('left-drawer').classList.toggle('hidden', compactMode);
+      document.getElementById('btn-open-left').classList.toggle('hidden', !compactMode);
+      document.getElementById('btn-layout-mode').textContent = compactMode ? '💻' : '📱';
+    }
+    function togglePause() {
+      state.paused = !state.paused;
+      document.getElementById('btn-pause').textContent = state.paused ? '▶ 继续' : '⏸ 暂停';
+      document.getElementById('btn-q-pause').textContent = state.paused ? '▶' : '⏸';
+    }
+    function cycleSpeed() {
+      const idx = (DemoCiv4Km.SPEEDS.indexOf(state.speed) + 1) % DemoCiv4Km.SPEEDS.length;
+      state.speed = DemoCiv4Km.SPEEDS[idx];
+      document.getElementById('btn-speed').textContent = `${state.speed}× 速度`;
+      document.getElementById('btn-q-speed').textContent = `${state.speed}×`;
+    }
+
+    let dragging = false, lastX = 0, lastY = 0;
+    canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('pointermove', e => { if (!dragging) return; cam.x -= (e.clientX - lastX) / cam.zoom; cam.y -= (e.clientY - lastY) / cam.zoom; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    canvas.addEventListener('wheel', e => { e.preventDefault(); cam.targetZoom = Math.max(0.22, Math.min(3.2, cam.targetZoom * (e.deltaY < 0 ? 1.14 : 0.88))); }, { passive: false });
+
+    document.querySelectorAll('.view-btn, .qview-btn').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+    document.getElementById('btn-pause').addEventListener('click', togglePause);
+    document.getElementById('btn-q-pause').addEventListener('click', togglePause);
+    document.getElementById('btn-speed').addEventListener('click', cycleSpeed);
+    document.getElementById('btn-q-speed').addEventListener('click', cycleSpeed);
+    document.getElementById('btn-reset').addEventListener('click', () => { initSimulation(); showToast('↺ 已重置文明'); });
+    document.getElementById('btn-unemp50').addEventListener('click', trigger50PercentUnemployment);
+    document.getElementById('btn-q-unemp50').addEventListener('click', trigger50PercentUnemployment);
+    document.getElementById('sel-l1-style').addEventListener('change', () => { initSimulation(); showToast('🛣️ 已切换一级路发育模式'); });
+    document.getElementById('sel-zone-style').addEventListener('change', e => { state.alleyStyle = e.target.value; showToast('已切换街块二级巷道风格'); });
+    document.getElementById('btn-close-left').addEventListener('click', () => { compactMode = true; applyLayoutMode(); });
+    document.getElementById('btn-open-left').addEventListener('click', () => { compactMode = false; applyLayoutMode(); });
+    document.getElementById('btn-layout-mode').addEventListener('click', () => { compactMode = !compactMode; applyLayoutMode(); });
+    document.getElementById('btn-cam-hub').addEventListener('click', () => { cam.x = 0; cam.y = 0; cam.targetZoom = 1.45; });
+    document.getElementById('btn-cam-city').addEventListener('click', () => { cam.x = 0; cam.y = 0; cam.targetZoom = 0.72; });
+    document.getElementById('btn-cam-all').addEventListener('click', () => { cam.x = 0; cam.y = 0; cam.targetZoom = 0.34; });
+
+    let lastTs = 0, hudAcc = 0;
+    function loop(ts) {
+      if (!lastTs) lastTs = ts;
+      const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      cam.zoom += (cam.targetZoom - cam.zoom) * 0.16;
+
+      if (!state.paused) {
+        const simSec = rawDt * state.speed;
+        const reviewBoost = state.speed >= 100 ? 110 : (state.speed >= 30 ? 45 : (state.speed >= 20 ? 28 : (state.speed >= 10 ? 14 : 1)));
+        const dtDays = (simSec / 1800) * reviewBoost;
+        state.day += dtDays;
+
+        const hour = (state.day - Math.floor(state.day)) * 24;
+        state.isNight = (hour >= DemoCiv4Km.NIGHT_START_HOUR || hour < DemoCiv4Km.NIGHT_END_HOUR);
+        const workActive = state.speed >= 30 ? true : !state.isNight;
+
+        runCivilizationAI(dtDays);
+        stepConstructionAndDenseGrowth(dtDays, workActive);
+        stepLandValueAndDensityCaps(dtDays);
+        stepEconomyAndPopulation(dtDays, workActive);
+        stepMovement(Math.min(0.35, rawDt * Math.min(state.speed, 18)), state.speed <= 20 && state.isNight);
+      }
+      render();
+      hudAcc += rawDt;
+      if (hudAcc >= 0.15) { hudAcc = 0; updateHud(); }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => { resizeCanvas(); initSimulation(); setView('normal'); applyLayoutMode(); requestAnimationFrame(loop); });
+  })();
+  </script>
+</body>
+</html>

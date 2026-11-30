@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace CityBuilder.Core
@@ -45,6 +45,7 @@ namespace CityBuilder.Core
         public const float NavCell = 4f;              // 4m 寻路网格
         public const int NavN = 200;                  // 200 × 200
 
+        public const float RoadL2 = 2.0f;             // 居民自建二级土路 2.0m
         public const float RoadSingle = 3.5f;         // 单车道土路
         public const float RoadDouble = 7.0f;         // 双车道石路
 
@@ -76,7 +77,7 @@ namespace CityBuilder.Core
 
         public static float WidthOf(RoadKind kind)
         {
-            return kind == RoadKind.StoneL1 ? RoadDouble : RoadSingle;
+            return kind == RoadKind.StoneL1 ? RoadDouble : (kind == RoadKind.L2Dirt ? RoadL2 : RoadSingle);
         }
 
         public static float CostOf(RoadKind kind)
