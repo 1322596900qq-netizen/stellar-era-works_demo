@@ -5,8 +5,20 @@ using UnityEngine;
 
 namespace C4Blast.Core
 {
-    public enum BomberState { Idle, WalkTarget, Plant, Retreat, Countdown }
-    public enum ExcState { Search, MoveRubble, Digging, MoveScale, Dumping, Flee }
+    public enum BomberState { Idle, WalkTarget, Plant, ThrowC4, Retreat, Countdown }
+    public enum ExcState { Search, MoveRubble, Digging, MoveScale, Dumping, Airlifted, PitDigging }
+    public enum HeliState
+    {
+        Idle,
+        FlyToPickupExc,
+        LiftExcToPit,
+        LowerExcToPit,
+        HoverWaitLoad,
+        FlyToScale,
+        DumpAtScale,
+        ReturnToPit,
+        LiftExcOut
+    }
 
     public sealed class C4BlastFx
     {
@@ -18,12 +30,17 @@ namespace C4Blast.Core
     }
 
     /// <summary>
-    /// C4 爆破 + 挖掘 + 3D 天平称重 的纯逻辑层（无 Unity 视图依赖，可在批处理里同步推进）。
-    /// 与 JS 原型一致：固定上限子步长、休止角流散、体积守恒统计。
+    /// C4 爆破 + 底层 NavGrid A* 寻路（严禁挖掘机越过 >45° 红色禁行区）+ 按需出动重型运输直升机。
+    /// 核心修复：
+    /// 1. 挖掘机地面移动 100% 走 C4NavGrid A*（复用 V83NavGrid 坡度 <= 45° 规则），绝不跨红区；
+    /// 2. 直升机仅在 A* 返回不可达（目标被红区围死）时才出动吊放挖掘机，能自己开进去绝不叫直升机；
+    /// 3. 世界下限深至地表下 300m（-294m），爆破手可站在坑边抛物线向坑底丢 C4，挖掘机不避险、不炸碎。
     /// </summary>
     public sealed class C4Simulation
     {
         public readonly C4Terrain Terrain = new C4Terrain();
+        public readonly C4NavGrid Nav = new C4NavGrid();
+        public readonly C4AirspaceNav3D Airspace = new C4AirspaceNav3D();
         public C4SceneType Scene { get; private set; }
 
         public float Speed = 1f;
@@ -50,9 +67,21 @@ namespace C4Blast.Core
         public float BucketFill01 => Mathf.Clamp01(BucketVol / C4Config.BucketVolMax);
         public string ExcLabel => ExcLabelOf(Exc);
 
+        // ---- 重型运输直升机（仅在 NavGrid 判定不可达时出动）----
+        public HeliState Heli { get; private set; }
+        public Vector3 HeliPos { get; private set; }
+        public float HeliYaw { get; private set; }
+        public float HeliPitch { get; private set; }
+        public float HeliCargoVol { get; private set; }
+        public float HeliCargoFill01 => Mathf.Clamp01(HeliCargoVol / C4Config.HeliCargoVolMax);
+        public bool HeliCarryingExc => Heli == HeliState.LiftExcToPit || Heli == HeliState.LowerExcToPit || Heli == HeliState.LiftExcOut;
+        public bool HeliHasCargoBucket => Heli == HeliState.HoverWaitLoad || Heli == HeliState.FlyToScale || Heli == HeliState.DumpAtScale || Heli == HeliState.ReturnToPit;
+        public Vector3 HeliBucketPos => new Vector3(HeliPos.x, Mathf.Max(Terrain.SampleDriveHeight(HeliPos.x, HeliPos.z) + 0.6f, HeliPos.y - 6.8f), HeliPos.z);
+        public bool ExcInDeepPit { get; private set; }
+        public string HeliLabel => HeliLabelOf(Heli);
+
         // ---- 体积 / 进度 ----
         public float BlastedTotal { get; private set; }
-        /// <summary>软土塌方累计剥离体积（已计入 BlastedTotal）。</summary>
         public float CollapseTotal { get; private set; }
         public float WeighedVol { get; private set; }
         public float BucketVol { get; private set; }
@@ -60,16 +89,17 @@ namespace C4Blast.Core
         public int StageIdx { get; private set; }
         public int StageCount => C4Config.TunnelStages;
         public bool Finished { get; private set; }
+
         public float ConservationPct
         {
             get
             {
                 if (BlastedTotal < 0.01f) return 100f;
-                return (GroundRubble + BucketVol + WeighedVol) / BlastedTotal * 100f;
+                return (GroundRubble + BucketVol + HeliCargoVol + WeighedVol) / BlastedTotal * 100f;
             }
         }
 
-        public float RubbleDensity => Scene == C4SceneType.SoftSoil ? C4Config.RubbleDensitySoil : C4Config.RubbleDensityRock;
+        public float RubbleDensity => C4Config.IsRockScene(Scene) ? C4Config.RubbleDensityRock : C4Config.RubbleDensitySoil;
         public float WeighedTons => WeighedVol * RubbleDensity;
 
         public readonly List<C4BlastFx> Fx = new List<C4BlastFx>();
@@ -78,27 +108,32 @@ namespace C4Blast.Core
         // ---- 内部 ----
         readonly List<Vector2> _bomberPath = new List<Vector2>();
         readonly List<Vector2> _excPath = new List<Vector2>();
-        float _idleTimer, _plantTimer, _retreatTimer, _countdown;
+        float _idleTimer, _plantTimer, _countdown;
+        float _throwT, _throwDur;
+        Vector3 _throwStart, _throwEnd;
         float _clearWaitTimer;
-        float _digTimer, _dumpTimer, _searchTimer;
+        float _digTimer, _dumpTimer, _searchTimer, _heliDumpTimer;
         float _stuckTimer;
         Vector3 _stuckAnchor;
         int _targetIdx;
         int _jobCell = -1;
-        float _bucketTargetYaw;
         readonly Dictionary<int, float> _skipUntil = new Dictionary<int, float>();
-        bool _waitingAtSafe;
-        Vector3 _lastBomberPos;
         float _snapshotTimer;
         int _watchdogHits;
 
-        // ---- 遥测 ----
+        bool _heliRequested;
+        Vector2 _pitWorkCenter;
+        readonly List<Vector3> _heliPath = new List<Vector3>(16);
+        Vector3 _heliGoalCached = new Vector3(1e5f, 1e5f, 1e5f);
+        bool _heliArrived;
+
         public C4Telemetry Telemetry { get; set; }
 
         public void Reset(C4SceneType scene)
         {
             Scene = scene;
             Terrain.Init(scene);
+            Nav.Rebuild(Terrain);
             SimTime = 0f;
             StageIdx = 0;
             Finished = false;
@@ -106,20 +141,33 @@ namespace C4Blast.Core
             CollapseTotal = 0f;
             WeighedVol = 0f;
             BucketVol = 0f;
+            HeliCargoVol = 0f;
+
             BomberPos = new Vector3(12f, C4Config.BaseY, 50f);
             ExcPos = C4Config.SafeZonePos;
+            HeliPos = C4Config.HeliPadPos + Vector3.up * 0.5f;
             BomberYaw = 200f * Mathf.Deg2Rad;
             ExcYaw = 180f * Mathf.Deg2Rad;
+            HeliYaw = 210f * Mathf.Deg2Rad;
+            HeliPitch = 0f;
             TurretYaw = 0f;
+
             Bomber = BomberState.Idle;
             Exc = ExcState.Search;
-            _idleTimer = 0.6f;
+            Heli = HeliState.Idle;
+            ExcInDeepPit = false;
+            _heliRequested = false;
+
+            _idleTimer = 0.5f;
             _targetIdx = 0;
             _jobCell = -1;
             _skipUntil.Clear();
             Fx.Clear();
             _bomberPath.Clear();
             _excPath.Clear();
+            _heliPath.Clear();
+            _heliGoalCached = new Vector3(1e5f, 1e5f, 1e5f);
+            _heliArrived = false;
             C4Armed = false;
             Countdown01 = 0f;
             _stuckAnchor = ExcPos;
@@ -127,14 +175,10 @@ namespace C4Blast.Core
             _snapshotTimer = 0f;
             _watchdogHits = 0;
             _clearWaitTimer = 0f;
-            _lastBomberPos = BomberPos;
+
             Telemetry?.Log(string.Format(
-                "SCENE_RESET type={0} busted=0 ground={1:F1} bucket=0 scale=0 stage=0/{2}",
-                scene, GroundRubble, C4Config.TunnelStages));
-            Telemetry?.Log(string.Format(
-                "TERRAIN_PARAMS base_y={0} grid={1}x{1}x{2}m sdf={3}x{4}x{5}x{6}m stages={7} density={8}",
-                C4Config.BaseY, C4Config.GridN, C4Config.Cell, C4Config.SX, C4Config.SY, C4Config.SZ,
-                C4Config.SdfStep, C4Config.TunnelStages, RubbleDensity));
+                "SCENE_RESET type={0} min_y={1} blasted=0 ground={2:F1} cons=100.00%",
+                scene, C4Config.MinCraterY, GroundRubble));
         }
 
         public void StepFrame(float dt)
@@ -150,22 +194,20 @@ namespace C4Blast.Core
             {
                 SimTime += subDt;
                 StepBomber(subDt);
+                StepHelicopter(subDt);
                 StepExcavator(subDt);
                 Terrain.StepCollapses(subDt);
             }
             int iters = Mathf.Max(1, Mathf.Min(6, Mathf.CeilToInt(Speed * 0.35f)));
             Terrain.StepRubbleFlow(iters);
 
-            // 软土塌方剥离量必须计入总剥离量，否则守恒率会超过 100%
             float collapseDrain = Terrain.CollapseVolAccum;
             if (collapseDrain > 0.01f)
             {
                 Terrain.DrainCollapseVol();
                 BlastedTotal += collapseDrain;
                 CollapseTotal += collapseDrain;
-                Telemetry?.Log(string.Format(
-                    "COLLAPSE sim_t={0:F1} volume={1:F1} blasted_total={2:F1} ground={3:F1} cons={4:F2}%",
-                    SimTime, collapseDrain, BlastedTotal, GroundRubble, ConservationPct));
+                Nav.Rebuild(Terrain);
             }
 
             for (int i = Fx.Count - 1; i >= 0; i--)
@@ -174,13 +216,13 @@ namespace C4Blast.Core
                 if (Fx[i].Age >= Fx[i].Life) Fx.RemoveAt(i);
             }
 
-            if (Scene != C4SceneType.Plain && StageIdx >= C4Config.TunnelStages
-                && GroundRubble < FinishGroundTolerance && BucketVol < 0.5f && !C4Armed && !Finished)
+            if (!C4Config.IsPlainScene(Scene) && StageIdx >= C4Config.TunnelStages
+                && GroundRubble < FinishGroundTolerance && BucketVol < 0.5f && HeliCargoVol < 0.5f && !C4Armed && !Finished)
             {
                 Finished = true;
                 Telemetry?.Log(string.Format(
-                    "FINISHED sim_t={0:F1} blasted={1:F1} ground={2:F1} weighed={3:F1} cons={4:F2}% stages={5}/{6}",
-                    SimTime, BlastedTotal, GroundRubble, WeighedVol, ConservationPct, StageIdx, C4Config.TunnelStages));
+                    "FINISHED sim_t={0:F1} blasted={1:F1} weighed={2:F1} cons={3:F2}%",
+                    SimTime, BlastedTotal, WeighedVol, ConservationPct));
             }
 
             _snapshotTimer += totalSimDt;
@@ -197,40 +239,26 @@ namespace C4Blast.Core
         public string Snapshot(string tag)
         {
             return string.Format(
-                "{0} sim_t={1:F1} scene={2} stage={3}/{4} blasted={5:F1} ground={6:F1} bucket={7:F1} scale={8:F1} tons={17:F1} cons={9:F2}% " +
-                "bomber={10} pos=({11:F1},{12:F1}) exc={13} epos=({14:F1},{15:F1}) hits={16}",
+                "{0} sim_t={1:F1} scene={2} stage={3}/{4} blasted={5:F1} ground={6:F1} bucket={7:F1} heli={18:F1} scale={8:F1} tons={17:F1} cons={9:F2}% " +
+                "bomber={10} exc={13} heli_st={19} hits={16}",
                 tag, SimTime, Scene, StageIdx, C4Config.TunnelStages, BlastedTotal, GroundRubble, BucketVol, WeighedVol,
-                ConservationPct, Bomber, BomberPos.x, BomberPos.z, Exc, ExcPos.x, ExcPos.z, _watchdogHits, WeighedTons);
+                ConservationPct, Bomber, BomberPos.x, BomberPos.z, Exc, ExcPos.x, ExcPos.z, _watchdogHits, WeighedTons,
+                HeliCargoVol, Heli);
         }
 
         // =========================================================
-        // 爆破手
+        // 爆破手（平原/硬岩深坑：站在坑边抛物线丢 C4，一直往 300m 深处炸！）
         // =========================================================
         Vector2 NextTarget()
         {
-            if (Scene == C4SceneType.Plain)
+            if (C4Config.IsPlainScene(Scene))
             {
                 var p = C4Config.PlainPoints[_targetIdx % C4Config.PlainPoints.Length];
-                // 反复往下炸：当前坑没炸到底就一直炸同一个点
                 if (Terrain.CanDeepen(p.x, p.y)) return p;
                 _targetIdx++;
-                p = C4Config.PlainPoints[_targetIdx % C4Config.PlainPoints.Length];
-                return p;
+                return C4Config.PlainPoints[_targetIdx % C4Config.PlainPoints.Length];
             }
-            var q = new Vector2(C4Config.MtnCx, C4Config.TunnelZ(Mathf.Min(_targetIdx, C4Config.TunnelStages - 1)));
-            return q;
-        }
-
-        void SetBomberPath(Vector2 target)
-        {
-            _bomberPath.Clear();
-            bool targetInTunnel = IsInTunnel(target.x, target.y);
-            bool selfInTunnel = IsInTunnel(BomberPos.x, BomberPos.z);
-            if (targetInTunnel && !selfInTunnel)
-                _bomberPath.Add(new Vector2(C4Config.MtnCx, C4Config.TunnelZ0 + 5f));
-            else if (!targetInTunnel && selfInTunnel)
-                _bomberPath.Add(new Vector2(C4Config.MtnCx, C4Config.TunnelZ0 + 5f));
-            _bomberPath.Add(target);
+            return new Vector2(C4Config.MtnCx, C4Config.TunnelZ(Mathf.Min(_targetIdx, C4Config.TunnelStages - 1)));
         }
 
         static bool IsInTunnel(float wx, float wz)
@@ -248,28 +276,76 @@ namespace C4Blast.Core
                     _idleTimer -= dt;
                     if (_idleTimer > 0f) break;
                     if (!AutoMode && !_manualTarget.HasValue) break;
-                    // 穿山 8 段完成后收工，避免在已炸空位置反复 NOOP 埋药
-                    if (Scene != C4SceneType.Plain && StageIdx >= C4Config.TunnelStages
-                        && !_manualTarget.HasValue) break;
-                    // 地面残留过多时先等挖掘机清运，形成「爆破 → 清运 → 称重」闭环（有等待上限防死等）
-                    if (AutoMode && GroundRubble > C4Config.ClearGateVol)
+                    if (!C4Config.IsPlainScene(Scene) && StageIdx >= C4Config.TunnelStages && !_manualTarget.HasValue) break;
+
+                    // 先等地面粉末清干净再续炸（不用等挖掘机逃跑，也不怕炸碎挖掘机）
+                    bool waitingClear = GroundRubble > C4Config.ClearGateVol || BucketVol > 0.5f || HeliCargoVol > 0.5f;
+                    if (AutoMode && waitingClear)
                     {
                         _clearWaitTimer += dt;
                         if (_clearWaitTimer < C4Config.ClearGateMaxWait) break;
                     }
                     _clearWaitTimer = 0f;
+
                     Vector2 target = _manualTarget ?? NextTarget();
                     _pendingTarget = target;
-                    SetBomberPath(target);
+                    _bomberPath.Clear();
+
+                    if (C4Config.IsPlainScene(Scene))
+                    {
+                        // 站在坑边投掷点（离坑中心 ~12m 的可通行平地），往坑里丢 C4！
+                        var pathToRim = Nav.FindPathToReach(Terrain, BomberPos, target.x, target.y, C4Config.ThrowRange);
+                        if (pathToRim != null && pathToRim.Count > 0)
+                            _bomberPath.AddRange(pathToRim);
+                        else
+                            _bomberPath.Add(new Vector2(target.x + 12f, target.y + 8f));
+                    }
+                    else
+                    {
+                        if (IsInTunnel(target.x, target.y) != IsInTunnel(BomberPos.x, BomberPos.z))
+                            _bomberPath.Add(new Vector2(C4Config.MtnCx, C4Config.TunnelZ0 + 5f));
+                        _bomberPath.Add(target);
+                    }
                     Bomber = BomberState.WalkTarget;
                     break;
 
                 case BomberState.WalkTarget:
-                    if (MoveAlongPath(_bomberPath, ref _bomberPosMutable, C4Config.WalkSpeed, dt, ref _bomberYaw, out bool arrived)
-                        && arrived)
+                    bool arrived;
+                    MoveAlongPath(_bomberPath, ref _bomberPosMutable, C4Config.WalkSpeed, dt, ref _bomberYaw, out arrived);
+                    float dToTarget = Vector2.Distance(new Vector2(_bomberPosMutable.x, _bomberPosMutable.z), _pendingTarget);
+                    if (C4Config.IsPlainScene(Scene) && (arrived || dToTarget <= C4Config.ThrowRange))
                     {
-                        _plantTimer = 0.75f;
+                        // 朝向坑心，抛物线丢出 C4！
+                        _bomberYaw = Mathf.Atan2(_pendingTarget.x - _bomberPosMutable.x, _pendingTarget.y - _bomberPosMutable.z);
+                        _throwStart = _bomberPosMutable + Vector3.up * 1.5f;
+                        float pitY = Terrain.SampleDriveHeight(_pendingTarget.x, _pendingTarget.y);
+                        _throwEnd = new Vector3(_pendingTarget.x, pitY + 0.2f, _pendingTarget.y);
+                        _throwT = 0f;
+                        _throwDur = 0.55f;
+                        C4Armed = true;
+                        C4Pos = _throwStart;
+                        Bomber = BomberState.ThrowC4;
+                    }
+                    else if (!C4Config.IsPlainScene(Scene) && arrived)
+                    {
+                        _plantTimer = 0.65f;
                         Bomber = BomberState.Plant;
+                    }
+                    break;
+
+                case BomberState.ThrowC4:
+                    _throwT += dt / _throwDur;
+                    float u = Mathf.Clamp01(_throwT);
+                    Vector3 pos = Vector3.Lerp(_throwStart, _throwEnd, u);
+                    pos.y += Mathf.Sin(u * Mathf.PI) * 5.5f; // 明显抛物线弧度
+                    C4Pos = pos;
+                    if (u >= 1f)
+                    {
+                        _countdown = 1.2f;
+                        Countdown01 = 0f;
+                        Bomber = BomberState.Countdown;
+                        Telemetry?.Log(string.Format("C4_THROWN stage={0} pos=({1:F1},{2:F1},{3:F1})",
+                            StageIdx + 1, C4Pos.x, C4Pos.y, C4Pos.z));
                     }
                     break;
 
@@ -283,8 +359,6 @@ namespace C4Blast.Core
                         _bomberPath.Add(new Vector2(C4Config.MtnCx, C4Config.TunnelZ0 + 5f));
                         _bomberPath.Add(new Vector2(C4Config.SafeZonePos.x, C4Config.SafeZonePos.z));
                         Bomber = BomberState.Retreat;
-                        Telemetry?.Log(string.Format(
-                            "C4_PLANTED stage={0} pos=({1:F1},{2:F1})", StageIdx + 1, C4Pos.x, C4Pos.z));
                     }
                     break;
 
@@ -293,21 +367,20 @@ namespace C4Blast.Core
                     float dist = Vector2.Distance(new Vector2(BomberPos.x, BomberPos.z), new Vector2(C4Pos.x, C4Pos.z));
                     if (reached || dist >= C4Config.SafetyRadius - 2f)
                     {
-                        _countdown = 2.0f;
+                        _countdown = 1.4f;
                         Countdown01 = 0f;
                         Bomber = BomberState.Countdown;
-                        Telemetry?.Log(string.Format("COUNTDOWN start sim_t={0:F1} dist={1:F1}", SimTime, dist));
                     }
                     break;
 
                 case BomberState.Countdown:
                     _countdown -= dt;
-                    Countdown01 = Mathf.Clamp01(1f - _countdown / 2f);
+                    Countdown01 = Mathf.Clamp01(1f - _countdown / 1.4f);
                     if (_countdown <= 0f)
                     {
                         Detonate();
                         Bomber = BomberState.Idle;
-                        _idleTimer = 0.8f;
+                        _idleTimer = 0.6f;
                         Countdown01 = 0f;
                     }
                     break;
@@ -329,15 +402,12 @@ namespace C4Blast.Core
                 Mathf.Clamp(wz, -C4Config.HalfWorld + 4f, C4Config.HalfWorld - 4f));
         }
 
-        /// <summary>清运完成判定容差（m³）：机械无法再靠近的残渣按 2% 以内视为清运完毕。</summary>
-        public const float FinishGroundTolerance = 30f;
-
+        public const float FinishGroundTolerance = 10f;
         public void ClearManualTarget() => _manualTarget = null;
 
-        /// <summary>平原场景：当前目标坑是否已经炸到底（用于录制/验收判定）。</summary>
         public bool PlainCurrentPointBottomed()
         {
-            if (Scene != C4SceneType.Plain) return false;
+            if (!C4Config.IsPlainScene(Scene)) return false;
             var p = C4Config.PlainPoints[_targetIdx % C4Config.PlainPoints.Length];
             return !Terrain.CanDeepen(p.x, p.y);
         }
@@ -346,28 +416,25 @@ namespace C4Blast.Core
         {
             bool soft = Scene == C4SceneType.SoftSoil;
             float removed;
-            if (Scene == C4SceneType.Plain)
+            if (C4Config.IsPlainScene(Scene))
                 removed = Terrain.BlastCrater(C4Pos.x, C4Pos.z);
             else
                 removed = Terrain.BlastTunnel(C4Pos.x, C4Pos.z, soft);
 
             C4Armed = false;
-            if (removed <= 0.01f)
-            {
-                Telemetry?.Log(string.Format("BLAST_NOOP pos=({0:F1},{1:F1})", C4Pos.x, C4Pos.z));
-                return;
-            }
+            Nav.Rebuild(Terrain); // 爆破改变地形坡度后，立刻刷新底层 NavGrid 通行性！
+
+            if (removed <= 0.01f) return;
+
             BlastedTotal += removed;
             StageIdx++;
-            Fx.Add(new C4BlastFx { Pos = C4Pos, Age = 0f, Radius = Scene == C4SceneType.Plain ? 12f : 10f, Soft = soft });
+            Fx.Add(new C4BlastFx { Pos = C4Pos, Age = 0f, Radius = C4Config.IsPlainScene(Scene) ? 12f : 10f, Soft = soft });
             OnBlast?.Invoke(C4Pos, soft);
             Telemetry?.Log(string.Format(
-                "BLAST n={0}/{1} sim_t={2:F1} pos=({3:F1},{4:F1}) removed={5:F1} blasted_total={6:F1} ground={7:F1} cons={8:F2}%",
-                StageIdx, C4Config.TunnelStages, SimTime, C4Pos.x, C4Pos.z, removed, BlastedTotal, GroundRubble, ConservationPct));
+                "BLAST n={0} sim_t={1:F1} pos=({2:F1},{3:F1},{4:F1}) removed={5:F1} blasted_total={6:F1} cons={7:F2}%",
+                StageIdx, SimTime, C4Pos.x, C4Pos.y, C4Pos.z, removed, BlastedTotal, ConservationPct));
 
-            // 平原：不推进目标点下标——只要当前坑还能加深就继续扎在同一个点往下炸，
-            // 直到炸到 MinCraterY 由 NextTarget 自己换点（修复“往下炸没法一直炸”）。
-            if (Scene != C4SceneType.Plain)
+            if (!C4Config.IsPlainScene(Scene))
             {
                 _targetIdx++;
                 if (_targetIdx > C4Config.TunnelStages) _targetIdx = C4Config.TunnelStages;
@@ -375,6 +442,227 @@ namespace C4Blast.Core
             _manualTarget = null;
         }
 
+        // =========================================================
+        // 重型运输直升机（唯一触发条件：NavGrid A* 判定挖掘机无法进入！）
+        // =========================================================
+        bool FlyHeliToward(Vector3 target, float dt)
+        {
+            bool allowLanding = (Heli == HeliState.Idle);
+
+            // 关键修复：到达目标后锁死稳态悬停/停放，严禁下一帧重新规划导致上下起伏晃动！
+            if (_heliArrived && Vector3.Distance(_heliGoalCached, target) <= 3.0f)
+            {
+                HeliPitch = Mathf.Lerp(HeliPitch, 0f, 1f - Mathf.Exp(-8f * dt));
+                return true;
+            }
+
+            // 仅当目标真正变化或尚未规划时，才调用 3D 空间寻路器规划一次航线
+            if ((!_heliArrived && _heliPath.Count == 0) || Vector3.Distance(_heliGoalCached, target) > 3.0f)
+            {
+                _heliGoalCached = target;
+                _heliArrived = false;
+                _heliPath.Clear();
+                var planned = Airspace.FindFlightPath(Terrain, HeliPos, target, allowLanding);
+                if (planned != null && planned.Count > 0) _heliPath.AddRange(planned);
+                else _heliPath.Add(target);
+            }
+
+            if (_heliPath.Count == 0)
+            {
+                _heliArrived = true;
+                HeliPitch = Mathf.Lerp(HeliPitch, 0f, 1f - Mathf.Exp(-8f * dt));
+                return true;
+            }
+
+            Vector3 wp = _heliPath[0];
+            Vector3 d = wp - HeliPos;
+            float dist = d.magnitude;
+            if (dist < 0.65f)
+            {
+                HeliPos = wp;
+                _heliPath.RemoveAt(0);
+                if (_heliPath.Count == 0)
+                {
+                    _heliArrived = true;
+                    HeliPitch = Mathf.Lerp(HeliPitch, 0f, 1f - Mathf.Exp(-8f * dt));
+                    return true;
+                }
+                return false;
+            }
+
+            Vector2 horiz = new Vector2(d.x, d.z);
+            float hDist = horiz.magnitude;
+            if (hDist > 2.5f)
+            {
+                float wantYaw = Mathf.Atan2(horiz.x, horiz.y);
+                HeliYaw = Mathf.LerpAngle(HeliYaw * Mathf.Rad2Deg, wantYaw * Mathf.Rad2Deg, 1f - Mathf.Exp(-5f * dt)) * Mathf.Deg2Rad;
+            }
+
+            float spd = hDist > 2f ? C4Config.HeliSpeed : C4Config.HeliVertSpeed;
+            float step = Mathf.Min(dist, spd * dt);
+            Vector3 nextPos = HeliPos + (d / dist) * step;
+
+            bool atPad = Vector2.Distance(new Vector2(nextPos.x, nextPos.z), new Vector2(C4Config.HeliPadPos.x, C4Config.HeliPadPos.z)) < 3.5f
+                         && Heli == HeliState.Idle;
+            if (!atPad)
+            {
+                float minSafeY = Terrain.SampleDriveHeight(nextPos.x, nextPos.z) + C4AirspaceNav3D.ClearanceY;
+                if (nextPos.y < minSafeY) nextPos.y = minSafeY;
+            }
+
+            HeliPos = nextPos;
+            HeliPitch = Mathf.Lerp(HeliPitch, hDist > 3.5f ? 0.12f : 0f, 1f - Mathf.Exp(-7f * dt));
+            return false;
+        }
+
+        void StepHelicopter(float dt)
+        {
+            switch (Heli)
+            {
+                case HeliState.Idle:
+                    if (_heliRequested && ExcEnabled)
+                    {
+                        _heliRequested = false;
+                        if (!ExcInDeepPit)
+                        {
+                            Heli = HeliState.FlyToPickupExc;
+                            Telemetry?.Log(string.Format("HELI_DISPATCH_UNREACHABLE sim_t={0:F1} pit=({1:F1},{2:F1})",
+                                SimTime, _pitWorkCenter.x, _pitWorkCenter.y));
+                        }
+                        else
+                        {
+                            Heli = HeliState.HoverWaitLoad;
+                        }
+                    }
+                    else
+                    {
+                        FlyHeliToward(C4Config.HeliPadPos + Vector3.up * 0.5f, dt);
+                    }
+                    break;
+
+                case HeliState.FlyToPickupExc:
+                {
+                    Vector3 overExc = new Vector3(ExcPos.x, Mathf.Max(C4Config.HeliCruiseY, ExcPos.y + C4Config.HeliHoverHeight), ExcPos.z);
+                    if (FlyHeliToward(overExc, dt))
+                    {
+                        Exc = ExcState.Airlifted;
+                        Heli = HeliState.LiftExcToPit;
+                    }
+                    break;
+                }
+
+                case HeliState.LiftExcToPit:
+                {
+                    Vector3 overPit = new Vector3(_pitWorkCenter.x, C4Config.HeliCruiseY, _pitWorkCenter.y);
+                    bool arrived = FlyHeliToward(overPit, dt);
+                    ExcPos = HeliPos + Vector3.down * 7.2f;
+                    if (arrived) Heli = HeliState.LowerExcToPit;
+                    break;
+                }
+
+                case HeliState.LowerExcToPit:
+                {
+                    float pitFloor = Terrain.SampleDriveHeight(_pitWorkCenter.x, _pitWorkCenter.y);
+                    Vector3 lowHover = new Vector3(_pitWorkCenter.x, pitFloor + C4Config.HeliHoverHeight, _pitWorkCenter.y);
+                    bool arrived = FlyHeliToward(lowHover, dt);
+                    ExcPos = new Vector3(HeliPos.x, Mathf.Max(pitFloor, HeliPos.y - 7.2f), HeliPos.z);
+                    if (arrived)
+                    {
+                        ExcPos = new Vector3(_pitWorkCenter.x, pitFloor, _pitWorkCenter.y);
+                        ExcInDeepPit = true;
+                        Exc = ExcState.PitDigging;
+                        _digTimer = C4Config.DigTime;
+                        Heli = HeliState.HoverWaitLoad;
+                    }
+                    break;
+                }
+
+                case HeliState.HoverWaitLoad:
+                {
+                    float pitFloor = C4Config.SampleBilinear(Terrain.EffFloor, _pitWorkCenter.x, _pitWorkCenter.y);
+                    Vector3 hoverPos = new Vector3(_pitWorkCenter.x + 2.8f, pitFloor + C4Config.HeliHoverHeight + 1.5f, _pitWorkCenter.y);
+                    FlyHeliToward(hoverPos, dt);
+
+                    bool full = HeliCargoVol >= C4Config.HeliCargoVolMax - 0.2f;
+                    bool pitEmpty = GroundRubble < 0.4f && BucketVol < 0.2f;
+                    if (full || (pitEmpty && HeliCargoVol > 0.1f))
+                    {
+                        Heli = HeliState.FlyToScale;
+                    }
+                    else if (pitEmpty && HeliCargoVol <= 0.1f)
+                    {
+                        // 坑内清完，如果继续在同一坑往下炸，挖掘机可以留在坑底不用吊出来（不怕炸碎）
+                        Heli = HeliState.Idle;
+                    }
+                    break;
+                }
+
+                case HeliState.FlyToScale:
+                {
+                    Vector3 overScale = new Vector3(C4Config.ScalePos.x - 4.4f, C4Config.BaseY + 12.5f, C4Config.ScalePos.z);
+                    if (FlyHeliToward(overScale, dt))
+                    {
+                        _heliDumpTimer = 0.6f;
+                        Heli = HeliState.DumpAtScale;
+                    }
+                    break;
+                }
+
+                case HeliState.DumpAtScale:
+                    _heliDumpTimer -= dt;
+                    if (_heliDumpTimer <= 0f)
+                    {
+                        if (HeliCargoVol > 0.05f)
+                        {
+                            WeighedVol += HeliCargoVol;
+                            Telemetry?.Log(string.Format(
+                                "HELI_SCALE_DUMP sim_t={0:F1} cargo={1:F1} weighed={2:F1} tons={3:F1} cons={4:F2}%",
+                                SimTime, HeliCargoVol, WeighedVol, WeighedTons, ConservationPct));
+                            HeliCargoVol = 0f;
+                        }
+                        if (GroundRubble > 0.4f || BucketVol > 0.2f)
+                            Heli = HeliState.ReturnToPit;
+                        else
+                            Heli = HeliState.Idle;
+                    }
+                    break;
+
+                case HeliState.ReturnToPit:
+                {
+                    if (Terrain.TryGetDeepestRubblePit(out Vector2 np, out _)) _pitWorkCenter = np;
+                    float pitFloor = Terrain.SampleDriveHeight(_pitWorkCenter.x, _pitWorkCenter.y);
+                    Vector3 overPit = new Vector3(_pitWorkCenter.x + 2.8f, pitFloor + C4Config.HeliHoverHeight + 1.5f, _pitWorkCenter.y);
+                    if (FlyHeliToward(overPit, dt))
+                        Heli = HeliState.HoverWaitLoad;
+                    break;
+                }
+
+                case HeliState.LiftExcOut:
+                {
+                    if (Exc != ExcState.Airlifted)
+                    {
+                        Vector3 overExc = new Vector3(ExcPos.x, ExcPos.y + C4Config.HeliHoverHeight, ExcPos.z);
+                        if (FlyHeliToward(overExc, dt)) Exc = ExcState.Airlifted;
+                        break;
+                    }
+                    Vector3 overSafe = new Vector3(C4Config.SafeZonePos.x, C4Config.BaseY + C4Config.HeliHoverHeight, C4Config.SafeZonePos.z);
+                    bool arrived = FlyHeliToward(overSafe, dt);
+                    ExcPos = new Vector3(HeliPos.x, Mathf.Max(C4Config.BaseY, HeliPos.y - 7.2f), HeliPos.z);
+                    if (arrived)
+                    {
+                        ExcPos = C4Config.SafeZonePos;
+                        ExcInDeepPit = false;
+                        Exc = ExcState.Search;
+                        Heli = HeliState.Idle;
+                    }
+                    break;
+                }
+            }
+        }
+
+        // =========================================================
+        // 挖掘机（100% 走 NavGrid A*，严禁跨红区；不可达时呼叫直升机）
+        // =========================================================
         bool MoveAlongPath(List<Vector2> path, ref Vector3 pos, float speed, float dt, ref float yaw, out bool arrived)
         {
             arrived = path.Count == 0;
@@ -400,11 +688,10 @@ namespace C4Blast.Core
             return true;
         }
 
-        // =========================================================
-        // 挖掘机
-        // =========================================================
         void StepExcavator(float dt)
         {
+            if (Exc == ExcState.Airlifted) return;
+
             _excPosMutable = ExcPos;
             _excYaw = ExcYaw;
             if (!ExcEnabled)
@@ -413,50 +700,90 @@ namespace C4Blast.Core
                 return;
             }
 
-            // 爆破避险：倒计时后段仍在 27m 内则撤到安全区
-            if (C4Armed && Countdown01 > 0.5f)
+            // 坑底直升机协同模式（挖掘机已在红区围死的深坑内）
+            if (ExcInDeepPit)
             {
-                float d = Vector2.Distance(new Vector2(ExcPos.x, ExcPos.z), new Vector2(C4Pos.x, C4Pos.z));
-                if (d < C4Config.SafetyRadius && Exc != ExcState.Flee)
+                Exc = ExcState.PitDigging;
+                _excPosMutable.y = Terrain.SampleDriveHeight(_excPosMutable.x, _excPosMutable.z);
+
+                // 若坑内又新炸出散料且直升机在待命，召回直升机悬停接料
+                if ((GroundRubble > 0.4f || BucketVol > 0.2f) && Heli == HeliState.Idle)
                 {
-                    Exc = ExcState.Flee;
-                    BuildExcPath(new Vector2(C4Config.SafeZonePos.x, C4Config.SafeZonePos.z));
-                    Telemetry?.Log(string.Format("EXC_FLEE sim_t={0:F1} dist={1:F1} from=({2:F1},{3:F1})",
-                        SimTime, d, ExcPos.x, ExcPos.z));
+                    if (Terrain.TryGetDeepestRubblePit(out Vector2 np, out _)) _pitWorkCenter = np;
+                    _heliRequested = true;
                 }
+
+                if (BucketVol > 0.05f && Heli == HeliState.HoverWaitLoad)
+                {
+                    float space = C4Config.HeliCargoVolMax - HeliCargoVol;
+                    if (space > 0.05f)
+                    {
+                        float transfer = Mathf.Min(BucketVol, space);
+                        HeliCargoVol += transfer;
+                        BucketVol -= transfer;
+                    }
+                }
+
+                if (BucketVol < C4Config.BucketVolMax - 0.1f)
+                {
+                    _digTimer -= dt;
+                    if (_digTimer <= 0f)
+                    {
+                        _digTimer = C4Config.DigTime;
+                        int cell = FindRubbleCell();
+                        if (cell >= 0)
+                        {
+                            float wx = C4Config.G2WX(cell % C4Config.VN);
+                            float wz = C4Config.G2WZ(cell / C4Config.VN);
+                            float got = Terrain.RemoveRubbleAt(wx, wz, 5.2f, C4Config.BucketVolMax - BucketVol);
+                            if (got > 0.01f)
+                            {
+                                BucketVol += got;
+                                float wantY = Mathf.Atan2(wx - _excPosMutable.x, wz - _excPosMutable.z) - _excYaw;
+                                TurretYaw = Mathf.LerpAngle(TurretYaw * Mathf.Rad2Deg, wantY * Mathf.Rad2Deg, 0.4f) * Mathf.Deg2Rad;
+                            }
+                        }
+                    }
+                }
+                ExcPos = _excPosMutable;
+                ExcYaw = _excYaw;
+                return;
             }
 
+            // 常规地面模式：严格使用底层 NavGrid A* 寻路，绝不越过红色禁行区！
             switch (Exc)
             {
-                case ExcState.Flee:
-                    if (MoveAlongPath(_excPath, ref _excPosMutable, C4Config.ExcSpeed, dt, ref _excYaw, out bool fleeDone) && fleeDone)
-                    {
-                        Exc = ExcState.Search;
-                        _searchTimer = 0.5f;
-                    }
-                    break;
-
                 case ExcState.Search:
                     _searchTimer -= dt;
                     if (_searchTimer > 0f) break;
                     _jobCell = FindRubbleCell();
                     if (_jobCell < 0)
                     {
-                        _searchTimer = 1.0f;
-                        bool farFromSafe = Vector3.Distance(ExcPos, C4Config.SafeZonePos) > 6f;
-                        if (farFromSafe && !_waitingAtSafe)
-                        {
-                            _waitingAtSafe = true;
-                            BuildExcPath(new Vector2(C4Config.SafeZonePos.x, C4Config.SafeZonePos.z));
-                            Exc = ExcState.Flee;
-                        }
+                        if (BucketVol > 0.05f) TryRouteToScale();
+                        else _searchTimer = 0.4f;
                         break;
                     }
-                    _waitingAtSafe = false;
-                    BuildExcPath(new Vector2(C4Config.G2WX(_jobCell % C4Config.VN), C4Config.G2WZ(_jobCell / C4Config.VN)));
-                    _stuckAnchor = ExcPos;
-                    _stuckTimer = 0f;
-                    Exc = ExcState.MoveRubble;
+                    {
+                        float wx = C4Config.G2WX(_jobCell % C4Config.VN);
+                        float wz = C4Config.G2WZ(_jobCell / C4Config.VN);
+                        var path = Nav.FindPathToReach(Terrain, ExcPos, wx, wz, C4Config.ArmReach - 0.8f);
+                        if (path != null)
+                        {
+                            // A* 可达：挖掘机自己走安全路径进去，绝对不叫直升机！
+                            _excPath.Clear();
+                            _excPath.AddRange(path);
+                            _stuckAnchor = ExcPos;
+                            _stuckTimer = 0f;
+                            Exc = ExcState.MoveRubble;
+                        }
+                        else
+                        {
+                            // A* 返回 null：被红色 >45° 禁行区围死，无法进入 → 呼叫直升机空投！
+                            _pitWorkCenter = new Vector2(wx, wz);
+                            _heliRequested = true;
+                            _searchTimer = 0.5f;
+                        }
+                    }
                     break;
 
                 case ExcState.MoveRubble:
@@ -465,8 +792,8 @@ namespace C4Blast.Core
                     {
                         float wx = C4Config.G2WX(_jobCell % C4Config.VN);
                         float wz = C4Config.G2WZ(_jobCell / C4Config.VN);
-                        float d = Vector2.Distance(new Vector2(ExcPos.x, ExcPos.z), new Vector2(wx, wz));
-                        if (d <= C4Config.ArmReach - 1.2f || digArrived)
+                        float d = Vector2.Distance(new Vector2(_excPosMutable.x, _excPosMutable.z), new Vector2(wx, wz));
+                        if (d <= C4Config.ArmReach || digArrived)
                         {
                             _digTimer = C4Config.DigTime;
                             Exc = ExcState.Digging;
@@ -484,37 +811,22 @@ namespace C4Blast.Core
                         float wx = C4Config.G2WX(_jobCell % C4Config.VN);
                         float wz = C4Config.G2WZ(_jobCell / C4Config.VN);
                         float room = C4Config.BucketVolMax - BucketVol;
-                        float got = Terrain.RemoveRubbleAt(wx, wz, 3.6f, Mathf.Min(room, C4Config.DigVolPerScoop));
-                        if (got > 0.05f)
-                        {
-                            BucketVol += got;
-                            Telemetry?.Log(string.Format(
-                                "EXC_SCOOP sim_t={0:F1} cell=({1:F1},{2:F1}) got={3:F1} bucket={4:F1}",
-                                SimTime, wx, wz, got, BucketVol));
-                        }
-                        else
-                        {
-                            SkipCell(_jobCell, "EMPTY");
-                            _jobCell = -1;
-                        }
+                        float got = Terrain.RemoveRubbleAt(wx, wz, 4.4f, Mathf.Min(room, C4Config.DigVolPerScoop));
+                        if (got > 0.02f) BucketVol += got;
+                        else { SkipCell(_jobCell); _jobCell = -1; }
                     }
-                    if (BucketVol >= C4Config.BucketVolMax * 0.85f || _jobCell < 0)
-                    {
-                        BuildExcPath(new Vector2(C4Config.ScaleDumpPos.x, C4Config.ScaleDumpPos.z));
-                        _stuckAnchor = ExcPos;
-                        _stuckTimer = 0f;
-                        Exc = ExcState.MoveScale;
-                    }
+                    if (BucketVol >= C4Config.BucketVolMax * 0.85f || FindRubbleCell() < 0)
+                        TryRouteToScale();
                     else
                     {
-                        _searchTimer = 0.1f;
+                        _searchTimer = 0.08f;
                         Exc = ExcState.Search;
                     }
                     break;
 
                 case ExcState.MoveScale:
                     MoveAlongPath(_excPath, ref _excPosMutable, C4Config.ExcSpeed, dt, ref _excYaw, out bool scaleArrived);
-                    if (scaleArrived || Vector2.Distance(new Vector2(ExcPos.x, ExcPos.z),
+                    if (scaleArrived || Vector2.Distance(new Vector2(_excPosMutable.x, _excPosMutable.z),
                             new Vector2(C4Config.ScaleDumpPos.x, C4Config.ScaleDumpPos.z)) < 5.5f)
                     {
                         _dumpTimer = C4Config.DumpTime;
@@ -527,7 +839,7 @@ namespace C4Blast.Core
                 case ExcState.Dumping:
                     _dumpTimer -= dt;
                     if (_dumpTimer > 0f) break;
-                    if (BucketVol > 0.05f)
+                    if (BucketVol > 0.02f)
                     {
                         WeighedVol += BucketVol;
                         Telemetry?.Log(string.Format(
@@ -537,11 +849,10 @@ namespace C4Blast.Core
                     }
                     _jobCell = -1;
                     Exc = ExcState.Search;
-                    _searchTimer = 0.3f;
+                    _searchTimer = 0.2f;
                     break;
             }
 
-            // 炮塔朝作业方向/倾倒地
             float wantYaw = ExcYaw;
             if (Exc == ExcState.Digging && _jobCell >= 0)
                 wantYaw = Mathf.Atan2(C4Config.G2WX(_jobCell % C4Config.VN) - ExcPos.x,
@@ -553,6 +864,26 @@ namespace C4Blast.Core
             ExcYaw = _excYaw;
         }
 
+        void TryRouteToScale()
+        {
+            var path = Nav.FindPathToReach(Terrain, ExcPos, C4Config.ScaleDumpPos.x, C4Config.ScaleDumpPos.z, 4.5f);
+            if (path != null)
+            {
+                _excPath.Clear();
+                _excPath.AddRange(path);
+                _stuckAnchor = ExcPos;
+                _stuckTimer = 0f;
+                Exc = ExcState.MoveScale;
+            }
+            else
+            {
+                // 如果回天平的路也被红区封死了，直接转为坑底模式让直升机来接料
+                ExcInDeepPit = true;
+                _pitWorkCenter = new Vector2(ExcPos.x, ExcPos.z);
+                _heliRequested = true;
+            }
+        }
+
         Vector3 _excPosMutable;
 
         void Watchdog(float dt)
@@ -560,36 +891,28 @@ namespace C4Blast.Core
             _stuckTimer += dt;
             if (_stuckTimer < 1.2f) return;
             float moved = Vector2.Distance(new Vector2(ExcPos.x, ExcPos.z), new Vector2(_stuckAnchor.x, _stuckAnchor.z));
-            if (moved < 2.5f)
+            if (moved < 2.0f)
             {
                 _watchdogHits++;
-                if (_jobCell >= 0) SkipCell(_jobCell, "WATCHDOG");
+                if (_jobCell >= 0) SkipCell(_jobCell);
                 _jobCell = -1;
                 Exc = ExcState.Search;
                 _searchTimer = 0.2f;
-                Telemetry?.Log(string.Format(
-                    "EXC_WATCHDOG t={0:F1} moved={1:F2} pos=({2:F1},{3:F1}) hits={4}",
-                    SimTime, moved, ExcPos.x, ExcPos.z, _watchdogHits));
             }
             _stuckTimer = 0f;
             _stuckAnchor = ExcPos;
         }
 
-        void SkipCell(int cell, string reason)
-        {
-            _skipUntil[cell] = SimTime + 8f;
-            Telemetry?.Log(string.Format("EXC_SKIP cell={0} until={1:F1} reason={2}",
-                cell, SimTime + 8f, reason));
-        }
+        void SkipCell(int cell) => _skipUntil[cell] = SimTime + 8f;
 
         int FindRubbleCell()
         {
-            float bestScore = 0f;
+            float bestScore = -1e9f;
             int best = -1;
             for (int i = 0; i < Terrain.RubbleH.Length; i++)
             {
                 float h = Terrain.RubbleH[i];
-                if (h < 0.25f) continue;
+                if (h < 0.04f) continue;
                 if (_skipUntil.TryGetValue(i, out float until) && SimTime < until) continue;
                 int x = i % C4Config.VN, z = i / C4Config.VN;
                 float wx = C4Config.G2WX(x), wz = C4Config.G2WZ(z);
@@ -600,25 +923,14 @@ namespace C4Blast.Core
             return best;
         }
 
-        void BuildExcPath(Vector2 target)
-        {
-            _excPath.Clear();
-            bool targetInTunnel = IsInTunnel(target.x, target.y);
-            bool selfInTunnel = IsInTunnel(ExcPos.x, ExcPos.z);
-            if (targetInTunnel && !selfInTunnel)
-                _excPath.Add(new Vector2(C4Config.MtnCx, C4Config.TunnelZ0 + 5f));
-            else if (!targetInTunnel && selfInTunnel)
-                _excPath.Add(new Vector2(C4Config.MtnCx, C4Config.TunnelZ0 + 5f));
-            _excPath.Add(target);
-        }
-
         static string BomberLabelOf(BomberState s)
         {
             switch (s)
             {
                 case BomberState.Idle: return "待命";
-                case BomberState.WalkTarget: return "前往埋药点";
-                case BomberState.Plant: return "蹲下安放C4";
+                case BomberState.WalkTarget: return "前往坑边/埋药点";
+                case BomberState.Plant: return "安放C4";
+                case BomberState.ThrowC4: return "向坑底投掷C4";
                 case BomberState.Retreat: return "撤至安全区";
                 case BomberState.Countdown: return "起爆倒计时";
                 default: return s.ToString();
@@ -629,18 +941,35 @@ namespace C4Blast.Core
         {
             switch (s)
             {
-                case ExcState.Search: return "寻找碎石";
-                case ExcState.MoveRubble: return "驶向砂石堆";
-                case ExcState.Digging: return "铲挖砂石";
-                case ExcState.MoveScale: return "运往天平";
+                case ExcState.Search: return "寻找散料";
+                case ExcState.MoveRubble: return "A*驶向散料";
+                case ExcState.Digging: return "铲挖散料";
+                case ExcState.MoveScale: return "A*运往天平";
                 case ExcState.Dumping: return "倾倒称重";
-                case ExcState.Flee: return "爆破避险";
+                case ExcState.Airlifted: return "直升机吊运中";
+                case ExcState.PitDigging: return "坑底装入直升机";
+                default: return s.ToString();
+            }
+        }
+
+        static string HeliLabelOf(HeliState s)
+        {
+            switch (s)
+            {
+                case HeliState.Idle: return "停机坪待命";
+                case HeliState.FlyToPickupExc: return "前往吊运挖机";
+                case HeliState.LiftExcToPit: return "吊运挖机至深坑";
+                case HeliState.LowerExcToPit: return "下放挖机至坑底";
+                case HeliState.HoverWaitLoad: return "坑顶悬停装料";
+                case HeliState.FlyToScale: return "吊运至天平";
+                case HeliState.DumpAtScale: return "天平卸料称重";
+                case HeliState.ReturnToPit: return "返航深坑";
+                case HeliState.LiftExcOut: return "吊离挖机";
                 default: return s.ToString();
             }
         }
     }
 
-    /// <summary>结构化遥测日志：逐行追加并 flush，便于随交付包一起提供。</summary>
     public sealed class C4Telemetry
     {
         readonly string _path;

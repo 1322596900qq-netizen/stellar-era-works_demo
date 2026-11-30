@@ -1,7 +1,7 @@
 // 统一科技树、社会体制与资源批注工作台 v10 核心逻辑
 (function () {
-  const STORAGE_KEY = "tech_tree_v15_state";
-  const LEGACY_KEYS = ["tech_tree_v14_state", "tech_tree_v13_state", "tech_tree_v12_state"];
+  const STORAGE_KEY = "tech_tree_v16_state";
+  const LEGACY_KEYS = ["tech_tree_v15_state", "tech_tree_v14_state", "tech_tree_v13_state"];
 
   const ERA_COLORS = {
     theory: "#a78bfa",
@@ -141,7 +141,7 @@
       div.style.top = n.y + "px";
       const badgeHtml = n.isNew
         ? `<span class="node-new-badge">NEW</span>`
-        : (n.isUpdated ? `<span class="node-new-badge" style="background:#0f766e">v15改</span>` : "");
+        : (n.isUpdated ? `<span class="node-new-badge" style="background:#0f766e">v16改</span>` : "");
       div.innerHTML = `
         ${badgeHtml}
         <div class="node-icon-box" style="color:${color}; background:${color}1f">${window.getIcon(n.icon)}</div>
@@ -488,7 +488,7 @@
       const tr = document.createElement("tr");
       const tag = r.isCustom
         ? `<span class="res-new-tag">自定义</span>`
-        : (r.isNew ? `<span class="res-new-tag">v15新</span>` : "");
+        : (r.isNew ? `<span class="res-new-tag">v16新</span>` : "");
       tr.innerHTML = `
         <td class="res-name">${r.name}${tag}</td>
         <td>${r.era}</td>
@@ -578,7 +578,7 @@
 
   function buildExportMarkdown(mode) {
     const lines = [];
-    lines.push(`# 统一科技树、社会体制与资源批注（v15 ${mode === "delta" ? "增量导出" : "全量导出"}）`);
+    lines.push(`# 统一科技树、社会体制与资源批注（v16 ${mode === "delta" ? "增量导出" : "全量导出"}）`);
     lines.push("");
 
     // 1. 科技树
@@ -689,7 +689,7 @@
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "tech_tree_v15_backup.json";
+    a.download = "tech_tree_v16_backup.json";
     a.click();
     showToast("已下载 JSON 备份文件");
   };

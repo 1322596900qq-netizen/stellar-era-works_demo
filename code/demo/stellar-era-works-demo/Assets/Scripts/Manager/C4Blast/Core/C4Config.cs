@@ -2,22 +2,28 @@ using UnityEngine;
 
 namespace C4Blast.Core
 {
-    public enum C4SceneType { HardRock, SoftSoil, Plain }
+    public enum C4SceneType
+    {
+        HardRock,
+        SoftSoil,
+        Plain,
+        HardRockPlain
+    }
 
     /// <summary>
-    /// C4 爆破穿山隧道 demo 的全局常量与坐标换算。
-    /// 坐标系沿用 v8.x 里程碑约定：X/Z 水平、+Y 向上，单位米。
+    /// C4 爆破穿山隧道 / 300m 深坑 / 底层坡度 A* 寻路与直升机协同清运 全局常量。
     /// </summary>
     public static class C4Config
     {
-        // ---- 2D 地形网格（高度场 / 砂石场 / 陷坑）----
+        // ---- 2D 地形网格（世界下限深至地表下 300m，约 75 个 4m 格深）----
         public const float BaseY = 6f;
-        public const float MinCraterY = 0.4f;
-        public const int GridN = 80;          // 80×80 格
-        public const int VN = GridN + 1;      // 81×81 顶点
+        public const float MaxDigDepth = 300f;
+        public const float MinCraterY = BaseY - MaxDigDepth; // -294m
+        public const int GridN = 80;                         // 80×80 格
+        public const int VN = GridN + 1;                     // 81×81 顶点
         public const float Cell = 2f;
         public const float CellArea = Cell * Cell;
-        public const float HalfWorld = GridN * Cell * 0.5f; // 80m
+        public const float HalfWorld = GridN * Cell * 0.5f;  // 80m
 
         // ---- 山体 SDF 体素 ----
         public const float MtnCx = -8f;
@@ -50,20 +56,29 @@ namespace C4Blast.Core
         public const float ScaleSafeRadius = 7.5f;
         public const float RopeLen = 5.4f;
 
-        // ---- 人员 / 机械 ----
+        // ---- 人员 / 机械 / 重型运输直升机 ----
         public static readonly Vector3 SafeZonePos = new Vector3(24f, BaseY, 44f);
+        public static readonly Vector3 HeliPadPos = new Vector3(38f, BaseY, 42f);
         public const float SafetyRadius = 27f;
         public const float ArmReach = 9.2f;
         public const float BucketVolMax = 14f;
         public const float WalkSpeed = 11.5f;
-        public const float ExcSpeed = 8f;
+        public const float ExcSpeed = 8.5f;
+        public const float ThrowRange = 16f;        // 爆破手站在坑边往坑里投掷 C4 的距离
 
-        // ---- 挖掘节拍（demo 节奏参数，非 JS 原型强制值）----
-        public const float DigTime = 0.6f;        // 单次铲挖耗时
-        public const float DigVolPerScoop = 14f;  // 单次铲挖方量（等于铲斗容积上限）
-        public const float DumpTime = 0.8f;       // 倾倒称重耗时
-        public const float ClearGateVol = 90f;    // 地面残留超过该方量时爆破手等待清运
-        public const float ClearGateMaxWait = 150f; // 等待上限（秒），防止不可达残渣导致死等
+        // 直升机参数：仅在底层 NavGrid A* 判定挖掘机无法进入（被 >45° 红色禁行区围死）时才出动！
+        public const float HeliCargoVolMax = 48f;   // 巨卡 797F 运量
+        public const float HeliSpeed = 24f;
+        public const float HeliVertSpeed = 14f;
+        public const float HeliCruiseY = BaseY + 19f;
+        public const float HeliHoverHeight = 10.5f;
+
+        // ---- 挖掘节拍（先清完粉末再续炸，清晰看到洞穴一层层变深）----
+        public const float DigTime = 0.50f;
+        public const float DigVolPerScoop = 14f;
+        public const float DumpTime = 0.65f;
+        public const float ClearGateVol = 4.5f;
+        public const float ClearGateMaxWait = 160f;
 
         // ---- 物理 / 时间 ----
         public const float RubbleDensityRock = 2.15f;
@@ -71,6 +86,9 @@ namespace C4Blast.Core
         public const int MaxSubSteps = 24;
         public const float MaxSubDt = 0.04f;
         public const float TanRepose = 0.5773503f; // tan(30°)
+
+        public static bool IsPlainScene(C4SceneType s) => s == C4SceneType.Plain || s == C4SceneType.HardRockPlain;
+        public static bool IsRockScene(C4SceneType s) => s == C4SceneType.HardRock || s == C4SceneType.HardRockPlain;
 
         public static int VIdx(int x, int z) => z * VN + x;
         public static int SIdx(int x, int y, int z) => (z * SY + y) * SX + x;
@@ -96,7 +114,6 @@ namespace C4Blast.Core
             return a0 + (a1 - a0) * tz;
         }
 
-        /// <summary>山体轮廓高度：中心 27.5m，边缘平滑落到 BaseY。</summary>
         public static float MountainH(float wx, float wz)
         {
             float dx = (wx - MtnCx) / MtnRx;
@@ -109,20 +126,15 @@ namespace C4Blast.Core
             return BaseY + MtnPeak * dome * wobble;
         }
 
-        /// <summary>隧道第 i 段的轴线 Z 坐标（从 +26 走到 -26）。</summary>
         public static float TunnelZ(int i)
         {
             int n = Mathf.Max(1, TunnelStages - 1);
             return Mathf.Lerp(TunnelZ0, TunnelZ1, i / (float)n);
         }
 
-        /// <summary>是否落在山体足迹内（该区域地表由 3D SDF 网格呈现，2D 地形网格与砂石层需要挖空）。</summary>
         public static bool InMountain(float wx, float wz) => MountainR2(wx, wz) < 0.99f;
-
-        /// <summary>山体足迹深区：完全交给 3D SDF 网格，2D 地形不铺（避免绿顶盖住洞口）。</summary>
         public static bool InMountainDeep(float wx, float wz) => MountainR2(wx, wz) < 0.95f;
 
-        /// <summary>山体足迹归一化半径平方（1 = 山脚边缘）。</summary>
         public static float MountainR2(float wx, float wz)
         {
             float dx = (wx - MtnCx) / MtnRx;
@@ -130,10 +142,8 @@ namespace C4Blast.Core
             return dx * dx + dz * dz;
         }
 
-        /// <summary>洞口弃渣场（山体南侧足迹外的固定堆土点）。</summary>
         public static readonly Vector2 PortalSpoilPos = new Vector2(MtnCx, MtnCz + MtnRz + 3f);
 
-        /// <summary>平原弹坑的 8 个预设点位（循环使用）。</summary>
         public static readonly Vector2[] PlainPoints =
         {
             new Vector2(-6f, 8f), new Vector2(6f, 10f), new Vector2(-2f, 20f), new Vector2(10f, 24f),
