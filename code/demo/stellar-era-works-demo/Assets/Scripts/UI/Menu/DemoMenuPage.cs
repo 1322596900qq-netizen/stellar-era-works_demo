@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TopDesign.TechTree.UI;
 
 /// <summary>
 /// 主菜单页（UI 层，场景入口 Page）：IMGUI 分类折叠列表（类似 Android RecyclerView）。
@@ -125,6 +126,9 @@ public class DemoMenuPage : MonoBehaviour
         town.cases.Add(new DemoCase("中世纪城市演化 IDemo（竞争文明 AI）",
             "4KM 平原 · 贴路多边形规划 · 先发散后成环拆迁 · 低密小木屋 / 中密一层 / 高密二层中世纪建筑 · 农田粮仓运粮马车 · 90天/年与23~07夜休 · Esc 退出",
             "CityEvolutionDemo"));
+        town.cases.Add(new DemoCase("蒸汽火车与多车道单向光轨",
+            "山脉平原湖泊世界 · 4座带仓库站台车站（1号分叉连2/3、4号6车道总站）· 直轨/弯轨现实曲率坡度校验 · 单向光轨分道进站与站台换端折返 · Esc 退出",
+            "SteamTrainDemo"));
         _groups.Add(town);
 
         // 未分类

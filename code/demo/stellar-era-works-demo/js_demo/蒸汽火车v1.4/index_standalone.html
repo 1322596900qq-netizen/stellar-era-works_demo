@@ -1,0 +1,3888 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 · 蒸汽火车与多车道单向光轨 Demo v1</title>
+  <style>
+/* 星纪工厂 · 蒸汽火车与多车道单向光轨 Demo v1
+ * 默认移动端布局 (.mode-mobile)，支持一键切换电脑端布局 (.mode-desktop)
+ */
+:root {
+  --bg-glass: rgba(24, 30, 36, 0.84);
+  --bg-glass-light: rgba(34, 42, 50, 0.88);
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --text-main: #f4f6f8;
+  --text-dim: #aeb8c4;
+  --accent-cyan: #38e8ff;
+  --accent-amber: #ffb84d;
+  --accent-green: #5be38b;
+  --accent-red: #ff5c6c;
+  --radius-pill: 999px;
+  --radius-card: 14px;
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #cfe3ee;
+  color: var(--text-main);
+  touch-action: none;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ========== 顶部栏 ========== */
+#top-bar {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.brand-block {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 7px 12px;
+  box-shadow: var(--shadow-soft);
+}
+
+.brand-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.brand-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--accent-cyan);
+  margin-top: 1px;
+}
+
+.top-actions {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-glass);
+  backdrop-filter: blur(10px);
+  color: var(--text-main);
+  border-radius: var(--radius-pill);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.pill-btn:active {
+  transform: scale(0.95);
+}
+
+.speed-btn {
+  color: var(--accent-amber);
+  min-width: 44px;
+}
+
+.mode-btn {
+  background: rgba(31, 98, 130, 0.9);
+  border-color: rgba(56, 232, 255, 0.45);
+}
+
+/* ========== 车站快捷跳转栏 ========== */
+#station-jump-bar {
+  position: fixed;
+  top: 64px;
+  left: 10px;
+  right: 10px;
+  z-index: 18;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+  pointer-events: auto;
+}
+
+#station-jump-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.jump-chip {
+  flex: 0 0 auto;
+  border: 1px solid var(--border-subtle);
+  background: rgba(24, 30, 36, 0.76);
+  backdrop-filter: blur(8px);
+  color: var(--text-main);
+  border-radius: var(--radius-pill);
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.jump-chip.active {
+  background: rgba(56, 232, 255, 0.22);
+  border-color: var(--accent-cyan);
+  color: #ffffff;
+}
+
+.jump-chip.highlight {
+  border-color: rgba(255, 184, 77, 0.6);
+  color: #ffe2b3;
+}
+
+/* ========== 实时铺轨校验遥测条 ========== */
+#telemetry-pill {
+  position: fixed;
+  top: 104px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-glass);
+  border: 1px solid var(--accent-cyan);
+  box-shadow: var(--shadow-soft);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 94vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#telemetry-pill.valid {
+  border-color: var(--accent-green);
+  color: #d6ffe4;
+}
+
+#telemetry-pill.invalid {
+  border-color: var(--accent-red);
+  background: rgba(84, 18, 28, 0.9);
+  color: #ffd6dc;
+}
+
+/* ========== 建造子选项条 ========== */
+#build-options-bar {
+  position: fixed;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 96vw;
+}
+
+.opt-chip {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-glass);
+  backdrop-filter: blur(8px);
+  color: var(--text-main);
+  border-radius: var(--radius-pill);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+
+.opt-chip.active {
+  background: rgba(56, 232, 255, 0.25);
+  border-color: var(--accent-cyan);
+}
+
+.opt-chip.danger {
+  border-color: rgba(255, 92, 108, 0.55);
+  color: #ffb8c0;
+}
+
+/* ========== 移动端确认铺设条 ========== */
+#mobile-confirm-bar {
+  position: fixed;
+  bottom: 132px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: flex;
+  gap: 8px;
+}
+
+.confirm-btn {
+  border: none;
+  background: linear-gradient(135deg, #27c96f, #18a957);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 11px 20px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 6px 20px rgba(24, 169, 87, 0.45);
+  cursor: pointer;
+}
+
+.redo-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-glass);
+  color: var(--text-main);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 11px 14px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+/* ========== 底部主工具栏（默认移动端大按钮） ========== */
+#bottom-toolbar {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 6px 8px;
+  box-shadow: var(--shadow-soft);
+}
+
+.tool-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  height: 54px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tool-btn .t-ico {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.tool-btn .t-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.tool-btn.active {
+  background: rgba(56, 232, 255, 0.22);
+  border-color: var(--accent-cyan);
+  color: #ffffff;
+}
+
+/* ========== 抽屉面板（移动端底部弹出 / 电脑端右侧常驻） ========== */
+#info-drawer {
+  position: fixed;
+  z-index: 30;
+  background: var(--bg-glass-light);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.24s ease, opacity 0.2s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+body.mode-mobile #info-drawer {
+  left: 8px;
+  right: 8px;
+  bottom: 78px;
+  max-height: 62vh;
+  border-radius: 18px;
+}
+
+body.mode-mobile #info-drawer.collapsed {
+  transform: translateY(120%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.icon-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-main);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.drawer-body {
+  padding: 10px 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 0.4px;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.action-btn {
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.action-btn.primary {
+  background: rgba(56, 232, 255, 0.2);
+  border-color: rgba(56, 232, 255, 0.55);
+  color: #e6fbff;
+}
+
+.action-btn.danger {
+  background: rgba(255, 92, 108, 0.14);
+  border-color: rgba(255, 92, 108, 0.4);
+  color: #ffc2c9;
+}
+
+.route-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.route-picker select {
+  flex: 1;
+  background: rgba(16, 20, 26, 0.85);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 7px 6px;
+  font-size: 12px;
+}
+
+.route-arrow {
+  color: var(--accent-cyan);
+  font-weight: 700;
+}
+
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.info-card {
+  background: rgba(16, 21, 27, 0.72);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.info-card:hover {
+  border-color: rgba(56, 232, 255, 0.45);
+}
+
+.info-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.badge {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(56, 232, 255, 0.18);
+  color: var(--accent-cyan);
+}
+
+.badge.amber {
+  background: rgba(255, 184, 77, 0.2);
+  color: var(--accent-amber);
+}
+
+.badge.green {
+  background: rgba(91, 227, 139, 0.2);
+  color: var(--accent-green);
+}
+
+.info-card-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+/* ========== 桌面端模式覆盖 (.mode-desktop) ========== */
+#desktop-hint {
+  display: none;
+}
+
+body.mode-desktop #desktop-hint {
+  display: block;
+  position: fixed;
+  bottom: 12px;
+  left: 14px;
+  z-index: 20;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+body.mode-desktop #station-jump-bar {
+  left: 14px;
+  right: 340px;
+}
+
+body.mode-desktop #info-drawer {
+  top: 64px;
+  right: 12px;
+  bottom: 14px;
+  width: 316px;
+  border-radius: 16px;
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.mode-desktop #info-drawer.collapsed {
+  height: 44px;
+  bottom: auto;
+}
+
+body.mode-desktop #info-drawer.collapsed .drawer-body {
+  display: none;
+}
+
+body.mode-desktop #bottom-toolbar {
+  bottom: 16px;
+  left: calc(50% - 150px);
+  padding: 5px 8px;
+}
+
+body.mode-desktop .tool-btn {
+  flex-direction: row;
+  gap: 6px;
+  height: 38px;
+  min-width: 78px;
+  padding: 0 12px;
+}
+
+body.mode-desktop .tool-btn .t-ico {
+  font-size: 16px;
+}
+
+body.mode-desktop .tool-btn .t-lbl {
+  font-size: 12px;
+  margin-top: 0;
+}
+
+body.mode-desktop #build-options-bar {
+  bottom: 66px;
+  left: calc(50% - 150px);
+}
+
+body.mode-desktop #mobile-confirm-bar {
+  display: none !important;
+}
+
+/* ========== Toast ========== */
+#toast-box {
+  position: fixed;
+  top: 148px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.toast-msg {
+  background: rgba(18, 24, 32, 0.92);
+  border: 1px solid rgba(56, 232, 255, 0.5);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--shadow-soft);
+  animation: toastFade 2.6s ease forwards;
+}
+
+@keyframes toastFade {
+  0% { opacity: 0; transform: translateY(-6px); }
+  12% { opacity: 1; transform: translateY(0); }
+  82% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+
+  </style>
+</head>
+<body class="mode-mobile">
+  <!-- 3D WebGL 画布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 顶部状态栏 -->
+  <header id="top-bar">
+    <div class="brand-block">
+      <span class="brand-icon">🚂</span>
+      <div class="brand-text">
+        <div class="brand-title">蒸汽火车 · 多车道光轨</div>
+        <div class="brand-sub" id="hud-stats">列车 4 · 货运 0t · 轨道 0段</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-speed" class="pill-btn speed-btn" title="切换倍速">1×</button>
+      <button id="btn-cam-angle" class="pill-btn" title="切换3D/俯视视角">3D</button>
+      <button id="btn-device-mode" class="pill-btn mode-btn" title="切换电脑端/移动端界面">💻 切电脑模式</button>
+    </div>
+  </header>
+
+  <!-- 车站快速跳转栏 -->
+  <nav id="station-jump-bar">
+    <button class="jump-chip active" data-target="overview">🗺️ 全图</button>
+    <button class="jump-chip" data-target="S1">① 苍松北站(分叉)</button>
+    <button class="jump-chip" data-target="S2">② 镜湖西站</button>
+    <button class="jump-chip" data-target="S3">③ 炭谷东站</button>
+    <button class="jump-chip highlight" data-target="S4">④ 星纪总站(6道)</button>
+  </nav>
+
+  <!-- 实时铺轨校验遥测条（建造模式显示） -->
+  <div id="telemetry-pill" class="hidden">
+    <span id="telemetry-icon">✓</span>
+    <span id="telemetry-text">请选择起点节点或平地</span>
+  </div>
+
+  <!-- 建造子选项浮层（直轨/弯轨时显示） -->
+  <div id="build-options-bar" class="hidden">
+    <button id="btn-lane-mode" class="opt-chip active" title="单向双光轨可自动并行铺设一进一出两条单向轨道">
+      ⚡ 单向双光轨
+    </button>
+    <button id="btn-flip-dir" class="opt-chip" title="反转当前铺设单向光轨的行进方向">
+      ⇄ 反转方向
+    </button>
+    <button id="btn-curve-bend" class="opt-chip hidden" title="调整弯轨弯曲偏置方向">
+      ↷ 弯向: 自动
+    </button>
+    <button id="btn-cancel-build" class="opt-chip danger">✕ 取消起点</button>
+  </div>
+
+  <!-- 移动端确认铺设浮动按钮（选好起终点后显示） -->
+  <div id="mobile-confirm-bar" class="hidden">
+    <button id="btn-confirm-rail" class="confirm-btn">✓ 确认铺设这段铁轨</button>
+    <button id="btn-redo-rail" class="redo-btn">↺ 重选</button>
+  </div>
+
+  <!-- 可折叠右侧/底部抽屉：列车调度、仓库库存与快捷示范 -->
+  <aside id="info-drawer" class="collapsed">
+    <div class="drawer-header" id="drawer-toggle-header">
+      <span id="drawer-title">📦 车站仓库与列车调度</span>
+      <button id="btn-drawer-toggle" class="icon-btn">▲</button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <div class="drawer-section">
+        <div class="section-label">快捷演示与线路</div>
+        <div class="quick-grid">
+          <button id="btn-auto-connect-34" class="action-btn primary">✨ 一键接通 3↔4 (满6车道)</button>
+          <button id="btn-spawn-train" class="action-btn">🚂 增发蒸汽列车</button>
+          <button id="btn-toggle-lights" class="action-btn">💡 光轨流向: 开</button>
+          <button id="btn-clear-custom" class="action-btn danger">🗑️ 清空自建轨道</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">自定义发车路线（单向光轨自动寻路+分道进站）</div>
+        <div class="route-picker">
+          <select id="sel-from-station">
+            <option value="S1">① 苍松北站</option>
+            <option value="S2">② 镜湖西站</option>
+            <option value="S3">③ 炭谷东站</option>
+            <option value="S4">④ 星纪总站(6道)</option>
+          </select>
+          <span class="route-arrow">⇄</span>
+          <select id="sel-to-station">
+            <option value="S4" selected>④ 星纪总站(6道)</option>
+            <option value="S2">② 镜湖西站</option>
+            <option value="S3">③ 炭谷东站</option>
+            <option value="S1">① 苍松北站</option>
+          </select>
+          <button id="btn-dispatch-custom" class="action-btn primary">发车</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">4 座车站仓库状态</div>
+        <div id="station-list" class="card-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">运行中蒸汽列车（点击可镜头跟随）</div>
+        <div id="train-list" class="card-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 底部主工具栏 -->
+  <footer id="bottom-toolbar">
+    <button class="tool-btn active" data-tool="view">
+      <span class="t-ico">👆</span>
+      <span class="t-lbl">浏览</span>
+    </button>
+    <button class="tool-btn" data-tool="straight">
+      <span class="t-ico">📏</span>
+      <span class="t-lbl">直轨</span>
+    </button>
+    <button class="tool-btn" data-tool="curve">
+      <span class="t-ico">〰️</span>
+      <span class="t-lbl">弯轨</span>
+    </button>
+    <button class="tool-btn" data-tool="demolish">
+      <span class="t-ico">🔨</span>
+      <span class="t-lbl">拆除</span>
+    </button>
+    <button class="tool-btn" id="btn-open-drawer">
+      <span class="t-ico">📦</span>
+      <span class="t-lbl">调度</span>
+    </button>
+  </footer>
+
+  <!-- 桌面端快捷键提示条 -->
+  <div id="desktop-hint">
+    左键：铺轨/选中 · 右键拖拽：平移世界 · 中键拖拽：旋转视角 · 滚轮：缩放 · ESC：取消当前铺轨
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast-box"></div>
+
+  <!-- Three.js r128 (主 CDN + 备用 CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+          onerror="this.onerror=function(){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';document.head.appendChild(s);};this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
+
+  <!-- 模块化项目脚本（兼容 file:// 本地直接打开，无 CORS 限制） -->
+  <script>
+/* === js/config.js === */
+// 全局配置与 Unity 对齐的哑光柔彩调色盘 (CANONICAL_PALETTE)
+window.SteamRail = window.SteamRail || {};
+
+window.SteamRail.CONFIG = {
+  WORLD_SIZE: 480,          // 世界边长 (米)
+  TERRAIN_SEGMENTS: 140,    // 地形网格分辨率
+  WATER_LEVEL: 0.0,         // 湖泊水面高度
+  RAIL_Y_OFFSET: 0.28,      // 轨道高出地面偏移
+
+  // 现实铁路铺设约束参数（后续可 1:1 迁移至 Unity RailConstraintConfig.cs）
+  MIN_CURVE_RADIUS: 24.0,   // 最小转弯半径 (米)
+  MAX_GRADE: 0.085,         // 最大允许坡度 (8.5%)
+  MIN_SEGMENT_LEN: 10.0,    // 最短铺轨段 (米)
+  MAX_SEGMENT_LEN: 150.0,   // 单次最长铺轨段 (米)
+  MAX_STRAIGHT_DEFLECT_DEG: 22.0, // 直轨接入已有切线的最大允许折角(度)
+  TRACK_GAUGE: 1.55,        // 标准轨距视觉宽度 (米)
+  DOUBLE_TRACK_SPACING: 5.2,// 双向并行单向光轨中心距 (米)
+  PLATFORM_TRACK_SPACING: 5.2, // 车站多车道站台轨距 (米)
+
+  // 火车参数
+  TRAIN_BASE_SPEED: 16.5,   // 基准巡航速度 (m/s)
+  TRAIN_APPROACH_SPEED: 9.0,// 进站限速 (m/s)
+  LOAD_DURATION: 3.6,       // 站台仓库装卸货时间 (秒)
+
+  // Unity 对齐的柔彩哑光调色盘 (Hemisphere 0.55 + Directional 0.76 + ACES 0.94)
+  PALETTE: {
+    skyBg: 0xcce2ef,
+    fogColor: 0xd6e8f2,
+    grassPlain: 0xb3d68c,
+    grassHigh: 0x9ac277,
+    sandShore: 0xdfd3b4,
+    rockSlope: 0xb6b4aa,
+    mountainSnow: 0xf0f2f4,
+    waterSurface: 0x5ea9c4,
+    waterDeep: 0x3b7fa0,
+
+    // 车站与建筑
+    plasterIvory: 0xeae5d8,
+    shingleHoney: 0xd6b385,
+    timberWarm: 0x9c7853,
+    stoneCool: 0xb6b4aa,
+    canopyRoof: 0x52677a,
+    warehouseRoof: 0xb86b52,
+    platformDeck: 0xd5d2c8,
+
+    // 轨道与单向光轨
+    ballast: 0x8d8b84,
+    sleeper: 0x6f533b,
+    steelRail: 0x4b5560,
+    lightRailCyan: 0x2be0ff,
+    lightRailAmber: 0xffb338,
+    signalGreen: 0x2ee67a,
+    signalRed: 0xff465a,
+
+    // 蒸汽机车与货车
+    locoBody: 0x2d343c,
+    locoTrim: 0xc99a42,
+    locoRed: 0xb83c38,
+    wagonWood: 0x9e7147,
+    cargoCoal: 0x2b2e33,
+    cargoOre: 0x7b6052,
+    cargoTimber: 0xb38452,
+    cargoGrain: 0xdfb957
+  },
+
+  CARGO_TYPES: {
+    coal:   { name: '煤炭', color: 0x2b2e33, icon: '⚫' },
+    ore:    { name: '铁矿', color: 0x7b6052, icon: '🪨' },
+    timber: { name: '原木', color: 0xb38452, icon: '🪵' },
+    grain:  { name: '粮食', color: 0xdfb957, icon: '🌾' }
+  },
+
+  // 4 座车站布局规划：
+  // S1(北) -> 连接 S2/S3 实现分叉车道 (4车道)
+  // S2(西) -> 镜湖西站 (4车道)
+  // S3(东) -> 炭谷东站 (4车道)
+  // S4(南) -> 连接 S1/S2/S3，共 6 车道站台 (3条路线 × 一进一出)
+  STATIONS: [
+    {
+      id: 'S1',
+      name: '① 苍松北站',
+      subtitle: '北部分叉枢纽 · 4车道',
+      x: 0,
+      z: -118,
+      angle: 0, // 站台沿南北方向 (喉区朝南 +Z)
+      trackCount: 4,
+      platformLen: 42,
+      produces: ['ore', 'timber'],
+      demands: ['coal', 'grain'],
+      accent: 0x4ca8ff
+    },
+    {
+      id: 'S2',
+      name: '② 镜湖西站',
+      subtitle: '西湖粮木港 · 4车道',
+      x: -132,
+      z: 6,
+      angle: Math.PI / 2, // 站台沿东西方向
+      trackCount: 4,
+      platformLen: 40,
+      produces: ['grain', 'timber'],
+      demands: ['ore', 'coal'],
+      accent: 0x5be38b
+    },
+    {
+      id: 'S3',
+      name: '③ 炭谷东站',
+      subtitle: '东谷煤矿站 · 4车道',
+      x: 132,
+      z: 6,
+      angle: Math.PI / 2,
+      trackCount: 4,
+      platformLen: 40,
+      produces: ['coal', 'ore'],
+      demands: ['grain', 'timber'],
+      accent: 0xff9a4d
+    },
+    {
+      id: 'S4',
+      name: '④ 星纪总站',
+      subtitle: '南区总枢纽 · 6车道站台',
+      x: 0,
+      z: 132,
+      angle: 0, // 6条平行车道沿南北排列，北端喉区接 1/2/3 站
+      trackCount: 6,
+      platformLen: 48,
+      produces: ['grain', 'coal'],
+      demands: ['ore', 'timber', 'coal', 'grain'],
+      accent: 0xffcc4d
+    }
+  ]
+};
+
+// Unity Linear 色彩空间 1:1 真值转换（sRGB Hex -> Linear）
+// 配合 renderer.outputEncoding = THREE.sRGBEncoding，彻底消除 Three.js r128 灰蒙蒙/发白偏色问题
+window.SteamRail.linColor = function (hex) {
+  return new THREE.Color(hex).convertSRGBToLinear();
+};
+
+  </script>
+  <script>
+/* === js/terrain.js === */
+// 程序化世界地形生成器：山脉、平原、湖泊与车站平地
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const CFG = window.SteamRail.CONFIG;
+  const PAL = CFG.PALETTE;
+
+  // 确定性伪随机噪声，保证每次打开世界一致（便于 Unity 端 1:1 复现）
+  function hash2(ix, iz) {
+    const n = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+
+  function smoothNoise(x, z) {
+    const ix = Math.floor(x);
+    const iz = Math.floor(z);
+    const fx = x - ix;
+    const fz = z - iz;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uz = fz * fz * (3 - 2 * fz);
+    const a = hash2(ix, iz);
+    const b = hash2(ix + 1, iz);
+    const c = hash2(ix, iz + 1);
+    const d = hash2(ix + 1, iz + 1);
+    return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+  }
+
+  function fbm(x, z, octaves) {
+    let val = 0;
+    let amp = 0.5;
+    let freq = 1.0;
+    for (let i = 0; i < octaves; i++) {
+      val += amp * smoothNoise(x * freq, z * freq);
+      freq *= 2.04;
+      amp *= 0.5;
+    }
+    return val;
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  class WorldTerrain {
+    constructor(scene) {
+      this.scene = scene;
+      this.size = CFG.WORLD_SIZE;
+      this.waterLevel = CFG.WATER_LEVEL;
+      this.stationPadHeight = 2.4;
+
+      // 湖泊定义（镜湖 & 新月湖）
+      this.lakes = [
+        { name: '镜湖', x: -64, z: -22, rx: 32, rz: 26, depth: 4.2 },
+        { name: '新月湖', x: 66, z: 42, rx: 28, rz: 24, depth: 3.9 }
+      ];
+
+      // 山脉峰群定义
+      this.mountains = [
+        // 北部雪山群（1号站以北）
+        { x: -72, z: -188, r: 72, h: 36 },
+        { x: 18,  z: -198, r: 76, h: 42 },
+        { x: 108, z: -182, r: 70, h: 35 },
+        // 西北与东北山脊
+        { x: -186, z: -120, r: 68, h: 30 },
+        { x: 190,  z: -102, r: 66, h: 32 },
+        // 东南部与西南部丘陵山脉
+        { x: -188, z: 136, r: 64, h: 25 },
+        { x: 188,  z: 132, r: 66, h: 28 },
+        // 中央北侧小山丘（增加弯轨绕行趣味）
+        { x: 58,   z: -54, r: 26, h: 11.5 }
+      ];
+
+      this.terrainMesh = null;
+      this.waterMesh = null;
+      this.decorGroup = new THREE.Group();
+      this.build();
+    }
+
+    // 核心高度场函数（Unity 迁移可直接对照此函数生成 Terrain Heightmap）
+    getHeight(x, z) {
+      // 1. 柔和起伏的平原基底 (1.8m ~ 3.4m)
+      const n1 = fbm((x + 300) * 0.012, (z + 300) * 0.012, 3);
+      let h = 1.85 + n1 * 1.55;
+
+      // 2. 叠加山脉峰群
+      for (let i = 0; i < this.mountains.length; i++) {
+        const m = this.mountains[i];
+        const dx = x - m.x;
+        const dz = z - m.z;
+        const dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist < m.r) {
+          const t = 1 - dist / m.r;
+          const ridge = 0.72 + 0.45 * fbm((x + 100) * 0.035, (z + 100) * 0.035, 3);
+          h += Math.pow(t, 1.85) * m.h * ridge;
+        }
+      }
+
+      // 3. 雕琢湖泊盆地（镜湖与新月湖）
+      for (let i = 0; i < this.lakes.length; i++) {
+        const lk = this.lakes[i];
+        const nx = (x - lk.x) / lk.rx;
+        const nz = (z - lk.z) / lk.rz;
+        const warp = (fbm(x * 0.04, z * 0.04, 2) - 0.5) * 0.24;
+        const d = Math.sqrt(nx * nx + nz * nz) + warp;
+        if (d < 1.35) {
+          const blend = 1.0 - smoothstep(0.55, 1.35, d);
+          const lakeBed = this.waterLevel - lk.depth * (1.0 - Math.min(1, d * 0.85));
+          h = h * (1 - blend) + lakeBed * blend;
+        }
+      }
+
+      // 4. 车站站场平整台地（保证4座车站及6车道站台完全平贴）
+      for (let i = 0; i < CFG.STATIONS.length; i++) {
+        const st = CFG.STATIONS[i];
+        const dx = x - st.x;
+        const dz = z - st.z;
+        const dist = Math.sqrt(dx * dx + dz * dz);
+        const flatR = st.trackCount >= 6 ? 44 : 36;
+        const fadeR = flatR + 22;
+        if (dist < fadeR) {
+          const blend = 1.0 - smoothstep(flatR, fadeR, dist);
+          h = h * (1 - blend) + this.stationPadHeight * blend;
+        }
+      }
+
+      return h;
+    }
+
+    isWater(x, z) {
+      return this.getHeight(x, z) <= this.waterLevel + 0.28;
+    }
+
+    isSteepMountain(x, z) {
+      const h = this.getHeight(x, z);
+      if (h > 11.5) return true;
+      const eps = 2.0;
+      const gx = (this.getHeight(x + eps, z) - this.getHeight(x - eps, z)) / (2 * eps);
+      const gz = (this.getHeight(x, z + eps) - this.getHeight(x, z - eps)) / (2 * eps);
+      const slope = Math.sqrt(gx * gx + gz * gz);
+      return slope > 0.22;
+    }
+
+    build() {
+      const segs = CFG.TERRAIN_SEGMENTS;
+      const geo = new THREE.PlaneGeometry(this.size, this.size, segs, segs);
+      geo.rotateX(-Math.PI / 2);
+
+      const pos = geo.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+
+      const cGrass = window.SteamRail.linColor(PAL.grassPlain);
+      const cGrassHi = window.SteamRail.linColor(PAL.grassHigh);
+      const cSand = window.SteamRail.linColor(PAL.sandShore);
+      const cRock = window.SteamRail.linColor(PAL.rockSlope);
+      const cSnow = window.SteamRail.linColor(PAL.mountainSnow);
+      const cDeep = window.SteamRail.linColor(0x6e857a);
+      const tmp = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        const y = this.getHeight(x, z);
+        pos.setY(i, y);
+
+        if (y < this.waterLevel - 0.2) {
+          tmp.copy(cDeep);
+        } else if (y < this.waterLevel + 0.95) {
+          tmp.copy(cSand).lerp(cGrass, smoothstep(this.waterLevel, this.waterLevel + 0.95, y));
+        } else if (y < 7.5) {
+          tmp.copy(cGrass).lerp(cGrassHi, smoothstep(2.2, 7.5, y));
+        } else if (y < 21.0) {
+          tmp.copy(cGrassHi).lerp(cRock, smoothstep(7.5, 16.5, y));
+        } else {
+          tmp.copy(cRock).lerp(cSnow, smoothstep(21.0, 29.0, y));
+        }
+
+        // 微妙的地形色差，增强哑光黏土质感
+        const jitter = (hash2(Math.round(x * 0.5), Math.round(z * 0.5)) - 0.5) * 0.04;
+        colors[i * 3]     = Math.min(1, Math.max(0, tmp.r + jitter));
+        colors[i * 3 + 1] = Math.min(1, Math.max(0, tmp.g + jitter));
+        colors[i * 3 + 2] = Math.min(1, Math.max(0, tmp.b + jitter));
+      }
+
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.88,
+        metalness: 0.02,
+        flatShading: false
+      });
+
+      this.terrainMesh = new THREE.Mesh(geo, mat);
+      this.terrainMesh.receiveShadow = true;
+      this.terrainMesh.name = 'WorldTerrain';
+      this.scene.add(this.terrainMesh);
+
+      // 湖泊水面（半透明清透湖水）
+      const waterGeo = new THREE.PlaneGeometry(this.size * 0.96, this.size * 0.96);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: window.SteamRail.linColor(PAL.waterSurface),
+        roughness: 0.22,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.84
+      });
+      this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      this.waterMesh.position.y = this.waterLevel;
+      this.waterMesh.receiveShadow = true;
+      this.scene.add(this.waterMesh);
+
+      // 撒布低多边形树木与山石装饰
+      this.buildDecor();
+      this.scene.add(this.decorGroup);
+    }
+
+    buildDecor() {
+      const treePositions = [];
+      const rockPositions = [];
+
+      // 确定性采样点
+      for (let i = 0; i < 420; i++) {
+        const rx = (hash2(i * 1.7, 13.3) - 0.5) * (this.size - 34);
+        const rz = (hash2(29.1, i * 2.3) - 0.5) * (this.size - 34);
+        const y = this.getHeight(rx, rz);
+
+        // 避开湖泊与太高的雪顶
+        if (y < this.waterLevel + 1.1 || y > 18.5) continue;
+
+        // 避开4座车站台地与主干走廊
+        let tooClose = false;
+        for (let s = 0; s < CFG.STATIONS.length; s++) {
+          const st = CFG.STATIONS[s];
+          const d = Math.hypot(rx - st.x, rz - st.z);
+          if (d < 46) { tooClose = true; break; }
+        }
+        // 避开南北中轴与东西主走廊，留出清爽铺轨空间
+        if (Math.abs(rx) < 22 && rz > -120 && rz < 130) tooClose = true;
+        if (tooClose) continue;
+
+        if (y > 9.5 && hash2(i, 77) > 0.4) {
+          rockPositions.push({ x: rx, y, z: rz, s: 0.8 + hash2(i, 5) * 1.4 });
+        } else {
+          treePositions.push({ x: rx, y, z: rz, s: 0.75 + hash2(i, 9) * 0.7 });
+        }
+      }
+
+      // InstancedMesh 树干 + 树冠（高帧率适配手机端）
+      const trunkGeo = new THREE.CylinderGeometry(0.24, 0.36, 1.8, 6);
+      trunkGeo.translate(0, 0.9, 0);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(0x7c5c40), roughness: 0.9 });
+      const crownGeo = new THREE.ConeGeometry(1.75, 4.4, 7);
+      crownGeo.translate(0, 3.6, 0);
+      const crownMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(0x628f58), roughness: 0.85 });
+
+      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePositions.length);
+      const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treePositions.length);
+      crowns.castShadow = true;
+      crowns.receiveShadow = true;
+
+      const dummy = new THREE.Object3D();
+      treePositions.forEach((p, idx) => {
+        dummy.position.set(p.x, p.y - 0.15, p.z);
+        dummy.rotation.set(0, hash2(idx, 3) * Math.PI * 2, 0);
+        dummy.scale.set(p.s, p.s, p.s);
+        dummy.updateMatrix();
+        trunks.setMatrixAt(idx, dummy.matrix);
+        crowns.setMatrixAt(idx, dummy.matrix);
+      });
+      this.decorGroup.add(trunks, crowns);
+
+      // InstancedMesh 山石
+      if (rockPositions.length > 0) {
+        const rockGeo = new THREE.DodecahedronGeometry(1.4, 0);
+        const rockMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.rockSlope), roughness: 0.92 });
+        const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockPositions.length);
+        rockPositions.forEach((p, idx) => {
+          dummy.position.set(p.x, p.y + 0.3, p.z);
+          dummy.rotation.set(hash2(idx, 1), hash2(idx, 2), hash2(idx, 4));
+          dummy.scale.set(p.s * 1.2, p.s * 0.75, p.s);
+          dummy.updateMatrix();
+          rocks.setMatrixAt(idx, dummy.matrix);
+        });
+        this.decorGroup.add(rocks);
+      }
+    }
+
+    update(dt, elapsed) {
+      if (this.waterMesh) {
+        this.waterMesh.position.y = this.waterLevel + Math.sin(elapsed * 1.2) * 0.04;
+      }
+    }
+  }
+
+  window.SteamRail.WorldTerrain = WorldTerrain;
+})();
+
+  </script>
+  <script>
+/* === js/rail_network.js === */
+// 有向单向光轨网络 + 现实曲率/坡度校验 + 道岔分叉 + 闭塞信号灯
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const CFG = window.SteamRail.CONFIG;
+  const PAL = CFG.PALETTE;
+
+  // 三次贝塞尔曲线工具函数
+  function evalBezier(p0, p1, p2, p3, t, out) {
+    const u = 1 - t;
+    const tt = t * t;
+    const uu = u * u;
+    const uuu = uu * u;
+    const ttt = tt * t;
+    out.set(
+      uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+      0,
+      uuu * p0.z + 3 * uu * t * p1.z + 3 * u * tt * p2.z + ttt * p3.z
+    );
+    return out;
+  }
+
+  function evalBezierDeriv1(p0, p1, p2, p3, t, out) {
+    const u = 1 - t;
+    out.set(
+      3 * u * u * (p1.x - p0.x) + 6 * u * t * (p2.x - p1.x) + 3 * t * t * (p3.x - p2.x),
+      0,
+      3 * u * u * (p1.z - p0.z) + 6 * u * t * (p2.z - p1.z) + 3 * t * t * (p3.z - p2.z)
+    );
+    return out;
+  }
+
+  function evalBezierDeriv2(p0, p1, p2, p3, t, out) {
+    const u = 1 - t;
+    out.set(
+      6 * u * (p2.x - 2 * p1.x + p0.x) + 6 * t * (p3.x - 2 * p2.x + p1.x),
+      0,
+      6 * u * (p2.z - 2 * p1.z + p0.z) + 6 * t * (p3.z - 2 * p2.z + p1.z)
+    );
+    return out;
+  }
+
+  class RailNetwork {
+    constructor(scene, terrain) {
+      this.scene = scene;
+      this.terrain = terrain;
+      this.nodes = new Map();
+      this.edges = new Map();
+      this.adjOut = new Map(); // nodeId -> [edgeId]
+      this.adjIn = new Map();  // nodeId -> [edgeId]
+
+      this.nextNodeId = 1;
+      this.nextEdgeId = 1;
+      this.showLightFlow = true;
+
+      this.rootGroup = new THREE.Group();
+      this.rootGroup.name = 'RailNetworkRoot';
+      this.scene.add(this.rootGroup);
+
+      // 共享材质（减少 DrawCall，移动端更流畅）
+      this.mats = {
+        ballast: new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.ballast), roughness: 0.95 }),
+        sleeper: new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.sleeper), roughness: 0.9 }),
+        steel: new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.steelRail), roughness: 0.45, metalness: 0.55 }),
+        lightCyan: new THREE.MeshBasicMaterial({ color: PAL.lightRailCyan, transparent: true, opacity: 0.88 }),
+        lightAmber: new THREE.MeshBasicMaterial({ color: PAL.lightRailAmber, transparent: true, opacity: 0.88 }),
+        nodeMarker: new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.75 }),
+        nodeSwitch: new THREE.MeshBasicMaterial({ color: 0xffcc4d, transparent: true, opacity: 0.9 }),
+        signalPost: new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(0x333a42), roughness: 0.7 }),
+        signalGreen: new THREE.MeshBasicMaterial({ color: PAL.signalGreen }),
+        signalRed: new THREE.MeshBasicMaterial({ color: PAL.signalRed })
+      };
+
+      this.animatedChevrons = [];
+    }
+
+    addNode(x, z, opts = {}) {
+      // 如果附近 1.5m 内已有节点，直接复用（自动形成道岔/连接点）
+      if (!opts.forceNew) {
+        const existing = this.findNodeNear(x, z, opts.mergeRadius || 1.6);
+        if (existing) return existing;
+      }
+      const id = opts.id || ('N' + this.nextNodeId++);
+      const y = this.terrain.getHeight(x, z) + CFG.RAIL_Y_OFFSET;
+      const node = {
+        id,
+        x,
+        y,
+        z,
+        dirX: opts.dirX || 0,
+        dirZ: opts.dirZ || 0,
+        hasDir: !!(opts.dirX || opts.dirZ),
+        stationId: opts.stationId || null,
+        platformIdx: opts.platformIdx !== undefined ? opts.platformIdx : -1,
+        role: opts.role || 'normal', // 'platform_entry' | 'platform_exit' | 'throat' | 'normal'
+        isCustom: !!opts.isCustom,
+        markerMesh: null
+      };
+      this.nodes.set(id, node);
+      this.adjOut.set(id, []);
+      this.adjIn.set(id, []);
+
+      // 节点视觉小圆环（方便玩家吸附连接与分叉）
+      const ringGeo = new THREE.RingGeometry(0.65, 1.05, 16);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ring = new THREE.Mesh(
+        ringGeo,
+        node.role === 'throat' ? this.mats.nodeSwitch : this.mats.nodeMarker
+      );
+      ring.position.set(x, y + 0.08, z);
+      this.rootGroup.add(ring);
+      node.markerMesh = ring;
+      return node;
+    }
+
+    findNodeNear(x, z, maxDist = 5.5) {
+      let best = null;
+      let bestD = maxDist;
+      this.nodes.forEach((n) => {
+        const d = Math.hypot(n.x - x, n.z - z);
+        if (d < bestD) {
+          bestD = d;
+          best = n;
+        }
+      });
+      return best;
+    }
+
+    // 计算平滑曲线控制点（支持自动贴合已有节点切线 + 玩家弯曲偏置）
+    computeControlPoints(p0, p3, tangentStart, tangentEnd, mode, bendBias = 0) {
+      const chord = new THREE.Vector3().subVectors(p3, p0);
+      chord.y = 0;
+      const dist = chord.length();
+      if (dist < 0.01) {
+        return { p0: p0.clone(), p1: p0.clone(), p2: p3.clone(), p3: p3.clone() };
+      }
+
+      if (mode === 'straight') {
+        const p1 = p0.clone().lerp(p3, 1 / 3);
+        const p2 = p0.clone().lerp(p3, 2 / 3);
+        return { p0: p0.clone(), p1, p2, p3: p3.clone() };
+      }
+
+      // 弯轨模式：优先沿用起点/终点节点切线以实现 G1 连续平滑弯曲
+      const dirChord = chord.clone().normalize();
+      const handle = Math.min(dist * 0.36, 30);
+
+      let t0 = tangentStart ? tangentStart.clone().setY(0).normalize() : null;
+      let t3 = tangentEnd ? tangentEnd.clone().setY(0).normalize() : null;
+
+      // 如果起点切线与弦向夹角超过 95 度，说明用户往反方向拉，翻转切线
+      if (t0 && t0.dot(dirChord) < -0.15) t0.negate();
+      if (t3 && t3.dot(dirChord) < -0.15) t3.negate();
+
+      // 自由弯轨（起点和终点都没有固定切线时，根据 bendBias 生成优美弧线）
+      const perp = new THREE.Vector3(-dirChord.z, 0, dirChord.x);
+      if (!t0 && !t3) {
+        const bias = bendBias === 0 ? 0.36 : bendBias * 0.45;
+        const p1 = p0.clone().lerp(p3, 0.33).addScaledVector(perp, dist * bias);
+        const p2 = p0.clone().lerp(p3, 0.67).addScaledVector(perp, dist * bias);
+        return { p0: p0.clone(), p1, p2, p3: p3.clone() };
+      }
+
+      if (!t0) {
+        // 镜像终点切线
+        const refl = dirChord.clone().multiplyScalar(2 * dirChord.dot(t3)).sub(t3).normalize();
+        t0 = refl;
+      }
+      if (!t3) {
+        const refl = dirChord.clone().multiplyScalar(2 * dirChord.dot(t0)).sub(t0).normalize();
+        t3 = refl;
+      }
+
+      const p1 = p0.clone().addScaledVector(t0, handle);
+      const p2 = p3.clone().addScaledVector(t3, -handle);
+
+      // 如果用户手动点了左弯/右弯，微调中段控制点
+      if (bendBias !== 0) {
+        p1.addScaledVector(perp, dist * 0.14 * bendBias);
+        p2.addScaledVector(perp, dist * 0.14 * bendBias);
+      }
+
+      return { p0: p0.clone(), p1, p2, p3: p3.clone() };
+    }
+
+    // 现实铁路铺设约束检查（曲率半径、坡度、水域、山崖、直轨折角）
+    validateBezier(p0, p1, p2, p3, opts = {}) {
+      const mode = opts.mode || 'curve';
+      const steps = 28;
+      const pts = [];
+      let totalLen = 0;
+      let minRadius = Infinity;
+      let maxGrade = 0;
+      let hitWater = false;
+      let hitMountain = false;
+
+      const tmpPos = new THREE.Vector3();
+      const d1 = new THREE.Vector3();
+      const d2 = new THREE.Vector3();
+      let prev = null;
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        evalBezier(p0, p1, p2, p3, t, tmpPos);
+        const y = this.terrain.getHeight(tmpPos.x, tmpPos.z) + CFG.RAIL_Y_OFFSET;
+        const cur = new THREE.Vector3(tmpPos.x, y, tmpPos.z);
+
+        if (this.terrain.isWater(cur.x, cur.z)) hitWater = true;
+        if (y - CFG.RAIL_Y_OFFSET > 12.2) hitMountain = true;
+
+        if (prev) {
+          const ds = Math.hypot(cur.x - prev.x, cur.z - prev.z);
+          totalLen += ds;
+          if (ds > 0.001) {
+            const grade = Math.abs(cur.y - prev.y) / ds;
+            if (grade > maxGrade) maxGrade = grade;
+          }
+        }
+        prev = cur;
+        pts.push(cur);
+
+        // 曲率半径 R = |B'|^3 / |B' x B''|
+        if (mode !== 'straight') {
+          evalBezierDeriv1(p0, p1, p2, p3, t, d1);
+          evalBezierDeriv2(p0, p1, p2, p3, t, d2);
+          const speed = Math.hypot(d1.x, d1.z);
+          const cross = Math.abs(d1.x * d2.z - d1.z * d2.x);
+          if (cross > 1e-5 && speed > 1e-4) {
+            const r = (speed * speed * speed) / cross;
+            if (r < minRadius) minRadius = r;
+          }
+        }
+      }
+
+      // 检查直轨接入已有节点的折角
+      let straightDeflectDeg = 0;
+      if (mode === 'straight' && opts.startTangent) {
+        const chordDir = new THREE.Vector3().subVectors(p3, p0).setY(0).normalize();
+        const dot = Math.max(-1, Math.min(1, Math.abs(chordDir.dot(opts.startTangent))));
+        straightDeflectDeg = THREE.MathUtils.radToDeg(Math.acos(dot));
+      }
+
+      const reasons = [];
+      if (totalLen < CFG.MIN_SEGMENT_LEN && !opts.ignoreMinLen) {
+        reasons.push(`长度过短 (${totalLen.toFixed(1)}m < ${CFG.MIN_SEGMENT_LEN}m)`);
+      }
+      if (totalLen > CFG.MAX_SEGMENT_LEN && !opts.ignoreMaxLen) {
+        reasons.push(`单段过长 (${totalLen.toFixed(0)}m > ${CFG.MAX_SEGMENT_LEN}m，请分段铺设)`);
+      }
+      if (hitWater && !opts.ignoreTerrain) {
+        reasons.push('湖泊水域不可铺设，请用弯轨绕湖');
+      }
+      if (hitMountain && !opts.ignoreTerrain) {
+        reasons.push('山脉陡崖阻碍，请沿平原/山麓绕行');
+      }
+      if (maxGrade > CFG.MAX_GRADE && !opts.ignoreTerrain) {
+        reasons.push(`坡度过陡 (${(maxGrade * 100).toFixed(1)}% > ${(CFG.MAX_GRADE * 100).toFixed(1)}%)`);
+      }
+      if (minRadius < CFG.MIN_CURVE_RADIUS && !opts.ignoreRadius) {
+        reasons.push(`转弯半径过急 (R=${minRadius.toFixed(1)}m < ${CFG.MIN_CURVE_RADIUS}m)`);
+      }
+      if (mode === 'straight' && straightDeflectDeg > CFG.MAX_STRAIGHT_DEFLECT_DEG && !opts.ignoreDeflect) {
+        reasons.push(`直轨折角 ${straightDeflectDeg.toFixed(0)}° 过大，请切「弯轨」`);
+      }
+
+      return {
+        valid: reasons.length === 0,
+        reasons,
+        length: totalLen,
+        minRadius,
+        maxGrade,
+        points: pts
+      };
+    }
+
+    // 创建一条单向光轨边（fromNode -> toNode）
+    addEdge(fromNode, toNode, ctrl, opts = {}) {
+      const id = 'E' + this.nextEdgeId++;
+      const p0 = new THREE.Vector3(fromNode.x, 0, fromNode.z);
+      const p3 = new THREE.Vector3(toNode.x, 0, toNode.z);
+      const p1 = ctrl.p1.clone();
+      const p2 = ctrl.p2.clone();
+
+      // 采样等弧长点列
+      const rawSteps = Math.max(18, Math.ceil(p0.distanceTo(p3) / 1.4));
+      const samples = [];
+      let accLen = 0;
+      const tmp = new THREE.Vector3();
+      const d1 = new THREE.Vector3();
+      let prevPos = null;
+
+      for (let i = 0; i <= rawSteps; i++) {
+        const t = i / rawSteps;
+        evalBezier(p0, p1, p2, p3, t, tmp);
+        evalBezierDeriv1(p0, p1, p2, p3, t, d1);
+        const y = this.terrain.getHeight(tmp.x, tmp.z) + CFG.RAIL_Y_OFFSET;
+        const pos = new THREE.Vector3(tmp.x, y, tmp.z);
+        if (prevPos) accLen += pos.distanceTo(prevPos);
+        prevPos = pos;
+
+        const tan = new THREE.Vector3(d1.x, 0, d1.z);
+        if (tan.lengthSq() < 1e-6) tan.subVectors(p3, p0).setY(0);
+        tan.normalize();
+        samples.push({ pos, tan, s: accLen });
+      }
+
+      // 更新节点默认切线
+      if (!fromNode.hasDir && samples.length > 1) {
+        fromNode.dirX = samples[0].tan.x;
+        fromNode.dirZ = samples[0].tan.z;
+        fromNode.hasDir = true;
+      }
+      if (!toNode.hasDir && samples.length > 1) {
+        const last = samples[samples.length - 1].tan;
+        toNode.dirX = last.x;
+        toNode.dirZ = last.z;
+        toNode.hasDir = true;
+      }
+
+      const edge = {
+        id,
+        fromId: fromNode.id,
+        toId: toNode.id,
+        p0, p1, p2, p3,
+        samples,
+        length: accLen,
+        oneWay: true,
+        isCustom: !!opts.isCustom,
+        isPlatform: !!opts.isPlatform,
+        stationId: opts.stationId || null,
+        platformIdx: opts.platformIdx !== undefined ? opts.platformIdx : -1,
+        platformKey: opts.platformKey || null,
+        skipMesh: !!opts.skipMesh,
+        lightColor: opts.lightColor || 'cyan', // 'cyan' | 'amber'
+        reservedBy: null,
+        meshGroup: null,
+        signalLamp: null,
+        chevrons: []
+      };
+
+      this.edges.set(id, edge);
+      this.adjOut.get(fromNode.id).push(id);
+      this.adjIn.get(toNode.id).push(id);
+
+      if (!edge.skipMesh) this.buildEdgeMesh(edge);
+      return edge;
+    }
+
+    // 在曲线的 s 弧长处插值位置与切线
+    sampleEdgeAt(edge, dist) {
+      const sArr = edge.samples;
+      if (dist <= 0) return { pos: sArr[0].pos.clone(), tan: sArr[0].tan.clone() };
+      if (dist >= edge.length) {
+        const last = sArr[sArr.length - 1];
+        return { pos: last.pos.clone(), tan: last.tan.clone() };
+      }
+      // 二分查找
+      let lo = 0, hi = sArr.length - 1;
+      while (lo < hi - 1) {
+        const mid = (lo + hi) >> 1;
+        if (sArr[mid].s <= dist) lo = mid;
+        else hi = mid;
+      }
+      const a = sArr[lo];
+      const b = sArr[hi];
+      const f = (dist - a.s) / Math.max(1e-5, b.s - a.s);
+      const pos = a.pos.clone().lerp(b.pos, f);
+      const tan = a.tan.clone().lerp(b.tan, f).normalize();
+      return { pos, tan };
+    }
+
+    // 生成 3D 道砟、枕木、双钢轨、单向发光导轨箭标与闭塞信号灯
+    buildEdgeMesh(edge) {
+      const group = new THREE.Group();
+      group.userData = { edgeId: edge.id, isCustom: edge.isCustom };
+
+      const samples = edge.samples;
+      const halfGauge = CFG.TRACK_GAUGE * 0.5;
+
+      // 1. 连续道砟带与双钢轨带状几何
+      const buildRibbon = (halfWidth, yOff, lateralOff, mat) => {
+        const verts = [];
+        const indices = [];
+        for (let i = 0; i < samples.length; i++) {
+          const { pos, tan } = samples[i];
+          const nx = -tan.z;
+          const nz = tan.x;
+          const cx = pos.x + nx * lateralOff;
+          const cz = pos.z + nz * lateralOff;
+          const y = pos.y + yOff;
+          verts.push(cx - nx * halfWidth, y, cz - nz * halfWidth);
+          verts.push(cx + nx * halfWidth, y, cz + nz * halfWidth);
+          if (i < samples.length - 1) {
+            const b = i * 2;
+            indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        g.setIndex(indices);
+        g.computeVertexNormals();
+        const m = new THREE.Mesh(g, mat);
+        m.receiveShadow = true;
+        return m;
+      };
+
+      // 道砟基底
+      group.add(buildRibbon(1.45, -0.14, 0, this.mats.ballast));
+      // 左右双钢轨
+      group.add(buildRibbon(0.11, 0.12, -halfGauge, this.mats.steel));
+      group.add(buildRibbon(0.11, 0.12, halfGauge, this.mats.steel));
+
+      // 单向光轨中央发光引导条
+      const lightMat = edge.lightColor === 'amber' ? this.mats.lightAmber : this.mats.lightCyan;
+      const lightStrip = buildRibbon(0.13, 0.14, 0, lightMat);
+      lightStrip.name = 'LightStrip';
+      group.add(lightStrip);
+
+      // 2. 枕木（合并为 InstancedMesh 提升性能）
+      const sleeperSpacing = 1.6;
+      const sleeperCount = Math.max(2, Math.floor(edge.length / sleeperSpacing));
+      const sleeperGeo = new THREE.BoxGeometry(2.35, 0.12, 0.36);
+      const sleepers = new THREE.InstancedMesh(sleeperGeo, this.mats.sleeper, sleeperCount);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < sleeperCount; i++) {
+        const s = (i + 0.5) * (edge.length / sleeperCount);
+        const pt = this.sampleEdgeAt(edge, s);
+        dummy.position.set(pt.pos.x, pt.pos.y - 0.02, pt.pos.z);
+        dummy.rotation.set(0, Math.atan2(pt.tan.x, pt.tan.z), 0);
+        dummy.updateMatrix();
+        sleepers.setMatrixAt(i, dummy.matrix);
+      }
+      group.add(sleepers);
+
+      // 3. 动态流动的单向光轨箭头（清晰展示单向行驶方向）
+      const chevCount = Math.max(1, Math.floor(edge.length / 12));
+      const chevGeo = new THREE.ConeGeometry(0.46, 1.25, 3);
+      chevGeo.rotateX(Math.PI / 2);
+      for (let i = 0; i < chevCount; i++) {
+        const chev = new THREE.Mesh(chevGeo, lightMat);
+        chev.userData = {
+          edge,
+          phase: i / chevCount
+        };
+        group.add(chev);
+        edge.chevrons.push(chev);
+        this.animatedChevrons.push(chev);
+      }
+
+      // 4. 轨旁闭塞信号灯（非站台内部边放置于起点偏右侧）
+      if (!edge.isPlatform && edge.length > 14) {
+        const pt = this.sampleEdgeAt(edge, Math.min(4.5, edge.length * 0.25));
+        const rx = -pt.tan.z;
+        const rz = pt.tan.x;
+        const postGroup = new THREE.Group();
+        postGroup.position.set(pt.pos.x + rx * 2.1, pt.pos.y, pt.pos.z + rz * 2.1);
+
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.8, 6), this.mats.signalPost);
+        pole.position.y = 1.4;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.32), this.mats.signalPost);
+        head.position.y = 2.65;
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), this.mats.signalGreen);
+        lamp.position.y = 2.68;
+
+        postGroup.add(pole, head, lamp);
+        group.add(postGroup);
+        edge.signalLamp = lamp;
+      }
+
+      edge.meshGroup = group;
+      this.rootGroup.add(group);
+    }
+
+    setEdgeReserved(edgeId, trainId) {
+      const edge = this.edges.get(edgeId);
+      if (!edge) return;
+      edge.reservedBy = trainId;
+      if (edge.signalLamp) {
+        edge.signalLamp.material = trainId ? this.mats.signalRed : this.mats.signalGreen;
+      }
+      if (edge.platformKey) {
+        this.edges.forEach((other) => {
+          if (other !== edge && other.platformKey === edge.platformKey) {
+            other.reservedBy = trainId;
+          }
+        });
+      }
+    }
+
+    removeEdge(edgeId) {
+      const edge = this.edges.get(edgeId);
+      if (!edge || !edge.isCustom) return false;
+      if (edge.meshGroup) this.rootGroup.remove(edge.meshGroup);
+
+      // 清理动画箭头引用
+      this.animatedChevrons = this.animatedChevrons.filter((c) => c.userData.edge !== edge);
+
+      const outs = this.adjOut.get(edge.fromId);
+      if (outs) {
+        const idx = outs.indexOf(edgeId);
+        if (idx >= 0) outs.splice(idx, 1);
+      }
+      const ins = this.adjIn.get(edge.toId);
+      if (ins) {
+        const idx = ins.indexOf(edgeId);
+        if (idx >= 0) ins.splice(idx, 1);
+      }
+      this.edges.delete(edgeId);
+      return true;
+    }
+
+    clearCustomEdges() {
+      const toRemove = [];
+      this.edges.forEach((e) => {
+        if (e.isCustom) toRemove.push(e.id);
+      });
+      toRemove.forEach((id) => this.removeEdge(id));
+      return toRemove.length;
+    }
+
+    // 有向 Dijkstra 寻路：严格遵守单向光轨方向，并自动优先选择空闲站台（实现分道进站）
+    findPath(startNodeId, targetNodeIds, trainId) {
+      const targets = new Set(targetNodeIds);
+      const dist = new Map();
+      const prevEdge = new Map();
+      const visited = new Set();
+
+      dist.set(startNodeId, 0);
+      const queue = [{ id: startNodeId, d: 0 }];
+
+      while (queue.length > 0) {
+        queue.sort((a, b) => a.d - b.d);
+        const cur = queue.shift();
+        if (visited.has(cur.id)) continue;
+        visited.add(cur.id);
+
+        if (targets.has(cur.id) && cur.id !== startNodeId) {
+          // 回溯路径边序列
+          const pathEdges = [];
+          let n = cur.id;
+          while (prevEdge.has(n)) {
+            const e = prevEdge.get(n);
+            pathEdges.push(e);
+            n = e.fromId;
+          }
+          pathEdges.reverse();
+          return pathEdges;
+        }
+
+        const outIds = this.adjOut.get(cur.id) || [];
+        for (let i = 0; i < outIds.length; i++) {
+          const e = this.edges.get(outIds[i]);
+          if (!e) continue;
+          // 已被其他列车占用的站台/轨道加高权重，驱动火车自动分道进空站台！
+          let cost = e.length;
+          if (e.reservedBy && e.reservedBy !== trainId) {
+            cost += e.isPlatform ? 420 : 120;
+          }
+          const nd = cur.d + cost;
+          if (!dist.has(e.toId) || nd < dist.get(e.toId)) {
+            dist.set(e.toId, nd);
+            prevEdge.set(e.toId, e);
+            queue.push({ id: e.toId, d: nd });
+          }
+        }
+      }
+      return null;
+    }
+
+    setShowLightFlow(visible) {
+      this.showLightFlow = visible;
+      this.edges.forEach((e) => {
+        e.chevrons.forEach((c) => { c.visible = visible; });
+      });
+    }
+
+    update(dt, elapsed) {
+      if (!this.showLightFlow) return;
+      const flowSpeed = 7.5; // 光轨箭标流动速度
+      for (let i = 0; i < this.animatedChevrons.length; i++) {
+        const chev = this.animatedChevrons[i];
+        const edge = chev.userData.edge;
+        const phase = (chev.userData.phase + (elapsed * flowSpeed) / Math.max(8, edge.length)) % 1.0;
+        const pt = this.sampleEdgeAt(edge, phase * edge.length);
+        chev.position.set(pt.pos.x, pt.pos.y + 0.28, pt.pos.z);
+        chev.rotation.set(0, Math.atan2(pt.tan.x, pt.tan.z), 0);
+      }
+    }
+  }
+
+  window.SteamRail.RailNetwork = RailNetwork;
+})();
+
+  </script>
+  <script>
+/* === js/stations.js === */
+// 4座多车道车站（含站台、仓库、货箱可视化、6车道总站喉区分叉）与初始示范路网
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const CFG = window.SteamRail.CONFIG;
+  const PAL = CFG.PALETTE;
+
+  // 创建悬浮车站名牌（CanvasTexture）
+  function makeSignSprite(title, subtitle, accentHex) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 148;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = 'rgba(20, 26, 34, 0.88)';
+    ctx.strokeStyle = '#' + accentHex.toString(16).padStart(6, '0');
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(8, 8, 496, 132, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 46px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(title, 256, 68);
+
+    ctx.fillStyle = '#a8e6ff';
+    ctx.font = '600 28px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(subtitle, 256, 114);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.encoding = THREE.sRGBEncoding;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const spr = new THREE.Sprite(mat);
+    spr.scale.set(24, 7, 1);
+    return spr;
+  }
+
+  class StationManager {
+    constructor(scene, terrain, railNet) {
+      this.scene = scene;
+      this.terrain = terrain;
+      this.railNet = railNet;
+      this.stations = new Map();
+      this.group = new THREE.Group();
+      this.group.name = 'StationsGroup';
+      this.scene.add(this.group);
+
+      this.link34Built = false;
+      this.guide34Group = new THREE.Group();
+      this.scene.add(this.guide34Group);
+
+      this.initStations();
+      this.buildInitialNetwork();
+    }
+
+    initStations() {
+      CFG.STATIONS.forEach((def) => {
+        const st = this.createStation(def);
+        this.stations.set(def.id, st);
+      });
+    }
+
+    // 局部坐标 -> 世界坐标（车站朝向）
+    localToWorld(def, lx, lz) {
+      const cos = Math.cos(def.angle);
+      const sin = Math.sin(def.angle);
+      return {
+        x: def.x + lx * cos - lz * sin,
+        z: def.z + lx * sin + lz * cos
+      };
+    }
+
+    localDirToWorld(def, dx, dz) {
+      const cos = Math.cos(def.angle);
+      const sin = Math.sin(def.angle);
+      return {
+        x: dx * cos - dz * sin,
+        z: dx * sin + dz * cos
+      };
+    }
+
+    createStation(def) {
+      const yBase = this.terrain.stationPadHeight;
+      const stGroup = new THREE.Group();
+      stGroup.position.set(def.x, yBase, def.z);
+      stGroup.rotation.y = -def.angle;
+      this.group.add(stGroup);
+
+      const trackCount = def.trackCount; // S1/S2/S3 = 4, S4 = 6
+      const spacing = CFG.PLATFORM_TRACK_SPACING; // 5.2m
+      const halfLen = def.platformLen * 0.5;
+      const totalSpan = (trackCount - 1) * spacing;
+
+      // 1. 站场混凝土地基
+      const padW = def.platformLen + 14;
+      const padD = totalSpan + 16;
+      const padMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(padW, 0.36, padD),
+        new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.stoneCool), roughness: 0.92 })
+      );
+      padMesh.position.y = 0.08;
+      padMesh.receiveShadow = true;
+      stGroup.add(padMesh);
+
+      // 2. 构建多车道站台股道（参考《狂热运输2》/《城市天际线》：站外严格单向光轨，站台股道支持换端折返）
+      const westNodes = []; // -X 端节点
+      const eastNodes = []; // +X 端节点
+      const platformEdges = [];
+
+      const dirPos = this.localDirToWorld(def, 1, 0);
+      const dirNeg = this.localDirToWorld(def, -1, 0);
+
+      for (let i = 0; i < trackCount; i++) {
+        const lz = -totalSpan * 0.5 + i * spacing;
+        const wWest = this.localToWorld(def, -halfLen, lz);
+        const wEast = this.localToWorld(def,  halfLen, lz);
+
+        const nWest = this.railNet.addNode(wWest.x, wWest.z, {
+          forceNew: true, dirX: dirPos.x, dirZ: dirPos.z,
+          stationId: def.id, platformIdx: i, role: 'platform_west'
+        });
+        const nEast = this.railNet.addNode(wEast.x, wEast.z, {
+          forceNew: true, dirX: dirPos.x, dirZ: dirPos.z,
+          stationId: def.id, platformIdx: i, role: 'platform_east'
+        });
+
+        const pW = new THREE.Vector3(nWest.x, 0, nWest.z);
+        const pE = new THREE.Vector3(nEast.x, 0, nEast.z);
+        const ctrlWE = this.railNet.computeControlPoints(pW, pE, null, null, 'straight', 0);
+        const ctrlEW = this.railNet.computeControlPoints(pE, pW, null, null, 'straight', 0);
+        const pKey = `${def.id}_P${i}`;
+
+        // 物理绘制一条清晰轨道，逻辑上允许从西进/东出或东进/西出（共享占用锁防撞）
+        const eWE = this.railNet.addEdge(nWest, nEast, ctrlWE, {
+          isCustom: false, isPlatform: true, stationId: def.id, platformIdx: i,
+          platformKey: pKey, lightColor: i < trackCount / 2 ? 'cyan' : 'amber', skipMesh: false
+        });
+        const eEW = this.railNet.addEdge(nEast, nWest, ctrlEW, {
+          isCustom: false, isPlatform: true, stationId: def.id, platformIdx: i,
+          platformKey: pKey, lightColor: 'amber', skipMesh: true
+        });
+
+        platformEdges.push(eWE, eEW);
+        westNodes.push(nWest);
+        eastNodes.push(nEast);
+      }
+
+      // 3. 站台岛台、雨棚与站台仓库（每两条轨道外侧/中间设置站台与货仓）
+      const platMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.platformDeck), roughness: 0.85 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.canopyRoof), roughness: 0.75 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.plasterIvory), roughness: 0.88 });
+      const whRoofMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.warehouseRoof), roughness: 0.82 });
+      const timberMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.timberWarm), roughness: 0.88 });
+
+      // 上下两侧主站台 + 仓库区（确保每座车站都有醒目的站台仓库供蒸汽火车装货）
+      const sideOffsets = [-(totalSpan * 0.5 + 4.4), (totalSpan * 0.5 + 4.4)];
+      const crateMeshes = [];
+
+      sideOffsets.forEach((sz, sIdx) => {
+        // 站台石板
+        const plat = new THREE.Mesh(new THREE.BoxGeometry(def.platformLen - 2, 0.85, 3.6), platMat);
+        plat.position.set(0, 0.55, sz);
+        plat.castShadow = true;
+        plat.receiveShadow = true;
+        stGroup.add(plat);
+
+        // 雨棚柱与屋顶
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(def.platformLen - 6, 0.28, 3.2), roofMat);
+        canopy.position.set(0, 4.3, sz);
+        canopy.castShadow = true;
+        stGroup.add(canopy);
+
+        for (let px = -def.platformLen * 0.36; px <= def.platformLen * 0.36; px += 10) {
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.4, 6), timberMat);
+          pillar.position.set(px, 2.55, sz);
+          stGroup.add(pillar);
+        }
+
+        // 站台仓库建筑（装货仓 + 吊装龙门）
+        const whZ = sz + (sIdx === 0 ? -4.8 : 4.8);
+        const whCount = trackCount >= 6 ? 2 : 1;
+        for (let w = 0; w < whCount; w++) {
+          const wx = whCount === 2 ? (w === 0 ? -11 : 11) : (sIdx === 0 ? -6 : 6);
+          const whBody = new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 6.2), wallMat);
+          whBody.position.set(wx, 2.8, whZ);
+          whBody.castShadow = true;
+          whBody.receiveShadow = true;
+          stGroup.add(whBody);
+
+          // 仓库双坡人字屋顶（精确对齐 14m × 6.2m 墙体，绝不出现错位菱形）
+          const roofShape = new THREE.Shape();
+          roofShape.moveTo(-3.65, 0);
+          roofShape.lineTo(3.65, 0);
+          roofShape.lineTo(0, 2.35);
+          roofShape.closePath();
+          const roofGeo = new THREE.ExtrudeGeometry(roofShape, {
+            depth: 14.9,
+            bevelEnabled: false
+          });
+          // 旋转使截面沿 Z（屋宽 7.3m），拉伸沿 X（屋长 14.9m），并居中
+          roofGeo.rotateY(Math.PI / 2);
+          roofGeo.translate(-7.45, 0, 0);
+          const whRoof = new THREE.Mesh(roofGeo, whRoofMat);
+          whRoof.position.set(wx, 5.35, whZ);
+          whRoof.castShadow = true;
+          whRoof.receiveShadow = true;
+          stGroup.add(whRoof);
+
+          // 屋脊梁装饰
+          const ridge = new THREE.Mesh(new THREE.BoxGeometry(15.1, 0.24, 0.34), timberMat);
+          ridge.position.set(wx, 7.72, whZ);
+          stGroup.add(ridge);
+
+          // 仓库大门
+          const door = new THREE.Mesh(
+            new THREE.BoxGeometry(3.2, 3.0, 0.3),
+            new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(0x4b3b2f), roughness: 0.9 })
+          );
+          door.position.set(wx, 1.7, whZ + (sIdx === 0 ? 3.1 : -3.1));
+          stGroup.add(door);
+
+          // 站台待装货物堆（动态反映仓库库存）
+          const cargoKey = def.produces[w % def.produces.length];
+          const cargoColor = CFG.CARGO_TYPES[cargoKey].color;
+          const crateMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(cargoColor), roughness: 0.85 });
+          for (let c = 0; c < 4; c++) {
+            const crate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.3), crateMat);
+            crate.position.set(
+              wx - 2.4 + c * 1.6,
+              1.5,
+              sz + (sIdx === 0 ? -1.1 : 1.1)
+            );
+            crate.castShadow = true;
+            stGroup.add(crate);
+            crateMeshes.push(crate);
+          }
+        }
+      });
+
+      // 中央岛式站台分隔带（6车道总站中间增加岛台，视觉上现代多车道特征极强）
+      if (trackCount >= 6) {
+        const island = new THREE.Mesh(new THREE.BoxGeometry(def.platformLen - 6, 0.65, 1.8), platMat);
+        island.position.set(0, 0.45, 0);
+        island.receiveShadow = true;
+        stGroup.add(island);
+      }
+
+      // 4. 构建现代多车道分道进站喉区（两端道岔扇形区）
+      const throatDist = halfLen + (trackCount >= 6 ? 36 : 28);
+      const posCenterZ = -totalSpan * 0.25;
+      const negCenterZ = totalSpan * 0.25;
+
+      const wPosIn  = this.localToWorld(def, -throatDist, posCenterZ);
+      const wPosOut = this.localToWorld(def,  throatDist, posCenterZ);
+      const wNegIn  = this.localToWorld(def,  throatDist, negCenterZ);
+      const wNegOut = this.localToWorld(def, -throatDist, negCenterZ);
+
+      const nPosIn = this.railNet.addNode(wPosIn.x, wPosIn.z, {
+        forceNew: true, dirX: dirPos.x, dirZ: dirPos.z, stationId: def.id, role: 'throat'
+      });
+      const nPosOut = this.railNet.addNode(wPosOut.x, wPosOut.z, {
+        forceNew: true, dirX: dirPos.x, dirZ: dirPos.z, stationId: def.id, role: 'throat'
+      });
+      const nNegIn = this.railNet.addNode(wNegIn.x, wNegIn.z, {
+        forceNew: true, dirX: dirNeg.x, dirZ: dirNeg.z, stationId: def.id, role: 'throat'
+      });
+      const nNegOut = this.railNet.addNode(wNegOut.x, wNegOut.z, {
+        forceNew: true, dirX: dirNeg.x, dirZ: dirNeg.z, stationId: def.id, role: 'throat'
+      });
+
+      // 紧凑咽喉区道岔（《狂热运输2》/《城市天际线》风格：单向进站干线分道进全部空闲站台，换端后经道岔汇入单向出站干线）
+      const connectFan = (fromN, toN, color, fromDir, toDir) => {
+        const p0 = new THREE.Vector3(fromN.x, 0, fromN.z);
+        const p3 = new THREE.Vector3(toN.x, 0, toN.z);
+        const ctrl = this.railNet.computeControlPoints(p0, p3, fromDir, toDir, 'curve', 0);
+        this.railNet.addEdge(fromN, toN, ctrl, { isCustom: false, lightColor: color });
+      };
+
+      const vPos = new THREE.Vector3(dirPos.x, 0, dirPos.z);
+      const vNeg = new THREE.Vector3(dirNeg.x, 0, dirNeg.z);
+
+      // 西咽喉：W_IN (+X) 进站分道至全部站台；全部站台 (-X) 出站汇入 W_OUT
+      westNodes.forEach((n) => {
+        connectFan(nPosIn, n, 'cyan', vPos, vPos);
+        connectFan(n, nNegOut, 'amber', vNeg, vNeg);
+      });
+      // 东咽喉：E_IN (-X) 进站分道至全部站台；全部站台 (+X) 出站汇入 E_OUT
+      eastNodes.forEach((n) => {
+        connectFan(nNegIn, n, 'amber', vNeg, vNeg);
+        connectFan(n, nPosOut, 'cyan', vPos, vPos);
+      });
+
+      // 5. 悬浮车站信息牌
+      const sign = makeSignSprite(def.name, def.subtitle, def.accent);
+      sign.position.set(0, 12.5, 0);
+      stGroup.add(sign);
+
+      // 初始化仓库库存
+      const inventory = {};
+      def.produces.forEach((k) => { inventory[k] = 120; });
+      def.demands.forEach((k) => { if (inventory[k] === undefined) inventory[k] = 20; });
+
+      return {
+        id: def.id,
+        def,
+        group: stGroup,
+        platformEdges,
+        throats: { posIn: nPosIn, posOut: nPosOut, negIn: nNegIn, negOut: nNegOut },
+        inventory,
+        crateMeshes,
+        totalLoaded: 0,
+        totalUnloaded: 0
+      };
+    }
+
+    // 辅助：按路径点串铺设单向平滑光轨（自动 Catmull-Rom 平滑切线，彻底杜绝反切线与急折）
+    buildSmoothChain(fromNode, toNode, waypoints, lightColor, isCustom = false) {
+      const pts = [{ x: fromNode.x, z: fromNode.z }]
+        .concat(waypoints.map((w) => ({ x: w.x, z: w.z, dx: w.dx, dz: w.dz })))
+        .concat([{ x: toNode.x, z: toNode.z }]);
+
+      // 为所有中间点自动计算 Catmull-Rom 平滑切线（除非显式指定了精确圆弧切线）
+      const nodes = [fromNode];
+      for (let i = 1; i < pts.length - 1; i++) {
+        let dx = pts[i].dx;
+        let dz = pts[i].dz;
+        if (dx === undefined || dz === undefined) {
+          dx = pts[i + 1].x - pts[i - 1].x;
+          dz = pts[i + 1].z - pts[i - 1].z;
+          const l = Math.hypot(dx, dz) || 1;
+          dx /= l;
+          dz /= l;
+        }
+        nodes.push(this.railNet.addNode(pts[i].x, pts[i].z, {
+          forceNew: true, dirX: dx, dirZ: dz, isCustom
+        }));
+      }
+      nodes.push(toNode);
+
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i];
+        const b = nodes[i + 1];
+        const p0 = new THREE.Vector3(a.x, 0, a.z);
+        const p3 = new THREE.Vector3(b.x, 0, b.z);
+        const t0 = a.hasDir ? new THREE.Vector3(a.dirX, 0, a.dirZ).normalize() : null;
+        const t3 = b.hasDir ? new THREE.Vector3(b.dirX, 0, b.dirZ).normalize() : null;
+        const ctrl = this.railNet.computeControlPoints(p0, p3, t0, t3, 'curve', 0);
+        this.railNet.addEdge(a, b, ctrl, { isCustom, lightColor });
+      }
+    }
+
+    // 真实铁路标准大半径灯泡折返线（精确圆弧几何：切线完全顺向、R≥26m、绝无急折与打结）
+    addBalloonLoop(st, endSign, R = 28) {
+      const d = st.def;
+      const halfLen = d.platformLen * 0.5;
+      const throatX = (halfLen + 26) * endSign;
+      const fromN = endSign > 0 ? st.throats.posOut : st.throats.negOut;
+      const toN   = endSign > 0 ? st.throats.negIn  : st.throats.posIn;
+
+      // 灯泡圆心位于喉区外侧 1.55*R 处，确保引出段 -> 圆弧 -> 汇入段形成优雅水滴/灯泡曲线
+      const cx = throatX + (R * 2.05) * endSign;
+      const cz = 0;
+      const wps = [];
+
+      // 若 endSign > 0: fromN 在 (-Z) 侧朝 +X 驶出 -> 向 (-Z) 外扩绕大圆弧 -> 经 (+X 顶点) -> 经 (+Z) 侧朝 -X 汇入 toN
+      // 角度从 -120° 顺时针增角至 +120° (共 240° 顺畅大圆弧)
+      // 若 endSign < 0: fromN 在 (+Z) 侧朝 -X 驶出 -> 绕 (-X 顶点) -> 经 (-Z) 侧朝 +X 汇入 toN
+      // 角度从 +60° 顺时针增角至 +300° (共 240° 顺畅大圆弧)
+      const startDeg = endSign > 0 ? -120 : 60;
+      const stepAngles = [0, 60, 120, 180, 240];
+      for (let i = 0; i < stepAngles.length; i++) {
+        const ang = THREE.MathUtils.degToRad(startDeg + stepAngles[i]);
+        const lx = cx + Math.cos(ang) * R;
+        const lz = cz + Math.sin(ang) * R;
+        // 角度递增方向切线 (-sin, +cos)
+        const tLx = -Math.sin(ang);
+        const tLz = Math.cos(ang);
+        const wp = this.localToWorld(d, lx, lz);
+        const wd = this.localDirToWorld(d, tLx, tLz);
+        wps.push({ x: wp.x, z: wp.z, dx: wd.x, dz: wd.z });
+      }
+      this.buildSmoothChain(fromN, toN, wps, endSign > 0 ? 'cyan' : 'amber', false);
+    }
+
+    // 构建初始世界铁路网（所有干线与折返线均为大半径平滑圆弧，零尖角、零反切线）：
+    buildInitialNetwork() {
+      const S1 = this.stations.get('S1');
+      const S2 = this.stations.get('S2');
+      const S3 = this.stations.get('S3');
+      const S4 = this.stations.get('S4');
+
+      // 0) 采用《狂热运输2》/《城市天际线》站台换端折返模式：零巨型折返环，极简占地！
+
+      // 1) S1 ↔ S2（大半径平滑弧线绕过镜湖北岸）
+      this.buildSmoothChain(
+        S1.throats.negOut,
+        S2.throats.posIn,
+        [
+          { x: -96,  z: -108 },
+          { x: -128, z: -76 }
+        ],
+        'amber'
+      );
+      this.buildSmoothChain(
+        S2.throats.negOut,
+        S1.throats.posIn,
+        [
+          { x: -122, z: -80 },
+          { x: -90,  z: -116 }
+        ],
+        'cyan'
+      );
+
+      // 2) S1 ↔ S3（大半径平滑弧线绕过东山麓）
+      this.buildSmoothChain(
+        S1.throats.posOut,
+        S3.throats.posIn,
+        [
+          { x: 96,  z: -116 },
+          { x: 132, z: -76 }
+        ],
+        'cyan'
+      );
+      this.buildSmoothChain(
+        S3.throats.negOut,
+        S1.throats.negIn,
+        [
+          { x: 122, z: -76 },
+          { x: 90,  z: -108 }
+        ],
+        'amber'
+      );
+
+      // 3) S1 ↔ S4（中央平原清爽单向双光轨：从 S1/S4 咽喉自然顺弯汇入，零多余缠绕）
+      this.buildSmoothChain(
+        S1.throats.negOut,
+        S4.throats.posIn,
+        [
+          { x: -94,  z: -102 },
+          { x: -108, z: -56 },
+          { x: -106, z: 36 },
+          { x: -94,  z: 102 }
+        ],
+        'amber'
+      );
+      this.buildSmoothChain(
+        S4.throats.posOut,
+        S1.throats.negIn,
+        [
+          { x: 92,  z: 108 },
+          { x: 106, z: 54 },
+          { x: 106, z: -48 },
+          { x: 92,  z: -98 }
+        ],
+        'cyan'
+      );
+
+      // 4) S2 ↔ S4（平滑大弧绕行镜湖南岸接入 S4 西侧喉区）
+      this.buildSmoothChain(
+        S2.throats.posOut,
+        S4.throats.posIn,
+        [
+          { x: -128, z: 86 },
+          { x: -98,  z: 120 }
+        ],
+        'cyan'
+      );
+      this.buildSmoothChain(
+        S4.throats.negOut,
+        S2.throats.negIn,
+        [
+          { x: -102, z: 134 },
+          { x: -126, z: 90 }
+        ],
+        'amber'
+      );
+
+      // 为 S3 ↔ S4 添加柔和的“待建造引导光环”
+      this.buildGuideFor34();
+    }
+
+    buildGuideFor34() {
+      const pts = [
+        new THREE.Vector3(135, 3, 56),
+        new THREE.Vector3(128, 3, 98),
+        new THREE.Vector3(96,  3, 128),
+        new THREE.Vector3(58,  3, 138)
+      ];
+      pts.forEach((p) => {
+        const y = this.terrain.getHeight(p.x, p.z);
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(2.2, 3.0, 20),
+          new THREE.MeshBasicMaterial({ color: 0xffcc4d, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(p.x, y + 0.45, p.z);
+        this.guide34Group.add(ring);
+      });
+    }
+
+    // 一键补全 3↔4 示范线（让 S4 6车道全部跑满 1/2/3 三向车流）
+    autoConnect34() {
+      if (this.link34Built) return false;
+      const S3 = this.stations.get('S3');
+      const S4 = this.stations.get('S4');
+
+      // S3 -> S4 (amber): 绕过新月湖东岸接入 S4 东喉区
+      this.buildSmoothChain(
+        S3.throats.posOut,
+        S4.throats.negIn,
+        [
+          { x: 134, z: 88,  dx: -0.25, dz: 0.96 },
+          { x: 98,  z: 136, dx: -0.92, dz: 0.38 }
+        ],
+        'amber',
+        true
+      );
+      // S4 -> S3 (cyan): S4.posOut -> 绕过新月湖南东岸 -> S3.negIn
+      this.buildSmoothChain(
+        S4.throats.posOut,
+        S3.throats.negIn,
+        [
+          { x: 92,  z: 120, dx: 0.88, dz: -0.47 },
+          { x: 124, z: 84,  dx: 0.18, dz: -0.98 }
+        ],
+        'cyan',
+        true
+      );
+
+      this.link34Built = true;
+      this.guide34Group.visible = false;
+      return true;
+    }
+
+    // 仓库产出补货与货箱缩放更新
+    update(dt) {
+      this.stations.forEach((st) => {
+        st.def.produces.forEach((cargo) => {
+          st.inventory[cargo] = Math.min(240, (st.inventory[cargo] || 0) + dt * 1.4);
+        });
+        // 根据总库存微调站台货箱可见度
+        const total = Object.values(st.inventory).reduce((a, b) => a + b, 0);
+        const visibleRatio = Math.min(1, total / 240);
+        const showCount = Math.max(1, Math.round(st.crateMeshes.length * visibleRatio));
+        st.crateMeshes.forEach((m, idx) => {
+          m.visible = idx < showCount;
+        });
+      });
+    }
+  }
+
+  window.SteamRail.StationManager = StationManager;
+})();
+
+  </script>
+  <script>
+/* === js/trains.js === */
+// 3D 蒸汽机车 + 铰接货运车厢 + 蒸汽烟雾 + 单向光轨自动寻路 + 多车道分道进站 + 仓库装卸货
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const CFG = window.SteamRail.CONFIG;
+  const PAL = CFG.PALETTE;
+
+  // 构建 Stylized 3D 蒸汽机车（车头 + 烟囱 + 驾驶室 + 煤水车）
+  function buildLocomotiveMesh(accentColor) {
+    const g = new THREE.Group();
+    const matBody = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.locoBody), roughness: 0.65, metalness: 0.25 });
+    const matRed = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(accentColor || PAL.locoRed), roughness: 0.6 });
+    const matBrass = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.locoTrim), roughness: 0.35, metalness: 0.65 });
+    const matWin = new THREE.MeshBasicMaterial({ color: 0xffe49e });
+
+    // 底盘
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 6.4), matRed);
+    chassis.position.set(0, 0.65, 0);
+    chassis.castShadow = true;
+    g.add(chassis);
+
+    // 蒸汽锅炉圆筒
+    const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 4.1, 14), matBody);
+    boiler.rotation.x = Math.PI / 2;
+    boiler.position.set(0, 1.65, 0.85);
+    boiler.castShadow = true;
+    g.add(boiler);
+
+    // 黄铜箍环
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.25, 14), matBrass);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0, 1.65, 1.9);
+    g.add(ring);
+
+    // 烟囱
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 1.35, 10), matBody);
+    stack.position.set(0, 2.75, 2.15);
+    stack.castShadow = true;
+    g.add(stack);
+
+    // 驾驶室
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.2, 2.1), matRed);
+    cab.position.set(0, 1.95, -1.9);
+    cab.castShadow = true;
+    g.add(cab);
+
+    const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.22, 2.5), matBody);
+    cabRoof.position.set(0, 3.12, -1.9);
+    g.add(cabRoof);
+
+    // 暖光车窗
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.72, 0.95), matWin);
+    win.position.set(0, 2.25, -1.85);
+    g.add(win);
+
+    // 车头灯
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfff4c2 }));
+    lamp.position.set(0, 1.9, 2.95);
+    g.add(lamp);
+
+    // 排障器（牛栏）
+    const cow = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.1, 4), matRed);
+    cow.rotation.x = Math.PI / 2;
+    cow.rotation.y = Math.PI / 4;
+    cow.position.set(0, 0.55, 3.45);
+    g.add(cow);
+
+    // 两侧车轮
+    const wheelGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.2, 12);
+    wheelGeo.rotateZ(Math.PI / 2);
+    [-2.0, -0.5, 1.0, 2.2].forEach((wz) => {
+      [-1.02, 1.02].forEach((wx) => {
+        const w = new THREE.Mesh(wheelGeo, matBrass);
+        w.position.set(wx, 0.48, wz);
+        g.add(w);
+      });
+    });
+
+    return g;
+  }
+
+  // 构建货运车厢（带可切换显示货物块）
+  function buildWagonMesh() {
+    const g = new THREE.Group();
+    const matWood = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.wagonWood), roughness: 0.85 });
+    const matDark = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(0x3b4046), roughness: 0.7 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.42, 4.9), matDark);
+    base.position.y = 0.55;
+    base.castShadow = true;
+    g.add(base);
+
+    const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.1, 4.8), matWood);
+    wallL.position.set(-0.92, 1.2, 0);
+    const wallR = wallL.clone();
+    wallR.position.x = 0.92;
+    const wallF = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.1, 0.18), matWood);
+    wallF.position.set(0, 1.2, 2.32);
+    const wallB = wallF.clone();
+    wallB.position.z = -2.32;
+    g.add(wallL, wallR, wallF, wallB);
+
+    // 货物实体（装满时可见）
+    const cargoMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.62, 0.92, 4.3),
+      new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.cargoCoal), roughness: 0.85 })
+    );
+    cargoMesh.position.set(0, 1.28, 0);
+    cargoMesh.visible = false;
+    g.add(cargoMesh);
+    g.userData.cargoMesh = cargoMesh;
+
+    return g;
+  }
+
+  class SteamTrain {
+    constructor(id, name, routeA, routeB, accentColor, manager) {
+      this.id = id;
+      this.name = name;
+      this.routeA = routeA;
+      this.routeB = routeB;
+      this.targetStationId = routeB;
+      this.originStationId = routeA;
+      this.accentColor = accentColor;
+      this.mgr = manager;
+
+      this.state = 'running'; // 'running' | 'loading' | 'waiting' | 'no_path'
+      this.loadTimer = 0;
+      this.cargoType = null;
+      this.cargoAmount = 0;
+      this.statusText = '发车中';
+
+      this.pathEdges = [];
+      this.edgeIndex = 0;
+      this.distOnEdge = 0;
+      this.reservedEdgeId = null;
+
+      // 历史轨迹队列（让3节货车厢严格沿轨道弧长平滑跟随）
+      this.trail = [];
+
+      // 3D 模型
+      this.locoMesh = buildLocomotiveMesh(accentColor);
+      this.wagons = [buildWagonMesh(), buildWagonMesh(), buildWagonMesh()];
+      this.mgr.group.add(this.locoMesh);
+      this.wagons.forEach((w) => this.mgr.group.add(w));
+
+      this.smokeTimer = 0;
+      this.currentPos = new THREE.Vector3();
+      this.currentTan = new THREE.Vector3(0, 0, 1);
+    }
+
+    setCargoVisual(cargoKey, loaded) {
+      const info = cargoKey ? CFG.CARGO_TYPES[cargoKey] : null;
+      this.wagons.forEach((w) => {
+        const cm = w.userData.cargoMesh;
+        cm.visible = !!loaded;
+        if (info) cm.material.color.copy(window.SteamRail.linColor(info.color));
+      });
+    }
+
+    // 规划前往目标车站的有向路径（自动选择该站空闲的单向站台，实现分道进站！）
+    planRouteTo(stationId, startNodeId) {
+      const targetSt = this.mgr.stationMgr.stations.get(stationId);
+      if (!targetSt) return false;
+
+      // 目标车站的所有站台终点节点均可作为合法进站目标
+      const targetNodes = targetSt.platformEdges.map((e) => e.toId);
+      const path = this.mgr.railNet.findPath(startNodeId, targetNodes, this.id);
+      if (!path || path.length === 0) {
+        this.state = 'no_path';
+        this.statusText = `无单向通路前往 ${targetSt.def.name}`;
+        return false;
+      }
+      this.pathEdges = path;
+      this.edgeIndex = 0;
+      this.distOnEdge = 0;
+      this.state = 'running';
+      const lastEdge = path[path.length - 1];
+      const laneNum = (lastEdge.platformIdx >= 0 ? lastEdge.platformIdx + 1 : 1);
+      this.statusText = `驶向 ${targetSt.def.name} (${laneNum}道)`;
+      return true;
+    }
+
+    placeAtStationStart(stationId) {
+      const st = this.mgr.stationMgr.stations.get(stationId);
+      if (!st) return false;
+      // 优先选择通往目标车站有可行路径的站台
+      for (let i = 0; i < st.platformEdges.length; i++) {
+        const pe = st.platformEdges[i];
+        if (this.planRouteTo(this.targetStationId, pe.toId)) {
+          // 在起点站装第一批货
+          const prod = st.def.produces[0];
+          this.cargoType = prod;
+          this.cargoAmount = 24;
+          this.setCargoVisual(prod, true);
+          const pt = this.mgr.railNet.sampleEdgeAt(this.pathEdges[0], 0);
+          this.currentPos.copy(pt.pos);
+          this.currentTan.copy(pt.tan);
+          this.initTrail(pt.pos, pt.tan);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    initTrail(pos, tan) {
+      this.trail = [];
+      for (let i = 0; i < 40; i++) {
+        this.trail.push({
+          pos: pos.clone().addScaledVector(tan, -i * 0.7),
+          tan: tan.clone()
+        });
+      }
+    }
+
+    releaseReservation() {
+      if (this.reservedEdgeId) {
+        this.mgr.railNet.setEdgeReserved(this.reservedEdgeId, null);
+        this.reservedEdgeId = null;
+      }
+    }
+
+    update(dt) {
+      // 释放或重试无路径状态（当玩家刚铺好 3↔4 铁轨后自动发车！）
+      if (this.state === 'no_path') {
+        this.loadTimer += dt;
+        if (this.loadTimer > 1.5) {
+          this.loadTimer = 0;
+          const curEdge = this.pathEdges[this.edgeIndex];
+          if (curEdge) this.planRouteTo(this.targetStationId, curEdge.toId);
+        }
+        return;
+      }
+
+      // 站台仓库装卸货状态
+      if (this.state === 'loading') {
+        this.loadTimer -= dt;
+        this.spawnSmoke(dt * 0.45);
+        if (this.loadTimer <= 0) {
+          const st = this.mgr.stationMgr.stations.get(this.targetStationId);
+          // 卸货计入总货运量
+          if (this.cargoAmount > 0 && st) {
+            st.totalUnloaded += this.cargoAmount;
+            this.mgr.totalDeliveredTons += this.cargoAmount;
+          }
+          // 从当前车站仓库装货
+          if (st) {
+            const cargoKey = st.def.produces[Math.floor(Math.random() * st.def.produces.length)];
+            const take = Math.min(24, Math.floor(st.inventory[cargoKey] || 24));
+            st.inventory[cargoKey] = Math.max(0, (st.inventory[cargoKey] || 0) - take);
+            st.totalLoaded += take;
+            this.cargoType = cargoKey;
+            this.cargoAmount = take || 18;
+            this.setCargoVisual(this.cargoType, true);
+          }
+
+          // 互换起终点并智能规划出站（优先直通；若返程在进站侧则执行《狂热运输2》式站台换端折返！）
+          const lastEdge = this.pathEdges[this.pathEdges.length - 1];
+          const prevOrigin = this.originStationId;
+          this.originStationId = this.targetStationId;
+          this.targetStationId = prevOrigin;
+
+          const targetSt = this.mgr.stationMgr.stations.get(this.targetStationId);
+          const targetNodes = targetSt ? targetSt.platformEdges.map((e) => e.toId) : [];
+
+          // 比较「直通出站(lastEdge.toId)」与「站台换端折返(lastEdge.fromId)」哪条单向光轨路径更短
+          const pathThru = this.mgr.railNet.findPath(lastEdge.toId, targetNodes, this.id);
+          const pathRev  = this.mgr.railNet.findPath(lastEdge.fromId, targetNodes, this.id);
+          const lenOf = (p) => p ? p.reduce((a, e) => a + e.length, 0) : Infinity;
+
+          if (lenOf(pathRev) + 15 < lenOf(pathThru)) {
+            // 站台内换端折返（机车切至编组另一端，沿单向出站光轨驶离）
+            this.pathEdges = pathRev;
+            this.edgeIndex = 0;
+            this.distOnEdge = 0;
+            this.state = 'running';
+            const pt = this.mgr.railNet.sampleEdgeAt(pathRev[0], 0);
+            this.currentPos.copy(pt.pos);
+            this.currentTan.copy(pt.tan);
+            this.initTrail(pt.pos, pt.tan);
+            const fin = pathRev[pathRev.length - 1];
+            const laneNum = (fin.platformIdx >= 0 ? fin.platformIdx + 1 : 1);
+            this.statusText = `换端发车 → ${targetSt.def.name} (${laneNum}道)`;
+          } else {
+            this.planRouteTo(this.targetStationId, lastEdge.toId);
+          }
+        }
+        return;
+      }
+
+      const edge = this.pathEdges[this.edgeIndex];
+      if (!edge) return;
+
+      // 闭塞信号检查：如果当前/下一段轨道已被其他列车占用，在信号灯前停车等候
+      if (edge.reservedBy && edge.reservedBy !== this.id && this.distOnEdge < 2.5) {
+        this.state = 'waiting';
+        this.statusText = '信号灯等候会车';
+        this.spawnSmoke(dt * 0.35);
+        return;
+      }
+
+      this.state = 'running';
+      if (this.reservedEdgeId !== edge.id) {
+        this.releaseReservation();
+        this.mgr.railNet.setEdgeReserved(edge.id, this.id);
+        this.reservedEdgeId = edge.id;
+      }
+
+      // 进站减速、干线全速
+      const speed = edge.isPlatform ? CFG.TRAIN_APPROACH_SPEED : CFG.TRAIN_BASE_SPEED;
+      const step = speed * dt;
+      this.distOnEdge += step;
+
+      while (this.distOnEdge >= edge.length) {
+        const overflow = this.distOnEdge - edge.length;
+        if (this.edgeIndex + 1 < this.pathEdges.length) {
+          const nextEdge = this.pathEdges[this.edgeIndex + 1];
+          // 下一段被占用则停在当前段末端等待
+          if (nextEdge.reservedBy && nextEdge.reservedBy !== this.id) {
+            this.distOnEdge = edge.length - 0.1;
+            this.state = 'waiting';
+            this.statusText = '道岔前红灯等候';
+            break;
+          }
+          this.edgeIndex++;
+          this.distOnEdge = overflow;
+          this.releaseReservation();
+          this.mgr.railNet.setEdgeReserved(nextEdge.id, this.id);
+          this.reservedEdgeId = nextEdge.id;
+        } else {
+          // 抵达目标车站站台，进入装卸货状态！
+          this.distOnEdge = edge.length;
+          this.state = 'loading';
+          this.loadTimer = CFG.LOAD_DURATION;
+          const cName = this.cargoType ? CFG.CARGO_TYPES[this.cargoType].name : '货物';
+          const laneNum = (edge.platformIdx >= 0 ? edge.platformIdx + 1 : 1);
+          this.statusText = `${laneNum}道装卸 ${cName}`;
+          break;
+        }
+      }
+
+      const activeEdge = this.pathEdges[this.edgeIndex];
+      const pt = this.mgr.railNet.sampleEdgeAt(activeEdge, this.distOnEdge);
+      this.currentPos.copy(pt.pos);
+      this.currentTan.copy(pt.tan);
+
+      // 更新机车姿态
+      this.locoMesh.position.copy(pt.pos);
+      this.locoMesh.rotation.set(0, Math.atan2(pt.tan.x, pt.tan.z), 0);
+
+      // 记录轨迹并更新 3 节货车厢（间距 6.1m, 11.7m, 17.3m）
+      if (this.trail.length === 0 || this.trail[0].pos.distanceTo(pt.pos) > 0.45) {
+        this.trail.unshift({ pos: pt.pos.clone(), tan: pt.tan.clone() });
+        if (this.trail.length > 70) this.trail.pop();
+      }
+      const wagonLags = [6.0, 11.4, 16.8];
+      wagonLags.forEach((lag, idx) => {
+        const wp = this.sampleTrail(lag);
+        this.wagons[idx].position.copy(wp.pos);
+        this.wagons[idx].rotation.set(0, Math.atan2(wp.tan.x, wp.tan.z), 0);
+      });
+
+      this.spawnSmoke(dt);
+    }
+
+    sampleTrail(targetDist) {
+      let acc = 0;
+      for (let i = 0; i < this.trail.length - 1; i++) {
+        const a = this.trail[i];
+        const b = this.trail[i + 1];
+        const seg = a.pos.distanceTo(b.pos);
+        if (acc + seg >= targetDist) {
+          const f = (targetDist - acc) / Math.max(1e-4, seg);
+          return {
+            pos: a.pos.clone().lerp(b.pos, f),
+            tan: a.tan.clone().lerp(b.tan, f).normalize()
+          };
+        }
+        acc += seg;
+      }
+      const last = this.trail[this.trail.length - 1] || { pos: this.currentPos, tan: this.currentTan };
+      return last;
+    }
+
+    spawnSmoke(dt) {
+      this.smokeTimer += dt;
+      if (this.smokeTimer > 0.16) {
+        this.smokeTimer = 0;
+        const p = this.currentPos.clone().addScaledVector(this.currentTan, 2.1);
+        p.y += 3.55;
+        this.mgr.spawnPuff(p);
+      }
+    }
+  }
+
+  class TrainManager {
+    constructor(scene, railNet, stationMgr) {
+      this.scene = scene;
+      this.railNet = railNet;
+      this.stationMgr = stationMgr;
+
+      this.group = new THREE.Group();
+      this.group.name = 'TrainsGroup';
+      this.scene.add(this.group);
+
+      this.trains = [];
+      this.puffs = [];
+      this.nextTrainId = 1;
+      this.totalDeliveredTons = 0;
+      this.followTrainId = null;
+
+      this.puffGeo = new THREE.SphereGeometry(0.45, 7, 7);
+      this.puffMat = new THREE.MeshBasicMaterial({ color: 0xf7fafc, transparent: true, opacity: 0.72 });
+
+      // 初始开出 4 列蒸汽火车（展示 S1 分叉去 S2/S3 与多车分道进 S4 6车道总站）
+      this.spawnTrain('S1', 'S2', 0xb83c38, '苍松-镜湖 1号');
+      this.spawnTrain('S1', 'S3', 0x2f75b5, '苍松-炭谷 2号');
+      this.spawnTrain('S1', 'S4', 0x3b8c5a, '北南特快 3号');
+      this.spawnTrain('S2', 'S4', 0xc97d2e, '镜湖-总站 4号');
+    }
+
+    spawnTrain(fromId, toId, colorHex, customName) {
+      if (fromId === toId) return null;
+      const palette = [0xb83c38, 0x2f75b5, 0x3b8c5a, 0xc97d2e, 0x7c4da8, 0x2d8a8a];
+      const id = 'T' + this.nextTrainId++;
+      const color = colorHex || palette[(this.nextTrainId - 2) % palette.length];
+      const name = customName || `蒸汽货运 ${this.nextTrainId - 1}号`;
+      const tr = new SteamTrain(id, name, fromId, toId, color, this);
+      const ok = tr.placeAtStationStart(fromId);
+      if (!ok) {
+        // 清理未成功发车的网格
+        this.group.remove(tr.locoMesh);
+        tr.wagons.forEach((w) => this.group.remove(w));
+        return null;
+      }
+      this.trains.push(tr);
+      return tr;
+    }
+
+    spawnPuff(pos) {
+      if (this.puffs.length > 90) return;
+      const m = new THREE.Mesh(this.puffGeo, this.puffMat.clone());
+      m.position.copy(pos);
+      m.userData = { age: 0, maxAge: 1.5, vx: (Math.random() - 0.5) * 0.8, vz: (Math.random() - 0.5) * 0.8 };
+      this.group.add(m);
+      this.puffs.push(m);
+    }
+
+    update(dt) {
+      for (let i = 0; i < this.trains.length; i++) {
+        this.trains[i].update(dt);
+      }
+
+      // 更新蒸汽烟雾粒子上升与淡出
+      for (let i = this.puffs.length - 1; i >= 0; i--) {
+        const p = this.puffs[i];
+        p.userData.age += dt;
+        const t = p.userData.age / p.userData.maxAge;
+        if (t >= 1) {
+          this.group.remove(p);
+          p.material.dispose();
+          this.puffs.splice(i, 1);
+          continue;
+        }
+        p.position.y += dt * 2.6;
+        p.position.x += p.userData.vx * dt;
+        p.position.z += p.userData.vz * dt;
+        const s = 0.7 + t * 2.1;
+        p.scale.set(s, s, s);
+        p.material.opacity = 0.7 * (1 - t);
+      }
+    }
+  }
+
+  window.SteamRail.TrainManager = TrainManager;
+})();
+
+  </script>
+  <script>
+/* === js/builder.js === */
+// 交互式铁路铺设器：直轨/弯轨切换、单向单轨/双光轨、现实曲率坡度校验、3D虚影预览、移动端确认流
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const CFG = window.SteamRail.CONFIG;
+
+  class TrackBuilder {
+    constructor(scene, camera, terrain, railNet, uiCallbacks) {
+      this.scene = scene;
+      this.camera = camera;
+      this.terrain = terrain;
+      this.railNet = railNet;
+      this.ui = uiCallbacks;
+
+      this.tool = 'view';        // 'view' | 'straight' | 'curve' | 'demolish'
+      this.doubleLane = true;    // 默认单向双光轨（一进一出并行）
+      this.flipDir = false;      // 是否反转单向方向
+      this.bendBias = 0;         // 0=自动, 1=左弯, -1=右弯
+      this.isMobileMode = true;  // 默认移动端模式（更大吸附半径）
+
+      this.startAnchor = null;   // { x, z, node, tangent }
+      this.pendingEnd = null;    // 移动端第二点待确认预览
+      this.lastValidation = null;
+
+      this.raycaster = new THREE.Raycaster();
+      this.previewGroup = new THREE.Group();
+      this.previewGroup.name = 'BuilderPreview';
+      this.scene.add(this.previewGroup);
+
+      // 起点与吸附光标环
+      const ringGeo = new THREE.RingGeometry(1.4, 2.2, 24);
+      ringGeo.rotateX(-Math.PI / 2);
+      this.cursorRing = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: 0x38e8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      this.cursorRing.visible = false;
+      this.scene.add(this.cursorRing);
+
+      this.startRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.6, 2.5, 24).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x5be38b, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+      );
+      this.startRing.visible = false;
+      this.scene.add(this.startRing);
+    }
+
+    setTool(tool) {
+      this.tool = tool;
+      this.cancelStart();
+      this.cursorRing.visible = (tool === 'straight' || tool === 'curve');
+      if (tool === 'view') {
+        this.ui.hideTelemetry();
+      } else if (tool === 'demolish') {
+        this.ui.showTelemetry('点击任意「自建铁轨」即可拆除', 'neutral');
+      } else {
+        const modeTxt = tool === 'straight' ? '直轨' : '弯轨';
+        this.ui.showTelemetry(`已选${modeTxt}：点击车站喉区节点或平地设置起点`, 'neutral');
+      }
+    }
+
+    cancelStart() {
+      this.startAnchor = null;
+      this.pendingEnd = null;
+      this.lastValidation = null;
+      this.startRing.visible = false;
+      this.clearPreview();
+      this.ui.setMobileConfirmVisible(false);
+    }
+
+    clearPreview() {
+      while (this.previewGroup.children.length > 0) {
+        const c = this.previewGroup.children.pop();
+        if (c.geometry) c.geometry.dispose();
+        if (c.material) c.material.dispose();
+      }
+    }
+
+    raycastGround(ndcX, ndcY) {
+      this.raycaster.setFromCamera({ x: ndcX, y: ndcY }, this.camera);
+      const hits = this.raycaster.intersectObject(this.terrain.terrainMesh, false);
+      if (hits.length > 0) return hits[0].point;
+      return null;
+    }
+
+    // 吸附到附近轨道节点或返回自由地表点
+    resolveAnchor(worldPt) {
+      const snapR = this.isMobileMode ? 11.0 : 6.5;
+      const near = this.railNet.findNodeNear(worldPt.x, worldPt.z, snapR);
+      if (near) {
+        return {
+          x: near.x,
+          z: near.z,
+          y: near.y,
+          node: near,
+          tangent: near.hasDir ? new THREE.Vector3(near.dirX, 0, near.dirZ) : null
+        };
+      }
+      const y = this.terrain.getHeight(worldPt.x, worldPt.z) + CFG.RAIL_Y_OFFSET;
+      return { x: worldPt.x, z: worldPt.z, y, node: null, tangent: null };
+    }
+
+    // 桌面端鼠标悬停实时预览
+    onPointerHover(ndcX, ndcY) {
+      if (this.tool !== 'straight' && this.tool !== 'curve') return;
+      const hit = this.raycastGround(ndcX, ndcY);
+      if (!hit) return;
+      const anchor = this.resolveAnchor(hit);
+      this.cursorRing.position.set(anchor.x, anchor.y + 0.3, anchor.z);
+      this.cursorRing.material.color.setHex(anchor.node ? 0xffcc4d : 0x38e8ff);
+      this.cursorRing.visible = true;
+
+      if (this.startAnchor && !this.pendingEnd) {
+        this.updatePreview(this.startAnchor, anchor);
+      }
+    }
+
+    // 点击/轻触交互
+    onPrimaryTap(ndcX, ndcY) {
+      if (this.tool === 'view') return;
+
+      // 拆除模式
+      if (this.tool === 'demolish') {
+        const hit = this.raycastGround(ndcX, ndcY);
+        if (!hit) return;
+        const removed = this.tryDemolishNear(hit.x, hit.z);
+        if (removed) {
+          this.ui.toast('已拆除自建铁轨');
+          this.ui.refreshStats();
+        } else {
+          this.ui.toast('附近没有可拆除的自建铁轨（车站基础站台受保护）');
+        }
+        return;
+      }
+
+      const hit = this.raycastGround(ndcX, ndcY);
+      if (!hit) return;
+      const anchor = this.resolveAnchor(hit);
+
+      // 第一步：设定起点
+      if (!this.startAnchor) {
+        if (!anchor.node && this.terrain.isWater(anchor.x, anchor.z)) {
+          this.ui.showTelemetry('✗ 起点不能位于湖泊水域中', 'invalid');
+          return;
+        }
+        this.startAnchor = anchor;
+        this.startRing.position.set(anchor.x, anchor.y + 0.35, anchor.z);
+        this.startRing.visible = true;
+        const snapHint = anchor.node ? '（已吸附节点，将自动生成道岔）' : '';
+        this.ui.showTelemetry(`起点已定${snapHint}：请点击终点位置`, 'neutral');
+        return;
+      }
+
+      // 第二步：设定终点
+      const result = this.updatePreview(this.startAnchor, anchor);
+      if (this.isMobileMode) {
+        // 移动端先停在预览确认状态，防误触
+        this.pendingEnd = anchor;
+        this.ui.setMobileConfirmVisible(result.valid);
+      } else {
+        // 电脑端合法则直接铺设并连续接下一段
+        if (result.valid) {
+          this.commitCurrentBuild(anchor);
+        } else {
+          this.ui.toast(result.reasons[0] || '当前位置不符合现实铁路约束');
+        }
+      }
+    }
+
+    confirmMobileBuild() {
+      if (!this.startAnchor || !this.pendingEnd) return;
+      const res = this.updatePreview(this.startAnchor, this.pendingEnd);
+      if (!res.valid) {
+        this.ui.toast(res.reasons[0] || '不符合铺设条件');
+        return;
+      }
+      this.commitCurrentBuild(this.pendingEnd);
+      this.ui.setMobileConfirmVisible(false);
+    }
+
+    // 计算当前预览曲线与合法性校验
+    updatePreview(aStart, aEnd) {
+      this.clearPreview();
+      const p0 = new THREE.Vector3(aStart.x, 0, aStart.z);
+      const p3 = new THREE.Vector3(aEnd.x, 0, aEnd.z);
+      const mode = this.tool === 'straight' ? 'straight' : 'curve';
+
+      const ctrl = this.railNet.computeControlPoints(
+        p0, p3, aStart.tangent, aEnd.tangent, mode, this.bendBias
+      );
+      const val = this.railNet.validateBezier(ctrl.p0, ctrl.p1, ctrl.p2, ctrl.p3, {
+        mode,
+        startTangent: aStart.tangent
+      });
+
+      this.lastValidation = { ctrl, val, aStart, aEnd };
+
+      // 绘制主轨道虚影
+      const colorHex = val.valid ? 0x38ff8c : 0xff465a;
+      this.drawPreviewRibbon(val.points, colorHex, 0);
+
+      // 若开启「单向双光轨」，同步绘制并行反向光轨虚影
+      if (this.doubleLane) {
+        const offsetPts = this.offsetPointChain(val.points, CFG.DOUBLE_TRACK_SPACING);
+        this.drawPreviewRibbon(offsetPts, val.valid ? 0xffc84d : 0xff465a, 0);
+      }
+
+      // 更新顶部遥测条
+      if (val.valid) {
+        const rText = val.minRadius === Infinity ? '直线' : `R=${val.minRadius.toFixed(1)}m`;
+        const laneTxt = this.doubleLane ? '双光轨' : (this.flipDir ? '反向单轨' : '正向单轨');
+        this.ui.showTelemetry(
+          `✓ 可铺设 · ${laneTxt} · 长 ${val.length.toFixed(0)}m · ${rText} · 坡度 ${(val.maxGrade * 100).toFixed(1)}%`,
+          'valid'
+        );
+      } else {
+        this.ui.showTelemetry(`✗ ${val.reasons[0]}`, 'invalid');
+      }
+      return val;
+    }
+
+    offsetPointChain(pts, dist) {
+      const out = [];
+      for (let i = 0; i < pts.length; i++) {
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = next.x - prev.x;
+        const dz = next.z - prev.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const nx = -dz / len;
+        const nz = dx / len;
+        const ox = pts[i].x + nx * dist;
+        const oz = pts[i].z + nz * dist;
+        const oy = this.terrain.getHeight(ox, oz) + CFG.RAIL_Y_OFFSET;
+        out.push(new THREE.Vector3(ox, oy, oz));
+      }
+      return out;
+    }
+
+    drawPreviewRibbon(pts, colorHex) {
+      if (pts.length < 2) return;
+      const verts = [];
+      const indices = [];
+      const hw = 1.25;
+      for (let i = 0; i < pts.length; i++) {
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = next.x - prev.x;
+        const dz = next.z - prev.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const nx = -dz / len;
+        const nz = dx / len;
+        const y = pts[i].y + 0.35;
+        verts.push(pts[i].x - nx * hw, y, pts[i].z - nz * hw);
+        verts.push(pts[i].x + nx * hw, y, pts[i].z + nz * hw);
+        if (i < pts.length - 1) {
+          const b = i * 2;
+          indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setIndex(indices);
+      const mat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.62,
+        side: THREE.DoubleSide
+      });
+      this.previewGroup.add(new THREE.Mesh(geo, mat));
+    }
+
+    // 正式提交铺设单向光轨（支持单向单轨 & 单向双光轨并行）
+    commitCurrentBuild(endAnchor) {
+      if (!this.lastValidation || !this.lastValidation.val.valid) return;
+      const { ctrl, val, aStart } = this.lastValidation;
+
+      const nA = aStart.node || this.railNet.addNode(aStart.x, aStart.z, { isCustom: true });
+      const nB = endAnchor.node || this.railNet.addNode(endAnchor.x, endAnchor.z, { isCustom: true });
+
+      const forwardCtrl = {
+        p0: ctrl.p0.clone(),
+        p1: ctrl.p1.clone(),
+        p2: ctrl.p2.clone(),
+        p3: ctrl.p3.clone()
+      };
+      const reverseCtrl = {
+        p0: ctrl.p3.clone(),
+        p1: ctrl.p2.clone(),
+        p2: ctrl.p1.clone(),
+        p3: ctrl.p0.clone()
+      };
+
+      // 主轨（单向）
+      if (!this.flipDir) {
+        this.railNet.addEdge(nA, nB, forwardCtrl, { isCustom: true, lightColor: 'cyan' });
+      } else {
+        this.railNet.addEdge(nB, nA, reverseCtrl, { isCustom: true, lightColor: 'amber' });
+      }
+
+      // 若开启单向双光轨，在右侧 5.2m 自动铺设一条反向单向光轨
+      if (this.doubleLane) {
+        const offPts = this.offsetPointChain(val.points, CFG.DOUBLE_TRACK_SPACING);
+        const sPt = offPts[0];
+        const ePt = offPts[offPts.length - 1];
+        const nA2 = this.railNet.addNode(sPt.x, sPt.z, { isCustom: true });
+        const nB2 = this.railNet.addNode(ePt.x, ePt.z, { isCustom: true });
+        const mode = this.tool === 'straight' ? 'straight' : 'curve';
+        const c2 = this.railNet.computeControlPoints(
+          new THREE.Vector3(nB2.x, 0, nB2.z),
+          new THREE.Vector3(nA2.x, 0, nA2.z),
+          null, null, mode, -this.bendBias
+        );
+        if (!this.flipDir) {
+          this.railNet.addEdge(nB2, nA2, c2, { isCustom: true, lightColor: 'amber' });
+        } else {
+          const c2Fwd = { p0: c2.p3, p1: c2.p2, p2: c2.p1, p3: c2.p0 };
+          this.railNet.addEdge(nA2, nB2, c2Fwd, { isCustom: true, lightColor: 'cyan' });
+        }
+      }
+
+      this.ui.toast(this.doubleLane ? '✓ 已铺设单向双光轨' : '✓ 已铺设单向光轨');
+      this.ui.refreshStats();
+
+      // 自动以终点作为下一段连续铺轨的新起点
+      this.pendingEnd = null;
+      this.clearPreview();
+      this.startAnchor = {
+        x: nB.x,
+        z: nB.z,
+        y: nB.y,
+        node: nB,
+        tangent: nB.hasDir ? new THREE.Vector3(nB.dirX, 0, nB.dirZ) : null
+      };
+      this.startRing.position.set(nB.x, nB.y + 0.35, nB.z);
+    }
+
+    tryDemolishNear(x, z) {
+      let bestId = null;
+      let bestD = 7.0;
+      this.railNet.edges.forEach((e) => {
+        if (!e.isCustom) return;
+        for (let i = 0; i < e.samples.length; i += 2) {
+          const p = e.samples[i].pos;
+          const d = Math.hypot(p.x - x, p.z - z);
+          if (d < bestD) {
+            bestD = d;
+            bestId = e.id;
+          }
+        }
+      });
+      if (bestId) {
+        return this.railNet.removeEdge(bestId);
+      }
+      return false;
+    }
+  }
+
+  window.SteamRail.TrackBuilder = TrackBuilder;
+})();
+
+  </script>
+  <script>
+/* === js/camera_controls.js === */
+// 统一桌面端（严格匹配 Planet Demo 键位）与移动端触控相机控制器
+// 桌面端：右键=平移世界 | 中键=旋转视角 | 滚轮=缩放 | 左键=铺轨/交互
+// 移动端：单指拖拽=平移(浏览模式) | 双指捏合=缩放 | 双指拖动=旋转 | 单指轻点=铺轨/选择
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  class CameraController {
+    constructor(camera, domElement, builder, trainMgr) {
+      this.camera = camera;
+      this.dom = domElement;
+      this.builder = builder;
+      this.trainMgr = trainMgr;
+
+      this.target = new THREE.Vector3(0, 2.4, 8);
+      this.desiredTarget = this.target.clone();
+      this.yaw = 0.0;           // 水平旋转角
+      this.pitch = 0.86;        // 俯仰角 (弧度)
+      this.distance = 225;      // 相机距离
+      this.desiredDist = 225;
+      this.desiredPitch = 0.86;
+      this.isTopDown = false;
+
+      // 鼠标状态
+      this.mouseBtn = -1;
+      this.lastX = 0;
+      this.lastY = 0;
+      this.downX = 0;
+      this.downY = 0;
+
+      // 触摸状态
+      this.touches = new Map();
+      this.touchMoved = false;
+      this.lastPinchDist = 0;
+      this.lastTwoCenter = null;
+
+      this.bindEvents();
+      this.updateCameraTransform(1);
+    }
+
+    getNDC(clientX, clientY) {
+      const rect = this.dom.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * 2 - 1,
+        y: -((clientY - rect.top) / rect.height) * 2 + 1
+      };
+    }
+
+    bindEvents() {
+      this.dom.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // ===== 鼠标事件（桌面端 Planet Demo 键位）=====
+      this.dom.addEventListener('mousedown', (e) => {
+        this.mouseBtn = e.button;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+        this.downX = e.clientX;
+        this.downY = e.clientY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        const dx = e.clientX - this.lastX;
+        const dy = e.clientY - this.lastY;
+        this.lastX = e.clientX;
+        this.lastY = e.clientY;
+
+        if (this.mouseBtn === 2) {
+          // 右键拖拽：平移世界
+          this.trainMgr.followTrainId = null;
+          this.panByScreenDelta(dx, dy);
+        } else if (this.mouseBtn === 1) {
+          // 中键拖拽：旋转视角 (0.22 deg/px 风格平滑手感)
+          this.yaw -= dx * 0.0045;
+          this.desiredPitch = Math.max(0.32, Math.min(1.48, this.desiredPitch + dy * 0.0042));
+        } else if (this.mouseBtn === -1) {
+          const ndc = this.getNDC(e.clientX, e.clientY);
+          this.builder.onPointerHover(ndc.x, ndc.y);
+        }
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (this.mouseBtn === 0) {
+          const moveDist = Math.hypot(e.clientX - this.downX, e.clientY - this.downY);
+          if (moveDist < 8) {
+            const ndc = this.getNDC(e.clientX, e.clientY);
+            this.builder.onPrimaryTap(ndc.x, ndc.y);
+          }
+        }
+        this.mouseBtn = -1;
+      });
+
+      this.dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 1.1 : 0.91;
+        this.desiredDist = Math.max(38, Math.min(390, this.desiredDist * factor));
+      }, { passive: false });
+
+      // ===== 触摸事件（移动端原生手感）=====
+      this.dom.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          this.touches.set(t.identifier, { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY });
+        }
+        if (this.touches.size === 1) {
+          this.touchMoved = false;
+        } else if (this.touches.size === 2) {
+          const arr = Array.from(this.touches.values());
+          this.lastPinchDist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+          this.lastTwoCenter = { x: (arr[0].x + arr[1].x) * 0.5, y: (arr[0].y + arr[1].y) * 0.5 };
+        }
+      }, { passive: false });
+
+      this.dom.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (this.touches.size === 1) {
+          const t = e.changedTouches[0];
+          const prev = this.touches.get(t.identifier);
+          if (!prev) return;
+          const dx = t.clientX - prev.x;
+          const dy = t.clientY - prev.y;
+          prev.x = t.clientX;
+          prev.y = t.clientY;
+          if (Math.hypot(t.clientX - prev.sx, t.clientY - prev.sy) > 10) {
+            this.touchMoved = true;
+            this.trainMgr.followTrainId = null;
+            this.panByScreenDelta(dx, dy);
+          }
+        } else if (this.touches.size >= 2) {
+          this.touchMoved = true;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (this.touches.has(t.identifier)) {
+              const p = this.touches.get(t.identifier);
+              p.x = t.clientX;
+              p.y = t.clientY;
+            }
+          }
+          const arr = Array.from(this.touches.values());
+          const dist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+          const center = { x: (arr[0].x + arr[1].x) * 0.5, y: (arr[0].y + arr[1].y) * 0.5 };
+
+          if (this.lastPinchDist > 0) {
+            const ratio = this.lastPinchDist / Math.max(10, dist);
+            this.desiredDist = Math.max(38, Math.min(390, this.desiredDist * ratio));
+          }
+          if (this.lastTwoCenter) {
+            const cx = center.x - this.lastTwoCenter.x;
+            const cy = center.y - this.lastTwoCenter.y;
+            this.yaw -= cx * 0.0055;
+            this.desiredPitch = Math.max(0.32, Math.min(1.48, this.desiredPitch + cy * 0.0045));
+          }
+          this.lastPinchDist = dist;
+          this.lastTwoCenter = center;
+        }
+      }, { passive: false });
+
+      this.dom.addEventListener('touchend', (e) => {
+        const wasSingle = this.touches.size === 1;
+        let tapX = 0, tapY = 0;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          tapX = t.clientX;
+          tapY = t.clientY;
+          this.touches.delete(t.identifier);
+        }
+        if (wasSingle && !this.touchMoved) {
+          const ndc = this.getNDC(tapX, tapY);
+          this.builder.onPrimaryTap(ndc.x, ndc.y);
+        }
+        if (this.touches.size < 2) {
+          this.lastPinchDist = 0;
+          this.lastTwoCenter = null;
+        }
+      });
+    }
+
+    panByScreenDelta(dx, dy) {
+      const scale = this.distance * 0.00145;
+      const sinY = Math.sin(this.yaw);
+      const cosY = Math.cos(this.yaw);
+      // 屏幕右向量 & 前向量映射到 XZ 平面
+      this.desiredTarget.x -= (dx * cosY + dy * sinY) * scale;
+      this.desiredTarget.z -= (-dx * sinY + dy * cosY) * scale;
+      const limit = 215;
+      this.desiredTarget.x = Math.max(-limit, Math.min(limit, this.desiredTarget.x));
+      this.desiredTarget.z = Math.max(-limit, Math.min(limit, this.desiredTarget.z));
+    }
+
+    focusOn(x, z, dist = 105) {
+      this.trainMgr.followTrainId = null;
+      this.desiredTarget.set(x, 2.4, z);
+      this.desiredDist = dist;
+    }
+
+    toggleTopDown() {
+      this.isTopDown = !this.isTopDown;
+      this.desiredPitch = this.isTopDown ? 1.44 : 0.84;
+      return this.isTopDown;
+    }
+
+    update(dt) {
+      if (this.trainMgr.followTrainId) {
+        const tr = this.trainMgr.trains.find((t) => t.id === this.trainMgr.followTrainId);
+        if (tr) {
+          this.desiredTarget.lerp(tr.currentPos, Math.min(1, dt * 6));
+          this.desiredDist = Math.min(this.desiredDist, 72);
+        }
+      }
+      this.updateCameraTransform(Math.min(1, dt * 10));
+    }
+
+    updateCameraTransform(lerpFactor) {
+      this.target.lerp(this.desiredTarget, lerpFactor);
+      this.distance += (this.desiredDist - this.distance) * lerpFactor;
+      this.pitch += (this.desiredPitch - this.pitch) * lerpFactor;
+
+      const horiz = Math.cos(this.pitch) * this.distance;
+      const vert = Math.sin(this.pitch) * this.distance;
+      this.camera.position.set(
+        this.target.x + Math.sin(this.yaw) * horiz,
+        this.target.y + vert,
+        this.target.z + Math.cos(this.yaw) * horiz
+      );
+      this.camera.lookAt(this.target);
+    }
+  }
+
+  window.SteamRail.CameraController = CameraController;
+})();
+
+  </script>
+  <script>
+/* === js/ui.js === */
+// UI 控制器：默认移动端布局 + 一键切换电脑端/移动端 + 倍速 + 仓库/列车实时面板
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const CFG = window.SteamRail.CONFIG;
+
+  class UIController {
+    constructor(app) {
+      this.app = app;
+      this.speeds = [1, 3, 5, 10, 20, 0];
+      this.speedIdx = 0;
+      this.isMobile = true; // 网页默认移动端
+      this.uiTickTimer = 0;
+
+      this.el = {
+        stats: document.getElementById('hud-stats'),
+        btnSpeed: document.getElementById('btn-speed'),
+        btnCamAngle: document.getElementById('btn-cam-angle'),
+        btnDeviceMode: document.getElementById('btn-device-mode'),
+        telemetryPill: document.getElementById('telemetry-pill'),
+        telemetryIcon: document.getElementById('telemetry-icon'),
+        telemetryText: document.getElementById('telemetry-text'),
+        buildOptions: document.getElementById('build-options-bar'),
+        btnLaneMode: document.getElementById('btn-lane-mode'),
+        btnFlipDir: document.getElementById('btn-flip-dir'),
+        btnCurveBend: document.getElementById('btn-curve-bend'),
+        btnCancelBuild: document.getElementById('btn-cancel-build'),
+        mobileConfirmBar: document.getElementById('mobile-confirm-bar'),
+        btnConfirmRail: document.getElementById('btn-confirm-rail'),
+        btnRedoRail: document.getElementById('btn-redo-rail'),
+        drawer: document.getElementById('info-drawer'),
+        drawerToggleHeader: document.getElementById('drawer-toggle-header'),
+        btnDrawerToggle: document.getElementById('btn-drawer-toggle'),
+        btnOpenDrawer: document.getElementById('btn-open-drawer'),
+        stationList: document.getElementById('station-list'),
+        trainList: document.getElementById('train-list'),
+        toastBox: document.getElementById('toast-box'),
+        btnAuto34: document.getElementById('btn-auto-connect-34'),
+        btnSpawnTrain: document.getElementById('btn-spawn-train'),
+        btnToggleLights: document.getElementById('btn-toggle-lights'),
+        btnClearCustom: document.getElementById('btn-clear-custom'),
+        selFrom: document.getElementById('sel-from-station'),
+        selTo: document.getElementById('sel-to-station'),
+        btnDispatchCustom: document.getElementById('btn-dispatch-custom')
+      };
+
+      this.bindEvents();
+      this.applyDeviceMode(true); // 初始默认移动端
+    }
+
+    bindEvents() {
+      // 1. 移动端 / 电脑端一键切换
+      this.el.btnDeviceMode.addEventListener('click', () => {
+        this.applyDeviceMode(!this.isMobile);
+      });
+
+      // 2. 倍速切换 (1x / 3x / 5x / 10x / 20x / 暂停)
+      this.el.btnSpeed.addEventListener('click', () => {
+        this.speedIdx = (this.speedIdx + 1) % this.speeds.length;
+        const sp = this.speeds[this.speedIdx];
+        this.app.simSpeed = sp;
+        this.el.btnSpeed.textContent = sp === 0 ? '⏸' : sp + '×';
+      });
+
+      // 3. 3D / 俯视视角切换
+      this.el.btnCamAngle.addEventListener('click', () => {
+        const top = this.app.camCtrl.toggleTopDown();
+        this.el.btnCamAngle.textContent = top ? '俯视' : '3D';
+      });
+
+      // 4. 车站快速跳转栏
+      document.querySelectorAll('.jump-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.jump-chip').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const target = btn.dataset.target;
+          if (target === 'overview') {
+            this.app.camCtrl.focusOn(0, 8, 225);
+          } else {
+            const st = this.app.stationMgr.stations.get(target);
+            if (st) this.app.camCtrl.focusOn(st.def.x, st.def.z, st.def.trackCount >= 6 ? 115 : 95);
+          }
+        });
+      });
+
+      // 5. 底部工具栏（浏览 / 直轨 / 弯轨 / 拆除 / 调度）
+      document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tool = btn.dataset.tool;
+          document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          this.app.builder.setTool(tool);
+
+          const isBuild = (tool === 'straight' || tool === 'curve');
+          this.el.buildOptions.classList.toggle('hidden', !isBuild);
+          this.el.btnCurveBend.classList.toggle('hidden', tool !== 'curve');
+        });
+      });
+
+      // 6. 建造子选项
+      this.el.btnLaneMode.addEventListener('click', () => {
+        const b = this.app.builder;
+        b.doubleLane = !b.doubleLane;
+        this.el.btnLaneMode.textContent = b.doubleLane ? '⚡ 单向双光轨' : '➡️ 单向单轨';
+        this.el.btnLaneMode.classList.toggle('active', b.doubleLane);
+      });
+
+      this.el.btnFlipDir.addEventListener('click', () => {
+        const b = this.app.builder;
+        b.flipDir = !b.flipDir;
+        this.el.btnFlipDir.classList.toggle('active', b.flipDir);
+        this.toast(b.flipDir ? '已切为反向单向光轨' : '已切为正向单向光轨');
+      });
+
+      const bendLabels = { 0: '↷ 弯向: 自动', 1: '↶ 弯向: 左弯', '-1': '↷ 弯向: 右弯' };
+      this.el.btnCurveBend.addEventListener('click', () => {
+        const b = this.app.builder;
+        b.bendBias = b.bendBias === 0 ? 1 : (b.bendBias === 1 ? -1 : 0);
+        this.el.btnCurveBend.textContent = bendLabels[b.bendBias];
+        if (b.startAnchor && b.pendingEnd) b.updatePreview(b.startAnchor, b.pendingEnd);
+      });
+
+      this.el.btnCancelBuild.addEventListener('click', () => {
+        this.app.builder.cancelStart();
+        this.toast('已取消当前起点');
+      });
+
+      this.el.btnConfirmRail.addEventListener('click', () => {
+        this.app.builder.confirmMobileBuild();
+      });
+
+      this.el.btnRedoRail.addEventListener('click', () => {
+        this.app.builder.pendingEnd = null;
+        this.app.builder.clearPreview();
+        this.setMobileConfirmVisible(false);
+        this.showTelemetry('请重新点击终点位置', 'neutral');
+      });
+
+      // 7. 抽屉开关
+      const toggleDrawer = () => {
+        this.el.drawer.classList.toggle('collapsed');
+        const collapsed = this.el.drawer.classList.contains('collapsed');
+        this.el.btnDrawerToggle.textContent = collapsed ? '▲' : '▼';
+      };
+      this.el.drawerToggleHeader.addEventListener('click', toggleDrawer);
+      this.el.btnOpenDrawer.addEventListener('click', toggleDrawer);
+
+      // 8. 快捷示范与调度按钮
+      this.el.btnAuto34.addEventListener('click', () => {
+        const ok = this.app.stationMgr.autoConnect34();
+        if (ok) {
+          this.app.trainMgr.spawnTrain('S3', 'S4', 0x7c4da8, '炭谷-总站 5号');
+          this.app.trainMgr.spawnTrain('S4', 'S3', 0x2d8a8a, '总站-炭谷 6号');
+          this.toast('✓ 已接通 3↔4 双光轨并增发列车，4号总站 6 车道全面运行！');
+          this.el.btnAuto34.textContent = '✓ 3↔4 已接通 (6车道全开)';
+          this.refreshStats();
+        } else {
+          this.toast('3↔4 示范线已经接通');
+        }
+      });
+
+      this.el.btnSpawnTrain.addEventListener('click', () => {
+        const pairs = [['S1', 'S4'], ['S2', 'S4'], ['S1', 'S2'], ['S1', 'S3'], ['S3', 'S4']];
+        const pick = pairs[Math.floor(Math.random() * pairs.length)];
+        const tr = this.app.trainMgr.spawnTrain(pick[0], pick[1]);
+        if (tr) {
+          this.toast(`🚂 已增发 ${tr.name} (${pick[0]}⇄${pick[1]})`);
+          this.refreshDrawer();
+        } else {
+          this.toast(`线路 ${pick[0]}⇄${pick[1]} 尚未连通，请先铺设单向光轨`);
+        }
+      });
+
+      this.el.btnDispatchCustom.addEventListener('click', () => {
+        const f = this.el.selFrom.value;
+        const t = this.el.selTo.value;
+        if (f === t) {
+          this.toast('出发站与终点站不能相同');
+          return;
+        }
+        const tr = this.app.trainMgr.spawnTrain(f, t);
+        if (tr) {
+          this.toast(`🚂 已发车：${tr.name} (${f}⇄${t})`);
+          this.refreshDrawer();
+        } else {
+          this.toast(`当前没有从 ${f} 到 ${t} 的完整单向光轨通路`);
+        }
+      });
+
+      this.el.btnToggleLights.addEventListener('click', () => {
+        const next = !this.app.railNet.showLightFlow;
+        this.app.railNet.setShowLightFlow(next);
+        this.el.btnToggleLights.textContent = next ? '💡 光轨流向: 开' : '💡 光轨流向: 关';
+      });
+
+      this.el.btnClearCustom.addEventListener('click', () => {
+        const n = this.app.railNet.clearCustomEdges();
+        this.app.stationMgr.link34Built = false;
+        this.app.stationMgr.guide34Group.visible = true;
+        this.el.btnAuto34.textContent = '✨ 一键接通 3↔4 (满6车道)';
+        this.toast(`已清空 ${n} 段自建铁轨`);
+        this.refreshStats();
+      });
+
+      // ESC 快捷键取消铺轨
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          this.app.builder.cancelStart();
+        }
+      });
+    }
+
+    applyDeviceMode(mobile) {
+      this.isMobile = mobile;
+      document.body.classList.toggle('mode-mobile', mobile);
+      document.body.classList.toggle('mode-desktop', !mobile);
+      this.el.btnDeviceMode.textContent = mobile ? '💻 切电脑模式' : '📱 切手机模式';
+      if (this.app.builder) this.app.builder.isMobileMode = mobile;
+
+      // 桌面端默认展开右侧调度面板，移动端默认折叠以留出最大3D视野
+      if (!mobile) {
+        this.el.drawer.classList.remove('collapsed');
+        this.el.btnDrawerToggle.textContent = '▼';
+      } else {
+        this.el.drawer.classList.add('collapsed');
+        this.el.btnDrawerToggle.textContent = '▲';
+      }
+    }
+
+    showTelemetry(text, kind) {
+      this.el.telemetryPill.classList.remove('hidden', 'valid', 'invalid');
+      if (kind === 'valid') {
+        this.el.telemetryPill.classList.add('valid');
+        this.el.telemetryIcon.textContent = '✓';
+      } else if (kind === 'invalid') {
+        this.el.telemetryPill.classList.add('invalid');
+        this.el.telemetryIcon.textContent = '✕';
+      } else {
+        this.el.telemetryIcon.textContent = '🛤️';
+      }
+      this.el.telemetryText.textContent = text;
+    }
+
+    hideTelemetry() {
+      this.el.telemetryPill.classList.add('hidden');
+    }
+
+    setMobileConfirmVisible(show) {
+      this.el.mobileConfirmBar.classList.toggle('hidden', !show || !this.isMobile);
+    }
+
+    toast(msg) {
+      const div = document.createElement('div');
+      div.className = 'toast-msg';
+      div.textContent = msg;
+      this.el.toastBox.appendChild(div);
+      setTimeout(() => div.remove(), 2700);
+    }
+
+    refreshStats() {
+      const tCount = this.app.trainMgr.trains.length;
+      const tons = Math.floor(this.app.trainMgr.totalDeliveredTons);
+      const eCount = this.app.railNet.edges.size;
+      this.el.stats.textContent = `列车 ${tCount} · 货运 ${tons}t · 光轨 ${eCount}段`;
+    }
+
+    refreshDrawer() {
+      this.refreshStats();
+      // 渲染车站仓库卡片
+      let stHtml = '';
+      this.app.stationMgr.stations.forEach((st) => {
+        const occ = new Set(st.platformEdges.filter((e) => e.reservedBy).map((e) => e.platformKey)).size;
+        const invStr = st.def.produces.map((k) => {
+          const c = CFG.CARGO_TYPES[k];
+          return `${c.icon}${c.name} ${Math.floor(st.inventory[k] || 0)}t`;
+        }).join(' · ');
+        const badgeCls = st.def.trackCount >= 6 ? 'badge amber' : 'badge';
+        stHtml += `
+          <div class="info-card" data-focus-station="${st.id}">
+            <div class="info-card-top">
+              <span>${st.def.name}</span>
+              <span class="${badgeCls}">${st.def.trackCount}车道 (占用 ${occ}/${st.def.trackCount})</span>
+            </div>
+            <div class="info-card-sub">仓库库存：${invStr} · 累计装货 ${st.totalLoaded}t</div>
+          </div>`;
+      });
+      this.el.stationList.innerHTML = stHtml;
+
+      this.el.stationList.querySelectorAll('[data-focus-station]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const st = this.app.stationMgr.stations.get(card.dataset.focusStation);
+          if (st) this.app.camCtrl.focusOn(st.def.x, st.def.z, 100);
+        });
+      });
+
+      // 渲染列车卡片
+      let trHtml = '';
+      this.app.trainMgr.trains.forEach((tr) => {
+        const cargo = tr.cargoType ? CFG.CARGO_TYPES[tr.cargoType] : null;
+        const followMark = this.app.trainMgr.followTrainId === tr.id ? ' [跟随中]' : '';
+        const bCls = tr.state === 'loading' ? 'badge green' : (tr.state === 'waiting' ? 'badge amber' : 'badge');
+        trHtml += `
+          <div class="info-card" data-follow-train="${tr.id}">
+            <div class="info-card-top">
+              <span>🚂 ${tr.name}${followMark}</span>
+              <span class="${bCls}">${tr.statusText}</span>
+            </div>
+            <div class="info-card-sub">线路 ${tr.routeA}⇄${tr.routeB} · 载货：${cargo ? cargo.icon + cargo.name + ' ' + tr.cargoAmount + 't' : '空车'}</div>
+          </div>`;
+      });
+      this.el.trainList.innerHTML = trHtml;
+
+      this.el.trainList.querySelectorAll('[data-follow-train]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const id = card.dataset.followTrain;
+          this.app.trainMgr.followTrainId = (this.app.trainMgr.followTrainId === id) ? null : id;
+          this.refreshDrawer();
+        });
+      });
+    }
+
+    update(dt) {
+      this.uiTickTimer += dt;
+      if (this.uiTickTimer >= 0.45) {
+        this.uiTickTimer = 0;
+        this.refreshDrawer();
+      }
+    }
+  }
+
+  window.SteamRail.UIController = UIController;
+})();
+
+  </script>
+  <script>
+/* === js/main.js === */
+// 应用主入口：Three.js r128 场景初始化（Unity 柔彩哑光光照校准）与主循环
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const CFG = window.SteamRail.CONFIG;
+  const PAL = CFG.PALETTE;
+
+  function boot() {
+    if (typeof THREE === 'undefined') {
+      document.body.innerHTML =
+        '<div style="padding:24px;color:#fff;background:#1a222b;font-family:sans-serif;">' +
+        '<h3>Three.js 引擎加载失败</h3><p>请检查网络连接后刷新页面重试。</p></div>';
+      return;
+    }
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = window.SteamRail.linColor(PAL.skyBg);
+    scene.fog = null; // 关闭指数雾，避免远景灰蒙蒙破坏颜色真值
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 1, 1200);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 与 Unity BuildV7Palette 对齐的 ACESFilmic 曝光与柔和光照
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    container.appendChild(renderer.domElement);
+
+    const hemi = new THREE.HemisphereLight(window.SteamRail.linColor(0xfaf8f2), window.SteamRail.linColor(0x8fa878), 0.58);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(window.SteamRail.linColor(0xfff6e5), 0.82);
+    sun.position.set(140, 210, 110);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 2048;
+    sun.shadow.mapSize.height = 2048;
+    sun.shadow.camera.near = 20;
+    sun.shadow.camera.far = 560;
+    const d = 210;
+    sun.shadow.camera.left = -d;
+    sun.shadow.camera.right = d;
+    sun.shadow.camera.top = d;
+    sun.shadow.camera.bottom = -d;
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+
+    // 核心子系统装配
+    const app = { simSpeed: 1 };
+    app.terrain = new window.SteamRail.WorldTerrain(scene);
+    app.railNet = new window.SteamRail.RailNetwork(scene, app.terrain);
+    app.stationMgr = new window.SteamRail.StationManager(scene, app.terrain, app.railNet);
+    app.trainMgr = new window.SteamRail.TrainManager(scene, app.railNet, app.stationMgr);
+
+    // 先创建 UI 壳，再绑定 Builder 与 CameraController
+    app.ui = new window.SteamRail.UIController(app);
+    app.builder = new window.SteamRail.TrackBuilder(scene, camera, app.terrain, app.railNet, {
+      showTelemetry: (t, k) => app.ui.showTelemetry(t, k),
+      hideTelemetry: () => app.ui.hideTelemetry(),
+      setMobileConfirmVisible: (v) => app.ui.setMobileConfirmVisible(v),
+      toast: (m) => app.ui.toast(m),
+      refreshStats: () => app.ui.refreshDrawer()
+    });
+    app.builder.isMobileMode = app.ui.isMobile;
+    app.camCtrl = new window.SteamRail.CameraController(camera, renderer.domElement, app.builder, app.trainMgr);
+
+    app.ui.refreshDrawer();
+    app.ui.toast('欢迎体验蒸汽火车 Demo！已默认开启手机模式');
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    let elapsed = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const simDt = rawDt * app.simSpeed;
+      elapsed += simDt;
+
+      app.terrain.update(simDt, elapsed);
+      app.railNet.update(simDt, elapsed);
+      app.stationMgr.update(simDt);
+      app.trainMgr.update(simDt);
+      app.camCtrl.update(rawDt);
+      app.ui.update(rawDt);
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+    window.__STEAM_RAIL_APP__ = app;
+  }
+
+  function waitThreeAndBoot(retries) {
+    if (typeof THREE !== 'undefined') { boot(); return; }
+    if (retries > 0) { setTimeout(function(){ waitThreeAndBoot(retries - 1); }, 150); }
+    else { boot(); }
+  }
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', function(){ waitThreeAndBoot(40); });
+  } else {
+    waitThreeAndBoot(40);
+  }
+})();
+
+  </script>
+</body>
+</html>

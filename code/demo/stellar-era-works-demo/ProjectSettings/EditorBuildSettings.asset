@@ -68,6 +68,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/CityEvolutionDemo.unity
     guid: 7aec90253aec0034d97d5f7551ffb5ad
+  - enabled: 1
+    path: Assets/Scenes/SteamTrainDemo.unity
+    guid: 196ce793fbfde794a84bf66a21b4a8b4
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:
