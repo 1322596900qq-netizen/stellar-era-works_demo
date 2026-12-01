@@ -71,6 +71,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SteamTrainDemo.unity
     guid: 196ce793fbfde794a84bf66a21b4a8b4
+  - enabled: 1
+    path: Assets/Scenes/Demo7IsometricCity.unity
+    guid: fd564ca1eb8a85a448b391f1f4417a32
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

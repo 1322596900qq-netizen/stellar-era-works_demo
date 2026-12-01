@@ -125,3 +125,6 @@ art/探索/Q版冬装小人*/
 
 # --- 2026-11-26: 整个 art/ 目录不再入库（截图/视频仅本机保留，给 Gemini 发源码用）---
 art/
+
+# isometric-city 参考瓦片缓存（可重新下载）
+code/demo/script/isometric-city/ref/
