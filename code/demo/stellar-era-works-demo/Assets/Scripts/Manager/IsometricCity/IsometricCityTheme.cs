@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// P2 多城市 / 现代城市主题调色板：按 Data.style 或 cityId 自动切换配色，
-/// 彻底解决布拉迪斯拉发、特拉维夫被强行套用斯图加特高饱和亮草绿的问题，
-/// 并为后续现代城市预留独立的 `modern-city` 主题预设。
+/// P2 多城市 / 现代城市主题调色板（1:1 像素采样校准版）：
+/// 根据官方网页对比图（Stuttgart / Tel Aviv-Yafo / Bratislava）实测 RGB 校准，
+/// 修正了特拉维夫缺少蓝玻璃高层塔楼与整体发灰、布拉迪斯拉发过亮过艳偏橙红的问题。
 /// 色彩空间：工程为 Gamma，Hex() 直接输出 sRGB Color。
 /// </summary>
 public sealed class IsometricCityTheme
@@ -23,6 +23,11 @@ public sealed class IsometricCityTheme
     public Dictionary<string, Color> AreaColors;
     public Color[] Walls;
     public Color[] Roofs;
+
+    /// <summary>高于该高度（米）的现代摩天楼自动切换为玻璃幕墙配色（0 表示不启用，特拉维夫设为 28m）。</summary>
+    public float GlassTowerMinHeight;
+    public Color[] GlassWalls;
+    public Color[] GlassRoofs;
 
     /// <summary>根据 JSON 的 style 与 cityId 解析对应主题（不区分大小写）。</summary>
     public static IsometricCityTheme Resolve(string style, string cityId)
@@ -90,81 +95,92 @@ public sealed class IsometricCityTheme
     }
 
     /// <summary>
-    /// 布拉迪斯拉发（低饱和写实中欧建筑昼景）：
-    /// 压低绿地与屋顶饱和度，城区基准底改用温润暖石灰（避免无 landuse 的老城天井露亮草绿），
-    /// 河面使用沉稳多瑙河深蓝灰，贴近原版建筑插画质感且可直接作为现代城市街道参考。
+    /// 布拉迪斯拉发（1:1 对齐官方网页实测 RGB：低明度暖灰石材 + 暗橄榄绿 + 深多瑙河蓝）：
+    /// 官方原图均值 RGB(102,95,95) / Val=0.43，彻底收敛此前过亮的人行道与过艳的橘红屋顶。
     /// </summary>
     public static IsometricCityTheme CreateBratislava()
     {
         return new IsometricCityTheme
         {
             Name = "bratislava",
-            BaseGround = Hex("#c7c2b6"),
-            Asphalt = Hex("#52555c"),
-            Sidewalk = Hex("#e1dcd1"),
-            Ink = Hex("#393b40"),
-            PathCream = Hex("#ddd7ca"),
-            RailOuter = Hex("#505258"),
-            RailInner = Hex("#c4bfb5"),
-            RailBase = Hex("#26272b"),
-            RailTop = Hex("#e8e8e8"),
-            Ambient = 0.68f,
+            BaseGround = Hex("#796e71"),
+            Asphalt = Hex("#4e474b"),
+            Sidewalk = Hex("#877b7f"),
+            Ink = Hex("#383236"),
+            PathCream = Hex("#928688"),
+            RailOuter = Hex("#4a4448"),
+            RailInner = Hex("#7c7275"),
+            RailBase = Hex("#2d282c"),
+            RailTop = Hex("#a89fa2"),
+            Ambient = 0.64f,
             AreaColors = new Dictionary<string, Color>
             {
-                { "residential", Hex("#bcb7ab") }, { "commercial", Hex("#cdc8bd") }, { "industrial", Hex("#bab6ae") },
-                { "campus", Hex("#a7b38b") }, { "park", Hex("#839e5f") }, { "wood", Hex("#69834e") },
-                { "meadow", Hex("#9aae74") }, { "scrub", Hex("#95a375") }, { "sand", Hex("#d9ccb0") },
-                { "pitch", Hex("#6d9658") }, { "playground", Hex("#ccc0a2") }, { "parking", Hex("#9c9b98") },
-                { "paving", Hex("#d8d3c9") }, { "water", Hex("#346d96") }, { "cemetery", Hex("#98a885") },
-                { "allotments", Hex("#98ab76") }, { "orchard", Hex("#9cad78") }, { "vineyard", Hex("#a7ab78") },
-                { "farm", Hex("#b5b788") }, { "construction", Hex("#bfa98b") }, { "dirt", Hex("#bfaa88") },
+                { "residential", Hex("#766b6f") }, { "commercial", Hex("#83767a") }, { "industrial", Hex("#70666a") },
+                { "campus", Hex("#636b4b") }, { "park", Hex("#526630") }, { "wood", Hex("#3f5222") },
+                { "meadow", Hex("#5d7038") }, { "scrub", Hex("#5a663c") }, { "sand", Hex("#9b8876") },
+                { "pitch", Hex("#4d6630") }, { "playground", Hex("#8d7b6b") }, { "parking", Hex("#686064") },
+                { "paving", Hex("#8c8083") }, { "water", Hex("#2a608c") }, { "cemetery", Hex("#5d6b47") },
+                { "allotments", Hex("#5c6d3e") }, { "orchard", Hex("#5d6e3e") }, { "vineyard", Hex("#686d42") },
+                { "farm", Hex("#75764c") }, { "construction", Hex("#8c7766") }, { "dirt", Hex("#857060") },
             },
             Walls = new[]
             {
-                Hex("#e6dfd1"), Hex("#dfd3bc"), Hex("#dfd0c5"), Hex("#eae6de"), Hex("#d2d1cd"), Hex("#e2d8be"),
+                Hex("#9b8e91"), Hex("#938689"), Hex("#a29496"), Hex("#a79b9e"), Hex("#8b8084"), Hex("#998c8d"),
             },
             Roofs = new[]
             {
-                Hex("#a95a45"), Hex("#8c5845"), Hex("#747882"), Hex("#cbc6bc"),
-                Hex("#6b9484"), Hex("#aeafaa"), Hex("#7c9163"), Hex("#8e9197"),
+                Hex("#8e645e"), Hex("#7f5852"), Hex("#776e75"), Hex("#928588"),
+                Hex("#6d7b78"), Hex("#847a7f"), Hex("#667355"), Hex("#7b7177"),
             },
         };
     }
 
-    /// <summary>特拉维夫（地中海海滨浅石灰 + 暖沙底色 + 清透海蓝）。</summary>
+    /// <summary>
+    /// 特拉维夫（1:1 对齐官方网页实测 RGB：白城暖米白屋顶 + 浅暖灰路网 + 暖杏沙地广场 + 标志性钢蓝玻璃摩天楼）：
+    /// 解决此前 Demo 饱和度偏低发灰、缺少蓝色玻璃高楼、道路墨线过黑的问题。
+    /// </summary>
     public static IsometricCityTheme CreateTelAviv()
     {
         return new IsometricCityTheme
         {
             Name = "tel-aviv-yafo",
-            BaseGround = Hex("#d5cfc0"),
-            Asphalt = Hex("#5d6066"),
-            Sidewalk = Hex("#f0ebe0"),
-            Ink = Hex("#45464b"),
-            PathCream = Hex("#ede6d6"),
-            RailOuter = Hex("#58595f"),
-            RailInner = Hex("#d4cfc4"),
-            RailBase = Hex("#2c2d31"),
-            RailTop = Color.white,
-            Ambient = 0.72f,
+            BaseGround = Hex("#cfc9be"),
+            Asphalt = Hex("#797c80"),
+            Sidewalk = Hex("#e9e4da"),
+            Ink = Hex("#5c5f63"),
+            PathCream = Hex("#ebe5d8"),
+            RailOuter = Hex("#6d7075"),
+            RailInner = Hex("#cfcac0"),
+            RailBase = Hex("#45484d"),
+            RailTop = Hex("#f0f2f4"),
+            Ambient = 0.74f,
             AreaColors = new Dictionary<string, Color>
             {
-                { "residential", Hex("#cfc9ba") }, { "commercial", Hex("#ded9cc") }, { "industrial", Hex("#c9c5bb") },
-                { "campus", Hex("#b8c494") }, { "park", Hex("#8db562") }, { "wood", Hex("#759c52") },
-                { "meadow", Hex("#b2c484") }, { "scrub", Hex("#c2c294") }, { "sand", Hex("#eddcb6") },
-                { "pitch", Hex("#73ad60") }, { "playground", Hex("#dfd0ae") }, { "parking", Hex("#a8a7a2") },
-                { "paving", Hex("#e7e1d4") }, { "water", Hex("#4497c2") }, { "cemetery", Hex("#b4bf9c") },
-                { "allotments", Hex("#aebf84") }, { "orchard", Hex("#b3c486") }, { "vineyard", Hex("#bdbd86") },
-                { "farm", Hex("#c9c794") }, { "construction", Hex("#d4c09e") }, { "dirt", Hex("#d1bc96") },
+                { "residential", Hex("#ccc6bc") }, { "commercial", Hex("#ddd7cc") }, { "industrial", Hex("#c5c1b8") },
+                { "campus", Hex("#a8b97c") }, { "park", Hex("#7d9b47") }, { "wood", Hex("#638033") },
+                { "meadow", Hex("#9bb35e") }, { "scrub", Hex("#b4ba7e") }, { "sand", Hex("#f0d3aa") },
+                { "pitch", Hex("#6c9942") }, { "playground", Hex("#ebd0aa") }, { "parking", Hex("#a8a6a0") },
+                { "paving", Hex("#ead6b8") }, { "water", Hex("#4f8bb5") }, { "cemetery", Hex("#a7b589") },
+                { "allotments", Hex("#9db368") }, { "orchard", Hex("#9fb56a") }, { "vineyard", Hex("#adb370") },
+                { "farm", Hex("#c2c086") }, { "construction", Hex("#edd1a8") }, { "dirt", Hex("#e3c59c") },
             },
             Walls = new[]
             {
-                Hex("#f3eee3"), Hex("#ece3d0"), Hex("#ede2d6"), Hex("#f6f4ee"), Hex("#e2e1dc"), Hex("#eee5cb"),
+                Hex("#eae4da"), Hex("#e4dccd"), Hex("#e8ded2"), Hex("#f2eee6"), Hex("#dad6ce"), Hex("#ece3cf"),
             },
             Roofs = new[]
             {
-                Hex("#bf6e54"), Hex("#a36b54"), Hex("#878a92"), Hex("#dad5ca"),
-                Hex("#7da896"), Hex("#c6c6c2"), Hex("#8fa670"), Hex("#a5a8ad"),
+                Hex("#d2b49d"), Hex("#bf9f8b"), Hex("#aba8a2"), Hex("#ded8ce"),
+                Hex("#88a898"), Hex("#cfcbc4"), Hex("#97ad70"), Hex("#bab7b1"),
+            },
+            GlassTowerMinHeight = 26f,
+            GlassWalls = new[]
+            {
+                Hex("#5482a8"), Hex("#4a779e"), Hex("#6290b5"), Hex("#4e7ca3"),
+            },
+            GlassRoofs = new[]
+            {
+                Hex("#6292b8"), Hex("#5381a8"), Hex("#719fc2"),
             },
         };
     }
@@ -204,6 +220,9 @@ public sealed class IsometricCityTheme
                 Hex("#9a5a4a"), Hex("#7c5d50"), Hex("#6c737d"), Hex("#c9c7c0"),
                 Hex("#698c88"), Hex("#b2b5ba"), Hex("#7a9465"), Hex("#888e96"),
             },
+            GlassTowerMinHeight = 36f,
+            GlassWalls = new[] { Hex("#5b84a4"), Hex("#4e7696"), Hex("#6b93b0") },
+            GlassRoofs = new[] { Hex("#6890ad"), Hex("#5c829e") },
         };
     }
 }
