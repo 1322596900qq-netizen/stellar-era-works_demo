@@ -35,6 +35,7 @@ function query(bbox) {
   relation["landuse"](${bbox});
   way["natural"](${bbox});
   relation["natural"](${bbox});
+  way["natural"="coastline"](${bbox});
   way["leisure"](${bbox});
   relation["leisure"](${bbox});
   way["waterway"](${bbox});

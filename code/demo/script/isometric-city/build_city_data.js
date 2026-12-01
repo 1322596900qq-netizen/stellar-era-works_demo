@@ -328,6 +328,39 @@ function buildCity(city) {
     }
   }
 
+  // ---- 海岸线：Overpass 的 coastline 是线不是面，这里按「向海一侧」拉成闭合水面 ----
+  const coastWays = [];
+  for (const el of elements) {
+    if (el.type === "way" && el.tags && el.tags.natural === "coastline" && el.geometry && el.geometry.length >= 2) {
+      coastWays.push(simplify(el.geometry.map((p) => toEnu(p.lon, p.lat)), 0.3));
+    }
+  }
+  if (coastWays.length) {
+    const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 5;
+    const lines = [];
+    for (const w of coastWays) {
+      let placed = false;
+      for (const L of lines) {
+        if (near(L[L.length - 1], w[0])) { L.push(...w.slice(1)); placed = true; break; }
+        if (near(L[L.length - 1], w[w.length - 1])) { L.push(...w.slice(0, -1).reverse()); placed = true; break; }
+        if (near(L[0], w[w.length - 1])) { L.unshift(...w.slice(0, -1)); placed = true; break; }
+        if (near(L[0], w[0])) { L.unshift(...w.slice(1).reverse()); placed = true; break; }
+      }
+      if (!placed) lines.push(w.slice());
+    }
+    const seaSign = city.seaSign ?? -1; // -1 = 海在 ENU 西侧（负东向），特拉维夫
+    for (const L of lines) {
+      if (L.length < 2) continue;
+      const far = seaSign * 20000;
+      const ring = [
+        ...L,
+        [L[L.length - 1][0] + far, L[L.length - 1][1]],
+        [L[0][0] + far, L[0][1]],
+      ];
+      areas.push({ k: "water", p: ring.flatMap((q) => [r2(q[0]), r2(q[1])]) });
+    }
+  }
+
   // 路口圆盘（isometric-city 的 disks）：被 2 条以上道路共用的节点
   const junctions = [];
   for (const [k, u] of vertexUse) {

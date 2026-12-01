@@ -1755,3 +1755,11 @@ D:\Download\tech_tree_v16
 - 交付仍在 `art/探索/isometric-city复刻/stuttgart/`；对比图已用线上默认视图截图重生。
 - 自我检查：中心区 1:1 叠加道路/水体/建筑脚印基本重合；步道不再截断主路；发卡弯无尖刺；无自交屋顶；车站无雪花。
 - 小问题（未改，留档）：中键旋转会同步旋转太阳方向（观感一致但物理光向改变）；`BuildCity` 在 IsBuilding 时只回调进度不回调完成（UI 已有忙碌保护，外部调用需注意）。
+
+## isometric-city复刻（2026-12-01）· 特拉维夫完成 / Bratislava 待补
+
+- 本轮按要求只做 Tel Aviv-Yafo；其余城市暂停。
+- 新增海岸线处理：Overpass 的 `natural=coastline` 是线，build_city_data 现在按海侧方向拉成闭合水面；否则地中海会被画成草地。
+- 特拉维夫数据：道路 12955，路口 7420，建筑 24124，面 2032（含 9 段海域），8.0 MB。
+- 交付：`art/探索/isometric-city复刻/tel-aviv-yafo/`（overview_5200m.png、street_832m.png、tel-aviv-yafo_overview.mp4、tel-aviv-yafo_street.mp4、reference_site_1600x900.png、compare_full.png、compare_detail.png、compare_detail_overlay.png）。
+- Bratislava：本地没有 OSM（D:\gitcode\osm 只有 stuttgart、tel-aviv-yafo），且当前 isometric-city 仓库 places.ts 里还没有 bratislava 配置；只有瓦片索引 world-bratislava.json（origin 48.14361/17.10972，heading 20°）。需要补 OSM + center/width 才能做。

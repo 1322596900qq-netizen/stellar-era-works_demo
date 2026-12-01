@@ -129,8 +129,8 @@ public class DemoMenuPage : MonoBehaviour
         town.cases.Add(new DemoCase("蒸汽火车与多车道单向光轨",
             "山脉平原湖泊世界 · 4座带仓库站台车站（1号分叉连2/3、4号6车道总站）· 直轨/弯轨现实曲率坡度校验 · 单向光轨分道进站与站台换端折返 · Esc 退出",
             "SteamTrainDemo"));
-        town.cases.Add(new DemoCase("isometric-city 一比一复刻",
-            "斯图加特 · 真实 OSM 街道与建筑脚印 · 等轴测正交相机 · 顶部切换城市 + 构建进度条（当前 1 城，其余城市后续接入）",
+        town.cases.Add(new DemoCase("isometric-city 一比一复刻（5 城）",
+            "斯图加特 / 特拉维夫 / 萨格勒布 / 维利奇卡 / 克拉科夫 · 真实 OSM 街道与建筑脚印 · 等轴测正交相机 · 顶部切换城市 + 进度条",
             "Demo7IsometricCity"));
         _groups.Add(town);
 

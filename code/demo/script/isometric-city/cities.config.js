@@ -11,7 +11,7 @@ module.exports = [
   {
     id: "tel-aviv-yafo", title: "Tel Aviv-Yafo", region: "israel-center",
     origin: { lat: 32.0778, lon: 34.774 }, center: { lat: 32.0745, lon: 34.781 },
-    widthM: 5200, headingDeg: 340, style: "stuttgart", radiusM: 3400, grid: 3, defaultFlat: true,
+    widthM: 5200, headingDeg: 340, style: "stuttgart", radiusM: 3400, grid: 3, defaultFlat: true, seaSign: -1,
   },
   {
     id: "stuttgart", title: "Stuttgart", region: "stuttgart",
