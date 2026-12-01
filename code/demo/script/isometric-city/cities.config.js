@@ -11,7 +11,7 @@ module.exports = [
   {
     id: "tel-aviv-yafo", title: "Tel Aviv-Yafo", region: "israel-center",
     origin: { lat: 32.0778, lon: 34.774 }, center: { lat: 32.0745, lon: 34.781 },
-    widthM: 5200, headingDeg: 340, style: "stuttgart", radiusM: 3400, grid: 3, defaultFlat: true, seaSign: -1,
+    widthM: 5200, headingDeg: 340, style: "tel-aviv-yafo", radiusM: 3400, grid: 3, defaultFlat: true, seaSign: -1,
   },
   {
     id: "stuttgart", title: "Stuttgart", region: "stuttgart",
@@ -21,7 +21,7 @@ module.exports = [
   {
     id: "bratislava", title: "Bratislava", region: "bratislava",
     origin: { lat: 48.14361, lon: 17.10972 }, center: { lat: 48.14361, lon: 17.10972 },
-    widthM: 3000, headingDeg: 20, style: "stuttgart", radiusM: 3200, grid: 3,
+    widthM: 3000, headingDeg: 20, style: "bratislava", radiusM: 3200, grid: 3,
   },
   {
     id: "zagreb", title: "Zagreb", region: "zagreb",

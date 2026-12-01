@@ -1,1 +1,1 @@
-{"version":2,"cities":[{"id":"stuttgart","title":"Stuttgart","widthM":3000,"headingDeg":257},{"id":"tel-aviv-yafo","title":"Tel Aviv-Yafo","widthM":5200,"headingDeg":340},{"id":"bratislava","title":"Bratislava","widthM":3000,"headingDeg":20}]}
+{"version":3,"cities":[{"id":"tel-aviv-yafo","title":"Tel Aviv-Yafo","widthM":5200,"headingDeg":340},{"id":"stuttgart","title":"Stuttgart","widthM":3000,"headingDeg":257},{"id":"bratislava","title":"Bratislava","widthM":3000,"headingDeg":20}]}

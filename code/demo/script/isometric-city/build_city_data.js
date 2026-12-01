@@ -1,15 +1,17 @@
 /**
- * 把 isometric-city 各城市的 OSM 数据转成 Unity Demo 用的城市数据。
+ * 把 isometric-city 各城市的 OSM 数据转成 Unity Demo 用的城市数据（P2：支持 multipolygon 拼环 + 内环洞 h）。
  *
  * 输入：Overpass `out geom` 的 JSON（公路、建筑、土地利用、水系、铁路）。
  * 输出：Unity `Assets/StreamingAssets/IsometricCity/<cityId>.json` + `manifest.json`
  *
  * 投影与 isometric-city 完全一致：WGS84 → ECEF → 以区域 origin 为原点的 ENU（东、北、天），
- * 再由 Unity 侧把 (e, n, u) 映射成 (x, y, z) = (e, u, n)。街道方位、宽度、间距因此与被复刻对象一致。
+ * 再由 Unity 侧把 (e, n, u) 映射成 (x, y, z) = (e, u, n)。
  *
- * 建筑不再画成立方体：保留真实 OSM 脚印（真实大小与朝向），高度取 OSM 标签估计，
- * 屋顶按类型近似成「平屋顶 / 四坡屋顶」（Unity 侧挤出）。对应 pipeline/page/renderer.ts 里
- * `data.b` 的脚印挤出 + 墙/屋顶配色逻辑（LoD2 网格在公开数据里拿不到，只能用 OSM 脚印近似）。
+ * P2 关键修复：
+ *   1) OSM relation (multipolygon) 的多段开放 outer / inner way 先按端点首尾拼接成真正闭合环，
+ *      彻底解决布拉迪斯拉发多瑙河南岸被淹没、左下角河面出现绿色斜切三角的问题；
+ *   2) 保留 role === "inner" 内环洞并归属到对应外环，以 Unity JsonUtility 兼容格式 `h: [{ p: [...] }]` 导出；
+ *   3) 补全 waterway=river / natural=water / place=square 等标签，确保 style 字段总是写入城市预设名。
  *
  * 用法：node build_city_data.js [cityId...]
  */
@@ -67,16 +69,14 @@ const isCarFree = (t) => {
   const access = t.motor_vehicle ?? t.motorcar ?? t.vehicle ?? t.access;
   return ["no", "agricultural", "forestry"].includes(access) || (t.highway === "living_street" && isStone(t));
 };
-/** export.ts 的类别：0 高速/快速路，1 主干，2 次干，3 三级，4 居住区/未分类，5 服务道/生活街道，6 禁车道 */
 const CLS = { motorway: 0, trunk: 0, primary: 1, secondary: 2, tertiary: 3, unclassified: 4, residential: 4, living_street: 5, service: 5 };
-/** 步行类（不在 ROAD 里）：path/plaza 等，用来铺浅色地面 */
 const PATH_W = { footway: 2.5, path: 2.5, pedestrian: 4, cycleway: 2.5, steps: 2, living_street: 5, bridleway: 2 };
 
 // ---- 工具 -----------------------------------------------------------------
 const r2 = (v) => Math.round(v * 100) / 100;
 const r1 = (v) => Math.round(v * 10) / 10;
+const dist2D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** Douglas-Peucker（ENU 平面，容差米）。 */
 function simplify(pts, tol) {
   if (pts.length <= 2) return pts;
   const keep = new Uint8Array(pts.length);
@@ -99,7 +99,13 @@ function simplify(pts, tol) {
   return pts.filter((_, i) => keep[i]);
 }
 
-/** 等距重采样：最多每 step 米一个点（贴地画带子用）。 */
+function simplifyRing(ring, tol) {
+  if (ring.length < 3) return [];
+  let s = simplify([...ring, ring[0]], tol);
+  if (s.length > 2 && dist2D(s[0], s[s.length - 1]) < 1e-4) s = s.slice(0, -1);
+  return s;
+}
+
 function resample(pts, step) {
   const out = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
@@ -116,10 +122,121 @@ function ringArea(pts) {
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) s += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
   return s / 2;
 }
+
 function bboxDim(pts) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   return [x1 - x0, y1 - y0];
+}
+
+function pointInRing(pt, ring) {
+  const [px, py] = pt;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    const intersect = (yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * 将 OSM multipolygon 的多条开放/闭合 way 拼接为真正的闭合环列表。
+ * 彻底解决多瑙河、大型公园/林地被拆成多条开放 way 时，首尾强行直连造成横穿地图大三角或淹没河岸的问题。
+ */
+function stitchWaysToRings(wayList, tol = 2.0, allowNearClose = 35.0) {
+  const closed = [];
+  const open = [];
+
+  for (const raw of wayList) {
+    if (!raw || raw.length < 2) continue;
+    const pts = raw.slice();
+    if (pts.length >= 4 && dist2D(pts[0], pts[pts.length - 1]) <= tol) {
+      pts.pop();
+      if (pts.length >= 3) closed.push(pts);
+    } else {
+      open.push(pts);
+    }
+  }
+
+  // 迭代首尾拼接（允许翻转片段方向）
+  let merged = true;
+  while (merged && open.length > 0) {
+    merged = false;
+    for (let i = 0; i < open.length; i++) {
+      const a = open[i];
+      if (a.length >= 4 && dist2D(a[0], a[a.length - 1]) <= tol) {
+        a.pop();
+        if (a.length >= 3) closed.push(a);
+        open.splice(i, 1);
+        merged = true;
+        break;
+      }
+      for (let j = i + 1; j < open.length; j++) {
+        const b = open[j];
+        const a0 = a[0], a1 = a[a.length - 1], b0 = b[0], b1 = b[b.length - 1];
+        if (dist2D(a1, b0) <= tol) {
+          a.push(...b.slice(1));
+        } else if (dist2D(a1, b1) <= tol) {
+          a.push(...b.slice(0, -1).reverse());
+        } else if (dist2D(a0, b1) <= tol) {
+          a.unshift(...b.slice(0, -1));
+        } else if (dist2D(a0, b0) <= tol) {
+          a.unshift(...b.slice(1).reverse());
+        } else {
+          continue;
+        }
+        open.splice(j, 1);
+        merged = true;
+        break;
+      }
+      if (merged) break;
+    }
+  }
+
+  // 处理被 Overpass bbox 截断后残留的开放链：
+  // 1) 若首尾间距很小（<= allowNearClose），直接平滑闭合；
+  // 2) 若恰好剩 2 条较长开放岸线（如河流两岸被 bbox 截断），按最近端点对闭合；
+  // 3) 其余单条大开口残弧直接丢弃，绝不拉出横穿城区的错误大弦！
+  const remaining = [];
+  for (const chain of open) {
+    if (chain.length >= 3 && dist2D(chain[0], chain[chain.length - 1]) <= allowNearClose) {
+      closed.push(chain);
+    } else if (chain.length >= 2) {
+      remaining.push(chain);
+    }
+  }
+
+  if (remaining.length === 2) {
+    const a = remaining[0], b = remaining[1];
+    const dSame = dist2D(a[a.length - 1], b[0]) + dist2D(b[b.length - 1], a[0]);
+    const dRev = dist2D(a[a.length - 1], b[b.length - 1]) + dist2D(b[0], a[0]);
+    const combined = dSame <= dRev ? [...a, ...b] : [...a, ...b.slice().reverse()];
+    if (combined.length >= 3) closed.push(combined);
+  }
+
+  return closed;
+}
+
+/** 将内环洞归属到包含它的最小外环。 */
+function assignHolesToOuters(outerRings, innerRings) {
+  const groups = outerRings.map((ring) => ({
+    outer: ring,
+    area: Math.abs(ringArea(ring)),
+    holes: [],
+  }));
+  for (const hole of innerRings) {
+    if (hole.length < 3 || Math.abs(ringArea(hole)) < 4) continue;
+    const probe = hole[0];
+    let best = null;
+    for (const g of groups) {
+      if (pointInRing(probe, g.outer)) {
+        if (!best || g.area < best.area) best = g;
+      }
+    }
+    if (best) best.holes.push(hole);
+  }
+  return groups;
 }
 
 /** 建筑高度（米）：OSM height → building:levels → 按类型估计。 */
@@ -139,15 +256,11 @@ function buildingHeight(t) {
   return 12;
 }
 
-/**
- * 屋顶形态：1 = 四坡/坡屋顶，0 = 平屋顶。
- * 优先 roof:shape；否则按建筑类型与占地猜（参考 renderer.ts 的风格观感，不求准确）。
- */
 function roofShape(t, area, defaultFlat) {
   const rs = String(t["roof:shape"] || "").toLowerCase();
   if (["flat", "skillion", "lean_to"].includes(rs)) return 0;
   if (["gabled", "hipped", "half-hipped", "pyramidal", "gambrel", "mansard", "round", "dome", "onion", "saltbox"].includes(rs)) return 1;
-  if (defaultFlat) return 0; // 特拉维夫这类以平屋顶为主的城市
+  if (defaultFlat) return 0;
   const b = String(t.building || "");
   if (/^(church|cathedral|chapel|temple|mosque|synagogue)/.test(b)) return 1;
   if (/^(shed|garage|garages|carport|hut|kiosk|warehouse|industrial|factory|hangar|silo|storage_tank|roof|roofs)$/.test(b)) return 0;
@@ -156,10 +269,10 @@ function roofShape(t, area, defaultFlat) {
   return area < 900 ? 1 : 0;
 }
 
-/** 土地利用分类 → 调色板键（照抄 page/ground.ts 的 FILL / STYLED_FILL）。 */
+/** 土地利用分类 → 调色板键（补全 river / water / square / stadium）。 */
 function areaKind(t) {
   const lu = t.landuse, nat = t.natural, lei = t.leisure, am = t.amenity, ww = t.waterway;
-  if (ww === "riverbank" || ww === "dock" || lu === "reservoir" || lu === "basin" || nat === "water" || lei === "swimming_pool") return "water";
+  if (ww === "riverbank" || ww === "river" || ww === "dock" || lu === "reservoir" || lu === "basin" || nat === "water" || t.water || lei === "swimming_pool") return "water";
   if (lu === "residential") return "residential";
   if (["commercial", "retail"].includes(lu)) return "commercial";
   if (["industrial", "port", "military", "depot", "garages", "railway"].includes(lu)) return "industrial";
@@ -175,51 +288,60 @@ function areaKind(t) {
   if (lu === "brownfield" || lu === "greenfield") return "scrub";
   if (nat === "scrub" || nat === "heath") return "scrub";
   if (nat === "sand" || nat === "beach") return "sand";
-  if (lei === "park" || lei === "garden" || lei === "golf_course" || nat === "grassland") return "park";
-  if (lei === "pitch" || lei === "track") return "pitch";
+  if (lei === "park" || lei === "garden" || lei === "golf_course" || lei === "common" || lu === "recreation_ground" || nat === "grassland") return "park";
+  if (lei === "pitch" || lei === "track" || lei === "stadium") return "pitch";
   if (lei === "playground") return "playground";
-  if (lei === "common") return "park";
   if (lei === "nature_reserve") return "wood";
   if (am === "parking" || am === "parking_space" || lei === "parking") return "parking";
-  if (am === "school" || am === "university" || am === "college") return "campus";
-  if (am === "hospital") return "campus";
-  if (t.highway === "pedestrian" || t.area === "yes" && t.highway === "footway") return "paving";
+  if (am === "school" || am === "university" || am === "college" || am === "hospital") return "campus";
+  if (t.highway === "pedestrian" || (t.area === "yes" && t.highway === "footway") || t.place === "square") return "paving";
   return null;
 }
 
-/** 绘制顺序（page/ground.ts AREA_ORDER 的简化版：先大面，后细节）。 */
 const AREA_ORDER = ["residential", "commercial", "industrial", "campus", "farm", "meadow", "orchard", "vineyard", "allotments",
   "dirt", "construction", "cemetery", "scrub", "wood", "park", "sand", "parking", "paving", "pitch", "playground", "water"];
 
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
-/** 把一个 OSM 脚印转成 Demo 的建筑条目（真实多边形 + 高度 + 屋顶形态）。 */
-function pushBuilding(ring, tags, buildings, state, defaultFlat) {
+function packFlat(ring) {
+  return ring.flatMap((q) => [r2(q[0]), r2(q[1])]);
+}
+
+/** 把一个 OSM 脚印（可带内环洞）转成 Demo 的建筑条目。 */
+function pushBuilding(ring, holes, tags, buildings, state, defaultFlat) {
   if (ring.length < 3) return;
   const area = Math.abs(ringArea(ring));
   if (area < 8) return;
-  // 闭合环做 Douglas-Peucker：首尾同点参与，简化后去掉重复尾点
-  let s = simplify([...ring, ring[0]], 0.45);
-  if (s.length > 2 && s[0][0] === s[s.length - 1][0] && s[0][1] === s[s.length - 1][1]) s = s.slice(0, -1);
-  if (s.length > 64) {
-    s = simplify([...ring, ring[0]], 1.2);
-    if (s.length > 2 && s[0][0] === s[s.length - 1][0] && s[0][1] === s[s.length - 1][1]) s = s.slice(0, -1);
-  }
+  let s = simplifyRing(ring, 0.45);
+  if (s.length > 64) s = simplifyRing(ring, 1.2);
   if (s.length < 3 || s.length > 64) return;
   const [w, d] = bboxDim(s);
   if (w < 1.2 || d < 1.2) return;
+
+  const packedHoles = [];
+  if (holes && holes.length) {
+    for (const hr of holes) {
+      const sh = simplifyRing(hr, 0.45);
+      if (sh.length >= 3 && Math.abs(ringArea(sh)) >= 4) {
+        packedHoles.push({ p: packFlat(sh) });
+      }
+    }
+  }
+
   const h = buildingHeight(tags);
   const seed = ++state.seed;
-  const shape = roofShape(tags, area, defaultFlat);
-  // 坡屋顶偏红/棕瓦，平屋顶偏灰/砾石（偶尔绿屋顶），避免整城一个色
+  // 带天井内环洞的合院建筑强制走平屋顶（避免坡屋顶横穿天井）
+  const shape = packedHoles.length > 0 ? 0 : roofShape(tags, area, defaultFlat);
   const roofPalette = shape === 1 ? [0, 0, 1, 1, 2, 3] : [3, 5, 7, 7, 5, 6];
-  buildings.push({
-    p: s.flatMap((q) => [r2(q[0]), r2(q[1])]),
+  const entry = {
+    p: packFlat(s),
     h: r1(h),
     w: Math.floor(hash(seed) * 6),
     r: roofPalette[Math.floor(hash(seed * 3.7) * roofPalette.length)],
     s: shape,
-  });
+  };
+  if (packedHoles.length > 0) entry.hl = packedHoles;
+  buildings.push(entry);
 }
 
 /** 处理一个城市。 */
@@ -240,7 +362,7 @@ function buildCity(city) {
   const buildings = [];
   const state = { seed: 0 };
   const defaultFlat = !!city.defaultFlat;
-  const vertexUse = new Map(); // "lon,lat" -> { n, w }
+  const vertexUse = new Map();
   const vertexPos = new Map();
 
   function addVertexUse(lon, lat, w) {
@@ -256,22 +378,44 @@ function buildCity(city) {
     const t = el.tags || {};
     if (!el.geometry && !el.members) continue;
 
-    // ---- 关系（多边形的 outer 环）----
+    // ---- 关系（multipolygon：先拼环、再归属 inner 洞）----
     if (el.type === "relation" && el.members) {
-      const outer = el.members.filter((m) => m.type === "way" && m.geometry && m.role !== "inner");
-      if (!outer.length) continue;
+      const outerWays = el.members
+        .filter((m) => m.type === "way" && m.geometry && m.geometry.length >= 2 && m.role !== "inner")
+        .map((m) => m.geometry.map((p) => toEnu(p.lon, p.lat)).filter(Boolean));
+      if (!outerWays.length) continue;
+
+      const innerWays = el.members
+        .filter((m) => m.type === "way" && m.geometry && m.geometry.length >= 2 && m.role === "inner")
+        .map((m) => m.geometry.map((p) => toEnu(p.lon, p.lat)).filter(Boolean));
+
+      const outerRings = stitchWaysToRings(outerWays, 2.5, 40.0);
+      if (!outerRings.length) continue;
+      const innerRings = stitchWaysToRings(innerWays, 2.5, 25.0);
+      const groups = assignHolesToOuters(outerRings, innerRings);
+
       if (t.building && t.building !== "no") {
-        for (const m of outer) {
-          const ring = m.geometry.map((p) => toEnu(p.lon, p.lat)).filter(Boolean);
-          if (ring.length >= 3) pushBuilding(ring, t, buildings, state, defaultFlat);
+        for (const g of groups) {
+          pushBuilding(g.outer, g.holes, t, buildings, state, defaultFlat);
         }
         continue;
       }
+
       const k = areaKind(t);
       if (!k) continue;
-      for (const m of outer) {
-        const ring = simplify(m.geometry.map((p) => toEnu(p.lon, p.lat)), 0.3);
-        if (ring.length >= 3 && Math.abs(ringArea(ring)) > 6) areas.push({ k, p: ring.flatMap((q) => [r2(q[0]), r2(q[1])]) });
+      for (const g of groups) {
+        const outer = simplifyRing(g.outer, 0.35);
+        if (outer.length < 3 || Math.abs(ringArea(outer)) <= 6) continue;
+        const entry = { k, p: packFlat(outer) };
+        const packedHoles = [];
+        for (const hr of g.holes) {
+          const sh = simplifyRing(hr, 0.35);
+          if (sh.length >= 3 && Math.abs(ringArea(sh)) > 6) {
+            packedHoles.push({ p: packFlat(sh) });
+          }
+        }
+        if (packedHoles.length > 0) entry.hl = packedHoles;
+        areas.push(entry);
       }
       continue;
     }
@@ -283,7 +427,7 @@ function buildCity(city) {
     if (t.building && t.building !== "no" && g.length >= 4) {
       const first = g[0], last = g[g.length - 1];
       if (first.lat === last.lat && first.lon === last.lon) {
-        pushBuilding(g.slice(0, -1).map((p) => toEnu(p.lon, p.lat)), t, buildings, state, defaultFlat);
+        pushBuilding(g.slice(0, -1).map((p) => toEnu(p.lon, p.lat)), null, t, buildings, state, defaultFlat);
         continue;
       }
     }
@@ -298,10 +442,10 @@ function buildCity(city) {
         const w = roadWidth(t);
         if (w <= 0) continue;
         const cls = isCarFree(t) ? 6 : CLS[String(t.highway).replace("_link", "")] ?? 5;
-        roads.push({ c: cls, w: r2(w), o: isOneway(t) ? 1 : 0, n: Number(t.lanes) || 0, l: resample(pts, 5).flatMap((q) => [r2(q[0]), r2(q[1])]) });
+        roads.push({ c: cls, w: r2(w), o: isOneway(t) ? 1 : 0, n: Number(t.lanes) || 0, l: packFlat(resample(pts, 5)) });
         for (const p of g) addVertexUse(p.lon, p.lat, w);
       } else if (PATH_W[t.highway] && t.highway !== "steps") {
-        roads.push({ c: 7, w: PATH_W[t.highway], o: 0, n: 1, l: resample(pts, 5).flatMap((q) => [r2(q[0]), r2(q[1])]) });
+        roads.push({ c: 7, w: PATH_W[t.highway], o: 0, n: 1, l: packFlat(resample(pts, 5)) });
       }
       continue;
     }
@@ -311,7 +455,7 @@ function buildCity(city) {
       if (t.railway !== "rail" && t.railway !== "light_rail" && t.railway !== "tram") continue;
       if (t.tunnel === "yes" || t.covered === "yes" || String(t.layer ?? "").startsWith("-")) continue;
       const pts = simplify(g.map((p) => toEnu(p.lon, p.lat)), 0.35);
-      rails.push({ l: resample(pts, 4).flatMap((q) => [r2(q[0]), r2(q[1])]) });
+      rails.push({ l: packFlat(resample(pts, 4)) });
       continue;
     }
 
@@ -321,14 +465,14 @@ function buildCity(city) {
       if (first.lat === last.lat && first.lon === last.lon && !t.highway) {
         const k = areaKind(t);
         if (k) {
-          const ring = simplify(g.slice(0, -1).map((p) => toEnu(p.lon, p.lat)), 0.3);
-          if (ring.length >= 3 && Math.abs(ringArea(ring)) > 6) areas.push({ k, p: ring.flatMap((q) => [r2(q[0]), r2(q[1])]) });
+          const ring = simplifyRing(g.slice(0, -1).map((p) => toEnu(p.lon, p.lat)), 0.3);
+          if (ring.length >= 3 && Math.abs(ringArea(ring)) > 6) areas.push({ k, p: packFlat(ring) });
         }
       }
     }
   }
 
-  // ---- 海岸线：Overpass 的 coastline 是线不是面，这里按「向海一侧」拉成闭合水面 ----
+  // ---- 海岸线：Overpass 的 coastline 是线不是面，按「向海一侧」拉成闭合水面 ----
   const coastWays = [];
   for (const el of elements) {
     if (el.type === "way" && el.tags && el.tags.natural === "coastline" && el.geometry && el.geometry.length >= 2) {
@@ -348,7 +492,7 @@ function buildCity(city) {
       }
       if (!placed) lines.push(w.slice());
     }
-    const seaSign = city.seaSign ?? -1; // -1 = 海在 ENU 西侧（负东向），特拉维夫
+    const seaSign = city.seaSign ?? -1;
     for (const L of lines) {
       if (L.length < 2) continue;
       const far = seaSign * 20000;
@@ -357,11 +501,11 @@ function buildCity(city) {
         [L[L.length - 1][0] + far, L[L.length - 1][1]],
         [L[0][0] + far, L[0][1]],
       ];
-      areas.push({ k: "water", p: ring.flatMap((q) => [r2(q[0]), r2(q[1])]) });
+      areas.push({ k: "water", p: packFlat(ring) });
     }
   }
 
-  // 路口圆盘（isometric-city 的 disks）：被 2 条以上道路共用的节点
+  // 路口圆盘（被 2 条以上道路共用的节点）
   const junctions = [];
   for (const [k, u] of vertexUse) {
     if (u.n >= 2) {
@@ -374,13 +518,13 @@ function buildCity(city) {
   const centerEnu = toEnu(city.center.lon, city.center.lat);
 
   const out = {
-    version: 2,
+    version: 3,
     title: city.title,
     source: "isometric-city · OpenStreetMap contributors (ODbL)",
     widthM: city.widthM,
     headingDeg: city.headingDeg,
     pitchDeg: 45,
-    style: city.style,
+    style: city.style || city.id,
     origin: [city.origin.lat, city.origin.lon],
     center: [r2(centerEnu[0]), r2(centerEnu[1])],
     roads,
@@ -393,8 +537,10 @@ function buildCity(city) {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const OUTPUT = path.join(OUT_DIR, `${city.id}.json`);
   fs.writeFileSync(OUTPUT, JSON.stringify(out));
-  const kb = (n) => `${(n / 1048576).toFixed(1)} MB`;
-  console.log(`[${city.id}] 道路 ${roads.length}，路口 ${junctions.length}，铁路 ${rails.length}，面 ${areas.length}，建筑 ${buildings.length} → ${OUTPUT}  ${kb(fs.statSync(OUTPUT).size)}`);
+  const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+  const holeAreas = areas.filter((a) => a.hl && a.hl.length).length;
+  const holeBldgs = buildings.filter((b) => b.hl && b.hl.length).length;
+  console.log(`[${city.id}] 道路 ${roads.length}，路口 ${junctions.length}，铁路 ${rails.length}，面 ${areas.length}(带洞 ${holeAreas})，建筑 ${buildings.length}(带洞 ${holeBldgs}) → ${OUTPUT}  ${mb(fs.statSync(OUTPUT).size)}`);
   return true;
 }
 
@@ -403,9 +549,8 @@ const list = want.length ? CITIES.filter((c) => want.includes(c.id)) : CITIES;
 let ok = 0;
 for (const c of list) if (buildCity(c)) ok++;
 
-// 清单：顶部城市切换按钮用（只列本次实际生成的城市，避免缺数据时点空）
 const manifest = list.map((c) => ({ id: c.id, title: c.title, widthM: c.widthM, headingDeg: c.headingDeg }));
 fs.mkdirSync(OUT_DIR, { recursive: true });
-fs.writeFileSync(path.join(OUT_DIR, "manifest.json"), JSON.stringify({ version: 2, cities: manifest }));
+fs.writeFileSync(path.join(OUT_DIR, "manifest.json"), JSON.stringify({ version: 3, cities: manifest }));
 console.log(`完成 ${ok}/${list.length}`);
 process.exit(ok === list.length ? 0 : 1);

@@ -1771,3 +1771,11 @@ D:\Download\tech_tree_v16
 - 三城 manifest：Stuttgart / Tel Aviv-Yafo / Bratislava。
 - 交付包：`art/探索/isometric-city复刻/_package/isometric-city_3cities_bratislava.zip`（45MB，41 项：三城代码/数据 + Bratislava PNG/MP4 + 交接 README）。
 - 已在本地 commit，未推送（Gitee 容量已超配额，避免继续增大）。
+
+## isometric-city复刻（2026-12-01）· P2 重构与新三城出图
+
+- 合入 Gemini 的 P2 包：Builder 拆成 Theme / Earcut / MeshBuilder / ChunkManager / UI；新增 `hl` 内环洞；multipolygon 拼环修好多瑙河；主题按 style 切换。
+- 修正两处配置：Tel Aviv style 改为 `tel-aviv-yafo`、Bratislava 改为 `bratislava`；Bratislava UI 兜底朝向 330 → 20。
+- 用新脚本重出三城数据：Stuttgart 面 3449(带洞 49)/建筑 40915(带洞 78)；Tel Aviv 面 1999(带洞 10)/建筑 24124(带洞 37)；Bratislava 面 9574(带洞 119)/建筑 29638(带洞 223)。
+- 三城 PNG/MP4 已重出：`art/探索/isometric-city复刻/_package/isometric-city_3cities_media.zip`（102.8MB）。
+- Bratislava 验证：多瑙河南岸不再被蓝水淹没，左下绿色三角消失，色调转为中欧低饱和。

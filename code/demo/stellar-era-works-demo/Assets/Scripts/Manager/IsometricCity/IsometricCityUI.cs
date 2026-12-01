@@ -3,9 +3,9 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// Demo7 顶部交互栏：城市切换按钮 + 构建进度条。
+/// Demo7 顶部交互栏：城市切换按钮 + 构建进度条（已收敛为 3 城：Stuttgart / Tel Aviv-Yafo / Bratislava）。
 /// 职责：只做 UI 与切换调度；城市几何由 IsometricCityBuilder 生成，镜头由 IsometricCityCamera 复位。
-/// 城市清单来自 StreamingAssets/IsometricCity/manifest.json（缺失时用内置列表兜底）。
+/// 城市清单来自 StreamingAssets/IsometricCity/manifest.json（缺失时用内置 3 城列表兜底）。
 /// </summary>
 public class IsometricCityUI : MonoBehaviour
 {
@@ -66,7 +66,6 @@ public class IsometricCityUI : MonoBehaviour
         _busy = false;
         _progress = 1f;
         _message = data != null ? data.title : "";
-        // IsometricCityCamera 自身已订阅 CityLoaded；仅当相机未绑定同一个 builder 时兜底复位
         if (data != null && cameraRig != null && cameraRig.builder != builder)
             cameraRig.ApplyCityData(data);
     }
@@ -82,7 +81,6 @@ public class IsometricCityUI : MonoBehaviour
     void Update()
     {
         if (_busy || _cities == null) return;
-        // 数字键 1..N 快速切换
         for (int i = 0; i < _cities.Length && i < 9; i++)
             if (Input.GetKeyDown(KeyCode.Alpha1 + i)) SwitchTo(_cities[i].id);
     }
@@ -91,7 +89,6 @@ public class IsometricCityUI : MonoBehaviour
     {
         EnsureStyles();
         const float barH = 44f;
-        // 顶部栏背景
         GUI.color = new Color(0.063f, 0.078f, 0.11f, 0.94f);
         GUI.DrawTexture(new Rect(0, 0, Screen.width, barH), Texture2D.whiteTexture);
         GUI.color = Color.white;
@@ -113,7 +110,6 @@ public class IsometricCityUI : MonoBehaviour
             x += 138f;
         }
 
-        // 进度条（忙碌时显示在栏下方）
         if (_busy)
         {
             float y = barH + 10f;
@@ -144,7 +140,7 @@ public class IsometricCityUI : MonoBehaviour
     }
 }
 
-/// <summary>城市清单加载：读 StreamingAssets 的 manifest.json，失败时内置兜底。</summary>
+/// <summary>城市清单加载：读 StreamingAssets 的 manifest.json，失败时内置 3 城兜底。</summary>
 public static class IsometricCityCatalog
 {
     static CityEntry[] _cached;
@@ -171,11 +167,9 @@ public static class IsometricCityCatalog
         }
         _cached = new[]
         {
-            new CityEntry { id = "tel-aviv-yafo", title = "Tel Aviv-Yafo", widthM = 5200f, headingDeg = 340f },
             new CityEntry { id = "stuttgart", title = "Stuttgart", widthM = 3000f, headingDeg = 257f },
-            new CityEntry { id = "zagreb", title = "Zagreb", widthM = 3000f, headingDeg = 330f },
-            new CityEntry { id = "wieliczka", title = "Wieliczka", widthM = 2000f, headingDeg = 330f },
-            new CityEntry { id = "krakow", title = "Kraków", widthM = 1600f, headingDeg = 330f },
+            new CityEntry { id = "tel-aviv-yafo", title = "Tel Aviv-Yafo", widthM = 5200f, headingDeg = 340f },
+            new CityEntry { id = "bratislava", title = "Bratislava", widthM = 3000f, headingDeg = 20f },
         };
         return _cached;
     }
