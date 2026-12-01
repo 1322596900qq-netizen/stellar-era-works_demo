@@ -28,7 +28,10 @@ const ROOT = path.join(__dirname, "../../../../art/探索/isometric-city复刻")
     const out = path.join(ROOT, city.id, "reference_site_1600x900.png");
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
     page.on("pageerror", (e) => console.log("[page]", e.message));
-    await page.goto("https://isometriccity.com/" + city.id, { waitUntil: "load", timeout: 120000 });
+    const url = city.id === "bratislava"
+      ? "https://bratislava.jantursky.com/"
+      : "https://isometriccity.com/" + city.id;
+    await page.goto(url, { waitUntil: "load", timeout: 120000 });
     await page.waitForSelector("canvas", { timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(35000);
     fs.mkdirSync(path.dirname(out), { recursive: true });

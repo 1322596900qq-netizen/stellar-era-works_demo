@@ -1763,3 +1763,11 @@ D:\Download\tech_tree_v16
 - 特拉维夫数据：道路 12955，路口 7420，建筑 24124，面 2032（含 9 段海域），8.0 MB。
 - 交付：`art/探索/isometric-city复刻/tel-aviv-yafo/`（overview_5200m.png、street_832m.png、tel-aviv-yafo_overview.mp4、tel-aviv-yafo_street.mp4、reference_site_1600x900.png、compare_full.png、compare_detail.png、compare_detail_overlay.png）。
 - Bratislava：本地没有 OSM（D:\gitcode\osm 只有 stuttgart、tel-aviv-yafo），且当前 isometric-city 仓库 places.ts 里还没有 bratislava 配置；只有瓦片索引 world-bratislava.json（origin 48.14361/17.10972，heading 20°）。需要补 OSM + center/width 才能做。
+
+## isometric-city复刻（2026-12-01）· Bratislava 完成 + 三城交付包
+
+- Bratislava：本地 OSM 位于 `D:\gitcode\isometric-city-data\bratislava-osm.json`（239MB 全域），按 origin 半径 4.5km 裁到 52MB 后生成；道路 38402，路口 13267，建筑 29693，面 9763，17.5MB。
+- 原版参考站点为 `bratislava.jantursky.com`（isometric-city.com 无站内页）；默认视图带 UI 与地名，且中心/宽度与本 Demo 不完全一致，对比图只作风格参考。
+- 三城 manifest：Stuttgart / Tel Aviv-Yafo / Bratislava。
+- 交付包：`art/探索/isometric-city复刻/_package/isometric-city_3cities_bratislava.zip`（45MB，41 项：三城代码/数据 + Bratislava PNG/MP4 + 交接 README）。
+- 已在本地 commit，未推送（Gitee 容量已超配额，避免继续增大）。

@@ -19,6 +19,11 @@ module.exports = [
     widthM: 3000, headingDeg: 257, style: "stuttgart", radiusM: 3200, grid: 3,
   },
   {
+    id: "bratislava", title: "Bratislava", region: "bratislava",
+    origin: { lat: 48.14361, lon: 17.10972 }, center: { lat: 48.14361, lon: 17.10972 },
+    widthM: 3000, headingDeg: 20, style: "stuttgart", radiusM: 3200, grid: 3,
+  },
+  {
     id: "zagreb", title: "Zagreb", region: "zagreb",
     origin: { lat: 45.81316, lon: 15.97722 }, center: { lat: 45.8131, lon: 15.9772 },
     widthM: 3000, headingDeg: 330, style: "zagreb", radiusM: 2600, grid: 2,
