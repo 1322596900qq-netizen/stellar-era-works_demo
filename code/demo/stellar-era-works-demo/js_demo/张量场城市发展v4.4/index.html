@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>张量场渐进生长城市 v2 · 9倍大城 / 十字路口起步 / 盘旋立交 / 多资源小镇</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="roadCanvas"></canvas>
+
+  <div class="panel" id="infoPanel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">张量场渐进生长城市 v2 (9×)</div>
+        <div class="panel-sub" id="hudStage">阶段 I · 单十字路口起步</div>
+      </div>
+      <button class="btn btn-mini" id="btnCollapse">收起</button>
+    </div>
+    <div class="panel-body">
+      <div class="panel-stats" id="hudPreset">主城与多资源小镇</div>
+      <div class="panel-stats"><strong id="hudDate">第 1 年 · 1 天 (+25%/年)</strong> · 人口 <strong id="hudPop">320</strong></div>
+      <div class="panel-stats" id="hudStats">高速 0 · 盘旋立交 0 · 道路 2 · 建筑 4</div>
+      <div class="sliders">
+        <label class="slider-row">
+          <span>生长时间轴</span>
+          <input type="range" id="rngTimeline" min="3" max="100" step="1" value="4" />
+          <span class="slider-val" id="valTimeline">4%</span>
+        </label>
+        <label class="slider-row">
+          <span>高速吸附</span>
+          <input type="range" id="rngHwPull" min="0" max="3.0" step="0.1" value="1.65" />
+          <span class="slider-val" id="valHwPull">1.7×</span>
+        </label>
+      </div>
+      <div class="hint">点「🛣 高速专视」可透视全局高速网：橙色=CBD高压力主轴 · 黄色=片区间压力联络线 · 青色=远郊资源镇干线（零人工圆环、纯按O-D压力逐条修建）。</div>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="row">
+      <button class="btn" id="btnPause">⏸ 暂停</button>
+      <button class="btn" id="btnRestart">↺ 十字路口重演</button>
+      <button class="btn" id="btnSeed">🎲 换种子</button>
+      <button class="btn" data-speed="1">×1</button>
+      <button class="btn" data-speed="5">×5</button>
+      <button class="btn active" data-speed="10">×10</button>
+      <button class="btn" data-speed="20">×20</button>
+      <button class="btn" data-speed="50">×50</button>
+      <button class="btn" data-preset="tf2">狂热运输2风</button>
+      <button class="btn" data-preset="twinTowns">双城走廊</button>
+      <button class="btn active" data-preset="multiResource">主城与多资源小镇</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnViewMain">🏙 主城</button>
+      <button class="btn" id="btnViewRegion">🗺 全域三镇</button>
+      <button class="btn" id="togHwFocus">🛣 高速专视</button>
+      <button class="btn" id="togPopMap">👥 人口热力</button>
+      <button class="btn" id="togJobMap">💼 岗位热力</button>
+      <button class="btn" id="togFlowMap">🌊 流动倾向</button>
+      <button class="btn" id="togAttractMap">🧲 吸引/排斥</button>
+      <button class="btn active" id="togFarmland">🌾 农田</button>
+      <button class="btn" id="togFarmTensor">🧭 农田张量</button>
+      <button class="btn" id="togBuildings">建筑</button>
+      <button class="btn" id="togIso">2.5D 等距</button>
+      <button class="btn" id="togCross">张量十字</button>
+      <button class="btn" id="togHandles">场源</button>
+      <button class="btn" id="btnRotL">⟲</button>
+      <button class="btn" id="btnRotR">⟳</button>
+      <select class="btn" id="selTheme" aria-label="主题">
+        <option value="stuttgart">斯图加特</option>
+        <option value="bratislava">布拉迪斯拉发</option>
+        <option value="telaviv">特拉维夫</option>
+      </select>
+      <button class="btn accent" id="btnExport">⬇ Unity JSON</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="noise.js"></script>
+  <script src="highway_network.js"></script>
+  <script src="tensor_field.js"></script>
+  <script src="streamlines.js"></script>
+  <script src="poly_clip.js"></script>
+  <script src="farmland.js"></script>
+  <script src="city_growth.js"></script>
+  <script src="renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

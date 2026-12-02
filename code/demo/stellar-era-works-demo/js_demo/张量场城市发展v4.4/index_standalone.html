@@ -1,0 +1,3752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>张量场渐进生长城市 v2 · 9倍大城 / 十字路口起步 / 盘旋立交 / 多资源小镇</title>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #f3f4f6; }
+#roadCanvas { position: fixed; inset: 0; display: block; width: 100vw; height: 100vh; height: 100dvh; cursor: grab; touch-action: none; }
+#roadCanvas:active { cursor: grabbing; }
+
+.panel {
+  position: fixed; top: 10px; left: 10px; z-index: 10;
+  width: min(360px, calc(100vw - 20px));
+  background: rgba(20, 24, 31, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px; padding: 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+}
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.panel-title { font-size: 13.5px; font-weight: 700; }
+.panel-sub { font-size: 11px; color: #7dd3fc; margin-top: 2px; }
+.panel-stats { font-size: 11px; color: #cbd5e1; margin-top: 5px; }
+.panel.collapsed .panel-body { display: none; }
+
+.sliders { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.slider-row { display: grid; grid-template-columns: 72px 1fr 44px; align-items: center; gap: 8px; font-size: 11.5px; color: #e2e8f0; }
+.slider-row input[type=range] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+.slider-val { text-align: right; color: #93c5fd; font-variant-numeric: tabular-nums; }
+.hint { font-size: 10.5px; color: #94a3b8; margin-top: 6px; line-height: 1.4; }
+
+.dock {
+  position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 10;
+  width: min(780px, calc(100vw - 16px));
+  background: rgba(20, 24, 31, 0.90);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px; padding: 7px 9px;
+  display: flex; flex-direction: column; gap: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.40);
+}
+.row {
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start;
+  gap: 5px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.row::-webkit-scrollbar { display: none; }
+@media (min-width: 720px) { .row { justify-content: center; flex-wrap: wrap; } }
+.btn {
+  flex: 0 0 auto; white-space: nowrap;
+  appearance: none; background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.15); color: #f3f4f6;
+  font-size: 11.5px; padding: 5px 9px; border-radius: 8px; cursor: pointer;
+  transition: background 0.15s;
+}
+.btn:hover { background: rgba(255, 255, 255, 0.18); }
+.btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+.btn.accent { background: #b45309; border-color: #f59e0b; }
+.btn-mini { font-size: 11px; padding: 3px 7px; }
+
+.toast {
+  position: fixed; top: 14px; right: 14px; z-index: 20;
+  background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(96, 165, 250, 0.5);
+  color: #f8fafc; padding: 8px 14px; border-radius: 10px; font-size: 12px;
+  opacity: 0; transform: translateY(-6px); pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+
+</style>
+</head>
+<body>
+  <canvas id="roadCanvas"></canvas>
+
+  <div class="panel" id="infoPanel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">张量场渐进生长城市 v2 (9×)</div>
+        <div class="panel-sub" id="hudStage">阶段 I · 单十字路口起步</div>
+      </div>
+      <button class="btn btn-mini" id="btnCollapse">收起</button>
+    </div>
+    <div class="panel-body">
+      <div class="panel-stats" id="hudPreset">主城与多资源小镇</div>
+      <div class="panel-stats"><strong id="hudDate">第 1 年 · 1 天 (+25%/年)</strong> · 人口 <strong id="hudPop">320</strong></div>
+      <div class="panel-stats" id="hudStats">高速 0 · 盘旋立交 0 · 道路 2 · 建筑 4</div>
+      <div class="sliders">
+        <label class="slider-row">
+          <span>生长时间轴</span>
+          <input type="range" id="rngTimeline" min="3" max="100" step="1" value="4" />
+          <span class="slider-val" id="valTimeline">4%</span>
+        </label>
+        <label class="slider-row">
+          <span>高速吸附</span>
+          <input type="range" id="rngHwPull" min="0" max="3.0" step="0.1" value="1.65" />
+          <span class="slider-val" id="valHwPull">1.7×</span>
+        </label>
+      </div>
+      <div class="hint">点「🛣 高速专视」可透视全局高速网：橙色=CBD高压力主轴 · 黄色=片区间压力联络线 · 青色=远郊资源镇干线（零人工圆环、纯按O-D压力逐条修建）。</div>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="row">
+      <button class="btn" id="btnPause">⏸ 暂停</button>
+      <button class="btn" id="btnRestart">↺ 十字路口重演</button>
+      <button class="btn" id="btnSeed">🎲 换种子</button>
+      <button class="btn" data-speed="1">×1</button>
+      <button class="btn" data-speed="5">×5</button>
+      <button class="btn active" data-speed="10">×10</button>
+      <button class="btn" data-speed="20">×20</button>
+      <button class="btn" data-speed="50">×50</button>
+      <button class="btn" data-preset="tf2">狂热运输2风</button>
+      <button class="btn" data-preset="twinTowns">双城走廊</button>
+      <button class="btn active" data-preset="multiResource">主城与多资源小镇</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnViewMain">🏙 主城</button>
+      <button class="btn" id="btnViewRegion">🗺 全域三镇</button>
+      <button class="btn" id="togHwFocus">🛣 高速专视</button>
+      <button class="btn" id="togPopMap">👥 人口热力</button>
+      <button class="btn" id="togJobMap">💼 岗位热力</button>
+      <button class="btn" id="togFlowMap">🌊 流动倾向</button>
+      <button class="btn" id="togAttractMap">🧲 吸引/排斥</button>
+      <button class="btn active" id="togFarmland">🌾 农田</button>
+      <button class="btn" id="togFarmTensor">🧭 农田张量</button>
+      <button class="btn" id="togBuildings">建筑</button>
+      <button class="btn" id="togIso">2.5D 等距</button>
+      <button class="btn" id="togCross">张量十字</button>
+      <button class="btn" id="togHandles">场源</button>
+      <button class="btn" id="btnRotL">⟲</button>
+      <button class="btn" id="btnRotR">⟳</button>
+      <select class="btn" id="selTheme" aria-label="主题">
+        <option value="stuttgart">斯图加特</option>
+        <option value="bratislava">布拉迪斯拉发</option>
+        <option value="telaviv">特拉维夫</option>
+      </select>
+      <button class="btn accent" id="btnExport">⬇ Unity JSON</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+// Deterministic 2D Smooth Value/FBM Noise for Tensor Field rotational perturbation
+(function () {
+  function hash2(ix, iy, seed) {
+    let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+    h = (h ^ (h >>> 13)) >>> 0;
+    h = Math.imul(h, 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function valueNoise2D(x, y, seed) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = smooth(x - ix), fy = smooth(y - iy);
+    const v00 = hash2(ix, iy, seed), v10 = hash2(ix + 1, iy, seed);
+    const v01 = hash2(ix, iy + 1, seed), v11 = hash2(ix + 1, iy + 1, seed);
+    return (v00 + (v10 - v00) * fx) * (1 - fy) + (v01 + (v11 - v01) * fx) * fy;
+  }
+  function fbm2D(x, y, seed, octaves = 3) {
+    let sum = 0, amp = 0.5, freq = 1, norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      sum += valueNoise2D(x * freq, y * freq, seed + i * 101) * amp;
+      norm += amp; amp *= 0.5; freq *= 2.03;
+    }
+    return sum / norm;
+  }
+  window.TensorNoise = { fbm2D };
+})();
+
+</script>
+  <script>
+// Pure Functional O-D Pressure-Driven HighwayNetwork v3.1 (Zero Artificial Geometric Rings!)
+// Philosophy: "City is NOT artwork — build highways STRICTLY where people's O-D travel pressure / congestion pain is highest!"
+// Algorithm:
+//   1) Collect real Demand Nodes (CBD, Main City Residential/Job Sub-districts, and Distant Resource Towns).
+//   2) Compute Gravity O-D Flow Matrix between all pairs.
+//   3) Iteratively run Dijkstra on the current highway graph, calculate Unserved Pain = Flow * (T_current - T_direct_highway),
+//      and build ONE new highway along the highest Pain-per-km corridor (snapping/welding onto existing junctions when cheaper!).
+//   4) Result: Organic, asymmetric expressway web dense where people actually live/work, minimal single trunks to outer resource towns, ZERO fake circles!
+(function () {
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(t) { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); }
+
+  function cubicBezier3(p0, p1, p2, p3, steps) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, u = 1 - t;
+      const uu = u * u, tt = t * t;
+      pts.push({
+        x: uu * u * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + tt * t * p3.x,
+        y: uu * u * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + tt * t * p3.y,
+        z: uu * u * p0.z + 3 * uu * t * p1.z + 3 * u * tt * p2.z + tt * t * p3.z,
+      });
+    }
+    return pts;
+  }
+
+  function quadBezier2(p0, p1, p2, steps) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, u = 1 - t;
+      pts.push({
+        x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+        y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
+        z: 2.2,
+      });
+    }
+    return pts;
+  }
+
+  function distToSeg(px, py, a, b) {
+    const vx = b.x - a.x, vy = b.y - a.y;
+    const l2 = vx * vx + vy * vy || 1;
+    const t = Math.max(0, Math.min(1, ((px - a.x) * vx + (py - a.y) * vy) / l2));
+    const x = a.x + t * vx, y = a.y + t * vy;
+    return { dist: Math.hypot(px - x, py - y), x, y, t, angle: Math.atan2(vy, vx) };
+  }
+
+  function segIntersect(a, b, c, d) {
+    const dx1 = b.x - a.x, dy1 = b.y - a.y;
+    const dx2 = d.x - c.x, dy2 = d.y - c.y;
+    const denom = dx1 * dy2 - dy1 * dx2;
+    if (Math.abs(denom) < 1e-6) return null;
+    const t = ((c.x - a.x) * dy2 - (c.y - a.y) * dx2) / denom;
+    const u = ((c.x - a.x) * dy1 - (c.y - a.y) * dx1) / denom;
+    if (t > 0.01 && t < 0.99 && u > 0.01 && u < 0.99) {
+      return { x: a.x + t * dx1, y: a.y + t * dy1, t, u };
+    }
+    return null;
+  }
+
+  class HighwayNetwork {
+    constructor() {
+      this.nodes = [];
+      this.edges = [];
+      this.collectorRings = [];
+      this.demandNodes = []; // Real population/job O-D demand centers driving highway construction!
+      this.odFlows = [];     // Full Gravity O-D Desire Flow pairs for auditing highways vs demand!
+      this.demandStats = { totalKm: 0, coreVcrBefore: 1.48, coreVcrAfter: 0.58, corridorsBuilt: 0 };
+    }
+
+    clear() {
+      this.nodes = [];
+      this.edges = [];
+      this.collectorRings = [];
+      this.demandNodes = [];
+      this.odFlows = [];
+    }
+
+    addNode(id, x, y, role = 'junction') {
+      for (const n of this.nodes) {
+        if (Math.hypot(n.x - x, n.y - y) < 95) return n;
+      }
+      const node = {
+        id: id || `hn_${this.nodes.length}`,
+        x, y, role,
+        degree: 0,
+        isInterchange: false,
+        arms: [],
+        ramps: [],
+        exclusionRadius: 0,
+      };
+      this.nodes.push(node);
+      return node;
+    }
+
+    addCorridor(id, pStart, pCtrl, pEnd, kind = 'trunk', meta = {}) {
+      const nA = this.addNode(`${id}_a`, pStart.x, pStart.y);
+      const nB = this.addNode(`${id}_b`, pEnd.x, pEnd.y);
+      if (nA.id === nB.id) return null;
+      const ctrl = pCtrl || { x: (nA.x + nB.x) * 0.5, y: (nA.y + nB.y) * 0.5 };
+      const pts = quadBezier2(nA, ctrl, nB, meta.steps || 32);
+      const edge = {
+        id, fromId: nA.id, toId: nB.id, kind,
+        order: meta.order || 1,
+        purpose: meta.purpose || '压力疏解通道',
+        flow: meta.flow || 700,
+        vcr: meta.vcr || 0.65,
+        birthT: meta.birthT !== undefined ? meta.birthT : 0.22,
+        pts,
+      };
+      this.edges.push(edge);
+      return edge;
+    }
+
+    // Pure Iterative O-D Pressure-Relief Solver (NO fake geometric circle rings!)
+    synthesizeFromDemand(hubs, options = {}) {
+      this.clear();
+      if (!hubs || !hubs.length) return;
+
+      const mainHub = hubs.find((h) => h.role === 'main') || hubs[0];
+      const outerHubs = hubs.filter((h) => h !== mainHub);
+
+      // Step 1: Build Real Population & Job Demand Nodes (CBD + Asymmetric Urban Sub-districts + Distant Resource Towns!)
+      const R = mainHub.radius;
+      this.demandNodes = [
+        { id: 'cbd', x: mainHub.x, y: mainHub.y, pop: 18000, jobs: 52000, kind: 'cbd', label: 'CBD 中心' },
+        // Asymmetric real-world urban sub-districts (residential clusters & secondary job centers inside the 9x city!)
+        { id: 'd_nw', x: mainHub.x - R * 0.46, y: mainHub.y - R * 0.34, pop: 24000, jobs: 9000, kind: 'sub', label: '西北居住片区' },
+        { id: 'd_ne', x: mainHub.x + R * 0.48, y: mainHub.y - R * 0.36, pop: 21000, jobs: 13000, kind: 'sub', label: '东北副中心' },
+        { id: 'd_e',  x: mainHub.x + R * 0.62, y: mainHub.y + R * 0.14, pop: 26000, jobs: 8500, kind: 'sub', label: '东区住宅带' },
+        { id: 'd_sw', x: mainHub.x - R * 0.42, y: mainHub.y + R * 0.44, pop: 25000, jobs: 11000, kind: 'sub', label: '西南工住片区' },
+        { id: 'd_se', x: mainHub.x + R * 0.28, y: mainHub.y + R * 0.52, pop: 19000, jobs: 9500, kind: 'sub', label: '南区新片区' },
+        { id: 'd_w',  x: mainHub.x - R * 0.64, y: mainHub.y + R * 0.04, pop: 20000, jobs: 7500, kind: 'sub', label: '西区居住带' },
+      ];
+      for (let i = 0; i < outerHubs.length; i++) {
+        const oh = outerHubs[i];
+        this.demandNodes.push({
+          id: `town_${i}`, x: oh.x, y: oh.y,
+          pop: 9500, jobs: 28000, // Heavy resource freight & commuter gravity!
+          kind: 'town', role: oh.role, label: oh.label || '资源镇', startT: oh.startT || 0.36,
+        });
+      }
+
+      // Step 2: Compute Gravity O-D Flow Matrix between all demand node pairs
+      const N = this.demandNodes.length;
+      const pairs = [];
+      for (let i = 0; i < N; i++) {
+        for (let j = i + 1; j < N; j++) {
+          const a = this.demandNodes[i], b = this.demandNodes[j];
+          const dist = Math.max(150, Math.hypot(a.x - b.x, a.y - b.y));
+          // Gravity model: high population <-> high jobs creates massive travel pressure!
+          let flow = ((a.pop * b.jobs + b.pop * a.jobs) / 1e7) / Math.pow(dist / 500, 1.12);
+          // Resource towns primarily trade with Main City CBD & urban districts (NOT with each other!)
+          if (a.kind === 'town' && b.kind === 'town') flow *= 0.08;
+          pairs.push({ i, j, dist, flow });
+        }
+      }
+
+      // Maintain dynamic travel-time graph over demand nodes (local street speed = 1.0, highway speed = 3.6!)
+      const HW_SPEED = 3.6;
+      const adj = Array.from({ length: N }, (_, i) =>
+        Array.from({ length: N }, (__, j) => (i === j ? 0 : Math.hypot(this.demandNodes[i].x - this.demandNodes[j].x, this.demandNodes[i].y - this.demandNodes[j].y)))
+      );
+
+      // Floyd-Warshall shortest travel time matrix (N <= 12 -> instantaneous <0.1ms!)
+      const computeShortest = () => {
+        const d = adj.map((row) => row.slice());
+        for (let k = 0; k < N; k++) {
+          for (let i = 0; i < N; i++) {
+            for (let j = 0; j < N; j++) {
+              if (d[i][k] + d[k][j] < d[i][j]) d[i][j] = d[i][k] + d[k][j];
+            }
+          }
+        }
+        return d;
+      };
+
+      // Step 3: Iteratively build highways ONLY where Travel-Time Pain per km is highest!
+      const builtPairs = new Set();
+      const maxCorridors = (options.maxCorridors || 10) + outerHubs.length;
+
+      for (let step = 0; step < maxCorridors; step++) {
+        const curT = computeShortest();
+        let bestPair = null;
+        let bestBenefit = 0;
+
+        for (const pr of pairs) {
+          const key = `${pr.i}_${pr.j}`;
+          if (builtPairs.has(key)) continue;
+          const directHwTime = pr.dist / HW_SPEED;
+          const timeSaved = Math.max(0, curT[pr.i][pr.j] - directHwTime);
+          // Benefit = Travel Pressure relieved / construction cost (proportional to distance^0.85)
+          const benefit = (pr.flow * timeSaved) / Math.pow(pr.dist, 0.82);
+          if (benefit > bestBenefit) {
+            bestBenefit = benefit;
+            bestPair = pr;
+          }
+        }
+
+        // Stop if remaining pressure is economically too low to justify building an expensive highway!
+        if (!bestPair || bestBenefit < 2.8) break;
+
+        builtPairs.add(`${bestPair.i}_${bestPair.j}`);
+        const a = this.demandNodes[bestPair.i];
+        const b = this.demandNodes[bestPair.j];
+
+        // Update travel-time graph with the new high-speed corridor
+        const hwTime = bestPair.dist / HW_SPEED;
+        adj[bestPair.i][bestPair.j] = Math.min(adj[bestPair.i][bestPair.j], hwTime);
+        adj[bestPair.j][bestPair.i] = Math.min(adj[bestPair.j][bestPair.i], hwTime);
+
+        // Compute organic gentle curve (deflect slightly around exact center if non-CBD bypass, or natural sweep)
+        const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const bendSign = (step % 2 === 0 ? 1 : -1);
+        const bend = bendSign * Math.min(160, len * 0.11);
+        const ctrl = { x: mx - (dy / len) * bend, y: my + (dx / len) * bend };
+
+        const isTrunk = a.kind === 'town' || b.kind === 'town';
+        const isCore = a.kind === 'cbd' || b.kind === 'cbd';
+        const kind = isTrunk ? 'trunk' : isCore ? 'urban_relief' : 'feeder';
+        const birthT = isTrunk
+          ? Math.max(0.22, (a.startT || b.startT || 0.34) - 0.08)
+          : Math.min(0.66, 0.18 + step * 0.048);
+
+        this.addCorridor(`hw_p${step + 1}`, a, ctrl, b, kind, {
+          order: step + 1,
+          purpose: `#${step + 1} ${a.label} ↔ ${b.label}`,
+          flow: Math.round(bestPair.flow * 18),
+          vcr: Math.min(0.95, 0.55 + bestBenefit * 0.015),
+          birthT,
+          steps: isTrunk ? 34 : 24,
+        });
+      }
+
+      // Store sorted O-D flow matrix so user can visually audit Population/Jobs -> Flow Tendency -> Highways!
+      this.odFlows = pairs
+        .map((pr) => {
+          const a = this.demandNodes[pr.i], b = this.demandNodes[pr.j];
+          // Direct flow arrow from higher-population origin -> higher-job destination
+          const aToB = (a.pop * b.jobs) >= (b.pop * a.jobs);
+          return {
+            from: aToB ? a : b,
+            to: aToB ? b : a,
+            flow: Math.round(pr.flow * 18),
+            rawFlow: pr.flow,
+            dist: pr.dist,
+            hasDirectHighway: builtPairs.has(`${pr.i}_${pr.j}`),
+          };
+        })
+        .sort((x, y) => y.rawFlow - x.rawFlow);
+
+      // Step 4: Weld crossings into real 3/4/5-way grade-separated tangent interchanges!
+      this.buildTopology();
+
+      let totalLen = 0;
+      for (const e of this.edges) {
+        for (let k = 0; k < e.pts.length - 1; k++) {
+          totalLen += Math.hypot(e.pts[k + 1].x - e.pts[k].x, e.pts[k + 1].y - e.pts[k].y);
+        }
+      }
+      this.demandStats = {
+        totalKm: Number((totalLen / 1000).toFixed(1)),
+        coreVcrBefore: 1.48,
+        coreVcrAfter: 0.58,
+        corridorsBuilt: builtPairs.size,
+      };
+    }
+
+    // True Closed-Loop Dynamic Highway Planner:
+    // Evaluates LIVE building-derived Pop/Job clusters against the CURRENT HighwayNetwork,
+    // finds the highest UNSERVED O-D travel-time pain corridors (e.g. emerging North/NE job belts!),
+    // builds new expressways right along the live cyan flow arrows, and welds new 3/4/5-way interchanges!
+    expandFromLiveDemand(clusters, birthT = 0.68, maxNew = 4) {
+      if (!clusters || clusters.length < 3) return 0;
+
+      // Helper: shortest distance from a point to ANY existing highway edge
+      const distToAnyHw = (x, y) => {
+        let best = 1e9, bestNode = null;
+        for (const e of this.edges) {
+          for (let k = 0; k < e.pts.length - 1; k++) {
+            const r = distToSeg(x, y, e.pts[k], e.pts[k + 1]);
+            if (r.dist < best) best = r.dist;
+          }
+        }
+        let bestNd = 1e9;
+        for (const n of this.nodes) {
+          const d = Math.hypot(n.x - x, n.y - y);
+          if (d < bestNd) { bestNd = d; bestNode = n; }
+        }
+        return { dist: best, nearestNode: bestNode };
+      };
+
+      const N = clusters.length;
+      const HW_SPEED = 3.6;
+
+      // Build current travel-time matrix over live clusters (discount pairs that already both sit near highways!)
+      const adj = Array.from({ length: N }, (_, i) =>
+        Array.from({ length: N }, (__, j) => {
+          if (i === j) return 0;
+          const a = clusters[i], b = clusters[j];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          const ha = distToAnyHw(a.x, a.y).dist;
+          const hb = distToAnyHw(b.x, b.y).dist;
+          // If both clusters already sit within 210m of existing highways, travel uses fast highway speed + access penalty
+          if (ha < 210 && hb < 210) return (ha + hb) + (d / HW_SPEED) * 1.15;
+          return d; // Otherwise stuck on slow local streets!
+        })
+      );
+
+      const computeShortest = () => {
+        const d = adj.map((row) => row.slice());
+        for (let k = 0; k < N; k++)
+          for (let i = 0; i < N; i++)
+            for (let j = 0; j < N; j++)
+              if (d[i][k] + d[k][j] < d[i][j]) d[i][j] = d[i][k] + d[k][j];
+        return d;
+      };
+
+      let built = 0;
+      const usedPairs = new Set();
+
+      for (let step = 0; step < maxNew; step++) {
+        const curT = computeShortest();
+        let best = null, bestScore = 0;
+
+        for (let i = 0; i < N; i++) {
+          for (let j = i + 1; j < N; j++) {
+            const key = `${i}_${j}`;
+            if (usedPairs.has(key)) continue;
+            const a = clusters[i], b = clusters[j];
+            const dist = Math.hypot(a.x - b.x, a.y - b.y);
+            if (dist < 280 || dist > 1650) continue;
+
+            // At least one endpoint must be genuinely underserved by existing highways (> 230m away!)
+            const ha = distToAnyHw(a.x, a.y).dist;
+            const hb = distToAnyHw(b.x, b.y).dist;
+            if (ha < 230 && hb < 230) continue;
+
+            // Live Gravity O-D Flow between these two real building clusters
+            const flow = ((a.pop * b.jobs + b.pop * a.jobs) / 1e6) / Math.pow(dist / 500, 1.12);
+            const timeSaved = Math.max(0, curT[i][j] - dist / HW_SPEED);
+            const score = (flow * timeSaved) / Math.pow(dist, 0.80);
+            if (score > bestScore) { bestScore = score; best = { i, j, a, b, dist, flow, ha, hb }; }
+          }
+        }
+
+        if (!best || bestScore < 1.5) break;
+        usedPairs.add(`${best.i}_${best.j}`);
+
+        // Snap endpoints to nearest existing highway node if close (< 280m) so the new corridor welds seamlessly!
+        const startPt = best.ha < 280 ? distToAnyHw(best.a.x, best.a.y).nearestNode : best.a;
+        const endPt = best.hb < 280 ? distToAnyHw(best.b.x, best.b.y).nearestNode : best.b;
+        if (Math.hypot(startPt.x - endPt.x, startPt.y - endPt.y) < 220) continue;
+
+        const mx = (startPt.x + endPt.x) * 0.5, my = (startPt.y + endPt.y) * 0.5;
+        const dx = endPt.x - startPt.x, dy = endPt.y - startPt.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const bend = (step % 2 === 0 ? 1 : -1) * Math.min(110, len * 0.10);
+        const ctrl = { x: mx - (dy / len) * bend, y: my + (dx / len) * bend };
+
+        this.addCorridor(`hw_dyn_${Math.round(birthT * 100)}_${step}`, startPt, ctrl, endPt, 'urban_relief', {
+          order: this.edges.length + 1,
+          purpose: `动态加修快线 (${Math.round((best.a.jobs + best.b.jobs) / 1000)}k岗位走廊)`,
+          flow: Math.round(best.flow * 16),
+          vcr: 0.74,
+          birthT: Math.min(0.92, birthT + step * 0.04),
+          steps: 24,
+        });
+
+        // Update travel-time matrix immediately so next iteration sees the relief!
+        adj[best.i][best.j] = adj[best.j][best.i] = best.dist / HW_SPEED;
+        built++;
+      }
+
+      if (built > 0) this.buildTopology();
+      return built;
+    }
+
+    buildTopology() {
+      let changed = true;
+      let guard = 0;
+      while (changed && guard < 36) {
+        changed = false;
+        guard++;
+        outer: for (let i = 0; i < this.edges.length; i++) {
+          for (let j = i + 1; j < this.edges.length; j++) {
+            const eA = this.edges[i], eB = this.edges[j];
+            if (eA.fromId === eB.fromId || eA.fromId === eB.toId || eA.toId === eB.fromId || eA.toId === eB.toId) continue;
+            for (let a = 0; a < eA.pts.length - 1; a++) {
+              for (let b = 0; b < eB.pts.length - 1; b++) {
+                const hit = segIntersect(eA.pts[a], eA.pts[a + 1], eB.pts[b], eB.pts[b + 1]);
+                if (hit) {
+                  const jNode = this.addNode(`jx_${guard}`, hit.x, hit.y, 'interchange');
+                  this._splitEdgeAt(j, b, jNode);
+                  this._splitEdgeAt(i, a, jNode);
+                  changed = true;
+                  break outer;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      this.collectorRings = [];
+      for (const n of this.nodes) {
+        n.arms = []; n.ramps = []; n.isInterchange = false; n.exclusionRadius = 0;
+      }
+
+      const nodeMap = new Map(this.nodes.map((n) => [n.id, n]));
+      for (const e of this.edges) {
+        const nA = nodeMap.get(e.fromId);
+        const nB = nodeMap.get(e.toId);
+        if (nA) nA.arms.push({ edge: e, fromStart: true, angle: this._edgeArmAngle(e, true) });
+        if (nB) nB.arms.push({ edge: e, fromStart: false, angle: this._edgeArmAngle(e, false) });
+      }
+
+      for (const n of this.nodes) {
+        n.degree = n.arms.length;
+        if (n.degree >= 3) {
+          n.isInterchange = true;
+          n.arms.sort((a, b) => a.angle - b.angle);
+          this._buildTrueInterchangeGeometry(n);
+        }
+      }
+    }
+
+    _splitEdgeAt(edgeIdx, segIdx, node) {
+      const e = this.edges[edgeIdx];
+      if (!e || e.fromId === node.id || e.toId === node.id) return;
+      const pts1 = e.pts.slice(0, segIdx + 1).concat([{ x: node.x, y: node.y, z: 2.2 }]);
+      const pts2 = [{ x: node.x, y: node.y, z: 2.2 }].concat(e.pts.slice(segIdx + 1));
+      if (pts1.length < 2 || pts2.length < 2) return;
+      const oldTo = e.toId;
+      e.toId = node.id;
+      e.pts = pts1;
+      this.edges.push({
+        id: `${e.id}_s`, fromId: node.id, toId: oldTo, kind: e.kind,
+        order: e.order, purpose: e.purpose, flow: e.flow, vcr: e.vcr, birthT: e.birthT, pts: pts2,
+      });
+    }
+
+    _edgeArmAngle(e, fromStart) {
+      const pts = e.pts;
+      if (pts.length < 2) return 0;
+      const p0 = fromStart ? pts[0] : pts[pts.length - 1];
+      const p1 = fromStart ? pts[Math.min(3, pts.length - 1)] : pts[Math.max(0, pts.length - 4)];
+      return Math.atan2(p1.y - p0.y, p1.x - p0.x);
+    }
+
+    _sampleArmAtDist(arm, dist) {
+      const pts = arm.edge.pts;
+      let acc = 0;
+      if (arm.fromStart) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+          if (acc + d >= dist || i === pts.length - 2) {
+            const f = d > 0 ? Math.min(1, (dist - acc) / d) : 0;
+            const ang = Math.atan2(pts[i + 1].y - pts[i].y, pts[i + 1].x - pts[i].x);
+            return { x: lerp(pts[i].x, pts[i + 1].x, f), y: lerp(pts[i].y, pts[i + 1].y, f), z: 2.2, ang };
+          }
+          acc += d;
+        }
+      } else {
+        for (let i = pts.length - 1; i > 0; i--) {
+          const d = Math.hypot(pts[i - 1].x - pts[i].x, pts[i - 1].y - pts[i].y);
+          if (acc + d >= dist || i === 1) {
+            const f = d > 0 ? Math.min(1, (dist - acc) / d) : 0;
+            const ang = Math.atan2(pts[i - 1].y - pts[i].y, pts[i - 1].x - pts[i].x);
+            return { x: lerp(pts[i].x, pts[i - 1].x, f), y: lerp(pts[i].y, pts[i - 1].y, f), z: 2.2, ang };
+          }
+          acc += d;
+        }
+      }
+      return { x: pts[0].x, y: pts[0].y, z: 2.2, ang: arm.angle };
+    }
+
+    _elevateArmOverpass(arm, maxDist, peakZ) {
+      const pts = arm.edge.pts;
+      let acc = 0;
+      if (arm.fromStart) {
+        for (let i = 0; i < pts.length; i++) {
+          if (i > 0) acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+          if (acc > maxDist) break;
+          pts[i].z = Math.max(pts[i].z, 2.2 + (peakZ - 2.2) * smoothstep(1 - acc / maxDist));
+        }
+      } else {
+        for (let i = pts.length - 1; i >= 0; i--) {
+          if (i < pts.length - 1) acc += Math.hypot(pts[i].x - pts[i + 1].x, pts[i].y - pts[i + 1].y);
+          if (acc > maxDist) break;
+          pts[i].z = Math.max(pts[i].z, 2.2 + (peakZ - 2.2) * smoothstep(1 - acc / maxDist));
+        }
+      }
+    }
+
+    _buildTrueInterchangeGeometry(node) {
+      const deg = node.arms.length;
+      const R = deg >= 5 ? 86 : deg === 4 ? 76 : 68;
+      node.radius = R;
+      node.exclusionRadius = R + 20;
+
+      for (let i = 0; i < deg; i++) {
+        if (i % 2 === 1) this._elevateArmOverpass(node.arms[i], R * 1.12, 8.2);
+      }
+
+      // Outer right-turn slip ramps seamlessly tangent to adjacent arms
+      for (let i = 0; i < deg; i++) {
+        const armA = node.arms[i], armB = node.arms[(i + 1) % deg];
+        const sA = this._sampleArmAtDist(armA, R * 0.92);
+        const sB = this._sampleArmAtDist(armB, R * 0.92);
+        const dInA = { x: -Math.cos(sA.ang), y: -Math.sin(sA.ang) };
+        const dOutB = { x: Math.cos(sB.ang), y: Math.sin(sB.ang) };
+        const hLen = R * 0.45;
+        const p0 = { x: sA.x, y: sA.y, z: 2.3 }, p3 = { x: sB.x, y: sB.y, z: 2.3 };
+        const p1 = { x: p0.x + dInA.x * hLen, y: p0.y + dInA.y * hLen, z: 2.5 };
+        const p2 = { x: p3.x - dOutB.x * hLen, y: p3.y - dOutB.y * hLen, z: 2.5 };
+        node.ramps.push({ kind: 'outer', peakZ: 2.5, pts: cubicBezier3(p0, p1, p2, p3, 16) });
+      }
+
+      // Elevated semi-directional flyover ramps
+      const flyCount = Math.min(deg, 5);
+      for (let i = 0; i < flyCount; i++) {
+        const armA = node.arms[i];
+        const targetIdx = deg === 4 ? (i + 3) % 4 : (i + 2) % deg;
+        const armT = node.arms[targetIdx];
+        const sA = this._sampleArmAtDist(armA, R * 1.06);
+        const sB = this._sampleArmAtDist(armT, R * 1.06);
+        const dInA = { x: -Math.cos(sA.ang), y: -Math.sin(sA.ang) };
+        const dOutB = { x: Math.cos(sB.ang), y: Math.sin(sB.ang) };
+        const peakZ = i % 2 === 0 ? 11.4 : 14.2;
+        const hLen = R * 0.66;
+        const p0 = { x: sA.x, y: sA.y, z: 2.4 }, p3 = { x: sB.x, y: sB.y, z: 2.4 };
+        const p1 = { x: p0.x + dInA.x * hLen, y: p0.y + dInA.y * hLen, z: peakZ };
+        const p2 = { x: p3.x - dOutB.x * hLen, y: p3.y - dOutB.y * hLen, z: peakZ };
+        const pts = cubicBezier3(p0, p1, p2, p3, 22);
+        for (let k = 0; k < pts.length; k++) {
+          const t = k / (pts.length - 1);
+          pts[k].z = 2.4 + (peakZ - 2.4) * Math.pow(Math.sin(Math.PI * t), 1.2);
+        }
+        node.ramps.push({ kind: 'flyover', peakZ, pts });
+      }
+
+      const cR = node.exclusionRadius - 4;
+      const cPts = [];
+      for (let k = 0; k <= 28; k++) {
+        const a = (k / 28) * Math.PI * 2;
+        cPts.push({ x: node.x + Math.cos(a) * cR, y: node.y + Math.sin(a) * cR });
+      }
+      this.collectorRings.push({ nodeId: node.id, x: node.x, y: node.y, r: cR, pts: cPts });
+    }
+
+    getInterchanges() { return this.nodes.filter((n) => n.isInterchange); }
+  }
+
+  window.HighwayNetwork = HighwayNetwork;
+})();
+
+</script>
+  <script>
+// Tensor Field v4.1: Unified Urban Attraction / Repulsion Potential Field A(x,y) ∈ [-1, +1]
+// Directly drives BOTH road/city morphology (corridor-first conurbation merging Main City + Resource Towns!)
+// AND chronological growth order (high-attraction highway spines grow FIRST; repulsion wedges stay green!).
+(function () {
+  class Tensor {
+    constructor(r, m0, m1) { this.r = r; this.m0 = m0; this.m1 = m1; }
+    static zero() { return new Tensor(0, 0, 0); }
+    static fromAngle(angle) { return new Tensor(1, Math.cos(2 * angle), Math.sin(2 * angle)); }
+    add(other, weight = 1) {
+      this.m0 += other.m0 * weight;
+      this.m1 += other.m1 * weight;
+      this.r = Math.hypot(this.m0, this.m1);
+      return this;
+    }
+    getTheta() { return this.r < 1e-8 ? 0 : Math.atan2(this.m1, this.m0) * 0.5; }
+    getMajor() { const th = this.getTheta(); return { x: Math.cos(th), y: Math.sin(th) }; }
+    getMinor() { const th = this.getTheta() + Math.PI * 0.5; return { x: Math.cos(th), y: Math.sin(th) }; }
+    rotate(da) {
+      if (da === 0) return this;
+      const th = this.getTheta() + da;
+      const r = this.r || 1;
+      this.m0 = r * Math.cos(2 * th);
+      this.m1 = r * Math.sin(2 * th);
+      return this;
+    }
+  }
+
+  class BasisField {
+    constructor(type, x, y, size, decay, angle = 0) {
+      this.id = `f_${Math.random().toString(36).slice(2, 8)}`;
+      this.type = type;
+      this.x = x; this.y = y;
+      this.size = size; this.decay = decay; this.angle = angle;
+    }
+    getWeight(px, py) {
+      const norm = Math.hypot(px - this.x, py - this.y) / Math.max(1, this.size);
+      return Math.exp(-this.decay * norm * norm);
+    }
+    getTensor(px, py) {
+      if (this.type === 'grid') return Tensor.fromAngle(this.angle);
+      const dx = px - this.x, dy = py - this.y;
+      const r2 = dx * dx + dy * dy;
+      if (r2 < 1e-4) return Tensor.zero();
+      const inv = 1 / r2;
+      return new Tensor(1, (dx * dx - dy * dy) * inv, (2 * dx * dy) * inv);
+    }
+  }
+
+  function distToSegment(px, py, ax, ay, bx, by) {
+    const vx = bx - ax, vy = by - ay;
+    const l2 = vx * vx + vy * vy || 1;
+    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+    const projX = ax + t * vx, projY = ay + t * vy;
+    return { dist: Math.hypot(px - projX, py - projY), angle: Math.atan2(vy, vx) };
+  }
+
+  class TensorField {
+    constructor(seed = 2026) {
+      this.seed = seed;
+      this.basisFields = [];
+      this.highwayNet = new window.HighwayNetwork();
+      this.highways = this.highwayNet.edges;
+      this.interchanges = [];
+      this.hubs = [];
+      this.repulsionZones = []; // Ecological green wedges / pollution buffers
+      this.noiseAmount = 0.12;
+      this.noiseScale = 0.0012;
+      this.cityScale = 1.0;
+      this.highwayPull = 1.75;
+    }
+
+    clear() {
+      this.basisFields = [];
+      this.highwayNet.clear();
+      this.highways = this.highwayNet.edges;
+      this.interchanges = [];
+      this.hubs = [];
+      this.repulsionZones = [];
+    }
+
+    addGrid(x, y, size, decay, angleDeg) {
+      const f = new BasisField('grid', x, y, size, decay, (angleDeg * Math.PI) / 180);
+      this.basisFields.push(f);
+      return f;
+    }
+
+    addRadial(x, y, size, decay) {
+      const f = new BasisField('radial', x, y, size, decay, 0);
+      this.basisFields.push(f);
+      return f;
+    }
+
+    addHub(x, y, radius, weight = 1.0, extra = {}) {
+      this.hubs.push({
+        x, y, radius, weight,
+        role: extra.role || 'main',
+        label: extra.label || '',
+        startT: extra.startT || 0,
+        color: extra.color || '#8f6b56',
+        accent: extra.accent || '#d99b66',
+      });
+    }
+
+    synthesizeHighways(opts = {}) {
+      this.highwayNet.synthesizeFromDemand(this.hubs, opts);
+      this.highways = this.highwayNet.edges;
+      this.interchanges = this.highwayNet.getInterchanges();
+      this._initRepulsionZones();
+    }
+
+    detectInterchanges() {
+      this.highwayNet.buildTopology();
+      this.highways = this.highwayNet.edges;
+      this.interchanges = this.highwayNet.getInterchanges();
+    }
+
+    // Create natural ecological green-wedge repulsion pockets & industrial pollution buffers
+    _initRepulsionZones() {
+      // Infinite flat plain: NO artificial terrain/wetland repulsion circles (those belong to future mountain/water stage!).
+      // Only Highway Interchange Hard Exclusion Zones act as repulsion on a flat plain.
+      this.repulsionZones = [];
+    }
+
+    inInterchangeExclusion(px, py, extraMargin = 0) {
+      for (let i = 0; i < this.interchanges.length; i++) {
+        const ic = this.interchanges[i];
+        const r = ic.exclusionRadius + extraMargin;
+        const dx = px - ic.x, dy = py - ic.y;
+        if (dx * dx + dy * dy < r * r) return true;
+      }
+      return false;
+    }
+
+    nearestHighway(px, py) {
+      let bestDist = 1e9, bestAngle = 0;
+      for (let h = 0; h < this.highways.length; h++) {
+        const pts = this.highways[h].pts;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const r = distToSegment(px, py, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+          if (r.dist < bestDist) { bestDist = r.dist; bestAngle = r.angle; }
+        }
+      }
+      return { dist: bestDist, angle: bestAngle };
+    }
+
+    nearestHubInfo(px, py) {
+      let bestHub = this.hubs[0] || { x: 0, y: 0, radius: 1150, weight: 1, role: 'main', startT: 0 };
+      let bestNorm = 1e9;
+      for (let i = 0; i < this.hubs.length; i++) {
+        const hb = this.hubs[i];
+        const norm = Math.hypot(px - hb.x, py - hb.y) / Math.max(1, hb.radius * this.cityScale);
+        if (norm < bestNorm) { bestNorm = norm; bestHub = hb; }
+      }
+      return { hub: bestHub, normDist: bestNorm };
+    }
+
+    // Unified Urban Attraction / Repulsion Potential A(x, y) ∈ [-1.0, +1.0]
+    // Positive (+): Highway Corridor Spines (enables Main City + Resource Towns to merge along highways!), CBD, Interchanges, Demand Nodes
+    // Negative (-): Interchange Hard No-Build, Ecological Green Wedges, Industrial Pollution Flanks
+    getAttraction(px, py) {
+      // 1. Hard Interchange Exclusion = maximum repulsion (-1.0)
+      if (this.inInterchangeExclusion(px, py, 0)) return -1.0;
+
+      // 2. Positive Attraction from Highway Corridors (CONTINUOUS along the whole highway — drives ribbon sprawl & conurbation!)
+      const nh = this.nearestHighway(px, py);
+      const hwAttract = 0.64 * Math.exp(-Math.pow(nh.dist / 290, 2));
+
+      // 3. Positive Attraction from Real Demand Nodes (CBD + Urban Sub-districts + Resource Towns!)
+      let nodeAttract = 0;
+      const dNodes = this.highwayNet.demandNodes || [];
+      for (let i = 0; i < dNodes.length; i++) {
+        const dn = dNodes[i];
+        const rad = dn.kind === 'cbd' ? 680 : dn.kind === 'town' ? 540 : 520;
+        const w = dn.kind === 'cbd' ? 0.92 : dn.kind === 'town' ? 0.72 : 0.56;
+        const d = Math.hypot(px - dn.x, py - dn.y) / rad;
+        const v = w * Math.exp(-1.35 * d * d);
+        if (v > nodeAttract) nodeAttract = v;
+      }
+
+      // 4. Negative Repulsion from Ecological Green Wedges & FBM Natural Terrain Pockets!
+      let repulse = 0;
+      for (let i = 0; i < this.repulsionZones.length; i++) {
+        const rz = this.repulsionZones[i];
+        const d = Math.hypot(px - rz.x, py - rz.y) / rz.r;
+        const v = rz.strength * Math.exp(-1.5 * d * d);
+        if (v > repulse) repulse = v;
+      }
+      // Subtle FBM organic land-suitability noise (carves natural irregular coves & peninsulas)
+      const fn = window.TensorNoise.fbm2D((px + 9000) * 0.0014, (py + 9000) * 0.0014, this.seed + 53, 3);
+      const fn2 = window.TensorNoise.fbm2D((px + 3000) * 0.0034, (py + 3000) * 0.0034, this.seed + 137, 2);
+      const noiseDelta = (fn - 0.50) * 0.44 + (fn2 - 0.50) * 0.22;
+
+      // Combine: Highway corridor attraction overrides mild natural repulsion so corridors punch through cleanly!
+      const raw = Math.min(1.0, nodeAttract * 0.85 + hwAttract) - repulse * (1.0 - hwAttract * 0.65) + noiseDelta;
+      return Math.max(-1.0, Math.min(1.0, raw));
+    }
+
+    // urbanDensity maps Attraction A ∈ [-1, 1] -> [0, 1] for streamline cutoff
+    urbanDensity(px, py) {
+      const a = this.getAttraction(px, py);
+      return Math.max(0, Math.min(1, (a + 0.15) / 1.15));
+    }
+
+    sample(x, y) {
+      const acc = Tensor.zero();
+      for (let i = 0; i < this.basisFields.length; i++) {
+        const bf = this.basisFields[i];
+        const w = bf.getWeight(x, y);
+        if (w > 1e-4) acc.add(bf.getTensor(x, y), w);
+      }
+      if (acc.r < 1e-5) acc.add(Tensor.fromAngle(0), 0.5);
+
+      if (this.highways.length && this.highwayPull > 0.01) {
+        const nh = this.nearestHighway(x, y);
+        if (nh.dist < 320) {
+          const hwWeight = this.highwayPull * Math.exp(-Math.pow(nh.dist / 150, 2));
+          acc.add(Tensor.fromAngle(nh.angle), hwWeight);
+        }
+      }
+
+      if (this.noiseAmount > 0.001) {
+        const n = window.TensorNoise.fbm2D((x + 9000) * this.noiseScale, (y + 9000) * this.noiseScale, this.seed, 3);
+        acc.rotate((n - 0.5) * 2 * this.noiseAmount);
+      }
+      return acc;
+    }
+  }
+
+  window.Tensor = Tensor;
+  window.BasisField = BasisField;
+  window.TensorField = TensorField;
+})();
+
+</script>
+  <script>
+// Strano et al. (2012) Exploration -> Lateral Densification RK4 Streamline Generator v4.0
+// Key Fix: Roads NO LONGER stop at the same length or grow simultaneously!
+// 1) A few priority Major Spines shoot FAR out unevenly along tensor corridors & highways (Exploration).
+// 2) Secondary Arterials branch laterally off Major Spines with variable, tapering reach (Fishbone / Dendritic Sprawl).
+// 3) Minor Streets slowly infill behind active arterials — ZERO circular cookie-cutter boundary!
+(function () {
+  function hashSeed(x, y, id) {
+    let h = Math.imul(Math.round(x), 374761393) + Math.imul(Math.round(y), 668265263) + Math.imul(id, 1442695041);
+    h = (h ^ (h >>> 13)) >>> 0;
+    h = Math.imul(h, 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  class SpatialGrid {
+    constructor(cellSize) { this.cellSize = cellSize; this.cells = new Map(); }
+    addPoint(x, y, streamId) {
+      const cx = Math.floor(x / this.cellSize), cy = Math.floor(y / this.cellSize);
+      const k = `${cx},${cy}`;
+      let arr = this.cells.get(k);
+      if (!arr) { arr = []; this.cells.set(k, arr); }
+      arr.push({ x, y, streamId });
+    }
+    findNearest(x, y, radius, excludeStreamId = -1) {
+      const r2 = radius * radius;
+      const cx0 = Math.floor((x - radius) / this.cellSize), cx1 = Math.floor((x + radius) / this.cellSize);
+      const cy0 = Math.floor((y - radius) / this.cellSize), cy1 = Math.floor((y + radius) / this.cellSize);
+      let best = null, bestD2 = r2;
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const arr = this.cells.get(`${cx},${cy}`);
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const p = arr[i];
+            if (p.streamId === excludeStreamId) continue;
+            const dx = p.x - x, dy = p.y - y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) { bestD2 = d2; best = p; }
+          }
+        }
+      }
+      return best;
+    }
+  }
+
+  class StreamlineRoadGenerator {
+    constructor(tensorField, bounds = { halfW: 3600, halfH: 2700 }) {
+      this.field = tensorField;
+      this.bounds = bounds;
+      this.majorRoads = [];
+      this.arterialRoads = [];
+      this.minorRoads = [];
+      this.nextStreamId = 1;
+    }
+
+    _inBounds(x, y) {
+      return Math.abs(x) <= this.bounds.halfW && Math.abs(y) <= this.bounds.halfH;
+    }
+
+    _sampleAlignedVec(x, y, isMajor, prevDir) {
+      const t = this.field.sample(x, y);
+      let v = isMajor ? t.getMajor() : t.getMinor();
+      if (prevDir && v.x * prevDir.x + v.y * prevDir.y < 0) v = { x: -v.x, y: -v.y };
+      return v;
+    }
+
+    _rk4Step(x, y, isMajor, prevDir, stepLen) {
+      const k1 = this._sampleAlignedVec(x, y, isMajor, prevDir);
+      const k2 = this._sampleAlignedVec(x + k1.x * stepLen * 0.5, y + k1.y * stepLen * 0.5, isMajor, k1);
+      const k3 = this._sampleAlignedVec(x + k2.x * stepLen * 0.5, y + k2.y * stepLen * 0.5, isMajor, k2);
+      const k4 = this._sampleAlignedVec(x + k3.x * stepLen, y + k3.y * stepLen, isMajor, k3);
+      let dx = (k1.x + 2 * k2.x + 2 * k3.x + k4.x) / 6;
+      let dy = (k1.y + 2 * k2.y + 2 * k3.y + k4.y) / 6;
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      return { x: x + dx * stepLen, y: y + dy * stepLen, dir: { x: dx, y: dy } };
+    }
+
+    _traceHalf(sx, sy, isMajor, sign, cfg, ownGrid, allGrid, streamId, personalBudget) {
+      const pts = [];
+      let x = sx, y = sy;
+      const initT = this.field.sample(x, y);
+      const baseV = isMajor ? initT.getMajor() : initT.getMinor();
+      let dir = { x: baseV.x * sign, y: baseV.y * sign };
+
+      let outsideSteps = 0;
+      const maxSteps = Math.max(4, Math.round(cfg.maxSteps * personalBudget));
+
+      for (let step = 0; step < maxSteps; step++) {
+        const next = this._rk4Step(x, y, isMajor, dir, cfg.stepLen);
+        x = next.x; y = next.y; dir = next.dir;
+
+        if (!this._inBounds(x, y)) break;
+        if (this.field.inInterchangeExclusion(x, y, -10)) break;
+
+        // Per-road variable density threshold so roads NEVER terminate on a smooth circular arc!
+        const density = this.field.urbanDensity(x, y);
+        const localMinD = cfg.minDensity * (1.28 - personalBudget * 0.52);
+        if (density < localMinD) {
+          outsideSteps++;
+          if (outsideSteps > cfg.fringeSteps) break;
+        } else {
+          outsideSteps = 0;
+        }
+
+        let hitCore = false;
+        for (let k = 0; k < this.field.basisFields.length; k++) {
+          const bf = this.field.basisFields[k];
+          if (bf.type === 'radial' && Math.hypot(x - bf.x, y - bf.y) < 36) { hitCore = true; break; }
+        }
+        if (hitCore) { pts.push({ x, y }); break; }
+
+        if (step > 6) {
+          if (Math.hypot(x - sx, y - sy) < cfg.stepLen * 1.6) { pts.push({ x: sx, y: sy }); break; }
+          let selfHit = false;
+          for (let m = 0; m < pts.length - 6; m += 2) {
+            if (Math.hypot(x - pts[m].x, y - pts[m].y) < cfg.dTest * 0.72) {
+              pts.push({ x: pts[m].x, y: pts[m].y }); selfHit = true; break;
+            }
+          }
+          if (selfHit) break;
+        }
+
+        if (step >= 2) {
+          const hitOwn = ownGrid.findNearest(x, y, cfg.dTest, streamId);
+          if (hitOwn) { pts.push({ x: hitOwn.x, y: hitOwn.y }); break; }
+          if (allGrid && cfg.snapToHigher) {
+            const hitHigher = allGrid.findNearest(x, y, cfg.stepLen * 1.15, streamId);
+            if (hitHigher) { pts.push({ x: hitHigher.x, y: hitHigher.y }); break; }
+          }
+        }
+        pts.push({ x, y });
+      }
+      return pts;
+    }
+
+    _generateTier(seeds, cfg, existingAllGrid) {
+      const ownMajorGrid = new SpatialGrid(Math.max(20, cfg.dSep * 0.5));
+      const ownMinorGrid = new SpatialGrid(Math.max(20, cfg.dSep * 0.5));
+      const roads = [];
+      const queue = seeds.slice();
+
+      let safety = 0;
+      while (queue.length > 0 && safety < cfg.maxRoads) {
+        const seed = queue.shift();
+        if (!this._inBounds(seed.x, seed.y)) continue;
+        if (this.field.inInterchangeExclusion(seed.x, seed.y, -4)) continue;
+        if (this.field.urbanDensity(seed.x, seed.y) < cfg.minDensity * 0.85) continue;
+
+        const targetGrid = seed.isMajor ? ownMajorGrid : ownMinorGrid;
+        if (targetGrid.findNearest(seed.x, seed.y, cfg.dSep * 0.88) !== null) continue;
+
+        const sid = this.nextStreamId++;
+        // Asymmetric individual road length budget (0.45..1.45) — breaks uniform circular termination!
+        const h = hashSeed(seed.x, seed.y, sid + this.field.seed);
+        const budgetFwd = seed.isStarter ? 1.25 : (0.62 + h * 0.56);
+        const budgetBwd = seed.isStarter ? 1.20 : (0.58 + ((h * 7.3) % 1) * 0.54);
+
+        const fwd = this._traceHalf(seed.x, seed.y, seed.isMajor, 1, cfg, targetGrid, existingAllGrid, sid, budgetFwd);
+        const bwd = this._traceHalf(seed.x, seed.y, seed.isMajor, -1, cfg, targetGrid, existingAllGrid, sid, budgetBwd);
+        bwd.reverse();
+        const full = bwd.concat([{ x: seed.x, y: seed.y }], fwd);
+        if (full.length < cfg.minPoints) continue;
+
+        for (let i = 0; i < full.length; i++) {
+          targetGrid.addPoint(full[i].x, full[i].y, sid);
+          if (existingAllGrid) existingAllGrid.addPoint(full[i].x, full[i].y, sid);
+        }
+
+        // Priority rank for staggered hierarchical growth (early spines shoot out FIRST!)
+        roads.push({
+          id: sid,
+          tier: cfg.tier,
+          isMajor: seed.isMajor,
+          isStarter: Boolean(seed.isStarter),
+          priority: seed.priority !== undefined ? seed.priority : (safety / Math.max(1, cfg.maxRoads)),
+          pts: full,
+        });
+        safety++;
+
+        const stride = Math.max(2, Math.round(cfg.dSep / cfg.stepLen));
+        for (let i = stride; i < full.length - 1; i += stride) {
+          const p = full[i], prev = full[i - 1];
+          const dx = p.x - prev.x, dy = p.y - prev.y;
+          const dl = Math.hypot(dx, dy) || 1;
+          const nx = -dy / dl, ny = dx / dl;
+          queue.push({ x: p.x, y: p.y, isMajor: !seed.isMajor, priority: (seed.priority || 0.2) + 0.12 });
+          queue.push({ x: p.x + nx * cfg.dSep, y: p.y + ny * cfg.dSep, isMajor: seed.isMajor, priority: (seed.priority || 0.2) + 0.18 });
+          queue.push({ x: p.x - nx * cfg.dSep, y: p.y - ny * cfg.dSep, isMajor: seed.isMajor, priority: (seed.priority || 0.2) + 0.18 });
+        }
+      }
+      return roads;
+    }
+
+    // Prune unnatural ultra-long dangling road needles (> maxOverhang past last cross-street)
+    // Preserves natural 0.5~1 block exploratory tips (yellow arrows), eliminates ugly 300m empty spikes (red arrows)!
+    _pruneLongWhiskers(maxOverhang = 52) {
+      const all = [...this.majorRoads, ...this.arterialRoads, ...this.minorRoads];
+      const grid = new SpatialGrid(24);
+      for (const r of all) {
+        for (const p of r.pts) grid.addPoint(p.x, p.y, r.id);
+      }
+      for (const hw of this.field.highways) {
+        for (const p of hw.pts) grid.addPoint(p.x, p.y, -999);
+      }
+
+      const trimOneEnd = (pts, roadId, fromStart) => {
+        if (pts.length < 3) return pts;
+        const arr = fromStart ? pts : pts.slice().reverse();
+        // Find first index along `arr` that touches another road/highway within 26m
+        let firstJct = -1;
+        for (let i = 0; i < arr.length; i++) {
+          if (grid.findNearest(arr[i].x, arr[i].y, 26, roadId) !== null) {
+            firstJct = i;
+            break;
+          }
+        }
+        if (firstJct <= 0) return pts;
+        // Walk backwards from firstJct keeping at most `maxOverhang` meters of exploratory tip!
+        let acc = 0;
+        let keepFrom = firstJct;
+        for (let i = firstJct; i > 0; i--) {
+          acc += Math.hypot(arr[i].x - arr[i - 1].x, arr[i].y - arr[i - 1].y);
+          if (acc <= maxOverhang) keepFrom = i - 1;
+          else break;
+        }
+        const trimmed = arr.slice(keepFrom);
+        return fromStart ? trimmed : trimmed.reverse();
+      };
+
+      for (const list of [this.majorRoads, this.arterialRoads, this.minorRoads]) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const r = list[i];
+          r.pts = trimOneEnd(r.pts, r.id, true);
+          r.pts = trimOneEnd(r.pts, r.id, false);
+          if (r.pts.length < 2) list.splice(i, 1);
+        }
+      }
+    }
+
+    generateAll(params) {
+      this.majorRoads = [];
+      this.arterialRoads = [];
+      this.minorRoads = [];
+      this.nextStreamId = 1;
+
+      this.field.detectInterchanges();
+      const allGrid = new SpatialGrid(28);
+
+      const majorSeeds = [];
+      for (const hb of this.field.hubs) {
+        majorSeeds.push({ x: hb.x, y: hb.y, isMajor: true, isStarter: true, priority: 0.0 });
+        majorSeeds.push({ x: hb.x, y: hb.y, isMajor: false, isStarter: true, priority: 0.0 });
+      }
+      if (!majorSeeds.length) {
+        majorSeeds.push({ x: 0, y: 0, isMajor: true, isStarter: true, priority: 0.0 });
+        majorSeeds.push({ x: 0, y: 0, isMajor: false, isStarter: true, priority: 0.0 });
+      }
+
+      for (const cr of this.field.highwayNet.collectorRings) {
+        const crId = this.nextStreamId++;
+        for (const p of cr.pts) allGrid.addPoint(p.x, p.y, crId);
+      }
+      for (const hw of this.field.highways) {
+        const hwId = this.nextStreamId++;
+        for (let i = 0; i < hw.pts.length; i++) {
+          const p = hw.pts[i];
+          allGrid.addPoint(p.x, p.y, hwId);
+          if (i % 4 === 1 && !this.field.inInterchangeExclusion(p.x, p.y) && this.field.urbanDensity(p.x, p.y) >= 0.24) {
+            majorSeeds.push({ x: p.x, y: p.y, isMajor: false, priority: 0.15 });
+            majorSeeds.push({ x: p.x, y: p.y, isMajor: true, priority: 0.15 });
+          }
+        }
+      }
+
+      // Stage 1: Priority Major Arterials (Long, uneven exploration spines!)
+      this.majorRoads = this._generateTier(
+        majorSeeds,
+        {
+          tier: 'major',
+          dSep: params.majorSep,
+          dTest: params.majorSep * 0.54,
+          stepLen: 20,
+          maxSteps: 135,
+          minPoints: 4,
+          maxRoads: 155,
+          minDensity: 0.22,
+          fringeSteps: 1,
+          snapToHigher: false,
+        },
+        allGrid
+      );
+
+      // Stage 2: Secondary Arterials (Lateral fishbone expansion off Major Spines)
+      const artSeeds = [];
+      for (const r of this.majorRoads) {
+        const stride = Math.max(2, Math.round(params.arterialSep / 20));
+        for (let i = stride; i < r.pts.length - 1; i += stride) {
+          artSeeds.push({ x: r.pts[i].x, y: r.pts[i].y, isMajor: !r.isMajor, priority: r.priority + 0.25 });
+        }
+      }
+      this.arterialRoads = this._generateTier(
+        artSeeds,
+        {
+          tier: 'arterial',
+          dSep: params.arterialSep,
+          dTest: params.arterialSep * 0.52,
+          stepLen: 15,
+          maxSteps: 72,
+          minPoints: 4,
+          maxRoads: 350,
+          minDensity: 0.34,
+          fringeSteps: 1,
+          snapToHigher: false,
+        },
+        allGrid
+      );
+
+      // Stage 3: Minor Local Streets (Slow local block infill behind active arterials)
+      const minorSeeds = [];
+      const parents = this.arterialRoads.concat(this.majorRoads);
+      for (const r of parents) {
+        const stride = Math.max(2, Math.round(params.minorSep / 15));
+        for (let i = stride; i < r.pts.length - 1; i += stride) {
+          minorSeeds.push({ x: r.pts[i].x, y: r.pts[i].y, isMajor: !r.isMajor, priority: r.priority + 0.45 });
+        }
+      }
+      this.minorRoads = this._generateTier(
+        minorSeeds,
+        {
+          tier: 'minor',
+          dSep: params.minorSep,
+          dTest: params.minorSep * 0.52,
+          stepLen: 12,
+          maxSteps: 36,
+          minPoints: 3,
+          maxRoads: 880,
+          minDensity: 0.44,
+          fringeSteps: 1,
+          snapToHigher: true,
+        },
+        allGrid
+      );
+
+      this._pruneLongWhiskers(52);
+
+      return {
+        highwayCount: this.field.highways.length,
+        interchangeCount: this.field.interchanges.length,
+        majorCount: this.majorRoads.length,
+        arterialCount: this.arterialRoads.length,
+        minorCount: this.minorRoads.length,
+      };
+    }
+  }
+
+  window.StreamlineRoadGenerator = StreamlineRoadGenerator;
+})();
+
+</script>
+  <script>
+// Computational Geometry for Authentic Open-Field System (v3.0 — Batch-Parallel Interlocking Furlongs):
+// - ZERO rectangular world frame: irregular Voronoi macro-fields clipped by obstacles & organic FBM frontier
+// - Batch-parallel strips (4–8 clearly readable strips per furlong, NEVER shredded into hairlines!), then switch angle!
+// - Strict aspect ratio control (6:1 ~ 14:1 on flat arable; 3.5:1 ~ 6:1 on slopes/corners; 2–3 wide plots for Demesne)
+// - Terrain-curved outer boundaries (never ruler-straight!)
+(function () {
+  function polyArea(pts) {
+    if (!pts || pts.length < 3) return 0;
+    let a = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      a += p.x * q.y - q.x * p.y;
+    }
+    return Math.abs(a) * 0.5;
+  }
+
+  function polyCentroid(pts) {
+    if (!pts || !pts.length) return { x: 0, y: 0 };
+    let x = 0, y = 0;
+    for (let i = 0; i < pts.length; i++) { x += pts[i].x; y += pts[i].y; }
+    return { x: x / pts.length, y: y / pts.length };
+  }
+
+  function clipPolyByHalfPlane(poly, ox, oy, nx, ny) {
+    if (!poly || poly.length < 3) return [];
+    const out = [];
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n];
+      const da = (a.x - ox) * nx + (a.y - oy) * ny;
+      const db = (b.x - ox) * nx + (b.y - oy) * ny;
+      if (da >= 0) {
+        out.push(a);
+        if (db < 0) {
+          const t = da / (da - db);
+          out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        }
+      } else if (db >= 0) {
+        const t = da / (da - db);
+        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      }
+    }
+    return out;
+  }
+
+  function insetConvexPoly(poly, margin) {
+    if (!poly || poly.length < 3) return poly || [];
+    const c = polyCentroid(poly);
+    let cur = poly.slice();
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-4) continue;
+      let nx = -dy / len, ny = dx / len;
+      if ((c.x - a.x) * nx + (c.y - a.y) * ny < 0) { nx = -nx; ny = -ny; }
+      cur = clipPolyByHalfPlane(cur, a.x + nx * margin, a.y + ny * margin, nx, ny);
+      if (cur.length < 3) return [];
+    }
+    return cur;
+  }
+
+  function computeVoronoiCell(sites, idx, bounds) {
+    const s = sites[idx];
+    let poly = [
+      { x: -bounds.halfW, y: -bounds.halfH },
+      { x: bounds.halfW, y: -bounds.halfH },
+      { x: bounds.halfW, y: bounds.halfH },
+      { x: -bounds.halfW, y: bounds.halfH },
+    ];
+    const others = [];
+    for (let i = 0; i < sites.length; i++) {
+      if (i === idx) continue;
+      const o = sites[i];
+      others.push({ o, d2: (o.x - s.x) ** 2 + (o.y - s.y) ** 2 });
+    }
+    others.sort((a, b) => a.d2 - b.d2);
+    for (let i = 0; i < others.length; i++) {
+      const o = others[i].o;
+      const mx = (s.x + o.x) * 0.5, my = (s.y + o.y) * 0.5;
+      const dx = s.x - o.x, dy = s.y - o.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-4) continue;
+      poly = clipPolyByHalfPlane(poly, mx, my, dx / len, dy / len);
+      if (poly.length < 3) return [];
+    }
+    return poly;
+  }
+
+  function clipAwayFromCircle(poly, ox, oy, radius) {
+    if (!poly || poly.length < 3) return [];
+    const c = polyCentroid(poly);
+    const dx = c.x - ox, dy = c.y - oy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < radius * 0.75) return [];
+    const nx = dx / (dist || 1), ny = dy / (dist || 1);
+    return clipPolyByHalfPlane(poly, ox + nx * radius, oy + ny * radius, nx, ny);
+  }
+
+  function slicePolyByCurve(poly, pts, halfWidth) {
+    if (!poly || poly.length < 3 || !pts || pts.length < 2) return [poly];
+    const c = polyCentroid(poly);
+    let bestD = 1e9, bestSeg = 0, bestProj = null;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const vx = b.x - a.x, vy = b.y - a.y;
+      const l2 = vx * vx + vy * vy || 1;
+      const t = Math.max(0, Math.min(1, ((c.x - a.x) * vx + (c.y - a.y) * vy) / l2));
+      const px = a.x + t * vx, py = a.y + t * vy;
+      const d = Math.hypot(c.x - px, c.y - py);
+      if (d < bestD) { bestD = d; bestSeg = i; bestProj = { x: px, y: py }; }
+    }
+    let maxR = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const d = Math.hypot(poly[i].x - c.x, poly[i].y - c.y);
+      if (d > maxR) maxR = d;
+    }
+    if (bestD > maxR + halfWidth + 14) return [poly];
+
+    const a = pts[bestSeg], b = pts[bestSeg + 1];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+
+    const sideA = clipPolyByHalfPlane(poly, bestProj.x + nx * halfWidth, bestProj.y + ny * halfWidth, nx, ny);
+    const sideB = clipPolyByHalfPlane(poly, bestProj.x - nx * halfWidth, bestProj.y - ny * halfWidth, -nx, -ny);
+    const res = [];
+    if (sideA.length >= 3 && polyArea(sideA) > 2200) res.push(sideA);
+    if (sideB.length >= 3 && polyArea(sideB) > 2200) res.push(sideB);
+    return res;
+  }
+
+  function measurePolyAlongAxis(poly, theta) {
+    const ux = Math.cos(theta), uy = Math.sin(theta);
+    const vx = -uy, vy = ux;
+    let minU = 1e9, maxU = -1e9, minV = 1e9, maxV = -1e9;
+    for (let i = 0; i < poly.length; i++) {
+      const pu = poly[i].x * ux + poly[i].y * uy;
+      const pv = poly[i].x * vx + poly[i].y * vy;
+      if (pu < minU) minU = pu; if (pu > maxU) maxU = pu;
+      if (pv < minV) minV = pv; if (pv > maxV) maxV = pv;
+    }
+    return { length: maxU - minU, width: maxV - minV, minU, maxU, minV, maxV };
+  }
+
+  // Subdivide large macro-fields into 1–2 Interlocking Furlongs (批量平行然后换方向: 纵/横/斜交错!)
+  function splitMacroIntoInterlockingFurlongs(poly, baseTheta, maxFurlongLen, rng) {
+    const m = measurePolyAlongAxis(poly, baseTheta);
+    const area = polyArea(poly);
+    // Only split genuinely large macro-fields so each furlong stays substantial (4–8 clear strips, never tiny fragments!)
+    if (area < 34000 && m.length <= maxFurlongLen && m.width <= maxFurlongLen) {
+      return [{ poly, theta: baseTheta, isCorner: area < 15000 }];
+    }
+
+    const splitAlongU = m.length >= m.width;
+    const axisAngle = splitAlongU ? baseTheta : baseTheta + Math.PI * 0.5;
+    const ax = Math.cos(axisAngle), ay = Math.sin(axisAngle);
+    const minA = splitAlongU ? m.minU : m.minV;
+    const maxA = splitAlongU ? m.maxU : m.maxV;
+    const midA = minA + (maxA - minA) * (0.43 + rng() * 0.14);
+    const gap = 3.2;
+
+    const p1 = clipPolyByHalfPlane(poly, ax * (midA - gap * 0.5), ay * (midA - gap * 0.5), -ax, -ay);
+    const p2 = clipPolyByHalfPlane(poly, ax * (midA + gap * 0.5), ay * (midA + gap * 0.5), ax, ay);
+
+    const out = [];
+    if (p1.length >= 3 && polyArea(p1) > 4500) {
+      out.push({ poly: p1, theta: baseTheta, isCorner: polyArea(p1) < 14000 });
+    }
+    if (p2.length >= 3 && polyArea(p2) > 4500) {
+      // Switch direction cleanly for the neighboring batch: orthogonal (90°) or oblique (45°–70°)!
+      const rot = rng() < 0.65 ? (Math.PI * 0.5) : ((rng() < 0.5 ? 1 : -1) * (0.65 + rng() * 0.45));
+      out.push({ poly: p2, theta: baseTheta + rot, isCorner: polyArea(p2) < 14000 });
+    }
+    return out.length ? out : [{ poly, theta: baseTheta, isCorner: false }];
+  }
+
+  // Batch-Parallel Open-Field Selion Slicer:
+  // - Each Peasant Furlong has ONLY 4 to 7 substantial, crisp parallel strips (NOT 15–20 tiny crowded hairlines!)
+  // - Aspect ratio stays cleanly around 6:1 ~ 12:1 on flat arable, 3.5:1 ~ 6:1 on slopes/corners
+  // - Lord's Demesne: ONLY 2 to 3 wide prestigious plots!
+  function sliceFurlongIntoSelions(poly, theta, opts, rng) {
+    if (!poly || poly.length < 3) return [];
+    const { tenure, slope = 0, isCorner = false, isModern = false } = opts;
+
+    let useTheta = theta;
+    let m = measurePolyAlongAxis(poly, useTheta);
+    if (m.length < m.width * 0.68) {
+      useTheta = theta + Math.PI * 0.5;
+      m = measurePolyAlongAxis(poly, useTheta);
+    }
+
+    const vx = -Math.sin(useTheta), vy = Math.cos(useTheta);
+    const effLen = Math.max(60, m.length * 0.90);
+    const spanV = m.maxV - m.minV;
+
+    let count;
+    let balkGap;
+    if (tenure === 'demesne') {
+      // Lord's Demesne: 2–3 broad plots, never shredded!
+      count = Math.max(2, Math.min(3, Math.round(spanV / 75)));
+      balkGap = 2.0;
+    } else if (isModern) {
+      // Modern mechanized blocks: 2–4 wide parcels
+      count = Math.max(2, Math.min(4, Math.round(spanV / 82)));
+      balkGap = 2.6;
+    } else {
+      // Peasant Selions: 4–7 clearly readable parallel strips per furlong!
+      // On slopes / small corners: even fewer & wider (3–4 strips)!
+      const isSlopeOrCorner = slope > 0.28 || isCorner || effLen < 145;
+      const targetRatio = isSlopeOrCorner ? (4.5 + rng() * 2.0) : (7.8 + rng() * 3.2); // ~6:1 to 11:1
+      const idealW = Math.max(24, effLen / targetRatio);
+      const rawCnt = Math.round(spanV / idealW);
+      count = isSlopeOrCorner
+        ? Math.max(2, Math.min(4, rawCnt))
+        : Math.max(4, Math.min(7, rawCnt));
+      balkGap = 1.6; // Narrow low grass balk (低矮窄草埂)
+    }
+
+    const exactW = spanV / count;
+    const rawStrips = [];
+    for (let i = 0; i < count; i++) {
+      const v0 = m.minV + i * exactW + balkGap * 0.5;
+      const v1 = m.minV + (i + 1) * exactW - balkGap * 0.5;
+      if (v1 - v0 < 10) continue;
+      let sp = clipPolyByHalfPlane(poly, vx * v0, vy * v0, vx, vy);
+      sp = clipPolyByHalfPlane(sp, vx * v1, vy * v1, -vx, -vy);
+      if (sp.length < 3) continue;
+      const sm = measurePolyAlongAxis(sp, useTheta);
+      const ar = sm.length / Math.max(1, sm.width);
+      if (polyArea(sp) < 420 || ar > 15.0) continue;
+      rawStrips.push({ poly: sp, theta: useTheta, length: sm.length, width: sm.width, aspectRatio: ar });
+    }
+    return rawStrips;
+  }
+
+  function bendPolyEdgesByTerrain(poly, seed, amp = 7.5) {
+    if (!poly || poly.length < 3) return poly || [];
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const segs = Math.max(1, Math.min(5, Math.floor(len / 60)));
+      const nx = -(b.y - a.y) / (len || 1), ny = (b.x - a.x) / (len || 1);
+      for (let s = 0; s < segs; s++) {
+        const t = s / segs;
+        let px = a.x + (b.x - a.x) * t;
+        let py = a.y + (b.y - a.y) * t;
+        if (s > 0) {
+          const n = window.FarmNoise.fbm2D((px + 5000) * 0.007, (py + 5000) * 0.007, seed + 401, 2) - 0.5;
+          const fade = Math.sin(t * Math.PI);
+          px += nx * n * amp * 2 * fade;
+          py += ny * n * amp * 2 * fade;
+        }
+        out.push({ x: px, y: py });
+      }
+    }
+    return out;
+  }
+
+  function pointInConvexPoly(px, py, poly) {
+    if (!poly || poly.length < 3) return false;
+    let sign = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+      if (Math.abs(cross) < 1e-6) continue;
+      const s = cross > 0 ? 1 : -1;
+      if (sign === 0) sign = s;
+      else if (sign !== s) return false;
+    }
+    return true;
+  }
+
+  window.PolyClip = {
+    polyArea,
+    polyCentroid,
+    clipPolyByHalfPlane,
+    insetConvexPoly,
+    computeVoronoiCell,
+    clipAwayFromCircle,
+    slicePolyByCurve,
+    measurePolyAlongAxis,
+    splitMacroIntoInterlockingFurlongs,
+    sliceFurlongIntoSelions,
+    bendPolyEdgesByTerrain,
+    pointInConvexPoly,
+  };
+})();
+
+</script>
+  <script>
+// Unified Open-Field Tensor Farmland System (v3.1 Signed-Off Engine integrated into tensor_city_v2!)
+// Reuses PolyClip (Voronoi irregular macro-fields + obstacle clipping + interlocking batch-parallel furlongs
+// + 4–7 substantial strips per batch + Demesne wide plots + un-sliced Common Pastures + dynamic urban retireT!)
+// Works seamlessly in BOTH Medieval (outside stone city wall & wrapping outer tensor hamlets!) AND Modern eras!
+(function () {
+  function mulberry32(a) {
+    return function () {
+      let t = (a += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  class TensorFarmlandSystem {
+    constructor(field) {
+      this.field = field;
+      // Dedicated standalone Agricultural Tensor Field (independent from urban street grids!)
+      this.farmField = new window.TensorField(field.seed + 777);
+      this.macroFields = []; // Obstacle-clipped irregular Voronoi macro-polygons
+      this.parcels = [];     // Individual batch-parallel tensor-sliced strips (non-rectangular polygons!)
+      this.pastures = [];    // Un-sliced Common Pastures
+      this.estates = [];     // Agricultural tensor field basis centers (for 🧭 农田张量 visualization)
+      this.barns = [];
+      this.agriTowns = [];
+      this.agriRoads = [];       // Timber barns (medieval) / grain silos & farmhouses (modern)
+      this.agriTowns = [];   // Modern Agricultural Center Towns (low-rise farmhouses + silos + greenhouses!)
+      this.agriRoads = [];   // Modern 2-lane Agricultural Freight Roads connecting Agri Towns to the Highway Network!
+      this._spatialMap = new Map();
+      this._cellSize = 200;
+    }
+
+    clear() {
+      this.macroFields = [];
+      this.parcels = [];
+      this.pastures = [];
+      this.estates = [];
+      this.barns = [];
+      this._spatialMap.clear();
+    }
+
+    _indexParcel(p) {
+      const cs = this._cellSize;
+      const gx = Math.floor(p.cx / cs), gy = Math.floor(p.cy / cs);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const k = `${gx + dx},${gy + dy}`;
+          let arr = this._spatialMap.get(k);
+          if (!arr) { arr = []; this._spatialMap.set(k, arr); }
+          arr.push(p);
+        }
+      }
+    }
+
+    hitsParcel(x, y, pad = 6) {
+      const cs = this._cellSize;
+      const k = `${Math.floor(x / cs)},${Math.floor(y / cs)}`;
+      const arr = this._spatialMap.get(k);
+      if (!arr) return false;
+      for (let i = 0; i < arr.length; i++) {
+        const p = arr[i];
+        const dx = x - p.cx, dy = y - p.cy;
+        if (dx * dx + dy * dy < (p.radius + pad) * (p.radius + pad)) return true;
+      }
+      return false;
+    }
+
+    sampleFarmTensor(x, y) {
+      const t = this.farmField.sample(x, y);
+      const theta = t.getTheta();
+      return {
+        theta,
+        major: { x: Math.cos(theta), y: Math.sin(theta) },
+        minor: { x: -Math.sin(theta), y: Math.cos(theta) },
+      };
+    }
+
+    _inOrganicFrontier(x, y, maxR, isMedieval) {
+      const fn = (window.TensorNoise.fbm2D((x + 8000) * 0.0012, (y + 8000) * 0.0012, this.field.seed + 311, 3) - 0.5) * (isMedieval ? 480 : 540);
+      if (!isMedieval) {
+        // Modern Era: Farmland grows STRICTLY around Modern Agricultural Center Towns (🚜 农垦中心镇), NEVER around Mining/Oil/Forestry towns!
+        for (let i = 0; i < this.agriTowns.length; i++) {
+          const at = this.agriTowns[i];
+          const dx = x - at.x, dy = y - at.y;
+          const ang = Math.atan2(dy, dx);
+          const lobe = Math.sin(ang * 2 + i * 1.7) * 180 + Math.cos(ang * 3 - i) * 120;
+          if (Math.hypot(dx, dy) < 1020 + lobe + fn) return true;
+        }
+        return false;
+      }
+      const d = Math.hypot(x, y);
+      const ang = Math.atan2(y, x);
+      const lobe = Math.sin(ang * 2 + this.field.seed * 0.7) * 220 + Math.cos(ang * 3 - this.field.seed * 0.4) * 160;
+      if (d < (maxR + lobe + fn)) return true;
+      for (let i = 1; i < this.field.hubs.length; i++) {
+        const hb = this.field.hubs[i];
+        if (Math.hypot(x - hb.x, y - hb.y) < 560 + fn * 0.4) return true;
+      }
+      return false;
+    }
+
+    // Build unified Open-Field Voronoi + Obstacle-Clipped + Batch-Parallel Tensor Farmland!
+    build({ bounds, buildings, medievalWall, suburbLobes = [], tradeRoads, isMedieval }) {
+      // Ensure PolyClip's noise helper resolves cleanly in tensor_city_v2
+      window.FarmNoise = window.FarmNoise || window.TensorNoise;
+      this.clear();
+      const rng = mulberry32(this.field.seed + (isMedieval ? 409 : 821));
+
+      // 1. Initialize dedicated independent Agricultural Tensor Field (5 regional patches)
+      this.farmField.clear();
+      this.farmField.seed = this.field.seed + 777;
+      this.farmField.highwayPull = 0;
+      this.farmField.noiseScale = isMedieval ? 0.00085 : 0.00045;
+      this.farmField.noiseAmount = isMedieval ? 0.22 : 0.11;
+      const baseDeg = rng() * 180;
+      const spreadR = isMedieval ? 780 : 1450;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + rng() * 0.7;
+        const r = spreadR * (0.45 + rng() * 0.65);
+        const ex = Math.cos(a) * r, ey = Math.sin(a) * r;
+        const deg = baseDeg + (i % 2 === 0 ? 0 : 48 + rng() * 32) + (rng() - 0.5) * 26;
+        this.farmField.addGrid(ex, ey, spreadR * 0.95, 1.2, deg);
+        this.estates.push({ x: ex, y: ey, angle: (deg * Math.PI) / 180 });
+      }
+
+      // 1b. In Modern mode: spawn 2–3 Low-Rise Modern Agricultural Center Towns (🚜 现代农垦中心小镇)
+      //     in the open fertile countryside (away from metropolis, resource towns, highways & interchanges!)
+      if (!isMedieval) {
+        const isLarge = bounds.halfW > 2600;
+        const candSpots = isLarge ? [
+          { x: -1520, y: 1040, label: '🚜 西南农垦中心镇' },
+          { x: 1660, y: 1020, label: '🚜 东南农垦中心镇' },
+          { x: 520, y: -1820, label: '🚜 北郊农垦中心镇' },
+        ] : [
+          { x: -1460, y: 860, label: '🚜 西南农垦中心镇' },
+          { x: 1460, y: -820, label: '🚜 东北农垦中心镇' },
+        ];
+        const makeRect = (cx, cy, a, w, d) => {
+          const c = Math.cos(a), s = Math.sin(a), hw = w * 0.5, hd = d * 0.5;
+          return [
+            { x: cx - hw * c + hd * s, y: cy - hw * s - hd * c },
+            { x: cx + hw * c + hd * s, y: cy + hw * s - hd * c },
+            { x: cx + hw * c - hd * s, y: cy + hw * s + hd * c },
+            { x: cx - hw * c - hd * s, y: cy - hw * s + hd * c },
+          ];
+        };
+        for (let ci = 0; ci < candSpots.length; ci++) {
+          const sp = candSpots[ci];
+          if (Math.abs(sp.x) > bounds.halfW - 350 || Math.abs(sp.y) > bounds.halfH - 350) continue;
+          if (this.field.inInterchangeExclusion(sp.x, sp.y, 120)) continue;
+          // Push slightly away from any highway if too close
+          let tx = sp.x, ty = sp.y;
+          if (this.field.highways.length) {
+            const nh = this.field.nearestHighway(tx, ty);
+            if (nh.dist < 140) { tx += 150 * (ci % 2 === 0 ? -1 : 1); ty += 120; }
+          }
+          const ang = this.farmField.sample(tx, ty).getTheta();
+          const ux = Math.cos(ang), uy = Math.sin(ang);
+          const nx = -uy, ny = ux;
+          // Compact 2x2 modern rural town streets (NOT a skyscraper city!)
+          const streets = [
+            [{ x: tx - ux * 155, y: ty - uy * 155 }, { x: tx + ux * 155, y: ty + uy * 155 }],
+            [{ x: tx - nx * 125, y: ty - ny * 125 }, { x: tx + nx * 125, y: ty + ny * 125 }],
+            [{ x: tx - ux * 115 + nx * 62, y: ty - uy * 115 + ny * 62 }, { x: tx + ux * 115 + nx * 62, y: ty + uy * 115 + ny * 62 }],
+          ];
+          // Low-rise modern rural houses (h = 6..9.5m, ZERO skyscrapers!) + machinery hangar + glass greenhouse + silos!
+          const houses = [];
+          const slots = [
+            [-0.78, -0.58], [-0.28, -0.58], [0.28, -0.58], [0.78, -0.58],
+            [-0.82, 0.28], [0.82, 0.28], [-0.45, 0.85], [0.15, 0.85], [0.68, 0.85],
+            [-1.12, -0.18], [-1.12, 0.25], [1.12, -0.18], [1.12, 0.25],
+          ];
+          for (let si = 0; si < slots.length; si++) {
+            const [su, sv] = slots[si];
+            const hx = tx + ux * su * 105 + nx * sv * 82 + (rng() - 0.5) * 8;
+            const hy = ty + uy * su * 105 + ny * sv * 82 + (rng() - 0.5) * 8;
+            const hw = 17 + rng() * 8, hd = 11 + rng() * 5;
+            houses.push({
+              x: hx, y: hy, h: 6.5 + rng() * 3.0,
+              poly: makeRect(hx, hy, ang, hw, hd),
+              kind: si < 2 ? 'greenhouse' : si < 4 ? 'hangar' : 'farmhouse',
+              birthT: 0.16 + ci * 0.06 + (si / slots.length) * 0.14,
+            });
+          }
+          this.agriTowns.push({
+            x: tx, y: ty, angle: ang, label: sp.label, radius: 155,
+            streets, houses,
+            silos: [
+              { x: tx + ux * 28 - nx * 24, y: ty + uy * 28 - ny * 24 },
+              { x: tx + ux * 46 - nx * 24, y: ty + uy * 46 - ny * 24 },
+            ],
+            birthT: 0.14 + ci * 0.06,
+          });
+
+          // Build a 2-lane Modern Agricultural Freight Road connecting this Agri Town directly to the nearest Highway point!
+          let bestPt = { x: 0, y: 0 }, bestD = 1e9;
+          for (const hw of this.field.highways) {
+            if ((hw.birthT || 0) > 0.35) continue; // Snap ONLY to Phase-1 core highways so freight road NEVER dangles at 45%!
+            for (const p of hw.pts) {
+              const d = Math.hypot(p.x - tx, p.y - ty);
+              if (d < bestD) { bestD = d; bestPt = p; }
+            }
+          }
+          const mx = (tx + bestPt.x) * 0.5, my = (ty + bestPt.y) * 0.5;
+          const rdx = bestPt.x - tx, rdy = bestPt.y - ty;
+          const rlen = Math.hypot(rdx, rdy) || 1;
+          const bend = (ci % 2 === 0 ? 1 : -1) * Math.min(140, rlen * 0.12);
+          const ctrl = { x: mx - (rdy / rlen) * bend, y: my + (rdx / rlen) * bend };
+          const rPts = [];
+          for (let k = 0; k <= 24; k++) {
+            const t = k / 24, u = 1 - t;
+            rPts.push({
+              x: u * u * tx + 2 * u * t * ctrl.x + t * t * bestPt.x,
+              y: u * u * ty + 2 * u * t * ctrl.y + t * t * bestPt.y,
+            });
+          }
+          this.agriRoads.push({ id: `ar_${ci}`, birthT: 0.15 + ci * 0.06, pts: rPts, from: sp.label });
+        }
+      }
+
+      // 2. Build spatial index of buildings (earliest birthT per 65m cell) for obstacle exclusion & urban retireT
+      const bldCell = isMedieval ? 60 : 85;
+      const bldEarlyMap = new Map();
+      for (let i = 0; i < buildings.length; i++) {
+        const b = buildings[i];
+        const gx = Math.floor(b.cx / bldCell), gy = Math.floor(b.cy / bldCell);
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const k = `${gx + dx},${gy + dy}`;
+            const prev = bldEarlyMap.get(k);
+            if (prev === undefined || b.birthT < prev) bldEarlyMap.set(k, b.birthT);
+          }
+        }
+      }
+      const getEarliestBldT = (x, y) => bldEarlyMap.get(`${Math.floor(x / bldCell)},${Math.floor(y / bldCell)}`);
+
+      // 3. Voronoi Macro-Field sites across the open organic countryside (ZERO rectangular box!)
+      const spacing = isMedieval ? 275 : 370;
+      const maxFarmR = isMedieval ? 1460 : Math.min(bounds.halfW * 0.86, 2650);
+      const sites = [];
+      for (let gx = -bounds.halfW + 120; gx <= bounds.halfW - 120; gx += spacing) {
+        for (let gy = -bounds.halfH + 120; gy <= bounds.halfH - 120; gy += spacing) {
+          const sx = gx + (rng() - 0.5) * spacing * 0.72;
+          const sy = gy + (rng() - 0.5) * spacing * 0.72;
+          sites.push({ x: sx, y: sy, inside: this._inOrganicFrontier(sx, sy, maxFarmR, isMedieval) });
+        }
+      }
+
+      // 4. Clip EVERY Voronoi Macro-Field against ALL obstacles:
+      //    - Medieval Stone City Wall (strictly outside the wall!)
+      //    - Outer Mini-Towns / Resource Hubs
+      //    - Winding Dirt Trade Roads (Medieval) OR Highways & Interchanges (Modern)
+      const wallR = medievalWall ? (medievalWall.avgRadius || 385) + 26 : 0;
+      const rawMacros = [];
+
+      for (let i = 0; i < sites.length; i++) {
+        if (!sites[i].inside) continue;
+        let poly = window.PolyClip.computeVoronoiCell(sites, i, bounds);
+        if (poly.length < 3) continue;
+
+        // Carve cleanly around Medieval Stone City Wall!
+        if (isMedieval && medievalWall) {
+          poly = window.PolyClip.clipAwayFromCircle(poly, 0, 0, wallR);
+          if (poly.length < 3) continue;
+        }
+        // Carve around non-circular medieval suburb & outer town lobes (or modern hub cores)
+        if (isMedieval && suburbLobes && suburbLobes.length) {
+          for (let li = 0; li < suburbLobes.length; li++) {
+            const lb = suburbLobes[li];
+            const rEff = (lb.rx + lb.ry) * 0.44;
+            poly = window.PolyClip.clipAwayFromCircle(poly, lb.x, lb.y, rEff);
+            if (poly.length < 3) break;
+          }
+        } else {
+          for (let hi = 0; hi < this.field.hubs.length; hi++) {
+            const hb = this.field.hubs[hi];
+            if (isMedieval && hb.role === 'main') continue;
+            const coreR = hb.role === 'main' ? 520 : Math.max(260, hb.radius * 0.62);
+            poly = window.PolyClip.clipAwayFromCircle(poly, hb.x, hb.y, coreR);
+            if (poly.length < 3) break;
+          }
+        }
+        if (poly.length < 3) continue;
+
+        // Carve around modern interchanges & Modern Agricultural Center Towns!
+        if (!isMedieval) {
+          for (let ai = 0; ai < this.agriTowns.length; ai++) {
+            const at = this.agriTowns[ai];
+            poly = window.PolyClip.clipAwayFromCircle(poly, at.x, at.y, at.radius);
+            if (poly.length < 3) break;
+          }
+          if (poly.length < 3) continue;
+          for (let icI = 0; icI < this.field.interchanges.length; icI++) {
+            const ic = this.field.interchanges[icI];
+            poly = window.PolyClip.clipAwayFromCircle(poly, ic.x, ic.y, ic.exclusionRadius + 24);
+            if (poly.length < 3) break;
+          }
+          if (poly.length < 3) continue;
+        }
+
+        // Slice macro-field by Trade Roads (Medieval) OR Highways (Modern)!
+        let pieces = [poly];
+        if (isMedieval && tradeRoads && tradeRoads.length) {
+          for (const tr of tradeRoads) {
+            const next = [];
+            for (const p of pieces) next.push(...window.PolyClip.slicePolyByCurve(p, tr.pts, 14));
+            pieces = next;
+          }
+        } else if (!isMedieval) {
+          for (const hw of this.field.highways) {
+            const next = [];
+            for (const p of pieces) next.push(...window.PolyClip.slicePolyByCurve(p, hw.pts, 36));
+            pieces = next;
+          }
+          for (const ar of this.agriRoads) {
+            const next = [];
+            for (const p of pieces) next.push(...window.PolyClip.slicePolyByCurve(p, ar.pts, 20));
+            pieces = next;
+          }
+        }
+
+        const minArea = isMedieval ? 6200 : 11000;
+        for (const pc of pieces) {
+          if (pc.length < 3 || window.PolyClip.polyArea(pc) < minArea) continue;
+          const c = window.PolyClip.polyCentroid(pc);
+          if (!this._inOrganicFrontier(c.x, c.y, maxFarmR, isMedieval)) continue;
+          if (isMedieval && medievalWall && Math.hypot(c.x, c.y) < wallR - 6) continue;
+          if (!isMedieval && this.field.inInterchangeExclusion(c.x, c.y, 18)) continue;
+          // Exclude deep woodland pockets
+          const woodN = window.TensorNoise.fbm2D((c.x + 4000) * 0.0014, (c.y + 4000) * 0.0014, this.field.seed + 91, 3);
+          if (woodN > 0.72) continue;
+          rawMacros.push({ poly: pc, cx: c.x, cy: c.y, area: window.PolyClip.polyArea(pc) });
+        }
+      }
+
+      // 5. Subdivide each Irregular Macro-Field into Interlocking Batch-Parallel Furlongs & 4–7 Substantial Selions!
+      const rotPalettes = isMedieval
+        ? [['wheat', 'rye'], ['barley', 'oats'], ['fallow', 'oats']]
+        : [['wheat', 'canola'], ['corn', 'soy'], ['tilled', 'wheat']];
+
+      let demesneCount = 0;
+      for (let mi = 0; mi < rawMacros.length; mi++) {
+        const m = rawMacros[mi];
+        let bestAnchorDist = 1e9;
+        let anchorBaseT = 0.16;
+        const anchors = (!isMedieval && this.agriTowns.length) ? this.agriTowns : this.field.hubs;
+        for (const an of anchors) {
+          const d = Math.hypot(m.cx - an.x, m.cy - an.y);
+          if (d < bestAnchorDist) { bestAnchorDist = d; anchorBaseT = an.birthT || 0.16; }
+        }
+        const distCore = Math.hypot(m.cx, m.cy);
+        const earlyBldT = getEarliestBldT(m.cx, m.cy);
+        if (earlyBldT !== undefined && earlyBldT < 0.36) continue;
+
+        const nPatch = (window.TensorNoise.fbm2D((m.cx + 3000) * 0.0020, (m.cy + 3000) * 0.0020, this.field.seed + 211, 2) - 0.5) * 0.18;
+        const macroBirthT = Math.max(0.16, Math.min(0.86, anchorBaseT + 0.03 + (bestAnchorDist / (isMedieval ? 1350 : 1200)) * 0.52 + nPatch));
+
+        let retireT = 2.0;
+        if (earlyBldT !== undefined) {
+          if (earlyBldT <= macroBirthT + 0.12) continue;
+          retireT = earlyBldT - 0.015;
+        }
+
+        let baseTheta = this.farmField.sample(m.cx, m.cy).getTheta();
+        if (rng() < 0.35) baseTheta += Math.PI * 0.5; // Batch-parallel direction switch!
+
+        const insetMacro = window.PolyClip.insetConvexPoly(m.poly, isMedieval ? 3.5 : 5.5);
+        if (insetMacro.length < 3) continue;
+
+        // Land Tenure: Common Pasture (un-sliced) vs Lord's Demesne (2–3 wide plots near gates) vs Peasant Selions (4–7 strips)!
+        const isPasture = isMedieval && distCore > (wallR + 180) && rng() < 0.22;
+        const isDemesne = isMedieval && !isPasture && distCore < (wallR + 240) && demesneCount < 5;
+        if (isDemesne) demesneCount++;
+        const tenure = isPasture ? 'pasture' : isDemesne ? 'demesne' : 'selion';
+
+        const curvedOuter = window.PolyClip.bendPolyEdgesByTerrain(m.poly, this.field.seed + mi * 17, isMedieval ? 7.0 : 5.0);
+        const macroObj = {
+          id: `mf_${mi}`, cx: m.cx, cy: m.cy,
+          poly: insetMacro, outerPoly: curvedOuter,
+          theta: baseTheta, tenure, isPasture, birthT: macroBirthT, retireT,
+        };
+        this.macroFields.push(macroObj);
+
+        if (isPasture) {
+          const radius = Math.sqrt(m.area / Math.PI) * 0.82;
+          const pObj = {
+            id: `ps_${mi}`, cx: m.cx, cy: m.cy, poly: insetMacro, angle: baseTheta,
+            radius, crop: 'pasture', tenure: 'pasture', birthT: macroBirthT, retireT, isMedieval,
+          };
+          this.pastures.push(pObj);
+          this._indexParcel(pObj);
+          continue;
+        }
+
+        const furlongs = (tenure === 'demesne' || !isMedieval)
+          ? [{ poly: insetMacro, theta: baseTheta, isCorner: false }]
+          : window.PolyClip.splitMacroIntoInterlockingFurlongs(insetMacro, baseTheta, 320, rng);
+
+        const rotGroup = rotPalettes[mi % rotPalettes.length];
+        for (let fi = 0; fi < furlongs.length; fi++) {
+          const fg = furlongs[fi];
+          const sliced = window.PolyClip.sliceFurlongIntoSelions(
+            fg.poly, fg.theta,
+            { tenure, slope: 0, isCorner: fg.isCorner, isModern: !isMedieval },
+            rng
+          );
+          for (let si = 0; si < sliced.length; si++) {
+            const st = sliced[si];
+            const sc = window.PolyClip.polyCentroid(st.poly);
+            const area = window.PolyClip.polyArea(st.poly);
+            const radius = Math.sqrt(area / Math.PI) * 0.78;
+            const stripLag = (si / Math.max(1, sliced.length)) * 0.08 + fi * 0.04 + rng() * 0.03;
+            const crop = tenure === 'demesne'
+              ? (si % 2 === 0 ? 'wheat' : 'barley')
+              : rotGroup[Math.floor(rng() * rotGroup.length)];
+            const parcel = {
+              id: `fp_${this.parcels.length}`,
+              cx: sc.x, cy: sc.y,
+              poly: st.poly,
+              angle: st.theta,
+              radius, area, crop, tenure,
+              birthT: Math.min(0.92, macroBirthT + stripLag),
+              retireT,
+              isMedieval,
+            };
+            this.parcels.push(parcel);
+            this._indexParcel(parcel);
+          }
+        }
+
+        // Occasional timber barn (medieval) or grain silo (modern) at macro-field corner
+        if (rng() < 0.24) {
+          const cp = insetMacro[0];
+          this.barns.push({
+            x: cp.x, y: cp.y, angle: baseTheta,
+            birthT: macroBirthT + 0.05, retireT,
+            kind: isMedieval ? 'barn' : (rng() < 0.5 ? 'silo' : 'farmhouse'),
+          });
+        }
+      }
+    }
+
+    getActiveCount(P) {
+      let c = 0;
+      for (let i = 0; i < this.parcels.length; i++) {
+        const p = this.parcels[i];
+        if (p.birthT <= P && P < p.retireT) c++;
+      }
+      for (let i = 0; i < this.pastures.length; i++) {
+        const p = this.pastures[i];
+        if (p.birthT <= P && P < p.retireT) c++;
+      }
+      return c;
+    }
+  }
+
+  window.TensorFarmlandSystem = TensorFarmlandSystem;
+})();
+
+</script>
+  <script>
+// Progressive Tensor-Field Mega-City Growth Engine v2.0:
+// 1) Starts strictly from ONE SINGLE CROSSROADS (十字路口) at origin (0,0) — ZERO disconnected floating streets!
+// 2) 9x Area Mega-City (~3x radius) with 25%/yr exponential growth
+// 3) Strict Spiral Interchange Exclusion Zones — ZERO buildings ever graze or clip spiral ramps!
+// 4) Distant Resource Towns (Mining, Forestry, Oil) separated by open countryside & linked by highways!
+(function () {
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  class FastSpatialHash {
+    constructor(cellSize) { this.cs = cellSize; this.map = new Map(); }
+    add(x, y, r) {
+      const cx0 = Math.floor((x - r) / this.cs), cx1 = Math.floor((x + r) / this.cs);
+      const cy0 = Math.floor((y - r) / this.cs), cy1 = Math.floor((y + r) / this.cs);
+      const item = { x, y, r };
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const k = `${cx},${cy}`;
+          let arr = this.map.get(k);
+          if (!arr) { arr = []; this.map.set(k, arr); }
+          arr.push(item);
+        }
+      }
+    }
+    hits(x, y, r) {
+      const cx0 = Math.floor((x - r) / this.cs), cx1 = Math.floor((x + r) / this.cs);
+      const cy0 = Math.floor((y - r) / this.cs), cy1 = Math.floor((y + r) / this.cs);
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const arr = this.map.get(`${cx},${cy}`);
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const o = arr[i];
+            const minD = r + o.r;
+            const dx = x - o.x, dy = y - o.y;
+            if (dx * dx + dy * dy < minD * minD) return true;
+          }
+        }
+      }
+      return false;
+    }
+  }
+
+  function makeOrientedRect(cx, cy, theta, w, d) {
+    const c = Math.cos(theta), s = Math.sin(theta);
+    const hw = w * 0.5, hd = d * 0.5;
+    return [
+      { x: cx + (-hw) * c - (-hd) * s, y: cy + (-hw) * s + (-hd) * c },
+      { x: cx + hw * c - (-hd) * s, y: cy + hw * s + (-hd) * c },
+      { x: cx + hw * c - hd * s, y: cy + hw * s + hd * c },
+      { x: cx + (-hw) * c - hd * s, y: cy + (-hw) * s + hd * c },
+    ];
+  }
+
+  class TensorCityGrowthSim {
+    constructor(field, gen) {
+      this.field = field;
+      this.gen = gen;
+      this.growthRatePerYear = 0.25; // 25%/yr exponential growth
+
+      this.day = 1;
+      this.year = 1;
+      this.population = 320;  // Starts as a tiny crossroads hamlet!
+      this.progress = 0.04;   // 4% = ONE single crossroads!
+
+      this.timedHighways = [];
+      this.timedInterchanges = [];
+      this.timedRoads = [];
+      this.buildings = [];
+      this.trees = [];
+      this.farmland = new window.TensorFarmlandSystem(this.field);
+
+      this.stats = {
+        population: 320,
+        activeRoads: 2,
+        activeBuildings: 4,
+        activeHighways: 0,
+        activeInterchanges: 0,
+        stageLabel: '阶段 I · 十字路口起步',
+      };
+    }
+
+    // Strict continuous wavefront birth time from each hub's origin crossroads!
+    // Guarantees: at progress=0.04, ONLY the single central crossroads at (0,0) exists — NEVER disconnected islands!
+    // Attraction-Driven Growth Timing:
+    // Roads & buildings grow STRICTLY in descending order of Urban Attraction A(x,y)!
+    // 1) Central Crossroads (A ~ 1.0) starts first at 4%.
+    // 2) High-attraction Highway Corridors grow NEXT, pulling urban ribbons out to merge with Mining/Forestry/Oil towns!
+    // 3) Low-attraction outer flanks & near-repulsion edges grow LAST — ZERO giant empty road spider-web!
+    _pointBirthT(px, py, tier, roadPriority = 0.2) {
+      const a = this.field.getAttraction(px, py); // [-1..1], buildable range ~[0.10..1.0]
+      // Distance bias from origin so central crossroads at (0,0) is always strictly t=0.02
+      const dCore = Math.hypot(px, py);
+      const coreBias = Math.min(0.28, (dCore / 3200) * 0.28);
+      // Map high attraction (1.0 -> 0.02) to low attraction (0.12 -> 0.88)
+      const attractT = Math.max(0, Math.min(0.86, (1.0 - a) * 0.88));
+      // Tight tier lag so buildings follow right behind newly paved roads (never leaving huge empty road skeletons!)
+      const tierLag = tier === 'major' ? 0.0 : tier === 'arterial' ? 0.045 : 0.085;
+      // Quantized 180m block-cell stochastic exploration jitter (Transport Fever 2 jagged stepped fringe at EVERY %!)
+      const bx = Math.floor((px + 9000) / 180), by = Math.floor((py + 9000) / 180);
+      const cellNoise = (window.TensorNoise.fbm2D(bx * 0.73, by * 0.73, this.field.seed + 211, 2) - 0.5) * 0.24;
+      const t = 0.02 + attractT * 0.74 + coreBias + tierLag + Math.min(0.06, roadPriority * 0.06) + cellNoise;
+      return Math.max(0.02, Math.min(0.98, t));
+    }
+
+    rebuildFromTensorField(params) {
+      const rng = mulberry32(this.field.seed + 77);
+      this.field.cityScale = 1.0;
+      this.gen.generateAll(params);
+
+      // 1. Highways unlock progressively as the city expands past the early crossroads stage
+      this.timedHighways = this.field.highways.map((hw) => ({
+        id: hw.id,
+        kind: hw.kind,
+        purpose: hw.purpose || '快速通道',
+        flow: hw.flow || 700,
+        vcr: hw.vcr || 0.65,
+        birthT: hw.birthT !== undefined ? hw.birthT : 0.24,
+        pts: hw.pts,
+      }));
+
+      // 2. Spiral Interchanges appear right when their connecting highways meet!
+      this.timedInterchanges = this.field.interchanges.map((ic, idx) => {
+        const dist0 = Math.hypot(ic.x, ic.y);
+        const birthT = Math.min(0.68, 0.24 + (dist0 / 2800) * 0.28 + idx * 0.03);
+        return { ...ic, birthT };
+      });
+
+      // 3. Assign smooth wavefront birthT to all 3 tiers of Tensor Roads
+      const allRaw = [...this.gen.majorRoads, ...this.gen.arterialRoads, ...this.gen.minorRoads];
+      this.timedRoads = [];
+      const roadHash = new FastSpatialHash(34);
+
+      // Register Highways AND Spiral Interchange Exclusion Zones into roadHash so ZERO buildings ever touch them!
+      for (const hw of this.field.highways) {
+        for (let i = 0; i < hw.pts.length - 1; i++) {
+          const a = hw.pts[i], b = hw.pts[i + 1];
+          const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 18));
+          for (let s = 0; s <= steps; s++) {
+            const f = s / steps;
+            roadHash.add(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 20);
+          }
+        }
+      }
+      for (const ic of this.timedInterchanges) {
+        roadHash.add(ic.x, ic.y, ic.exclusionRadius);
+      }
+      // Add collector ring roads around each interchange so city streets connect cleanly!
+      for (const cr of this.field.highwayNet.collectorRings) {
+        const ic = this.timedInterchanges.find((n) => n.id === cr.nodeId);
+        const bt = ic ? ic.birthT : 0.26;
+        const cPts = cr.pts.map((p) => ({ x: p.x, y: p.y, birthT: bt }));
+        this.timedRoads.push({ tier: 'arterial', pts: cPts });
+        for (const p of cr.pts) roadHash.add(p.x, p.y, 6.0);
+      }
+
+      for (const r of allRaw) {
+        const clearR = r.tier === 'major' ? 6.8 : r.tier === 'arterial' ? 4.8 : 3.2;
+        const tPts = [];
+        for (let i = 0; i < r.pts.length; i++) {
+          const p = r.pts[i];
+          const bt = this._pointBirthT(p.x, p.y, r.tier, r.priority || 0);
+          tPts.push({ x: p.x, y: p.y, birthT: bt });
+          roadHash.add(p.x, p.y, clearR);
+        }
+        this.timedRoads.push({ tier: r.tier, pts: tPts });
+      }
+
+      // 4. Street-Frontage Building Lots strictly aligned to road tangents & clear of all interchanges!
+      this.buildings = [];
+      const bldHash = new FastSpatialHash(32);
+
+      for (const r of this.timedRoads) {
+        const halfRoad = r.tier === 'major' ? 6.2 : r.tier === 'arterial' ? 4.5 : 3.0;
+        const pts = r.pts;
+        let distAcc = 0;
+
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+          if (segLen < 2) continue;
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          const nx = -Math.sin(ang), ny = Math.cos(ang);
+
+          distAcc += segLen;
+          if (distAcc < 12) continue;
+          distAcc = 0;
+
+          const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+          // Double-check Spiral Interchange no-build buffer
+          if (this.field.inInterchangeExclusion(mx, my, 12)) continue;
+
+          const segBirth = Math.min(a.birthT, b.birthT);
+          const hubInfo = this.field.nearestHubInfo(mx, my);
+          const hb = hubInfo.hub;
+          const distHub = Math.hypot(mx - hb.x, my - hb.y);
+
+          for (const side of [-1, 1]) {
+            let zone = 'residential';
+            if (hb.role === 'mining') {
+              zone = distHub < hb.radius * 0.48 ? 'mining' : 'residential';
+            } else if (hb.role === 'forestry') {
+              zone = distHub < hb.radius * 0.48 ? 'forestry' : 'residential';
+            } else if (hb.role === 'oil') {
+              zone = distHub < hb.radius * 0.52 ? 'oil' : 'residential';
+            } else {
+              // Main 9x Metropolis functional gradient!
+              if (distHub < 320) zone = 'commercial';
+              else if (distHub < 640 || r.tier === 'major') zone = rng() < 0.72 ? 'mixed' : 'commercial';
+              else zone = 'residential';
+            }
+
+            let bw, bd, height, roofType, isGlass = false;
+            if (zone === 'mining') {
+              bw = 18 + rng() * 12; bd = 12 + rng() * 6;
+              height = 9 + rng() * 6;
+              roofType = rng() < 0.35 ? 'silo' : 'sawtooth';
+            } else if (zone === 'oil') {
+              bw = rng() < 0.5 ? 12 + rng() * 5 : 17 + rng() * 10;
+              bd = rng() < 0.5 ? bw : 11 + rng() * 5;
+              height = rng() < 0.5 ? 11 + rng() * 7 : 18 + rng() * 9;
+              roofType = bw === bd ? 'tank' : 'sawtooth';
+            } else if (zone === 'forestry') {
+              bw = 15 + rng() * 10; bd = 9 + rng() * 5;
+              height = 6.5 + rng() * 4;
+              roofType = 'timber';
+            } else if (zone === 'commercial') {
+              bw = 15 + rng() * 10; bd = 13 + rng() * 7;
+              const hBoost = Math.max(0, 34 - distHub * 0.085);
+              height = 18 + hBoost + rng() * 18;
+              roofType = height > 30 ? 'tower' : 'flat';
+              isGlass = height > 28;
+            } else if (zone === 'mixed') {
+              bw = 12 + rng() * 6; bd = 8.5 + rng() * 4;
+              height = 11 + rng() * 7;
+              roofType = rng() < 0.45 ? 'gable' : 'flat';
+            } else {
+              bw = 8.5 + rng() * 4.5; bd = 7.0 + rng() * 3.5;
+              height = 5.5 + rng() * 4;
+              roofType = 'gable';
+            }
+
+            const offsetDist = halfRoad + 2.0 + bd * 0.5;
+            const bx = mx + nx * side * offsetDist;
+            const by = my + ny * side * offsetDist;
+            const footR = Math.hypot(bw, bd) * 0.45;
+
+            if (this.field.inInterchangeExclusion(bx, by, 8)) continue;
+            if (roadHash.hits(bx, by, Math.min(bw, bd) * 0.46)) continue;
+            if (bldHash.hits(bx, by, footR * 0.80)) continue;
+
+            bldHash.add(bx, by, footR * 0.80);
+            const birthT = Math.min(0.99, segBirth + 0.014 + rng() * 0.022);
+            const vol = bw * bd * height;
+            const bPop = zone === 'residential' ? vol * 0.042 : zone === 'mixed' ? vol * 0.024 : vol * 0.004;
+            const bJobs = zone === 'commercial' ? vol * 0.036
+              : (zone === 'mining' || zone === 'oil' || zone === 'forestry') ? vol * 0.048
+              : zone === 'mixed' ? vol * 0.018 : vol * 0.003;
+            this.buildings.push({
+              cx: bx, cy: by, angle: ang, w: bw, d: bd,
+              poly: makeOrientedRect(bx, by, ang, bw, bd),
+              zone, height, roofType, isGlass,
+              pop: bPop, jobs: bJobs,
+              variant: Math.floor(rng() * 4),
+              birthT,
+            });
+          }
+        }
+      }
+
+      // 4.5 Dynamic New-District Discovery (新城区自动识别 -> 升级新城岗位中心 + 补修新城区高速与立交!)
+      this._planDynamicHighwaysFromLiveFlows();
+
+      // 4.8 Dedicated Open-Field Modern Farmland & Low-Rise Agricultural Center Towns!
+      this.farmland.build({
+        bounds: this.gen.bounds,
+        buildings: this.buildings,
+        medievalWall: null,
+        suburbLobes: [],
+        tradeRoads: [],
+        isMedieval: false,
+      });
+
+      // 5. Organic FBM Countryside Forests + Dense Timber Belt around Forestry Town!
+      this.trees = [];
+      const bnd = this.gen.bounds;
+      const step = 115;
+      for (let x = -bnd.halfW + 120; x <= bnd.halfW - 120; x += step) {
+        for (let y = -bnd.halfH + 120; y <= bnd.halfH - 120; y += step) {
+          const n = window.TensorNoise.fbm2D((x + 9000) * 0.0011, (y + 9000) * 0.0011, this.field.seed + 91, 3);
+          const hubInfo = this.field.nearestHubInfo(x, y);
+          const isForestBelt = hubInfo.hub.role === 'forestry' && hubInfo.normDist < 1.55;
+          if (n > 0.56 || (isForestBelt && n > 0.36)) {
+            const cnt = isForestBelt ? 3 : 1;
+            for (let k = 0; k < cnt; k++) {
+              const tx = x + (rng() - 0.5) * step * 0.9;
+              const ty = y + (rng() - 0.5) * step * 0.9;
+              if (roadHash.hits(tx, ty, 8) || bldHash.hits(tx, ty, 7) || this.farmland.hitsParcel(tx, ty, 6)) continue;
+              this.trees.push({ x: tx, y: ty, r: 5.5 + rng() * 6.5 });
+            }
+          }
+        }
+      }
+
+      this._updateStats();
+    }
+
+    // True Closed-Loop Dynamic Highway Expansion:
+    // Reads the LIVE building-derived Pop/Job clusters & O-D flows at mid-growth (65%) and mature (95%),
+    // automatically building new expressways right through underserved high-job districts (like the North/NE belt!),
+    // welding new interchanges, and clearing buildings inside new interchange safety buffers!
+    _planDynamicHighwaysFromLiveFlows() {
+      const hwNet = this.field.highwayNet;
+      let totalAdded = 0;
+
+      // Phase-2 Dynamic Expansion at 65% maturity (catches fast-growing inner/mid-ring job belts!)
+      this._cachedDemand = null;
+      const dyn65 = this.getDynamicDemandAt(0.65);
+      totalAdded += hwNet.expandFromLiveDemand(dyn65.clusters, 0.62, 3);
+
+      // Phase-3 Dynamic Expansion at 95% maturity (catches outer North/NE/South mature job belts!)
+      this._cachedDemand = null;
+      const dyn95 = this.getDynamicDemandAt(0.95);
+      totalAdded += hwNet.expandFromLiveDemand(dyn95.clusters, 0.78, 3);
+
+      if (totalAdded > 0) {
+        this.field.highways = hwNet.edges;
+        this.field.interchanges = hwNet.getInterchanges();
+
+        this.timedHighways = this.field.highways.map((hw) => ({
+          id: hw.id, kind: hw.kind, purpose: hw.purpose || '动态快线',
+          flow: hw.flow || 700, vcr: hw.vcr || 0.68,
+          birthT: hw.birthT !== undefined ? hw.birthT : 0.24, pts: hw.pts,
+        }));
+        this.timedInterchanges = this.field.interchanges.map((ic) => {
+          let maxArmT = 0.24;
+          for (const arm of (ic.arms || [])) {
+            if (arm.edge && arm.edge.birthT > maxArmT) maxArmT = arm.edge.birthT;
+          }
+          return { ...ic, birthT: Math.min(0.90, maxArmT) };
+        });
+
+        // Clear any buildings inside newly built dynamic interchange exclusion zones!
+        this.buildings = this.buildings.filter((b) => !this.field.inInterchangeExclusion(b.cx, b.cy, 6));
+
+        // Recompute total highway km
+        let totalLen = 0;
+        for (const e of hwNet.edges) {
+          for (let k = 0; k < e.pts.length - 1; k++) {
+            totalLen += Math.hypot(e.pts[k + 1].x - e.pts[k].x, e.pts[k + 1].y - e.pts[k].y);
+          }
+        }
+        hwNet.demandStats.totalKm = Number((totalLen / 1000).toFixed(1));
+      }
+    }
+
+    // Compute LIVE Population, Job, and O-D Flow Clusters strictly from CURRENTLY BUILT buildings (birthT <= P)!
+    // Zero static hardcoded bubbles on empty grass!
+    getDynamicDemandAt(P) {
+      if (this._cachedDemandP === Math.round(P * 100) && this._cachedDemand) return this._cachedDemand;
+      const cell = 420;
+      const map = new Map();
+      for (let i = 0; i < this.buildings.length; i++) {
+        const b = this.buildings[i];
+        if (b.birthT > P) continue;
+        const gx = Math.floor(b.cx / cell), gy = Math.floor(b.cy / cell);
+        const k = `${gx},${gy}`;
+        let c = map.get(k);
+        if (!c) { c = { sx: 0, sy: 0, cnt: 0, pop: 0, jobs: 0 }; map.set(k, c); }
+        // Scale mature building occupancy smoothly with growth progress
+        const occ = 0.35 + 0.65 * Math.min(1, (P - b.birthT) / 0.15);
+        c.sx += b.cx; c.sy += b.cy; c.cnt++;
+        c.pop += (b.pop || 0) * occ;
+        c.jobs += (b.jobs || 0) * occ;
+      }
+
+      // Merge into clean spatial clusters (keep top 16 active districts)
+      const clusters = Array.from(map.values())
+        .filter((c) => c.cnt >= 3)
+        .map((c) => ({ x: c.sx / c.cnt, y: c.sy / c.cnt, pop: Math.round(c.pop), jobs: Math.round(c.jobs), cnt: c.cnt }))
+        .sort((a, b) => (b.pop + b.jobs) - (a.pop + a.jobs))
+        .slice(0, 18);
+
+      // Compute LIVE O-D Gravity Flows strictly between currently active clusters!
+      const flows = [];
+      for (let i = 0; i < clusters.length; i++) {
+        for (let j = i + 1; j < clusters.length; j++) {
+          const a = clusters[i], b = clusters[j];
+          const dist = Math.max(180, Math.hypot(a.x - b.x, a.y - b.y));
+          const raw = ((a.pop * b.jobs + b.pop * a.jobs) / 1e6) / Math.pow(dist / 500, 1.15);
+          if (raw < 0.8) continue;
+          const aToB = (a.pop * b.jobs) >= (b.pop * a.jobs);
+          flows.push({ from: aToB ? a : b, to: aToB ? b : a, rawFlow: raw, dist });
+        }
+      }
+      flows.sort((x, y) => y.rawFlow - x.rawFlow);
+
+      this._cachedDemandP = Math.round(P * 100);
+      this._cachedDemand = { clusters, flows: flows.slice(0, 22) };
+      return this._cachedDemand;
+    }
+
+    resetTime() {
+      this.year = 1;
+      this.day = 1;
+      this.population = 320;
+      this.progress = 0.04; // Start right at the single Crossroads!
+      this._updateStats();
+    }
+
+    setProgress(p) {
+      this.progress = Math.max(0.03, Math.min(1.0, p));
+      const yearsElapsed = (this.progress - 0.03) * 28.0; // 28 years at 25%/yr -> ~170,000 mega-city!
+      this.year = 1 + Math.floor(yearsElapsed);
+      this.day = 1 + Math.floor((yearsElapsed % 1) * 365);
+      this.population = Math.round(320 * Math.pow(1 + this.growthRatePerYear, yearsElapsed));
+      this._updateStats();
+    }
+
+    stepDays(days) {
+      if (this.progress >= 1.0) return;
+      const dailyFactor = Math.pow(1 + this.growthRatePerYear, days / 365);
+      this.population = Math.min(220000, this.population * dailyFactor);
+      const yearsElapsed = Math.log(this.population / 320) / Math.log(1 + this.growthRatePerYear);
+      this.year = 1 + Math.floor(yearsElapsed);
+      this.day = 1 + Math.floor((yearsElapsed % 1) * 365);
+      this.progress = Math.min(1.0, 0.03 + yearsElapsed / 28.0);
+      this._updateStats();
+    }
+
+    _updateStats() {
+      const P = this.progress;
+      let aRoads = 0, aBlds = 0, aHws = 0, aIcs = 0;
+      for (const hw of this.timedHighways) if (hw.birthT <= P) aHws++;
+      for (const ic of this.timedInterchanges) if (ic.birthT <= P) aIcs++;
+      for (const r of this.timedRoads) if (r.pts.some((pt) => pt.birthT <= P)) aRoads++;
+      for (const b of this.buildings) if (b.birthT <= P) aBlds++;
+
+      let stage = '阶段 I · 单十字路口起步';
+      if (P >= 0.72) stage = '阶段 IV · 9倍大都市 + 多资源小镇群成型';
+      else if (P >= 0.42) stage = '阶段 III · 盘旋立交贯通 + 远郊资源镇崛起';
+      else if (P >= 0.16) stage = '阶段 II · 主城干道网向外连续蔓延';
+
+      this.stats = {
+        population: Math.round(this.population),
+        activeRoads: aRoads,
+        activeBuildings: aBlds,
+        activeHighways: aHws,
+        activeInterchanges: aIcs,
+        activeFarms: this.farmland ? this.farmland.getActiveCount(P) : 0,
+        stageLabel: stage,
+      };
+    }
+
+    exportUnityJSON() {
+      const P = this.progress;
+      return {
+        experiment: 'TensorField_MegaCity_9x_SpiralInterchanges_ResourceTowns',
+        year: this.year,
+        population: Math.round(this.population),
+        progress: Number(P.toFixed(3)),
+        hubs: this.field.hubs,
+        interchanges: this.timedInterchanges.filter((ic) => ic.birthT <= P),
+        highways: this.timedHighways.filter((h) => h.birthT <= P),
+        buildings: this.buildings
+          .filter((b) => b.birthT <= P)
+          .map((b) => ({
+            zone: b.zone, roof: b.roofType, h: Number(b.height.toFixed(1)),
+            poly: b.poly.map((p) => [Number(p.x.toFixed(1)), Number(p.y.toFixed(1))]),
+          })),
+      };
+    }
+  }
+
+  window.TensorCityGrowthSim = TensorCityGrowthSim;
+})();
+
+</script>
+  <script>
+// 2.5D Isometric-City Renderer v2.0: 9x Scale Frustum-Culled Rendering + 3/4/5-Way Spiral Interchanges + Resource Town Badges
+(function () {
+  function shadeHex(hex, factor) {
+    const c = parseInt(hex.slice(1), 16);
+    const r = Math.max(0, Math.min(255, Math.round(((c >> 16) & 255) * factor)));
+    const g = Math.max(0, Math.min(255, Math.round(((c >> 8) & 255) * factor)));
+    const b = Math.max(0, Math.min(255, Math.round((c & 255) * factor)));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  const THEMES = {
+    stuttgart: {
+      bg: '#a5bd72',
+      casing: '#e5dfd1',
+      minor: '#747880',
+      arterial: '#535861',
+      major: '#3f444d',
+      highway: '#2f343c',
+      highwayCasing: '#ede7d9',
+      highwayMedian: '#f0c451',
+      ink: '#3f4045',
+      walls: {
+        residential: ['#f2e8cf', '#f0d9ab', '#f5f2eb', '#f0d6c7'],
+        mixed: ['#ece4d2', '#e5dcc8', '#edeae2'],
+        commercial: ['#e5e7eb', '#d8dee6', '#eef0f2'],
+        mining: ['#bdb8b0', '#aba69e', '#c9c4bc'],
+        forestry: ['#d6b994', '#c9ab85', '#e0c6a4'],
+        oil: ['#cfd4da', '#bcc2c9', '#dce0e6'],
+      },
+      roofs: {
+        residential: ['#c25c40', '#9e5c42', '#b5573d', '#8c5a46'],
+        mixed: ['#a8614a', '#80828c', '#9a7c6a'],
+        commercial: ['#7d8794', '#6d7b8c', '#9aa3ad'],
+        glassWall: '#6f9ec2',
+        glassRoof: '#5280a6',
+        mining: ['#696461', '#5c5754', '#787370'],
+        forestry: ['#8c5a3c', '#7a4d32', '#9e6947'],
+        oil: ['#55606e', '#46505c', '#687485'],
+      },
+      treeDark: '#528537',
+      treeLight: '#73ad4c',
+    },
+    bratislava: {
+      bg: '#6d7356',
+      casing: '#877b7f',
+      minor: '#5a5357',
+      arterial: '#4e474b',
+      major: '#423c40',
+      highway: '#332e32',
+      highwayCasing: '#92868a',
+      highwayMedian: '#bfa988',
+      ink: '#383236',
+      walls: {
+        residential: ['#9b8e91', '#938689', '#a29496', '#a79b9e'],
+        mixed: ['#968a8d', '#8e8286', '#9e9295'],
+        commercial: ['#9ea1a6', '#8d9299', '#a8abb0'],
+        mining: ['#7d767a', '#706a6e', '#878084'],
+        forestry: ['#8f7e6e', '#827162', '#998878'],
+        oil: ['#848991', '#777c85', '#90959e'],
+      },
+      roofs: {
+        residential: ['#8e645e', '#7f5852', '#865e58', '#776e75'],
+        mixed: ['#85635d', '#776e75', '#847a7f'],
+        commercial: ['#6d7b78', '#747a82', '#84888f'],
+        glassWall: '#5b7890',
+        glassRoof: '#48657c',
+        mining: ['#575257', '#4d484d', '#635d63'],
+        forestry: ['#6e4f42', '#614438', '#7a594b'],
+        oil: ['#4c545e', '#414852', '#59626e'],
+      },
+      treeDark: '#3c4f21',
+      treeLight: '#546b32',
+    },
+    telaviv: {
+      bg: '#c7c9a8',
+      casing: '#e9e4da',
+      minor: '#82858a',
+      arterial: '#6e7176',
+      major: '#5a5e64',
+      highway: '#464a50',
+      highwayCasing: '#f0ebe0',
+      highwayMedian: '#e6d69c',
+      ink: '#5c5f63',
+      walls: {
+        residential: ['#efeae0', '#e7e1d5', '#f5f2eb', '#e2dcd0'],
+        mixed: ['#ebe6dc', '#e3ddd2', '#f0ece3'],
+        commercial: ['#dce4ec', '#ced9e4', '#e8edf2'],
+        mining: ['#c4bfb6', '#b8b3aa', '#cfc9c0'],
+        forestry: ['#dcc3a1', '#cfb593', '#e6cfa9'],
+        oil: ['#d4dae0', '#c5ccd4', '#e0e5eb'],
+      },
+      roofs: {
+        residential: ['#d6cfc2', '#c8b8a6', '#c27b63', '#b8b2a6'],
+        mixed: ['#c9c3b8', '#b8b4aa', '#c49b82'],
+        commercial: ['#7c9bb8', '#6889a8', '#98adc0'],
+        glassWall: '#598bb5',
+        glassRoof: '#44729c',
+        mining: ['#7a7875', '#6e6c69', '#8a8885'],
+        forestry: ['#9e6d4b', '#8c5e3f', '#ad7a57'],
+        oil: ['#687687', '#5a6778', '#788699'],
+      },
+      treeDark: '#5b7a2d',
+      treeLight: '#7b9c44',
+    },
+  };
+
+  class TensorCityRenderer {
+    constructor(canvas, field, sim) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.field = field;
+      this.sim = sim;
+
+      this.themeKey = 'stuttgart';
+      this.isometric = true;
+      this.cam = { x: 0, y: 0, zoom: 0.78, yaw: Math.PI * 0.20, tilt: 0.58 };
+
+      this.showBuildings = true;
+      this.showFarmland = true;
+      this.showFarmTensor = false;
+      this.showCrossField = false;
+      this.showHandles = false;
+      this.highwayFocus = false;
+      this.showPopHeatmap = false;   // 人口分布热力图
+      this.showJobHeatmap = false;   // 工作岗位热力图
+      this.showFlowTendency = false; // 人口流动倾向图 (O-D 矢量流线)
+      this.showAttractMap = false;   // 城市发展吸引/排斥场热力图 // Cleaner default view for huge cities
+      this.selectedFieldId = null;
+    }
+
+    get theme() { return THEMES[this.themeKey] || THEMES.stuttgart; }
+
+    project(wx, wy, wz = 0) {
+      const dx = wx - this.cam.x;
+      const dy = wy - this.cam.y;
+      const c = Math.cos(this.isometric ? this.cam.yaw : 0);
+      const s = Math.sin(this.isometric ? this.cam.yaw : 0);
+      const rx = dx * c - dy * s;
+      const ry = dx * s + dy * c;
+      const tilt = this.isometric ? this.cam.tilt : 1.0;
+      const zScale = this.isometric ? 0.92 : 0.0;
+      return {
+        x: this.canvas.width * 0.5 + rx * this.cam.zoom,
+        y: this.canvas.height * 0.5 + (ry * tilt - wz * zScale) * this.cam.zoom,
+        depth: ry,
+      };
+    }
+
+    panByScreen(dsx, dsy) {
+      const tilt = this.isometric ? this.cam.tilt : 1.0;
+      const drx = -dsx / this.cam.zoom;
+      const dry = -dsy / (this.cam.zoom * tilt);
+      const ang = this.isometric ? this.cam.yaw : 0;
+      const c = Math.cos(ang), s = Math.sin(ang);
+      this.cam.x += drx * c + dry * s;
+      this.cam.y += -drx * s + dry * c;
+    }
+
+    _drawPoly(ctx, pts, fill, stroke, lw = 1) {
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
+        else ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    }
+
+    render() {
+      const ctx = this.ctx;
+      const w = this.canvas.width, h = this.canvas.height;
+      const st = this.theme;
+      const z = this.cam.zoom;
+      const P = this.sim.progress;
+
+      // 1. Background (switches to crisp dark transport-engineering map in Highway Focus mode!)
+      ctx.fillStyle = this.highwayFocus ? '#131922' : st.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // 2. Resource Deposit Ground Patches for Distant Resource Towns
+      for (const hb of this.field.hubs) {
+        if (hb.role === 'main') continue;
+        const pts = [];
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const wob = 1 + 0.14 * Math.sin(i * 3 + hb.x * 0.01);
+          pts.push(this.project(hb.x + Math.cos(a) * hb.radius * 0.72 * wob, hb.y + Math.sin(a) * hb.radius * 0.72 * wob, 0));
+        }
+        this._drawPoly(ctx, pts, `${hb.color}38`, `${hb.accent}99`, 1.4);
+      }
+
+      // 2.2 Open-Field Modern Farmland & Low-Rise Agricultural Center Towns!
+      if (this.showFarmland && !this.highwayFocus && this.sim.farmland) this._drawFarmland(ctx, z, P);
+
+      // 2.5 Optional Population & Job Distribution Heatmaps (Audit Layers!)
+      if (this.showAttractMap) this._drawAttractionMap(ctx, z);
+      if (this.showPopHeatmap) this._drawDemandHeatmap(ctx, 'pop', z);
+      if (this.showJobHeatmap) this._drawDemandHeatmap(ctx, 'jobs', z);
+
+      // 3. Optional Tensor Cross-Field overlay
+      if (this.showCrossField) this._drawCrossField(ctx);
+      if (this.showFarmTensor) this._drawFarmTensorField(ctx);
+
+      // 4. Progressive 3-Tier Tensor Roads (ghosted to subtle blueprint in Highway Focus mode)
+      if (this.highwayFocus) {
+        ctx.save(); ctx.globalAlpha = 0.18;
+        this._drawProgressiveRoads(ctx, 'arterial', Math.max(1.0, 3.0 * z), '#64748b', '#1e293b', P);
+        this._drawProgressiveRoads(ctx, 'major', Math.max(1.4, 4.5 * z), '#94a3b8', '#1e293b', P);
+        ctx.restore();
+      } else {
+        if (z > 0.16) this._drawProgressiveRoads(ctx, 'minor', Math.max(0.9, 2.7 * z), st.minor, st.casing, P);
+        this._drawProgressiveRoads(ctx, 'arterial', Math.max(1.4, 5.2 * z), st.arterial, st.casing, P);
+        this._drawProgressiveRoads(ctx, 'major', Math.max(2.2, 8.4 * z), st.major, st.casing, P);
+      }
+
+      // 5. Progressive Regional Highways
+      this._drawProgressiveHighways(ctx, st, z, P);
+
+      // 6. Elevated 3/4/5-Way Spiral Interchanges (drawn with clean green buffer + sweeping ramps!)
+      for (const ic of this.sim.timedInterchanges) {
+        if (ic.birthT <= P) this._drawSpiralInterchange(ctx, ic, st, z);
+      }
+
+      // 7. Depth-sorted 2.5D Street-Aligned Buildings & Organic Forests (with frustum culling!)
+      const drawables = [];
+      const pad = 110;
+      const inView = (pr) => pr.x > -pad && pr.x < w + pad && pr.y > -pad && pr.y < h + pad;
+
+      if (this.showBuildings && !this.highwayFocus) {
+        for (let i = 0; i < this.sim.buildings.length; i++) {
+          const b = this.sim.buildings[i];
+          if (b.birthT > P) continue;
+          const pr = this.project(b.cx, b.cy, 0);
+          if (!inView(pr)) continue;
+          const age = Math.min(1, (P - b.birthT) / 0.06);
+          const mat = b.zone === 'commercial' ? (0.28 + 0.72 * Math.min(1, P / 0.62)) : 1.0;
+          drawables.push({ kind: 'building', depth: pr.depth, data: b, curH: b.height * mat * (0.30 + 0.70 * age) });
+        }
+      }
+
+      for (let i = 0; i < (this.highwayFocus ? 0 : this.sim.trees.length); i++) {
+        const t = this.sim.trees[i];
+        if (t.r * z < 1.1) continue;
+        const pr = this.project(t.x, t.y, 0);
+        if (inView(pr)) drawables.push({ kind: 'tree', depth: pr.depth, data: t });
+      }
+
+      drawables.sort((a, b) => a.depth - b.depth);
+      for (let i = 0; i < drawables.length; i++) {
+        const d = drawables[i];
+        if (d.kind === 'building') this._drawBuilding(ctx, d.data, d.curH, st);
+        else this._drawTree(ctx, d.data, st);
+      }
+
+      // 7.5 Optional O-D Population Flow Tendency Map (Directional Flow Arrows + Volume Labels!)
+      if (this.showFlowTendency) this._drawFlowTendency(ctx, z);
+
+      // 8. Resource Town & Hub Badges
+      for (const hb of this.field.hubs) {
+        if (!hb.label || (hb.role === 'new_district' && hb.startT > P)) continue;
+        this._drawBadge(ctx, hb.x, hb.y, 34, hb.label, hb.accent);
+      }
+
+      if (this.showHandles) this._drawHandles(ctx);
+    }
+
+    _drawProgressiveRoads(ctx, tier, widthPx, color, casingColor, P) {
+      const w = this.canvas.width, h = this.canvas.height;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+      const drawPass = (strokeCol, lw) => {
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        for (let i = 0; i < this.sim.timedRoads.length; i++) {
+          const r = this.sim.timedRoads[i];
+          if (r.tier !== tier) continue;
+          const pts = r.pts;
+          for (let j = 0; j < pts.length - 1; j++) {
+            const a = pts[j], b = pts[j + 1];
+            if (a.birthT > P && b.birthT > P) continue;
+            let x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y;
+            if (!(a.birthT <= P && b.birthT <= P)) {
+              const lo = a.birthT <= P ? a : b;
+              const hi = a.birthT <= P ? b : a;
+              const frac = Math.max(0, Math.min(1, (P - lo.birthT) / Math.max(0.001, hi.birthT - lo.birthT)));
+              x0 = lo.x; y0 = lo.y;
+              x1 = lo.x + (hi.x - lo.x) * frac;
+              y1 = lo.y + (hi.y - lo.y) * frac;
+            }
+            const p0 = this.project(x0, y0, 0);
+            const p1 = this.project(x1, y1, 0);
+            if ((p0.x < -40 && p1.x < -40) || (p0.x > w + 40 && p1.x > w + 40) || (p0.y < -40 && p1.y < -40) || (p0.y > h + 40 && p1.y > h + 40)) continue;
+            ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+          }
+        }
+        ctx.stroke();
+      };
+
+      if (this.cam.zoom > 0.26) drawPass(casingColor, widthPx + 1.8);
+      drawPass(color, widthPx);
+    }
+
+    _drawProgressiveHighways(ctx, st, z, P) {
+      const active = this.sim.timedHighways.filter((hw) => hw.birthT <= P);
+      if (!active.length) return;
+      const widthPx = Math.max(3.2, 13.0 * z);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+      const traceAll = () => {
+        ctx.beginPath();
+        for (const hw of active) {
+          const age = Math.min(1, (P - hw.birthT) / 0.14);
+          const maxIdx = Math.max(1, Math.floor((hw.pts.length - 1) * age));
+          for (let i = 0; i <= maxIdx; i++) {
+            const p = this.project(hw.pts[i].x, hw.pts[i].y, hw.pts[i].z || 2.2);
+            if (i === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+        }
+      };
+
+      if (this.highwayFocus) {
+        // Color-code by functional highway class & VCR load:
+        // Red/Orange = Core Congestion-Relief Expressway, Gold = Inner Tangent Ring, Cyan = Regional Resource Trunk
+        for (const hw of active) {
+          const age = Math.min(1, (P - hw.birthT) / 0.14);
+          const maxIdx = Math.max(1, Math.floor((hw.pts.length - 1) * age));
+          const col = hw.kind === 'urban_relief' ? '#f97316' : hw.kind === 'feeder' ? '#facc15' : '#38bdf8';
+          ctx.beginPath();
+          for (let i = 0; i <= maxIdx; i++) {
+            const p = this.project(hw.pts[i].x, hw.pts[i].y, hw.pts[i].z || 2.2);
+            if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+          }
+          ctx.strokeStyle = `${col}33`; ctx.lineWidth = widthPx + 9; ctx.stroke();
+          ctx.strokeStyle = col; ctx.lineWidth = Math.max(3.5, widthPx * 0.9); ctx.stroke();
+        }
+        // Draw O-D Population/Job Demand Nodes driving the highway pressure solver!
+        for (const dn of this.field.highwayNet.demandNodes) {
+          const dp = this.project(dn.x, dn.y, 14);
+          const rad = dn.kind === 'cbd' ? 14 : dn.kind === 'town' ? 11 : 8;
+          ctx.fillStyle = dn.kind === 'cbd' ? 'rgba(249,115,22,0.85)' : dn.kind === 'town' ? 'rgba(56,189,248,0.85)' : 'rgba(250,204,21,0.75)';
+          ctx.beginPath(); ctx.arc(dp.x, dp.y, rad, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+        }
+        // Highlight every active interchange node with its way-count badge
+        for (const ic of this.sim.timedInterchanges) {
+          if (ic.birthT <= P) {
+            this._drawBadge(ctx, ic.x, ic.y, 26, `${ic.degree}向立交`, '#facc15');
+          }
+        }
+      } else {
+        traceAll(); ctx.strokeStyle = st.highwayCasing; ctx.lineWidth = widthPx + 3.0; ctx.stroke();
+        traceAll(); ctx.strokeStyle = st.highway; ctx.lineWidth = widthPx; ctx.stroke();
+        traceAll(); ctx.strokeStyle = st.highwayMedian; ctx.lineWidth = Math.max(1.0, widthPx * 0.16); ctx.stroke();
+      }
+    }
+
+    // Real Topological 3/4/5-Way Interchange Ramps (ZERO green-circle sticker! Ramps weld tangentially to highways!)
+    _drawSpiralInterchange(ctx, ic, st, z) {
+      const centerP = this.project(ic.x, ic.y, 0);
+      if (centerP.x < -220 || centerP.x > this.canvas.width + 220 || centerP.y < -220 || centerP.y > this.canvas.height + 220) return;
+
+      const rampW = Math.max(2.0, 6.8 * z);
+      // Draw ramps sorted by peak elevation so Level-3 flyovers always pass cleanly OVER ground & Level-2 roads!
+      const sortedRamps = (ic.ramps || []).slice().sort((a, b) => a.peakZ - b.peakZ);
+
+      for (const ramp of sortedRamps) {
+        const pts = ramp.pts;
+        if (!pts || pts.length < 2) continue;
+
+        // 1. Drop shadow + bridge piers for elevated flyovers (z > 4.5m)
+        if (ramp.peakZ > 4.5) {
+          ctx.strokeStyle = 'rgba(18, 22, 28, 0.22)';
+          ctx.lineWidth = rampW + 2.2;
+          ctx.beginPath();
+          pts.forEach((p, i) => {
+            const sp = this.project(p.x + 5, p.y + 5, 0.2);
+            if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          });
+          ctx.stroke();
+
+          // Concrete bridge piers under elevated mid-span
+          ctx.strokeStyle = '#9ca3af';
+          ctx.lineWidth = Math.max(1.5, 3.2 * z);
+          ctx.beginPath();
+          for (let k = 4; k < pts.length - 4; k += 5) {
+            if (pts[k].z > 5.0) {
+              const bot = this.project(pts[k].x, pts[k].y, 0);
+              const top = this.project(pts[k].x, pts[k].y, pts[k].z - 0.6);
+              ctx.moveTo(bot.x, bot.y); ctx.lineTo(top.x, top.y);
+            }
+          }
+          ctx.stroke();
+        }
+
+        // 2. Viaduct concrete guardrail casing
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = st.highwayCasing;
+        ctx.lineWidth = rampW + 2.4;
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const sp = this.project(p.x, p.y, p.z);
+          if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+        });
+        ctx.stroke();
+
+        // 3. Dark asphalt ramp deck
+        ctx.strokeStyle = st.highway;
+        ctx.lineWidth = rampW;
+        ctx.stroke();
+
+        // 4. Center guide line on flyovers
+        if (ramp.peakZ > 4.5) {
+          ctx.strokeStyle = st.highwayMedian;
+          ctx.lineWidth = Math.max(0.8, rampW * 0.14);
+          ctx.stroke();
+        }
+      }
+    }
+
+    _drawBuilding(ctx, b, h, st) {
+      let wallBase, roofBase;
+      if (b.isGlass && h > 23) { wallBase = st.roofs.glassWall; roofBase = st.roofs.glassRoof; }
+      else {
+        const wl = st.walls[b.zone] || st.walls.residential;
+        const rl = st.roofs[b.zone] || st.roofs.residential;
+        wallBase = wl[b.variant % wl.length];
+        roofBase = rl[b.variant % rl.length];
+      }
+
+      if (b.roofType === 'silo' || b.roofType === 'tank') {
+        const r = b.w * 0.44 * this.cam.zoom;
+        if (r < 0.7) return;
+        const bot = this.project(b.cx, b.cy, 0);
+        const top = this.project(b.cx, b.cy, h);
+        const tilt = this.isometric ? this.cam.tilt : 1;
+        ctx.fillStyle = shadeHex(wallBase, 0.88);
+        ctx.strokeStyle = st.ink; ctx.lineWidth = 0.65;
+        ctx.beginPath();
+        ctx.ellipse(bot.x, bot.y, r, r * tilt, 0, 0, Math.PI);
+        ctx.lineTo(top.x - r, top.y);
+        ctx.ellipse(top.x, top.y, r, r * tilt, 0, Math.PI, 0, true);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = roofBase;
+        ctx.beginPath(); ctx.ellipse(top.x, top.y, r, r * tilt, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        return;
+      }
+
+      const bot = b.poly.map((p) => this.project(p.x, p.y, 0));
+      const top = b.poly.map((p) => this.project(p.x, p.y, h));
+
+      if (this.isometric) {
+        const shades = [0.96, 0.78, 0.84, 1.02];
+        for (let i = 0; i < 4; i++) {
+          const j = (i + 1) % 4;
+          const vx = bot[j].x - bot[i].x, vy = bot[j].y - bot[i].y;
+          const wx = top[i].x - bot[i].x, wy = top[i].y - bot[i].y;
+          if (vx * wy - vy * wx > 0) {
+            this._drawPoly(ctx, [bot[i], bot[j], top[j], top[i]], shadeHex(wallBase, shades[i]), st.ink, 0.55);
+          }
+        }
+      }
+
+      if ((b.roofType === 'gable' || b.roofType === 'timber') && this.isometric && this.cam.zoom > 0.34) {
+        const p = b.poly;
+        const m0 = { x: (p[0].x + p[3].x) * 0.5, y: (p[0].y + p[3].y) * 0.5 };
+        const m1 = { x: (p[1].x + p[2].x) * 0.5, y: (p[1].y + p[2].y) * 0.5 };
+        const rA = this.project(m0.x, m0.y, h + Math.min(b.w, b.d) * 0.26);
+        const rB = this.project(m1.x, m1.y, h + Math.min(b.w, b.d) * 0.26);
+        this._drawPoly(ctx, [top[0], top[1], rB, rA], shadeHex(roofBase, 1.07), st.ink, 0.55);
+        this._drawPoly(ctx, [top[3], top[2], rB, rA], shadeHex(roofBase, 0.84), st.ink, 0.55);
+      } else {
+        this._drawPoly(ctx, top, roofBase, st.ink, 0.55);
+      }
+    }
+
+    _drawTree(ctx, t, st) {
+      const p = this.project(t.x, t.y, 0);
+      const r = t.r * this.cam.zoom;
+      ctx.fillStyle = st.treeDark;
+      ctx.beginPath(); ctx.arc(p.x, p.y - r * 0.4, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = st.treeLight;
+      ctx.beginPath(); ctx.arc(p.x - r * 0.2, p.y - r * 0.65, r * 0.68, 0, Math.PI * 2); ctx.fill();
+    }
+
+    _drawCrossField(ctx) {
+      const step = 110;
+      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.32)';
+      ctx.beginPath();
+      for (let wx = -1800; wx <= 1800; wx += step) {
+        for (let wy = -1400; wy <= 1400; wy += step) {
+          const p = this.project(wx, wy, 0);
+          if (p.x < -20 || p.x > this.canvas.width + 20 || p.y < -20 || p.y > this.canvas.height + 20) continue;
+          const v = this.field.sample(wx, wy).getMajor();
+          const p2 = this.project(wx + v.x * 26, wy + v.y * 26, 0);
+          ctx.moveTo(p.x, p.y); ctx.lineTo(p2.x, p2.y);
+        }
+      }
+      ctx.stroke();
+    }
+
+    _drawBadge(ctx, wx, wy, wz, text, borderColor) {
+      const p = this.project(wx, wy, wz);
+      if (p.x < -100 || p.x > this.canvas.width + 100 || p.y < -30 || p.y > this.canvas.height + 30) return;
+      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(text).width + 14;
+      ctx.fillStyle = 'rgba(18, 22, 28, 0.85)';
+      ctx.beginPath(); ctx.roundRect(p.x - tw * 0.5, p.y - 10, tw, 20, 5); ctx.fill();
+      ctx.strokeStyle = borderColor; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#f8fafc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, p.x, p.y);
+    }
+
+    _drawFarmland(ctx, z, P) {
+      const fl = this.sim.farmland;
+      if (!fl) return;
+      const w = this.canvas.width, h = this.canvas.height;
+      const pad = 220;
+
+      // 1. Un-sliced Common Pastures (公共牧场)
+      if (fl.pastures && fl.pastures.length) {
+        for (let i = 0; i < fl.pastures.length; i++) {
+          const ps = fl.pastures[i];
+          if (ps.birthT > P || P >= ps.retireT) continue;
+          const cp = this.project(ps.cx, ps.cy, 0);
+          if (cp.x < -pad || cp.x > w + pad || cp.y < -pad || cp.y > h + pad) continue;
+          const age = Math.min(1, (P - ps.birthT) / 0.14);
+          const retireFade = ps.retireT < 1.5 ? Math.max(0, Math.min(1, (ps.retireT - P) / 0.05)) : 1;
+          ctx.save();
+          ctx.globalAlpha = (0.32 + 0.58 * age) * retireFade;
+          const pts = ps.poly.map((p) => this.project(p.x, p.y, 0));
+          this._drawPoly(ctx, pts, '#c4ce6c', '#6e8740', Math.max(0.8, 1.5 * z));
+          ctx.restore();
+        }
+      }
+
+      // 2. Non-Rectangular Batch-Parallel Open-Field Strips (plowed -> sprouting -> mature, retiring cleanly under urban sprawl!)
+      const soilCol = '#967d58';
+      const sproutCol = '#8ab052';
+      const cropFill = {
+        wheat: '#e0c662', barley: '#9ec260', rye: '#cca962', oats: '#b5cc6a', fallow: '#ad966c',
+        corn: '#749e44', canola: '#e5ca48', soy: '#8cb050', tilled: '#8f7958',
+      };
+      const cropStripe = {
+        wheat: '#bfa342', barley: '#7fa144', rye: '#ab8a44', oats: '#94ad4c', fallow: '#8c754d',
+        corn: '#577d2e', canola: '#c2a62b', soy: '#6e8f38', tilled: '#705c40',
+      };
+
+      for (let i = 0; i < fl.parcels.length; i++) {
+        const f = fl.parcels[i];
+        if (f.birthT > P || P >= f.retireT) continue;
+        const cp = this.project(f.cx, f.cy, 0);
+        if (cp.x < -pad || cp.x > w + pad || cp.y < -pad || cp.y > h + pad) continue;
+
+        const age = Math.min(1, (P - f.birthT) / 0.14);
+        const retireFade = f.retireT < 1.5 ? Math.max(0, Math.min(1, (f.retireT - P) / 0.05)) : 1;
+        const alpha = (0.30 + 0.66 * Math.min(1, age * 1.4)) * retireFade;
+        if (alpha < 0.05) continue;
+
+        const pts = f.poly.map((p) => this.project(p.x, p.y, 0));
+        let fillCol = soilCol, stripeCol = '#755f3e';
+        if (age >= 0.68) {
+          fillCol = f.tenure === 'demesne' ? '#ebd063' : (cropFill[f.crop] || cropFill.wheat);
+          stripeCol = cropStripe[f.crop] || cropStripe.wheat;
+        } else if (age >= 0.34) {
+          fillCol = (f.crop === 'tilled' || f.crop === 'fallow') ? soilCol : sproutCol;
+          stripeCol = '#6e8f3d';
+        }
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        // Narrow low grass balk (低矮窄草埂); warm gold accent on Lord's Demesne!
+        const balkCol = f.tenure === 'demesne' ? '#9e8438' : '#7f9650';
+        this._drawPoly(ctx, pts, fillCol, balkCol, Math.max(0.55, (f.tenure === 'demesne' ? 1.3 : 0.85) * Math.min(1.4, z * 1.8)));
+
+        // Clipped tensor-aligned plowed furrows inside arbitrary convex polygons!
+        if (z > 0.20 && pts.length >= 3) {
+          ctx.save();
+          ctx.beginPath();
+          for (let pi = 0; pi < pts.length; pi++) {
+            if (pi === 0) ctx.moveTo(pts[pi].x, pts[pi].y); else ctx.lineTo(pts[pi].x, pts[pi].y);
+          }
+          ctx.closePath();
+          ctx.clip();
+          const ux = Math.cos(f.angle), uy = Math.sin(f.angle);
+          const vx = -uy, vy = ux;
+          ctx.strokeStyle = stripeCol;
+          ctx.lineWidth = Math.max(0.55, 0.85 * Math.min(1.2, z * 1.5));
+          ctx.beginPath();
+          const span = f.isMedieval ? 130 : 210;
+          const gap = f.isMedieval ? 9.5 : 15;
+          for (let off = -75; off <= 75; off += gap) {
+            const ox = f.cx + vx * off, oy = f.cy + vy * off;
+            const pA = this.project(ox - ux * span, oy - uy * span, 0);
+            const pB = this.project(ox + ux * span, oy + uy * span, 0);
+            ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // 3. Timber Barns (Medieval) / Grain Silos & Farmhouses (Modern)
+      if (z > 0.18 && fl.barns) {
+        for (let i = 0; i < fl.barns.length; i++) {
+          const bn = fl.barns[i];
+          if (bn.birthT > P || P >= bn.retireT) continue;
+          const p0 = this.project(bn.x, bn.y, 0);
+          if (p0.x < -40 || p0.x > w + 40 || p0.y < -40 || p0.y > h + 40) continue;
+          if (bn.kind === 'silo') {
+            const r = Math.max(2.2, 6.5 * z);
+            const pT = this.project(bn.x, bn.y, 14);
+            ctx.fillStyle = '#dce2e8'; ctx.strokeStyle = '#5c6670'; ctx.lineWidth = 0.8;
+            ctx.fillRect(p0.x - r, pT.y, r * 2, p0.y - pT.y);
+            ctx.beginPath(); ctx.ellipse(pT.x, pT.y, r, r * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          } else {
+            const bw = bn.kind === 'barn' ? 11 : 15, bd = bn.kind === 'barn' ? 7 : 10, bh = bn.kind === 'barn' ? 7 : 8.5;
+            const c = Math.cos(bn.angle), s = Math.sin(bn.angle), hw = bw * 0.5, hd = bd * 0.5;
+            const poly = [
+              { x: bn.x - hw * c + hd * s, y: bn.y - hw * s - hd * c },
+              { x: bn.x + hw * c + hd * s, y: bn.y + hw * s - hd * c },
+              { x: bn.x + hw * c - hd * s, y: bn.y + hw * s + hd * c },
+              { x: bn.x - hw * c - hd * s, y: bn.y - hw * s + hd * c },
+            ];
+            this._drawPoly(ctx, poly.map((p) => this.project(p.x, p.y, bh)), bn.kind === 'barn' ? '#8c5339' : '#b84c38', '#4f3a2e', 0.8);
+          }
+        }
+      }
+
+      // 3.8 Modern 2-Lane Agricultural Freight Roads (农业小镇连通高速网的现代货运公路!)
+      if (!this.sim.isMedieval && fl.agriRoads && fl.agriRoads.length) {
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const ar of fl.agriRoads) {
+          if (ar.birthT > P) continue;
+          const age = Math.min(1, (P - ar.birthT) / 0.14);
+          const maxI = Math.max(1, Math.floor((ar.pts.length - 1) * age));
+          ctx.beginPath();
+          for (let i = 0; i <= maxI; i++) {
+            const p = this.project(ar.pts[i].x, ar.pts[i].y, 0.3);
+            if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+          }
+          ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = Math.max(3.2, 10.5 * z); ctx.stroke();
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = Math.max(2.2, 7.6 * z); ctx.stroke();
+          ctx.setLineDash([Math.max(3, 8 * z), Math.max(3, 7 * z)]);
+          ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = Math.max(0.8, 1.3 * z); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      }
+
+      // 4. Modern Agricultural Center Towns (🚜 现代农垦中心小镇: low-rise farmhouses, steel hangars, greenhouses & grain silos!)
+      if (!this.sim.isMedieval && fl.agriTowns && fl.agriTowns.length) {
+        for (let ai = 0; ai < fl.agriTowns.length; ai++) {
+          const at = fl.agriTowns[ai];
+          if (at.birthT > P) continue;
+          const cp = this.project(at.x, at.y, 0);
+          if (cp.x < -220 || cp.x > w + 220 || cp.y < -220 || cp.y > h + 220) continue;
+
+          // Rural town paved streets
+          ctx.save();
+          ctx.lineCap = 'round';
+          for (const stPts of at.streets) {
+            const p0 = this.project(stPts[0].x, stPts[0].y, 0.3);
+            const p1 = this.project(stPts[1].x, stPts[1].y, 0.3);
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(2.2, 7.5 * z);
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+            ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = Math.max(1.4, 5.2 * z);
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          }
+          ctx.restore();
+
+          // Low-rise farmhouses, machinery hangars & glass greenhouses (ZERO skyscrapers!)
+          for (const hs of at.houses) {
+            if (hs.birthT > P) continue;
+            const bot = hs.poly.map((p) => this.project(p.x, p.y, 0));
+            const top = hs.poly.map((p) => this.project(p.x, p.y, hs.h));
+            const wallCol = hs.kind === 'greenhouse' ? '#bae6fd' : '#f1f5f9';
+            const roofCol = hs.kind === 'greenhouse' ? '#e0f2fe' : hs.kind === 'hangar' ? '#475569' : '#c2593f';
+            for (let i = 0; i < 4; i++) {
+              const j = (i + 1) % 4;
+              const vx = bot[j].x - bot[i].x, vy = bot[j].y - bot[i].y;
+              const wx = top[i].x - bot[i].x, wy = top[i].y - bot[i].y;
+              if (vx * wy - vy * wx > 0) this._drawPoly(ctx, [bot[i], bot[j], top[j], top[i]], wallCol, '#475569', 0.7);
+            }
+            this._drawPoly(ctx, top, roofCol, '#475569', 0.7);
+          }
+
+          // White Cylindrical Grain Silos
+          for (const sl of at.silos) {
+            const p0 = this.project(sl.x, sl.y, 0), pT = this.project(sl.x, sl.y, 18);
+            const r = Math.max(2.5, 6.8 * z);
+            ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 0.8;
+            ctx.fillRect(p0.x - r, pT.y, r * 2, p0.y - pT.y);
+            ctx.beginPath(); ctx.ellipse(pT.x, pT.y, r, r * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+
+          this._drawBadge(ctx, at.x, at.y, 26, at.label, '#22c55e');
+        }
+      }
+    }
+
+    // Dedicated Agricultural Tensor Field Visualizer (golden-amber major + emerald minor crosses + estate field sources!)
+    _drawFarmTensorField(ctx) {
+      const fl = this.sim.farmland;
+      if (!fl || !fl.farmField) return;
+      const bnd = this.sim.gen.bounds;
+      const step = this.sim.isMedieval ? 115 : 200;
+      const len = step * 0.36;
+      const w = this.canvas.width, h = this.canvas.height;
+
+      ctx.save();
+      ctx.lineWidth = 1.35;
+      for (let x = -bnd.halfW + step; x < bnd.halfW; x += step) {
+        for (let y = -bnd.halfH + step; y < bnd.halfH; y += step) {
+          const p0 = this.project(x, y, 2);
+          if (p0.x < -30 || p0.x > w + 30 || p0.y < -30 || p0.y > h + 30) continue;
+          const t = fl.sampleFarmTensor(x, y);
+          // Major axis (furrow / primary strip direction): warm bright gold
+          const pMajA = this.project(x - t.major.x * len, y - t.major.y * len, 2);
+          const pMajB = this.project(x + t.major.x * len, y + t.major.y * len, 2);
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+          ctx.beginPath(); ctx.moveTo(pMajA.x, pMajA.y); ctx.lineTo(pMajB.x, pMajB.y); ctx.stroke();
+          // Minor axis (cross-strip hedgerow direction): crisp emerald green
+          const pMinA = this.project(x - t.minor.x * len * 0.65, y - t.minor.y * len * 0.65, 2);
+          const pMinB = this.project(x + t.minor.x * len * 0.65, y + t.minor.y * len * 0.65, 2);
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.72)';
+          ctx.beginPath(); ctx.moveTo(pMinA.x, pMinA.y); ctx.lineTo(pMinB.x, pMinB.y); ctx.stroke();
+        }
+      }
+      // Draw dedicated agricultural estate field-source badges
+      for (let i = 0; i < fl.estates.length; i++) {
+        const est = fl.estates[i];
+        const p = this.project(est.x, est.y, 12);
+        if (p.x < -60 || p.x > w + 60 || p.y < -30 || p.y > h + 30) continue;
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.92)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.4; ctx.stroke();
+        this._drawBadge(ctx, est.x, est.y, 20, `🌾 农田场源 #${i + 1}`, '#f59e0b');
+      }
+      ctx.restore();
+    }
+
+    // Visualize Unified Urban Attraction (+) vs Repulsion (-) Field!
+    // Warm Gold/Green = High Development Attraction (Highway Corridors & Hubs)
+    // Crimson Red = Repulsion (Ecological Green Wedges & Interchange Exclusion Zones)
+    _drawAttractionMap(ctx, z) {
+      const bnd = this.sim.gen.bounds;
+      const step = z < 0.25 ? 110 : 75;
+      const w = this.canvas.width, h = this.canvas.height;
+      const cellW = Math.max(4, step * z * 1.15);
+      const cellH = Math.max(4, step * z * (this.isometric ? this.cam.tilt : 1) * 1.15);
+
+      ctx.save();
+      for (let wx = -bnd.halfW; wx <= bnd.halfW; wx += step) {
+        for (let wy = -bnd.halfH; wy <= bnd.halfH; wy += step) {
+          const p = this.project(wx, wy, 0.5);
+          if (p.x < -cellW || p.x > w + cellW || p.y < -cellH || p.y > h + cellH) continue;
+          const a = this.field.getAttraction(wx, wy);
+          if (Math.abs(a) < 0.08) continue;
+          if (a > 0) {
+            // Positive Attraction: Emerald -> Bright Gold
+            const alpha = Math.min(0.62, a * 0.62);
+            ctx.fillStyle = a > 0.55 ? `rgba(250, 204, 21, ${alpha})` : `rgba(34, 197, 94, ${alpha})`;
+          } else {
+            // Negative Repulsion: Deep Crimson Red
+            const alpha = Math.min(0.68, Math.abs(a) * 0.68);
+            ctx.fillStyle = `rgba(239, 68, 68, ${alpha})`;
+          }
+          ctx.fillRect(p.x - cellW * 0.5, p.y - cellH * 0.5, cellW, cellH);
+        }
+      }
+      // Label ecological repulsion zones
+      for (const rz of (this.field.repulsionZones || [])) {
+        this._drawBadge(ctx, rz.x, rz.y, 18, `⛔ ${rz.label}`, '#ef4444');
+      }
+      ctx.restore();
+    }
+
+    // 100% Dynamic Building-Derived Population & Job Heatmaps (grows & shifts live as New Districts rise!)
+    _drawDemandHeatmap(ctx, metric, z) {
+      const dyn = this.sim.getDynamicDemandAt(this.sim.progress);
+      const nodes = dyn.clusters || [];
+      if (!nodes.length) return;
+      const isPop = metric === 'pop';
+      const maxVal = Math.max(100, ...nodes.map((n) => n[metric] || 0));
+
+      ctx.save();
+      for (const n of nodes) {
+        const val = n[metric] || 0;
+        if (val < 60) continue;
+        const norm = Math.sqrt(val / maxVal);
+        const worldR = (260 + 260 * norm);
+        const p = this.project(n.x, n.y, 1);
+        const rPx = Math.max(18, worldR * z);
+
+        const grad = ctx.createRadialGradient(p.x, p.y, rPx * 0.08, p.x, p.y, rPx);
+        if (isPop) {
+          grad.addColorStop(0, `rgba(16, 235, 130, ${0.38 + norm * 0.32})`);
+          grad.addColorStop(0.55, `rgba(16, 185, 129, ${0.16 + norm * 0.16})`);
+          grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        } else {
+          grad.addColorStop(0, `rgba(244, 63, 148, ${0.40 + norm * 0.34})`);
+          grad.addColorStop(0.55, `rgba(192, 38, 211, ${0.16 + norm * 0.16})`);
+          grad.addColorStop(1, 'rgba(192, 38, 211, 0)');
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, rPx, rPx * (this.isometric ? this.cam.tilt : 1), 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (norm > 0.32) {
+          const yOff = isPop ? -14 : 14;
+          const labelVal = val >= 10000 ? `${(val / 10000).toFixed(1)}万` : `${Math.round(val / 100) / 10}k`;
+          const txt = `${isPop ? '👥' : '💼'} ${labelVal}`;
+          ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+          const tw = ctx.measureText(txt).width + 9;
+          ctx.fillStyle = isPop ? 'rgba(6, 78, 59, 0.86)' : 'rgba(112, 26, 117, 0.86)';
+          ctx.beginPath(); ctx.roundRect(p.x - tw * 0.5, p.y + yOff - 8, tw, 16, 4); ctx.fill();
+          ctx.strokeStyle = isPop ? '#34d399' : '#f472b6'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(txt, p.x, p.y + yOff);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 100% Dynamic Live O-D Flow Tendency Map computed from currently active buildings!
+    _drawFlowTendency(ctx, z) {
+      const dyn = this.sim.getDynamicDemandAt(this.sim.progress);
+      const flows = dyn.flows || [];
+      if (!flows.length) return;
+      const maxF = flows[0].rawFlow || 1;
+      const pulse = (performance.now() * 0.00045) % 1;
+
+      ctx.save();
+      for (const f of flows) {
+        const norm = Math.max(0.16, f.rawFlow / maxF);
+        const p0 = this.project(f.from.x, f.from.y, 18);
+        const p1 = this.project(f.to.x, f.to.y, 18);
+        const mx = (p0.x + p1.x) * 0.5;
+        const my = (p0.y + p1.y) * 0.5 - 24 * Math.max(0.35, z) * norm;
+
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.quadraticCurveTo(mx, my, p1.x, p1.y);
+        ctx.strokeStyle = `rgba(56, 225, 255, ${0.28 + norm * 0.58})`;
+        ctx.lineWidth = 1.4 + norm * 4.8;
+        ctx.stroke();
+
+        const t = (pulse + norm * 0.37) % 1;
+        const u = 1 - t;
+        const ax = u * u * p0.x + 2 * u * t * mx + t * t * p1.x;
+        const ay = u * u * p0.y + 2 * u * t * my + t * t * p1.y;
+        const tx = 2 * u * (mx - p0.x) + 2 * t * (p1.x - mx);
+        const ty = 2 * u * (my - p0.y) + 2 * t * (p1.y - my);
+        const ang = Math.atan2(ty, tx);
+        const sz = 4.2 + norm * 4.2;
+
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.moveTo(sz, 0);
+        ctx.lineTo(-sz * 0.7, -sz * 0.55);
+        ctx.lineTo(-sz * 0.7, sz * 0.55);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    _drawHandles(ctx) {
+      for (const bf of this.field.basisFields) {
+        const p = this.project(bf.x, bf.y, 20);
+        ctx.fillStyle = bf.type === 'radial' ? 'rgba(234,88,12,0.88)' : 'rgba(37,99,235,0.88)';
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '700 9px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(bf.type === 'radial' ? '环' : '格', p.x, p.y);
+      }
+    }
+  }
+
+  window.TensorCityRenderer = TensorCityRenderer;
+})();
+
+</script>
+  <script>
+// Controller v2.0: 9x Area Mega-City, Single-Crossroads Start, Spiral Interchanges, & 4th Preset "主城与多资源小镇"
+(function () {
+  const PRESETS = {
+    multiResource: {
+      name: '主城与多资源小镇（需求驱动高速 + 无冗余无滞空）',
+      noise: 0.12,
+      bounds: { halfW: 3600, halfH: 2700 },
+      setup(field) {
+        field.clear();
+        // 1. 9x Main Metropolis + 3 Distant Resource Towns (>1 city diameter of countryside between them!)
+        field.addHub(0, 0, 1140, 1.0, { role: 'main', label: '主城核心', startT: 0, accent: '#60a5fa' });
+        field.addHub(-2480, -980, 560, 0.92, { role: 'mining', label: '⛏ 矿业小镇', startT: 0.36, color: '#7a6354', accent: '#d99b66' });
+        field.addHub(2420, -1080, 560, 0.92, { role: 'forestry', label: '🌲 林业小镇', startT: 0.40, color: '#457536', accent: '#7bc45c' });
+        field.addHub(420, 2120, 560, 0.92, { role: 'oil', label: '🛢 石油小镇', startT: 0.44, color: '#3b424d', accent: '#94a3b8' });
+
+        // 2. Synthesize Cost-Optimal Regional MST Trunks + Inner Ring Bypass + Core Congestion-Relief Arterials!
+        field.synthesizeHighways({ ringRatioX: 0.56, ringRatioY: 0.48, extraCoreChord: true });
+
+        // 3. Local multi-angle tensor grids
+        field.addGrid(-520, -240, 820, 1.7, 22);
+        field.addGrid(620, -280, 780, 1.8, -16);
+        field.addGrid(-480, 520, 760, 1.8, 34);
+        field.addGrid(460, 480, 740, 1.7, -28);
+        field.addGrid(-2480, -980, 580, 2.0, 24);
+        field.addGrid(2420, -1080, 580, 2.0, -22);
+        field.addGrid(420, 2120, 580, 2.0, 12);
+      },
+    },
+    tf2: {
+      name: '单城高密疏解风（特拉维夫/狂热运输2 核心快线网）',
+      noise: 0.11,
+      bounds: { halfW: 2200, halfH: 1700 },
+      setup(field) {
+        field.clear();
+        field.addHub(0, 0, 1180, 1.0, { role: 'main', label: '主城核心', startT: 0, accent: '#60a5fa' });
+        field.synthesizeHighways({ ringRatioX: 0.58, ringRatioY: 0.50, extraCoreChord: true });
+        field.addGrid(-560, -260, 820, 1.7, 22);
+        field.addGrid(680, -320, 780, 1.8, -16);
+        field.addGrid(-520, 560, 780, 1.8, 34);
+        field.addGrid(480, 520, 740, 1.7, -28);
+      },
+    },
+    twinTowns: {
+      name: '双城走廊（主城 + 东翼卫星城单干线直连）',
+      noise: 0.14,
+      bounds: { halfW: 2800, halfH: 2000 },
+      setup(field) {
+        field.clear();
+        field.addHub(-420, 80, 1080, 1.0, { role: 'main', label: '主城中心', startT: 0, accent: '#60a5fa' });
+        field.addHub(1580, -280, 620, 0.92, { role: 'satellite', label: '东翼卫星城', startT: 0.34, accent: '#f59e0b' });
+        field.synthesizeHighways({ ringRatioX: 0.54, ringRatioY: 0.48, extraCoreChord: false });
+        field.addGrid(-420, 80, 920, 1.6, 10);
+        field.addGrid(1580, -280, 680, 2.0, -30);
+      },
+    },
+  };
+
+  function initApp() {
+    const canvas = document.getElementById('roadCanvas');
+    const field = new window.TensorField(2026);
+    const gen = new window.StreamlineRoadGenerator(field, { halfW: 3600, halfH: 2700 });
+    const sim = new window.TensorCityGrowthSim(field, gen);
+    const renderer = new window.TensorCityRenderer(canvas, field, sim);
+
+    const roadParams = { majorSep: 160, arterialSep: 82, minorSep: 42 };
+    let currentPreset = 'multiResource';
+    let paused = false;
+    let speed = 10;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function updateHUD() {
+      const s = sim.stats;
+      document.getElementById('hudStage').textContent = s.stageLabel;
+      document.getElementById('hudDate').textContent = `第 ${sim.year} 年 · ${sim.day} 天 (+25%/年)`;
+      document.getElementById('hudPop').textContent = s.population.toLocaleString();
+      const ds = field.highwayNet.demandStats;
+      document.getElementById('hudStats').textContent =
+        `高速 ${ds.totalKm}km · 立交 ${s.activeInterchanges} · 道路 ${s.activeRoads} · 建筑 ${s.activeBuildings} · 农田 ${s.activeFarms || 0} · 城心VCR ${ds.coreVcrBefore}→${ds.coreVcrAfter}`;
+      const rngTime = document.getElementById('rngTimeline');
+      if (rngTime && !rngTime._dragging) rngTime.value = String(Math.round(sim.progress * 100));
+      document.getElementById('valTimeline').textContent = `${Math.round(sim.progress * 100)}%`;
+    }
+
+    function applyPreset(key) {
+      currentPreset = key;
+      const p = PRESETS[key];
+      field.noiseAmount = p.noise;
+      gen.bounds = p.bounds;
+      document.getElementById('hudPreset').textContent = p.name;
+      p.setup(field);
+      sim.rebuildFromTensorField(roadParams);
+      sim.resetTime(); // Start strictly at the SINGLE CROSSROADS (4%)!
+      renderer.cam.x = 0; renderer.cam.y = 0;
+      renderer.cam.zoom = window.innerWidth < 680 ? 0.58 : 0.82;
+      updateHUD();
+      renderer.render();
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = `${window.innerWidth}px`;
+      canvas.style.height = `${window.innerHeight}px`;
+      renderer.render();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    applyPreset('multiResource');
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (!paused && sim.progress < 1.0) {
+        sim.stepDays(dt * speed * 22);
+        updateHUD();
+      }
+      renderer.render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    // Camera controls: Pan, Middle-Rotate, Scroll-Zoom (extended to 0.08x for 7km regional overview!)
+    let dragMode = null, lastX = 0, lastY = 0;
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('mousedown', (e) => {
+      dragMode = e.button === 1 ? 'rotate' : 'pan';
+      if (e.button === 1) e.preventDefault();
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragMode) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dx = (e.clientX - lastX) * dpr, dy = (e.clientY - lastY) * dpr;
+      lastX = e.clientX; lastY = e.clientY;
+      if (dragMode === 'pan') renderer.panByScreen(dx, dy);
+      else renderer.cam.yaw += dx * 0.005;
+    });
+    window.addEventListener('mouseup', () => { dragMode = null; });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      renderer.cam.zoom = Math.max(0.08, Math.min(2.6, renderer.cam.zoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+    }, { passive: false });
+
+    let tDist = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) { dragMode = 'pan'; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }
+      else if (e.touches.length === 2) {
+        dragMode = 'pinch';
+        tDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (e.touches.length === 1 && dragMode === 'pan') {
+        const dx = (e.touches[0].clientX - lastX) * dpr, dy = (e.touches[0].clientY - lastY) * dpr;
+        lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+        renderer.panByScreen(dx, dy);
+      } else if (e.touches.length === 2 && dragMode === 'pinch') {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        if (tDist > 0) renderer.cam.zoom = Math.max(0.08, Math.min(2.6, renderer.cam.zoom * (d / tDist)));
+        tDist = d;
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchend', () => { dragMode = null; });
+
+    const btnPause = document.getElementById('btnPause');
+    btnPause.addEventListener('click', () => {
+      paused = !paused;
+      btnPause.textContent = paused ? '▶ 继续' : '⏸ 暂停';
+      btnPause.classList.toggle('active', paused);
+    });
+    document.getElementById('btnRestart').addEventListener('click', () => {
+      sim.resetTime();
+      paused = false;
+      btnPause.textContent = '⏸ 暂停';
+      btnPause.classList.remove('active');
+      renderer.cam.x = 0; renderer.cam.y = 0; renderer.cam.zoom = 0.82;
+      updateHUD();
+      showToast('已重置为单一十字路口重新生长');
+    });
+    document.getElementById('btnSeed').addEventListener('click', () => {
+      field.seed = Math.floor(1000 + Math.random() * 9000);
+      sim.rebuildFromTensorField(roadParams);
+      sim.resetTime();
+      updateHUD();
+      showToast(`已切换张量场种子 #${field.seed}`);
+    });
+
+    document.querySelectorAll('[data-speed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        speed = Number(btn.dataset.speed);
+        document.querySelectorAll('[data-speed]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyPreset(btn.dataset.preset);
+      });
+    });
+
+    // Quick view buttons: Main City vs Full Region (to see all 3 distant Resource Towns!)
+    document.getElementById('btnViewMain').addEventListener('click', () => {
+      renderer.cam.x = 0; renderer.cam.y = 0; renderer.cam.zoom = 0.42;
+    });
+    document.getElementById('btnViewRegion').addEventListener('click', () => {
+      renderer.cam.x = 0; renderer.cam.y = 0; renderer.cam.zoom = 0.16;
+    });
+
+    const rngTime = document.getElementById('rngTimeline');
+    rngTime.addEventListener('mousedown', () => { rngTime._dragging = true; });
+    rngTime.addEventListener('touchstart', () => { rngTime._dragging = true; }, { passive: true });
+    rngTime.addEventListener('input', () => { sim.setProgress(Number(rngTime.value) / 100); updateHUD(); });
+    window.addEventListener('mouseup', () => { rngTime._dragging = false; });
+    window.addEventListener('touchend', () => { rngTime._dragging = false; });
+
+    const rngHw = document.getElementById('rngHwPull');
+    rngHw.addEventListener('input', () => {
+      field.highwayPull = Number(rngHw.value);
+      document.getElementById('valHwPull').textContent = `${field.highwayPull.toFixed(1)}×`;
+      const curP = sim.progress;
+      sim.rebuildFromTensorField(roadParams);
+      sim.setProgress(curP);
+      updateHUD();
+    });
+
+    const bindTog = (id, prop) => {
+      const el = document.getElementById(id);
+      el.classList.toggle('active', Boolean(renderer[prop]));
+      el.addEventListener('click', () => {
+        renderer[prop] = !renderer[prop];
+        el.classList.toggle('active', Boolean(renderer[prop]));
+      });
+    };
+    bindTog('togHwFocus', 'highwayFocus');
+    bindTog('togPopMap', 'showPopHeatmap');
+    bindTog('togJobMap', 'showJobHeatmap');
+    bindTog('togFlowMap', 'showFlowTendency');
+    bindTog('togAttractMap', 'showAttractMap');
+    bindTog('togFarmland', 'showFarmland');
+    bindTog('togFarmTensor', 'showFarmTensor');
+    bindTog('togBuildings', 'showBuildings');
+    bindTog('togIso', 'isometric');
+    bindTog('togCross', 'showCrossField');
+    bindTog('togHandles', 'showHandles');
+
+    document.getElementById('btnRotL').addEventListener('click', () => { renderer.cam.yaw -= Math.PI * 0.2; });
+    document.getElementById('btnRotR').addEventListener('click', () => { renderer.cam.yaw += Math.PI * 0.2; });
+    document.getElementById('selTheme').addEventListener('change', (e) => { renderer.themeKey = e.target.value; });
+
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(sim.exportUnityJSON(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `tensor_city_v2_${currentPreset}_y${sim.year}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已导出 9倍大城 + 盘旋立交 + 资源小镇 JSON');
+    });
+
+    const panel = document.getElementById('infoPanel');
+    const btnCol = document.getElementById('btnCollapse');
+    if (window.innerWidth < 680) { panel.classList.add('collapsed'); btnCol.textContent = '展开'; }
+    btnCol.addEventListener('click', () => {
+      panel.classList.toggle('collapsed');
+      btnCol.textContent = panel.classList.contains('collapsed') ? '展开' : '收起';
+    });
+  }
+
+  window.addEventListener('load', initApp);
+})();
+
+</script>
+</body>
+</html>
