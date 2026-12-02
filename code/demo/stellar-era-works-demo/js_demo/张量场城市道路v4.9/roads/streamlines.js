@@ -1,0 +1,1023 @@
+/**
+ * @file roads/streamlines.js
+ * @description 基于 RK4（四阶龙格-库塔）双向流线积分的三级城市道路骨架生成器（StreamlineRoadGenerator）。
+ * 参考 ProbableTrain/MapGenerator 与 Beneš et al. (2014)，按主干道 → 次干道 → 支路分级生成，
+ * 通过空间网格（SpatialGrid）控制间距，并执行 _pruneLongWhiskers 剪除过长无交叉探索毛刺。
+ * @version 4.5.0
+ */
+(function () {
+  /**
+   * 根据坐标与流线 ID 计算 [0, 1) 确定性哈希值，用于赋予每条流线差异化生长预算。
+   * @param {number} x - 起点 X 坐标
+   * @param {number} y - 起点 Y 坐标
+   * @param {number} id - 流线序号
+   * @returns {number} [0, 1) 伪随机浮点值
+   */
+  function hashSeed(x, y, id) {
+    let h = Math.imul(Math.round(x), 374761393) + Math.imul(Math.round(y), 668265263) + Math.imul(id, 1442695041);
+    h = (h ^ (h >>> 13)) >>> 0;
+    h = Math.imul(h, 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  /**
+   * 轻量级 2D 空间网格，用于流线积分过程中的近邻碰撞截断（dTest）与间距控制（dSep）。
+   *
+   * @class SpatialGrid
+   * @property {number} cellSize - 网格单元尺寸
+   * @property {Map<string, Array<{x: number, y: number, id: number}>>} cells - 单元坐标键到采样点列表的映射
+   */
+  class SpatialGrid {
+    /**
+     * 构造空间网格。
+     * @param {number} cellSize - 单元格边长
+     */
+    constructor(cellSize) { this.cellSize = cellSize; this.cells = new Map(); }
+    /**
+     * 向空间网格注册一个流线采样点。
+     * @param {number} x - 采样点 X 坐标
+     * @param {number} y - 采样点 Y 坐标
+     * @param {number} streamId - 所属流线唯一 ID
+     * @returns {void}
+     */
+    addPoint(x, y, streamId) {
+      const cx = Math.floor(x / this.cellSize), cy = Math.floor(y / this.cellSize);
+      const k = `${cx},${cy}`;
+      let arr = this.cells.get(k);
+      if (!arr) { arr = []; this.cells.set(k, arr); }
+      arr.push({ x, y, streamId });
+    }
+    /**
+     * 在给定半径内查找最近的其他流线采样点（用于 T 字吸附与防重叠截断）。
+     * @param {number} x - 查询点 X 坐标
+     * @param {number} y - 查询点 Y 坐标
+     * @param {number} radius - 搜索半径
+     * @param {number} [excludeStreamId=-1] - 需要忽略的自身流线 ID
+     * @returns {{x: number, y: number, id: number, dist: number}|null} 最近点信息或 null
+     */
+    findNearest(x, y, radius, excludeStreamId = -1) {
+      const r2 = radius * radius;
+      const cx0 = Math.floor((x - radius) / this.cellSize), cx1 = Math.floor((x + radius) / this.cellSize);
+      const cy0 = Math.floor((y - radius) / this.cellSize), cy1 = Math.floor((y + radius) / this.cellSize);
+      let best = null, bestD2 = r2;
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const arr = this.cells.get(`${cx},${cy}`);
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const p = arr[i];
+            if (p.streamId === excludeStreamId) continue;
+            const dx = p.x - x, dy = p.y - y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < bestD2) { bestD2 = d2; best = p; }
+          }
+        }
+      }
+      return best;
+    }
+  }
+
+  /**
+   * 张量场三级道路骨架流线生成器（Major 主干道 / Arterial 次干道 / Minor 支路）。
+   *
+   * @class StreamlineRoadGenerator
+   * @property {TensorField} field - 关联的全局张量场与吸引势场实例
+   * @property {{halfW: number, halfH: number}} bounds - 世界生成边界半宽与半高
+   * @property {Array<object>} majorRoads - 一级主干道流线集合
+   * @property {Array<object>} arterialRoads - 二级次干道流线集合
+   * @property {Array<object>} minorRoads - 三级支路流线集合
+   * @property {number} _nextId - 递增流线 ID 计数器
+   */
+  class StreamlineRoadGenerator {
+    /**
+     * 构造流线道路生成器。
+     * @param {TensorField} tensorField - 全局张量场实例
+     * @param {{halfW: number, halfH: number}} [bounds={halfW: 3600, halfH: 2700}] - 世界边界
+     */
+    constructor(tensorField, bounds = { halfW: 3600, halfH: 2700 }) {
+      this.field = tensorField;
+      this.bounds = bounds;
+      this.majorRoads = [];
+      this.arterialRoads = [];
+      this.minorRoads = [];
+      this.nextStreamId = 1;
+    }
+
+    /**
+     * 判断坐标 (x, y) 是否位于世界生成边界之内。
+     * @private
+     * @param {number} x - X 坐标
+     * @param {number} y - Y 坐标
+     * @returns {boolean} 在边界内返回 true
+     */
+    _inBounds(x, y) {
+      return Math.abs(x) <= this.bounds.halfW && Math.abs(y) <= this.bounds.halfH;
+    }
+
+    /**
+     * 采样局部张量主/次特征向量，并自动对齐到与上一步方向 prevDir 夹角 <= 90° 的同向半空间。
+     * @private
+     * @param {number} x - 采样点 X 坐标
+     * @param {number} y - 采样点 Y 坐标
+     * @param {boolean} isMajor - true 采样主特征向量，false 采样次特征向量
+     * @param {{x: number, y: number}|null} prevDir - 上一步单位切向量
+     * @returns {{x: number, y: number}} 方向一致的单位切向量
+     */
+    _sampleAlignedVec(x, y, isMajor, prevDir) {
+      const t = this.field.sample(x, y);
+      let v = isMajor ? t.getMajor() : t.getMinor();
+      if (prevDir && v.x * prevDir.x + v.y * prevDir.y < 0) v = { x: -v.x, y: -v.y };
+      return v;
+    }
+
+    /**
+     * 执行单步四阶龙格-库塔（RK4）流线积分，确保道路弯道平滑无发散。
+     * @private
+     * @param {number} x - 当前点 X 坐标
+     * @param {number} y - 当前点 Y 坐标
+     * @param {boolean} isMajor - 沿主轴或次轴积分
+     * @param {{x: number, y: number}} prevDir - 当前前进方向
+     * @param {number} stepLen - 单步积分步长（米）
+     * @returns {{x: number, y: number, dir: {x: number, y: number}}} 下一步坐标与新切向量
+     */
+    _rk4Step(x, y, isMajor, prevDir, stepLen) {
+      const k1 = this._sampleAlignedVec(x, y, isMajor, prevDir);
+      const k2 = this._sampleAlignedVec(x + k1.x * stepLen * 0.5, y + k1.y * stepLen * 0.5, isMajor, k1);
+      const k3 = this._sampleAlignedVec(x + k2.x * stepLen * 0.5, y + k2.y * stepLen * 0.5, isMajor, k2);
+      const k4 = this._sampleAlignedVec(x + k3.x * stepLen, y + k3.y * stepLen, isMajor, k3);
+      let dx = (k1.x + 2 * k2.x + 2 * k3.x + k4.x) / 6;
+      let dy = (k1.y + 2 * k2.y + 2 * k3.y + k4.y) / 6;
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      return { x: x + dx * stepLen, y: y + dy * stepLen, dir: { x: dx, y: dy } };
+    }
+
+    /**
+     * 从种子点出发沿正向（+1）或反向（-1）追踪半条道路流线，遇立交禁建区、低密度边界或邻近路网自动截断吸附。
+     * @private
+     * @param {number} sx - 种子点 X 坐标
+     * @param {number} sy - 种子点 Y 坐标
+     * @param {boolean} isMajor - 是否沿主特征向量追踪
+     * @param {number} sign - 积分方向符号（+1 或 -1）
+     * @param {object} cfg - 当前道路层级参数（step, dSep, dTest, minDensity 等）
+     * @param {SpatialGrid} ownGrid - 同级流线空间网格
+     * @param {SpatialGrid} allGrid - 全局流线空间网格
+     * @param {number} streamId - 当前流线唯一 ID
+     * @param {number} personalBudget - 该流线的个性化最大长度预算
+     * @returns {Array<{x: number, y: number}>} 追踪得到的半条折线点数组
+     */
+    _traceHalf(sx, sy, isMajor, sign, cfg, ownGrid, allGrid, streamId, personalBudget) {
+      const pts = [];
+      let x = sx, y = sy;
+      const initT = this.field.sample(x, y);
+      const baseV = isMajor ? initT.getMajor() : initT.getMinor();
+      let dir = { x: baseV.x * sign, y: baseV.y * sign };
+
+      let outsideSteps = 0;
+      const maxSteps = Math.max(4, Math.round(cfg.maxSteps * personalBudget));
+
+      for (let step = 0; step < maxSteps; step++) {
+        const next = this._rk4Step(x, y, isMajor, dir, cfg.stepLen);
+        x = next.x; y = next.y; dir = next.dir;
+
+        if (!this._inBounds(x, y)) break;
+        if (this.field.inInterchangeExclusion(x, y, -10) || this.field.inPlayerZone(x, y, 4)) break;
+
+        // Per-road variable density threshold so roads NEVER terminate on a smooth circular arc!
+        const density = this.field.urbanDensity(x, y);
+        const localMinD = cfg.minDensity * (1.28 - personalBudget * 0.52);
+        if (density < localMinD) {
+          outsideSteps++;
+          if (outsideSteps > cfg.fringeSteps) break;
+        } else {
+          outsideSteps = 0;
+        }
+
+        let hitCore = false;
+        for (let k = 0; k < this.field.basisFields.length; k++) {
+          const bf = this.field.basisFields[k];
+          if (bf.type === 'radial' && Math.hypot(x - bf.x, y - bf.y) < 36) { hitCore = true; break; }
+        }
+        if (hitCore) { pts.push({ x, y }); break; }
+
+        if (step > 6) {
+          if (Math.hypot(x - sx, y - sy) < cfg.stepLen * 1.6) { pts.push({ x: sx, y: sy }); break; }
+          let selfHit = false;
+          for (let m = 0; m < pts.length - 6; m += 2) {
+            if (Math.hypot(x - pts[m].x, y - pts[m].y) < cfg.dTest * 0.72) {
+              pts.push({ x: pts[m].x, y: pts[m].y }); selfHit = true; break;
+            }
+          }
+          if (selfHit) break;
+        }
+
+        if (step >= 2) {
+          const hitOwn = ownGrid.findNearest(x, y, cfg.dTest, streamId);
+          if (hitOwn) { pts.push({ x: hitOwn.x, y: hitOwn.y }); break; }
+          if (allGrid && cfg.snapToHigher) {
+            const hitHigher = allGrid.findNearest(x, y, cfg.stepLen * 1.15, streamId);
+            if (hitHigher) { pts.push({ x: hitHigher.x, y: hitHigher.y }); break; }
+          }
+        }
+        pts.push({ x, y });
+      }
+      return pts;
+    }
+
+    /**
+     * 批量生成指定层级（major / arterial / minor）的全部双向道路流线，并沿已成道路正交派生新种子。
+     * @private
+     * @param {Array<{x: number, y: number, isMajor: boolean}>} seeds - 初始种子队列
+     * @param {object} cfg - 该层级的流线参数配置
+     * @param {SpatialGrid|null} existingAllGrid - 已有高级别路网的空间网格
+     * @returns {{roads: Array<object>, grid: SpatialGrid, allGrid: SpatialGrid}} 生成的道路列表与更新后的空间网格
+     */
+    _generateTier(seeds, cfg, existingAllGrid) {
+      const ownMajorGrid = new SpatialGrid(Math.max(20, cfg.dSep * 0.5));
+      const ownMinorGrid = new SpatialGrid(Math.max(20, cfg.dSep * 0.5));
+      const roads = [];
+      const queue = seeds.slice();
+
+      let safety = 0;
+      while (queue.length > 0 && safety < cfg.maxRoads) {
+        const seed = queue.shift();
+        if (!this._inBounds(seed.x, seed.y)) continue;
+        if (this.field.inInterchangeExclusion(seed.x, seed.y, -4) || this.field.inPlayerZone(seed.x, seed.y, 4)) continue;
+        if (this.field.urbanDensity(seed.x, seed.y) < cfg.minDensity * 0.85) continue;
+
+        const targetGrid = seed.isMajor ? ownMajorGrid : ownMinorGrid;
+        if (targetGrid.findNearest(seed.x, seed.y, cfg.dSep * 0.88) !== null) continue;
+
+        const sid = this.nextStreamId++;
+        // Asymmetric individual road length budget (0.45..1.45) — breaks uniform circular termination!
+        const h = hashSeed(seed.x, seed.y, sid + this.field.seed);
+        const budgetFwd = seed.isStarter ? 1.25 : (0.62 + h * 0.56);
+        const budgetBwd = seed.isStarter ? 1.20 : (0.58 + ((h * 7.3) % 1) * 0.54);
+
+        const fwd = this._traceHalf(seed.x, seed.y, seed.isMajor, 1, cfg, targetGrid, existingAllGrid, sid, budgetFwd);
+        const bwd = this._traceHalf(seed.x, seed.y, seed.isMajor, -1, cfg, targetGrid, existingAllGrid, sid, budgetBwd);
+        bwd.reverse();
+        const full = bwd.concat([{ x: seed.x, y: seed.y }], fwd);
+        if (full.length < cfg.minPoints) continue;
+
+        for (let i = 0; i < full.length; i++) {
+          targetGrid.addPoint(full[i].x, full[i].y, sid);
+          if (existingAllGrid) existingAllGrid.addPoint(full[i].x, full[i].y, sid);
+        }
+
+        // Priority rank for staggered hierarchical growth (early spines shoot out FIRST!)
+        roads.push({
+          id: sid,
+          tier: cfg.tier,
+          isMajor: seed.isMajor,
+          isStarter: Boolean(seed.isStarter),
+          priority: seed.priority !== undefined ? seed.priority : (safety / Math.max(1, cfg.maxRoads)),
+          pts: full,
+        });
+        safety++;
+
+        const stride = Math.max(2, Math.round(cfg.dSep / cfg.stepLen));
+        for (let i = stride; i < full.length - 1; i += stride) {
+          const p = full[i], prev = full[i - 1];
+          const dx = p.x - prev.x, dy = p.y - prev.y;
+          const dl = Math.hypot(dx, dy) || 1;
+          const nx = -dy / dl, ny = dx / dl;
+          queue.push({ x: p.x, y: p.y, isMajor: !seed.isMajor, priority: (seed.priority || 0.2) + 0.12 });
+          queue.push({ x: p.x + nx * cfg.dSep, y: p.y + ny * cfg.dSep, isMajor: seed.isMajor, priority: (seed.priority || 0.2) + 0.18 });
+          queue.push({ x: p.x - nx * cfg.dSep, y: p.y - ny * cfg.dSep, isMajor: seed.isMajor, priority: (seed.priority || 0.2) + 0.18 });
+        }
+      }
+      return roads;
+    }
+
+    // Prune unnatural ultra-long dangling road needles (> maxOverhang past last cross-street)
+    // Preserves natural 0.5~1 block exploratory tips (yellow arrows), eliminates ugly 300m empty spikes (red arrows)!
+    /**
+     * 剪枝城市外缘无交叉连接的超长悬空毛刺（Whiskers），保留自然锯齿边缘同时消灭异常探针。
+     * @private
+     * @param {number} [maxOverhang=52] - 允许末端超出最后交叉点的最大悬伸长度（米）
+     * @returns {void}
+     */
+    _pruneLongWhiskers(maxOverhang = 52) {
+      const all = [...this.majorRoads, ...this.arterialRoads, ...this.minorRoads];
+      const grid = new SpatialGrid(24);
+      for (const r of all) {
+        for (const p of r.pts) grid.addPoint(p.x, p.y, r.id);
+      }
+      for (const hw of this.field.highways) {
+        for (const p of hw.pts) grid.addPoint(p.x, p.y, -999);
+      }
+
+      const trimOneEnd = (pts, roadId, fromStart) => {
+        if (pts.length < 3) return pts;
+        const arr = fromStart ? pts : pts.slice().reverse();
+        // Find first index along `arr` that touches another road/highway within 26m
+        let firstJct = -1;
+        for (let i = 0; i < arr.length; i++) {
+          if (grid.findNearest(arr[i].x, arr[i].y, 26, roadId) !== null) {
+            firstJct = i;
+            break;
+          }
+        }
+        if (firstJct <= 0) return pts;
+        // Walk backwards from firstJct keeping at most `maxOverhang` meters of exploratory tip!
+        let acc = 0;
+        let keepFrom = firstJct;
+        for (let i = firstJct; i > 0; i--) {
+          acc += Math.hypot(arr[i].x - arr[i - 1].x, arr[i].y - arr[i - 1].y);
+          if (acc <= maxOverhang) keepFrom = i - 1;
+          else break;
+        }
+        const trimmed = arr.slice(keepFrom);
+        return fromStart ? trimmed : trimmed.reverse();
+      };
+
+      for (const list of [this.majorRoads, this.arterialRoads, this.minorRoads]) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const r = list[i];
+          r.pts = trimOneEnd(r.pts, r.id, true);
+          r.pts = trimOneEnd(r.pts, r.id, false);
+          if (r.pts.length < 2) list.splice(i, 1);
+        }
+      }
+    }
+
+    /**
+     * 执行完整三级道路骨架生成流程（Major → Arterial → Minor → 毛刺剪枝）。
+     * @param {{majorSep: number, arterialSep: number, minorSep: number}} params - 三级道路标准间距参数
+     * @returns {void}
+     */
+    generateAll(params) {
+      this.majorRoads = [];
+      this.arterialRoads = [];
+      this.minorRoads = [];
+      this.nextStreamId = 1;
+
+      this.field.detectInterchanges();
+      const allGrid = new SpatialGrid(28);
+
+      const majorSeeds = [];
+      for (const hb of this.field.hubs) {
+        majorSeeds.push({ x: hb.x, y: hb.y, isMajor: true, isStarter: true, priority: 0.0 });
+        majorSeeds.push({ x: hb.x, y: hb.y, isMajor: false, isStarter: true, priority: 0.0 });
+      }
+      if (!majorSeeds.length) {
+        majorSeeds.push({ x: 0, y: 0, isMajor: true, isStarter: true, priority: 0.0 });
+        majorSeeds.push({ x: 0, y: 0, isMajor: false, isStarter: true, priority: 0.0 });
+      }
+
+      for (const cr of this.field.highwayNet.collectorRings) {
+        const crId = this.nextStreamId++;
+        for (const p of cr.pts) allGrid.addPoint(p.x, p.y, crId);
+      }
+      for (const hw of this.field.highways) {
+        const hwId = this.nextStreamId++;
+        for (let i = 0; i < hw.pts.length; i++) {
+          const p = hw.pts[i];
+          allGrid.addPoint(p.x, p.y, hwId);
+          if (i % 4 === 1 && !this.field.inInterchangeExclusion(p.x, p.y) && this.field.urbanDensity(p.x, p.y) >= 0.24) {
+            majorSeeds.push({ x: p.x, y: p.y, isMajor: false, priority: 0.15 });
+            majorSeeds.push({ x: p.x, y: p.y, isMajor: true, priority: 0.15 });
+          }
+        }
+      }
+
+      // Stage 1: Priority Major Arterials (Long, uneven exploration spines!)
+      this.majorRoads = this._generateTier(
+        majorSeeds,
+        {
+          tier: 'major',
+          dSep: params.majorSep,
+          dTest: params.majorSep * 0.54,
+          stepLen: 20,
+          maxSteps: 135,
+          minPoints: 4,
+          maxRoads: 155,
+          minDensity: 0.22,
+          fringeSteps: 1,
+          snapToHigher: false,
+        },
+        allGrid
+      );
+
+      // Stage 2: Secondary Arterials (Lateral fishbone expansion off Major Spines)
+      const artSeeds = [];
+      for (const r of this.majorRoads) {
+        const stride = Math.max(2, Math.round(params.arterialSep / 20));
+        for (let i = stride; i < r.pts.length - 1; i += stride) {
+          artSeeds.push({ x: r.pts[i].x, y: r.pts[i].y, isMajor: !r.isMajor, priority: r.priority + 0.25 });
+        }
+      }
+      this.arterialRoads = this._generateTier(
+        artSeeds,
+        {
+          tier: 'arterial',
+          dSep: params.arterialSep,
+          dTest: params.arterialSep * 0.52,
+          stepLen: 15,
+          maxSteps: 72,
+          minPoints: 4,
+          maxRoads: 350,
+          minDensity: 0.34,
+          fringeSteps: 1,
+          snapToHigher: false,
+        },
+        allGrid
+      );
+
+      // Stage 3: Minor Local Streets (Slow local block infill behind active arterials)
+      const minorSeeds = [];
+      const parents = this.arterialRoads.concat(this.majorRoads);
+      for (const r of parents) {
+        const stride = Math.max(2, Math.round(params.minorSep / 15));
+        for (let i = stride; i < r.pts.length - 1; i += stride) {
+          minorSeeds.push({ x: r.pts[i].x, y: r.pts[i].y, isMajor: !r.isMajor, priority: r.priority + 0.45 });
+        }
+      }
+      this.minorRoads = this._generateTier(
+        minorSeeds,
+        {
+          tier: 'minor',
+          dSep: params.minorSep,
+          dTest: params.minorSep * 0.52,
+          stepLen: 12,
+          maxSteps: 36,
+          minPoints: 3,
+          maxRoads: 880,
+          minDensity: 0.44,
+          fringeSteps: 1,
+          snapToHigher: true,
+        },
+        allGrid
+      );
+
+      this._pruneLongWhiskers(52);
+
+      return {
+        highwayCount: this.field.highways.length,
+        interchangeCount: this.field.interchanges.length,
+        majorCount: this.majorRoads.length,
+        arterialCount: this.arterialRoads.length,
+        minorCount: this.minorRoads.length,
+      };
+    }
+
+    /**
+     * 计算「非对称资金定向外扩」标量波前值 waveScore ∈ [0.02, 0.98]：
+     * - 优先向活跃资源小镇走廊与玩家工业区方向扩张，空白无资源方向自然延后；
+     * - 保持 180m 量化街区锯齿轮廓，绝不出现死板圆饼或孤立梳齿尖刺。
+     * @param {number} x - 世界 X
+     * @param {number} y - 世界 Y
+     * @param {string} [tier='major'] - 道路等级
+     * @param {Array<{x: number, y: number, weight: number}>} [corridors=[]] - 活跃资源走廊
+     * @returns {number} 标量波前值
+     */
+    /**
+     * 计算「非对称资金定向外扩」标量波前值 waveScore ∈ [0.02, 0.98]：
+     * - 同时考虑距离「主城核心」与「已激活资源小镇（矿业/林业/石油）」的局部距离，保证林业/石油小镇也能完整长出街区；
+     * - 优先沿活跃资源走廊与玩家工业区方向扩张，空白无资源方向自动延后。
+     * @param {number} x - 世界 X
+     * @param {number} y - 世界 Y
+     * @param {string} [tier='major'] - 道路层级
+     * @param {Array<{x: number, y: number, weight: number, hubIdx?: number}>} [corridors=[]] - 活跃走廊列表
+     * @returns {number} 标量波前值
+     */
+    getWaveScore(x, y, tier = 'major', corridors = []) {
+      if (this.field.isMedieval) {
+        const a = this.field.getAttraction(x, y);
+        const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+        const dx = x - mainHub.x, dy = y - mainHub.y;
+        const dCore = Math.hypot(dx, dy);
+        let dNearestActive = dCore;
+        if (corridors && corridors.length) {
+          for (let i = 0; i < corridors.length; i++) {
+            const c = corridors[i];
+            if (c.activatedHub && c.weight >= 0.9) {
+              const dh = Math.hypot(x - c.x, y - c.y);
+              const scaledDh = dh * 1.45 + 220;
+              if (scaledDh < dNearestActive) dNearestActive = scaledDh;
+            }
+          }
+        }
+        const coreBias = Math.min(0.42, (dNearestActive / 1280) * 0.42);
+        const attractT = Math.max(0, Math.min(0.84, (1.0 - a) * 0.84));
+        const tierLag = tier === 'major' ? 0.0 : tier === 'arterial' ? 0.022 : 0.044;
+        const bx = Math.floor((x + 9000) / 95), by = Math.floor((y + 9000) / 95);
+        const cellNoise = (window.TensorNoise.fbm2D(bx * 0.77, by * 0.77, this.field.seed + 313, 2) - 0.5) * 0.16;
+
+        // Strong organic non-circular angular asymmetry + active corridor pull (prevents round pancake!)
+        let dirShift = 0.0;
+        if (dCore > 90 && dNearestActive === dCore) {
+          const ang = Math.atan2(dy, dx);
+          const ramp = Math.min(1, (dCore - 90) / 220);
+          const asymLobe = (Math.sin(ang * 2 + this.field.seed * 0.7) * 0.095 + Math.cos(ang * 3 - this.field.seed * 0.45) * 0.075) * ramp;
+          let bestAlign = -1, nearCorridor = 0;
+          for (let i = 0; i < (corridors ? corridors.length : 0); i++) {
+            const c = corridors[i];
+            if (!c.weight || c.weight <= 0.01) continue;
+            const cx = c.x - mainHub.x, cy = c.y - mainHub.y;
+            const cl = Math.hypot(cx, cy) || 1;
+            const cosA = (dx * cx + dy * cy) / (dCore * cl);
+            if (cosA > bestAlign) bestAlign = cosA;
+            const segD = window.distToSegment(x, y, mainHub.x, mainHub.y, c.x, c.y).dist;
+            const belt = Math.exp(-(segD * segD) / (2 * 180 * 180)) * c.weight;
+            if (belt > nearCorridor) nearCorridor = belt;
+          }
+          const dirBonus = (Math.max(0, bestAlign) * 0.13 + nearCorridor * 0.12) * ramp;
+          const barrenPenalty = (bestAlign < 0.18 ? (0.18 - bestAlign) * 0.14 : 0) * ramp;
+          dirShift = barrenPenalty - dirBonus + asymLobe;
+        }
+        const minDistFloor = Math.min(0.42, (dNearestActive / 1180) * 0.42);
+        const raw = 0.02 + Math.max(minDistFloor, attractT * 0.58 + coreBias + dirShift) + tierLag + cellNoise * 0.75;
+        return Math.max(0.02, Math.min(0.98, raw));
+      }
+      const a = this.field.getAttraction(x, y);
+      const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const dx = x - mainHub.x, dy = y - mainHub.y;
+      const dCore = Math.hypot(dx, dy);
+
+      // 计算到「最近已激活城镇」的局部距离（让已激活的林业/石油/矿业小镇各自围绕中心长出完整街区！）
+      let dNearestActive = dCore;
+      if (corridors && corridors.length && this.field.hubs) {
+        for (let i = 0; i < corridors.length; i++) {
+          const c = corridors[i];
+          if (c.activatedHub && c.weight >= 0.95) {
+            const dh = Math.hypot(x - c.x, y - c.y);
+            // 资源小镇激活后，其 900m 核心区拥有与主城中圈同等的生长优先级
+            // 资源小镇激活后，核心立即拥有高优先级生长权，保证全部 3~6 个小镇都能充分发育
+            const scaledDh = dh * 1.05 + 190;
+            if (scaledDh < dNearestActive) dNearestActive = scaledDh;
+          }
+        }
+      }
+
+      const coreBias = Math.min(0.36, (dNearestActive / 4800) * 0.36);
+      const attractT = Math.max(0, Math.min(0.86, (1.0 - a) * 0.88));
+      const mpW = this.field.morphParams || {};
+      const tierLag = tier === 'major' ? 0.0 : tier === 'arterial' ? (mpW.tierLagArt !== undefined ? mpW.tierLagArt : 0.095) : (mpW.tierLagMinor !== undefined ? mpW.tierLagMinor : 0.195);
+      const bx = Math.floor((x + 9000) / 180), by = Math.floor((y + 9000) / 180);
+      const cellNoise = (window.TensorNoise.fbm2D(bx * 0.73, by * 0.73, this.field.seed + 211, 2) - 0.5) * 0.18;
+
+      let dirShift = 0.0;
+      if (dCore > 240 && corridors && corridors.length && dNearestActive === dCore) {
+        const ramp = Math.min(1, (dCore - 240) / 480);
+        let bestAlign = -1;
+        let nearCorridor = 0;
+        for (let i = 0; i < corridors.length; i++) {
+          const c = corridors[i];
+          if (!c.weight || c.weight <= 0.01) continue;
+          const cx = c.x - mainHub.x, cy = c.y - mainHub.y;
+          const cl = Math.hypot(cx, cy) || 1;
+          const cosA = (dx * cx + dy * cy) / (dCore * cl);
+          if (cosA > bestAlign) bestAlign = cosA;
+          const segD = window.distToSegment(x, y, mainHub.x, mainHub.y, c.x, c.y).dist;
+          const belt = Math.exp(-(segD * segD) / (2 * 380 * 380)) * c.weight;
+          if (belt > nearCorridor) nearCorridor = belt;
+        }
+        // 预算优先向卫星镇喇叭口廊道倾斜，空白无资源方向自动抑制留给农田
+        const fBias = mpW.funnelDirBias !== undefined ? mpW.funnelDirBias : 0.11;
+        const bPen = mpW.barrenPenalty !== undefined ? mpW.barrenPenalty : 0.10;
+        const dirBonus = (Math.max(0, bestAlign) * fBias + nearCorridor * (fBias * 0.55)) * ramp;
+        const barrenPenalty = (bestAlign < 0.25 ? (0.25 - bestAlign) * bPen : 0) * ramp;
+        dirShift = barrenPenalty - dirBonus;
+      }
+
+      const minDistFloor = Math.min(0.40, (dNearestActive / 4400) * 0.40);
+      const raw = 0.02 + Math.max(minDistFloor, attractT * 0.65 + coreBias + dirShift) + tierLag + cellNoise * 0.7;
+      return Math.max(0.02, Math.min(0.98, raw));
+    }
+
+    /**
+     * 检查坐标 (x, y) 附近是否存在其他道路交叉连接（用于防止孤立平行直线无横向连通就铺路建房）。
+     * @param {number} x - 世界 X
+     * @param {number} y - 世界 Y
+     * @param {number} excludeId - 当前所属流线 ID
+     * @param {number} [radius=85] - 检查半径（米）
+     * @returns {boolean} 存在交叉连接返回 true
+     */
+    hasCrossRoadNear(x, y, excludeId, radius = 85) {
+      return Boolean(this._hAllGrid && this._hAllGrid.findNearest(x, y, radius, excludeId) !== null);
+    }
+
+    isInsideHorizon(x, y, waveT, corridors, tier = 'major') {
+      return this.getWaveScore(x, y, tier, corridors) <= waveT;
+    }
+
+    /**
+     * 初始化基于 v4.5 清晰街区间距（180m / 92m / 48m）的波前限域在线流线引擎（疏密通透、绝不糊成一坨！）。
+     * @param {{majorSep: number, arterialSep: number, minorSep: number}} params - 道路间距参数
+     * @returns {void}
+     */
+    initHorizonOnline(params) {
+      this.majorRoads = [];
+      this.arterialRoads = [];
+      this.minorRoads = [];
+      this.nextStreamId = 1;
+
+      const isMed = Boolean(this.field.isMedieval);
+      const majorSep = isMed ? Math.max(72, (params && params.majorSep) || 96) : Math.max(175, (params && params.majorSep) || 175);
+      const arterialSep = isMed ? Math.max(42, (params && params.arterialSep) || 54) : Math.max(92, (params && params.arterialSep) || 92);
+      const minorSep = isMed ? Math.max(24, (params && params.minorSep) || 28) : Math.max(50, (params && params.minorSep) || 50);
+
+      this._hCfgs = isMed ? {
+        major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 14, maxSteps: 28, maxRoads: 95, minDensity: 0.28, fringeSteps: 0, snapToHigher: false },
+        arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 11, maxSteps: 18, maxRoads: 140, minDensity: 0.32, fringeSteps: 0, snapToHigher: false },
+        minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.58, stepLen: 9, maxSteps: 12, maxRoads: 190, minDensity: 0.38, fringeSteps: 0, snapToHigher: true },
+      } : (() => {
+        const mp = this.field.morphParams || {};
+        return {
+          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 22, maxSteps: 175, maxRoads: 620, minDensity: mp.majorMinD || 0.22, fringeSteps: 0, snapToHigher: false },
+          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 16, maxSteps: 80, maxRoads: 920, minDensity: mp.arterialMinD || 0.45, fringeSteps: 0, snapToHigher: false },
+          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.58, stepLen: 14, maxSteps: 36, maxRoads: 1850, minDensity: mp.minorMinD || 0.66, fringeSteps: 0, snapToHigher: true },
+        };
+      })();
+
+      this._hAllGrid = new SpatialGrid(30);
+      this._hGrids = {
+        major: { major: new SpatialGrid(Math.max(22, majorSep * 0.5)), minor: new SpatialGrid(Math.max(22, majorSep * 0.5)) },
+        arterial: { major: new SpatialGrid(Math.max(22, arterialSep * 0.5)), minor: new SpatialGrid(Math.max(22, arterialSep * 0.5)) },
+        minor: { major: new SpatialGrid(Math.max(20, minorSep * 0.5)), minor: new SpatialGrid(Math.max(20, minorSep * 0.5)) },
+      };
+
+      this._hCounts = { major: 0, arterial: 0, minor: 0 };
+      this._hQueues = { major: [], arterial: [], minor: [] };
+      this._hTips = { major: [], arterial: [], minor: [] };
+
+      const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      this.activateHubHorizon(mainHub);
+      this.injectPlayerPortalsHorizon();
+    }
+
+    /**
+     * 激活指定城镇中心的初始正交十字路口。
+     * @param {{x: number, y: number}} hub - 城镇中心
+     * @returns {void}
+     */
+    activateHubHorizon(hub) {
+      this._spawnHorizonStream(hub.x, hub.y, true, 'major', true, 0);
+      this._spawnHorizonStream(hub.x, hub.y, false, 'major', true, 0);
+      // 卫星镇从中心十字自然闭合生长，不再额外撒 4 条平行长刺种子
+    }
+
+    /**
+     * 将玩家铺设的工业大道外接驳口注入主干种子队列。
+     * @returns {void}
+     */
+    injectPlayerPortalsHorizon() {
+      if (!this._hQueues || !this.field.playerPlan || !this.field.playerPlan.roads.length) return;
+      const portals = this.field.playerPlan.getRoadPortals();
+      for (const pr of this.field.playerPlan.roads) {
+        if (pr._hRegistered) continue;
+        pr._hRegistered = true;
+        const pid = this.nextStreamId++;
+        for (const p of pr.pts) this._hAllGrid.addPoint(p.x, p.y, pid);
+      }
+      for (const pt of portals) {
+        if (!pt.outside) continue;
+        const sx = pt.x + pt.dx * 14, sy = pt.y + pt.dy * 14;
+        if (!this.field.inPlayerZone(sx, sy, 2)) {
+          this._hQueues.major.push({ x: sx, y: sy, isMajor: true, priority: 0.01 });
+          this._hQueues.major.push({ x: sx, y: sy, isMajor: false, priority: 0.01 });
+        }
+      }
+    }
+
+    /**
+     * 启动一条新的波前限域流线。
+     * @private
+     */
+    _spawnHorizonStream(sx, sy, isMajor, tier, isStarter, priority) {
+      const cfg = this._hCfgs[tier];
+      if (!cfg || this._hCounts[tier] >= cfg.maxRoads) return null;
+      if (!this._inBounds(sx, sy)) return null;
+      if (this.field.inInterchangeExclusion(sx, sy, -4) || this.field.inPlayerZone(sx, sy, 4)) return null;
+      const d0 = this.field.urbanDensity(sx, sy);
+      if (!isStarter && d0 < cfg.minDensity) return null;
+
+      const mpS = this.field.morphParams || {};
+      const s3 = mpS.sparse3xScale || 2.6;
+      const s4 = mpS.sparse4xScale || 3.6;
+      let suburbanScale = 1.0;
+      if (!this.field.isMedieval && !isStarter) {
+        if (d0 < 0.31) {
+          suburbanScale = s3 + Math.min(s4 - s3 + 0.3, ((0.31 - d0) / 0.09) * (s4 - s3 + 0.3));
+        } else if (d0 < 0.47) {
+          suburbanScale = 1.85 + ((0.47 - d0) / 0.16) * (s3 - 1.85);
+        } else if (d0 < 0.68) {
+          suburbanScale = 1.20 + ((0.68 - d0) / 0.21) * 0.65;
+        }
+      }
+      const effSep = cfg.dSep * suburbanScale;
+      const targetGrid = isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
+      if (!isStarter && targetGrid.findNearest(sx, sy, effSep * 0.90) !== null) return null;
+
+      const sid = this.nextStreamId++;
+      const h = hashSeed(sx, sy, sid + this.field.seed);
+      const budgetFwd = isStarter ? 1.18 : (0.58 + h * 0.50);
+      const budgetBwd = isStarter ? 1.14 : (0.55 + ((h * 7.3) % 1) * 0.48);
+
+      const startPt = { x: sx, y: sy, birthT: 99, state: 'planned' };
+      const road = { id: sid, tier, isMajor, isStarter, priority: priority || 0, pts: [startPt] };
+
+      targetGrid.addPoint(sx, sy, sid);
+      this._hAllGrid.addPoint(sx, sy, sid);
+
+      if (tier === 'major') this.majorRoads.push(road);
+      else if (tier === 'arterial') this.arterialRoads.push(road);
+      else this.minorRoads.push(road);
+      this._hCounts[tier]++;
+
+      const initT = this.field.sample(sx, sy);
+      const baseV = isMajor ? initT.getMajor() : initT.getMinor();
+
+      for (const sign of [1, -1]) {
+        const budget = sign === 1 ? budgetFwd : budgetBwd;
+        this._hTips[tier].push({
+          road, sid, tier, cfg, isMajor, sign,
+          x: sx, y: sy, sx, sy,
+          dir: { x: baseV.x * sign, y: baseV.y * sign },
+          step: 0,
+          maxSteps: Math.max(4, Math.round(cfg.maxSteps * budget)),
+          personalBudget: budget,
+          alive: true,
+          distSinceSeed: 0,
+          distSinceArtSeed: 0,
+          distSinceMinorSeed: 0,
+        });
+      }
+      return road;
+    }
+
+    /**
+     * 在当前非对称波前 waveT 内部按 major → arterial → minor 推进规整街区蓝图，
+     * 严格遵循 urbanDensity 边界（fringeSteps = 0），彻底杜绝扎进农田的黑色梳齿尖刺！
+     * @param {number} waveT - 当前规划波前阈值
+     * @param {Array<object>} corridors - 当前活跃资源走廊
+     * @returns {Array<object>} 新增 Planned 线段
+     */
+    /**
+     * 现代路网「毛胡须剪尾」：将超出最后一个真实交叉路口的悬空尾段全部剪除（最多保留 1 步 ~22m 短尽端），
+     * 彻底消除城市与卫星镇外缘成排向外乱刺的平行长胡须。
+     * @private
+     */
+    _pruneTipWhisker(tip) {
+      const road = tip.road;
+      if (!road || road.pts.length < 3) return;
+      const pts = road.pts;
+      const searchR = Math.max(24, tip.cfg.stepLen * 1.45);
+      if (tip.sign === 1) {
+        let lastAnchorIdx = -1;
+        for (let i = pts.length - 1; i >= 1; i--) {
+          if (pts[i].state === 'built' || this._hAllGrid.findNearest(pts[i].x, pts[i].y, searchR, road.id) !== null) {
+            lastAnchorIdx = i;
+            break;
+          }
+        }
+        const keepEnd = lastAnchorIdx >= 0 ? Math.min(pts.length - 1, lastAnchorIdx + 1) : 1;
+        if (pts.length - 1 - keepEnd >= 1) {
+          for (let i = keepEnd + 1; i < pts.length; i++) {
+            if (pts[i].state !== 'built') pts[i]._pruned = true;
+          }
+          // 仅截断未建成的尾部蓝图点，已建点绝对不回退！
+          let trimTo = pts.length - 1;
+          while (trimTo > keepEnd && pts[trimTo].state !== 'built') trimTo--;
+          pts.length = trimTo + 1;
+        }
+      } else {
+        let firstAnchorIdx = -1;
+        for (let i = 0; i <= pts.length - 2; i++) {
+          if (pts[i].state === 'built' || this._hAllGrid.findNearest(pts[i].x, pts[i].y, searchR, road.id) !== null) {
+            firstAnchorIdx = i;
+            break;
+          }
+        }
+        const keepStart = firstAnchorIdx >= 0 ? Math.max(0, firstAnchorIdx - 1) : Math.max(0, pts.length - 2);
+        if (keepStart >= 1) {
+          let trimCount = 0;
+          while (trimCount < keepStart && pts[trimCount].state !== 'built') {
+            pts[trimCount]._pruned = true;
+            trimCount++;
+          }
+          if (trimCount > 0) pts.splice(0, trimCount);
+        }
+      }
+    }
+
+    expandHorizonTo(waveT, corridors) {
+      const newlyPlanned = [];
+
+      const runTierInsideHorizon = (tier, maxWork) => {
+        let work = 0;
+        const pool = this._hTips[tier];
+        const q = this._hQueues[tier];
+        let progressMade = true, rounds = 0;
+
+        while (progressMade && work < maxWork && rounds < 4) {
+          progressMade = false; rounds++;
+          let launched = 0;
+          for (let qi = q.length - 1; qi >= 0 && launched < 22 && work < maxWork; qi--) {
+            const sd = q[qi];
+            if (!this.isInsideHorizon(sd.x, sd.y, waveT, corridors, tier)) continue;
+            q.splice(qi, 1);
+            if (this._spawnHorizonStream(sd.x, sd.y, sd.isMajor, tier, false, sd.priority)) {
+              launched++; progressMade = true;
+            }
+          }
+
+          // 公平轮转推进（Round-Robin）：每个 tip 单轮最多走 6 步，彻底杜绝主城独占算力导致外围卫星镇饿死！
+          const poolCount = pool.length;
+          for (let pi2 = 0; pi2 < poolCount && work < maxWork; pi2++) {
+            const tip = pool.shift();
+            if (!tip) break;
+            if (!tip.alive) {
+              if (!this.field.isMedieval) this._pruneTipWhisker(tip);
+              continue;
+            }
+            const cfg = tip.cfg;
+            const targetGrid = tip.isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
+            let tipWork = 0;
+
+            while (tip.alive && work < maxWork && tipWork < 6) {
+              const next = this._rk4Step(tip.x, tip.y, tip.isMajor, tip.dir, cfg.stepLen);
+              if (!this.isInsideHorizon(next.x, next.y, waveT, corridors, tier)) break;
+
+              // 严格限制在城市密度边界内 + 避开 5km 外永久保护农田（道路沿农田外缘绕行！）
+              const density = this.field.urbanDensity(next.x, next.y);
+              const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
+              if (density < localMinD) { tip.alive = false; break; }
+              if (this.field.farmlandRef && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
+                tip.alive = false;
+                break;
+              }
+              if (!this.field.isMedieval) {
+                // 现代郊区禁止细密支路乱窜：minor 只允许在主城内圈(<1450m)或副中心/卫星镇核心(<320m)出现
+                if (tier === 'minor') {
+                  const dMainM = Math.hypot(next.x, next.y);
+                  let nearCenter = dMainM < 1450;
+                  if (!nearCenter && this.field.hubs) {
+                    for (let hi = 1; hi < this.field.hubs.length; hi++) {
+                      if (Math.hypot(next.x - this.field.hubs[hi].x, next.y - this.field.hubs[hi].y) < 320) { nearCenter = true; break; }
+                    }
+                  }
+                  if (!nearCenter && this.field.subcentersRef) {
+                    for (let si = 0; si < this.field.subcentersRef.length; si++) {
+                      if (Math.hypot(next.x - this.field.subcentersRef[si].x, next.y - this.field.subcentersRef[si].y) < 340) { nearCenter = true; break; }
+                    }
+                  }
+                  if (!nearCenter) { tip.alive = false; break; }
+                }
+                // 现代防外缘毛胡须：仅在极低密度外缘且走过超过一个大疏街区（>=24步 ~530m）仍无任何交叉时才终止剪尾，
+                // 保证 3级/4级稀疏张量网格能自然向外闭合生长并温柔靠近卫星城！
+                const localCheckR = density < 0.30 ? cfg.dSep * 3.5 : density < 0.46 ? cfg.dSep * 2.5 : cfg.dSep * 1.6;
+                if (tip.step >= 18 && density < 0.27 && !this.hasCrossRoadNear(next.x, next.y, tip.sid, localCheckR)) {
+                  tip.alive = false; break;
+                }
+              }
+              if (this.field.isMedieval) {
+                // 1. Stone Wall Isolation: inner alleys never pierce out; outer lanes never enter wall masonry
+                const mw = this.field.medievalWallRef;
+                if (mw && mw.innerPoly && mw.outerPoly) {
+                  const prevIn = window.PolyClip.pointInConvexPoly(tip.x, tip.y, mw.innerPoly);
+                  const nextIn = window.PolyClip.pointInConvexPoly(next.x, next.y, mw.innerPoly);
+                  const nextOut = window.PolyClip.pointInConvexPoly(next.x, next.y, mw.outerPoly);
+                  if (prevIn && !nextIn) { tip.alive = false; break; }
+                  if (!prevIn && nextOut) { tip.alive = false; break; }
+                }
+                // 2. Medieval Outer Sparsity & Anti-Spider-Leg:
+                //    Dense minor/arterial grids ONLY inside core (<320m) or tiny outer village centers (<170m);
+                //    countryside between wall and villages stays open for farmland & exploratory trade roads!
+                const dCoreNext = Math.hypot(next.x, next.y);
+                let dOuterHub = 1e9;
+                for (let hi = 1; hi < (this.field.hubs ? this.field.hubs.length : 0); hi++) {
+                  const dh = Math.hypot(next.x - this.field.hubs[hi].x, next.y - this.field.hubs[hi].y);
+                  if (dh < dOuterHub) dOuterHub = dh;
+                }
+                // Strictly center-dense, outer-sparse:
+                // minor alleys ONLY in the inner heart (<205m); arterial ONLY in core (<260m) or tiny village center (<145m);
+                // outer ring (>260m) has ONLY sparse exploratory major lanes!
+                // Strictly center-dense, outer-sparse:
+                // minor alleys ONLY inside the main heart (<205m);
+                // outer villages (<235m) & gate-front suburbs (<120m outside gate) allow sparse major/arterial ONLY (never denser than main core!)
+                // Strictly center-dense, outer-sparse:
+                // minor alleys ONLY inside the main heart (<205m);
+                // outer skirt around wall (<510m, especially near all gates) & outer villages (<235m) grow sparse major/arterial ONLY (NEVER denser than main city!)
+                const inHeart = dCoreNext < 205;
+                const inMidCore = dCoreNext < 265;
+                const inOuterSkirt = dCoreNext < 515;
+                const inOuterVillage = dOuterHub < 235;
+                let inGateSuburb = false;
+                const mwGates = this.field.medievalWallRef && this.field.medievalWallRef.gates;
+                if (mwGates && mwGates.length) {
+                  for (let gi = 0; gi < mwGates.length; gi++) {
+                    const g = mwGates[gi];
+                    if (Math.hypot(next.x - (g.x + g.nx * 90), next.y - (g.y + g.ny * 90)) < 165) {
+                      inGateSuburb = true; break;
+                    }
+                  }
+                }
+                if (tier === 'minor' && !inHeart) { tip.alive = false; break; }
+                if (tier === 'arterial' && !inMidCore && !inOuterVillage && !inGateSuburb) { tip.alive = false; break; }
+                if (!inOuterSkirt && !inOuterVillage && dOuterHub > 260) { tip.alive = false; break; }
+                if (tip.step >= 6 && !this.hasCrossRoadNear(next.x, next.y, tip.sid, cfg.dSep * 1.3) && density < 0.38) {
+                  tip.alive = false;
+                  break;
+                }
+                // 3. Trade-Road Flanking: outside the wall, secondary village alleys connect cleanly to the sides of primary trade roads without smearing across them
+                const trs = this.field.medievalTradeRoadsRef;
+                if (trs && trs.length && mw && mw.outerPoly && !window.PolyClip.pointInConvexPoly(next.x, next.y, mw.outerPoly)) {
+                  let hitsTrade = false;
+                  for (let ti2 = 0; ti2 < trs.length; ti2++) {
+                    const pts = trs[ti2].pts;
+                    for (let pi = 0; pi < pts.length - 1; pi++) {
+                      const dSeg = window.distToSegment(next.x, next.y, pts[pi].x, pts[pi].y, pts[pi + 1].x, pts[pi + 1].y).dist;
+                      if (dSeg < 14) { hitsTrade = true; break; }
+                    }
+                    if (hitsTrade) break;
+                  }
+                  if (hitsTrade && tip.step >= 2) { tip.alive = false; break; }
+                }
+              }
+
+              const prevPt = tip.sign === 1 ? tip.road.pts[tip.road.pts.length - 1] : tip.road.pts[0];
+              tip.x = next.x; tip.y = next.y; tip.dir = next.dir;
+              tip.step++; work++; tipWork++; progressMade = true;
+
+              let terminate = false;
+              let finalPt = { x: tip.x, y: tip.y, birthT: 99, state: 'planned' };
+
+              if (!this._inBounds(tip.x, tip.y) || this.field.inInterchangeExclusion(tip.x, tip.y, -10) || this.field.inPlayerZone(tip.x, tip.y, 4)) {
+                tip.alive = false; break;
+              }
+              for (let k = 0; k < this.field.basisFields.length; k++) {
+                const bf = this.field.basisFields[k];
+                if (bf.type === 'radial' && Math.hypot(tip.x - bf.x, tip.y - bf.y) < 36) { terminate = true; break; }
+              }
+              if (!terminate && tip.step > 6 && Math.hypot(tip.x - tip.sx, tip.y - tip.sy) < cfg.stepLen * 1.6) {
+                finalPt = { x: tip.sx, y: tip.sy, birthT: 99, state: 'planned' };
+                terminate = true;
+              }
+              if (!terminate && tip.step >= 2) {
+                const hitOwn = targetGrid.findNearest(tip.x, tip.y, cfg.dTest, tip.sid);
+                if (hitOwn) {
+                  tip._hitCross = true;
+                  finalPt = { x: hitOwn.x, y: hitOwn.y, birthT: 99, state: 'planned' };
+                  terminate = true;
+                } else if (cfg.snapToHigher) {
+                  const hitHigher = this._hAllGrid.findNearest(tip.x, tip.y, cfg.stepLen * 1.15, tip.sid);
+                  if (hitHigher) {
+                    finalPt = { x: hitHigher.x, y: hitHigher.y, birthT: 99, state: 'planned' };
+                    terminate = true;
+                  }
+                }
+              }
+
+              if (tip.sign === 1) tip.road.pts.push(finalPt);
+              else tip.road.pts.unshift(finalPt);
+
+              targetGrid.addPoint(finalPt.x, finalPt.y, tip.sid);
+              this._hAllGrid.addPoint(finalPt.x, finalPt.y, tip.sid);
+
+              newlyPlanned.push({ road: tip.road, a: prevPt, b: finalPt, tier, state: 'planned', bldDone: false, hitCross: Boolean(terminate) });
+
+              tip.distSinceSeed += cfg.stepLen;
+              tip.distSinceArtSeed += cfg.stepLen;
+              tip.distSinceMinorSeed += cfg.stepLen;
+              const nx = -tip.dir.y, ny = tip.dir.x;
+              const mpD = this.field.morphParams || {};
+              const dynScale = (!this.field.isMedieval && tier === 'major')
+                ? (density < 0.31 ? (mpD.sparse4xScale || 3.6) : density < 0.47 ? (mpD.sparse3xScale || 2.6) : density < 0.68 ? 1.65 : 1.0)
+                : 1.0;
+              const dynSep = cfg.dSep * dynScale;
+              if (tip.distSinceSeed >= dynSep) {
+                tip.distSinceSeed = 0;
+                const p0 = tip.road.priority || 0.1;
+                this._hQueues[tier].push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: p0 + 0.12 });
+                this._hQueues[tier].push({ x: finalPt.x + nx * dynSep, y: finalPt.y + ny * dynSep, isMajor: tip.isMajor, priority: p0 + 0.18 });
+                this._hQueues[tier].push({ x: finalPt.x - nx * dynSep, y: finalPt.y - ny * dynSep, isMajor: tip.isMajor, priority: p0 + 0.18 });
+              }
+              if (tier === 'major' && tip.distSinceArtSeed >= this._hCfgs.arterial.dSep) {
+                tip.distSinceArtSeed = 0;
+                this._hQueues.arterial.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.25 });
+              }
+              if ((tier === 'major' || tier === 'arterial') && tip.distSinceMinorSeed >= this._hCfgs.minor.dSep) {
+                tip.distSinceMinorSeed = 0;
+                this._hQueues.minor.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.45 });
+              }
+              if (terminate || tip.step >= tip.maxSteps) { tip.alive = false; break; }
+            }
+            if (tip.alive) pool.push(tip);
+            else if (!this.field.isMedieval) this._pruneTipWhisker(tip);
+          }
+        }
+      };
+
+      runTierInsideHorizon('major', 260);
+      runTierInsideHorizon('arterial', 280);
+      runTierInsideHorizon('minor', 360);
+      return newlyPlanned;
+    }
+
+  }
+
+  window.StreamlineRoadGenerator = StreamlineRoadGenerator;
+})();
