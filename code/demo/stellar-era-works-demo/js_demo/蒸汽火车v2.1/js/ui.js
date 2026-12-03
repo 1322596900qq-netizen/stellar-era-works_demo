@@ -32,6 +32,8 @@ window.SteamRail = window.SteamRail || {};
         drawerToggleHeader: document.getElementById('drawer-toggle-header'),
         btnDrawerToggle: document.getElementById('btn-drawer-toggle'),
         btnOpenDrawer: document.getElementById('btn-open-drawer'),
+        portStatusBox: document.getElementById('port-status-box'),
+        airportStatusBox: document.getElementById('airport-status-box'),
         stationList: document.getElementById('station-list'),
         trainList: document.getElementById('train-list'),
         toastBox: document.getElementById('toast-box'),
@@ -75,7 +77,11 @@ window.SteamRail = window.SteamRail || {};
           btn.classList.add('active');
           const target = btn.dataset.target;
           if (target === 'overview') {
-            this.app.camCtrl.focusOn(0, 8, 225);
+            this.app.camCtrl.focusOn(0, 28, 260);
+          } else if (target === 'PORT') {
+            this.app.camCtrl.focusOn(0, 182, 118);
+          } else if (target === 'AIRPORT') {
+            this.app.camCtrl.focusOn(34, -26, 118);
           } else {
             const st = this.app.stationMgr.stations.get(target);
             if (st) this.app.camCtrl.focusOn(st.def.x, st.def.z, st.def.trackCount >= 6 ? 115 : 95);
@@ -261,11 +267,57 @@ window.SteamRail = window.SteamRail || {};
       const tCount = this.app.trainMgr.trains.length;
       const tons = Math.floor(this.app.trainMgr.totalDeliveredTons);
       const eCount = this.app.railNet.edges.size;
-      this.el.stats.textContent = `列车 ${tCount} · 货运 ${tons}t · 光轨 ${eCount}段`;
+      const shipsOut = this.app.portMgr ? this.app.portMgr.shipsDispatched : 0;
+      const flts = this.app.airportMgr ? this.app.airportMgr.flightsCompleted : 0;
+      this.el.stats.textContent = `列车 ${tCount} · 货轮 ${shipsOut}艘 · 航班 ${flts}架次`;
     }
 
     refreshDrawer() {
       this.refreshStats();
+      // 渲染货运深水港实况卡片
+      if (this.el.portStatusBox && this.app.portMgr) {
+        const pm = this.app.portMgr;
+        this.el.portStatusBox.innerHTML = `
+          <div class="info-card" id="card-focus-port">
+            <div class="info-card-top">
+              <span>🚢 1号泊位（进港卸货船）</span>
+              <span class="badge">${pm.inboundShip.statusText}</span>
+            </div>
+            <div class="info-card-sub">西进口堆场：${Math.round(pm.importYardStock)}箱 · 累计卸船 ${pm.totalUnloadedFromShips}箱</div>
+          </div>
+          <div class="info-card" id="card-focus-port2">
+            <div class="info-card-top">
+              <span>🛳️ 2号泊位（空船装货远航）</span>
+              <span class="badge green">${pm.outboundShip.statusText}</span>
+            </div>
+            <div class="info-card-sub">东出口堆场：${Math.round(pm.exportYardStock)}箱 · 已满载发往远方 ${pm.shipsDispatched} 艘（累计装船 ${pm.totalLoadedToShips}箱）</div>
+          </div>`;
+        const c1 = document.getElementById('card-focus-port');
+        const c2 = document.getElementById('card-focus-port2');
+        if (c1) c1.onclick = () => this.app.camCtrl.focusOn(-30, 196, 92);
+        if (c2) c2.onclick = () => this.app.camCtrl.focusOn(30, 196, 92);
+      }
+
+      // 渲染货运机场航班卡片
+      if (this.el.airportStatusBox && this.app.airportMgr) {
+        const am = this.app.airportMgr;
+        let aHtml = '';
+        am.planes.forEach((pl, idx) => {
+          aHtml += `
+            <div class="info-card" data-focus-air="1">
+              <div class="info-card-top">
+                <span>✈️ ${pl.name}</span>
+                <span class="badge">${pl.statusText}</span>
+              </div>
+              <div class="info-card-sub">城际航线：星纪机场 ⇄ ${pl.dest} · 累计完成 ${am.flightsCompleted} 架次</div>
+            </div>`;
+        });
+        this.el.airportStatusBox.innerHTML = aHtml;
+        this.el.airportStatusBox.querySelectorAll('[data-focus-air]').forEach((el) => {
+          el.onclick = () => this.app.camCtrl.focusOn(34, -28, 108);
+        });
+      }
+
       // 渲染车站仓库卡片
       let stHtml = '';
       this.app.stationMgr.stations.forEach((st) => {

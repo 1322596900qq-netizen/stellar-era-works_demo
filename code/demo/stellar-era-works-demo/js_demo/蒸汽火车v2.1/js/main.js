@@ -54,7 +54,10 @@ window.SteamRail = window.SteamRail || {};
     app.terrain = new window.SteamRail.WorldTerrain(scene);
     app.railNet = new window.SteamRail.RailNetwork(scene, app.terrain);
     app.stationMgr = new window.SteamRail.StationManager(scene, app.terrain, app.railNet);
+    app.portMgr = new window.SteamRail.CargoPortManager(scene, app.terrain, app.stationMgr);
+    app.airportMgr = new window.SteamRail.CargoAirportManager(scene, app.terrain, app.stationMgr);
     app.trainMgr = new window.SteamRail.TrainManager(scene, app.railNet, app.stationMgr);
+    app.trainMgr.portMgr = app.portMgr;
 
     // 先创建 UI 壳，再绑定 Builder 与 CameraController
     app.ui = new window.SteamRail.UIController(app);
@@ -69,7 +72,8 @@ window.SteamRail = window.SteamRail || {};
     app.camCtrl = new window.SteamRail.CameraController(camera, renderer.domElement, app.builder, app.trainMgr);
 
     app.ui.refreshDrawer();
-    app.ui.toast('欢迎体验蒸汽火车 Demo！已默认开启手机模式');
+    app.camCtrl.focusOn(0, 178, 125);
+    app.ui.toast('⚓ 货运港口与港铁联运已就绪！可查看卸货船、搬运小人、火车与远航货轮');
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -90,6 +94,8 @@ window.SteamRail = window.SteamRail || {};
       app.terrain.update(simDt, elapsed);
       app.railNet.update(simDt, elapsed);
       app.stationMgr.update(simDt);
+      app.portMgr.update(simDt, elapsed);
+      app.airportMgr.update(simDt, elapsed);
       app.trainMgr.update(simDt);
       app.camCtrl.update(rawDt);
       app.ui.update(rawDt);

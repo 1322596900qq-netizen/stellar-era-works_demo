@@ -183,7 +183,7 @@ window.SteamRail = window.SteamRail || {};
       this.desiredTarget.z -= (-dx * sinY + dy * cosY) * scale;
       const limit = 215;
       this.desiredTarget.x = Math.max(-limit, Math.min(limit, this.desiredTarget.x));
-      this.desiredTarget.z = Math.max(-limit, Math.min(limit, this.desiredTarget.z));
+      this.desiredTarget.z = Math.max(-limit, Math.min(265, this.desiredTarget.z));
     }
 
     focusOn(x, z, dist = 105) {

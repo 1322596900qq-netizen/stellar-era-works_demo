@@ -318,6 +318,18 @@ namespace SteamTrain.Core
             BuildSmoothChain(S2.PosOut, S4.PosIn, new[] { new Vector2(-128f, 86f), new Vector2(-98f, 120f) }, false);
             BuildSmoothChain(S4.NegOut, S2.NegIn, new[] { new Vector2(-102f, 134f), new Vector2(-126f, 90f) }, true);
 
+            // 5) S5 货运港口 <-> S4 星纪总站（港铁联运单向双光轨）
+            var S5 = Stations["S5"];
+            BuildSmoothChain(S4.NegOut, S5.PosIn, new[] { new Vector2(-96f, 146f), new Vector2(-96f, 164f) }, true);
+            BuildSmoothChain(S5.NegOut, S4.PosIn, new[] { new Vector2(-88f, 162f), new Vector2(-88f, 140f) }, false);
+            BuildSmoothChain(S5.PosOut, S4.NegIn, new[] { new Vector2(90f, 162f), new Vector2(90f, 142f) }, false);
+            BuildSmoothChain(S4.PosOut, S5.NegIn, new[] { new Vector2(96f, 144f), new Vector2(96f, 164f) }, true);
+
+            // 6) S6 空港货运站 <-> S4 星纪总站（空铁联运单向双光轨）
+            var S6 = Stations["S6"];
+            BuildSmoothChain(S6.NegOut, S4.PosIn, new[] { new Vector2(-16f, 18f), new Vector2(-16f, 84f), new Vector2(-72f, 112f) }, true);
+            BuildSmoothChain(S4.PosOut, S6.NegIn, new[] { new Vector2(96f, 96f), new Vector2(102f, 26f), new Vector2(96f, 2f) }, false);
+
             // S3 <-> S4 引导光柱（供玩家亲手铺设或一键接通）
             _guide34Root = new GameObject("Guide34");
             _guide34Root.transform.SetParent(transform, false);

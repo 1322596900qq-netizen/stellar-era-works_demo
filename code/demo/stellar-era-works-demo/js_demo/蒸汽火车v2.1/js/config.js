@@ -67,7 +67,8 @@ window.SteamRail.CONFIG = {
     coal:   { name: '煤炭', color: 0x2b2e33, icon: '⚫' },
     ore:    { name: '铁矿', color: 0x7b6052, icon: '🪨' },
     timber: { name: '原木', color: 0xb38452, icon: '🪵' },
-    grain:  { name: '粮食', color: 0xdfb957, icon: '🌾' }
+    grain:  { name: '粮食', color: 0xdfb957, icon: '🌾' },
+    container: { name: '集装箱', color: 0xe8743b, icon: '📦' }
   },
 
   // 4 座车站布局规划：
@@ -127,6 +128,34 @@ window.SteamRail.CONFIG = {
       produces: ['grain', 'coal'],
       demands: ['ore', 'timber', 'coal', 'grain'],
       accent: 0xffcc4d
+    },
+    {
+      id: 'S5',
+      name: '⑤ 货运港口',
+      subtitle: '港铁联运 · 集装箱深水港',
+      x: 0,
+      z: 168,
+      angle: 0,
+      trackCount: 2,
+      platformLen: 52,
+      isPortStation: true,
+      produces: ['container', 'grain'],
+      demands: ['coal', 'ore', 'timber'],
+      accent: 0xe8743b
+    },
+    {
+      id: 'S6',
+      name: '⑥ 空港货运站',
+      subtitle: '空铁联运 · 国际货运机场',
+      x: 34,
+      z: -2,
+      angle: 0,
+      trackCount: 2,
+      platformLen: 36,
+      isPortStation: true,
+      produces: ['container', 'ore'],
+      demands: ['grain', 'coal', 'timber'],
+      accent: 0x38b6ff
     }
   ]
 };

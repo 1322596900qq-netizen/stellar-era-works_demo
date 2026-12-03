@@ -27,8 +27,8 @@ namespace SteamTrain.UnityView
         Vector2 _drawerScroll;
         int _selFromIdx = 0;
         int _selToIdx = 3;
-        readonly string[] _stationIds = { "S1", "S2", "S3", "S4" };
-        readonly string[] _stationShort = { "① 苍松北站", "② 镜湖西站", "③ 炭谷东站", "④ 星纪总站(6道)" };
+        readonly string[] _stationIds = { "S1", "S2", "S3", "S4", "S5", "S6" };
+        readonly string[] _stationShort = { "① 苍松北站", "② 镜湖西站", "③ 炭谷东站", "④ 星纪总站(6道)", "⑤ 货运港口", "⑥ 空港货运" };
 
         string _toastMsg = "";
         float _toastUntil;
@@ -48,6 +48,8 @@ namespace SteamTrain.UnityView
             Terrain    = SteamWorldTerrain.Create(transform);
             RailNet    = SteamRailNetwork.Create(transform, Terrain);
             StationMgr = SteamStationManager.Create(transform, Terrain, RailNet);
+            SteamPortAirportBuilder.CreatePort(transform);
+            SteamPortAirportBuilder.CreateAirport(transform);
             TrainMgr   = SteamTrainManager.Create(transform, RailNet, StationMgr);
             Builder    = SteamTrainBuilder.Create(transform, MainCam, Terrain, RailNet, Toast);
 
@@ -179,7 +181,12 @@ namespace SteamTrain.UnityView
             {
                 var def = SteamTrainConfig.Stations[i];
                 if (GUILayout.Button(def.Name, _btn, GUILayout.Height(30)))
-                    CamCtrl.FocusOn(def.X, def.Z, def.TrackCount >= 6 ? 115f : 95f);
+                {
+                    float r = def.TrackCount >= 6 ? 115f : 95f;
+                    if (def.Id == "S5") r = 135f;
+                    if (def.Id == "S6") r = 120f;
+                    CamCtrl.FocusOn(def.X, def.Z, r);
+                }
             }
 
             string spTxt = _speeds[_speedIdx] <= 0f ? "暂停" : $"{_speeds[_speedIdx]:0}×";

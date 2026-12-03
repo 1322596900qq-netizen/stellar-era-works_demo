@@ -155,7 +155,7 @@ window.SteamRail = window.SteamRail || {};
       const timberMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.timberWarm), roughness: 0.88 });
 
       // 上下两侧主站台 + 仓库区（确保每座车站都有醒目的站台仓库供蒸汽火车装货）
-      const sideOffsets = [-(totalSpan * 0.5 + 4.4), (totalSpan * 0.5 + 4.4)];
+      const sideOffsets = def.isPortStation ? [-(totalSpan * 0.5 + 3.6)] : [-(totalSpan * 0.5 + 4.4), (totalSpan * 0.5 + 4.4)];
       const crateMeshes = [];
 
       sideOffsets.forEach((sz, sIdx) => {
@@ -180,7 +180,7 @@ window.SteamRail = window.SteamRail || {};
 
         // 站台仓库建筑（装货仓 + 吊装龙门）
         const whZ = sz + (sIdx === 0 ? -4.8 : 4.8);
-        const whCount = trackCount >= 6 ? 2 : 1;
+        const whCount = def.isPortStation ? 0 : (trackCount >= 6 ? 2 : 1);
         for (let w = 0; w < whCount; w++) {
           const wx = whCount === 2 ? (w === 0 ? -11 : 11) : (sIdx === 0 ? -6 : 6);
           const whBody = new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 6.2), wallMat);
@@ -476,6 +476,78 @@ window.SteamRail = window.SteamRail || {};
         ],
         'amber'
       );
+
+      // 5) S5 货运港口 ↔ S4 星纪总站（港铁联运单向双光轨，无缝汇入全网）
+      const S5 = this.stations.get('S5');
+      if (S5) {
+        // S4 西出站 -> 平滑左弯进 S5 西进站
+        this.buildSmoothChain(
+          S4.throats.negOut,
+          S5.throats.posIn,
+          [
+            { x: -96, z: 146 },
+            { x: -96, z: 164 }
+          ],
+          'amber'
+        );
+        // S5 西出站 -> 平滑北弯回 S4 西进站
+        this.buildSmoothChain(
+          S5.throats.negOut,
+          S4.throats.posIn,
+          [
+            { x: -88, z: 162 },
+            { x: -88, z: 140 }
+          ],
+          'cyan'
+        );
+        // S5 东出站 -> 平滑北弯回 S4 东进站
+        this.buildSmoothChain(
+          S5.throats.posOut,
+          S4.throats.negIn,
+          [
+            { x: 90, z: 162 },
+            { x: 90, z: 142 }
+          ],
+          'cyan'
+        );
+        // S4 东出站 -> 平滑南弯进 S5 东进站
+        this.buildSmoothChain(
+          S4.throats.posOut,
+          S5.throats.negIn,
+          [
+            { x: 96, z: 144 },
+            { x: 96, z: 164 }
+          ],
+          'amber'
+        );
+      }
+
+      // 6) S6 空港货运站 ↔ S4 星纪总站（空铁联运单向双光轨，直通港口与内陆全网）
+      const S6 = this.stations.get('S6');
+      if (S6) {
+        // S6 西出站 -> 沿中央平缓弯向南并入 S4 西进站
+        this.buildSmoothChain(
+          S6.throats.negOut,
+          S4.throats.posIn,
+          [
+            { x: -16, z: 18 },
+            { x: -16, z: 84 },
+            { x: -72, z: 112 }
+          ],
+          'amber'
+        );
+        // S4 东出站 -> 沿中央东侧北上并入 S6 东进站
+        this.buildSmoothChain(
+          S4.throats.posOut,
+          S6.throats.negIn,
+          [
+            { x: 96, z: 96 },
+            { x: 102, z: 26 },
+            { x: 96, z: 2 }
+          ],
+          'cyan'
+        );
+      }
 
       // 为 S3 ↔ S4 添加柔和的“待建造引导光环”
       this.buildGuideFor34();

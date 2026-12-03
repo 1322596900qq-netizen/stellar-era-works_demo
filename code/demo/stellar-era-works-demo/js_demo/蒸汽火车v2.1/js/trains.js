@@ -242,6 +242,9 @@ window.SteamRail = window.SteamRail || {};
           if (this.cargoAmount > 0 && st) {
             st.totalUnloaded += this.cargoAmount;
             this.mgr.totalDeliveredTons += this.cargoAmount;
+            if (st.id === 'S5' && this.mgr.portMgr) {
+              this.mgr.portMgr.onTrainDeliveredToPort(this.cargoAmount);
+            }
           }
           // 从当前车站仓库装货
           if (st) {
@@ -252,6 +255,9 @@ window.SteamRail = window.SteamRail || {};
             this.cargoType = cargoKey;
             this.cargoAmount = take || 18;
             this.setCargoVisual(this.cargoType, true);
+            if (st.id === 'S5' && this.mgr.portMgr) {
+              this.mgr.portMgr.onTrainPickedUpFromPort(this.cargoAmount);
+            }
           }
 
           // 互换起终点并智能规划出站（优先直通；若返程在进站侧则执行《狂热运输2》式站台换端折返！）
@@ -417,6 +423,9 @@ window.SteamRail = window.SteamRail || {};
       this.spawnTrain('S1', 'S3', 0x2f75b5, '苍松-炭谷 2号');
       this.spawnTrain('S1', 'S4', 0x3b8c5a, '北南特快 3号');
       this.spawnTrain('S2', 'S4', 0xc97d2e, '镜湖-总站 4号');
+      this.spawnTrain('S5', 'S4', 0xe8743b, '港铁进口 5号');
+      this.spawnTrain('S1', 'S5', 0x2fa39c, '港铁出口 6号');
+      this.spawnTrain('S6', 'S5', 0x38b6ff, '空铁海运 7号');
     }
 
     spawnTrain(fromId, toId, colorHex, customName) {

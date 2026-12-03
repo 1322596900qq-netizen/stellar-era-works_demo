@@ -34,6 +34,8 @@
     <button class="jump-chip" data-target="S2">② 镜湖西站</button>
     <button class="jump-chip" data-target="S3">③ 炭谷东站</button>
     <button class="jump-chip highlight" data-target="S4">④ 星纪总站(6道)</button>
+    <button class="jump-chip highlight" data-target="PORT">⚓ 货运港口</button>
+    <button class="jump-chip highlight" data-target="AIRPORT">✈️ 货运机场</button>
   </nav>
 
   <!-- 实时铺轨校验遥测条（建造模式显示） -->
@@ -87,10 +89,14 @@
             <option value="S2">② 镜湖西站</option>
             <option value="S3">③ 炭谷东站</option>
             <option value="S4">④ 星纪总站(6道)</option>
+            <option value="S5">⑤ 货运港口</option>
+            <option value="S6">⑥ 空港货运站</option>
           </select>
           <span class="route-arrow">⇄</span>
           <select id="sel-to-station">
             <option value="S4" selected>④ 星纪总站(6道)</option>
+            <option value="S5">⑤ 货运港口</option>
+            <option value="S6">⑥ 空港货运站</option>
             <option value="S2">② 镜湖西站</option>
             <option value="S3">③ 炭谷东站</option>
             <option value="S1">① 苍松北站</option>
@@ -100,7 +106,17 @@
       </div>
 
       <div class="drawer-section">
-        <div class="section-label">4 座车站仓库状态</div>
+        <div class="section-label">⚓ 货运深水港实况（卸货船 · 搬运小人 · 远航装货船）</div>
+        <div id="port-status-box" class="card-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">✈️ 货运机场与城际航班实况</div>
+        <div id="airport-status-box" class="card-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">5 座车站与港口仓库状态</div>
         <div id="station-list" class="card-list"></div>
       </div>
 
@@ -152,6 +168,8 @@
   <script src="js/terrain.js"></script>
   <script src="js/rail_network.js"></script>
   <script src="js/stations.js"></script>
+  <script src="js/port.js"></script>
+  <script src="js/airport.js"></script>
   <script src="js/trains.js"></script>
   <script src="js/builder.js"></script>
   <script src="js/camera_controls.js"></script>

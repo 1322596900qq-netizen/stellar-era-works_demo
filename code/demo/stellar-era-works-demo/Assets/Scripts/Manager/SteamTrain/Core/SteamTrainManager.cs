@@ -82,6 +82,9 @@ namespace SteamTrain.Core
             SpawnTrain("S1", "S3", TrainPalette[1], "苍松-炭谷 2号");
             SpawnTrain("S1", "S4", TrainPalette[2], "北南特快 3号");
             SpawnTrain("S2", "S4", TrainPalette[3], "镜湖-总站 4号");
+            SpawnTrain("S5", "S4", TrainPalette[4], "港铁进口 5号");
+            SpawnTrain("S1", "S5", TrainPalette[2], "港铁出口 6号");
+            SpawnTrain("S6", "S5", TrainPalette[0], "空铁海运 7号");
         }
 
         GameObject BuildLocomotive(Color accentColor)

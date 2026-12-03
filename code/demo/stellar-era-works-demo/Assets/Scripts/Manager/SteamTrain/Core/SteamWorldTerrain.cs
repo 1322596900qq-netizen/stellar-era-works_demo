@@ -126,6 +126,30 @@ namespace SteamTrain.Core
                 }
             }
 
+            // 5. 南部货运港口平坦码头坪 (x: -74..74, z: 156..196) 与南部深水海域 (z > 196)
+            if (z > 152f)
+            {
+                if (Mathf.Abs(x) < 86f && z <= 197f)
+                {
+                    float bx = 1f - Smoothstep(74f, 86f, Mathf.Abs(x));
+                    float bz = Smoothstep(152f, 160f, z);
+                    h = Mathf.Lerp(h, SteamTrainConfig.StationPadHeight, bx * bz);
+                }
+                if (z > 195f)
+                {
+                    float seaBlend = Smoothstep(195f, 203f, z);
+                    h = Mathf.Lerp(h, -5.2f, seaBlend);
+                }
+            }
+
+            // 6. 中央东侧货运机场平坦跑道与停机坪区 (x: -24..92, z: -50..6)
+            if (x > -34f && x < 102f && z > -58f && z < 14f)
+            {
+                float abx = (1f - Smoothstep(-24f, -34f, x)) * (1f - Smoothstep(92f, 102f, x));
+                float abz = (1f - Smoothstep(-50f, -58f, z)) * (1f - Smoothstep(6f, 14f, z));
+                h = Mathf.Lerp(h, SteamTrainConfig.StationPadHeight, abx * abz);
+            }
+
             return h;
         }
 
@@ -231,7 +255,7 @@ namespace SteamTrain.Core
             waterGo.name = "LakeWaterSurface";
             waterGo.transform.SetParent(transform, false);
             waterGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            waterGo.transform.localScale = new Vector3(size * 0.96f, size * 0.96f, 1f);
+            waterGo.transform.localScale = new Vector3(size * 3.2f, size * 3.2f, 1f);
             waterGo.transform.position = new Vector3(0f, SteamTrainConfig.WaterLevel, 0f);
             Destroy(waterGo.GetComponent<Collider>());
 
@@ -249,6 +273,20 @@ namespace SteamTrain.Core
             wMat.color = wc;
             waterGo.GetComponent<MeshRenderer>().sharedMaterial = wMat;
             _waterTr = waterGo.transform;
+
+            // 深海垫底（让地图边缘之外一直延伸到天际线，避免"世界是一块浮空的方形地板"）
+            var deepGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            deepGo.name = "DeepSeaFloor";
+            deepGo.transform.SetParent(transform, false);
+            deepGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            deepGo.transform.localScale = new Vector3(size * 3.4f, size * 3.4f, 1f);
+            deepGo.transform.position = new Vector3(0f, -1.6f, 0f);
+            Destroy(deepGo.GetComponent<Collider>());
+            var deepMat = SteamTrainConfig.CreateMatteMaterial(SteamTrainConfig.Hex("#3b7fa0"), 0.4f, 0.05f);
+            var dmr = deepGo.GetComponent<MeshRenderer>();
+            dmr.sharedMaterial = deepMat;
+            dmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            dmr.receiveShadows = false;
 
             BuildDecor();
         }

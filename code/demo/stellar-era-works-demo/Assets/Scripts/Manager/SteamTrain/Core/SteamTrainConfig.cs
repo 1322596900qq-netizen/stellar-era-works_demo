@@ -8,7 +8,8 @@ namespace SteamTrain.Core
         Coal,
         Ore,
         Timber,
-        Grain
+        Grain,
+        Container
     }
 
     public sealed class StationDef
@@ -98,6 +99,7 @@ namespace SteamTrain.Core
                 case CargoKind.Ore: return "铁矿";
                 case CargoKind.Timber: return "原木";
                 case CargoKind.Grain: return "粮食";
+                case CargoKind.Container: return "集装箱";
                 default: return "货物";
             }
         }
@@ -110,6 +112,7 @@ namespace SteamTrain.Core
                 case CargoKind.Ore: return Hex("#7b6052");
                 case CargoKind.Timber: return Hex("#b38452");
                 case CargoKind.Grain: return Hex("#dfb957");
+                case CargoKind.Container: return Hex("#e8743b");
                 default: return Color.gray;
             }
         }
@@ -159,6 +162,28 @@ namespace SteamTrain.Core
                 Produces = new[] { CargoKind.Grain, CargoKind.Coal },
                 Demands  = new[] { CargoKind.Ore, CargoKind.Timber, CargoKind.Coal, CargoKind.Grain },
                 Accent   = Hex("#ffcc4d")
+            },
+            new StationDef
+            {
+                Id = "S5",
+                Name = "⑤ 货运港口",
+                Subtitle = "港铁联运 · 集装箱深水港",
+                X = 0f, Z = 168f, AngleRad = 0f,
+                TrackCount = 2, PlatformLen = 52f,
+                Produces = new[] { CargoKind.Container, CargoKind.Grain },
+                Demands  = new[] { CargoKind.Coal, CargoKind.Ore, CargoKind.Timber },
+                Accent   = Hex("#e8743b")
+            },
+            new StationDef
+            {
+                Id = "S6",
+                Name = "⑥ 空港货运站",
+                Subtitle = "空铁联运 · 国际货运机场",
+                X = 34f, Z = -2f, AngleRad = 0f,
+                TrackCount = 2, PlatformLen = 36f,
+                Produces = new[] { CargoKind.Container, CargoKind.Ore },
+                Demands  = new[] { CargoKind.Grain, CargoKind.Coal, CargoKind.Timber },
+                Accent   = Hex("#38b6ff")
             }
         };
 

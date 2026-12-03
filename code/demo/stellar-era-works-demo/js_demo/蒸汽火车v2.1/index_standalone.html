@@ -639,6 +639,8 @@ body.mode-desktop #mobile-confirm-bar {
     <button class="jump-chip" data-target="S2">② 镜湖西站</button>
     <button class="jump-chip" data-target="S3">③ 炭谷东站</button>
     <button class="jump-chip highlight" data-target="S4">④ 星纪总站(6道)</button>
+    <button class="jump-chip highlight" data-target="PORT">⚓ 货运港口</button>
+    <button class="jump-chip highlight" data-target="AIRPORT">✈️ 货运机场</button>
   </nav>
 
   <!-- 实时铺轨校验遥测条（建造模式显示） -->
@@ -692,10 +694,14 @@ body.mode-desktop #mobile-confirm-bar {
             <option value="S2">② 镜湖西站</option>
             <option value="S3">③ 炭谷东站</option>
             <option value="S4">④ 星纪总站(6道)</option>
+            <option value="S5">⑤ 货运港口</option>
+            <option value="S6">⑥ 空港货运站</option>
           </select>
           <span class="route-arrow">⇄</span>
           <select id="sel-to-station">
             <option value="S4" selected>④ 星纪总站(6道)</option>
+            <option value="S5">⑤ 货运港口</option>
+            <option value="S6">⑥ 空港货运站</option>
             <option value="S2">② 镜湖西站</option>
             <option value="S3">③ 炭谷东站</option>
             <option value="S1">① 苍松北站</option>
@@ -705,7 +711,17 @@ body.mode-desktop #mobile-confirm-bar {
       </div>
 
       <div class="drawer-section">
-        <div class="section-label">4 座车站仓库状态</div>
+        <div class="section-label">⚓ 货运深水港实况（卸货船 · 搬运小人 · 远航装货船）</div>
+        <div id="port-status-box" class="card-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">✈️ 货运机场与城际航班实况</div>
+        <div id="airport-status-box" class="card-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">5 座车站与港口仓库状态</div>
         <div id="station-list" class="card-list"></div>
       </div>
 
@@ -824,7 +840,8 @@ window.SteamRail.CONFIG = {
     coal:   { name: '煤炭', color: 0x2b2e33, icon: '⚫' },
     ore:    { name: '铁矿', color: 0x7b6052, icon: '🪨' },
     timber: { name: '原木', color: 0xb38452, icon: '🪵' },
-    grain:  { name: '粮食', color: 0xdfb957, icon: '🌾' }
+    grain:  { name: '粮食', color: 0xdfb957, icon: '🌾' },
+    container: { name: '集装箱', color: 0xe8743b, icon: '📦' }
   },
 
   // 4 座车站布局规划：
@@ -884,6 +901,34 @@ window.SteamRail.CONFIG = {
       produces: ['grain', 'coal'],
       demands: ['ore', 'timber', 'coal', 'grain'],
       accent: 0xffcc4d
+    },
+    {
+      id: 'S5',
+      name: '⑤ 货运港口',
+      subtitle: '港铁联运 · 集装箱深水港',
+      x: 0,
+      z: 168,
+      angle: 0,
+      trackCount: 2,
+      platformLen: 52,
+      isPortStation: true,
+      produces: ['container', 'grain'],
+      demands: ['coal', 'ore', 'timber'],
+      accent: 0xe8743b
+    },
+    {
+      id: 'S6',
+      name: '⑥ 空港货运站',
+      subtitle: '空铁联运 · 国际货运机场',
+      x: 34,
+      z: -2,
+      angle: 0,
+      trackCount: 2,
+      platformLen: 36,
+      isPortStation: true,
+      produces: ['container', 'ore'],
+      demands: ['grain', 'coal', 'timber'],
+      accent: 0x38b6ff
     }
   ]
 };
@@ -967,7 +1012,7 @@ window.SteamRail = window.SteamRail || {};
         { x: -188, z: 136, r: 64, h: 25 },
         { x: 188,  z: 132, r: 66, h: 28 },
         // 中央北侧小山丘（增加弯轨绕行趣味）
-        { x: 58,   z: -54, r: 26, h: 11.5 }
+        { x: 86,   z: -74, r: 18, h: 8.5 }
       ];
 
       this.terrainMesh = null;
@@ -1021,6 +1066,28 @@ window.SteamRail = window.SteamRail || {};
           const blend = 1.0 - smoothstep(flatR, fadeR, dist);
           h = h * (1 - blend) + this.stationPadHeight * blend;
         }
+      }
+
+      // 5. 南部货运港口平坦码头坪 (x: -78..78, z: 156..196) 与 南部深水海域 (z > 196)
+      if (z > 152) {
+        if (Math.abs(x) < 86 && z <= 197) {
+          const bx = 1.0 - smoothstep(74, 86, Math.abs(x));
+          const bz = smoothstep(152, 160, z);
+          const blend = bx * bz;
+          h = h * (1 - blend) + this.stationPadHeight * blend;
+        }
+        if (z > 195) {
+          const seaBlend = smoothstep(195, 203, z);
+          h = h * (1 - seaBlend) + (-5.2) * seaBlend;
+        }
+      }
+
+      // 6. 中央东侧货运机场平坦跑道与停机坪区 (x: -24..92, z: -50..6)
+      if (x > -34 && x < 102 && z > -58 && z < 14) {
+        const bx = (1.0 - smoothstep(-24, -34, x)) * (1.0 - smoothstep(92, 102, x));
+        const bz = (1.0 - smoothstep(-50, -58, z)) * (1.0 - smoothstep(6, 14, z));
+        const ablend = bx * bz;
+        h = h * (1 - ablend) + this.stationPadHeight * ablend;
       }
 
       return h;
@@ -1097,8 +1164,9 @@ window.SteamRail = window.SteamRail || {};
       this.scene.add(this.terrainMesh);
 
       // 湖泊水面（半透明清透湖水）
-      const waterGeo = new THREE.PlaneGeometry(this.size * 0.96, this.size * 0.96);
+      const waterGeo = new THREE.PlaneGeometry(this.size * 1.9, this.size * 1.65);
       waterGeo.rotateX(-Math.PI / 2);
+      waterGeo.translate(0, 0, 120);
       const waterMat = new THREE.MeshStandardMaterial({
         color: window.SteamRail.linColor(PAL.waterSurface),
         roughness: 0.22,
@@ -1138,6 +1206,8 @@ window.SteamRail = window.SteamRail || {};
         }
         // 避开南北中轴与东西主走廊，留出清爽铺轨空间
         if (Math.abs(rx) < 22 && rz > -120 && rz < 130) tooClose = true;
+        if (rz > 150) tooClose = true;
+        if (rx > -32 && rx < 100 && rz > -56 && rz < 12) tooClose = true;
         if (tooClose) continue;
 
         if (y > 9.5 && hash2(i, 77) > 0.4) {
@@ -1953,7 +2023,7 @@ window.SteamRail = window.SteamRail || {};
       const timberMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.timberWarm), roughness: 0.88 });
 
       // 上下两侧主站台 + 仓库区（确保每座车站都有醒目的站台仓库供蒸汽火车装货）
-      const sideOffsets = [-(totalSpan * 0.5 + 4.4), (totalSpan * 0.5 + 4.4)];
+      const sideOffsets = def.isPortStation ? [-(totalSpan * 0.5 + 3.6)] : [-(totalSpan * 0.5 + 4.4), (totalSpan * 0.5 + 4.4)];
       const crateMeshes = [];
 
       sideOffsets.forEach((sz, sIdx) => {
@@ -1978,7 +2048,7 @@ window.SteamRail = window.SteamRail || {};
 
         // 站台仓库建筑（装货仓 + 吊装龙门）
         const whZ = sz + (sIdx === 0 ? -4.8 : 4.8);
-        const whCount = trackCount >= 6 ? 2 : 1;
+        const whCount = def.isPortStation ? 0 : (trackCount >= 6 ? 2 : 1);
         for (let w = 0; w < whCount; w++) {
           const wx = whCount === 2 ? (w === 0 ? -11 : 11) : (sIdx === 0 ? -6 : 6);
           const whBody = new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 6.2), wallMat);
@@ -2275,6 +2345,78 @@ window.SteamRail = window.SteamRail || {};
         'amber'
       );
 
+      // 5) S5 货运港口 ↔ S4 星纪总站（港铁联运单向双光轨，无缝汇入全网）
+      const S5 = this.stations.get('S5');
+      if (S5) {
+        // S4 西出站 -> 平滑左弯进 S5 西进站
+        this.buildSmoothChain(
+          S4.throats.negOut,
+          S5.throats.posIn,
+          [
+            { x: -96, z: 146 },
+            { x: -96, z: 164 }
+          ],
+          'amber'
+        );
+        // S5 西出站 -> 平滑北弯回 S4 西进站
+        this.buildSmoothChain(
+          S5.throats.negOut,
+          S4.throats.posIn,
+          [
+            { x: -88, z: 162 },
+            { x: -88, z: 140 }
+          ],
+          'cyan'
+        );
+        // S5 东出站 -> 平滑北弯回 S4 东进站
+        this.buildSmoothChain(
+          S5.throats.posOut,
+          S4.throats.negIn,
+          [
+            { x: 90, z: 162 },
+            { x: 90, z: 142 }
+          ],
+          'cyan'
+        );
+        // S4 东出站 -> 平滑南弯进 S5 东进站
+        this.buildSmoothChain(
+          S4.throats.posOut,
+          S5.throats.negIn,
+          [
+            { x: 96, z: 144 },
+            { x: 96, z: 164 }
+          ],
+          'amber'
+        );
+      }
+
+      // 6) S6 空港货运站 ↔ S4 星纪总站（空铁联运单向双光轨，直通港口与内陆全网）
+      const S6 = this.stations.get('S6');
+      if (S6) {
+        // S6 西出站 -> 沿中央平缓弯向南并入 S4 西进站
+        this.buildSmoothChain(
+          S6.throats.negOut,
+          S4.throats.posIn,
+          [
+            { x: -16, z: 18 },
+            { x: -16, z: 84 },
+            { x: -72, z: 112 }
+          ],
+          'amber'
+        );
+        // S4 东出站 -> 沿中央东侧北上并入 S6 东进站
+        this.buildSmoothChain(
+          S4.throats.posOut,
+          S6.throats.negIn,
+          [
+            { x: 96, z: 96 },
+            { x: 102, z: 26 },
+            { x: 96, z: 2 }
+          ],
+          'cyan'
+        );
+      }
+
       // 为 S3 ↔ S4 添加柔和的“待建造引导光环”
       this.buildGuideFor34();
     }
@@ -2350,6 +2492,1304 @@ window.SteamRail = window.SteamRail || {};
   }
 
   window.SteamRail.StationManager = StationManager;
+})();
+
+  </script>
+  <script>
+/* === js/port.js === */
+// 货运深水港模块：红色集装箱岸桥 + 彩色集装箱堆场 + 满载进港卸货船 + 空船装货远航 + 港口搬运小人
+// 全部材质均通过 SteamRail.linColor(hex) 严格对齐 Unity Linear 真值色彩空间
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const CFG = window.SteamRail.CONFIG;
+  const lin = (hex) => window.SteamRail.linColor(hex);
+
+  // 集装箱堆场柔彩高辨识色板（参考图风格）
+  const BOX_HEX = [
+    0xe8743b, // 活力橙
+    0x2fa39c, // 港湾青
+    0xebb949, // 鹅黄
+    0x3b7bc4, // 海军蓝
+    0x5ca856, // 集装箱绿
+    0xebe6d8, // 象牙白
+    0xc94747  // 砖红
+  ];
+
+  // 创建 3D 集装箱船（含船壳、水线、尾楼驾驶台、烟囱、24槽位可动态显隐的甲板集装箱）
+  function buildCargoShipMesh(isExportShip) {
+    const root = new THREE.Group();
+
+    const hullMat = new THREE.MeshStandardMaterial({ color: lin(0x27333f), roughness: 0.72, metalness: 0.15 });
+    const waterLineMat = new THREE.MeshStandardMaterial({ color: lin(0xa63a35), roughness: 0.78 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: lin(0x5a656e), roughness: 0.85 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: lin(0xf2f0ea), roughness: 0.68 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: lin(0x2b4d66), roughness: 0.25, metalness: 0.3 });
+    const funnelMat = new THREE.MeshStandardMaterial({ color: lin(isExportShip ? 0x2f8ab5 : 0xd14c38), roughness: 0.65 });
+
+    // 主船体 (沿 X 轴长 34m，沿 Z 轴宽 9.4m)
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(28, 3.0, 9.2), hullMat);
+    hull.position.set(0, 1.3, 0);
+    hull.castShadow = true;
+    hull.receiveShadow = true;
+    root.add(hull);
+
+    // 红色吃水线
+    const wl = new THREE.Mesh(new THREE.BoxGeometry(28.2, 0.75, 9.35), waterLineMat);
+    wl.position.set(0, 0.25, 0);
+    root.add(wl);
+
+    // 尖船头 (+X 方向为船首)
+    const bowShape = new THREE.Shape();
+    bowShape.moveTo(0, -4.6);
+    bowShape.lineTo(7.2, 0);
+    bowShape.lineTo(0, 4.6);
+    bowShape.closePath();
+    const bowGeo = new THREE.ExtrudeGeometry(bowShape, { depth: 3.0, bevelEnabled: false });
+    bowGeo.rotateX(Math.PI / 2);
+    const bow = new THREE.Mesh(bowGeo, hullMat);
+    bow.position.set(14.0, 2.8, 0);
+    bow.castShadow = true;
+    root.add(bow);
+
+    // 甲板
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(27.2, 0.25, 8.4), deckMat);
+    deck.position.set(0, 2.85, 0);
+    deck.receiveShadow = true;
+    root.add(deck);
+
+    // 船尾白色驾驶楼与烟囱 (-X 侧)
+    const bridgeBase = new THREE.Mesh(new THREE.BoxGeometry(5.2, 4.2, 7.6), whiteMat);
+    bridgeBase.position.set(-11.2, 4.9, 0);
+    bridgeBase.castShadow = true;
+    root.add(bridgeBase);
+
+    const bridgeTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.1, 8.6), whiteMat);
+    bridgeTop.position.set(-10.8, 7.8, 0);
+    bridgeTop.castShadow = true;
+    root.add(bridgeTop);
+
+    const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.75, 7.4), glassMat);
+    bridgeWin.position.set(-10.7, 8.0, 0);
+    root.add(bridgeWin);
+
+    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 2.6, 10), funnelMat);
+    funnel.position.set(-12.4, 7.8, 0);
+    funnel.castShadow = true;
+    root.add(funnel);
+
+    // 船尾白色尾流波纹板
+    const wake = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 5.2),
+      new THREE.MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+    );
+    wake.rotation.x = -Math.PI / 2;
+    wake.position.set(-19.5, 0.16, 0);
+    root.add(wake);
+
+    // 甲板 24 个集装箱槽位 (4列 × 3排 × 2层)
+    const slots = [];
+    const boxGeo = new THREE.BoxGeometry(4.1, 1.85, 2.15);
+    let idx = 0;
+    for (let tier = 0; tier < 2; tier++) {
+      for (let col = 0; col < 4; col++) {
+        for (let row = 0; row < 3; row++) {
+          const cHex = BOX_HEX[(idx * 3 + (isExportShip ? 2 : 0)) % BOX_HEX.length];
+          const bMat = new THREE.MeshStandardMaterial({ color: lin(cHex), roughness: 0.76 });
+          const box = new THREE.Mesh(boxGeo, bMat);
+          const bx = -5.6 + col * 4.45;
+          const by = 3.92 + tier * 1.92;
+          const bz = -2.4 + row * 2.4;
+          box.position.set(bx, by, bz);
+          box.castShadow = true;
+          box.receiveShadow = true;
+          root.add(box);
+          slots.push({ mesh: box, colorHex: cHex });
+          idx++;
+        }
+      }
+    }
+
+    return { root, wake, slots };
+  }
+
+  // 创建标志性红色集装箱岸桥（龙门吊）
+  function buildRedGantryCrane(xPos, zRail) {
+    const group = new THREE.Group();
+    group.position.set(xPos, CFG.STATIONS[0] ? 2.4 : 2.4, zRail);
+
+    const redMat = new THREE.MeshStandardMaterial({ color: lin(0xd13f31), roughness: 0.62, metalness: 0.18 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: lin(0x2f3740), roughness: 0.7 });
+    const cabMat = new THREE.MeshStandardMaterial({ color: lin(0xf5f2e8), roughness: 0.65 });
+    const spreadMat = new THREE.MeshStandardMaterial({ color: lin(0xf0b83a), roughness: 0.6 });
+
+    // 四根门腿 (沿 X 间距 5.6m，沿 Z 间距 5.0m)
+    const legGeo = new THREE.BoxGeometry(0.65, 13.5, 0.65);
+    [[-2.8, -2.5], [2.8, -2.5], [-2.8, 2.5], [2.8, 2.5]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(legGeo, redMat);
+      leg.position.set(lx, 6.75, lz);
+      leg.castShadow = true;
+      group.add(leg);
+    });
+
+    // 底部轨道行走梁
+    [-2.5, 2.5].forEach((lz) => {
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.75, 0.85), redMat);
+      sill.position.set(0, 0.55, lz);
+      group.add(sill);
+    });
+
+    // 中部与顶部横梁框架
+    [7.2, 13.2].forEach((ly) => {
+      [-2.5, 2.5].forEach((lz) => {
+        const bx = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.65, 0.55), redMat);
+        bx.position.set(0, ly, lz);
+        group.add(bx);
+      });
+      [-2.8, 2.8].forEach((lx) => {
+        const bz = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 5.8), redMat);
+        bz.position.set(lx, ly, 0);
+        group.add(bz);
+      });
+    });
+
+    // 塔顶 A 字人字架 + 悬臂大梁（向南 +Z 伸出覆盖货轮，向北 -Z 伸出覆盖集装箱堆场）
+    const topTower = new THREE.Mesh(new THREE.BoxGeometry(5.8, 4.4, 0.55), redMat);
+    topTower.position.set(0, 15.6, 2.0);
+    group.add(topTower);
+
+    // 双主悬臂梁 (从 z = -14 延伸到 z = +18)
+    [-1.4, 1.4].forEach((lx) => {
+      const boom = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.9, 32.0), redMat);
+      boom.position.set(lx, 12.6, 2.2);
+      boom.castShadow = true;
+      group.add(boom);
+
+      // 斜拉钢索
+      const stayF = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 16.5, 6), redMat);
+      stayF.position.set(lx, 15.2, 9.6);
+      stayF.rotation.x = Math.PI * 0.39;
+      group.add(stayF);
+
+      const stayB = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 15.5, 6), redMat);
+      stayB.position.set(lx, 15.2, -5.0);
+      stayB.rotation.x = -Math.PI * 0.39;
+      group.add(stayB);
+    });
+
+    // 可沿悬臂移动的小车 + 吊具 + 吊运中的集装箱
+    const trolley = new THREE.Group();
+    trolley.position.set(0, 11.9, 0);
+    group.add(trolley);
+
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 2.2), cabMat);
+    trolley.add(cab);
+
+    const cableL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 5), darkMat);
+    cableL.position.set(-1.3, -0.5, 0);
+    const cableR = cableL.clone();
+    cableR.position.set(1.3, -0.5, 0);
+    trolley.add(cableL, cableR);
+
+    const spreader = new THREE.Group();
+    spreader.position.set(0, -4.0, 0);
+    trolley.add(spreader);
+
+    const spFrame = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.36, 2.2), spreadMat);
+    spreader.add(spFrame);
+
+    const heldBoxMat = new THREE.MeshStandardMaterial({ color: lin(BOX_HEX[0]), roughness: 0.76 });
+    const heldBox = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.85, 2.15), heldBoxMat);
+    heldBox.position.set(0, -1.1, 0);
+    heldBox.visible = false;
+    spreader.add(heldBox);
+
+    return { group, trolley, cableL, cableR, spreader, heldBox, heldBoxMat };
+  }
+
+  // 创建 Q 版 3D 港口小人（带安全帽、反光背心、摆动双腿双臂、可手捧货箱）
+  function buildPortWorkerMesh(vestHex, helmetHex) {
+    const g = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: lin(0xf1c7a5), roughness: 0.8 });
+    const vestMat = new THREE.MeshStandardMaterial({ color: lin(vestHex), roughness: 0.75 });
+    const pantMat = new THREE.MeshStandardMaterial({ color: lin(0x2f3c4d), roughness: 0.85 });
+    const helmMat = new THREE.MeshStandardMaterial({ color: lin(helmetHex), roughness: 0.5 });
+
+    // 双腿
+    const legGeo = new THREE.BoxGeometry(0.24, 0.68, 0.24);
+    legGeo.translate(0, -0.34, 0);
+    const legL = new THREE.Mesh(legGeo, pantMat);
+    legL.position.set(-0.16, 0.68, 0);
+    const legR = new THREE.Mesh(legGeo, pantMat);
+    legR.position.set(0.16, 0.68, 0);
+    g.add(legL, legR);
+
+    // 躯干
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.76, 0.38), vestMat);
+    torso.position.set(0, 1.06, 0);
+    torso.castShadow = true;
+    g.add(torso);
+
+    // 头部 + 安全帽
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), skinMat);
+    head.position.set(0, 1.66, 0);
+    g.add(head);
+
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.29, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), helmMat);
+    helmet.position.set(0, 1.72, 0);
+    g.add(helmet);
+
+    // 双臂
+    const armGeo = new THREE.BoxGeometry(0.18, 0.62, 0.18);
+    armGeo.translate(0, -0.26, 0);
+    const armL = new THREE.Mesh(armGeo, vestMat);
+    armL.position.set(-0.41, 1.36, 0);
+    const armR = new THREE.Mesh(armGeo, vestMat);
+    armR.position.set(0.41, 1.36, 0);
+    g.add(armL, armR);
+
+    // 手中搬运的小货箱
+    const boxMat = new THREE.MeshStandardMaterial({ color: lin(0xe8743b), roughness: 0.78 });
+    const carryBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.52), boxMat);
+    carryBox.position.set(0, 1.12, 0.48);
+    carryBox.visible = false;
+    g.add(carryBox);
+
+    // 略微放大到 1.45x 让鸟瞰视角下小人走动清晰可爱
+    g.scale.set(1.45, 1.45, 1.45);
+    return { group: g, legL, legR, armL, armR, carryBox, boxMat };
+  }
+
+  class CargoPortManager {
+    constructor(scene, terrain, stationMgr) {
+      this.scene = scene;
+      this.terrain = terrain;
+      this.stationMgr = stationMgr;
+
+      this.group = new THREE.Group();
+      this.group.name = 'CargoPortGroup';
+      this.scene.add(this.group);
+
+      // 港口核心库存与统计
+      this.importYardStock = 18;   // 卸货堆场当前集装箱数
+      this.exportYardStock = 22;   // 装货堆场当前集装箱数（供装入空货轮发往远方）
+      this.maxYardVisual = 48;
+      this.totalUnloadedFromShips = 0;
+      this.totalLoadedToShips = 0;
+      this.shipsArrived = 1;
+      this.shipsDispatched = 0;
+
+      this.importYardMeshes = [];
+      this.exportYardMeshes = [];
+      this.cranes = [];
+      this.workers = [];
+
+      // 两艘货轮状态机：
+      // inboundShip: 满载进港 -> 岸桥卸货 -> 空船离港 -> 刷新下一艘满载货轮
+      // outboundShip: 空船进港 -> 岸桥装货 -> 满载远航 -> 刷新下一艘空货轮
+      this.inboundShip = null;
+      this.outboundShip = null;
+
+      this.buildQuayAndYards();
+      this.buildCranes();
+      this.initShips();
+      this.buildWorkers();
+      this.syncYardVisuals();
+    }
+
+    buildQuayAndYards() {
+      const yTop = this.terrain.stationPadHeight; // 2.4m
+
+      // 1. 巨型混凝土港口码头坪 (x: -74..+74, z: 160..197)
+      const quayMat = new THREE.MeshStandardMaterial({ color: lin(0xc8c7c0), roughness: 0.88 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: lin(0x8e8d86), roughness: 0.92 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: lin(0xebb949), roughness: 0.8 });
+      const railMat = new THREE.MeshStandardMaterial({ color: lin(0x4b5560), roughness: 0.45, metalness: 0.5 });
+
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(148, 0.5, 38), quayMat);
+      apron.position.set(0, yTop - 0.12, 178);
+      apron.receiveShadow = true;
+      this.group.add(apron);
+
+      // 码头深水护岸墙（直插水底，复现参考图清晰海岸线）
+      const seawall = new THREE.Mesh(new THREE.BoxGeometry(148.4, 5.2, 1.8), wallMat);
+      seawall.position.set(0, yTop - 2.6, 196.6);
+      this.group.add(seawall);
+
+      // 岸边黄色安全警示线 + 系缆桩
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(146, 0.06, 0.6), stripeMat);
+      stripe.position.set(0, yTop + 0.16, 196.0);
+      this.group.add(stripe);
+
+      const bollardGeo = new THREE.CylinderGeometry(0.28, 0.36, 0.7, 8);
+      const bollardMat = new THREE.MeshStandardMaterial({ color: lin(0x2b323a), roughness: 0.6 });
+      for (let bx = -66; bx <= 66; bx += 12) {
+        const bol = new THREE.Mesh(bollardGeo, bollardMat);
+        bol.position.set(bx, yTop + 0.45, 196.1);
+        this.group.add(bol);
+      }
+
+      // 岸桥行走钢轨 (z = 190.5 & 195.5)
+      [190.5, 195.5].forEach((rz) => {
+        const cr = new THREE.Mesh(new THREE.BoxGeometry(136, 0.14, 0.28), railMat);
+        cr.position.set(0, yTop + 0.18, rz);
+        this.group.add(cr);
+      });
+
+      // 2. 进口堆场 (西侧 x: -58..-10) 与 出口堆场 (东侧 x: +10..+58) 彩色集装箱阵列
+      const boxGeo = new THREE.BoxGeometry(4.1, 1.85, 2.15);
+      const buildYardGrid = (startX, outList, seedOffset) => {
+        let idx = 0;
+        for (let tier = 0; tier < 3; tier++) {
+          for (let row = 0; row < 4; row++) {
+            for (let col = 0; col < 4; col++) {
+              // 仅取前 48 个槽位
+              const hex = BOX_HEX[(idx * 5 + seedOffset) % BOX_HEX.length];
+              const m = new THREE.Mesh(
+                boxGeo,
+                new THREE.MeshStandardMaterial({ color: lin(hex), roughness: 0.78 })
+              );
+              const px = startX + col * 11.2 + (row % 2) * 4.5;
+              const py = yTop + 1.05 + tier * 1.9;
+              const pz = 177.2 + row * 3.1;
+              m.position.set(px, py, pz);
+              m.castShadow = true;
+              m.receiveShadow = true;
+              this.group.add(m);
+              outList.push(m);
+              idx++;
+            }
+          }
+        }
+      };
+
+      buildYardGrid(-56, this.importYardMeshes, 1);
+      buildYardGrid(12, this.exportYardMeshes, 4);
+    }
+
+    buildCranes() {
+      // 西侧 2 台卸货岸桥 (mode: 'unload')，东侧 2 台装货岸桥 (mode: 'load')
+      const specs = [
+        { x: -45, mode: 'unload', phase: 0.0 },
+        { x: -24, mode: 'unload', phase: 0.5 },
+        { x:  24, mode: 'load',   phase: 0.15 },
+        { x:  45, mode: 'load',   phase: 0.65 }
+      ];
+      specs.forEach((sp) => {
+        const mesh = buildRedGantryCrane(sp.x, 193.0);
+        this.group.add(mesh.group);
+        this.cranes.push({
+          ...sp,
+          ...mesh,
+          cycle: sp.phase,
+          activeBoxColor: BOX_HEX[0]
+        });
+      });
+    }
+
+    initShips() {
+      const inMesh = buildCargoShipMesh(false);
+      this.group.add(inMesh.root);
+      this.inboundShip = {
+        ...inMesh,
+        state: 'arriving', // arriving -> unloading -> departing
+        x: -145,
+        z: 207,
+        berthX: -35,
+        berthZ: 206.5,
+        cargoCount: 24,
+        maxCargo: 24,
+        statusText: '满载进港中'
+      };
+      this.updateShipCargoVisual(this.inboundShip);
+
+      const outMesh = buildCargoShipMesh(true);
+      this.group.add(outMesh.root);
+      this.outboundShip = {
+        ...outMesh,
+        state: 'arriving', // arriving -> loading -> departing
+        x: 155,
+        z: 207,
+        berthX: 35,
+        berthZ: 206.5,
+        cargoCount: 0,
+        maxCargo: 24,
+        statusText: '空货轮进港中'
+      };
+      this.updateShipCargoVisual(this.outboundShip);
+    }
+
+    updateShipCargoVisual(ship) {
+      for (let i = 0; i < ship.slots.length; i++) {
+        ship.slots[i].mesh.visible = i < ship.cargoCount;
+      }
+    }
+
+    buildWorkers() {
+      const yBase = this.terrain.stationPadHeight + 0.14;
+      // 6 名进口搬运小人（西堆场 -> 港口火车站台）
+      for (let i = 0; i < 6; i++) {
+        const w = buildPortWorkerMesh(0xff9a2e, 0xffd54f);
+        this.group.add(w.group);
+        this.workers.push({
+          ...w,
+          role: 'import_to_train',
+          ax: -52 + i * 7.5, az: 179 + (i % 2) * 3,
+          bx: -22 + i * 3.8, bz: 171.2,
+          t: i / 6,
+          dir: 1,
+          speed: 0.22 + (i % 3) * 0.04,
+          yBase,
+          walkPhase: i * 1.1
+        });
+      }
+      // 6 名出口搬运小人（港口火车站台 -> 东出口堆场，供装入空货轮）
+      for (let i = 0; i < 6; i++) {
+        const w = buildPortWorkerMesh(0x38b6ff, 0xffffff);
+        this.group.add(w.group);
+        this.workers.push({
+          ...w,
+          role: 'train_to_export',
+          ax: 6 + i * 3.8,  az: 171.2,
+          bx: 14 + i * 7.5, bz: 180 + (i % 2) * 3,
+          t: (i + 0.5) / 6,
+          dir: 1,
+          speed: 0.22 + (i % 3) * 0.04,
+          yBase,
+          walkPhase: i * 1.4
+        });
+      }
+      // 4 名码头巡检指挥小人
+      for (let i = 0; i < 4; i++) {
+        const w = buildPortWorkerMesh(0x5be38b, 0xff5c6c);
+        this.group.add(w.group);
+        const cx = [-45, -24, 24, 45][i];
+        this.workers.push({
+          ...w,
+          role: 'supervisor',
+          ax: cx - 5, az: 192.5,
+          bx: cx + 5, bz: 192.5,
+          t: i * 0.25,
+          dir: 1,
+          speed: 0.16,
+          yBase,
+          walkPhase: i * 0.9
+        });
+      }
+    }
+
+    syncYardVisuals() {
+      const showIn = Math.min(this.importYardMeshes.length, Math.max(2, Math.round(this.importYardStock)));
+      for (let i = 0; i < this.importYardMeshes.length; i++) {
+        this.importYardMeshes[i].visible = i < showIn;
+      }
+      const showOut = Math.min(this.exportYardMeshes.length, Math.max(2, Math.round(this.exportYardStock)));
+      for (let i = 0; i < this.exportYardMeshes.length; i++) {
+        this.exportYardMeshes[i].visible = i < showOut;
+      }
+    }
+
+    // 火车到港口卸货（补充出口堆场集装箱，加速装满空货轮）
+    onTrainDeliveredToPort(tons) {
+      const boxes = Math.max(2, Math.round(tons / 6));
+      this.exportYardStock = Math.min(this.maxYardVisual, this.exportYardStock + boxes);
+      this.syncYardVisuals();
+    }
+
+    // 火车从港口装货（提走进口堆场集装箱运往内陆车站）
+    onTrainPickedUpFromPort(tons) {
+      const boxes = Math.max(1, Math.round(tons / 8));
+      this.importYardStock = Math.max(2, this.importYardStock - boxes);
+      this.syncYardVisuals();
+    }
+
+    // 手动快捷调度：立即让一艘满载船/空船加速靠泊演示
+    forceDispatchWave() {
+      if (this.inboundShip.state === 'departing') {
+        this.inboundShip.x = -120;
+        this.inboundShip.z = 206.5;
+        this.inboundShip.cargoCount = this.inboundShip.maxCargo;
+        this.inboundShip.state = 'arriving';
+        this.updateShipCargoVisual(this.inboundShip);
+      }
+      if (this.outboundShip.state === 'departing') {
+        this.outboundShip.x = 120;
+        this.outboundShip.z = 206.5;
+        this.outboundShip.cargoCount = 0;
+        this.outboundShip.state = 'arriving';
+        this.updateShipCargoVisual(this.outboundShip);
+      }
+      this.exportYardStock = Math.min(this.maxYardVisual, this.exportYardStock + 10);
+      this.syncYardVisuals();
+    }
+
+    update(dt, elapsed) {
+      if (dt <= 0) return;
+
+      // 1. 更新满载进港卸货轮 (Inbound)
+      this.updateInboundShip(dt, elapsed);
+
+      // 2. 更新空船进港装货远航轮 (Outbound)
+      this.updateOutboundShip(dt, elapsed);
+
+      // 3. 更新 4 台红色集装箱岸桥装卸动作
+      this.updateCranes(dt);
+
+      // 4. 更新 16 名港口搬运小人动画
+      this.updateWorkers(dt);
+    }
+
+    updateInboundShip(dt, elapsed) {
+      const s = this.inboundShip;
+      const bob = Math.sin(elapsed * 1.8) * 0.08;
+      if (s.state === 'arriving') {
+        s.x += dt * 18.0;
+        s.z = s.berthZ + Math.max(0, (s.berthX - s.x) * 0.06);
+        s.root.rotation.y = 0; // 朝 +X 进港
+        s.wake.visible = true;
+        s.statusText = '满载进港靠泊中';
+        if (s.x >= s.berthX) {
+          s.x = s.berthX;
+          s.z = s.berthZ;
+          s.state = 'unloading';
+          s.wake.visible = false;
+        }
+      } else if (s.state === 'unloading') {
+        s.statusText = `岸桥卸货中 (余 ${s.cargoCount}/${s.maxCargo}箱)`;
+        if (s.cargoCount <= 0) {
+          s.state = 'departing';
+          s.wake.visible = true;
+        }
+      } else if (s.state === 'departing') {
+        s.x -= dt * 21.0;
+        s.z += dt * 4.5;
+        s.root.rotation.y = Math.PI + 0.18; // 掉头驶向远海
+        s.statusText = '已卸空 · 离港返航';
+        if (s.x < -275) {
+          // 刷新下一艘满载货轮从远方驶来
+          s.x = -265;
+          s.z = 218;
+          s.cargoCount = s.maxCargo;
+          s.state = 'arriving';
+          this.shipsArrived++;
+          this.updateShipCargoVisual(s);
+        }
+      }
+      s.root.position.set(s.x, 0.1 + bob, s.z);
+    }
+
+    updateOutboundShip(dt, elapsed) {
+      const s = this.outboundShip;
+      const bob = Math.sin(elapsed * 1.6 + 1.4) * 0.08;
+      if (s.state === 'arriving') {
+        s.x -= dt * 18.0;
+        s.z = s.berthZ + Math.max(0, (s.x - s.berthX) * 0.06);
+        s.root.rotation.y = Math.PI; // 朝 -X 靠泊
+        s.wake.visible = true;
+        s.statusText = '空货轮进港靠泊中';
+        if (s.x <= s.berthX) {
+          s.x = s.berthX;
+          s.z = s.berthZ;
+          s.state = 'loading';
+          s.wake.visible = false;
+        }
+      } else if (s.state === 'loading') {
+        s.statusText = `岸桥装货中 (${s.cargoCount}/${s.maxCargo}箱)`;
+        if (s.cargoCount >= s.maxCargo) {
+          s.state = 'departing';
+          s.wake.visible = true;
+          this.shipsDispatched++;
+        }
+      } else if (s.state === 'departing') {
+        s.x += dt * 22.0;
+        s.z += dt * 5.2;
+        s.root.rotation.y = -0.2; // 满载驶向远方大海！
+        s.statusText = '满载集装箱 · 发往远方';
+        if (s.x > 295) {
+          // 刷新一艘新的空货轮驶入港口等待装货
+          s.x = 275;
+          s.z = 218;
+          s.cargoCount = 0;
+          s.state = 'arriving';
+          this.updateShipCargoVisual(s);
+        }
+      }
+      s.root.position.set(s.x, 0.1 + bob, s.z);
+    }
+
+    updateCranes(dt) {
+      const zShip = 13.0;  // 相对岸桥中心 z=193，船在 z=206 -> +13m
+      const zYard = -11.0; // 相对岸桥中心 z=193，堆场在 z=182 -> -11m
+
+      this.cranes.forEach((cr) => {
+        const isUnload = cr.mode === 'unload';
+        const active = isUnload
+          ? (this.inboundShip.state === 'unloading' && this.inboundShip.cargoCount > 0)
+          : (this.outboundShip.state === 'loading' && this.outboundShip.cargoCount < this.outboundShip.maxCargo && this.exportYardStock > 0);
+
+        if (!active) {
+          // 待机归位
+          cr.trolley.position.z += (0 - cr.trolley.position.z) * Math.min(1, dt * 3);
+          cr.spreader.position.y += (-3.0 - cr.spreader.position.y) * Math.min(1, dt * 3);
+          cr.heldBox.visible = false;
+          this.syncCraneCables(cr);
+          return;
+        }
+
+        const prevCycle = cr.cycle;
+        cr.cycle = (cr.cycle + dt * 0.36) % 1.0;
+
+        // 4 阶段循环：[0..0.25] 下降抓箱 -> [0.25..0.55] 提升横移 -> [0.55..0.75] 下降放箱 -> [0.75..1.0] 提升返回
+        const srcZ = isUnload ? zShip : zYard;
+        const dstZ = isUnload ? zYard : zShip;
+
+        // 在周期过 0.22 抓起箱子，过 0.72 放下箱子并结算库存
+        if (prevCycle < 0.22 && cr.cycle >= 0.22) {
+          if (isUnload && this.inboundShip.cargoCount > 0) {
+            const slot = this.inboundShip.slots[this.inboundShip.cargoCount - 1];
+            cr.activeBoxColor = slot ? slot.colorHex : BOX_HEX[0];
+            cr.heldBoxMat.color.copy(lin(cr.activeBoxColor));
+            this.inboundShip.cargoCount--;
+            this.updateShipCargoVisual(this.inboundShip);
+          } else if (!isUnload && this.exportYardStock > 0) {
+            cr.activeBoxColor = BOX_HEX[Math.floor(Math.random() * BOX_HEX.length)];
+            cr.heldBoxMat.color.copy(lin(cr.activeBoxColor));
+            this.exportYardStock = Math.max(0, this.exportYardStock - 1);
+            this.syncYardVisuals();
+          }
+        }
+        if (prevCycle < 0.72 && cr.cycle >= 0.72) {
+          if (isUnload) {
+            this.importYardStock = Math.min(this.maxYardVisual, this.importYardStock + 1);
+            this.totalUnloadedFromShips++;
+            // 同步补充港口站仓库库存供蒸汽火车装运
+            const portSt = this.stationMgr.stations.get('S5');
+            if (portSt) portSt.inventory.container = Math.min(240, (portSt.inventory.container || 0) + 8);
+            this.syncYardVisuals();
+          } else if (this.outboundShip.cargoCount < this.outboundShip.maxCargo) {
+            this.outboundShip.cargoCount++;
+            this.totalLoadedToShips++;
+            this.updateShipCargoVisual(this.outboundShip);
+          }
+        }
+
+        let tz = srcZ;
+        let sy = -3.0;
+        let holding = false;
+
+        if (cr.cycle < 0.25) {
+          const p = cr.cycle / 0.25;
+          tz = srcZ;
+          sy = -3.0 - Math.sin(p * Math.PI) * 5.2;
+          holding = cr.cycle >= 0.16;
+        } else if (cr.cycle < 0.55) {
+          const p = (cr.cycle - 0.25) / 0.30;
+          tz = srcZ + (dstZ - srcZ) * p;
+          sy = -3.0;
+          holding = true;
+        } else if (cr.cycle < 0.75) {
+          const p = (cr.cycle - 0.55) / 0.20;
+          tz = dstZ;
+          sy = -3.0 - Math.sin(p * Math.PI) * 5.2;
+          holding = cr.cycle < 0.68;
+        } else {
+          const p = (cr.cycle - 0.75) / 0.25;
+          tz = dstZ + (srcZ - dstZ) * p;
+          sy = -3.0;
+          holding = false;
+        }
+
+        cr.trolley.position.z = tz;
+        cr.spreader.position.y = sy;
+        cr.heldBox.visible = holding;
+        this.syncCraneCables(cr);
+      });
+    }
+
+    syncCraneCables(cr) {
+      const h = Math.max(0.5, -cr.spreader.position.y);
+      cr.cableL.scale.y = h;
+      cr.cableL.position.y = -h * 0.5;
+      cr.cableR.scale.y = h;
+      cr.cableR.position.y = -h * 0.5;
+    }
+
+    updateWorkers(dt) {
+      for (let i = 0; i < this.workers.length; i++) {
+        const w = this.workers[i];
+        w.t += dt * w.speed * w.dir;
+        if (w.t >= 1) {
+          w.t = 1;
+          w.dir = -1;
+          // 搬运工抵达出口堆场时顺手补充 0.35 箱，形成生动的人力+铁路双循环
+          if (w.role === 'train_to_export' && this.exportYardStock < this.maxYardVisual) {
+            this.exportYardStock = Math.min(this.maxYardVisual, this.exportYardStock + 0.35);
+            this.syncYardVisuals();
+          }
+        } else if (w.t <= 0) {
+          w.t = 0;
+          w.dir = 1;
+        }
+
+        const x = w.ax + (w.bx - w.ax) * w.t;
+        const z = w.az + (w.bz - w.az) * w.t;
+        const dx = (w.bx - w.ax) * w.dir;
+        const dz = (w.bz - w.az) * w.dir;
+
+        w.group.position.set(x, w.yBase, z);
+        w.group.rotation.y = Math.atan2(dx, dz);
+
+        // 行走摆腿与摆臂动画
+        w.walkPhase += dt * 9.5;
+        const swing = Math.sin(w.walkPhase) * 0.55;
+        w.legL.rotation.x = swing;
+        w.legR.rotation.x = -swing;
+
+        const carrying = (w.role === 'import_to_train' && w.dir > 0) || (w.role === 'train_to_export' && w.dir > 0);
+        w.carryBox.visible = carrying;
+        if (carrying) {
+          w.armL.rotation.x = -1.1;
+          w.armR.rotation.x = -1.1;
+        } else {
+          w.armL.rotation.x = -swing * 0.7;
+          w.armR.rotation.x = swing * 0.7;
+        }
+      }
+    }
+  }
+
+  window.SteamRail.CargoPortManager = CargoPortManager;
+})();
+
+  </script>
+  <script>
+/* === js/airport.js === */
+// 货运机场与往返货运飞机模块：主跑道 + 滑行道 + 停机坪 + 旋转雷达空管塔台 + 航空货运站 + 机坪小人 + 起降往返货机
+// 全部材质均通过 SteamRail.linColor(hex) 严格对齐 Unity Linear 真值色彩空间
+window.SteamRail = window.SteamRail || {};
+
+(function () {
+  const lin = (hex) => window.SteamRail.linColor(hex);
+
+  const AIR_BOX_HEX = [0x3b82f6, 0xf59e0b, 0x10b981, 0xef4444, 0xeae5d8];
+
+  // 构建 3D 货运飞机模型（机头朝 +X 方向，方便沿跑道起降滑行）
+  function buildCargoPlaneMesh(stripeHex) {
+    const root = new THREE.Group();
+
+    const whiteMat = new THREE.MeshStandardMaterial({ color: lin(0xf4f5f7), roughness: 0.45, metalness: 0.12 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: lin(stripeHex), roughness: 0.5, metalness: 0.1 });
+    const wingMat = new THREE.MeshStandardMaterial({ color: lin(0xdce2e8), roughness: 0.52, metalness: 0.18 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: lin(0x2d353e), roughness: 0.65, metalness: 0.3 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: lin(0x1f3d56), roughness: 0.2, metalness: 0.35 });
+
+    // 主机身圆筒 (沿 X 轴长 13.5m)
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 11.5, 14), whiteMat);
+    body.rotation.z = Math.PI / 2;
+    body.position.set(0, 2.2, 0);
+    body.castShadow = true;
+    root.add(body);
+
+    // 机身航司彩色腰线
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.38, 2.34), stripeMat);
+    stripe.position.set(0, 2.15, 0);
+    root.add(stripe);
+
+    // 圆锥流线机头 (+X)
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.2, 14), whiteMat);
+    nose.rotation.z = -Math.PI / 2;
+    nose.position.set(7.35, 2.2, 0);
+    nose.castShadow = true;
+    root.add(nose);
+
+    // 驾驶舱风挡
+    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.62, 1.45), glassMat);
+    cockpit.position.set(6.0, 2.75, 0);
+    root.add(cockpit);
+
+    // 机尾锥 (-X)
+    const tailCone = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.8, 14), whiteMat);
+    tailCone.rotation.z = Math.PI / 2;
+    tailCone.position.set(-7.65, 2.35, 0);
+    root.add(tailCone);
+
+    // 垂直尾翼（带航司涂装）
+    const vTail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.4, 0.28), stripeMat);
+    vTail.position.set(-7.4, 4.3, 0);
+    vTail.rotation.z = 0.22;
+    vTail.castShadow = true;
+    root.add(vTail);
+
+    // 水平尾翼
+    const hTail = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 6.2), wingMat);
+    hTail.position.set(-7.6, 2.9, 0);
+    root.add(hTail);
+
+    // 后掠主翼（翼展 17m）
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 8.8), wingMat);
+    wingL.position.set(0.2, 1.9, -4.6);
+    wingL.rotation.y = 0.24;
+    wingL.castShadow = true;
+    root.add(wingL);
+
+    const wingR = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 8.8), wingMat);
+    wingR.position.set(0.2, 1.9, 4.6);
+    wingR.rotation.y = -0.24;
+    wingR.castShadow = true;
+    root.add(wingR);
+
+    // 翼下双涡扇发动机
+    [-3.6, 3.6].forEach((ez) => {
+      const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.52, 2.3, 12), darkMat);
+      eng.rotation.z = Math.PI / 2;
+      eng.position.set(1.2, 1.35, ez);
+      eng.castShadow = true;
+      root.add(eng);
+
+      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.55, 12), stripeMat);
+      cowl.rotation.z = Math.PI / 2;
+      cowl.position.set(2.15, 1.35, ez);
+      root.add(cowl);
+    });
+
+    // 起落架（前轮 + 双主轮）
+    const gearGroup = new THREE.Group();
+    const strutGeo = new THREE.CylinderGeometry(0.1, 0.1, 1.2, 6);
+    const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.24, 10);
+    wheelGeo.rotateX(Math.PI / 2);
+    [[5.2, 0], [-0.4, -1.6], [-0.4, 1.6]].forEach(([gx, gz]) => {
+      const strut = new THREE.Mesh(strutGeo, darkMat);
+      strut.position.set(gx, 0.9, gz);
+      const wheel = new THREE.Mesh(wheelGeo, darkMat);
+      wheel.position.set(gx, 0.32, gz);
+      gearGroup.add(strut, wheel);
+    });
+    root.add(gearGroup);
+
+    // 翼尖红绿航行灯
+    const navL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff3850 }));
+    navL.position.set(-0.9, 2.0, -8.8);
+    const navR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0x2ee67a }));
+    navR.position.set(-0.9, 2.0, 8.8);
+    root.add(navL, navR);
+
+    return { root, gearGroup, navL, navR };
+  }
+
+  // 创建机坪搬运小人（带高可见荧光黄背心与耳罩安全帽）
+  function buildCrewMesh() {
+    const g = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: lin(0xf1c7a5), roughness: 0.8 });
+    const vestMat = new THREE.MeshStandardMaterial({ color: lin(0xd9f53b), roughness: 0.72 });
+    const pantMat = new THREE.MeshStandardMaterial({ color: lin(0x283340), roughness: 0.85 });
+    const helmMat = new THREE.MeshStandardMaterial({ color: lin(0xffffff), roughness: 0.5 });
+
+    const legGeo = new THREE.BoxGeometry(0.24, 0.66, 0.24);
+    legGeo.translate(0, -0.33, 0);
+    const legL = new THREE.Mesh(legGeo, pantMat);
+    legL.position.set(-0.16, 0.66, 0);
+    const legR = new THREE.Mesh(legGeo, pantMat);
+    legR.position.set(0.16, 0.66, 0);
+    g.add(legL, legR);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.74, 0.36), vestMat);
+    torso.position.set(0, 1.04, 0);
+    g.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), skinMat);
+    head.position.set(0, 1.62, 0);
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), helmMat);
+    helm.position.set(0, 1.68, 0);
+    g.add(head, helm);
+
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.5, 0.5),
+      new THREE.MeshStandardMaterial({ color: lin(0x3b82f6), roughness: 0.75 })
+    );
+    box.position.set(0, 1.1, 0.46);
+    g.add(box);
+
+    g.scale.set(1.4, 1.4, 1.4);
+    return { group: g, legL, legR, box };
+  }
+
+  class CargoAirportManager {
+    constructor(scene, terrain, stationMgr) {
+      this.scene = scene;
+      this.terrain = terrain;
+      this.stationMgr = stationMgr;
+
+      this.group = new THREE.Group();
+      this.group.name = 'CargoAirportGroup';
+      this.scene.add(this.group);
+
+      // 机场几何锚点（位于中央东侧开阔平原，紧邻 ⑥ 空港货运站）
+      this.centerX = 34;
+      this.runwayZ = -40;
+      this.apronZ = -23;
+      this.yBase = this.terrain.stationPadHeight; // 2.4m
+
+      this.flightsCompleted = 0;
+      this.airCargoTons = 0;
+      this.radarDish = null;
+      this.beaconLamp = null;
+      this.planes = [];
+      this.crews = [];
+      this.contrails = [];
+
+      this.contrailGeo = new THREE.SphereGeometry(0.55, 6, 6);
+      this.contrailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
+
+      this.buildAirportFacility();
+      this.initPlanes();
+      this.buildCrew();
+    }
+
+    buildAirportFacility() {
+      const y = this.yBase;
+      const cx = this.centerX;
+      const rz = this.runwayZ;
+      const az = this.apronZ;
+
+      const asphaltMat = new THREE.MeshStandardMaterial({ color: lin(0x3f464f), roughness: 0.9 });
+      const concreteMat = new THREE.MeshStandardMaterial({ color: lin(0xc9c8c0), roughness: 0.88 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: lin(0xf3f4f6), roughness: 0.75 });
+      const yellowMat = new THREE.MeshStandardMaterial({ color: lin(0xf2be3c), roughness: 0.75 });
+      const hangarWallMat = new THREE.MeshStandardMaterial({ color: lin(0xe7e4da), roughness: 0.84 });
+      const hangarRoofMat = new THREE.MeshStandardMaterial({ color: lin(0x4b6884), roughness: 0.7 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: lin(0x4cb8d8), roughness: 0.25, metalness: 0.25 });
+
+      // 1. 机场混凝土总坪 + 主跑道 (102m × 13m)
+      const apronPad = new THREE.Mesh(new THREE.BoxGeometry(108, 0.34, 34), concreteMat);
+      apronPad.position.set(cx, y - 0.08, -31);
+      apronPad.receiveShadow = true;
+      this.group.add(apronPad);
+
+      const runway = new THREE.Mesh(new THREE.BoxGeometry(104, 0.22, 13.5), asphaltMat);
+      runway.position.set(cx, y + 0.04, rz);
+      runway.receiveShadow = true;
+      this.group.add(runway);
+
+      // 跑道两端斑马线 (Threshold piano keys) & 中轴虚线
+      [-46, 46].forEach((dx) => {
+        for (let k = -4.5; k <= 4.5; k += 1.8) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.05, 0.75), whiteMat);
+          bar.position.set(cx + dx, y + 0.17, rz + k);
+          this.group.add(bar);
+        }
+      });
+      for (let dx = -36; dx <= 36; dx += 8) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.05, 0.45), whiteMat);
+        dash.position.set(cx + dx, y + 0.17, rz);
+        this.group.add(dash);
+      }
+
+      // 跑道两侧发光导航边灯（进近蓝灯 + 边沿暖灯）
+      const edgeLightMat = new THREE.MeshBasicMaterial({ color: 0xffe484 });
+      const endLightMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff });
+      const lGeo = new THREE.SphereGeometry(0.24, 6, 6);
+      for (let dx = -48; dx <= 48; dx += 12) {
+        [-7.2, 7.2].forEach((dz) => {
+          const lamp = new THREE.Mesh(lGeo, Math.abs(dx) >= 48 ? endLightMat : edgeLightMat);
+          lamp.position.set(cx + dx, y + 0.35, rz + dz);
+          this.group.add(lamp);
+        });
+      }
+
+      // 2. 平行滑行道与 2 个货运停机坪 (Gate A: cx-18, Gate B: cx+18)
+      const taxi = new THREE.Mesh(new THREE.BoxGeometry(82, 0.18, 5.2), asphaltMat);
+      taxi.position.set(cx, y + 0.03, az);
+      this.group.add(taxi);
+
+      [-34, 34].forEach((dx) => {
+        const conn = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.18, 16), asphaltMat);
+        conn.position.set(cx + dx, y + 0.03, (rz + az) * 0.5);
+        this.group.add(conn);
+      });
+
+      // 停机位黄色引导框线
+      [-16, 16].forEach((dx) => {
+        const mark = new THREE.Mesh(new THREE.BoxGeometry(16, 0.05, 0.45), yellowMat);
+        mark.position.set(cx + dx, y + 0.15, az);
+        this.group.add(mark);
+        const stop = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 6.5), yellowMat);
+        stop.position.set(cx + dx + 6, y + 0.15, az);
+        this.group.add(stop);
+      });
+
+      // 3. 航空货运站机库 (位于停机坪南侧，紧贴 ⑥ 空港货运火车站)
+      const hangar = new THREE.Mesh(new THREE.BoxGeometry(24, 6.4, 9.2), hangarWallMat);
+      hangar.position.set(cx - 2, y + 3.2, -14.8);
+      hangar.castShadow = true;
+      hangar.receiveShadow = true;
+      this.group.add(hangar);
+
+      // 拱形机库顶棚
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 24.6, 12, 1, false, 0, Math.PI), hangarRoofMat);
+      roof.rotation.z = Math.PI / 2;
+      roof.rotation.x = -Math.PI / 2;
+      roof.position.set(cx - 2, y + 6.4, -14.8);
+      roof.castShadow = true;
+      this.group.add(roof);
+
+      // 空运集装箱 ULD 堆垛
+      const uldGeo = new THREE.BoxGeometry(2.6, 1.7, 2.0);
+      for (let i = 0; i < 8; i++) {
+        const m = new THREE.Mesh(
+          uldGeo,
+          new THREE.MeshStandardMaterial({ color: lin(AIR_BOX_HEX[i % AIR_BOX_HEX.length]), roughness: 0.75 })
+        );
+        m.position.set(cx - 26 + (i % 4) * 3.4, y + 0.95 + Math.floor(i / 4) * 1.75, -16.2);
+        m.castShadow = true;
+        this.group.add(m);
+      }
+
+      // 4. 标志性空管塔台（带旋转雷达 + 顶部红色防撞信标灯）
+      const tx = cx + 24;
+      const tz = -15.5;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.1, 14.0, 8), hangarWallMat);
+      shaft.position.set(tx, y + 7.0, tz);
+      shaft.castShadow = true;
+      this.group.add(shaft);
+
+      const cabBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.2, 1.4, 8), hangarRoofMat);
+      cabBase.position.set(tx, y + 14.3, tz);
+      this.group.add(cabBase);
+
+      const cabGlass = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.0, 2.6, 8), glassMat);
+      cabGlass.position.set(tx, y + 16.2, tz);
+      this.group.add(cabGlass);
+
+      const cabRoof = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.55, 8), hangarRoofMat);
+      cabRoof.position.set(tx, y + 17.7, tz);
+      this.group.add(cabRoof);
+
+      // 旋转雷达架
+      const radarGroup = new THREE.Group();
+      radarGroup.position.set(tx, y + 18.8, tz);
+      const rBar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.75, 0.35), whiteMat);
+      radarGroup.add(rBar);
+      this.group.add(radarGroup);
+      this.radarDish = radarGroup;
+
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3b4e }));
+      beacon.position.set(tx, y + 19.6, tz);
+      this.group.add(beacon);
+      this.beaconLamp = beacon;
+    }
+
+    initPlanes() {
+      // 两架往返其他城市的货运飞机（错开半个周期，保证任何时刻一架在停机坪装卸、另一架正在空中起降往返！）
+      const specs = [
+        { name: '云城快运 1号', dest: '云城国际港', stripe: 0x2f80ed, gateX: this.centerX - 16, phase: 0.05 },
+        { name: '海湾货运 2号', dest: '东海自由城', stripe: 0xe85d3b, gateX: this.centerX + 16, phase: 0.55 }
+      ];
+      specs.forEach((sp) => {
+        const mesh = buildCargoPlaneMesh(sp.stripe);
+        this.group.add(mesh.root);
+        this.planes.push({
+          ...sp,
+          ...mesh,
+          t: sp.phase, // 周期 [0..1) 约 38 秒完成一次「远方进近降落 -> 滑行入位 -> 装卸货 -> 跑道加速起飞 -> 飞往远方城市」
+          statusText: '航线巡航中',
+          contrailTimer: 0
+        });
+      });
+    }
+
+    buildCrew() {
+      const y = this.yBase + 0.14;
+      const cx = this.centerX;
+      // 6 名机坪搬运小人往返于 ⑥ 空港火车站台 (z=-10) 与 停机坪货机 (z=-21) 之间
+      for (let i = 0; i < 6; i++) {
+        const c = buildCrewMesh();
+        this.group.add(c.group);
+        const side = i < 3 ? -1 : 1;
+        const idx = i % 3;
+        this.crews.push({
+          ...c,
+          ax: cx + side * (10 + idx * 4.5), az: -11.5,
+          bx: cx + side * (12 + idx * 4.0), bz: -20.5,
+          t: i / 6,
+          dir: 1,
+          speed: 0.24 + (i % 2) * 0.05,
+          yBase: y,
+          walkPhase: i * 1.2
+        });
+      }
+    }
+
+    spawnContrail(pos) {
+      if (this.contrails.length > 75) return;
+      const m = new THREE.Mesh(this.contrailGeo, this.contrailMat.clone());
+      m.position.copy(pos);
+      m.userData = { age: 0, maxAge: 1.6 };
+      this.group.add(m);
+      this.contrails.push(m);
+    }
+
+    update(dt, elapsed) {
+      if (dt <= 0) return;
+
+      // 1. 塔台雷达持续旋转 + 防撞灯闪烁
+      if (this.radarDish) this.radarDish.rotation.y += dt * 1.8;
+      if (this.beaconLamp) this.beaconLamp.visible = Math.sin(elapsed * 5.0) > 0;
+
+      // 2. 更新两架往返货运飞机的完整起降滑行周期
+      const cx = this.centerX;
+      const rz = this.runwayZ;
+      const az = this.apronZ;
+      const yGround = this.yBase + 0.18;
+
+      this.planes.forEach((p) => {
+        const prevT = p.t;
+        p.t = (p.t + dt / 36.0) % 1.0;
+
+        // 完成一次满载起飞飞往外城后累加统计并向 ⑥ 空港站同步货运
+        if (prevT < 0.92 && p.t >= 0.92) {
+          this.flightsCompleted++;
+          this.airCargoTons += 32;
+          const airSt = this.stationMgr.stations.get('S6');
+          if (airSt) airSt.inventory.container = Math.min(240, (airSt.inventory.container || 0) + 18);
+        }
+
+        let x = cx, y = yGround, z = rz;
+        let yaw = 0, pitch = 0, roll = 0;
+        let inAir = false;
+
+        if (p.t < 0.22) {
+          // 阶段 1：从远方城市飞来并沿下滑道降落跑道西端 (x: -290 -> cx-40, y: 76 -> yGround)
+          const u = p.t / 0.22;
+          const ease = 1 - Math.pow(1 - u, 1.4);
+          x = -290 + (cx - 40 - (-290)) * u;
+          y = yGround + (1 - ease) * 76;
+          z = rz;
+          yaw = 0;
+          pitch = -0.10 * (1 - u) + 0.05 * u; // 落地前轻微抬头拉平
+          inAir = y > yGround + 2.5;
+          p.statusText = `自${p.dest}进近降落`;
+        } else if (p.t < 0.34) {
+          // 阶段 2：跑道减速滑跑 (cx-40 -> cx+34)
+          const u = (p.t - 0.22) / 0.12;
+          const ease = 1 - Math.pow(1 - u, 1.8);
+          x = (cx - 40) + 74 * ease;
+          y = yGround;
+          z = rz;
+          yaw = 0;
+          p.statusText = '跑道减速滑跑中';
+        } else if (p.t < 0.44) {
+          // 阶段 3：右转经联络滑行道驶入停机坪 (cx+34, rz) -> (gateX, az)
+          const u = (p.t - 0.34) / 0.10;
+          if (u < 0.35) {
+            const s = u / 0.35;
+            x = cx + 34;
+            z = rz + (az - rz) * s;
+            yaw = -Math.PI / 2;
+          } else {
+            const s = (u - 0.35) / 0.65;
+            x = (cx + 34) + (p.gateX - (cx + 34)) * s;
+            z = az;
+            yaw = Math.PI;
+          }
+          p.statusText = '滑行进入货运停机坪';
+        } else if (p.t < 0.64) {
+          // 阶段 4：停靠货运停机坪，机坪小人与空铁联运装卸货
+          x = p.gateX;
+          z = az;
+          yaw = Math.PI;
+          p.statusText = '机坪装卸航空货运中';
+        } else if (p.t < 0.74) {
+          // 阶段 5：滑行至跑道西端起飞点 (gateX, az) -> (cx-34, rz)
+          const u = (p.t - 0.64) / 0.10;
+          if (u < 0.65) {
+            const s = u / 0.65;
+            x = p.gateX + ((cx - 34) - p.gateX) * s;
+            z = az;
+            yaw = Math.PI;
+          } else {
+            const s = (u - 0.65) / 0.35;
+            x = cx - 34;
+            z = az + (rz - az) * s;
+            yaw = Math.PI / 2;
+          }
+          p.statusText = '滑行至跑道头待命起飞';
+        } else if (p.t < 0.84) {
+          // 阶段 6：全油门跑道加速滑跑并抬轮离地 (cx-34 -> cx+44)
+          const u = (p.t - 0.74) / 0.10;
+          const ease = u * u;
+          x = (cx - 34) + 78 * ease;
+          z = rz;
+          if (u > 0.72) {
+            const lu = (u - 0.72) / 0.28;
+            y = yGround + lu * lu * 6.5;
+            pitch = 0.24 * lu;
+            inAir = true;
+          }
+          yaw = 0;
+          p.statusText = '全速滑跑离地起飞';
+        } else {
+          // 阶段 7：爬升起飞，满载飞往远方城市 (cx+44 -> +350, y: 6.5 -> 92)
+          const u = (p.t - 0.84) / 0.16;
+          x = (cx + 44) + 310 * u;
+          y = yGround + 6.5 + Math.pow(u, 1.15) * 86;
+          z = rz - u * 35;
+          yaw = 0.11;
+          pitch = 0.22 * (1 - u * 0.4);
+          roll = -0.14 * Math.sin(u * Math.PI);
+          inAir = true;
+          p.statusText = `飞往${p.dest} (高度 ${Math.round(y * 12)}m)`;
+        }
+
+        p.root.position.set(x, y, z);
+        p.root.rotation.set(roll, yaw, pitch);
+        p.gearGroup.visible = y < yGround + 16;
+
+        // 空中巡航/爬升时释放白色航迹凝结尾流
+        if (inAir) {
+          p.contrailTimer += dt;
+          if (p.contrailTimer > 0.12) {
+            p.contrailTimer = 0;
+            this.spawnContrail(new THREE.Vector3(x - 6, y + 1.4, z));
+          }
+        }
+      });
+
+      // 3. 更新机坪小人搬运动画
+      for (let i = 0; i < this.crews.length; i++) {
+        const c = this.crews[i];
+        c.t += dt * c.speed * c.dir;
+        if (c.t >= 1) { c.t = 1; c.dir = -1; }
+        else if (c.t <= 0) { c.t = 0; c.dir = 1; }
+        const wx = c.ax + (c.bx - c.ax) * c.t;
+        const wz = c.az + (c.bz - c.az) * c.t;
+        c.group.position.set(wx, c.yBase, wz);
+        c.group.rotation.y = Math.atan2((c.bx - c.ax) * c.dir, (c.bz - c.az) * c.dir);
+        c.walkPhase += dt * 9.0;
+        const sw = Math.sin(c.walkPhase) * 0.5;
+        c.legL.rotation.x = sw;
+        c.legR.rotation.x = -sw;
+        c.box.visible = c.dir > 0;
+      }
+
+      // 4. 更新尾流粒子淡出
+      for (let i = this.contrails.length - 1; i >= 0; i--) {
+        const ct = this.contrails[i];
+        ct.userData.age += dt;
+        const f = ct.userData.age / ct.userData.maxAge;
+        if (f >= 1) {
+          this.group.remove(ct);
+          ct.material.dispose();
+          this.contrails.splice(i, 1);
+          continue;
+        }
+        const sc = 0.8 + f * 2.6;
+        ct.scale.set(sc, sc, sc);
+        ct.material.opacity = 0.5 * (1 - f);
+      }
+    }
+  }
+
+  window.SteamRail.CargoAirportManager = CargoAirportManager;
 })();
 
   </script>
@@ -2599,6 +4039,9 @@ window.SteamRail = window.SteamRail || {};
           if (this.cargoAmount > 0 && st) {
             st.totalUnloaded += this.cargoAmount;
             this.mgr.totalDeliveredTons += this.cargoAmount;
+            if (st.id === 'S5' && this.mgr.portMgr) {
+              this.mgr.portMgr.onTrainDeliveredToPort(this.cargoAmount);
+            }
           }
           // 从当前车站仓库装货
           if (st) {
@@ -2609,6 +4052,9 @@ window.SteamRail = window.SteamRail || {};
             this.cargoType = cargoKey;
             this.cargoAmount = take || 18;
             this.setCargoVisual(this.cargoType, true);
+            if (st.id === 'S5' && this.mgr.portMgr) {
+              this.mgr.portMgr.onTrainPickedUpFromPort(this.cargoAmount);
+            }
           }
 
           // 互换起终点并智能规划出站（优先直通；若返程在进站侧则执行《狂热运输2》式站台换端折返！）
@@ -2774,6 +4220,9 @@ window.SteamRail = window.SteamRail || {};
       this.spawnTrain('S1', 'S3', 0x2f75b5, '苍松-炭谷 2号');
       this.spawnTrain('S1', 'S4', 0x3b8c5a, '北南特快 3号');
       this.spawnTrain('S2', 'S4', 0xc97d2e, '镜湖-总站 4号');
+      this.spawnTrain('S5', 'S4', 0xe8743b, '港铁进口 5号');
+      this.spawnTrain('S1', 'S5', 0x2fa39c, '港铁出口 6号');
+      this.spawnTrain('S6', 'S5', 0x38b6ff, '空铁海运 7号');
     }
 
     spawnTrain(fromId, toId, colorHex, customName) {
@@ -3384,7 +4833,7 @@ window.SteamRail = window.SteamRail || {};
       this.desiredTarget.z -= (-dx * sinY + dy * cosY) * scale;
       const limit = 215;
       this.desiredTarget.x = Math.max(-limit, Math.min(limit, this.desiredTarget.x));
-      this.desiredTarget.z = Math.max(-limit, Math.min(limit, this.desiredTarget.z));
+      this.desiredTarget.z = Math.max(-limit, Math.min(265, this.desiredTarget.z));
     }
 
     focusOn(x, z, dist = 105) {
@@ -3466,6 +4915,8 @@ window.SteamRail = window.SteamRail || {};
         drawerToggleHeader: document.getElementById('drawer-toggle-header'),
         btnDrawerToggle: document.getElementById('btn-drawer-toggle'),
         btnOpenDrawer: document.getElementById('btn-open-drawer'),
+        portStatusBox: document.getElementById('port-status-box'),
+        airportStatusBox: document.getElementById('airport-status-box'),
         stationList: document.getElementById('station-list'),
         trainList: document.getElementById('train-list'),
         toastBox: document.getElementById('toast-box'),
@@ -3509,7 +4960,11 @@ window.SteamRail = window.SteamRail || {};
           btn.classList.add('active');
           const target = btn.dataset.target;
           if (target === 'overview') {
-            this.app.camCtrl.focusOn(0, 8, 225);
+            this.app.camCtrl.focusOn(0, 28, 260);
+          } else if (target === 'PORT') {
+            this.app.camCtrl.focusOn(0, 182, 118);
+          } else if (target === 'AIRPORT') {
+            this.app.camCtrl.focusOn(34, -26, 118);
           } else {
             const st = this.app.stationMgr.stations.get(target);
             if (st) this.app.camCtrl.focusOn(st.def.x, st.def.z, st.def.trackCount >= 6 ? 115 : 95);
@@ -3695,11 +5150,57 @@ window.SteamRail = window.SteamRail || {};
       const tCount = this.app.trainMgr.trains.length;
       const tons = Math.floor(this.app.trainMgr.totalDeliveredTons);
       const eCount = this.app.railNet.edges.size;
-      this.el.stats.textContent = `列车 ${tCount} · 货运 ${tons}t · 光轨 ${eCount}段`;
+      const shipsOut = this.app.portMgr ? this.app.portMgr.shipsDispatched : 0;
+      const flts = this.app.airportMgr ? this.app.airportMgr.flightsCompleted : 0;
+      this.el.stats.textContent = `列车 ${tCount} · 货轮 ${shipsOut}艘 · 航班 ${flts}架次`;
     }
 
     refreshDrawer() {
       this.refreshStats();
+      // 渲染货运深水港实况卡片
+      if (this.el.portStatusBox && this.app.portMgr) {
+        const pm = this.app.portMgr;
+        this.el.portStatusBox.innerHTML = `
+          <div class="info-card" id="card-focus-port">
+            <div class="info-card-top">
+              <span>🚢 1号泊位（进港卸货船）</span>
+              <span class="badge">${pm.inboundShip.statusText}</span>
+            </div>
+            <div class="info-card-sub">西进口堆场：${Math.round(pm.importYardStock)}箱 · 累计卸船 ${pm.totalUnloadedFromShips}箱</div>
+          </div>
+          <div class="info-card" id="card-focus-port2">
+            <div class="info-card-top">
+              <span>🛳️ 2号泊位（空船装货远航）</span>
+              <span class="badge green">${pm.outboundShip.statusText}</span>
+            </div>
+            <div class="info-card-sub">东出口堆场：${Math.round(pm.exportYardStock)}箱 · 已满载发往远方 ${pm.shipsDispatched} 艘（累计装船 ${pm.totalLoadedToShips}箱）</div>
+          </div>`;
+        const c1 = document.getElementById('card-focus-port');
+        const c2 = document.getElementById('card-focus-port2');
+        if (c1) c1.onclick = () => this.app.camCtrl.focusOn(-30, 196, 92);
+        if (c2) c2.onclick = () => this.app.camCtrl.focusOn(30, 196, 92);
+      }
+
+      // 渲染货运机场航班卡片
+      if (this.el.airportStatusBox && this.app.airportMgr) {
+        const am = this.app.airportMgr;
+        let aHtml = '';
+        am.planes.forEach((pl, idx) => {
+          aHtml += `
+            <div class="info-card" data-focus-air="1">
+              <div class="info-card-top">
+                <span>✈️ ${pl.name}</span>
+                <span class="badge">${pl.statusText}</span>
+              </div>
+              <div class="info-card-sub">城际航线：星纪机场 ⇄ ${pl.dest} · 累计完成 ${am.flightsCompleted} 架次</div>
+            </div>`;
+        });
+        this.el.airportStatusBox.innerHTML = aHtml;
+        this.el.airportStatusBox.querySelectorAll('[data-focus-air]').forEach((el) => {
+          el.onclick = () => this.app.camCtrl.focusOn(34, -28, 108);
+        });
+      }
+
       // 渲染车站仓库卡片
       let stHtml = '';
       this.app.stationMgr.stations.forEach((st) => {
@@ -3824,7 +5325,10 @@ window.SteamRail = window.SteamRail || {};
     app.terrain = new window.SteamRail.WorldTerrain(scene);
     app.railNet = new window.SteamRail.RailNetwork(scene, app.terrain);
     app.stationMgr = new window.SteamRail.StationManager(scene, app.terrain, app.railNet);
+    app.portMgr = new window.SteamRail.CargoPortManager(scene, app.terrain, app.stationMgr);
+    app.airportMgr = new window.SteamRail.CargoAirportManager(scene, app.terrain, app.stationMgr);
     app.trainMgr = new window.SteamRail.TrainManager(scene, app.railNet, app.stationMgr);
+    app.trainMgr.portMgr = app.portMgr;
 
     // 先创建 UI 壳，再绑定 Builder 与 CameraController
     app.ui = new window.SteamRail.UIController(app);
@@ -3839,7 +5343,8 @@ window.SteamRail = window.SteamRail || {};
     app.camCtrl = new window.SteamRail.CameraController(camera, renderer.domElement, app.builder, app.trainMgr);
 
     app.ui.refreshDrawer();
-    app.ui.toast('欢迎体验蒸汽火车 Demo！已默认开启手机模式');
+    app.camCtrl.focusOn(0, 178, 125);
+    app.ui.toast('⚓ 货运港口与港铁联运已就绪！可查看卸货船、搬运小人、火车与远航货轮');
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -3860,6 +5365,8 @@ window.SteamRail = window.SteamRail || {};
       app.terrain.update(simDt, elapsed);
       app.railNet.update(simDt, elapsed);
       app.stationMgr.update(simDt);
+      app.portMgr.update(simDt, elapsed);
+      app.airportMgr.update(simDt, elapsed);
       app.trainMgr.update(simDt);
       app.camCtrl.update(rawDt);
       app.ui.update(rawDt);

@@ -68,7 +68,7 @@ window.SteamRail = window.SteamRail || {};
         { x: -188, z: 136, r: 64, h: 25 },
         { x: 188,  z: 132, r: 66, h: 28 },
         // 中央北侧小山丘（增加弯轨绕行趣味）
-        { x: 58,   z: -54, r: 26, h: 11.5 }
+        { x: 86,   z: -74, r: 18, h: 8.5 }
       ];
 
       this.terrainMesh = null;
@@ -122,6 +122,28 @@ window.SteamRail = window.SteamRail || {};
           const blend = 1.0 - smoothstep(flatR, fadeR, dist);
           h = h * (1 - blend) + this.stationPadHeight * blend;
         }
+      }
+
+      // 5. 南部货运港口平坦码头坪 (x: -78..78, z: 156..196) 与 南部深水海域 (z > 196)
+      if (z > 152) {
+        if (Math.abs(x) < 86 && z <= 197) {
+          const bx = 1.0 - smoothstep(74, 86, Math.abs(x));
+          const bz = smoothstep(152, 160, z);
+          const blend = bx * bz;
+          h = h * (1 - blend) + this.stationPadHeight * blend;
+        }
+        if (z > 195) {
+          const seaBlend = smoothstep(195, 203, z);
+          h = h * (1 - seaBlend) + (-5.2) * seaBlend;
+        }
+      }
+
+      // 6. 中央东侧货运机场平坦跑道与停机坪区 (x: -24..92, z: -50..6)
+      if (x > -34 && x < 102 && z > -58 && z < 14) {
+        const bx = (1.0 - smoothstep(-24, -34, x)) * (1.0 - smoothstep(92, 102, x));
+        const bz = (1.0 - smoothstep(-50, -58, z)) * (1.0 - smoothstep(6, 14, z));
+        const ablend = bx * bz;
+        h = h * (1 - ablend) + this.stationPadHeight * ablend;
       }
 
       return h;
@@ -198,8 +220,9 @@ window.SteamRail = window.SteamRail || {};
       this.scene.add(this.terrainMesh);
 
       // 湖泊水面（半透明清透湖水）
-      const waterGeo = new THREE.PlaneGeometry(this.size * 0.96, this.size * 0.96);
+      const waterGeo = new THREE.PlaneGeometry(this.size * 1.9, this.size * 1.65);
       waterGeo.rotateX(-Math.PI / 2);
+      waterGeo.translate(0, 0, 120);
       const waterMat = new THREE.MeshStandardMaterial({
         color: window.SteamRail.linColor(PAL.waterSurface),
         roughness: 0.22,
@@ -239,6 +262,8 @@ window.SteamRail = window.SteamRail || {};
         }
         // 避开南北中轴与东西主走廊，留出清爽铺轨空间
         if (Math.abs(rx) < 22 && rz > -120 && rz < 130) tooClose = true;
+        if (rz > 150) tooClose = true;
+        if (rx > -32 && rx < 100 && rz > -56 && rz < 12) tooClose = true;
         if (tooClose) continue;
 
         if (y > 9.5 && hash2(i, 77) > 0.4) {
