@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>方块村民 v1.0 · 角色台 · PC</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pc.css">
+</head>
+<body data-layout="pc" data-mode="showcase">
+
+<canvas id="view"></canvas>
+<div class="labels" id="labels"></div>
+
+<header class="hud-top">
+  <div class="brand">
+    <h1>方块村民 <span>Blocky Villager v1.0</span></h1>
+    <p>《星际纪元》角色重构 · 立方体骨架 · 约 100 三角面/人</p>
+  </div>
+  <nav class="tabs">
+    <button data-mode="showcase" class="active">🧍 角色台</button>
+    <button data-mode="crowd">👥 人群性能</button>
+    <button data-mode="compare">⚖️ 新旧对比</button>
+  </nav>
+  <div class="perf-mini" id="perfMini">加载中…</div>
+</header>
+
+<aside class="panel left">
+  <section class="panel-section" data-mode="showcase">
+    <div class="panel-head">
+      <h2>角色方案 · 6 套</h2>
+      <span class="hint-sm">点卡片看特写</span>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="stat-line" id="trisBlock">—</div>
+    <div class="stat-line dim" id="ratioLine">—</div>
+  </section>
+
+  <section class="panel-section" data-mode="crowd" hidden>
+    <div class="panel-head">
+      <h2>人群性能</h2>
+      <span class="chip" id="trisChip">—</span>
+    </div>
+    <div class="field">
+      <label>行走速度 <b id="lblSpeed">×1.0</b></label>
+      <input id="rngSpeed" type="range" min="0" max="250" value="100">
+    </div>
+    <div class="stat-line dim">
+      按方案分组的 InstancedMesh：每个角色 6 个部位，10000 人同屏也只有 36 次 draw call。
+      人数超过 2600 时自动关闭个体避让，保证逻辑耗时稳定。
+    </div>
+  </section>
+
+  <section class="panel-section" data-mode="compare" hidden>
+    <div class="panel-head">
+      <h2>新旧对比</h2>
+      <span class="hint-sm">同一渲染路径，只换几何</span>
+    </div>
+    <div class="seg">
+      <button class="btn" id="btnModelSphere">圆球人（旧）</button>
+      <button class="btn active" id="btnModelBlock">方块人（新）</button>
+    </div>
+    <div class="bench-wrap">
+      <table class="bench">
+        <thead>
+          <tr><th>模型</th><th>人数</th><th>FPS</th><th>1%Low</th><th>三角面</th></tr>
+        </thead>
+        <tbody id="benchBody">
+          <tr><td colspan="5" style="color:#9aab9c">点下方按钮跑自动对比</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <button class="btn block" id="btnBench">▶ 自动对比压测</button>
+    <div class="bench-status" id="benchStatus">依次测圆球人与方块人，各档人数跑 1.8 秒取平均。</div>
+    <div class="bench-summary" id="benchSummary" hidden></div>
+  </section>
+
+  <div id="countBlock">
+    <div class="field">
+      <label>同屏人数 <b id="lblCount">1,500</b></label>
+      <input id="rngCount" type="range" min="100" max="10000" step="100" value="1500">
+      <div class="quick">
+        <button data-count="300">300</button>
+        <button data-count="1000">1k</button>
+        <button data-count="3000">3k</button>
+        <button data-count="6000">6k</button>
+        <button data-count="10000">10k</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-foot">
+    <button class="btn" id="btnAnim">走路动画</button>
+    <button class="btn" id="btnSpin">自转</button>
+    <button class="btn" id="btnWire">线框</button>
+    <button class="btn" id="btnShadow">阴影</button>
+    <button class="btn" id="btnResetCam">复位镜头</button>
+  </div>
+</aside>
+
+<div class="telemetry" id="telemetry">
+  <div class="t-cell"><span>FPS</span><b id="sFps">–</b></div>
+  <div class="t-cell"><span>帧耗时</span><b><i id="sMs">–</i> ms</b></div>
+  <div class="t-cell"><span>逻辑更新</span><b><i id="sUpd">–</i> ms</b></div>
+  <div class="t-cell"><span>三角面</span><b id="sTris">–</b></div>
+  <div class="t-cell"><span>DrawCall</span><b id="sCalls">–</b></div>
+  <div class="t-cell"><span>角色</span><b id="sChars">–</b></div>
+</div>
+
+<div class="hint">拖动旋转 · 滚轮缩放 · 1 / 2 / 3 切换模式 · 空格暂停</div>
+
+<button class="sheet-toggle" id="sheetToggle">⚙ 参数</button>
+
+<script src="js/vendor/three.min.js"></script>
+<script src="js/util/geom.js"></script>
+<script src="js/util/pixel.js"></script>
+<script src="js/character/blockman.js"></script>
+<script src="js/character/sphereman.js"></script>
+<script src="js/character/crowd.js"></script>
+<script src="js/scene/stage.js"></script>
+<script src="js/ui/app.js"></script>
+</body>
+</html>

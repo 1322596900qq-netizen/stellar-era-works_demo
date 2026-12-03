@@ -1,0 +1,29 @@
+/* PC 布局：左侧参数栏 + 左下遥测 + 底部提示 */
+.hud-top {
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+
+.brand { min-width: 260px; }
+
+.tabs { position: absolute; left: 50%; transform: translateX(-50%); }
+
+.panel.left { left: 18px; top: 104px; width: 352px; max-height: calc(100vh - 200px); }
+
+.telemetry { left: 18px; bottom: 18px; }
+
+.hint {
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+}
+
+body[data-mode="showcase"] .t-cell:nth-child(3) { display: none; }
+
+/* 角色台时右下的操作提示 */
+body[data-mode="showcase"] .hint::after {
+  content: " · 点左侧卡片看特写";
+}
