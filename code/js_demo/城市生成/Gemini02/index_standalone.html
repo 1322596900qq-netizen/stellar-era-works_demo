@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>张量场纯道路实验室 v9.12 · 全链路性能优化与实时性能监控</title>
+  <title>张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</title>
   <style>
 * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
 html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #f3f4f6; }
@@ -170,7 +170,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div class="panel-title">张量场纯道路实验室 v9.12 · 全链路性能优化与实时性能监控</div>
+        <div class="panel-title">张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</div>
         <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
         <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
       </div>
@@ -299,6 +299,27 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     <button class="btn" data-distool="nuke">☢ 战术核打击</button>
     <button class="btn btn-confirm" id="btnDemolishConfirm" disabled>✅ 确认拆除</button>
     <button class="btn" id="btnDemolishReset">↺ 重选</button>
+    <button class="btn" id="btnWarToggle">⚔ 进入战时冻结</button>
+  </div>
+
+  <div class="hw-lab-bar" id="funcHeatBar" style="flex-wrap:wrap;max-width:calc(100vw - 16px);padding:6px 10px;gap:8px;align-items:center;">
+    <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">叠加图层(越深越热):</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatPop" checked style="accent-color:#16a34a;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#16a34a;"></span>人口(绿)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatInd" checked style="accent-color:#ea580c;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#ea580c;"></span>工业岗位(橙)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatCbd" checked style="accent-color:#0ea5e9;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#0ea5e9;"></span>CBD岗位(天蓝)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatComm" checked style="accent-color:#2563eb;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#2563eb;"></span>商业(蓝)
+    </label>
   </div>
 
   <div class="hw-lab-bar" id="eraTerrainBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
@@ -359,6 +380,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       <button class="btn active" data-stage="3">全三级路网</button>
       <button class="btn active" id="btnEnvelope">边缘包络</button>
       <button class="btn active" id="btnZoneView">🗺 区域视图</button>
+      <button class="btn" id="btnHeatmap">🔥 发展吸引热力图</button>
+      <button class="btn" id="btnFuncHeatmap">🗺 功能叠加热力图</button>
       <button class="btn" id="btnCross">张量十字</button>
       <button class="btn" id="btnTimeline">⏱ 时序节点</button>
       <button class="btn" id="btnPerf">📊 性能监控</button>
@@ -521,6 +544,100 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 
   window.TensorNoise = { valueNoise2D, fbm2D, mulberry32 };
   window.FarmNoise = window.TensorNoise;
+})();
+
+</script>
+  <script>
+/**
+ * @file core/city_event_bus.js
+ * @description v9.13 纯事件驱动总线（CityEventBus）与世界运行态管理。
+ *
+ * ============================================================================
+ * @AI_RULE_1 (ZERO_POLLING):
+ *   严禁在 stepMonth() / Update() 中新增全图道路/网格轮询来检测玩家拆建、战争、核打击
+ *   或疏密变化。以下全部功能必须通过 CityEventBus.emit(type, payload) 事件驱动：
+ *     - PLAYER_BUILD      : 玩家自修路 / 拍模板 / 战时大后方建工厂
+ *     - PLAYER_DEMOLISH   : 玩家框选拆除
+ *     - WAR_START         : 外部战争爆发（立即冻结民用扩张，前线/沦陷区锁死）
+ *     - WAR_END           : 停战（统一将 warDamageZones 转入局部框战后重建）
+ *     - NUKE_STRIKE       : 战术核打击（永久弹坑 + 局部受损框，绝不唤醒全城）
+ *     - CENTER_PLANNED    : 新建一级/二级中心（局部刷新 TargetDensityMap 与局部 Ki）
+ *     - TECH_UNLOCK       : 跨时代/科技突破（抬升受影响区域的承载力 Ki）
+ *     - ZONE_CHANGED      : 禁建区/绿地公园变更（局部更新可建面积与 Ki）
+ *
+ * @AI_RULE_2 (LOCAL_ONLY_RECON):
+ *   事件驱动的修复严禁调用全局 gen.expandHorizonTo()，必须限定在局部包围盒 (cx, cy, r)
+ *   内调用 gen.expandSpecificTips() 并严格遵循 TargetDensityMap.getTier(x, y) 疏密门槛。
+ *
+ * @AI_RULE_3 (WARTIME_FREEZE):
+ *   worldState === 'WARTIME' 时冻结民用扩张；仅安全大后方的 PLAYER_BUILD 事件可触发局部接驳。
+ * ============================================================================
+ * @version 9.13.0
+ */
+(function () {
+  const EVENT_TYPES = Object.freeze({
+    PLAYER_BUILD: 'PLAYER_BUILD',
+    PLAYER_DEMOLISH: 'PLAYER_DEMOLISH',
+    WAR_START: 'WAR_START',
+    WAR_END: 'WAR_END',
+    NUKE_STRIKE: 'NUKE_STRIKE',
+    CENTER_PLANNED: 'CENTER_PLANNED',
+    TECH_UNLOCK: 'TECH_UNLOCK',
+    ZONE_CHANGED: 'ZONE_CHANGED',
+  });
+
+  const WORLD_STATES = Object.freeze({
+    PEACE: 'PEACE',
+    WARTIME: 'WARTIME',
+    RECONSTRUCTION: 'RECONSTRUCTION',
+  });
+
+  class CityEventBus {
+    constructor() {
+      this._listeners = new Map();
+      this.eventCount = 0;
+      this.lastEvent = null;
+      this.history = [];
+    }
+
+    on(type, fn) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      const list = this._listeners.get(type);
+      if (!list.includes(fn)) list.push(fn);
+      return () => this.off(type, fn);
+    }
+
+    off(type, fn) {
+      const list = this._listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    }
+
+    emit(type, payload = {}) {
+      this.eventCount++;
+      this.lastEvent = { type, payload, ts: Date.now() };
+      if (this.history.length >= 40) this.history.shift();
+      this.history.push(this.lastEvent);
+      const list = this._listeners.get(type);
+      if (!list || !list.length) return 0;
+      let handled = 0;
+      for (let i = 0; i < list.length; i++) {
+        list[i](payload, type);
+        handled++;
+      }
+      return handled;
+    }
+
+    clearHistory() {
+      this.history.length = 0;
+      this.lastEvent = null;
+    }
+  }
+
+  window.CITY_EVENTS = EVENT_TYPES;
+  window.WORLD_STATES = WORLD_STATES;
+  window.CityEventBus = CityEventBus;
 })();
 
 </script>
@@ -2074,12 +2191,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._seq = 1;
       this.urbanGreenEnabled = true;
       this.urbanGreenSeedOffset = 0;
+      this.terrainVersion = 1;
     }
 
     clear() {
       this.features = [];
       this.ports = [];
       this.portPortals = [];
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       if (this.bayField) this.bayField.clear();
     }
 
@@ -2108,6 +2227,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         radius: Math.max(rx, ry),
         poly,
       };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -2125,6 +2245,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         poly,
         innerPoly,
       };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -2133,6 +2254,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     addMountain(cx, cy, radius, seed = 303) {
       const poly = this._buildOrganicPoly(cx, cy, radius, radius * 0.85, 16, 0.25, seed + this._seq * 41);
       const feat = { id: `mtn_${this._seq++}`, type: 'mountain', cx, cy, radius, poly };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -2140,6 +2262,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     /** 添加海港水域与自然弯曲海岸线（复用统一天堑阻挡 + 岸线切向张量引导成滨海大道） */
     addSeaCoast(coastPts, side = 'south') {
       const feat = { id: `sea_${this._seq++}`, type: 'sea', side, coastPts, cx: 0, cy: 3000, radius: 1e6, poly: null };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -2176,6 +2299,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     /** 预留：添加河流带地形 */
     addRiver(centerPts, halfWidth = 55) {
       const feat = { id: `river_${this._seq++}`, type: 'river', pts: centerPts, halfWidth, cx: 0, cy: 0, radius: 1e6, poly: null };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -2295,7 +2419,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           ? marshNames[idxK % marshNames.length]
           : (kind === 'urban_lake' ? lakeNames[idxK % lakeNames.length] : hillNames[idxK % hillNames.length]);
 
-        this.features.push({
+        this.terrainVersion = (this.terrainVersion || 0) + 1;
+      this.features.push({
           id: `${kind}_${this._seq++}`,
           type: kind,
           urbanGreen: true,
@@ -2714,6 +2839,184 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 </script>
   <script>
 /**
+ * @file world/target_density_map.js
+ * @description v9.13 动态「疏密目标图」（TargetDensityMap，160×160 TypedArray）。
+ *
+ * ============================================================================
+ * @AI_RULE (EVENT_SYNC_ONLY):
+ *   TargetDensityMap 仅在初始化、时代转型、CENTER_PLANNED、NUKE_STRIKE、ZONE_CHANGED
+ *   等明确事件发生时执行 bakeFull() 或局部 updateRegion(cx, cy, r)；
+ *   严禁在每帧/每月常规循环中重烘焙。
+ *   任何局部重建与 T10 辐射带微扩必须读取 getTier(x, y) 守住全城三圈层疏密比例。
+ * ============================================================================
+ * @version 9.13.0
+ */
+(function () {
+  // 与 _incRoadCount（59×59，220m 格）对齐的每 88m 格目标密度基准权重
+  // v9.14 校准至真实 _incRoadCount 量纲（220m 密集核约 38~52 权重/格，中圈 18~24，郊区 6~9），彻底杜绝新区提前误判满员！
+  const TIER_TARGET_WEIGHT = [0.0, 7.5, 21.0, 44.0];
+
+  class TargetDensityMap {
+    constructor(dim = 160, halfSpan = 7000) {
+      this.dim = dim;
+      this.halfSpan = halfSpan;
+      this.tierMap = new Uint8Array(dim * dim);
+      this.targetDensity = new Float32Array(dim * dim);
+      this.version = 0;
+      this._baked = false;
+    }
+
+    _evalCell(field, sim, wx, wy) {
+      const tm = field.terrain;
+      if ((field.playerPlan && field.playerPlan.inPlayerZone(wx, wy, 6)) || field.inInterchangeExclusion(wx, wy, 0)) {
+        return 0;
+      }
+      if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 4)) {
+        return 0;
+      }
+      if (!field.isMedieval && field.getSparsityProfile) {
+        const prof = field.getSparsityProfile(wx, wy);
+        if (prof.level >= 5) return 0;
+        if (prof.level >= 3) return 1;
+        if (prof.level === 2) return 2;
+        return 3;
+      }
+      const d = field.urbanDensity(wx, wy);
+      if (d < 0.16) return 0;
+      if (d < 0.34) return 1;
+      if (d < 0.54) return 2;
+      return 3;
+    }
+
+    bakeFull(field, sim) {
+      if (!field) return;
+      this.halfSpan = field.isMedieval ? 2400 : 7000;
+      const dim = this.dim;
+      const half = this.halfSpan;
+      const step = (half * 2) / (dim - 1);
+      for (let gy = 0; gy < dim; gy++) {
+        const wy = -half + gy * step;
+        const row = gy * dim;
+        for (let gx = 0; gx < dim; gx++) {
+          const wx = -half + gx * step;
+          const tier = this._evalCell(field, sim, wx, wy);
+          const idx = row + gx;
+          this.tierMap[idx] = tier;
+          this.targetDensity[idx] = TIER_TARGET_WEIGHT[tier];
+        }
+      }
+      this._baked = true;
+      this.version++;
+    }
+
+    updateRegion(field, sim, cx, cy, radius) {
+      if (!field) return;
+      if (!this._baked) {
+        this.bakeFull(field, sim);
+        return;
+      }
+      const dim = this.dim;
+      const half = this.halfSpan;
+      const step = (half * 2) / (dim - 1);
+      const gx0 = Math.max(0, Math.floor((cx - radius + half) / step));
+      const gx1 = Math.min(dim - 1, Math.ceil((cx + radius + half) / step));
+      const gy0 = Math.max(0, Math.floor((cy - radius + half) / step));
+      const gy1 = Math.min(dim - 1, Math.ceil((cy + radius + half) / step));
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const wy = -half + gy * step;
+        const row = gy * dim;
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const wx = -half + gx * step;
+          const tier = this._evalCell(field, sim, wx, wy);
+          const idx = row + gx;
+          this.tierMap[idx] = tier;
+          this.targetDensity[idx] = TIER_TARGET_WEIGHT[tier];
+        }
+      }
+      this.version++;
+    }
+
+    getTier(wx, wy) {
+      if (!this._baked) return 3;
+      const dim = this.dim;
+      const half = this.halfSpan;
+      const gx = Math.max(0, Math.min(dim - 1, Math.round(((wx + half) / (half * 2)) * (dim - 1))));
+      const gy = Math.max(0, Math.min(dim - 1, Math.round(((wy + half) / (half * 2)) * (dim - 1))));
+      return this.tierMap[gy * dim + gx];
+    }
+
+    /** 计算局部中心辐射区域内的环境承载力 Ki（完全去时间化，仅由可建面积与目标疏密决定） */
+    computeRegionCapacity(cx, cy, radius) {
+      if (!this._baked) return 600;
+      const dim = this.dim;
+      const half = this.halfSpan;
+      const step = (half * 2) / (dim - 1);
+      const gx0 = Math.max(0, Math.floor((cx - radius + half) / step));
+      const gx1 = Math.min(dim - 1, Math.ceil((cx + radius + half) / step));
+      const gy0 = Math.max(0, Math.floor((cy - radius + half) / step));
+      const gy1 = Math.min(dim - 1, Math.ceil((cy + radius + half) / step));
+      const r2 = radius * radius;
+      let sum = 0;
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const wy = -half + gy * step;
+        const dy = wy - cy;
+        const row = gy * dim;
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const wx = -half + gx * step;
+          const dx = wx - cx;
+          if (dx * dx + dy * dy > r2) continue;
+          sum += this.targetDensity[row + gx];
+        }
+      }
+      // 换算到 59×59 增量密度网格尺度（(88/220)^2 = 0.16）
+      return Math.max(40, sum * 0.16);
+    }
+
+    /** 局部灾损/拆除事件触发时，只检查局部框内的目标疏密与实际密度差值 */
+    getLocalDeficit(cx, cy, radius, incRoadCount, gridDim, gridHalf, gridCell) {
+      const dim = this.dim;
+      const half = this.halfSpan;
+      const step = (half * 2) / (dim - 1);
+      const gx0 = Math.max(0, Math.floor((cx - radius + half) / step));
+      const gx1 = Math.min(dim - 1, Math.ceil((cx + radius + half) / step));
+      const gy0 = Math.max(0, Math.floor((cy - radius + half) / step));
+      const gy1 = Math.min(dim - 1, Math.ceil((cy + radius + half) / step));
+      let targetSum = 0, actualSum = 0, maxTier = 0, validCells = 0;
+      const seenInc = new Set();
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const wy = -half + gy * step;
+        const row = gy * dim;
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const idx = row + gx;
+          const t = this.tierMap[idx];
+          if (t === 0) continue;
+          validCells++;
+          if (t > maxTier) maxTier = t;
+          targetSum += this.targetDensity[idx] * 0.16;
+          if (incRoadCount) {
+            const wx = -half + gx * step;
+            const ix = Math.max(0, Math.min(gridDim - 1, Math.floor((wx + gridHalf) / gridCell)));
+            const iy = Math.max(0, Math.min(gridDim - 1, Math.floor((wy + gridHalf) / gridCell)));
+            const iIdx = iy * gridDim + ix;
+            if (!seenInc.has(iIdx)) {
+              seenInc.add(iIdx);
+              actualSum += incRoadCount[iIdx];
+            }
+          }
+        }
+      }
+      const deficitRatio = targetSum > 1 ? Math.max(0, 1 - actualSum / targetSum) : 0;
+      return { validCells, maxTier, targetSum, actualSum, deficitRatio };
+    }
+  }
+
+  window.TargetDensityMap = TargetDensityMap;
+})();
+
+</script>
+  <script>
+/* @AI_RULE_2 (LOCAL_ONLY_RECON): 严禁在此文件内调用全局 expandHorizonTo()；一切灾后/战后重建必须严格限定在受损局部框内并服从 TargetDensityMap 疏密门槛！ */
+/**
  * @file planning/reconstruction_manager.js
  * @description v7.9 拆除、战乱废墟、战术核打击与「延迟 3 波蓝图自动灾后重建」引擎（ReconstructionManager）。
  *
@@ -2860,7 +3163,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         }
       }
 
-      // 3.3b v9.15.3 铁路枢纽、乡镇小站、铁轨与海港船坞/航运码头同样会被核打击/战乱/拆除彻底摧毁！
+      // 3.3b 合入 Gemini02 v9.15.3：铁路枢纽、乡镇小站、铁轨与海港船坞/航运码头同样会被核打击/战乱/拆除摧毁
       if (sim.railNet && sim.railNet.destroyInArea) {
         sim.railNet.destroyInArea(pred);
       }
@@ -2912,7 +3215,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         radius: Math.hypot(maxX - minX, maxY - minY) * 0.5,
         stubs,
         severedHighwayPairs: severedHighwayPairs || [],
-        cooldownWaves: 3,
+        cooldownWaves: 4,
         lastSeenBatchId: (sim.scheduler && sim.scheduler.batchId) || 1,
         monthsSinceTick: 0,
         state: 'waiting', // waiting -> rebuilding -> done
@@ -2935,7 +3238,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         cx, cy, radius,
         stubs,
         severedHighwayPairs: severedHighwayPairs || [],
-        cooldownWaves: 3,
+        cooldownWaves: 4,
         lastSeenBatchId: (sim.scheduler && sim.scheduler.batchId) || 1,
         monthsSinceTick: 0,
         state: 'waiting',
@@ -2948,11 +3251,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     }
 
     /** 模式 3：战术核打击（中心永久核弹坑天堑地形 + 外环冲击波抹平街道，延迟 3 波蓝图后绕弹坑重建！） */
-    applyTacticalNuke(sim, cx, cy, craterR = 135, blastR = 340) {
+    applyTacticalNuke(sim, cx, cy, craterR = 210, blastR = 510) {
       // 1. 向独立地形管理器注册永久核弹坑地形（与湖泊同源：天堑阻挡 + 环坑切向张量场！）
       let craterFeat = null;
       if (sim.field && sim.field.terrain) {
         craterFeat = sim.field.terrain.addCrater(cx, cy, craterR, blastR, sim.field.seed + sim.totalMonths * 13);
+      }
+      // 1.5 v9.26 核打击导致当地发展吸引力真实降级（如 0级红→1级橙、1级橙→2级黄、2级黄→3级青），并立即同步热力图与疏密目标图！
+      if (sim.field && sim.field.addNukeDowngrade) {
+        sim.field.addNukeDowngrade(cx, cy, craterR, blastR, 0.21);
+      }
+      if (sim.targetDensityMap && sim.targetDensityMap.updateRegion) {
+        sim.targetDensityMap.updateRegion(sim.field, sim, cx, cy, blastR + 360);
       }
       // 2. 冲击波半径内抹平所有街路与蓝图，提取外环幸存断头
       const pred = (x, y) => Math.hypot(x - cx, y - cy) <= blastR;
@@ -2966,7 +3276,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         craterFeat,
         stubs,
         severedHighwayPairs: severedHighwayPairs || [],
-        cooldownWaves: 3,
+        cooldownWaves: 4,
         lastSeenBatchId: (sim.scheduler && sim.scheduler.batchId) || 1,
         monthsSinceTick: 0,
         state: 'waiting',
@@ -2997,6 +3307,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      */
     tick(sim) {
       if (!this.zones.length) return;
+      // v9.13 @AI_RULE_3：战时（WARTIME）冻结一切民用重建倒计时与施工，等停战 WAR_END 后统一战后重建！
+      if (sim && sim.worldState === 'WARTIME') return;
       const curBatchId = (sim.scheduler && sim.scheduler.batchId) || 1;
       const batchIdle = sim.scheduler && sim.scheduler.isCurrentBatchComplete();
 
@@ -3008,9 +3320,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           if (curBatchId > z.lastSeenBatchId) {
             z.lastSeenBatchId = curBatchId;
             wavePassed = true;
-          } else if (batchIdle && z.monthsSinceTick >= 3) {
+          } else if (batchIdle && z.monthsSinceTick >= 4) {
             wavePassed = true;
-          } else if (z.monthsSinceTick >= 5) {
+          } else if (z.monthsSinceTick >= 6) {
             wavePassed = true;
           }
           if (wavePassed) {
@@ -3018,42 +3330,89 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             z.cooldownWaves = Math.max(0, z.cooldownWaves - 1);
           }
           if (z.cooldownWaves <= 0) {
-            this._triggerReconstruction(sim, z);
+            z.rebuildWave = 1;
+            z.maxRebuildWaves = 4; // v9.14 分 4 波渐进修复：Wave 1 主干骨架 -> Wave 2 次干加密 -> Wave 3-4 核心三级细街补全
+            z.lastWaveMonth = sim.totalMonths;
+            this._triggerReconstruction(sim, z, 1);
           }
         } else if (z.state === 'rebuilding') {
-          if (sim.totalMonths - (z.rebuildStartMonth || 0) >= 14) {
+          const sinceWave = sim.totalMonths - (z.lastWaveMonth || z.rebuildStartMonth || 0);
+          // v9.18 状态门控：检查受损局部框内上一波蓝图是否基本建成，绝不让 Wave 2(二级路) 在 Wave 1 还没修完时抢跑空转！
+          const padB = (z.radius || 320) + 260;
+          let localPlanned = 0;
+          const act = sim.activePlannedSegments || [];
+          for (let ai = 0; ai < act.length; ai++) {
+            const s = act[ai];
+            if (s.state !== 'planned') continue;
+            if (Math.abs(s.a.x - z.cx) <= padB && Math.abs(s.a.y - z.cy) <= padB) localPlanned++;
+          }
+          const prevWaveReady = (sinceWave >= 2 && localPlanned <= 12) || sinceWave >= 8;
+          if ((z.rebuildWave || 1) < (z.maxRebuildWaves || 4) && prevWaveReady) {
+            z.rebuildWave = (z.rebuildWave || 1) + 1;
+            z.lastWaveMonth = sim.totalMonths;
+            this._runDenseInfillWave(sim, z, z.rebuildWave);
+          }
+          if ((z.rebuildWave || 1) >= (z.maxRebuildWaves || 4) && sinceWave >= 5 && localPlanned <= 4) {
+            z.state = 'done';
+          } else if ((z.rebuildWave || 1) >= (z.maxRebuildWaves || 4) && sinceWave >= 10) {
             z.state = 'done';
           }
         }
       }
       this.zones = this.zones.filter((z) => z.state !== 'done');
+      if (this.zones.length === 0 && sim && sim.worldState === 'RECONSTRUCTION') {
+        sim.worldState = 'PEACE';
+      }
     }
 
     /** 执行灾后自动重建：从幸存断头 + 玩家新路接驳口重新生成重建蓝图；核弹坑额外播撒绕坑环路蓝图！ */
-    _triggerReconstruction(sim, zone) {
+    _triggerReconstruction(sim, zone, waveNum = 1) {
       zone.state = 'rebuilding';
       zone.rebuildStartMonth = sim.totalMonths;
       if (!sim.gen) return;
 
-      // 1. 如果是战术核弹坑：沿弹坑外缘（craterR + 38m）切向播撒 6 个环坑大道种子（自然长出绕弹坑环路！）
+      const tdMap = sim.targetDensityMap || null;
+      const clampTierByMap = (x, y, reqTier) => {
+        // v9.26 核打击/灾损重建严格按「当前（含核降级后）发展吸引度五档疏密」决断道路等级，彻底告别盲修！
+        if (sim.field && !sim.field.isMedieval && sim.field.getSparsityProfile) {
+          const prof = sim.field.getSparsityProfile(x, y);
+          if (prof.level >= 5) return null;               // 无吸引区：禁建
+          if (prof.level >= 3) return 'major';            // 3级青/4级蓝：仅稀疏2级骨架/探索，严禁次干与3级小街
+          if (prof.level === 2) return reqTier === 'minor' ? 'arterial' : reqTier; // 2级黄：放大2级格子，严禁3级小街
+          if (prof.level === 1 && reqTier === 'minor') {
+            // 1级橙：仅允许少量 3 级小街道 (~28%)
+            const h = Math.abs(Math.sin(x * 0.0173 + y * 0.0231)) % 1;
+            return h <= prof.minorProb ? 'minor' : 'arterial';
+          }
+          return reqTier;                                 // 0级红：全三级填满
+        }
+        if (!tdMap) return reqTier;
+        const allow = tdMap.getTier(x, y);
+        if (allow <= 0) return null;
+        if (allow === 1) return 'major';
+        if (allow === 2) return reqTier === 'minor' ? 'arterial' : reqTier;
+        return reqTier;
+      };
+      const reconTips = [];
+      const spawnLocal = (x, y, dx, dy, reqTier) => {
+        const t = clampTierByMap(x, y, reqTier || 'major');
+        if (!t || !sim.gen.spawnOutwardContinuation) return;
+        const r = sim.gen.spawnOutwardContinuation(x, y, dx, dy, t, true);
+        if (r && r._spawnedTip) reconTips.push(r._spawnedTip);
+      };
+
+      // 1. 如果是战术核弹坑：沿弹坑外缘切向播撒 6 个环坑大道种子（严格按 TargetDensityMap 守住疏密比例！）
       if (zone.type === 'nuke' && zone.craterR) {
         const ringR = zone.craterR + 42;
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2 + 0.25;
-          const rx = zone.cx + Math.cos(a) * ringR;
-          const ry = zone.cy + Math.sin(a) * ringR;
-          const tx = -Math.sin(a), ty = Math.cos(a);
-          if (sim.gen.spawnOutwardContinuation) {
-            sim.gen.spawnOutwardContinuation(rx, ry, tx, ty, 'major', true);
-          }
+          spawnLocal(zone.cx + Math.cos(a) * ringR, zone.cy + Math.sin(a) * ringR, -Math.sin(a), Math.cos(a), 'major');
         }
       }
 
-      // 2. 从所有被毁区边界幸存断头朝区内部平滑延续出重建蓝图（bypassCap=true 确保成熟期 T10 也能快速维护重建！）
+      // 2. 从所有被毁区边界幸存断头朝区内部平滑延续出重建蓝图（局部框内修复，不惊动全城！）
       for (const st of (zone.stubs || [])) {
-        if (sim.gen.spawnOutwardContinuation) {
-          sim.gen.spawnOutwardContinuation(st.x, st.y, st.dx, st.dy, st.tier || 'major', true);
-        }
+        spawnLocal(st.x, st.y, st.dx, st.dy, st.tier || 'major');
       }
 
       // 3. 扫一遍冷却期间玩家自己在灾区附近新修的道路，确保从玩家新路接驳口同步派生缝合蓝图！
@@ -3061,9 +3420,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const mid = pr.pts[Math.floor(pr.pts.length / 2)];
         if (Math.hypot(mid.x - zone.cx, mid.y - zone.cy) < zone.radius + 260) {
           for (const pt of (pr.portals || [])) {
-            if (sim.gen.spawnOutwardContinuation) {
-              sim.gen.spawnOutwardContinuation(pt.x, pt.y, pt.dx, pt.dy, pr.tier || 'major', true);
-            }
+            spawnLocal(pt.x, pt.y, pt.dx, pt.dy, pr.tier || 'major');
           }
         }
       }
@@ -3085,9 +3442,117 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         sim.scheduler.activeSectorIdx = sim.scheduler.getSectorIndex(zone.cx, zone.cy);
         sim.scheduler._stallMonths = 0;
       }
-      const localH = Math.max(sim.horizonR || 0.45, Math.min(0.92, (sim.builtR || 0.35) + 0.16));
-      sim._ingestPlanned(sim.gen.expandHorizonTo(localH, sim.activeCorridors));
+      // v9.13 @AI_RULE_2：严禁调全局 expandHorizonTo()！只在受损局部包围盒内用 expandSpecificTips 精准修复！
+      const localH = Math.max(sim.horizonR || 0.45, Math.min(0.975, (sim.builtR || 0.35) + 0.16));
+      const pad = Math.max(280, (zone.radius || 220) + 280);
+      const boundsBox = { minX: zone.cx - pad, maxX: zone.cx + pad, minY: zone.cy - pad, maxY: zone.cy + pad };
+      if (reconTips.length > 0 && sim.gen.expandSpecificTips) {
+        sim._ingestPlanned(sim.gen.expandSpecificTips(reconTips, localH, sim.activeCorridors, 22, {
+          boundsBox,
+          targetDensityMap: tdMap,
+          spawnLocalCross: true,
+          maxCrossSpawns: 16,
+          denseInfill: false,
+        }));
+      }
       sim._graphDirty = true;
+    }
+
+    /**
+     * v9.14 多波次局部高密补全（Wave 2 补次干道 arterial，Wave 3-4 补三级细街 minor）：
+     * 严格读取 TargetDensityMap.getTier(x, y)——稀疏区自动跳过不补密，高密核心区按原密度分波次完整恢复！
+     */
+    _runDenseInfillWave(sim, zone, waveNum) {
+      if (!sim || !sim.gen || !sim.gen.spawnOutwardContinuation || !sim.gen.expandSpecificTips) return;
+      const tdMap = sim.targetDensityMap || null;
+      const pad = Math.max(280, (zone.radius || 220) + 260);
+      const boundsBox = { minX: zone.cx - pad, maxX: zone.cx + pad, minY: zone.cy - pad, maxY: zone.cy + pad };
+
+      // 先检查局部疏密目标图：如果该受损区本身就是稀疏区（maxTier <= 1），第 2-4 波次直接跳过！
+      if (tdMap && tdMap.getLocalDeficit) {
+        const def = tdMap.getLocalDeficit(zone.cx, zone.cy, zone.radius || 260, sim._incRoadCount, sim._incGridDim || 59, sim._incGridHalf || 6380, sim._incGridCell || 220);
+        if (def.maxTier <= 1 || def.deficitRatio < 0.12) return;
+      }
+
+      const targetTier = waveNum === 2 ? 'arterial' : 'minor';
+      const reqRank = targetTier === 'minor' ? 3 : 2;
+      const infillTips = [];
+      const minR = (zone.craterR ? zone.craterR + 28 : 20);
+      const allowAtPoint = (px, py) => {
+        if (sim.field && !sim.field.isMedieval && sim.field.getSparsityProfile) {
+          const prof = sim.field.getSparsityProfile(px, py);
+          if (targetTier === 'arterial') return prof.allowArterial;
+          if (targetTier === 'minor') {
+            if (!prof.allowMinor) return false;
+            if (prof.level === 1) {
+              const h = Math.abs(Math.sin(px * 0.0197 + py * 0.0311 + waveNum * 1.7)) % 1;
+              return h <= prof.minorProb;
+            }
+            return true;
+          }
+        }
+        return !tdMap || tdMap.getTier(px, py) >= reqRank;
+      };
+      const maxR = (zone.radius || 320) + 80;
+
+      // v9.18 Wave 2（二级道路修复）：优先把核爆边缘所有被炸断的 arterial 断头定向缝合接回环坑大道，根治二级通路坏死！
+      if (waveNum === 2) {
+        for (const st of (zone.stubs || [])) {
+          if (st.tier !== 'arterial' && st.tier !== 'major') continue;
+          if (tdMap && tdMap.getTier(st.x, st.y) < 2) continue;
+          const rStub = sim.gen.spawnOutwardContinuation(st.x, st.y, st.dx, st.dy, 'arterial', true);
+          if (rStub && rStub._spawnedTip) infillTips.push(rStub._spawnedTip);
+        }
+        // 同时沿弹坑外缘环带播撒 4 条切向二级联络道，把断掉的二级主干连成完整环网！
+        if (zone.type === 'nuke' && zone.craterR) {
+          const artRingR = zone.craterR + 95;
+          for (let k = 0; k < 4; k++) {
+            const a = (k / 4) * Math.PI * 2 + 0.6;
+            const rx = zone.cx + Math.cos(a) * artRingR, ry = zone.cy + Math.sin(a) * artRingR;
+            if (tdMap && tdMap.getTier(rx, ry) < 2) continue;
+            const rArt = sim.gen.spawnOutwardContinuation(rx, ry, -Math.sin(a), Math.cos(a), 'arterial', true);
+            if (rArt && rArt._spawnedTip) infillTips.push(rArt._spawnedTip);
+          }
+        }
+      }
+
+      // 从受损圈内已建好的主干/次干路段中采样正交侧向补密种子（严格限制在局部包围盒内）
+      const roads = sim.timedRoads || [];
+      for (let i = 0; i < roads.length && infillTips.length < 18; i++) {
+        const r = roads[i];
+        if (!r.pts || r.pts.length < 3) continue;
+        if (targetTier === 'arterial' && r.tier === 'minor') continue;
+        const pts = r.pts;
+        for (let k = 1; k < pts.length - 1 && infillTips.length < 18; k += 2) {
+          const p = pts[k];
+          if (p.birthT > 0.5) continue;
+          const dist = Math.hypot(p.x - zone.cx, p.y - zone.cy);
+          if (dist < minR || dist > maxR) continue;
+          if (tdMap && tdMap.getTier(p.x, p.y) < reqRank) continue;
+          const prev = pts[k - 1], next = pts[k + 1];
+          const dx = next.x - prev.x, dy = next.y - prev.y;
+          const dl = Math.hypot(dx, dy);
+          if (dl < 5) continue;
+          const side = ((i + k + waveNum) % 2 === 0) ? 1 : -1;
+          const nx = (-dy / dl) * side, ny = (dx / dl) * side;
+          const sx = p.x + nx * 18, sy = p.y + ny * 18;
+          if (!allowAtPoint(sx, sy)) continue;
+          const created = sim.gen.spawnOutwardContinuation(p.x, p.y, nx, ny, targetTier, true);
+          if (created && created._spawnedTip) infillTips.push(created._spawnedTip);
+        }
+      }
+
+      if (infillTips.length > 0) {
+        const localH = Math.max(sim.horizonR || 0.5, 0.96);
+        sim._ingestPlanned(sim.gen.expandSpecificTips(infillTips, localH, sim.activeCorridors, 16, {
+          boundsBox,
+          targetDensityMap: tdMap,
+          spawnLocalCross: true,
+          maxCrossSpawns: 20,
+          denseInfill: true,
+        }));
+        sim._graphDirty = true;
+      }
     }
 
     /** 渲染待重建区（延迟 3 波倒计时）与重建进行中状态 */
@@ -3123,7 +3588,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const spC = renderer.worldToScreen(zn.cx, zn.cy - (zn.type === 'nuke' ? (zn.craterR || 120) + 45 : 0));
         const tag = isWait
           ? (zn.type === 'nuke' ? `☢ 核灾重建倒计时 ${zn.cooldownWaves} 波` : (zn.type === 'war' ? `⚔ 战乱废墟 · 待重建 ${zn.cooldownWaves} 波` : `✂ 已拆除 · 待重建 ${zn.cooldownWaves} 波`))
-          : '🏗 灾后蓝图重建中…';
+          : `🏗 灾后重建 第${zn.rebuildWave || 1}/${zn.maxRebuildWaves || 4}波…`;
         ctx.setLineDash([]);
         ctx.font = '700 10.5px system-ui, sans-serif';
         const tw = ctx.measureText(tag).width + 12;
@@ -3747,7 +4212,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       return { ok: true, lengthM: Math.round(routeLen) };
     }
 
-    advanceBlueprints(sim, stepFraction = 0.22) {
+    advanceBlueprints(sim, stepFraction = 0.52) {
       let changed = false;
       const completedIds = new Set();
       for (const bp of this.plannedCorridors) {
@@ -3884,9 +4349,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const bayObj = (tm && tm.bayField && tm.bayField.active) ? tm.bayField : null;
       const featLen = tm && tm.features ? tm.features.length : 0;
       const parkLen = tm && tm.parks ? tm.parks.length : 0;
+      const tVer = (tm && tm.terrainVersion) || 0;
       if (!this._staticTerrCache || this._staticTerrCache.len !== totalCells ||
           this._staticTerrCache.bayObj !== bayObj || this._staticTerrCache.featLen !== featLen ||
-          this._staticTerrCache.parkLen !== parkLen || this._staticTerrCache.tmRef !== tm) {
+          this._staticTerrCache.parkLen !== parkLen || this._staticTerrCache.tVer !== tVer ||
+          this._staticTerrCache.tmRef !== tm) {
         const stBlk = (this._staticTerrCache && this._staticTerrCache.len === totalCells)
           ? this._staticTerrCache.blocked : new Uint8Array(totalCells);
         const stCost = (this._staticTerrCache && this._staticTerrCache.len === totalCells)
@@ -3907,7 +4374,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             }
           }
         }
-        this._staticTerrCache = { len: totalCells, bayObj, featLen, parkLen, tmRef: tm, blocked: stBlk, cost: stCost };
+        this._staticTerrCache = { len: totalCells, bayObj, featLen, parkLen, tVer, tmRef: tm, blocked: stBlk, cost: stCost };
       }
       const stBlk = this._staticTerrCache.blocked;
       const stCost = this._staticTerrCache.cost;
@@ -4045,21 +4512,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             tPenalty = dot > 0 ? turnPen * 0.45 : turnPen * 1.4;
           }
 
-          let tensorMul = 1.0;
-          const gField = grid && grid.field;
-          if (gField && gField.sample) {
-            const wpN = toWorld(nx, ny);
-            const tSamp = gField.sample(wpN.x, wpN.y);
-            if (tSamp && tSamp.getMajor) {
-              const maj = tSamp.getMajor();
-              const dLen = dirs[d][2] || 1;
-              const ux = dirs[d][0] / dLen, uy = dirs[d][1] / dLen;
-              const align = Math.max(Math.abs(ux * maj.x + uy * maj.y), Math.abs(ux * -maj.y + uy * maj.x));
-              const mis = (1.0 - align) / 0.2929;
-              tensorMul = 1.0 + 0.26 * (mis - 0.35);
-            }
-          }
-          const stepCost = dirs[d][2] * cVal * tensorMul + tPenalty;
+          const stepCost = dirs[d][2] * cVal + tPenalty;
           const tentG = gScore[cur.idx] + stepCost;
           if (tentG < gScore[nIdx]) {
             gScore[nIdx] = tentG;
@@ -4085,7 +4538,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       raw[0] = { x: start.x, y: start.y };
       raw[raw.length - 1] = { x: end.x, y: end.y };
 
-      // 简化 + 工程化局部拐角倒圆 + 温和张量场微弯松弛（打破 8 方向锁死的 sinuosity=1.0000 死直线，保持高速大半径特性）
+      // 简化 + 工程化局部拐角倒圆 + 温和张量场微弯松弛（合入 Gemini02：打破死直线，保持高速大半径特性）
       const simplified = douglasPeucker(raw, 92);
       const filleted = filletPolyline(simplified, params.turnRadiusSmooth || 300);
       const resampled = resamplePolyline(filleted, 105);
@@ -4108,7 +4561,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
               const dot = v.x * ux + v.y * uy;
               if (dot > bestDot) { bestDot = dot; bestV = v; }
             }
-            // 将中点朝张量主/次方向柔和牵引（严格限制步幅 <= 18m 且不落水、不穿山）
             const nx = -uy, ny = ux;
             const crossErr = bestV.x * nx + bestV.y * ny;
             const shift = Math.max(-18, Math.min(18, crossErr * 34));
@@ -4120,7 +4572,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             resampled[i].x = candX;
             resampled[i].y = candY;
           }
-          // 轻度拉普拉斯平滑保大半径（杜绝局部小抖动）
           for (let i = 2; i < resampled.length - 2; i++) {
             resampled[i].x = resampled[i].x * 0.62 + (resampled[i - 1].x + resampled[i + 1].x) * 0.19;
             resampled[i].y = resampled[i].y * 0.62 + (resampled[i - 1].y + resampled[i + 1].y) * 0.19;
@@ -4303,7 +4754,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const subs = sim.subcenters || [];
       for (let i = 0; i < subs.length; i++) {
         const s = subs[i];
-        // v9.4 仅为主城级一级中心与前 4 个二级中心设外缘高速门户（偏移 540m / 440m，绝不直插中心！）
+        if (sim.getNodeBuiltDiameter && sim.getNodeBuiltDiameter(s.x, s.y, s.level === 1 ? 1800 : 1200) < 1000) continue;
         if (s.level !== 1 && i >= 6) continue;
         const offDist = s.level === 1 ? 540 : 440;
         const sr = Math.hypot(s.x - mainHub.x, s.y - mainHub.y) || 1;
@@ -4313,7 +4764,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           id: `sub_${i}`, x: offX, y: offY,
           pop: s.level === 1 ? 24000 : 15000,
           jobs: s.level === 1 ? 42000 : 25000,
-          kind: 'sub',
+          kind: s.level === 1 ? 'primary' : 'sub',
           label: `${s.label || '副中心'}高速门户`,
         });
       }
@@ -4346,6 +4797,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const h = hubs[i];
         if (h === mainHub || h.era === 'medieval_near') continue;
         if (!activeSet.has(i)) continue;
+        const hChk = (sim.field && sim.field.hubs || [])[i];
+        if (hChk && sim.getNodeBuiltDiameter && sim.getNodeBuiltDiameter(hChk.x, hChk.y, 1200) < 1000) continue;
         nodes.push({
           id: `town_${i}`, x: h.x, y: h.y,
           pop: 9500, jobs: 25000, kind: 'town', label: h.label || `卫星镇${i}`,
@@ -4436,17 +4889,29 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      */
     planNextCorridor(sim, overrideParams) {
       const params = Object.assign({}, this.hwParams, overrideParams || {});
-      const maxC = params.maxCorridors || DEFAULT_HW_PARAMS.maxCorridors;
-      if (this._corridorSeq >= maxC + 3) return false;
-      if (this._corridorSeq >= maxC) {
-        // 超过常规配额后，仅允许执行主城断头消灭/环线合龙
-        const gOnly = this._buildCostGrid(sim, params);
-        return this._tryCloseUrbanRingOrStub(sim, gOnly, params);
-      }
+      const baseMaxC = params.maxCorridors || DEFAULT_HW_PARAMS.maxCorridors;
 
       const grid = this._buildCostGrid(sim, params);
       const nodes = this._collectRealDemandNodes(sim, grid);
       if (nodes.length < 2) return false;
+
+      // v9.24 废除写死 13 条高速硬上限！按活跃需求节点动态扩容，且只要存在未通高速的成熟一级中心/副中心/卫星镇，绝不封顶拒建！
+      const distNodeToHwPre = (nd) => {
+        let best = 1e9;
+        for (const e of this.edges) {
+          for (let k = 0; k < e.pts.length - 1; k++) {
+            const d = distToSeg(nd.x, nd.y, e.pts[k], e.pts[k + 1]).dist;
+            if (d < best) best = d;
+          }
+        }
+        return best;
+      };
+      const hasUnconnectedMajor = nodes.some((nd) => (nd.kind === 'primary' || nd.kind === 'sub' || nd.kind === 'town') && distNodeToHwPre(nd) > 700);
+      const dynMaxC = Math.max(baseMaxC, 12 + nodes.length * 2);
+      if (!hasUnconnectedMajor && this._corridorSeq >= dynMaxC + 4) return false;
+      if (!hasUnconnectedMajor && this._corridorSeq >= dynMaxC) {
+        return this._tryCloseUrbanRingOrStub(sim, grid, params);
+      }
 
       const curT = this._estimateCurrentTravelMatrix(nodes);
       const HW_SPEED = 3.5;
@@ -4469,7 +4934,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       };
       const unconnectedTownIds = new Set();
       for (const nd of nodes) {
-        if (nd.kind === 'town' && distNodeToHw(nd) > 550) unconnectedTownIds.add(nd.id);
+        if ((nd.kind === 'primary' || nd.kind === 'town') && distNodeToHw(nd) > 650) unconnectedTownIds.add(nd.id);
       }
 
       for (let i = 0; i < nodes.length; i++) {
@@ -4543,7 +5008,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const smoothR = Math.max(260, params.turnRadiusSmooth || 320);
       for (let bIdx = 0; bIdx < branches.length; bIdx++) {
         const rawSeg = branches[bIdx];
-        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 92), smoothR), 95);
+        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 175), smoothR), 95);
         smPts[0].x = rawSeg[0].x; smPts[0].y = rawSeg[0].y;
         smPts[smPts.length - 1].x = rawSeg[rawSeg.length - 1].x; smPts[smPts.length - 1].y = rawSeg[rawSeg.length - 1].y;
         this._classifyElevation(smPts, grid, params);
@@ -4714,7 +5179,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const smoothR = Math.max(260, params.turnRadiusSmooth || 320);
       for (let bIdx = 0; bIdx < branches.length; bIdx++) {
         const rawSeg = branches[bIdx];
-        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 92), smoothR), 95);
+        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 175), smoothR), 95);
         smPts[0].x = rawSeg[0].x; smPts[0].y = rawSeg[0].y;
         smPts[smPts.length - 1].x = rawSeg[rawSeg.length - 1].x; smPts[smPts.length - 1].y = rawSeg[rawSeg.length - 1].y;
         this._classifyElevation(smPts, grid, params);
@@ -6850,7 +7315,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
  *    - 强转弯惩罚 + 大最小曲线半径（R >= 340–420m）平曲线松弛与缓和过渡平滑。
  * 2) 站场朝向对齐当地张量主轴，借鉴二维单向双复线与多股道站场规范，在两端绘制真实 G1 扇形道岔咽喉区（Station Throat）。
  * 3) 严格遵循 @AI_RULE_1（阶段事件触发，零每帧/每月全图轮询）与 @AI_RULE_6（零性能退化）。
- * @version 9.15.3
+ * @version 9.27.0
  */
 (function () {
   function distPtToSeg(px, py, ax, ay, bx, by) {
@@ -7067,6 +7532,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._cbdCenter = null;
       this._mainCenter = null;
       this._lastSyncMonth = -1;
+      this._lastRailDoneMonth = -999;
 
       // 120×120 各向异性铁路代价场网格（按需构建，仅在新增线路时更新占用掩码）
       this._gridDim = 120;
@@ -7092,6 +7558,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._cbdCenter = null;
       this._mainCenter = null;
       this._lastSyncMonth = -1;
+      this._lastRailDoneMonth = -999;
       this._railOcc.fill(0);
       this._costCacheMonth = -1;
       this._baseCostRaw = null;
@@ -7693,8 +8160,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         bridges: audited.bridges,
         tunnels: audited.tunnels,
         demolished: dem,
-        buildProgress: 0.08, // 铁路蓝图起步（后续逐月缓慢铺轨，工期慢于高速）
-        state: 'blueprint',
+        buildProgress: 0.0, // 排期规划蓝图（串行逐条开工，单条铺轨+验收工期约为高速的 1.7 倍）
+        state: 'queued',
       };
       this.lines.push(line);
       return line;
@@ -7777,24 +8244,48 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     }
 
     /**
-     * 每月推进铁路施工蓝图（工期慢于高速：单月推进约 7.5%，约 13 个月通车一条干线）。
+     * 按真实基建速度比推进铁路蓝图（依据国铁集团/世行数据：铁路单项目工期 4-5 年 vs 高速 2.5-3.5 年，速度比 ≈ 0.58×）：
+     * - 与高速一致采用【串行逐条施工】（每次最多 1 条在线施工，杜绝 10 条并发瞬间铺完！）；
+     * - 推进速率 0.058/月（约 17-18 个月铺轨+电气化+联调联试），完工后冷却 7 个月再开工下一条（单条总周期 ~24-25 月 ≈ 高速 15 月的 1.65×）；
+     * - 消耗国库资金（每推进 1 月耗 65，高于高速的 48）。
      */
-    advanceBlueprints() {
-      for (let i = 0; i < this.lines.length; i++) {
-        const ln = this.lines[i];
-        if (ln.state === 'built') continue;
-        ln.buildProgress = Math.min(1.0, (ln.buildProgress || 0) + 0.075);
-        if (ln.buildProgress >= 0.995) {
-          ln.buildProgress = 1.0;
-          ln.state = 'built';
+    advanceBlueprints(sim) {
+      const fast = Boolean(sim && sim._fastOneShot);
+      const active = this.lines.find((l) => l.state === 'blueprint');
+      if (active) {
+        const canAfford = fast || !sim || sim.treasury === undefined || sim.treasury >= 65;
+        if (!canAfford) return;
+        if (!fast && sim && sim.treasury !== undefined) {
+          sim.treasury = Math.max(0, sim.treasury - 65);
         }
+        const rate = fast ? 0.32 : 0.058; // 严格为高速 0.10/月 的 0.58× 速度比！
+        active.buildProgress = Math.min(1.0, (active.buildProgress || 0) + rate);
+        if (active.buildProgress >= 0.995) {
+          active.buildProgress = 1.0;
+          active.state = 'built';
+          this._lastRailDoneMonth = (sim && sim.totalMonths) || 0;
+        }
+        return;
+      }
+      // 无在建线路时，校验 7 个月联调验收冷却与资金门槛（高于高速的 5 月/140 资金），再启动下一条排期蓝图
+      const cool = fast ? 1 : 7;
+      const nowM = (sim && sim.totalMonths) || 0;
+      const since = nowM - (this._lastRailDoneMonth || -999);
+      const canStart = fast || (since >= cool && (!sim || sim.treasury === undefined || sim.treasury >= 180));
+      if (!canStart) return;
+      // 优先开工成品主干线（goods_dist），再开工乡镇原料支线（raw_gather）
+      const nextLine = this.lines.find((l) => l.state === 'queued' && l.kind === 'goods_dist')
+        || this.lines.find((l) => l.state === 'queued');
+      if (nextLine) {
+        nextLine.state = 'blueprint';
+        nextLine.buildProgress = 0.04;
       }
     }
 
     syncFromCityState(sim) {
       if (!sim || sim.isMedieval) return;
       // 每月平滑推进已立项的铁路蓝图施工进度
-      if (this.lines.length > 0) this.advanceBlueprints();
+      if (this.lines.length > 0) this.advanceBlueprints(sim);
 
       if (this._lastSyncMonth >= 0 && sim.totalMonths - this._lastSyncMonth < 10) return;
 
@@ -7996,20 +8487,25 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const prog = line.buildProgress !== undefined ? line.buildProgress : 1.0;
         const builtEndIdx = Math.max(1, Math.min(fullPts.length - 1, Math.floor((fullPts.length - 1) * prog)));
 
-        // 若仍在蓝图施工期，先绘制未建段的青/琥珀色规划蓝图虚线
+        // 排期蓝图（queued）画极淡细虚线，在建蓝图（blueprint）画高亮施工虚线
         if (prog < 0.995) {
+          const isQueued = line.state === 'queued';
           ctx.save();
           ctx.beginPath();
-          for (let i = builtEndIdx; i < fullPts.length; i++) {
+          const startI = isQueued ? 0 : builtEndIdx;
+          for (let i = startI; i < fullPts.length; i++) {
             const sp = renderer.worldToScreen(fullPts[i].x, fullPts[i].y);
-            if (i === builtEndIdx) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+            if (i === startI) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
           }
-          ctx.setLineDash([7, 6]);
-          ctx.strokeStyle = isDist ? 'rgba(56, 189, 248, 0.72)' : 'rgba(251, 191, 36, 0.72)';
-          ctx.lineWidth = Math.max(2.0, 5.2 * z);
+          ctx.setLineDash(isQueued ? [4, 9] : [8, 5]);
+          ctx.strokeStyle = isQueued
+            ? (isDist ? 'rgba(56, 189, 248, 0.28)' : 'rgba(251, 191, 36, 0.26)')
+            : (isDist ? 'rgba(56, 189, 248, 0.82)' : 'rgba(251, 191, 36, 0.82)');
+          ctx.lineWidth = Math.max(1.4, (isQueued ? 3.0 : 5.4) * z);
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.restore();
+          if (isQueued) continue;
         }
 
         const pts = prog >= 0.995 ? fullPts : fullPts.slice(0, builtEndIdx + 1);
@@ -8217,7 +8713,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 })();
 
 </script>
-  
   <!-- 街道分类与一二三级道路疏密实验室（基于 v9.12 张量场与流线底座） -->
   <div id="streetLabBar" style="display:none;position:fixed;top:10px;right:10px;z-index:45;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 125px);overflow-y:auto;background:rgba(15,23,42,0.95);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:8px 10px;box-shadow:0 10px 28px rgba(0,0,0,0.48);font-size:12px;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -10046,6 +10541,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.hubs = [];
       /** @type {Array<object>} */
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
+      this.nukeDowngrades = []; // v9.26 核打击发展吸引度降级区（一级降二级、二级降三级）
       if (this.terrain) this.terrain.clear();
       /** @type {number} */
       this.noiseAmount = 0.12;
@@ -10079,6 +10576,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._baseTensorLut = null; // 2 通道：[m0, m1]
       this._lutDirty = true;
       this._lutVersion = 0;
+      this.configVersion = 1;
       this._lutStateKey0 = 0;
       this._lutStateKey1 = 0;
       this._lutStateKey2 = 0;
@@ -10093,6 +10591,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 
     invalidateFieldCache() {
       this._lutDirty = true;
+      this.configVersion = (this.configVersion || 0) + 1;
       this._lutVersion++;
     }
 
@@ -10143,7 +10642,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const bayOn = (this.terrain && this.terrain.bayField && this.terrain.bayField.active) ? 1 : 0;
       const hb0 = this.hubs && this.hubs[0];
       const k0 = ((this.isMedieval ? 1 : 0) | (bayOn << 1) | ((this.hubs.length & 31) << 2) | ((this.basisFields.length & 63) << 7) | ((scLen & 63) << 13) | ((ftLen & 63) << 19)) ^ (this.seed * 31);
-      const k1 = Math.round((this.noiseAmount || 0) * 1000) * 1000003 + Math.round((mp.mainRadiusScale || 0) * 1000) * 1009 + Math.round((mp.funnelStrength || 0) * 1000) * 37 + Math.round((mp.mainFalloff || 0) * 100);
+      const rzLen = this.repulsionZones ? this.repulsionZones.length : 0;
+      const tVer = (this.terrain && this.terrain.terrainVersion) || 0;
+      const k1 = ((this.configVersion || 0) * 1315423911) ^ (rzLen * 97) ^ (tVer * 193) ^ (Math.round((this.noiseAmount || 0) * 1000) * 1000003 + Math.round((mp.mainRadiusScale || 0) * 1000) * 1009 + Math.round((mp.funnelStrength || 0) * 1000) * 37 + Math.round((mp.mainFalloff || 0) * 100));
       const k2 = hb0 ? (Math.round(hb0.x) * 73856093) ^ (Math.round(hb0.y) * 19349663) : 0;
       if (k0 !== this._lutStateKey0 || k1 !== this._lutStateKey1 || k2 !== this._lutStateKey2) {
         this._lutStateKey0 = k0;
@@ -10339,6 +10840,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       }
 
       this._runStoch = st;
+      this.invalidateFieldCache();
       return st;
     }
 
@@ -10369,6 +10871,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.interchanges = [];
       this.hubs = [];
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
       if (this.terrain) this.terrain.clear();
       this.isMedieval = false;
       this.highwayPull = 0.68;
@@ -10475,6 +10978,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      */
     _initRepulsionZones() {
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
       if (this.terrain) this.terrain.clear();
     }
 
@@ -10607,10 +11111,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      * @param {number} py - 查询点 Y 坐标
      * @returns {number} 归一化势场值 [-1.0, +1.0]
      */
+    /** v9.26 注册核打击发展吸引度降级区：冲击波内降低 1 个完整疏密等级（约 -0.21，如 0级红→1级橙、1级橙→2级黄、2级黄→3级青） */
+    addNukeDowngrade(cx, cy, craterR, blastR, drop = 0.21) {
+      if (!this.nukeDowngrades) this.nukeDowngrades = [];
+      this.nukeDowngrades.push({ x: cx, y: cy, craterR, blastR, drop });
+      this.invalidateFieldRegion(cx, cy, blastR + 360);
+    }
+
     getAttraction(px, py) {
       if (window.PerfStats) window.PerfStats.fieldLookups++;
       if (this.inInterchangeExclusion(px, py, 0)) return -1.0;
-      if (this.inPlayerZone(px, py, 4)) return -0.95;
+      if ((this.playerPlan && this.playerPlan.inPlayerZone(px, py, 4)) || (this.terrain && this.terrain.isRoadBlocked(px, py, 4))) return -0.95;
       this._ensureFieldLut();
       const dim = this._lutDim;
       const half = this._lutHalfSpan;
@@ -10642,7 +11153,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const hb0 = this.hubs && this.hubs[0];
         const dx0 = hb0 ? px - hb0.x : px;
         const dy0 = hb0 ? py - hb0.y : py;
-        const matureBonus = Math.min(0.18, this._matureOuterBoost) * Math.exp(-(dx0 * dx0 + dy0 * dy0) / (6400 * 6400));
+        const matureBonus = Math.min(0.12, this._matureOuterBoost) * Math.exp(-(dx0 * dx0 + dy0 * dy0) / (3600 * 3600));
         const boosted = Math.min(0.32, baseVal + matureBonus);
         if (boosted > baseVal) baseVal = boosted;
       }
@@ -10678,48 +11189,50 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const funnelNearW = mp.funnelNearW || 640;
         const funnelFarW = mp.funnelFarW || 320;
 
-        // 2. 饱满主城核（1x密核 + 2x中环，空白方向干脆内凹留农田！）+ 紧凑独立的卫星资源镇
+        // 2. v9.23 克制红核五档衰减主城核 + 紧凑独立卫星镇（主城仅核心 ~740m 为红色 0 级高密，向外平滑过渡橙→黄→青→蓝→无色）
         for (let i = 0; i < this.hubs.length; i++) {
           const hb = this.hubs[i];
           if (hb.era === 'medieval_near') continue;
           const isMain = hb.role === 'main';
-          const rad = isMain ? (hb.radius || 1950) * mainScale : (hb.radius || 840) * satScale;
-          const w = isMain ? 1.0 : 0.80;
+          const rad = isMain ? 2020 * Math.min(1.12, mainScale) : 780 * satScale;
+          const w = isMain ? 1.0 : 0.72;
           const d = Math.hypot(px - hb.x, py - hb.y) / Math.max(1, rad);
           const ang = Math.atan2(py - hb.y, px - hb.x);
           const stR = this._runStoch;
           const lp1 = (stR && this.randConfig && this.randConfig.devBias) ? stR.lobePhase1 : (this.seed * 0.3);
           const lp2 = (stR && this.randConfig && this.randConfig.devBias) ? stR.lobePhase2 : (-this.seed * 0.5);
-          const lobeAmp = (stR && this.randConfig && this.randConfig.devBias) ? 0.16 : 0.08;
+          const lobeAmp = (stR && this.randConfig && this.randConfig.devBias) ? 0.14 : 0.07;
           const lobe = isMain
             ? (1 + lobeAmp * Math.sin(ang * 2 + lp1) + (lobeAmp * 0.65) * Math.cos(ang * 3 + lp2))
-            : (1 + 0.18 * Math.sin(ang * 2 + i * 1.7 + lp1) + 0.12 * Math.cos(ang * 3 - i * 2.1));
-          const falloff = isMain ? mainFalloff : satFalloff;
+            : (1 + 0.16 * Math.sin(ang * 2 + i * 1.7 + lp1) + 0.10 * Math.cos(ang * 3 - i * 2.1));
+          const falloff = isMain ? 1.74 : 1.78;
           const v = w * Math.exp(-falloff * (d / lobe) * (d / lobe));
           if (v > nodeAttract) nodeAttract = v;
         }
-        // 3. v9.4 两级多中心体系：
-        //    - 一级中心（level===1，如成都高新/天府、深圳福田/南山）：与主城核同级（半径 1680m、权重 0.96），独立发育成完整大CBD+环带！
-        //    - 二级中心（level===2，5~10个区域副中心）：紧凑次级核心（半径 700m、权重 0.82），形成星罗棋布的多中心肌理！
+        // 3. v9.23 五档疏密多中心体系（基于干净 v9.18 底座）：
+        //    - 一级中心（高新/天府）：与主城同构，核心 ~720m 红色 0 级高密，外围平滑过渡橙→黄→青→蓝；
+        //    - 二级中心（副中心）：仅极小一点红核（~160m），外围迅速衰减至橙→黄即收口。
         const scList = this.subcentersRef || [];
         const hbMain0 = (this.hubs && this.hubs[0]) || { x: 0, y: 0 };
         for (let i = 0; i < scList.length; i++) {
           const sc = scList[i];
           const isPrimary = sc.level === 1;
-          // v9.7 一级中心 = 独立市级辐射（2250m、满权重1.0、平缓衰减0.96）；二级中心 = 局部郊区加密核（560m、紧致衰减1.48，绝不喧宾夺主！）
-          const radS = isPrimary ? (3375 * mainScale) : 580;
-          const wS = isPrimary ? 1.0 : 0.84;
-          const fallS = isPrimary ? 0.96 : 1.48;
-          const d = Math.hypot(px - sc.x, py - sc.y) / radS;
-          const v = wS * Math.exp(-fallS * d * d);
+          const radS = isPrimary ? (2240 * Math.min(1.12, mainScale)) : 640;
+          const wS = isPrimary ? 0.98 : 0.84;
+          const fallS = isPrimary ? 1.92 : 1.85;
+          const etaJ = sc.eta !== undefined ? Math.max(0.94, Math.min(1.06, sc.eta)) : 1.0;
+          const scAng = Math.atan2(py - sc.y, px - sc.x);
+          const scPh = sc.lobePhase !== undefined ? sc.lobePhase : (i * 1.37);
+          const scLobe = 1.0 + 0.14 * Math.sin(scAng * 2 + scPh) + 0.08 * Math.cos(scAng * 3 - scPh * 0.7);
+          const d = Math.hypot(px - sc.x, py - sc.y) / Math.max(1, radS * scLobe);
+          const v = Math.min(1.0, wS * etaJ * Math.exp(-fallS * d * d));
           if (v > nodeAttract) nodeAttract = v;
-          // v9.6 一级中心 ↔ 主城核 一级走廊吸引带（双向连通主城，长出主干走廊 + 二级稀疏周边探索！）
           if (isPrimary) {
             const dx = sc.x - hbMain0.x, dy = sc.y - hbMain0.y;
             const l2 = dx * dx + dy * dy || 1;
             const tt = Math.max(0, Math.min(1, ((px - hbMain0.x) * dx + (py - hbMain0.y) * dy) / l2));
             const ds = Math.hypot(px - (hbMain0.x + tt * dx), py - (hbMain0.y + tt * dy));
-            const corrV = 0.42 * Math.exp(-Math.pow(ds / 520, 2));
+            const corrV = 0.34 * Math.exp(-Math.pow(ds / 480, 2));
             if (corrV > nodeAttract) nodeAttract = corrV;
           }
         }
@@ -10731,8 +11244,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             const ha0 = this.hubs[0];
             if (ha0) {
               const dInland = Math.hypot(px - ha0.x, py - ha0.y);
-              // 内陆广袤平原探索裙边：严格封顶在 0.24（远低于 arterialMinD=0.47），只长 3x/4x 稀疏大格子！
-              const skirt = 0.27 * Math.exp(-Math.pow(dInland / 6000, 2));
+              // v9.18 收紧圈外隐形裙边（6000m->3400m、0.27->0.14），杜绝辐射圈外荒野与矿业镇周边无限漫灌！
+              const skirt = 0.14 * Math.exp(-Math.pow(dInland / 3400, 2));
               if (skirt > nodeAttract) nodeAttract = skirt;
             }
             for (let c = 0; c < bayFld.landCorridors.length; c++) {
@@ -10813,6 +11326,24 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const v = rz.strength * Math.exp(-1.5 * d * d);
         if (v > repulse) repulse = v;
       }
+      // v9.26 核打击辐射降级惩罚：在冲击波半径内平稳降 1 档吸引力（外缘平滑过渡至 blastR * 1.28）
+      if (this.nukeDowngrades && this.nukeDowngrades.length > 0) {
+        let nukeDrop = 0;
+        for (let i = 0; i < this.nukeDowngrades.length; i++) {
+          const nk = this.nukeDowngrades[i];
+          const distN = Math.hypot(px - nk.x, py - nk.y);
+          const outerR = nk.blastR * 1.28;
+          if (distN < outerR) {
+            let f = 1.0;
+            if (distN > nk.blastR * 0.85) {
+              const u = (distN - nk.blastR * 0.85) / Math.max(1, outerR - nk.blastR * 0.85);
+              f = Math.max(0, 1 - u * u * (3 - 2 * u));
+            }
+            nukeDrop += (nk.drop || 0.21) * f;
+          }
+        }
+        repulse += Math.min(0.46, nukeDrop);
+      }
 
       const stB = this._runStoch;
       if (!this.isMedieval && stB && stB.boomZones && stB.boomZones.length && this.randConfig && this.randConfig.devBias) {
@@ -10827,10 +11358,43 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const fby = (stB && this.randConfig && this.randConfig.devBias) ? stB.fbmOffY : 0;
       const fn = window.TensorNoise.fbm2D((px + 9000 + fbx) * 0.0014, (py + 9000 + fby) * 0.0014, this.seed + 53, 3);
       const fn2 = window.TensorNoise.fbm2D((px + 3000 + fbx) * 0.0034, (py + 3000 + fby) * 0.0034, this.seed + 137, 2);
-      const noiseScale = this.isMedieval ? 1.0 : 0.48;
-      const noiseDelta = ((fn - 0.50) * 0.44 + (fn2 - 0.50) * 0.22) * noiseScale;
+      // v9.18 城市宜居设施正向吸引（Carlino & Saiz / Urban Amenities 2026）：公园/湿地/小湖外缘 120~460m 提升开发吸引力
+      let amenityBoost = 0;
+      if (!this.isMedieval && this.terrain && this.terrain.features && this.terrain.features.length) {
+        const feats = this.terrain.features;
+        for (let fi = 0; fi < feats.length; fi++) {
+          const ft = feats[fi];
+          if (!ft.urbanGreen && ft.type !== 'lake') continue;
+          const df = Math.hypot(px - ft.cx, py - ft.cy);
+          const r0 = ft.radius || 140;
+          if (df > r0 && df < r0 + 480) {
+            const band = (df - (r0 + 110)) / 230;
+            const ab = 0.13 * Math.exp(-band * band);
+            if (ab > amenityBoost) amenityBoost = ab;
+          }
+        }
+      }
+      if (amenityBoost > 0 && nodeAttract > 0.12) {
+        nodeAttract = Math.min(0.95, nodeAttract + amenityBoost);
+      }
+      // v9.18 柔化负向 FBM 洼地（0.48 -> 0.26），避免在辐射圈内可建平地上挖出大块荒废死坑（橙圈问题）
+      const noiseScale = this.isMedieval ? 1.0 : 0.26;
+      const noiseDelta = ((fn - 0.50) * 0.36 + (fn2 - 0.50) * 0.18) * noiseScale;
 
-      out.baseNode = this.isMedieval ? nodeAttract * 0.85 : nodeAttract * 0.94;
+      // v9.13 White & Engelen 重尾偏态乘性随机扰动 S_skew(x,y)：打破同心圆饼，同时锁死郊区稀疏门槛防污染
+      let effNode = this.isMedieval ? nodeAttract * 0.85 : nodeAttract * 0.94;
+      if (!this.isMedieval && effNode > 0.05) {
+        const rawSkew = window.TensorNoise.fbm2D((px + 5200 + fbx) * 0.0009, (py + 5200 + fby) * 0.0009, this.seed + 271, 3);
+        const skewS = 0.88 + 0.62 * Math.pow(Math.max(0, rawSkew - 0.36) / 0.64, 2.2);
+        const mp2 = this.morphParams || {};
+        const artCap = (mp2.arterialMinD !== undefined ? mp2.arterialMinD : 0.45) - 0.04;
+        if (effNode < artCap) {
+          effNode = Math.min(artCap, effNode * skewS);
+        } else {
+          effNode = Math.min(1.0, effNode * Math.min(1.22, skewS));
+        }
+      }
+      out.baseNode = effNode;
       out.repulse = repulse;
       out.noiseDelta = noiseDelta;
     }
@@ -10843,7 +11407,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      */
     urbanDensity(px, py) {
       const a = this.getAttraction(px, py);
-      return Math.max(0, Math.min(1, (a + 0.15) / 1.15));
+      if (this.isMedieval) return Math.max(0, Math.min(1, (a + 0.15) / 1.15));
+      return Math.max(0, Math.min(1, a));
+    }
+
+    /** v9.23 单一真相源：0红(密集) / 1橙(1级稀) / 2黄(2级稀) / 3青(3级稀) / 4蓝(4级弯曲探索) / 5无色 */
+    getSparsityProfile(px, py) {
+      const d = this.urbanDensity(px, py);
+      if (d >= 0.78) return { level: 0, d, sepScale: 1.00, minorProb: 1.00, allowArterial: true,  allowMinor: true,  allowOpenExplore: false };
+      if (d >= 0.58) return { level: 1, d, sepScale: 1.28, minorProb: 0.28, allowArterial: true,  allowMinor: true,  allowOpenExplore: false };
+      if (d >= 0.38) return { level: 2, d, sepScale: 1.78, minorProb: 0.00, allowArterial: true,  allowMinor: false, allowOpenExplore: false };
+      if (d >= 0.20) return { level: 3, d, sepScale: 2.75, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: false };
+      if (d >= 0.09) return { level: 4, d, sepScale: 3.85, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: true  };
+      return               { level: 5, d, sepScale: 4.50, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: false };
     }
 
     /**
@@ -11016,6 +11592,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      * @param {number} [excludeStreamId=-1] - 需要忽略的自身流线 ID
      * @returns {{x: number, y: number, id: number, dist: number}|null} 最近点信息或 null
      */
+    hasNear(x, y, radius, excludeStreamId = -1) {
+      return Boolean(this.findNearest(x, y, radius, excludeStreamId));
+    }
+
     findNearest(x, y, radius, excludeStreamId = -1) {
       const r2 = radius * radius;
       const cx0 = Math.floor((x - radius) / this.cellSize), cx1 = Math.floor((x + radius) / this.cellSize);
@@ -11606,9 +12186,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       } : (() => {
         const mp = this.field.morphParams || {};
         return {
-          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 22, maxSteps: 175, maxRoads: 620, minDensity: mp.majorMinD || 0.22, fringeSteps: 0, snapToHigher: false },
-          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 16, maxSteps: 80, maxRoads: 920, minDensity: mp.arterialMinD || 0.45, fringeSteps: 0, snapToHigher: false },
-          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.58, stepLen: 14, maxSteps: 36, maxRoads: 1850, minDensity: mp.minorMinD || 0.66, fringeSteps: 0, snapToHigher: true },
+          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 22, maxSteps: 175, maxRoads: 780, minDensity: 0.10, fringeSteps: 0, snapToHigher: false },
+          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 16, maxSteps: 80, maxRoads: 1150, minDensity: 0.38, fringeSteps: 0, snapToHigher: false },
+          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.58, stepLen: 14, maxSteps: 38, maxRoads: 2400, minDensity: 0.58, fringeSteps: 0, snapToHigher: true },
         };
       })();
 
@@ -11754,6 +12334,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const isMajor = Math.abs(ux * vMaj.x + uy * vMaj.y) >= Math.abs(ux * vMin.x + uy * vMin.y);
       const targetGrid = isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
 
+      // v9.15 根治叠罗汉“成一坨”：播种前严格检测前方 dSep 间距，已有同向/密集路网时直接拒绝，绝不原地叠加！
+      const probeD = Math.max(38, cfg.dTest * 0.9);
+      const px2 = sx + ux * probeD, py2 = sy + uy * probeD;
+      if (targetGrid.hasNear(px2, py2, cfg.dSep * 0.54)) return null;
+      if (targetGrid.hasNear(ox, oy, cfg.dTest * 0.48)) return null;
+
       const sid = this.nextStreamId++;
       // 首点紧贴旧路末端 (sx, sy)，保证 100% 无缝不断连！
       const p0 = { x: sx, y: sy, birthT: 0, state: 'built' };
@@ -11772,7 +12358,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         x: ox, y: oy, sx: ox, sy: oy,
         dir: { x: ux, y: uy },
         step: 1,
-        graceSteps: 6,
+        graceSteps: 2, // v9.15 仅保留 2 步(~40m)脱离母路口保护，彻底杜绝 6 步(120m)盲穿已有路网叠成一坨！
         maxSteps: Math.max(8, Math.round(cfg.maxSteps * 1.15)),
         personalBudget: 1.15,
         alive: true,
@@ -11840,14 +12426,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const s3 = mpS.sparse3xScale || 2.6;
       const s4 = mpS.sparse4xScale || 3.6;
       let suburbanScale = 1.0;
-      if (!this.field.isMedieval && !isStarter) {
-        if (d0 < 0.31) {
-          suburbanScale = s3 + Math.min(s4 - s3 + 0.3, ((0.31 - d0) / 0.09) * (s4 - s3 + 0.3));
-        } else if (d0 < 0.47) {
-          suburbanScale = 1.85 + ((0.47 - d0) / 0.16) * (s3 - 1.85);
-        } else if (d0 < 0.68) {
-          suburbanScale = 1.20 + ((0.68 - d0) / 0.21) * 0.65;
+      if (!this.field.isMedieval && this.field.getSparsityProfile) {
+        const prof0 = this.field.getSparsityProfile(sx, sy);
+        if (prof0.level >= 5) return null;
+        if (tier === 'arterial' && !prof0.allowArterial) return null;
+        if (tier === 'minor') {
+          if (!prof0.allowMinor) return null;
+          if (prof0.minorProb < 0.99 && !isStarter && hashSeed(sx, sy, this.nextStreamId + this.field.seed) > prof0.minorProb) {
+            return null;
+          }
         }
+        if (!isStarter) suburbanScale = prof0.sepScale;
       }
       const effSep = cfg.dSep * suburbanScale;
       const targetGrid = isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
@@ -11948,23 +12537,46 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     /**
      * v9.11 T10 局部外扩专用积分器：仅对新播撒的 2~3 个 tip 局部推进，绝不扫描旧队列和全图活跃端点（136ms → <2ms）。
      */
-    expandSpecificTips(tips, waveT, corridors, maxStepsPerTip = 22) {
+    expandSpecificTips(tips, waveT, corridors, maxStepsPerTip = 22, opts = null) {
       const newlyPlanned = [];
       if (!tips || !tips.length) return newlyPlanned;
-      const tipSet = new Set(tips);
-      for (const tip of tips) {
+      const boundsBox = opts && opts.boundsBox ? opts.boundsBox : null;
+      const tdMap = opts && opts.targetDensityMap ? opts.targetDensityMap : null;
+      const spawnLocalCross = Boolean(opts && opts.spawnLocalCross);
+      const tierRank = (t) => (t === 'minor' ? 3 : (t === 'arterial' ? 2 : 1));
+      const queue = tips.slice();
+      const tipSet = new Set(queue);
+      let crossSpawned = 0;
+      const maxCrossSpawns = spawnLocalCross ? (opts && opts.maxCrossSpawns !== undefined ? opts.maxCrossSpawns : 10) : 0;
+
+      for (let qi = 0; qi < queue.length; qi++) {
+        const tip = queue[qi];
         if (!tip || !tip.alive) continue;
         const tier = tip.tier || 'major';
+        const tRank = tierRank(tier);
         const cfg = tip.cfg;
         const targetGrid = tip.isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
         let steps = 0;
         while (tip.alive && steps < maxStepsPerTip) {
           if (window.PerfStats) window.PerfStats.streamSteps++;
           const next = this._rk4Step(tip.x, tip.y, tip.isMajor, tip.dir, cfg.stepLen);
-          if (!this.isInsideHorizon(next.x, next.y, waveT, corridors, tier)) break;
-          const density = this.field.urbanDensity(next.x, next.y);
-          const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
-          if (density < localMinD) { tip.alive = false; break; }
+          if (boundsBox && (next.x < boundsBox.minX || next.x > boundsBox.maxX || next.y < boundsBox.minY || next.y > boundsBox.maxY)) {
+            tip.alive = false; break;
+          }
+          if (!boundsBox && !this.isInsideHorizon(next.x, next.y, waveT, corridors, tier)) break;
+          if (tdMap && tdMap.getTier(next.x, next.y) < tRank) {
+            tip.alive = false; break;
+          }
+          if (!this.field.isMedieval && this.field.getSparsityProfile) {
+            const profE = this.field.getSparsityProfile(next.x, next.y);
+            if (profE.level >= 5) { tip.alive = false; break; }
+            if (tier === 'minor' && !profE.allowMinor) { tip.alive = false; break; }
+            if (tier === 'arterial' && !profE.allowArterial) { tip.alive = false; break; }
+          } else {
+            const density = this.field.urbanDensity(next.x, next.y);
+            const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
+            if (density < localMinD) { tip.alive = false; break; }
+          }
           if (this.field.farmlandRef && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
             tip.alive = false; break;
           }
@@ -12003,6 +12615,26 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           tip.dir = next.dir;
           tip.step++;
           steps++;
+          const crossStride = (opts && opts.denseInfill) ? 3 : 5;
+          if (spawnLocalCross && crossSpawned < maxCrossSpawns && steps >= 3 && (steps % crossStride === 0)) {
+            const allowedT = tdMap ? tdMap.getTier(next.x, next.y) : 1;
+            const cTier = allowedT >= 3 ? 'minor' : (allowedT >= 2 ? 'arterial' : 'major');
+            if (allowedT >= 1) {
+              const side = (crossSpawned % 2 === 0) ? 1 : -1;
+              const pxDir = -next.dir.y * side, pyDir = next.dir.x * side;
+              const cCfg = this._hCfgs[cTier];
+              const probeX = next.x + pxDir * Math.max(32, (cCfg ? cCfg.dTest : 32) * 0.85);
+              const probeY = next.y + pyDir * Math.max(32, (cCfg ? cCfg.dTest : 32) * 0.85);
+              const cRoad = (cCfg && !this._hAllGrid.hasNear(probeX, probeY, cCfg.dTest * 0.72))
+                ? this.spawnOutwardContinuation(next.x, next.y, pxDir, pyDir, cTier, true)
+                : null;
+              if (cRoad && cRoad._spawnedTip) {
+                queue.push(cRoad._spawnedTip);
+                tipSet.add(cRoad._spawnedTip);
+                crossSpawned++;
+              }
+            }
+          }
           if (tip.step >= tip.maxSteps) { tip.alive = false; break; }
         }
         if (!tip.alive && !this.field.isMedieval) {
@@ -12069,32 +12701,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
                 tip.alive = false;
                 break;
               }
-              if (!this.field.isMedieval) {
-                // 现代郊区禁止细密支路乱窜：minor 只允许在主城内圈(<1450m)或副中心/卫星镇核心(<320m)出现
-                if (tier === 'minor') {
-                  const mhM = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
-                  const dMainM = Math.hypot(next.x - mhM.x, next.y - mhM.y);
-                  let nearCenter = dMainM < 1450;
-                  if (!nearCenter && this.field.hubs) {
-                    for (let hi = 1; hi < this.field.hubs.length; hi++) {
-                      if (Math.hypot(next.x - this.field.hubs[hi].x, next.y - this.field.hubs[hi].y) < 320) { nearCenter = true; break; }
-                    }
-                  }
-                  if (!nearCenter && this.field.subcentersRef) {
-                    for (let si = 0; si < this.field.subcentersRef.length; si++) {
-                      const scRef = this.field.subcentersRef[si];
-                      const limR = scRef.level === 1 ? 2400 : 440;
-                      if (Math.hypot(next.x - scRef.x, next.y - scRef.y) < limR) { nearCenter = true; break; }
-                    }
-                  }
-                  if (!nearCenter) { tip.alive = false; break; }
-                }
-                // 现代防外缘毛胡须：仅在极低密度外缘且走过超过一个大疏街区（>=24步 ~530m）仍无任何交叉时才终止剪尾，
-                // 保证 3级/4级稀疏张量网格能自然向外闭合生长并温柔靠近卫星城！
-                const localCheckR = density < 0.30 ? cfg.dSep * 3.5 : density < 0.46 ? cfg.dSep * 2.5 : cfg.dSep * 1.6;
-                if (tip.step >= 18 && density < 0.27 && !this.hasCrossRoadNear(next.x, next.y, tip.sid, localCheckR)) {
+              if (!this.field.isMedieval && this.field.getSparsityProfile) {
+                const profN = this.field.getSparsityProfile(next.x, next.y);
+                if (profN.level >= 5) { tip.alive = false; break; }
+                if (tier === 'minor' && !profN.allowMinor) { tip.alive = false; break; }
+                if (tier === 'arterial' && !profN.allowArterial) { tip.alive = false; break; }
+                // 3级青区保留原版干净交叉检查防毛刺；仅 4 级蓝区允许顺张量场弯曲向外探索（不强制闭合）
+                if (profN.level === 3 && tip.step >= 20 && !this.hasCrossRoadNear(next.x, next.y, tip.sid, cfg.dSep * 3.2)) {
                   tip.alive = false; break;
                 }
+                if (profN.allowOpenExplore && tip.step >= 22) { tip.alive = false; break; }
               }
               if (this.field.isMedieval) {
                 // 1. Stone Wall Isolation: inner alleys never pierce out; outer lanes never enter wall masonry
@@ -12870,12 +13486,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
   /**
    * 统计位于主城半径 rMax 内的现代已建路段数（防止被 5km 远郊小镇欺骗主城规模判断）。
    */
-  function stageStayMonths(sim, id) {
-    const st = sim && sim.timeline && sim.timeline.stages && sim.timeline.stages.find((x) => x.id === id);
-    if (!st || st.triggerMonth == null) return 0;
-    return Math.max(0, (sim.totalMonths || 0) - st.triggerMonth);
-  }
-
   function isBayActive(sim) {
     return Boolean(sim && sim.field && sim.field.terrain && sim.field.terrain.bayField && sim.field.terrain.bayField.active);
   }
@@ -12933,17 +13543,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         desc: '4 条一级商道全部铺通且 4 个近郊资源村路网建完后，才进 T04 砌城墙',
         canAdvance(sim) {
           const nearCount = (sim._corridorOrder || []).length || 4;
-          const allTradeBuilt = (sim.tradeRoads || []).filter((t) => t.kind === 'resource').length >= nearCount
+          const skipped = (sim._skippedTradeHubIdx && sim._skippedTradeHubIdx.size) || 0;
+          const effNear = Math.max(1, nearCount - skipped);
+          const allTradeBuilt = (sim.tradeRoads || []).filter((t) => t.kind === 'resource').length >= effNear
             && (sim.tradeRoads || []).every((t) => t.state === 'built');
-          const allVillagesAct = sim._activatedHubIndices.size >= nearCount + 1;
-          const req = isBayActive(sim) ? 190 : 300;
+          const allVillagesAct = sim._activatedHubIndices.size >= effNear + 1;
+          const req = isBayActive(sim) ? 180 : 260;
           return allTradeBuilt && allVillagesAct && sim.stats.builtSegs >= req && sim.isCurrentStageBlueprintsDone();
         },
         getProgress(sim) {
           const nearCount = (sim._corridorOrder || []).length || 4;
+          const skipped = (sim._skippedTradeHubIdx && sim._skippedTradeHubIdx.size) || 0;
+          const effNear = Math.max(1, nearCount - skipped);
           const builtTr = (sim.tradeRoads || []).filter((t) => t.kind === 'resource' && t.state === 'built').length;
           const rem = (sim.scheduler && sim.scheduler.buildableRoadCount) || 0;
-          return `商道完工 ${builtTr}/${nearCount} · 村落路网 ${sim.stats.builtSegs}/300 · 蓝图 ${rem} 街`;
+          return `商道完工 ${builtTr}/${effNear} · 村落路网 ${sim.stats.builtSegs}/260 · 蓝图 ${rem} 街`;
         },
       },
       {
@@ -13015,7 +13629,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           const reqSegs = bay ? 650 : 1500;
           const reqMon = bay ? 12 : 18;
           const innerBuilt = countInnerModernBuilt(sim, 3200);
-          return (mAge >= reqMon && innerBuilt >= reqSegs) || stageStayMonths(sim, 'T07') >= 42;
+          return mAge >= reqMon && innerBuilt >= reqSegs;
         },
         getProgress(sim) {
           const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
@@ -13029,86 +13643,79 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       {
         id: 'T08',
         code: '08',
-        name: '疏密走廊连通最外层卫星镇',
+        name: '卫星小镇发育与双通道走廊贯通',
         era: 'modern',
-        desc: '主城成型、远郊卫星镇全通且涌现副中心后，启动高速立项',
+        desc: '至少 2 座远郊卫星镇沿张量场发育至直径 ≥500m 且与主城连通 ≥2 条地面走廊后，才解锁高速与第二一级中心',
         canAdvance(sim) {
-          const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
+          const cp = sim.getT08CorridorProgress ? sim.getT08CorridorProgress() : { totalFar: 0, readyTowns: 2, corridorTowns: 2, needTowns: 2 };
           const bay = isBayActive(sim);
-          const reqSegs = bay ? 1050 : 2400;
-          const reqSubs = bay ? 1 : 2;
-          const reqMon = bay ? 24 : 36;
-          const farTotal = (sim._corridorOrder || []).length;
-          const farActive = Math.max(0, sim._activatedHubIndices.size - 1);
-          const innerBuilt = countInnerModernBuilt(sim, bay ? 4200 : 3600);
-          return (farActive >= farTotal && innerBuilt >= reqSegs && sim.subcenters.length >= reqSubs && mAge >= reqMon) || stageStayMonths(sim, 'T08') >= 54;
+          const minSegs = bay ? 1100 : 2100;
+          const townsOk = cp.totalFar === 0 || (cp.readyTowns >= cp.needTowns && cp.corridorTowns >= cp.needTowns);
+          return townsOk && countInnerModernBuilt(sim, bay ? 4200 : 3600) >= minSegs;
         },
         getProgress(sim) {
+          const cp = sim.getT08CorridorProgress ? sim.getT08CorridorProgress() : { totalFar: 0, readyTowns: 0, corridorTowns: 0, needTowns: 2 };
           const bay = isBayActive(sim);
-          const reqSegs = bay ? 1050 : 2400;
-          const reqSubs = bay ? 1 : 2;
-          const farTotal = (sim._corridorOrder || []).length;
-          const farActive = Math.max(0, sim._activatedHubIndices.size - 1);
-          const innerBuilt = countInnerModernBuilt(sim, bay ? 4200 : 3600);
-          return `远郊小镇 ${farActive}/${farTotal} · 主城 ${innerBuilt}/${reqSegs} · 副中心 ${sim.subcenters.length}/${reqSubs}`;
+          const minSegs = bay ? 1100 : 2100;
+          return `达标小镇(≥500m) ${cp.readyTowns}/${cp.needTowns} · 双通道走廊 ${cp.corridorTowns}/${cp.needTowns} · 主城 ${countInnerModernBuilt(sim, bay ? 4200 : 3600)}/${minSegs}`;
         },
       },
       {
         id: 'T09',
         code: '09',
-        name: '现代高速按需蓝图规划与修建',
+        name: '第二一级中心立项与规模门槛高速',
         era: 'modern',
-        desc: '城市成型后按真实拥堵痛点逐条出 C¹ Hermite 蓝图 → 施工 → 永久锁定',
+        desc: '立项高新一级中心，仅对直径 ≥1.0km 的成熟城镇/中心按需修建高速；待高新直径 ≥3.0km 且含 ≥2 座自有二级中心后进 T10',
         canAdvance(sim) {
-          const farTotal = (sim._corridorOrder || []).length;
-          const builtC = (sim.field.highwayNet && sim.field.highwayNet._corridorSeq) || 0;
-          const noBp = (sim.field.highwayNet.plannedCorridors || []).length === 0;
-          const stay = stageStayMonths(sim, 'T09');
-          return (builtC >= farTotal + 2 && noBp) || (builtC >= 2 && noBp && stay >= 36) || (noBp && stay >= 60);
+          const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
+          const bay = isBayActive(sim);
+          if (!bay) return p1.exists && p1.diamM >= 3000 && p1.ownL2 >= 2;
+          // 海湾地形受大面积海峡水域挤压：高新达 2.2km+1副中心，或在 T09 稳健发育满 180 月且高速网成型后进入 T10（解锁海港船坞/铁路/第三核）
+          const t09Obj = sim.timeline && sim.timeline.stages.find((x) => x.id === 'T09');
+          const stay = sim.totalMonths - ((t09Obj && t09Obj.triggerMonth) || sim.totalMonths);
+          return (p1.exists && p1.diamM >= 2200 && p1.ownL2 >= 1) || (stay >= 180 && (sim.timedHighways || []).length >= 24);
         },
         getProgress(sim) {
-          const farTotal = (sim._corridorOrder || []).length;
-          const builtC = (sim.field.highwayNet && sim.field.highwayNet._corridorSeq) || 0;
-          const bpN = (sim.field.highwayNet && sim.field.highwayNet.plannedCorridors) ? sim.field.highwayNet.plannedCorridors.length : 0;
-          return `高速走廊 ${builtC}/${farTotal + 2} 条 · 施工蓝图 ${bpN} 条`;
+          const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
+          const km = (p1.diamM / 1000).toFixed(2);
+          return p1.exists
+            ? `高新直径 ${km}/3.00km · 归属二级中心 ${p1.ownL2}/2 · 高速 ${(sim.timedHighways || []).length} 段`
+            : `等待立项第二一级中心 · 资金 ${Math.round(sim.treasury || 0)}`;
         },
       },
       {
         id: 'T10',
         code: '10',
-        name: '综合交通枢纽、铁路与港口蓝图修建',
+        name: '第三一级中心选址与三核联动规划',
         era: 'modern',
-        desc: '高速网成型后立项中心交通枢纽站、乡镇小站、港铁联运与逐月铺轨蓝图（造价高于高速，工期更缓）',
+        desc: '第二一级中心直径达 3km 并带 2 座自有副中心后，正式触发第三一级中心（天府）选址规划与全网高速合龙',
+        onEnter(sim) {
+          sim._t10EnterMonth = sim.totalMonths;
+          sim._nextSubcenterTryMonth = sim.totalMonths;
+        },
         canAdvance(sim) {
-          const rn = sim.railNet;
-          if (!rn || !rn.lines || rn.lines.length === 0) return false;
-          const allDone = rn.lines.every((l) => l.state === 'built' || (l.buildProgress || 0) >= 0.99);
-          const t10Obj = sim.timeline && sim.timeline.stages.find((st) => st.id === 'T10');
-          const stay = sim.totalMonths - ((t10Obj && t10Obj.triggerMonth) || sim.totalMonths);
-          return (allDone && stay >= 4) || stageStayMonths(sim, 'T10') >= 36;
+          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
+          const age = sim.totalMonths - (sim._t10EnterMonth || sim.totalMonths);
+          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
+          return (p1Cnt >= 2 && age >= 6 && hw >= 6) || age >= 24;
         },
         getProgress(sim) {
-          const rn = sim.railNet;
-          const total = (rn && rn.lines) ? rn.lines.length : 0;
-          const built = (rn && rn.lines) ? rn.lines.filter((l) => l.state === 'built' || (l.buildProgress || 0) >= 0.99).length : 0;
-          const stCnt = (rn && rn.stations) ? rn.stations.length : 0;
-          const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0;
-          return `枢纽/小站 ${stCnt} 座 · 铁路完工 ${built}/${total} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
+          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
+          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `一级中心 ${p1Cnt + 1}/3 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
         },
       },
       {
         id: 'T11',
         code: '11',
-        name: '多核稳态与海陆综合交通合龙',
+        name: '三核稳态与全网高速走廊合龙',
         era: 'modern',
-        desc: '主城绕城高速、全城铁路枢纽与海港航运网络全面稳态运行',
-        canAdvance() {
-          return false; // 终态
-        },
+        desc: '全图进入三核稳态：局部去时间化模型持续补齐未饱和辐射带，事件驱动局部灾损维护',
+        canAdvance() { return false; },
         getProgress(sim) {
-          const s = sim.stats || {};
-          const rn = sim.railNet;
-          return `高速 ${s.highways || 0} 段 · 铁路 ${(rn && rn.lines) ? rn.lines.length : 0} 线 · 3向${s.jct3Way || 0}/4向${s.jct4Way || 0}`;
+          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
+          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `已建 ${sim.stats.builtSegs} 段 · ${p1Cnt + 1}一级中心 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
         },
       },
     ];
@@ -13214,6 +13821,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 
 </script>
   <script>
+/* ============================================================================
+ * @AI_RULE_1 (ZERO_POLLING): 严禁新增全图轮询；玩家拆建/战争/核打击/新中心/科技突破一律走 this.eventBus.emit()。
+ * @AI_RULE_2 (LOCAL_ONLY_RECON): 灾损/战后重建严禁调用全局 expandHorizonTo()，只允许局部框修复。
+ * @AI_RULE_3 (WARTIME_FREEZE): worldState === 'WARTIME' 时冻结民用扩张，仅大后方 PLAYER_BUILD 走局部接驳。
+ * @AI_RULE_4 (TIME_FREE_LOCAL_GROWTH): 区域发展公式严禁包含 totalMonths / t，只依赖局部 (Ni, Ki)。
+ * ============================================================================ */
 /**
  * @file simulation/road_growth.js
  * @description 纯道路双时代「真·按月波前增量生长」模拟器（零建筑、零农田、零树木，100% 专注研究路网拓扑与演进）：
@@ -13270,7 +13883,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.isMedieval = false;
       this.year = 1;
       this.month = 1;
+      this.day = 1;
       this.totalMonths = 1;
+      this.totalDays = 1;
       this._dayAccum = 0;
       this.treasury = 90;
       this.monthlyIncome = 24;
@@ -13298,6 +13913,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._nextSubcenterTryMonth = 0;
       this._lastHwDoneMonth = 0;
       this._matureSpawnedCount = 0;
+      // v9.13 纯事件驱动总线 + 世界状态机 + 160² 疏密目标图 + 去时间化局部中心发展模型
+      this.eventBus = this.eventBus || (window.CityEventBus ? new window.CityEventBus() : null);
+      this.worldState = 'PEACE';
+      this.targetDensityMap = this.targetDensityMap || (window.TargetDensityMap ? new window.TargetDensityMap(160, 7000) : null);
+      this.regionModels = [];
       this.timedRoads = [];
       this.timedHighways = [];
       this.timedInterchanges = [];
@@ -13330,6 +13950,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._activatedHubIndices = new Set([0]);
       this._unlockedHwIds = new Set();
       this._unlockedTradeHubIdx = new Set();
+      this._skippedTradeHubIdx = new Set();
       this._farmRoadsBuilt = false;
       this._ruralPairsDone = new Set();
       this._allHwCandidates = [];
@@ -13392,7 +14013,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 
       this.year = 1;
       this.month = 1;
+      this.day = 1;
       this.totalMonths = 1;
+      this.totalDays = 1;
       this._dayAccum = 0;
 
       this.activeCorridors = [];
@@ -13416,6 +14039,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._nextSubcenterTryMonth = 0;
       this._lastHwDoneMonth = 0;
       this._matureSpawnedCount = 0;
+      // v9.13 纯事件驱动总线 + 世界状态机 + 160² 疏密目标图 + 去时间化局部中心发展模型
+      this.eventBus = this.eventBus || (window.CityEventBus ? new window.CityEventBus() : null);
+      this.worldState = 'PEACE';
+      this.targetDensityMap = this.targetDensityMap || (window.TargetDensityMap ? new window.TargetDensityMap(160, 7000) : null);
+      this.regionModels = [];
       this.timedRoads = [];
       this.timedHighways = [];
       this.timedInterchanges = [];
@@ -13449,6 +14077,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._activatedHubIndices = new Set([0]);
       this._unlockedHwIds = new Set();
       this._unlockedTradeHubIdx = new Set();
+      this._skippedTradeHubIdx = new Set();
       this._farmRoadsBuilt = false;
 
       if (this.field.playerPlan && this.field.playerPlan.roads) {
@@ -13517,6 +14146,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           }
         } else if (s.state === 'planned') {
           s._wsVer = -1;
+          s.hitCross = false;
           active.push(s);
         }
       }
@@ -13527,6 +14157,178 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._builtCacheDirty = true;
       this._cacheEpoch++;
       this._hwPlanNextTryMonth = this.totalMonths;
+    }
+
+    /** v9.13 战争状态切换（纯事件驱动：WAR_START 冻结民用扩张 / WAR_END 触发战后局部重建） */
+    setWartime(isWar) {
+      if (isWar) {
+        this.worldState = 'WARTIME';
+        if (this.eventBus) this.eventBus.emit('WAR_START', {});
+      } else {
+        const hasZones = Boolean(this.recon && this.recon.zones && this.recon.zones.length > 0);
+        this.worldState = hasZones ? 'RECONSTRUCTION' : 'PEACE';
+        if (hasZones && this.recon) {
+          for (const z of this.recon.zones) {
+            if (z.state === 'waiting' && z.cooldownWaves > 3) z.cooldownWaves = 3;
+          }
+        }
+        if (this.eventBus) this.eventBus.emit('WAR_END', { queuedZones: hasZones ? this.recon.zones.length : 0 });
+      }
+    }
+
+    /** v9.13 同步所有局部发展单元（主城 + 一级中心 + 二级中心）的去时间化局部承载力 Ki */
+    _syncLocalRegionModels() {
+      const prev = new Map();
+      for (const m of (this.regionModels || [])) prev.set(m.id, m);
+      const next = [];
+      const hb0 = (this.field && this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const addModel = (id, level, x, y, radius, eta) => {
+        const old = prev.get(id);
+        const Ki = this.targetDensityMap ? this.targetDensityMap.computeRegionCapacity(x, y, radius) : (level === 2 ? 180 : 900);
+        next.push({
+          id, level, x, y, radius,
+          eta: eta !== undefined ? eta : 1.0,
+          Ki,
+          Ni: old ? old.Ni : 0,
+          ui: old ? old.ui : 0,
+          dripAccum: old ? old.dripAccum : 0,
+        });
+      };
+      addModel('main', 0, hb0.x, hb0.y, this.isMedieval ? 900 : 3200, 1.05);
+      for (let i = 0; i < (this.subcenters || []).length; i++) {
+        const sc = this.subcenters[i];
+        const r = sc.level === 1 ? 3375 : 740;
+        addModel(sc.id || `sc_${i}`, sc.level === 1 ? 1 : 2, sc.x, sc.y, r, sc.eta || 1.0);
+      }
+      this.regionModels = next;
+    }
+
+    /** v9.23 实测指定城镇/中心周边已建道路真实直径（米） */
+    getNodeBuiltDiameter(cx, cy, searchR = 1100) {
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, ptsCnt = 0;
+      const r2 = searchR * searchR;
+      const roads = this.timedRoads || [];
+      for (let i = 0; i < roads.length; i++) {
+        const pts = roads[i].pts;
+        if (!pts || pts.length < 2) continue;
+        for (let k = 0; k < pts.length; k += 2) {
+          const p = pts[k];
+          if (p.birthT > 0.5) continue;
+          const dx = p.x - cx, dy = p.y - cy;
+          if (dx * dx + dy * dy <= r2) {
+            if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+            ptsCnt++;
+          }
+        }
+      }
+      if (ptsCnt < 6) return 0;
+      return Math.max(maxX - minX, maxY - minY);
+    }
+
+    /** v9.23 统计指定卫星镇与主城之间已建成的独立地面张量通道数（横向分桶 >= 240m） */
+    countGroundCorridorsToMain(hub) {
+      const mh = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const dx = hub.x - mh.x, dy = hub.y - mh.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 600) return 2;
+      const ux = dx / dist, uy = dy / dist;
+      const px = -uy, py = ux;
+      const midDist = dist * 0.45;
+      const bandHalf = Math.min(820, dist * 0.28);
+      const latBuckets = new Set();
+      const roads = this.timedRoads || [];
+      for (let i = 0; i < roads.length; i++) {
+        const r = roads[i];
+        if (r.tier === 'minor' || !r.pts || r.pts.length < 2) continue;
+        for (let k = 0; k < r.pts.length; k += 2) {
+          const p = r.pts[k];
+          if (p.birthT > 0.5) continue;
+          const rx = p.x - mh.x, ry = p.y - mh.y;
+          const along = rx * ux + ry * uy;
+          if (Math.abs(along - midDist) > bandHalf) continue;
+          const lat = rx * px + ry * py;
+          if (Math.abs(lat) > 2200) continue;
+          latBuckets.add(Math.round(lat / 240));
+        }
+      }
+      return latBuckets.size;
+    }
+
+    /** v9.23 统计 T08 卫星镇达标数（直径>=500m 且与主城地面通道>=2条） */
+    getT08CorridorProgress() {
+      const farHubs = (this.field.hubs || []).filter((h, idx) => idx > 0 && h.era !== 'medieval_near');
+      let readyTowns = 0, corridorTowns = 0;
+      for (let i = 0; i < farHubs.length; i++) {
+        const h = farHubs[i];
+        const diam = this.getNodeBuiltDiameter(h.x, h.y, 1050);
+        if (diam >= 500) {
+          readyTowns++;
+          if (this.countGroundCorridorsToMain(h) >= 2) corridorTowns++;
+        }
+      }
+      const needTowns = Math.min(2, Math.max(1, farHubs.length));
+      return { totalFar: farHubs.length, readyTowns, corridorTowns, needTowns };
+    }
+
+    /** v9.23 统计指定一级中心的 Voronoi 自身实测直径与自有二级中心数（用于 T09->T10 触发天府） */
+    getPrimaryCenterProgress(idx = 0) {
+      const p1s = (this.subcenters || []).filter((s) => s.level === 1);
+      const sc = p1s[idx];
+      if (!sc) return { exists: false, diamM: 0, ownL2: 0, ownPts: 0 };
+      const mh = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, ownPts = 0;
+      const r2 = 2400 * 2400;
+      const roads = this.timedRoads || [];
+      for (let i = 0; i < roads.length; i++) {
+        const r = roads[i];
+        if (!r.pts || r.pts.length < 2) continue;
+        for (let k = 0; k < r.pts.length; k += 2) {
+          const p = r.pts[k];
+          if (p.birthT > 0.5) continue;
+          const dx = p.x - sc.x, dy = p.y - sc.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > r2) continue;
+          const dm2 = (p.x - mh.x) * (p.x - mh.x) + (p.y - mh.y) * (p.y - mh.y);
+          if (d2 > dm2 * 0.85) continue;
+          if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+          ownPts++;
+        }
+      }
+      const rawDiam = ownPts >= 20 ? Math.max(maxX - minX, maxY - minY) : 0;
+      const diamM = ownPts >= 160 ? rawDiam : Math.min(rawDiam, rawDiam * (ownPts / 160));
+      const ownL2 = (this.subcenters || []).filter((s) => {
+        if (s.level === 1) return false;
+        if (sc.id && s.parentId === sc.id) return true;
+        const dSc = Math.hypot(s.x - sc.x, s.y - sc.y);
+        const dMh = Math.hypot(s.x - mh.x, s.y - mh.y);
+        return dSc < 2800 && dSc < dMh * 0.92;
+      }).length;
+      return { exists: true, id: sc.id, diamM, ownL2, ownPts };
+    }
+
+    /** O(1) 级从 59×59 增量密度网格读取指定区域的当前已建量 Ni（去时间化） */
+    _measureRegionBuilt(reg) {
+      if (!this._incRoadCount) return 0;
+      const dim = this._incGridDim || 59, half = this._incGridHalf || 6380, cell = this._incGridCell || 220;
+      const gx0 = Math.max(0, Math.floor((reg.x - reg.radius + half) / cell));
+      const gx1 = Math.min(dim - 1, Math.ceil((reg.x + reg.radius + half) / cell));
+      const gy0 = Math.max(0, Math.floor((reg.y - reg.radius + half) / cell));
+      const gy1 = Math.min(dim - 1, Math.ceil((reg.y + reg.radius + half) / cell));
+      const r2 = reg.radius * reg.radius;
+      let sum = 0;
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const wy = -half + (gy + 0.5) * cell;
+        const dy = wy - reg.y;
+        const row = gy * dim;
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const wx = -half + (gx + 0.5) * cell;
+          const dx = wx - reg.x;
+          if (dx * dx + dy * dy <= r2) sum += this._incRoadCount[row + gx];
+        }
+      }
+      return sum;
     }
 
     _ingestPlanned(segs) {
@@ -13573,6 +14375,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 
     stepDays(days, maxMs = 6) {
       this._dayAccum += days;
+      this.totalDays = (this.totalDays || 1) + days;
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       let guard = 0;
       while (this._dayAccum >= 30 && guard < 40) {
@@ -13582,13 +14385,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         if (maxMs > 0) {
           const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
           if (now - t0 >= maxMs) {
-            // v9.11 8ms 帧时间预算熔断：丢弃多余积压天数，彻底杜绝手机端高倍速掉帧死亡螺旋与 ANR 闪退！
+            // v9.12 6ms 帧时间预算熔断：丢弃多余积压天数，彻底杜绝手机端高倍速掉帧死亡螺旋与 ANR 闪退！
             if (this._dayAccum > 29.9) this._dayAccum = 29.9;
             if (window.PerfStats) window.PerfStats.budgetClamps++;
             break;
           }
         }
       }
+      this.day = Math.max(1, Math.min(30, Math.floor(this._dayAccum) + 1));
     }
 
     stepMonths(count) {
@@ -13682,6 +14486,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       }
 
       this.gen.initHorizonOnline(params || { majorSep: 96, arterialSep: 54, minorSep: 28 });
+      if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
+      this._syncLocalRegionModels();
       this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
       this._commitMedievalSegments();
       this._updateStats();
@@ -13824,8 +14630,25 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           }
         }
         if (hitWater) {
-          const dryPath = this._findDryMedievalPath(mh.x, mh.y, oh.x, oh.y);
-          if (!dryPath || dryPath.length < 2) return; // 严禁中世纪商道跨水，无干陆通路则跳过！
+          let dryPath = this._findDryMedievalPath(mh.x, mh.y, oh.x, oh.y);
+          // v9.16 若近郊小村恰好落入湖泊/沼泽/山体，先在周围 280m 内寻找最近干陆岸点重连；仍无干陆通路则登记跳过，绝不卡死 T03！
+          if (!dryPath || dryPath.length < 2) {
+            outerDry: for (let rad = 70; rad <= 280; rad += 70) {
+              for (let a = 0; a < 12; a++) {
+                const ang = (a / 12) * Math.PI * 2;
+                const tx = oh.x + Math.cos(ang) * rad, ty = oh.y + Math.sin(ang) * rad;
+                if (!this._isMedievalTerrainBlocked(tx, ty, 20)) {
+                  const cand = this._findDryMedievalPath(mh.x, mh.y, tx, ty);
+                  if (cand && cand.length >= 2) { dryPath = cand; oh.x = tx; oh.y = ty; break outerDry; }
+                }
+              }
+            }
+          }
+          if (!dryPath || dryPath.length < 2) {
+            if (!this._skippedTradeHubIdx) this._skippedTradeHubIdx = new Set();
+            this._skippedTradeHubIdx.add(hubIdx);
+            return;
+          }
           finalPts = dryPath;
         }
       }
@@ -14334,6 +15157,27 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._corridorsVersion = (this._corridorsVersion || 0) + 1;
       this.gen.activateHubHorizon(hub);
       if (this.industrialZones && !this.isMedieval) this.industrialZones.spawnForHub(hub, this);
+      // v9.24 100% 原生张量场由卫星镇边缘向主城方向自然相向延伸（附着于小镇端点、零悬空断线、零假折线！）
+      if (hubIdx > 0 && hub.era !== 'medieval_near') {
+        const mh = hubs[0] || { x: 0, y: 0 };
+        const dx = mh.x - hub.x, dy = mh.y - hub.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist, uy = dy / dist, px = -uy, py = ux;
+        for (const side of [-1, 1]) {
+          const sx = hub.x + ux * 160 + px * (side * 140);
+          const sy = hub.y + uy * 160 + py * (side * 140);
+          if (!this.field.inPlayerZone(sx, sy, 20)) {
+            this.gen.spawnOutwardContinuation(sx, sy, ux, uy, 'major', true);
+          }
+          // 同时从主城外缘向卫星镇方向顺张量场相向延伸，形成双向有机走廊
+          const mx0 = mh.x - ux * Math.min(1850, dist * 0.35) + px * (side * 220);
+          const my0 = mh.y - uy * Math.min(1850, dist * 0.35) + py * (side * 220);
+          if (!this.field.inPlayerZone(mx0, my0, 20) && !(this.field.terrain && this.field.terrain.isRoadBlocked && this.field.terrain.isRoadBlocked(mx0, my0, 20))) {
+            this.gen.spawnOutwardContinuation(mx0, my0, -ux, -uy, 'major', true);
+          }
+        }
+        this._ingestPlanned(this.gen.expandHorizonTo(Math.max(this.horizonR, 0.62), this.activeCorridors));
+      }
       this._hwPlanNextTryMonth = this.totalMonths;
 
       // v6.4 严禁在城市还没建起来时提前修高速：仅当城市建成规模达标后才按需规划高速！
@@ -14369,10 +15213,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         if (this.isEraEvolution && wallIntact && this.medievalWall.verts && pointInPoly(mx, my, this.medievalWall.verts)) {
           return 'cancel';
         }
-        if (dCore > 900 && s.tier !== 'major' && !s.hitCross) {
-          if (this.gen.hasCrossRoadNear(mx, my, s.road.id, 115)) s.hitCross = true;
-          else return 'skip';
-        }
+        // v9.23 废除 dCore > 900 跳过非主干路旧规则，由五档疏密单一真相源控路
         return 'buildable';
       });
       this._activeBuildingStreets = res.builtStreets;
@@ -14435,18 +15276,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       // v8.0 成熟期「极慢速自然外扩 + 城内快速灾后维护」双速机制：
       // 哪怕已到 T10 稳态，城内遭拆毁/战乱/核打击立刻高速维护重建；同时约每年向外极缓慢微扩几根街道！
       this._commitModernSegments();
-      const hasActiveRecon = Boolean(this.recon && this.recon.zones.some((z) => z.state === 'rebuilding'));
-      if (this._fastOneShot || hasActiveRecon || this.scheduler.isCurrentBatchComplete()) {
+      // v9.13 @AI_RULE_3：战时冻结民用扩张（安全大后方玩家建厂走 PLAYER_BUILD 局部事件，不走民用自动扩张）
+      if (this.worldState === 'WARTIME') return;
+
+      // v9.13 @AI_RULE_2：彻底移除 hasActiveRecon 调用全局 expandHorizonTo()！灾损只走局部框重建，绝不唤醒全城！
+      if (this._fastOneShot || this.scheduler.isCurrentBatchComplete()) {
         if (this.builtR < 0.945) {
           this.builtR = Math.min(0.945, this.builtR + Math.max(delta, 0.028));
           this.horizonR = Math.min(0.975, this.builtR + 0.036);
           this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
-        } else if (hasActiveRecon) {
-          // 成熟期城内灾后快速维护：立即规划重建蓝图！
-          this._ingestPlanned(this.gen.expandHorizonTo(Math.max(this.horizonR, 0.975), this.activeCorridors));
-        } else if (!this._fastOneShot && this.totalMonths % 6 === 0) {
-          // v8.8 T10 成熟期持续缓慢稀疏外扩（每3个月从外缘开放端点主动播撒2~3条稀疏蓝图并逐月施工，×50倍速肉眼清晰可见持续演化！）
-          this._stepMatureSlowOuterExpansion();
+        } else if (!this._fastOneShot) {
+          // v9.13 @AI_RULE_4：去时间化局部区域发展模型（无 420 硬上限、无 totalMonths 依赖、优先补未饱和中心辐射带！）
+          this._stepLocalRegionGrowth();
         }
       }
       if (this.field.terrain && this.field.terrain.updateUrbanParks) this.field.terrain.updateUrbanParks(this);
@@ -14464,6 +15305,129 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      * 每 3 个月从城市外缘挑 2~3 个可向外延伸的干道末端，突破 maxRoads 上限播撒稀疏主干蓝图，
      * 先呈蓝色规划蓝图，随后由常规施工调度逐月落地建设！
      */
+    /**
+     * v9.13 去时间化局部区域发展模型（Autonomous Time-Free Local Logistic Growth）：
+     * - 每个区域（主城 + 每个一级中心 + 每个二级中心）独立核算局部 (Ni, Ki)，完全不含时间变量 t；
+     * - 满足 u_i >= u_cap (0.985) 的老城区自然收口，未饱和新区无论何时规划都按完整 Ki/2 曲线全速成长；
+     * - 仅对选中区域辐射带局部播撒 1~2 条干道 + 局部横向支路，并严格受 TargetDensityMap 疏密门槛约束。
+     */
+    _stepLocalRegionGrowth() {
+      if (!this.regionModels || !this.regionModels.length) this._syncLocalRegionModels();
+      if (!this.regionModels.length) return;
+
+      const uCap = 0.985;
+      let bestReg = null;
+      let bestScore = -1;
+      for (let i = 0; i < this.regionModels.length; i++) {
+        const reg = this.regionModels[i];
+        reg.Ni = this._measureRegionBuilt(reg);
+        reg.ui = Math.max(0, Math.min(1, reg.Ni / Math.max(1, reg.Ki)));
+        if (reg.ui >= uCap || (reg.stallCount || 0) >= 6) continue;
+        const logistic = 4.0 * Math.max(0.08, reg.ui) * (1.0 - reg.ui);
+        const rate = Math.max(0.35, logistic * 2.2) * (reg.eta || 1.0);
+        reg.dripAccum = (reg.dripAccum || 0) + rate;
+        const prio = (1.0 - reg.ui) * (reg.eta || 1.0) * (reg.level === 1 ? 1.35 : 1.0);
+        if (reg.dripAccum >= 1.0 && prio > bestScore) {
+          bestScore = prio;
+          bestReg = reg;
+        }
+      }
+      if (!bestReg) return;
+      bestReg.dripAccum = Math.max(0, bestReg.dripAccum - 1.0);
+
+      this.builtR = Math.min(0.985, Math.max(this.builtR, 0.945));
+      this.horizonR = Math.min(0.995, this.builtR + 0.02);
+      this.field._matureOuterBoost = 0;
+
+      const b = this.gen.bounds || { halfW: 6600, halfH: 6600 };
+      const frontier = [];
+      const totalRoads = this.timedRoads.length;
+      const stride = Math.max(1, Math.floor(totalRoads / 220));
+      const startOff = Math.floor(this._rng() * stride);
+      const minBand = bestReg.ui < 0.35 ? 0 : bestReg.radius * 0.12;
+      const maxBand = bestReg.radius * 1.12;
+      for (let i = startOff; i < totalRoads; i += stride) {
+        const r = this.timedRoads[i];
+        if (r.tier !== 'major' && r.tier !== 'arterial') continue;
+        const pts = r.pts;
+        if (!pts || pts.length < 2) continue;
+        for (let ei = 0; ei < 2; ei++) {
+          const isEnd = ei === 1;
+          const tip = isEnd ? pts[pts.length - 1] : pts[0];
+          if (tip.birthT > 0.5) continue;
+          const dReg = Math.hypot(tip.x - bestReg.x, tip.y - bestReg.y);
+          if (dReg < minBand || dReg > maxBand) continue;
+          const prev = isEnd ? pts[pts.length - 2] : pts[1];
+          const dx = tip.x - prev.x, dy = tip.y - prev.y;
+          const dl = Math.hypot(dx, dy);
+          if (dl < 5) continue;
+          const ux = dx / dl, uy = dy / dl;
+          const nx = tip.x + ux * 65, ny = tip.y + uy * 65;
+          if (Math.abs(nx) > b.halfW - 220 || Math.abs(ny) > b.halfH - 220) continue;
+          if (this.field.inPlayerZone(nx, ny, 16)) continue;
+          if (this.targetDensityMap && this.targetDensityMap.getTier(nx, ny) < 1) continue;
+          // v9.15 严格校验前方 85m 确实是未建空地（绝不往已有密集路网里反复插针叠成一坨！）
+          if (this.gen && this.gen._hAllGrid && this.gen._hAllGrid.hasNear(tip.x + ux * 85, tip.y + uy * 85, 58)) continue;
+          frontier.push({ x: tip.x, y: tip.y, ux, uy, dReg });
+        }
+      }
+      if (!frontier.length) {
+        bestReg.stallCount = (bestReg.stallCount || 0) + 1;
+        return;
+      }
+      // v9.18 统计该中心 8 个方位扇区的当前已建密度，优先把外扩前沿导向辐射圈内最空的可建平地象限（根治橙圈荒废！）
+      const secBuilt = new Float32Array(8);
+      if (this._incRoadCount) {
+        const gDim = this._incGridDim || 59, gHalf = this._incGridHalf || 6380, gCell = this._incGridCell || 220;
+        const gx0 = Math.max(0, Math.floor((bestReg.x - bestReg.radius + gHalf) / gCell));
+        const gx1 = Math.min(gDim - 1, Math.ceil((bestReg.x + bestReg.radius + gHalf) / gCell));
+        const gy0 = Math.max(0, Math.floor((bestReg.y - bestReg.radius + gHalf) / gCell));
+        const gy1 = Math.min(gDim - 1, Math.ceil((bestReg.y + bestReg.radius + gHalf) / gCell));
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const wy = -gHalf + (gy + 0.5) * gCell, dy = wy - bestReg.y;
+          const row = gy * gDim;
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const wx = -gHalf + (gx + 0.5) * gCell, dx = wx - bestReg.x;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < 90000 || d2 > bestReg.radius * bestReg.radius) continue;
+            const si = Math.min(7, Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 8));
+            secBuilt[si] += this._incRoadCount[row + gx];
+          }
+        }
+      }
+      for (let fi = 0; fi < frontier.length; fi++) {
+        const fr = frontier[fi];
+        const si = Math.min(7, Math.floor(((Math.atan2(fr.y - bestReg.y, fr.x - bestReg.x) + Math.PI) / (Math.PI * 2)) * 8));
+        fr.quadScore = (1.0 / (1.0 + secBuilt[si] * 0.08)) * 1000 + fr.dReg * 0.18;
+      }
+      frontier.sort((a, b2) => b2.quadScore - a.quadScore);
+      const poolLen = Math.max(4, Math.floor(frontier.length * 0.45));
+      const maxSpawn = bestReg.ui < 0.65 ? 3 : (bestReg.ui < 0.85 ? 2 : 1);
+      const newTips = [];
+      for (let tries = 0; tries < 14 && newTips.length < maxSpawn; tries++) {
+        const pick = frontier[Math.floor(this._rng() * Math.min(poolLen, frontier.length))];
+        if (!pick) break;
+        const allowT = this.targetDensityMap ? this.targetDensityMap.getTier(pick.x + pick.ux * 50, pick.y + pick.uy * 50) : 1;
+        let spawnTier = 'major';
+        const roll = this._rng();
+        if (allowT >= 3 && roll < 0.25) spawnTier = 'minor';
+        else if (allowT >= 2 && roll < 0.55) spawnTier = 'arterial';
+        const created = this.gen.spawnOutwardContinuation(pick.x, pick.y, pick.ux, pick.uy, spawnTier, true);
+        if (created && created._spawnedTip) newTips.push(created._spawnedTip);
+      }
+      if (newTips.length > 0 && this.gen.expandSpecificTips) {
+        bestReg.stallCount = 0;
+        this._ingestPlanned(this.gen.expandSpecificTips(newTips, this.horizonR, this.activeCorridors, 22, {
+          targetDensityMap: this.targetDensityMap,
+          spawnLocalCross: true,
+          maxCrossSpawns: 4,
+          denseInfill: false,
+        }));
+      } else {
+        bestReg.stallCount = (bestReg.stallCount || 0) + 1;
+      }
+    }
+
     _stepMatureSlowOuterExpansion() {
       this._matureSpawnedCount = this._matureSpawnedCount || 0;
       if (this._matureSpawnedCount >= 420) return;
@@ -14529,23 +15493,25 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 
     _maybeSpawnModernSubcenter() {
       const st = this.field._runStoch || {};
-      const primaryTarget = (this.field.randConfig && this.field.randConfig.subcenterPersona && st.primaryExtraTarget)
-        ? st.primaryExtraTarget : 1; // 加上主城核 = 2~3 个一级中心（如成都主城+高新+天府 / 香港中环+九龙）
+      const primaryTarget = Math.max(2, (this.field.randConfig && this.field.randConfig.subcenterPersona && st.primaryExtraTarget) ? st.primaryExtraTarget : 2);
       const secondaryTarget = (this.field.randConfig && this.field.randConfig.subcenterPersona && st.secondaryTarget)
-        ? st.secondaryTarget : 7; // 5~10 个二级中心
+        ? st.secondaryTarget : 8;
       const curPrimary = this.subcenters.filter((s) => s.level === 1);
       const curSecondary = this.subcenters.filter((s) => s.level !== 1);
       if (curPrimary.length >= primaryTarget && curSecondary.length >= secondaryTarget) return;
-      // v9.12 若上轮因水域/山地挡路未能落地，则退避 6 个月再复检，杜绝海湾地图 150 年每月空扫全图道路！
       if (!this._fastOneShot && this.totalMonths < (this._nextSubcenterTryMonth || 0)) return;
 
       const mAgeSub = this.totalMonths - (this._eraModernStartMonth || 0);
-      const needPrimary = curPrimary.length < primaryTarget;
-      // v9.10 一级中心最高优先：T08 起步即率先立项高新/天府一级中心（绝不排在资源小镇和二级中心后面！）
-      if (needPrimary) {
-        if (mAgeSub < 4 + curPrimary.length * 4) return;
-      } else {
-        if (mAgeSub < 10 + curSecondary.length * 2) return;
+      const hasT09 = this.timeline ? this.timeline.hasReached('T09') : (this.stats.builtSegs >= 2200);
+      const hasT10 = this.timeline ? this.timeline.hasReached('T10') : false;
+      let canLaunchPrimary = false;
+      if (curPrimary.length === 0 && primaryTarget >= 1) canLaunchPrimary = hasT09 && (this._fastOneShot || this.treasury >= 110);
+      else if (curPrimary.length === 1 && primaryTarget >= 2) canLaunchPrimary = hasT10 && (this._fastOneShot || this.treasury >= 120);
+      const needPrimary = canLaunchPrimary;
+      if (!needPrimary) {
+        const maxSecBeforeNextL1 = curPrimary.length === 0 ? 2 : (curPrimary.length === 1 ? 6 : secondaryTarget);
+        if (curSecondary.length >= maxSecBeforeNextL1) return;
+        if (mAgeSub < 8 + curSecondary.length * 2) return;
       }
 
       const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
@@ -14584,7 +15550,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       };
 
       // A. 优先孵化「🏛 一级中心」（与主城核及彼此之间严格距离 >= 3,000m！）
-      if (curPrimary.length < primaryTarget) {
+      if (needPrimary && curPrimary.length < primaryTarget) {
         const primaryNames = ['🏛 高新一级中心', '🏛 天府一级中心', '🏛 滨海一级中心', '🏛 新城一级中心'];
         const cands = [];
         for (let k = 0; k < 24; k++) {
@@ -14601,14 +15567,20 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           }
           if (tooCloseP) continue;
           const sc1 = {
+            id: `p1_${curPrimary.length}`,
             x: Math.round(c.x),
             y: Math.round(c.y),
             level: 1,
             label: primaryNames[curPrimary.length % primaryNames.length],
             weight: 0.96,
           };
+          sc1.eta = Number((0.92 + this._rng() * 0.30).toFixed(2));
+          sc1.lobePhase = this._rng() * Math.PI * 2;
           this.subcenters.push(sc1);
           if (this.field.invalidateFieldRegion) this.field.invalidateFieldRegion(sc1.x, sc1.y, 4200);
+          if (this.targetDensityMap) this.targetDensityMap.updateRegion(this.field, this, sc1.x, sc1.y, 3800);
+          this._syncLocalRegionModels();
+          if (this.eventBus) this.eventBus.emit('CENTER_PLANNED', { id: sc1.id, level: 1, x: sc1.x, y: sc1.y, radius: 3375, eta: sc1.eta });
           this._hwPlanNextTryMonth = this.totalMonths;
           // v9.6 为每个一级中心（高新区/天府新区）分配独立的完整城市级建设配额，绝不因主城占满上限而“舍不得建”！
           if (this.gen && this.gen._hCfgs) {
@@ -14665,7 +15637,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           ownedCnt.set(pid, (ownedCnt.get(pid) || 0) + 1);
         }
         // 主城区在有未分配完的一级中心时预留配额，防止主城把所有二级中心名额全抢光！
-        const maxPerMain = Math.max(2, Math.min(4, secondaryTarget - curPrimary.length * 2));
+        const maxPerMain = curPrimary.length === 1 ? 3 : Math.max(2, Math.min(4, secondaryTarget - curPrimary.length * 2));
         const orderedAnchors = anchors.slice().sort((a, b) => {
           const ca = ownedCnt.get(a.id) || 0, cb = ownedCnt.get(b.id) || 0;
           if (ca !== cb) return ca - cb;
@@ -14688,14 +15660,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
               if (pt.birthT > 0.5) continue;
               const dTarget = Math.hypot(pt.x - targetAnc.x, pt.y - targetAnc.y);
               // v9.9 严格落在该一级核心自身外围稀疏郊区环带内（1,540m ~ 2,850m），绝不跑去 4km 外的资源小镇抢名额！
-              if (dTarget < 1540 || dTarget > 2850) continue;
+              const minL2R = targetAnc.id === 'main' ? 1540 : 1220;
+              if (dTarget < minL2R || dTarget > 2850) continue;
               // 必须以 targetAnc 为最近的一级核心，且距所有一级核心均 >= 1,540m！
               let minPrimaryD = dTarget, nearestId = targetAnc.id;
               for (const anc of anchors) {
                 const dA = Math.hypot(pt.x - anc.x, pt.y - anc.y);
                 if (dA < minPrimaryD) { minPrimaryD = dA; nearestId = anc.id; }
               }
-              if (nearestId !== targetAnc.id || minPrimaryD < 1540) continue;
+              if (nearestId !== targetAnc.id || minPrimaryD < minL2R) continue;
               const dens = this.field.urbanDensity(pt.x, pt.y);
               if (targetAnc.id === 'main' && dens > 0.72) continue;
               roadCands.push({ x: pt.x, y: pt.y, dens });
@@ -14724,8 +15697,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
               label: secNames[curSecondary.length % secNames.length],
               weight: Number((0.58 + this._rng() * 0.14).toFixed(2)),
             };
+            sc2.eta = Number((0.85 + this._rng() * 0.36).toFixed(2));
+            sc2.lobePhase = this._rng() * Math.PI * 2;
             this.subcenters.push(sc2);
             if (this.field.invalidateFieldRegion) this.field.invalidateFieldRegion(sc2.x, sc2.y, 1200);
+            if (this.targetDensityMap) this.targetDensityMap.updateRegion(this.field, this, sc2.x, sc2.y, 1000);
+            this._syncLocalRegionModels();
+            if (this.eventBus) this.eventBus.emit('CENTER_PLANNED', { id: sc2.id, level: 2, x: sc2.x, y: sc2.y, radius: 740, eta: sc2.eta });
             this._hwPlanNextTryMonth = this.totalMonths;
             this.gen._spawnHorizonStream(sc2.x, sc2.y, true, 'arterial', true, 0);
             this.gen._spawnHorizonStream(sc2.x, sc2.y, false, 'arterial', true, 0);
@@ -14935,6 +15913,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._nextSubcenterTryMonth = 0;
       this._lastHwDoneMonth = 0;
       this._matureSpawnedCount = 0;
+      // v9.13 纯事件驱动总线 + 世界状态机 + 160² 疏密目标图 + 去时间化局部中心发展模型
+      this.eventBus = this.eventBus || (window.CityEventBus ? new window.CityEventBus() : null);
+      this.worldState = 'PEACE';
+      this.targetDensityMap = this.targetDensityMap || (window.TargetDensityMap ? new window.TargetDensityMap(160, 7000) : null);
+      this.regionModels = [];
       this.timedRoads = [];
       this._trackedRoadIds = new Set();
       this._activatedHubIndices = new Set([0]);
@@ -15024,6 +16007,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           this.gen.spawnOutwardContinuation(sx, sy, Math.cos(ang), Math.sin(ang), 'major');
         }
       }
+      if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
+      this._syncLocalRegionModels();
+      if (this.eventBus) this.eventBus.emit('TECH_UNLOCK', { era: 'modern' });
       this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
       this._commitModernSegments();
       this._updateStats();
@@ -15199,6 +16185,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.showBlueprint = true;
       this.showEnvelope = true;
       this.showCrossField = false;
+      this.showHeatmap = false;
+      this.showFuncHeatmap = false;
+      this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
       this.showHandles = true;
       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
       this.highwayFocusMode = false;
@@ -15249,6 +16238,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       if (this.showEnvelope && !hasBay) this._drawUrbanEnvelope(ctx, st, z);
       if (this.field && this.field.terrain) this.field.terrain.render(this);
       if (this.sim && this.sim.industrialZones) this.sim.industrialZones.renderZones(this);
+
+      // 2.5 v9.19 百度地图风格连续平滑「吸引度热力图」（基于 160² 第二自然吸引势场，零圆圈硬叠！）
+      if (this.showHeatmap) this._drawAttractionHeatmap(ctx, z);
+      if (this.showFuncHeatmap) this._drawFuncHeatmap(ctx, z);
 
       // 3. 可选张量十字场
       if (this.showCrossField) this._drawCrossField(ctx, st, z);
@@ -15340,6 +16333,304 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           }
         }
       }
+    }
+
+
+    /** v9.20 四维功能叠加热力图：人口(绿) / 工业岗位(橙) / CBD岗位(天蓝) / 商业(蓝)，越热越深、越冷越浅，可任意叠加开关 */
+    _drawFuncHeatmap(ctx, z) {
+      if (!this.field || !this.sim || typeof document === 'undefined') return;
+      const layers = this.funcHeatLayers || { pop: true, ind: true, cbd: true, comm: true };
+      const mask = (layers.pop ? 1 : 0) | (layers.ind ? 2 : 0) | (layers.cbd ? 4 : 0) | (layers.comm ? 8 : 0);
+      if (mask === 0) return;
+
+      const dim = 160;
+      const half = this.field._lutHalfSpan || 7000;
+      const tVer = (this.field.terrain && this.field.terrain.terrainVersion) || 0;
+      const builtBucket = Math.floor((this.sim.stats ? this.sim.stats.builtSegs : 0) / 80);
+      const scCnt = (this.sim.subcenters || []).length;
+      const icCnt = (this.sim.timedServiceICs || []).length;
+      const sig = `${mask}|${builtBucket}|${scCnt}|${icCnt}|${this.field.seed}|${this.field.isMedieval ? 1 : 0}|${tVer}`;
+
+      if (!this._funcHeatCanvas) {
+        this._funcHeatCanvas = document.createElement('canvas');
+        this._funcHeatCanvas.width = dim;
+        this._funcHeatCanvas.height = dim;
+        this._funcHeatCtx = this._funcHeatCanvas.getContext('2d');
+      }
+      if (this._funcHeatCacheSig !== sig) {
+        const hctx = this._funcHeatCtx;
+        const img = hctx.createImageData(dim, dim);
+        const data = img.data;
+        const tm = this.field.terrain;
+        const hubs = this.field.hubs || [];
+        const mh = hubs[0] || { x: 0, y: 0 };
+        const subcenters = this.sim.subcenters || [];
+        const p1s = [];
+        const p2s = [];
+        for (let i = 0; i < subcenters.length; i++) {
+          if (subcenters[i].level === 1) p1s.push(subcenters[i]);
+          else p2s.push(subcenters[i]);
+        }
+        const satHubs = [];
+        for (let i = 1; i < hubs.length; i++) satHubs.push(hubs[i]);
+        const serviceICs = this.sim.timedServiceICs || [];
+        const feats = (tm && tm.features) || [];
+        const incArr = this.sim._incRoadCount;
+        const incDim = this.sim._incGridDim || 59;
+        const incHalf = this.sim._incGridHalf || 6380;
+        const incCell = this.sim._incGridCell || 220;
+
+        // 单色浅->深色带（越冷越浅，越热越深饱和）
+        const rampColor = (v, rL, gL, bL, rM, gM, bM, rD, gD, bD) => {
+          if (v <= 0.5) {
+            const t = v * 2;
+            return [rL + (rM - rL) * t, gL + (gM - gL) * t, bL + (bM - bL) * t];
+          }
+          const t = (v - 0.5) * 2;
+          return [rM + (rD - rM) * t, gM + (gD - gM) * t, bM + (bD - bM) * t];
+        };
+
+        const step = (half * 2) / (dim - 1);
+        for (let gy = 0; gy < dim; gy++) {
+          const wy = -half + gy * step;
+          const row = gy * dim;
+          for (let gx = 0; gx < dim; gx++) {
+            const wx = -half + gx * step;
+            const p4 = (row + gx) * 4;
+            if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 0)) {
+              data[p4 + 3] = 0;
+              continue;
+            }
+            // 读取实时已建道路密度（0~1），未开发荒野保持极浅/无色
+            let builtD = 0;
+            if (incArr) {
+              const igx = Math.floor((wx + incHalf) / incCell);
+              const igy = Math.floor((wy + incHalf) / incCell);
+              if (igx >= 0 && igx < incDim && igy >= 0 && igy < incDim) {
+                builtD = Math.min(1, incArr[igy * incDim + igx] / 9.5);
+              }
+            }
+            const devMask = 0.14 + 0.86 * Math.pow(builtD, 0.65);
+
+            // 1. CBD 岗位（天蓝色）：主城核 + 一级中心极高竞租核心
+            let vCbd = 0;
+            const dMain = Math.hypot(wx - mh.x, wy - mh.y);
+            vCbd = Math.max(vCbd, Math.exp(-(dMain * dMain) / (860 * 860)));
+            for (let i = 0; i < p1s.length; i++) {
+              const d1 = Math.hypot(wx - p1s[i].x, wy - p1s[i].y);
+              vCbd = Math.max(vCbd, 0.94 * Math.exp(-(d1 * d1) / (940 * 940)));
+            }
+            vCbd = Math.min(1, vCbd * devMask);
+
+            // 2. 商业（蓝色）：主城核 + 一级中心 + 全部二级副中心 + 卫星镇中心
+            let vComm = Math.exp(-(dMain * dMain) / (1180 * 1180)) * 0.92;
+            for (let i = 0; i < p1s.length; i++) {
+              const d1 = Math.hypot(wx - p1s[i].x, wy - p1s[i].y);
+              vComm = Math.max(vComm, 0.88 * Math.exp(-(d1 * d1) / (1120 * 1120)));
+            }
+            for (let i = 0; i < p2s.length; i++) {
+              const d2 = Math.hypot(wx - p2s[i].x, wy - p2s[i].y);
+              vComm = Math.max(vComm, 0.96 * Math.exp(-(d2 * d2) / (760 * 760)));
+            }
+            for (let i = 0; i < satHubs.length; i++) {
+              const ds = Math.hypot(wx - satHubs[i].x, wy - satHubs[i].y);
+              vComm = Math.max(vComm, 0.58 * Math.exp(-(ds * ds) / (460 * 460)));
+            }
+            vComm = Math.min(1, vComm * devMask);
+
+            // 3. 工业岗位（橙色）：资源卫星镇 + 高速上下口物流带 + 外围低地租工业环（避开CBD核心）
+            let vInd = 0;
+            for (let i = 0; i < satHubs.length; i++) {
+              const ds = Math.hypot(wx - satHubs[i].x, wy - satHubs[i].y);
+              vInd = Math.max(vInd, 0.98 * Math.exp(-(ds * ds) / (920 * 920)));
+            }
+            for (let i = 0; i < serviceICs.length; i++) {
+              const dic = Math.hypot(wx - serviceICs[i].x, wy - serviceICs[i].y);
+              vInd = Math.max(vInd, 0.84 * Math.exp(-(dic * dic) / (740 * 740)));
+            }
+            // 外环工业带（距主城 2.2~3.8km 且避开核心CBD）
+            if (dMain > 1700 && dMain < 4200) {
+              const ringD = (dMain - 2850) / 920;
+              vInd = Math.max(vInd, 0.52 * Math.exp(-(ringD * ringD)) * builtD);
+            }
+            if (this.field.inPlayerZone && this.field.inPlayerZone(wx, wy, 20)) {
+              vInd = Math.max(vInd, 0.92);
+            }
+            // 核心 CBD 内压低重工业
+            if (dMain < 820) vInd *= (dMain / 820) * 0.45;
+            vInd = Math.min(1, vInd * (0.22 + 0.78 * Math.pow(builtD, 0.55)));
+
+            // 4. 人口/居住（绿色）：主城/一级/二级/卫星镇广泛居住环带 + 公园湖景宜居加成 - 重工业区略微排斥
+            let vPop = Math.exp(-(dMain * dMain) / (2450 * 2450)) * 0.92;
+            for (let i = 0; i < p1s.length; i++) {
+              const d1 = Math.hypot(wx - p1s[i].x, wy - p1s[i].y);
+              vPop = Math.max(vPop, 0.90 * Math.exp(-(d1 * d1) / (2300 * 2300)));
+            }
+            for (let i = 0; i < p2s.length; i++) {
+              const d2 = Math.hypot(wx - p2s[i].x, wy - p2s[i].y);
+              vPop = Math.max(vPop, 0.82 * Math.exp(-(d2 * d2) / (1280 * 1280)));
+            }
+            for (let i = 0; i < satHubs.length; i++) {
+              const ds = Math.hypot(wx - satHubs[i].x, wy - satHubs[i].y);
+              vPop = Math.max(vPop, 0.72 * Math.exp(-(ds * ds) / (860 * 860)));
+            }
+            // 公园/城市湖景宜居居住加成
+            for (let i = 0; i < feats.length; i++) {
+              const ft = feats[i];
+              if (ft.kind === 'park' || ft.kind === 'lake' || ft.kind === 'wetland') {
+                const df = Math.hypot(wx - ft.x, wy - ft.y);
+                const fr = ft.r || 180;
+                if (df >= fr && df <= fr + 460) {
+                  vPop += 0.14 * Math.exp(-Math.pow((df - (fr + 140)) / 220, 2));
+                }
+              }
+            }
+            vPop = Math.min(1, Math.max(0, vPop * (1 - vInd * 0.28)) * (0.18 + 0.82 * Math.pow(builtD, 0.58)));
+
+            // 叠加合成：各开启图层独立由浅到深着色，多图层重叠时按权重平滑混合并随总热度加深
+            let wSum = 0, rSum = 0, gSum = 0, bSum = 0;
+            let invAlpha = 1;
+            const addLayer = (v, rL, gL, bL, rM, gM, bM, rD, gD, bD) => {
+              const n = (v - 0.10) / 0.90;
+              if (n <= 0) return;
+              const nv = n > 1 ? 1 : n;
+              const a = Math.pow(nv, 0.85) * 0.72;
+              const rgb = rampColor(nv, rL, gL, bL, rM, gM, bM, rD, gD, bD);
+              const w = a * (0.45 + 0.55 * nv);
+              rSum += rgb[0] * w;
+              gSum += rgb[1] * w;
+              bSum += rgb[2] * w;
+              wSum += w;
+              invAlpha *= (1 - a);
+            };
+
+            if (layers.pop)  addLayer(vPop,  187, 247, 208,  34, 197, 94,   20, 83, 45);    // 人口：浅绿 → 翠绿 → 深森林绿
+            if (layers.ind)  addLayer(vInd,  254, 215, 170,  249, 115, 22,  154, 52, 18);   // 工业岗位：浅橙 → 工业橙 → 深焦橙
+            if (layers.cbd)  addLayer(vCbd,  186, 230, 253,  14, 165, 233,  3, 105, 161);   // CBD岗位：浅天蓝 → 天蓝 → 深天蓝
+            if (layers.comm) addLayer(vComm, 191, 219, 254,  37, 99, 235,   30, 58, 138);   // 商业：浅蓝 → 宝蓝 → 深海蓝
+
+            if (wSum <= 0.001) {
+              data[p4 + 3] = 0;
+            } else {
+              data[p4]     = Math.round(rSum / wSum);
+              data[p4 + 1] = Math.round(gSum / wSum);
+              data[p4 + 2] = Math.round(bSum / wSum);
+              data[p4 + 3] = Math.round(Math.min(0.84, 1 - invAlpha) * 255);
+            }
+          }
+        }
+        hctx.putImageData(img, 0, 0);
+        this._funcHeatCacheSig = sig;
+      }
+
+      const tl = this.worldToScreen(-half, -half);
+      const br = this.worldToScreen(half, half);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this._funcHeatCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      ctx.restore();
+    }
+
+    /**
+     * v9.22 发展吸引热力图（100% 读取单一真相源 field.getSparsityProfile）：
+     * - 红色 (0级稀疏/密集, A >= 0.78): 2级格子填满3级小街道（克制小核心）
+     * - 橙色 (1级稀疏,     0.58~0.78): 标准2级格子 + 少量3级小街道
+     * - 黄色 (2级稀疏,     0.38~0.58): 放大2级格子，几乎无3级小街道
+     * - 青色 (3级稀疏,     0.20~0.38): 大幅张开的2级格子（城际/近郊开阔区）
+     * - 蓝色 (4级稀疏,     0.09~0.20): 极稀疏弯曲探索型2级道路
+     * - 透明 (无吸引,      A < 0.09) : 荒野/禁建区
+     */
+    _drawAttractionHeatmap(ctx, z) {
+      if (!this.field || typeof document === 'undefined') return;
+      if (this.field._ensureFieldLut) this.field._ensureFieldLut();
+      const dim = this.field._lutDim || 160;
+      const half = this.field._lutHalfSpan || 7000;
+      const tVer = (this.field.terrain && this.field.terrain.terrainVersion) || 0;
+      const scCnt = (this.sim && this.sim.subcenters) ? this.sim.subcenters.length : 0;
+      const sig = `v922|${this.field._lutVersion || 0}|${scCnt}|${this.field.seed}|${this.field.isMedieval ? 1 : 0}|${tVer}`;
+
+      if (!this._heatCacheCanvas) {
+        this._heatCacheCanvas = document.createElement('canvas');
+        this._heatCacheCanvas.width = dim;
+        this._heatCacheCanvas.height = dim;
+        this._heatCacheCtx = this._heatCacheCanvas.getContext('2d');
+      }
+      if (this._heatCacheSig !== sig) {
+        const hctx = this._heatCacheCtx;
+        const img = hctx.createImageData(dim, dim);
+        const data = img.data;
+        const tm = this.field.terrain;
+        const step = (half * 2) / (dim - 1);
+        for (let gy = 0; gy < dim; gy++) {
+          const wy = -half + gy * step;
+          const row = gy * dim;
+          for (let gx = 0; gx < dim; gx++) {
+            const wx = -half + gx * step;
+            const p4 = (row + gx) * 4;
+            if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 0)) {
+              data[p4 + 3] = 0;
+              continue;
+            }
+            const d = this.field.urbanDensity(wx, wy);
+            if (d < 0.09) {
+              data[p4 + 3] = 0;
+              continue;
+            }
+            let r = 0, g = 0, b = 0, a = 0;
+            if (d < 0.20) {
+              // 4级稀疏：蓝色（浅蓝 → 天蓝，极稀疏弯曲探索区）
+              const u = (d - 0.09) / 0.11;
+              r = Math.round(96 * (1 - u) + 37 * u);
+              g = Math.round(165 * (1 - u) + 99 * u);
+              b = Math.round(250 * (1 - u) + 235 * u);
+              a = Math.round(28 + u * 62);
+            } else if (d < 0.38) {
+              // 3级稀疏：青色（青蓝 → 亮青，大幅张开的大尺度2级格子）
+              const u = (d - 0.20) / 0.18;
+              r = Math.round(14 * (1 - u) + 20 * u);
+              g = Math.round(165 * (1 - u) + 184 * u);
+              b = Math.round(233 * (1 - u) + 166 * u);
+              a = Math.round(92 + u * 36);
+            } else if (d < 0.58) {
+              // 2级稀疏：黄色（浅柠檬黄 → 明黄，放大2级格子、无3级小街）
+              const u = (d - 0.38) / 0.20;
+              r = Math.round(250 * (1 - u) + 250 * u);
+              g = Math.round(230 * (1 - u) + 204 * u);
+              b = Math.round(70 * (1 - u) + 21 * u);
+              a = Math.round(130 + u * 30);
+            } else if (d < 0.78) {
+              // 1级稀疏：橙色（亮橙 → 暖橙，标准2级格子 + 少量3级小街）
+              const u = (d - 0.58) / 0.20;
+              r = Math.round(251 * (1 - u) + 249 * u);
+              g = Math.round(146 * (1 - u) + 115 * u);
+              b = Math.round(60 * (1 - u) + 22 * u);
+              a = Math.round(160 + u * 28);
+            } else {
+              // 0级稀疏（密集）：红色（鲜红 → 深红，2级格子填满3级小街）
+              const u = Math.min(1, (d - 0.78) / 0.22);
+              r = Math.round(239 * (1 - u) + 185 * u);
+              g = Math.round(68 * (1 - u) + 24 * u);
+              b = Math.round(68 * (1 - u) + 24 * u);
+              a = Math.round(190 + u * 36);
+            }
+            data[p4] = r;
+            data[p4 + 1] = g;
+            data[p4 + 2] = b;
+            data[p4 + 3] = a;
+          }
+        }
+        hctx.putImageData(img, 0, 0);
+        this._heatCacheSig = sig;
+      }
+
+      const tl = this.worldToScreen(-half, -half);
+      const br = this.worldToScreen(half, half);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this._heatCacheCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      ctx.restore();
     }
 
     _drawCrossField(ctx, st, z) {
@@ -16873,7 +18164,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         }
         field.addHub(spH.x, spH.y, 2300, 1.0, {
           role: 'main',
-          label: '⚓ 老城主城核（海峡西/南岸）',
+          label: '⚓ 滨海主城核',
           startT: 0,
         });
         const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];
@@ -17016,6 +18307,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         `<div>活跃蓝图: <b>${actLen}</b> <span style="color:#94a3b8;">/ 历史总段 ${totLen} (已建 ${builtSegs})</span></div>` +
         `<div>场 LUT(256²): <b>${hitRate}%</b> <span style="color:#94a3b8;">(烘焙 ${ps.lutBakes} 次)</span></div>` +
         `<div>道路缓存: <span style="color:#a7f3d0;">${cacheMode}</span> <span style="color:#94a3b8;">(增量+${ps.builtCacheIncDraws})</span></div>` +
+        `<div>运行态/事件: <b style="color:${sim.worldState === 'WARTIME' ? '#f87171' : (sim.worldState === 'RECONSTRUCTION' ? '#fbbf24' : '#4ade80')};">${sim.worldState || 'PEACE'}</b> <span style="color:#94a3b8;">(事件 ${sim.eventBus ? sim.eventBus.eventCount : 0} · 疏密图v${sim.targetDensityMap ? sim.targetDensityMap.version : 0})</span></div>` +
+        `<div>局部饱和度: <span style="color:#93c5fd;">${(sim.regionModels || []).slice(0, 3).map(r => `${r.id}:${Math.round((r.ui || 0) * 100)}%`).join(' · ') || '初始化'}</span></div>` +
         `<div>JS 堆内存: <span style="color:#cbd5e1;">${memInfo}</span></div>`;
     }
 
@@ -17027,6 +18320,52 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         if (perfPanelOpen) renderPerfPanel();
       });
     }
+    const btnWarToggleEl = document.getElementById('btnWarToggle');
+    if (btnWarToggleEl) {
+      btnWarToggleEl.addEventListener('click', () => {
+        const nextWar = sim.worldState !== 'WARTIME';
+        if (sim.setWartime) sim.setWartime(nextWar);
+        btnWarToggleEl.classList.toggle('active', nextWar);
+        btnWarToggleEl.textContent = nextWar ? '🕊 停战并启动重建' : '⚔ 进入战时冻结';
+        updateHUD(true);
+        if (perfPanelOpen) renderPerfPanel();
+        renderer.render();
+      });
+    }
+
+    const btnHeatmapEl = document.getElementById('btnHeatmap');
+    const btnFuncHeatEl = document.getElementById('btnFuncHeatmap');
+    const funcHeatBarEl = document.getElementById('funcHeatBar');
+    if (btnHeatmapEl) {
+      btnHeatmapEl.addEventListener('click', () => {
+        renderer.showHeatmap = !renderer.showHeatmap;
+        btnHeatmapEl.classList.toggle('active', renderer.showHeatmap);
+        renderer.render();
+      });
+    }
+    if (btnFuncHeatEl) {
+      btnFuncHeatEl.addEventListener('click', () => {
+        renderer.showFuncHeatmap = !renderer.showFuncHeatmap;
+        btnFuncHeatEl.classList.toggle('active', renderer.showFuncHeatmap);
+        if (funcHeatBarEl) funcHeatBarEl.classList.toggle('open', renderer.showFuncHeatmap);
+        renderer.render();
+      });
+    }
+    const bindFuncChk = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!renderer.funcHeatLayers) renderer.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
+        renderer.funcHeatLayers[key] = el.checked;
+        renderer._funcHeatCacheSig = '';
+        renderer.render();
+      });
+    };
+    bindFuncChk('chkHeatPop', 'pop');
+    bindFuncChk('chkHeatInd', 'ind');
+    bindFuncChk('chkHeatCbd', 'cbd');
+    bindFuncChk('chkHeatComm', 'comm');
+
     if (btnPerfCloseEl) {
       btnPerfCloseEl.addEventListener('click', () => {
         perfPanelOpen = false;
@@ -17336,11 +18675,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           updateHUD(); renderer.render();
           showToast(`⚔ 战乱损毁 ${res.removedSegs} 段道路（保留 ${res.stubCount} 个断头）：延迟 3 波蓝图后自动重建！`);
         } else if (disasterMode.tool === 'nuke') {
-          const cR = sim.isMedieval ? 95 : 140;
-          const bR = sim.isMedieval ? 220 : 340;
+          const cR = sim.isMedieval ? 143 : 210;
+          const bR = sim.isMedieval ? 330 : 510;
           const res = sim.recon.applyTacticalNuke(sim, wpt.x, wpt.y, cR, bR);
           updateHUD(); renderer.render();
-          showToast(`☢ 战术核打击！形成永久弹坑天堑(r=${cR}m)，抹平 ${res.removedSegs} 段路，3 波蓝图后自动绕坑重建！`);
+          showToast(`☢ 战术核打击！弹坑(r=${cR}m)/冲击波(r=${bR}m)抹平 ${res.removedSegs} 段路，当地吸引度降级，4 波后按新吸引度重建！`);
         }
         return;
       }
@@ -18186,6 +19525,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       streetLab.rebuild();
       syncStreetLabUI();
     });
+
 
   }
 

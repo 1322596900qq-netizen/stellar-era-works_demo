@@ -43,6 +43,8 @@
       this.hubs = [];
       /** @type {Array<object>} */
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
+      this.nukeDowngrades = []; // v9.26 核打击发展吸引度降级区（一级降二级、二级降三级）
       if (this.terrain) this.terrain.clear();
       /** @type {number} */
       this.noiseAmount = 0.12;
@@ -76,6 +78,7 @@
       this._baseTensorLut = null; // 2 通道：[m0, m1]
       this._lutDirty = true;
       this._lutVersion = 0;
+      this.configVersion = 1;
       this._lutStateKey0 = 0;
       this._lutStateKey1 = 0;
       this._lutStateKey2 = 0;
@@ -90,6 +93,7 @@
 
     invalidateFieldCache() {
       this._lutDirty = true;
+      this.configVersion = (this.configVersion || 0) + 1;
       this._lutVersion++;
     }
 
@@ -140,7 +144,9 @@
       const bayOn = (this.terrain && this.terrain.bayField && this.terrain.bayField.active) ? 1 : 0;
       const hb0 = this.hubs && this.hubs[0];
       const k0 = ((this.isMedieval ? 1 : 0) | (bayOn << 1) | ((this.hubs.length & 31) << 2) | ((this.basisFields.length & 63) << 7) | ((scLen & 63) << 13) | ((ftLen & 63) << 19)) ^ (this.seed * 31);
-      const k1 = Math.round((this.noiseAmount || 0) * 1000) * 1000003 + Math.round((mp.mainRadiusScale || 0) * 1000) * 1009 + Math.round((mp.funnelStrength || 0) * 1000) * 37 + Math.round((mp.mainFalloff || 0) * 100);
+      const rzLen = this.repulsionZones ? this.repulsionZones.length : 0;
+      const tVer = (this.terrain && this.terrain.terrainVersion) || 0;
+      const k1 = ((this.configVersion || 0) * 1315423911) ^ (rzLen * 97) ^ (tVer * 193) ^ (Math.round((this.noiseAmount || 0) * 1000) * 1000003 + Math.round((mp.mainRadiusScale || 0) * 1000) * 1009 + Math.round((mp.funnelStrength || 0) * 1000) * 37 + Math.round((mp.mainFalloff || 0) * 100));
       const k2 = hb0 ? (Math.round(hb0.x) * 73856093) ^ (Math.round(hb0.y) * 19349663) : 0;
       if (k0 !== this._lutStateKey0 || k1 !== this._lutStateKey1 || k2 !== this._lutStateKey2) {
         this._lutStateKey0 = k0;
@@ -336,6 +342,7 @@
       }
 
       this._runStoch = st;
+      this.invalidateFieldCache();
       return st;
     }
 
@@ -366,6 +373,7 @@
       this.interchanges = [];
       this.hubs = [];
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
       if (this.terrain) this.terrain.clear();
       this.isMedieval = false;
       this.highwayPull = 0.68;
@@ -472,6 +480,7 @@
      */
     _initRepulsionZones() {
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
       if (this.terrain) this.terrain.clear();
     }
 
@@ -604,10 +613,17 @@
      * @param {number} py - 查询点 Y 坐标
      * @returns {number} 归一化势场值 [-1.0, +1.0]
      */
+    /** v9.26 注册核打击发展吸引度降级区：冲击波内降低 1 个完整疏密等级（约 -0.21，如 0级红→1级橙、1级橙→2级黄、2级黄→3级青） */
+    addNukeDowngrade(cx, cy, craterR, blastR, drop = 0.21) {
+      if (!this.nukeDowngrades) this.nukeDowngrades = [];
+      this.nukeDowngrades.push({ x: cx, y: cy, craterR, blastR, drop });
+      this.invalidateFieldRegion(cx, cy, blastR + 360);
+    }
+
     getAttraction(px, py) {
       if (window.PerfStats) window.PerfStats.fieldLookups++;
       if (this.inInterchangeExclusion(px, py, 0)) return -1.0;
-      if (this.inPlayerZone(px, py, 4)) return -0.95;
+      if ((this.playerPlan && this.playerPlan.inPlayerZone(px, py, 4)) || (this.terrain && this.terrain.isRoadBlocked(px, py, 4))) return -0.95;
       this._ensureFieldLut();
       const dim = this._lutDim;
       const half = this._lutHalfSpan;
@@ -639,7 +655,7 @@
         const hb0 = this.hubs && this.hubs[0];
         const dx0 = hb0 ? px - hb0.x : px;
         const dy0 = hb0 ? py - hb0.y : py;
-        const matureBonus = Math.min(0.18, this._matureOuterBoost) * Math.exp(-(dx0 * dx0 + dy0 * dy0) / (6400 * 6400));
+        const matureBonus = Math.min(0.12, this._matureOuterBoost) * Math.exp(-(dx0 * dx0 + dy0 * dy0) / (3600 * 3600));
         const boosted = Math.min(0.32, baseVal + matureBonus);
         if (boosted > baseVal) baseVal = boosted;
       }
@@ -675,48 +691,50 @@
         const funnelNearW = mp.funnelNearW || 640;
         const funnelFarW = mp.funnelFarW || 320;
 
-        // 2. 饱满主城核（1x密核 + 2x中环，空白方向干脆内凹留农田！）+ 紧凑独立的卫星资源镇
+        // 2. v9.23 克制红核五档衰减主城核 + 紧凑独立卫星镇（主城仅核心 ~740m 为红色 0 级高密，向外平滑过渡橙→黄→青→蓝→无色）
         for (let i = 0; i < this.hubs.length; i++) {
           const hb = this.hubs[i];
           if (hb.era === 'medieval_near') continue;
           const isMain = hb.role === 'main';
-          const rad = isMain ? (hb.radius || 1950) * mainScale : (hb.radius || 840) * satScale;
-          const w = isMain ? 1.0 : 0.80;
+          const rad = isMain ? 2020 * Math.min(1.12, mainScale) : 780 * satScale;
+          const w = isMain ? 1.0 : 0.72;
           const d = Math.hypot(px - hb.x, py - hb.y) / Math.max(1, rad);
           const ang = Math.atan2(py - hb.y, px - hb.x);
           const stR = this._runStoch;
           const lp1 = (stR && this.randConfig && this.randConfig.devBias) ? stR.lobePhase1 : (this.seed * 0.3);
           const lp2 = (stR && this.randConfig && this.randConfig.devBias) ? stR.lobePhase2 : (-this.seed * 0.5);
-          const lobeAmp = (stR && this.randConfig && this.randConfig.devBias) ? 0.16 : 0.08;
+          const lobeAmp = (stR && this.randConfig && this.randConfig.devBias) ? 0.14 : 0.07;
           const lobe = isMain
             ? (1 + lobeAmp * Math.sin(ang * 2 + lp1) + (lobeAmp * 0.65) * Math.cos(ang * 3 + lp2))
-            : (1 + 0.18 * Math.sin(ang * 2 + i * 1.7 + lp1) + 0.12 * Math.cos(ang * 3 - i * 2.1));
-          const falloff = isMain ? mainFalloff : satFalloff;
+            : (1 + 0.16 * Math.sin(ang * 2 + i * 1.7 + lp1) + 0.10 * Math.cos(ang * 3 - i * 2.1));
+          const falloff = isMain ? 1.74 : 1.78;
           const v = w * Math.exp(-falloff * (d / lobe) * (d / lobe));
           if (v > nodeAttract) nodeAttract = v;
         }
-        // 3. v9.4 两级多中心体系：
-        //    - 一级中心（level===1，如成都高新/天府、深圳福田/南山）：与主城核同级（半径 1680m、权重 0.96），独立发育成完整大CBD+环带！
-        //    - 二级中心（level===2，5~10个区域副中心）：紧凑次级核心（半径 700m、权重 0.82），形成星罗棋布的多中心肌理！
+        // 3. v9.23 五档疏密多中心体系（基于干净 v9.18 底座）：
+        //    - 一级中心（高新/天府）：与主城同构，核心 ~720m 红色 0 级高密，外围平滑过渡橙→黄→青→蓝；
+        //    - 二级中心（副中心）：仅极小一点红核（~160m），外围迅速衰减至橙→黄即收口。
         const scList = this.subcentersRef || [];
         const hbMain0 = (this.hubs && this.hubs[0]) || { x: 0, y: 0 };
         for (let i = 0; i < scList.length; i++) {
           const sc = scList[i];
           const isPrimary = sc.level === 1;
-          // v9.7 一级中心 = 独立市级辐射（2250m、满权重1.0、平缓衰减0.96）；二级中心 = 局部郊区加密核（560m、紧致衰减1.48，绝不喧宾夺主！）
-          const radS = isPrimary ? (3375 * mainScale) : 580;
-          const wS = isPrimary ? 1.0 : 0.84;
-          const fallS = isPrimary ? 0.96 : 1.48;
-          const d = Math.hypot(px - sc.x, py - sc.y) / radS;
-          const v = wS * Math.exp(-fallS * d * d);
+          const radS = isPrimary ? (2240 * Math.min(1.12, mainScale)) : 640;
+          const wS = isPrimary ? 0.98 : 0.84;
+          const fallS = isPrimary ? 1.92 : 1.85;
+          const etaJ = sc.eta !== undefined ? Math.max(0.94, Math.min(1.06, sc.eta)) : 1.0;
+          const scAng = Math.atan2(py - sc.y, px - sc.x);
+          const scPh = sc.lobePhase !== undefined ? sc.lobePhase : (i * 1.37);
+          const scLobe = 1.0 + 0.14 * Math.sin(scAng * 2 + scPh) + 0.08 * Math.cos(scAng * 3 - scPh * 0.7);
+          const d = Math.hypot(px - sc.x, py - sc.y) / Math.max(1, radS * scLobe);
+          const v = Math.min(1.0, wS * etaJ * Math.exp(-fallS * d * d));
           if (v > nodeAttract) nodeAttract = v;
-          // v9.6 一级中心 ↔ 主城核 一级走廊吸引带（双向连通主城，长出主干走廊 + 二级稀疏周边探索！）
           if (isPrimary) {
             const dx = sc.x - hbMain0.x, dy = sc.y - hbMain0.y;
             const l2 = dx * dx + dy * dy || 1;
             const tt = Math.max(0, Math.min(1, ((px - hbMain0.x) * dx + (py - hbMain0.y) * dy) / l2));
             const ds = Math.hypot(px - (hbMain0.x + tt * dx), py - (hbMain0.y + tt * dy));
-            const corrV = 0.42 * Math.exp(-Math.pow(ds / 520, 2));
+            const corrV = 0.34 * Math.exp(-Math.pow(ds / 480, 2));
             if (corrV > nodeAttract) nodeAttract = corrV;
           }
         }
@@ -728,8 +746,8 @@
             const ha0 = this.hubs[0];
             if (ha0) {
               const dInland = Math.hypot(px - ha0.x, py - ha0.y);
-              // 内陆广袤平原探索裙边：严格封顶在 0.24（远低于 arterialMinD=0.47），只长 3x/4x 稀疏大格子！
-              const skirt = 0.27 * Math.exp(-Math.pow(dInland / 6000, 2));
+              // v9.18 收紧圈外隐形裙边（6000m->3400m、0.27->0.14），杜绝辐射圈外荒野与矿业镇周边无限漫灌！
+              const skirt = 0.14 * Math.exp(-Math.pow(dInland / 3400, 2));
               if (skirt > nodeAttract) nodeAttract = skirt;
             }
             for (let c = 0; c < bayFld.landCorridors.length; c++) {
@@ -810,6 +828,24 @@
         const v = rz.strength * Math.exp(-1.5 * d * d);
         if (v > repulse) repulse = v;
       }
+      // v9.26 核打击辐射降级惩罚：在冲击波半径内平稳降 1 档吸引力（外缘平滑过渡至 blastR * 1.28）
+      if (this.nukeDowngrades && this.nukeDowngrades.length > 0) {
+        let nukeDrop = 0;
+        for (let i = 0; i < this.nukeDowngrades.length; i++) {
+          const nk = this.nukeDowngrades[i];
+          const distN = Math.hypot(px - nk.x, py - nk.y);
+          const outerR = nk.blastR * 1.28;
+          if (distN < outerR) {
+            let f = 1.0;
+            if (distN > nk.blastR * 0.85) {
+              const u = (distN - nk.blastR * 0.85) / Math.max(1, outerR - nk.blastR * 0.85);
+              f = Math.max(0, 1 - u * u * (3 - 2 * u));
+            }
+            nukeDrop += (nk.drop || 0.21) * f;
+          }
+        }
+        repulse += Math.min(0.46, nukeDrop);
+      }
 
       const stB = this._runStoch;
       if (!this.isMedieval && stB && stB.boomZones && stB.boomZones.length && this.randConfig && this.randConfig.devBias) {
@@ -824,10 +860,43 @@
       const fby = (stB && this.randConfig && this.randConfig.devBias) ? stB.fbmOffY : 0;
       const fn = window.TensorNoise.fbm2D((px + 9000 + fbx) * 0.0014, (py + 9000 + fby) * 0.0014, this.seed + 53, 3);
       const fn2 = window.TensorNoise.fbm2D((px + 3000 + fbx) * 0.0034, (py + 3000 + fby) * 0.0034, this.seed + 137, 2);
-      const noiseScale = this.isMedieval ? 1.0 : 0.48;
-      const noiseDelta = ((fn - 0.50) * 0.44 + (fn2 - 0.50) * 0.22) * noiseScale;
+      // v9.18 城市宜居设施正向吸引（Carlino & Saiz / Urban Amenities 2026）：公园/湿地/小湖外缘 120~460m 提升开发吸引力
+      let amenityBoost = 0;
+      if (!this.isMedieval && this.terrain && this.terrain.features && this.terrain.features.length) {
+        const feats = this.terrain.features;
+        for (let fi = 0; fi < feats.length; fi++) {
+          const ft = feats[fi];
+          if (!ft.urbanGreen && ft.type !== 'lake') continue;
+          const df = Math.hypot(px - ft.cx, py - ft.cy);
+          const r0 = ft.radius || 140;
+          if (df > r0 && df < r0 + 480) {
+            const band = (df - (r0 + 110)) / 230;
+            const ab = 0.13 * Math.exp(-band * band);
+            if (ab > amenityBoost) amenityBoost = ab;
+          }
+        }
+      }
+      if (amenityBoost > 0 && nodeAttract > 0.12) {
+        nodeAttract = Math.min(0.95, nodeAttract + amenityBoost);
+      }
+      // v9.18 柔化负向 FBM 洼地（0.48 -> 0.26），避免在辐射圈内可建平地上挖出大块荒废死坑（橙圈问题）
+      const noiseScale = this.isMedieval ? 1.0 : 0.26;
+      const noiseDelta = ((fn - 0.50) * 0.36 + (fn2 - 0.50) * 0.18) * noiseScale;
 
-      out.baseNode = this.isMedieval ? nodeAttract * 0.85 : nodeAttract * 0.94;
+      // v9.13 White & Engelen 重尾偏态乘性随机扰动 S_skew(x,y)：打破同心圆饼，同时锁死郊区稀疏门槛防污染
+      let effNode = this.isMedieval ? nodeAttract * 0.85 : nodeAttract * 0.94;
+      if (!this.isMedieval && effNode > 0.05) {
+        const rawSkew = window.TensorNoise.fbm2D((px + 5200 + fbx) * 0.0009, (py + 5200 + fby) * 0.0009, this.seed + 271, 3);
+        const skewS = 0.88 + 0.62 * Math.pow(Math.max(0, rawSkew - 0.36) / 0.64, 2.2);
+        const mp2 = this.morphParams || {};
+        const artCap = (mp2.arterialMinD !== undefined ? mp2.arterialMinD : 0.45) - 0.04;
+        if (effNode < artCap) {
+          effNode = Math.min(artCap, effNode * skewS);
+        } else {
+          effNode = Math.min(1.0, effNode * Math.min(1.22, skewS));
+        }
+      }
+      out.baseNode = effNode;
       out.repulse = repulse;
       out.noiseDelta = noiseDelta;
     }
@@ -840,7 +909,19 @@
      */
     urbanDensity(px, py) {
       const a = this.getAttraction(px, py);
-      return Math.max(0, Math.min(1, (a + 0.15) / 1.15));
+      if (this.isMedieval) return Math.max(0, Math.min(1, (a + 0.15) / 1.15));
+      return Math.max(0, Math.min(1, a));
+    }
+
+    /** v9.23 单一真相源：0红(密集) / 1橙(1级稀) / 2黄(2级稀) / 3青(3级稀) / 4蓝(4级弯曲探索) / 5无色 */
+    getSparsityProfile(px, py) {
+      const d = this.urbanDensity(px, py);
+      if (d >= 0.78) return { level: 0, d, sepScale: 1.00, minorProb: 1.00, allowArterial: true,  allowMinor: true,  allowOpenExplore: false };
+      if (d >= 0.58) return { level: 1, d, sepScale: 1.28, minorProb: 0.28, allowArterial: true,  allowMinor: true,  allowOpenExplore: false };
+      if (d >= 0.38) return { level: 2, d, sepScale: 1.78, minorProb: 0.00, allowArterial: true,  allowMinor: false, allowOpenExplore: false };
+      if (d >= 0.20) return { level: 3, d, sepScale: 2.75, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: false };
+      if (d >= 0.09) return { level: 4, d, sepScale: 3.85, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: true  };
+      return               { level: 5, d, sepScale: 4.50, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: false };
     }
 
     /**

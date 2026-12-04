@@ -111,6 +111,8 @@
         `<div>活跃蓝图: <b>${actLen}</b> <span style="color:#94a3b8;">/ 历史总段 ${totLen} (已建 ${builtSegs})</span></div>` +
         `<div>场 LUT(256²): <b>${hitRate}%</b> <span style="color:#94a3b8;">(烘焙 ${ps.lutBakes} 次)</span></div>` +
         `<div>道路缓存: <span style="color:#a7f3d0;">${cacheMode}</span> <span style="color:#94a3b8;">(增量+${ps.builtCacheIncDraws})</span></div>` +
+        `<div>运行态/事件: <b style="color:${sim.worldState === 'WARTIME' ? '#f87171' : (sim.worldState === 'RECONSTRUCTION' ? '#fbbf24' : '#4ade80')};">${sim.worldState || 'PEACE'}</b> <span style="color:#94a3b8;">(事件 ${sim.eventBus ? sim.eventBus.eventCount : 0} · 疏密图v${sim.targetDensityMap ? sim.targetDensityMap.version : 0})</span></div>` +
+        `<div>局部饱和度: <span style="color:#93c5fd;">${(sim.regionModels || []).slice(0, 3).map(r => `${r.id}:${Math.round((r.ui || 0) * 100)}%`).join(' · ') || '初始化'}</span></div>` +
         `<div>JS 堆内存: <span style="color:#cbd5e1;">${memInfo}</span></div>`;
     }
 
@@ -122,6 +124,52 @@
         if (perfPanelOpen) renderPerfPanel();
       });
     }
+    const btnWarToggleEl = document.getElementById('btnWarToggle');
+    if (btnWarToggleEl) {
+      btnWarToggleEl.addEventListener('click', () => {
+        const nextWar = sim.worldState !== 'WARTIME';
+        if (sim.setWartime) sim.setWartime(nextWar);
+        btnWarToggleEl.classList.toggle('active', nextWar);
+        btnWarToggleEl.textContent = nextWar ? '🕊 停战并启动重建' : '⚔ 进入战时冻结';
+        updateHUD(true);
+        if (perfPanelOpen) renderPerfPanel();
+        renderer.render();
+      });
+    }
+
+    const btnHeatmapEl = document.getElementById('btnHeatmap');
+    const btnFuncHeatEl = document.getElementById('btnFuncHeatmap');
+    const funcHeatBarEl = document.getElementById('funcHeatBar');
+    if (btnHeatmapEl) {
+      btnHeatmapEl.addEventListener('click', () => {
+        renderer.showHeatmap = !renderer.showHeatmap;
+        btnHeatmapEl.classList.toggle('active', renderer.showHeatmap);
+        renderer.render();
+      });
+    }
+    if (btnFuncHeatEl) {
+      btnFuncHeatEl.addEventListener('click', () => {
+        renderer.showFuncHeatmap = !renderer.showFuncHeatmap;
+        btnFuncHeatEl.classList.toggle('active', renderer.showFuncHeatmap);
+        if (funcHeatBarEl) funcHeatBarEl.classList.toggle('open', renderer.showFuncHeatmap);
+        renderer.render();
+      });
+    }
+    const bindFuncChk = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!renderer.funcHeatLayers) renderer.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
+        renderer.funcHeatLayers[key] = el.checked;
+        renderer._funcHeatCacheSig = '';
+        renderer.render();
+      });
+    };
+    bindFuncChk('chkHeatPop', 'pop');
+    bindFuncChk('chkHeatInd', 'ind');
+    bindFuncChk('chkHeatCbd', 'cbd');
+    bindFuncChk('chkHeatComm', 'comm');
+
     if (btnPerfCloseEl) {
       btnPerfCloseEl.addEventListener('click', () => {
         perfPanelOpen = false;
@@ -431,11 +479,11 @@
           updateHUD(); renderer.render();
           showToast(`⚔ 战乱损毁 ${res.removedSegs} 段道路（保留 ${res.stubCount} 个断头）：延迟 3 波蓝图后自动重建！`);
         } else if (disasterMode.tool === 'nuke') {
-          const cR = sim.isMedieval ? 95 : 140;
-          const bR = sim.isMedieval ? 220 : 340;
+          const cR = sim.isMedieval ? 143 : 210;
+          const bR = sim.isMedieval ? 330 : 510;
           const res = sim.recon.applyTacticalNuke(sim, wpt.x, wpt.y, cR, bR);
           updateHUD(); renderer.render();
-          showToast(`☢ 战术核打击！形成永久弹坑天堑(r=${cR}m)，抹平 ${res.removedSegs} 段路，3 波蓝图后自动绕坑重建！`);
+          showToast(`☢ 战术核打击！弹坑(r=${cR}m)/冲击波(r=${bR}m)抹平 ${res.removedSegs} 段路，当地吸引度降级，4 波后按新吸引度重建！`);
         }
         return;
       }
@@ -1281,6 +1329,7 @@
       streetLab.rebuild();
       syncStreetLabUI();
     });
+
 
   }
 

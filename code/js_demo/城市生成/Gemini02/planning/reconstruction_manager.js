@@ -1,3 +1,4 @@
+/* @AI_RULE_2 (LOCAL_ONLY_RECON): 严禁在此文件内调用全局 expandHorizonTo()；一切灾后/战后重建必须严格限定在受损局部框内并服从 TargetDensityMap 疏密门槛！ */
 /**
  * @file planning/reconstruction_manager.js
  * @description v7.9 拆除、战乱废墟、战术核打击与「延迟 3 波蓝图自动灾后重建」引擎（ReconstructionManager）。
@@ -145,7 +146,7 @@
         }
       }
 
-      // 3.3b v9.15.3 铁路枢纽、乡镇小站、铁轨与海港船坞/航运码头同样会被核打击/战乱/拆除彻底摧毁！
+      // 3.3b 合入 Gemini02 v9.15.3：铁路枢纽、乡镇小站、铁轨与海港船坞/航运码头同样会被核打击/战乱/拆除摧毁
       if (sim.railNet && sim.railNet.destroyInArea) {
         sim.railNet.destroyInArea(pred);
       }
@@ -197,7 +198,7 @@
         radius: Math.hypot(maxX - minX, maxY - minY) * 0.5,
         stubs,
         severedHighwayPairs: severedHighwayPairs || [],
-        cooldownWaves: 3,
+        cooldownWaves: 4,
         lastSeenBatchId: (sim.scheduler && sim.scheduler.batchId) || 1,
         monthsSinceTick: 0,
         state: 'waiting', // waiting -> rebuilding -> done
@@ -220,7 +221,7 @@
         cx, cy, radius,
         stubs,
         severedHighwayPairs: severedHighwayPairs || [],
-        cooldownWaves: 3,
+        cooldownWaves: 4,
         lastSeenBatchId: (sim.scheduler && sim.scheduler.batchId) || 1,
         monthsSinceTick: 0,
         state: 'waiting',
@@ -233,11 +234,18 @@
     }
 
     /** 模式 3：战术核打击（中心永久核弹坑天堑地形 + 外环冲击波抹平街道，延迟 3 波蓝图后绕弹坑重建！） */
-    applyTacticalNuke(sim, cx, cy, craterR = 135, blastR = 340) {
+    applyTacticalNuke(sim, cx, cy, craterR = 210, blastR = 510) {
       // 1. 向独立地形管理器注册永久核弹坑地形（与湖泊同源：天堑阻挡 + 环坑切向张量场！）
       let craterFeat = null;
       if (sim.field && sim.field.terrain) {
         craterFeat = sim.field.terrain.addCrater(cx, cy, craterR, blastR, sim.field.seed + sim.totalMonths * 13);
+      }
+      // 1.5 v9.26 核打击导致当地发展吸引力真实降级（如 0级红→1级橙、1级橙→2级黄、2级黄→3级青），并立即同步热力图与疏密目标图！
+      if (sim.field && sim.field.addNukeDowngrade) {
+        sim.field.addNukeDowngrade(cx, cy, craterR, blastR, 0.21);
+      }
+      if (sim.targetDensityMap && sim.targetDensityMap.updateRegion) {
+        sim.targetDensityMap.updateRegion(sim.field, sim, cx, cy, blastR + 360);
       }
       // 2. 冲击波半径内抹平所有街路与蓝图，提取外环幸存断头
       const pred = (x, y) => Math.hypot(x - cx, y - cy) <= blastR;
@@ -251,7 +259,7 @@
         craterFeat,
         stubs,
         severedHighwayPairs: severedHighwayPairs || [],
-        cooldownWaves: 3,
+        cooldownWaves: 4,
         lastSeenBatchId: (sim.scheduler && sim.scheduler.batchId) || 1,
         monthsSinceTick: 0,
         state: 'waiting',
@@ -282,6 +290,8 @@
      */
     tick(sim) {
       if (!this.zones.length) return;
+      // v9.13 @AI_RULE_3：战时（WARTIME）冻结一切民用重建倒计时与施工，等停战 WAR_END 后统一战后重建！
+      if (sim && sim.worldState === 'WARTIME') return;
       const curBatchId = (sim.scheduler && sim.scheduler.batchId) || 1;
       const batchIdle = sim.scheduler && sim.scheduler.isCurrentBatchComplete();
 
@@ -293,9 +303,9 @@
           if (curBatchId > z.lastSeenBatchId) {
             z.lastSeenBatchId = curBatchId;
             wavePassed = true;
-          } else if (batchIdle && z.monthsSinceTick >= 3) {
+          } else if (batchIdle && z.monthsSinceTick >= 4) {
             wavePassed = true;
-          } else if (z.monthsSinceTick >= 5) {
+          } else if (z.monthsSinceTick >= 6) {
             wavePassed = true;
           }
           if (wavePassed) {
@@ -303,42 +313,89 @@
             z.cooldownWaves = Math.max(0, z.cooldownWaves - 1);
           }
           if (z.cooldownWaves <= 0) {
-            this._triggerReconstruction(sim, z);
+            z.rebuildWave = 1;
+            z.maxRebuildWaves = 4; // v9.14 分 4 波渐进修复：Wave 1 主干骨架 -> Wave 2 次干加密 -> Wave 3-4 核心三级细街补全
+            z.lastWaveMonth = sim.totalMonths;
+            this._triggerReconstruction(sim, z, 1);
           }
         } else if (z.state === 'rebuilding') {
-          if (sim.totalMonths - (z.rebuildStartMonth || 0) >= 14) {
+          const sinceWave = sim.totalMonths - (z.lastWaveMonth || z.rebuildStartMonth || 0);
+          // v9.18 状态门控：检查受损局部框内上一波蓝图是否基本建成，绝不让 Wave 2(二级路) 在 Wave 1 还没修完时抢跑空转！
+          const padB = (z.radius || 320) + 260;
+          let localPlanned = 0;
+          const act = sim.activePlannedSegments || [];
+          for (let ai = 0; ai < act.length; ai++) {
+            const s = act[ai];
+            if (s.state !== 'planned') continue;
+            if (Math.abs(s.a.x - z.cx) <= padB && Math.abs(s.a.y - z.cy) <= padB) localPlanned++;
+          }
+          const prevWaveReady = (sinceWave >= 2 && localPlanned <= 12) || sinceWave >= 8;
+          if ((z.rebuildWave || 1) < (z.maxRebuildWaves || 4) && prevWaveReady) {
+            z.rebuildWave = (z.rebuildWave || 1) + 1;
+            z.lastWaveMonth = sim.totalMonths;
+            this._runDenseInfillWave(sim, z, z.rebuildWave);
+          }
+          if ((z.rebuildWave || 1) >= (z.maxRebuildWaves || 4) && sinceWave >= 5 && localPlanned <= 4) {
+            z.state = 'done';
+          } else if ((z.rebuildWave || 1) >= (z.maxRebuildWaves || 4) && sinceWave >= 10) {
             z.state = 'done';
           }
         }
       }
       this.zones = this.zones.filter((z) => z.state !== 'done');
+      if (this.zones.length === 0 && sim && sim.worldState === 'RECONSTRUCTION') {
+        sim.worldState = 'PEACE';
+      }
     }
 
     /** 执行灾后自动重建：从幸存断头 + 玩家新路接驳口重新生成重建蓝图；核弹坑额外播撒绕坑环路蓝图！ */
-    _triggerReconstruction(sim, zone) {
+    _triggerReconstruction(sim, zone, waveNum = 1) {
       zone.state = 'rebuilding';
       zone.rebuildStartMonth = sim.totalMonths;
       if (!sim.gen) return;
 
-      // 1. 如果是战术核弹坑：沿弹坑外缘（craterR + 38m）切向播撒 6 个环坑大道种子（自然长出绕弹坑环路！）
+      const tdMap = sim.targetDensityMap || null;
+      const clampTierByMap = (x, y, reqTier) => {
+        // v9.26 核打击/灾损重建严格按「当前（含核降级后）发展吸引度五档疏密」决断道路等级，彻底告别盲修！
+        if (sim.field && !sim.field.isMedieval && sim.field.getSparsityProfile) {
+          const prof = sim.field.getSparsityProfile(x, y);
+          if (prof.level >= 5) return null;               // 无吸引区：禁建
+          if (prof.level >= 3) return 'major';            // 3级青/4级蓝：仅稀疏2级骨架/探索，严禁次干与3级小街
+          if (prof.level === 2) return reqTier === 'minor' ? 'arterial' : reqTier; // 2级黄：放大2级格子，严禁3级小街
+          if (prof.level === 1 && reqTier === 'minor') {
+            // 1级橙：仅允许少量 3 级小街道 (~28%)
+            const h = Math.abs(Math.sin(x * 0.0173 + y * 0.0231)) % 1;
+            return h <= prof.minorProb ? 'minor' : 'arterial';
+          }
+          return reqTier;                                 // 0级红：全三级填满
+        }
+        if (!tdMap) return reqTier;
+        const allow = tdMap.getTier(x, y);
+        if (allow <= 0) return null;
+        if (allow === 1) return 'major';
+        if (allow === 2) return reqTier === 'minor' ? 'arterial' : reqTier;
+        return reqTier;
+      };
+      const reconTips = [];
+      const spawnLocal = (x, y, dx, dy, reqTier) => {
+        const t = clampTierByMap(x, y, reqTier || 'major');
+        if (!t || !sim.gen.spawnOutwardContinuation) return;
+        const r = sim.gen.spawnOutwardContinuation(x, y, dx, dy, t, true);
+        if (r && r._spawnedTip) reconTips.push(r._spawnedTip);
+      };
+
+      // 1. 如果是战术核弹坑：沿弹坑外缘切向播撒 6 个环坑大道种子（严格按 TargetDensityMap 守住疏密比例！）
       if (zone.type === 'nuke' && zone.craterR) {
         const ringR = zone.craterR + 42;
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2 + 0.25;
-          const rx = zone.cx + Math.cos(a) * ringR;
-          const ry = zone.cy + Math.sin(a) * ringR;
-          const tx = -Math.sin(a), ty = Math.cos(a);
-          if (sim.gen.spawnOutwardContinuation) {
-            sim.gen.spawnOutwardContinuation(rx, ry, tx, ty, 'major', true);
-          }
+          spawnLocal(zone.cx + Math.cos(a) * ringR, zone.cy + Math.sin(a) * ringR, -Math.sin(a), Math.cos(a), 'major');
         }
       }
 
-      // 2. 从所有被毁区边界幸存断头朝区内部平滑延续出重建蓝图（bypassCap=true 确保成熟期 T10 也能快速维护重建！）
+      // 2. 从所有被毁区边界幸存断头朝区内部平滑延续出重建蓝图（局部框内修复，不惊动全城！）
       for (const st of (zone.stubs || [])) {
-        if (sim.gen.spawnOutwardContinuation) {
-          sim.gen.spawnOutwardContinuation(st.x, st.y, st.dx, st.dy, st.tier || 'major', true);
-        }
+        spawnLocal(st.x, st.y, st.dx, st.dy, st.tier || 'major');
       }
 
       // 3. 扫一遍冷却期间玩家自己在灾区附近新修的道路，确保从玩家新路接驳口同步派生缝合蓝图！
@@ -346,9 +403,7 @@
         const mid = pr.pts[Math.floor(pr.pts.length / 2)];
         if (Math.hypot(mid.x - zone.cx, mid.y - zone.cy) < zone.radius + 260) {
           for (const pt of (pr.portals || [])) {
-            if (sim.gen.spawnOutwardContinuation) {
-              sim.gen.spawnOutwardContinuation(pt.x, pt.y, pt.dx, pt.dy, pr.tier || 'major', true);
-            }
+            spawnLocal(pt.x, pt.y, pt.dx, pt.dy, pr.tier || 'major');
           }
         }
       }
@@ -370,9 +425,117 @@
         sim.scheduler.activeSectorIdx = sim.scheduler.getSectorIndex(zone.cx, zone.cy);
         sim.scheduler._stallMonths = 0;
       }
-      const localH = Math.max(sim.horizonR || 0.45, Math.min(0.92, (sim.builtR || 0.35) + 0.16));
-      sim._ingestPlanned(sim.gen.expandHorizonTo(localH, sim.activeCorridors));
+      // v9.13 @AI_RULE_2：严禁调全局 expandHorizonTo()！只在受损局部包围盒内用 expandSpecificTips 精准修复！
+      const localH = Math.max(sim.horizonR || 0.45, Math.min(0.975, (sim.builtR || 0.35) + 0.16));
+      const pad = Math.max(280, (zone.radius || 220) + 280);
+      const boundsBox = { minX: zone.cx - pad, maxX: zone.cx + pad, minY: zone.cy - pad, maxY: zone.cy + pad };
+      if (reconTips.length > 0 && sim.gen.expandSpecificTips) {
+        sim._ingestPlanned(sim.gen.expandSpecificTips(reconTips, localH, sim.activeCorridors, 22, {
+          boundsBox,
+          targetDensityMap: tdMap,
+          spawnLocalCross: true,
+          maxCrossSpawns: 16,
+          denseInfill: false,
+        }));
+      }
       sim._graphDirty = true;
+    }
+
+    /**
+     * v9.14 多波次局部高密补全（Wave 2 补次干道 arterial，Wave 3-4 补三级细街 minor）：
+     * 严格读取 TargetDensityMap.getTier(x, y)——稀疏区自动跳过不补密，高密核心区按原密度分波次完整恢复！
+     */
+    _runDenseInfillWave(sim, zone, waveNum) {
+      if (!sim || !sim.gen || !sim.gen.spawnOutwardContinuation || !sim.gen.expandSpecificTips) return;
+      const tdMap = sim.targetDensityMap || null;
+      const pad = Math.max(280, (zone.radius || 220) + 260);
+      const boundsBox = { minX: zone.cx - pad, maxX: zone.cx + pad, minY: zone.cy - pad, maxY: zone.cy + pad };
+
+      // 先检查局部疏密目标图：如果该受损区本身就是稀疏区（maxTier <= 1），第 2-4 波次直接跳过！
+      if (tdMap && tdMap.getLocalDeficit) {
+        const def = tdMap.getLocalDeficit(zone.cx, zone.cy, zone.radius || 260, sim._incRoadCount, sim._incGridDim || 59, sim._incGridHalf || 6380, sim._incGridCell || 220);
+        if (def.maxTier <= 1 || def.deficitRatio < 0.12) return;
+      }
+
+      const targetTier = waveNum === 2 ? 'arterial' : 'minor';
+      const reqRank = targetTier === 'minor' ? 3 : 2;
+      const infillTips = [];
+      const minR = (zone.craterR ? zone.craterR + 28 : 20);
+      const allowAtPoint = (px, py) => {
+        if (sim.field && !sim.field.isMedieval && sim.field.getSparsityProfile) {
+          const prof = sim.field.getSparsityProfile(px, py);
+          if (targetTier === 'arterial') return prof.allowArterial;
+          if (targetTier === 'minor') {
+            if (!prof.allowMinor) return false;
+            if (prof.level === 1) {
+              const h = Math.abs(Math.sin(px * 0.0197 + py * 0.0311 + waveNum * 1.7)) % 1;
+              return h <= prof.minorProb;
+            }
+            return true;
+          }
+        }
+        return !tdMap || tdMap.getTier(px, py) >= reqRank;
+      };
+      const maxR = (zone.radius || 320) + 80;
+
+      // v9.18 Wave 2（二级道路修复）：优先把核爆边缘所有被炸断的 arterial 断头定向缝合接回环坑大道，根治二级通路坏死！
+      if (waveNum === 2) {
+        for (const st of (zone.stubs || [])) {
+          if (st.tier !== 'arterial' && st.tier !== 'major') continue;
+          if (tdMap && tdMap.getTier(st.x, st.y) < 2) continue;
+          const rStub = sim.gen.spawnOutwardContinuation(st.x, st.y, st.dx, st.dy, 'arterial', true);
+          if (rStub && rStub._spawnedTip) infillTips.push(rStub._spawnedTip);
+        }
+        // 同时沿弹坑外缘环带播撒 4 条切向二级联络道，把断掉的二级主干连成完整环网！
+        if (zone.type === 'nuke' && zone.craterR) {
+          const artRingR = zone.craterR + 95;
+          for (let k = 0; k < 4; k++) {
+            const a = (k / 4) * Math.PI * 2 + 0.6;
+            const rx = zone.cx + Math.cos(a) * artRingR, ry = zone.cy + Math.sin(a) * artRingR;
+            if (tdMap && tdMap.getTier(rx, ry) < 2) continue;
+            const rArt = sim.gen.spawnOutwardContinuation(rx, ry, -Math.sin(a), Math.cos(a), 'arterial', true);
+            if (rArt && rArt._spawnedTip) infillTips.push(rArt._spawnedTip);
+          }
+        }
+      }
+
+      // 从受损圈内已建好的主干/次干路段中采样正交侧向补密种子（严格限制在局部包围盒内）
+      const roads = sim.timedRoads || [];
+      for (let i = 0; i < roads.length && infillTips.length < 18; i++) {
+        const r = roads[i];
+        if (!r.pts || r.pts.length < 3) continue;
+        if (targetTier === 'arterial' && r.tier === 'minor') continue;
+        const pts = r.pts;
+        for (let k = 1; k < pts.length - 1 && infillTips.length < 18; k += 2) {
+          const p = pts[k];
+          if (p.birthT > 0.5) continue;
+          const dist = Math.hypot(p.x - zone.cx, p.y - zone.cy);
+          if (dist < minR || dist > maxR) continue;
+          if (tdMap && tdMap.getTier(p.x, p.y) < reqRank) continue;
+          const prev = pts[k - 1], next = pts[k + 1];
+          const dx = next.x - prev.x, dy = next.y - prev.y;
+          const dl = Math.hypot(dx, dy);
+          if (dl < 5) continue;
+          const side = ((i + k + waveNum) % 2 === 0) ? 1 : -1;
+          const nx = (-dy / dl) * side, ny = (dx / dl) * side;
+          const sx = p.x + nx * 18, sy = p.y + ny * 18;
+          if (!allowAtPoint(sx, sy)) continue;
+          const created = sim.gen.spawnOutwardContinuation(p.x, p.y, nx, ny, targetTier, true);
+          if (created && created._spawnedTip) infillTips.push(created._spawnedTip);
+        }
+      }
+
+      if (infillTips.length > 0) {
+        const localH = Math.max(sim.horizonR || 0.5, 0.96);
+        sim._ingestPlanned(sim.gen.expandSpecificTips(infillTips, localH, sim.activeCorridors, 16, {
+          boundsBox,
+          targetDensityMap: tdMap,
+          spawnLocalCross: true,
+          maxCrossSpawns: 20,
+          denseInfill: true,
+        }));
+        sim._graphDirty = true;
+      }
     }
 
     /** 渲染待重建区（延迟 3 波倒计时）与重建进行中状态 */
@@ -408,7 +571,7 @@
         const spC = renderer.worldToScreen(zn.cx, zn.cy - (zn.type === 'nuke' ? (zn.craterR || 120) + 45 : 0));
         const tag = isWait
           ? (zn.type === 'nuke' ? `☢ 核灾重建倒计时 ${zn.cooldownWaves} 波` : (zn.type === 'war' ? `⚔ 战乱废墟 · 待重建 ${zn.cooldownWaves} 波` : `✂ 已拆除 · 待重建 ${zn.cooldownWaves} 波`))
-          : '🏗 灾后蓝图重建中…';
+          : `🏗 灾后重建 第${zn.rebuildWave || 1}/${zn.maxRebuildWaves || 4}波…`;
         ctx.setLineDash([]);
         ctx.font = '700 10.5px system-ui, sans-serif';
         const tw = ctx.measureText(tag).width + 12;

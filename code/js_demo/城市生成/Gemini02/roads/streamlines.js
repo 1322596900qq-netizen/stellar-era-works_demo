@@ -63,6 +63,10 @@
      * @param {number} [excludeStreamId=-1] - 需要忽略的自身流线 ID
      * @returns {{x: number, y: number, id: number, dist: number}|null} 最近点信息或 null
      */
+    hasNear(x, y, radius, excludeStreamId = -1) {
+      return Boolean(this.findNearest(x, y, radius, excludeStreamId));
+    }
+
     findNearest(x, y, radius, excludeStreamId = -1) {
       const r2 = radius * radius;
       const cx0 = Math.floor((x - radius) / this.cellSize), cx1 = Math.floor((x + radius) / this.cellSize);
@@ -653,9 +657,9 @@
       } : (() => {
         const mp = this.field.morphParams || {};
         return {
-          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 22, maxSteps: 175, maxRoads: 620, minDensity: mp.majorMinD || 0.22, fringeSteps: 0, snapToHigher: false },
-          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 16, maxSteps: 80, maxRoads: 920, minDensity: mp.arterialMinD || 0.45, fringeSteps: 0, snapToHigher: false },
-          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.58, stepLen: 14, maxSteps: 36, maxRoads: 1850, minDensity: mp.minorMinD || 0.66, fringeSteps: 0, snapToHigher: true },
+          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 22, maxSteps: 175, maxRoads: 780, minDensity: 0.10, fringeSteps: 0, snapToHigher: false },
+          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 16, maxSteps: 80, maxRoads: 1150, minDensity: 0.38, fringeSteps: 0, snapToHigher: false },
+          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.58, stepLen: 14, maxSteps: 38, maxRoads: 2400, minDensity: 0.58, fringeSteps: 0, snapToHigher: true },
         };
       })();
 
@@ -801,6 +805,12 @@
       const isMajor = Math.abs(ux * vMaj.x + uy * vMaj.y) >= Math.abs(ux * vMin.x + uy * vMin.y);
       const targetGrid = isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
 
+      // v9.15 根治叠罗汉“成一坨”：播种前严格检测前方 dSep 间距，已有同向/密集路网时直接拒绝，绝不原地叠加！
+      const probeD = Math.max(38, cfg.dTest * 0.9);
+      const px2 = sx + ux * probeD, py2 = sy + uy * probeD;
+      if (targetGrid.hasNear(px2, py2, cfg.dSep * 0.54)) return null;
+      if (targetGrid.hasNear(ox, oy, cfg.dTest * 0.48)) return null;
+
       const sid = this.nextStreamId++;
       // 首点紧贴旧路末端 (sx, sy)，保证 100% 无缝不断连！
       const p0 = { x: sx, y: sy, birthT: 0, state: 'built' };
@@ -819,7 +829,7 @@
         x: ox, y: oy, sx: ox, sy: oy,
         dir: { x: ux, y: uy },
         step: 1,
-        graceSteps: 6,
+        graceSteps: 2, // v9.15 仅保留 2 步(~40m)脱离母路口保护，彻底杜绝 6 步(120m)盲穿已有路网叠成一坨！
         maxSteps: Math.max(8, Math.round(cfg.maxSteps * 1.15)),
         personalBudget: 1.15,
         alive: true,
@@ -887,14 +897,17 @@
       const s3 = mpS.sparse3xScale || 2.6;
       const s4 = mpS.sparse4xScale || 3.6;
       let suburbanScale = 1.0;
-      if (!this.field.isMedieval && !isStarter) {
-        if (d0 < 0.31) {
-          suburbanScale = s3 + Math.min(s4 - s3 + 0.3, ((0.31 - d0) / 0.09) * (s4 - s3 + 0.3));
-        } else if (d0 < 0.47) {
-          suburbanScale = 1.85 + ((0.47 - d0) / 0.16) * (s3 - 1.85);
-        } else if (d0 < 0.68) {
-          suburbanScale = 1.20 + ((0.68 - d0) / 0.21) * 0.65;
+      if (!this.field.isMedieval && this.field.getSparsityProfile) {
+        const prof0 = this.field.getSparsityProfile(sx, sy);
+        if (prof0.level >= 5) return null;
+        if (tier === 'arterial' && !prof0.allowArterial) return null;
+        if (tier === 'minor') {
+          if (!prof0.allowMinor) return null;
+          if (prof0.minorProb < 0.99 && !isStarter && hashSeed(sx, sy, this.nextStreamId + this.field.seed) > prof0.minorProb) {
+            return null;
+          }
         }
+        if (!isStarter) suburbanScale = prof0.sepScale;
       }
       const effSep = cfg.dSep * suburbanScale;
       const targetGrid = isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
@@ -995,23 +1008,46 @@
     /**
      * v9.11 T10 局部外扩专用积分器：仅对新播撒的 2~3 个 tip 局部推进，绝不扫描旧队列和全图活跃端点（136ms → <2ms）。
      */
-    expandSpecificTips(tips, waveT, corridors, maxStepsPerTip = 22) {
+    expandSpecificTips(tips, waveT, corridors, maxStepsPerTip = 22, opts = null) {
       const newlyPlanned = [];
       if (!tips || !tips.length) return newlyPlanned;
-      const tipSet = new Set(tips);
-      for (const tip of tips) {
+      const boundsBox = opts && opts.boundsBox ? opts.boundsBox : null;
+      const tdMap = opts && opts.targetDensityMap ? opts.targetDensityMap : null;
+      const spawnLocalCross = Boolean(opts && opts.spawnLocalCross);
+      const tierRank = (t) => (t === 'minor' ? 3 : (t === 'arterial' ? 2 : 1));
+      const queue = tips.slice();
+      const tipSet = new Set(queue);
+      let crossSpawned = 0;
+      const maxCrossSpawns = spawnLocalCross ? (opts && opts.maxCrossSpawns !== undefined ? opts.maxCrossSpawns : 10) : 0;
+
+      for (let qi = 0; qi < queue.length; qi++) {
+        const tip = queue[qi];
         if (!tip || !tip.alive) continue;
         const tier = tip.tier || 'major';
+        const tRank = tierRank(tier);
         const cfg = tip.cfg;
         const targetGrid = tip.isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
         let steps = 0;
         while (tip.alive && steps < maxStepsPerTip) {
           if (window.PerfStats) window.PerfStats.streamSteps++;
           const next = this._rk4Step(tip.x, tip.y, tip.isMajor, tip.dir, cfg.stepLen);
-          if (!this.isInsideHorizon(next.x, next.y, waveT, corridors, tier)) break;
-          const density = this.field.urbanDensity(next.x, next.y);
-          const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
-          if (density < localMinD) { tip.alive = false; break; }
+          if (boundsBox && (next.x < boundsBox.minX || next.x > boundsBox.maxX || next.y < boundsBox.minY || next.y > boundsBox.maxY)) {
+            tip.alive = false; break;
+          }
+          if (!boundsBox && !this.isInsideHorizon(next.x, next.y, waveT, corridors, tier)) break;
+          if (tdMap && tdMap.getTier(next.x, next.y) < tRank) {
+            tip.alive = false; break;
+          }
+          if (!this.field.isMedieval && this.field.getSparsityProfile) {
+            const profE = this.field.getSparsityProfile(next.x, next.y);
+            if (profE.level >= 5) { tip.alive = false; break; }
+            if (tier === 'minor' && !profE.allowMinor) { tip.alive = false; break; }
+            if (tier === 'arterial' && !profE.allowArterial) { tip.alive = false; break; }
+          } else {
+            const density = this.field.urbanDensity(next.x, next.y);
+            const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
+            if (density < localMinD) { tip.alive = false; break; }
+          }
           if (this.field.farmlandRef && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
             tip.alive = false; break;
           }
@@ -1050,6 +1086,26 @@
           tip.dir = next.dir;
           tip.step++;
           steps++;
+          const crossStride = (opts && opts.denseInfill) ? 3 : 5;
+          if (spawnLocalCross && crossSpawned < maxCrossSpawns && steps >= 3 && (steps % crossStride === 0)) {
+            const allowedT = tdMap ? tdMap.getTier(next.x, next.y) : 1;
+            const cTier = allowedT >= 3 ? 'minor' : (allowedT >= 2 ? 'arterial' : 'major');
+            if (allowedT >= 1) {
+              const side = (crossSpawned % 2 === 0) ? 1 : -1;
+              const pxDir = -next.dir.y * side, pyDir = next.dir.x * side;
+              const cCfg = this._hCfgs[cTier];
+              const probeX = next.x + pxDir * Math.max(32, (cCfg ? cCfg.dTest : 32) * 0.85);
+              const probeY = next.y + pyDir * Math.max(32, (cCfg ? cCfg.dTest : 32) * 0.85);
+              const cRoad = (cCfg && !this._hAllGrid.hasNear(probeX, probeY, cCfg.dTest * 0.72))
+                ? this.spawnOutwardContinuation(next.x, next.y, pxDir, pyDir, cTier, true)
+                : null;
+              if (cRoad && cRoad._spawnedTip) {
+                queue.push(cRoad._spawnedTip);
+                tipSet.add(cRoad._spawnedTip);
+                crossSpawned++;
+              }
+            }
+          }
           if (tip.step >= tip.maxSteps) { tip.alive = false; break; }
         }
         if (!tip.alive && !this.field.isMedieval) {
@@ -1116,32 +1172,16 @@
                 tip.alive = false;
                 break;
               }
-              if (!this.field.isMedieval) {
-                // 现代郊区禁止细密支路乱窜：minor 只允许在主城内圈(<1450m)或副中心/卫星镇核心(<320m)出现
-                if (tier === 'minor') {
-                  const mhM = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
-                  const dMainM = Math.hypot(next.x - mhM.x, next.y - mhM.y);
-                  let nearCenter = dMainM < 1450;
-                  if (!nearCenter && this.field.hubs) {
-                    for (let hi = 1; hi < this.field.hubs.length; hi++) {
-                      if (Math.hypot(next.x - this.field.hubs[hi].x, next.y - this.field.hubs[hi].y) < 320) { nearCenter = true; break; }
-                    }
-                  }
-                  if (!nearCenter && this.field.subcentersRef) {
-                    for (let si = 0; si < this.field.subcentersRef.length; si++) {
-                      const scRef = this.field.subcentersRef[si];
-                      const limR = scRef.level === 1 ? 2400 : 440;
-                      if (Math.hypot(next.x - scRef.x, next.y - scRef.y) < limR) { nearCenter = true; break; }
-                    }
-                  }
-                  if (!nearCenter) { tip.alive = false; break; }
-                }
-                // 现代防外缘毛胡须：仅在极低密度外缘且走过超过一个大疏街区（>=24步 ~530m）仍无任何交叉时才终止剪尾，
-                // 保证 3级/4级稀疏张量网格能自然向外闭合生长并温柔靠近卫星城！
-                const localCheckR = density < 0.30 ? cfg.dSep * 3.5 : density < 0.46 ? cfg.dSep * 2.5 : cfg.dSep * 1.6;
-                if (tip.step >= 18 && density < 0.27 && !this.hasCrossRoadNear(next.x, next.y, tip.sid, localCheckR)) {
+              if (!this.field.isMedieval && this.field.getSparsityProfile) {
+                const profN = this.field.getSparsityProfile(next.x, next.y);
+                if (profN.level >= 5) { tip.alive = false; break; }
+                if (tier === 'minor' && !profN.allowMinor) { tip.alive = false; break; }
+                if (tier === 'arterial' && !profN.allowArterial) { tip.alive = false; break; }
+                // 3级青区保留原版干净交叉检查防毛刺；仅 4 级蓝区允许顺张量场弯曲向外探索（不强制闭合）
+                if (profN.level === 3 && tip.step >= 20 && !this.hasCrossRoadNear(next.x, next.y, tip.sid, cfg.dSep * 3.2)) {
                   tip.alive = false; break;
                 }
+                if (profN.allowOpenExplore && tip.step >= 22) { tip.alive = false; break; }
               }
               if (this.field.isMedieval) {
                 // 1. Stone Wall Isolation: inner alleys never pierce out; outer lanes never enter wall masonry

@@ -484,7 +484,7 @@
         }
         field.addHub(spH.x, spH.y, 2300, 1.0, {
           role: 'main',
-          label: '⚓ 老城主城核（海峡西/南岸）',
+          label: '⚓ 滨海主城核',
           startT: 0,
         });
         const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];

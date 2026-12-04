@@ -62,12 +62,14 @@
       this._seq = 1;
       this.urbanGreenEnabled = true;
       this.urbanGreenSeedOffset = 0;
+      this.terrainVersion = 1;
     }
 
     clear() {
       this.features = [];
       this.ports = [];
       this.portPortals = [];
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       if (this.bayField) this.bayField.clear();
     }
 
@@ -96,6 +98,7 @@
         radius: Math.max(rx, ry),
         poly,
       };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -113,6 +116,7 @@
         poly,
         innerPoly,
       };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -121,6 +125,7 @@
     addMountain(cx, cy, radius, seed = 303) {
       const poly = this._buildOrganicPoly(cx, cy, radius, radius * 0.85, 16, 0.25, seed + this._seq * 41);
       const feat = { id: `mtn_${this._seq++}`, type: 'mountain', cx, cy, radius, poly };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -128,6 +133,7 @@
     /** 添加海港水域与自然弯曲海岸线（复用统一天堑阻挡 + 岸线切向张量引导成滨海大道） */
     addSeaCoast(coastPts, side = 'south') {
       const feat = { id: `sea_${this._seq++}`, type: 'sea', side, coastPts, cx: 0, cy: 3000, radius: 1e6, poly: null };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -164,6 +170,7 @@
     /** 预留：添加河流带地形 */
     addRiver(centerPts, halfWidth = 55) {
       const feat = { id: `river_${this._seq++}`, type: 'river', pts: centerPts, halfWidth, cx: 0, cy: 0, radius: 1e6, poly: null };
+      this.terrainVersion = (this.terrainVersion || 0) + 1;
       this.features.push(feat);
       return feat;
     }
@@ -283,7 +290,8 @@
           ? marshNames[idxK % marshNames.length]
           : (kind === 'urban_lake' ? lakeNames[idxK % lakeNames.length] : hillNames[idxK % hillNames.length]);
 
-        this.features.push({
+        this.terrainVersion = (this.terrainVersion || 0) + 1;
+      this.features.push({
           id: `${kind}_${this._seq++}`,
           type: kind,
           urbanGreen: true,

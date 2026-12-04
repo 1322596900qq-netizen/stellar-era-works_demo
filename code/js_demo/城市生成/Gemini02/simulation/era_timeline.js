@@ -11,12 +11,6 @@
   /**
    * 统计位于主城半径 rMax 内的现代已建路段数（防止被 5km 远郊小镇欺骗主城规模判断）。
    */
-  function stageStayMonths(sim, id) {
-    const st = sim && sim.timeline && sim.timeline.stages && sim.timeline.stages.find((x) => x.id === id);
-    if (!st || st.triggerMonth == null) return 0;
-    return Math.max(0, (sim.totalMonths || 0) - st.triggerMonth);
-  }
-
   function isBayActive(sim) {
     return Boolean(sim && sim.field && sim.field.terrain && sim.field.terrain.bayField && sim.field.terrain.bayField.active);
   }
@@ -74,17 +68,21 @@
         desc: '4 条一级商道全部铺通且 4 个近郊资源村路网建完后，才进 T04 砌城墙',
         canAdvance(sim) {
           const nearCount = (sim._corridorOrder || []).length || 4;
-          const allTradeBuilt = (sim.tradeRoads || []).filter((t) => t.kind === 'resource').length >= nearCount
+          const skipped = (sim._skippedTradeHubIdx && sim._skippedTradeHubIdx.size) || 0;
+          const effNear = Math.max(1, nearCount - skipped);
+          const allTradeBuilt = (sim.tradeRoads || []).filter((t) => t.kind === 'resource').length >= effNear
             && (sim.tradeRoads || []).every((t) => t.state === 'built');
-          const allVillagesAct = sim._activatedHubIndices.size >= nearCount + 1;
-          const req = isBayActive(sim) ? 190 : 300;
+          const allVillagesAct = sim._activatedHubIndices.size >= effNear + 1;
+          const req = isBayActive(sim) ? 180 : 260;
           return allTradeBuilt && allVillagesAct && sim.stats.builtSegs >= req && sim.isCurrentStageBlueprintsDone();
         },
         getProgress(sim) {
           const nearCount = (sim._corridorOrder || []).length || 4;
+          const skipped = (sim._skippedTradeHubIdx && sim._skippedTradeHubIdx.size) || 0;
+          const effNear = Math.max(1, nearCount - skipped);
           const builtTr = (sim.tradeRoads || []).filter((t) => t.kind === 'resource' && t.state === 'built').length;
           const rem = (sim.scheduler && sim.scheduler.buildableRoadCount) || 0;
-          return `商道完工 ${builtTr}/${nearCount} · 村落路网 ${sim.stats.builtSegs}/300 · 蓝图 ${rem} 街`;
+          return `商道完工 ${builtTr}/${effNear} · 村落路网 ${sim.stats.builtSegs}/260 · 蓝图 ${rem} 街`;
         },
       },
       {
@@ -156,7 +154,7 @@
           const reqSegs = bay ? 650 : 1500;
           const reqMon = bay ? 12 : 18;
           const innerBuilt = countInnerModernBuilt(sim, 3200);
-          return (mAge >= reqMon && innerBuilt >= reqSegs) || stageStayMonths(sim, 'T07') >= 42;
+          return mAge >= reqMon && innerBuilt >= reqSegs;
         },
         getProgress(sim) {
           const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
@@ -170,86 +168,79 @@
       {
         id: 'T08',
         code: '08',
-        name: '疏密走廊连通最外层卫星镇',
+        name: '卫星小镇发育与双通道走廊贯通',
         era: 'modern',
-        desc: '主城成型、远郊卫星镇全通且涌现副中心后，启动高速立项',
+        desc: '至少 2 座远郊卫星镇沿张量场发育至直径 ≥500m 且与主城连通 ≥2 条地面走廊后，才解锁高速与第二一级中心',
         canAdvance(sim) {
-          const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
+          const cp = sim.getT08CorridorProgress ? sim.getT08CorridorProgress() : { totalFar: 0, readyTowns: 2, corridorTowns: 2, needTowns: 2 };
           const bay = isBayActive(sim);
-          const reqSegs = bay ? 1050 : 2400;
-          const reqSubs = bay ? 1 : 2;
-          const reqMon = bay ? 24 : 36;
-          const farTotal = (sim._corridorOrder || []).length;
-          const farActive = Math.max(0, sim._activatedHubIndices.size - 1);
-          const innerBuilt = countInnerModernBuilt(sim, bay ? 4200 : 3600);
-          return (farActive >= farTotal && innerBuilt >= reqSegs && sim.subcenters.length >= reqSubs && mAge >= reqMon) || stageStayMonths(sim, 'T08') >= 54;
+          const minSegs = bay ? 1100 : 2100;
+          const townsOk = cp.totalFar === 0 || (cp.readyTowns >= cp.needTowns && cp.corridorTowns >= cp.needTowns);
+          return townsOk && countInnerModernBuilt(sim, bay ? 4200 : 3600) >= minSegs;
         },
         getProgress(sim) {
+          const cp = sim.getT08CorridorProgress ? sim.getT08CorridorProgress() : { totalFar: 0, readyTowns: 0, corridorTowns: 0, needTowns: 2 };
           const bay = isBayActive(sim);
-          const reqSegs = bay ? 1050 : 2400;
-          const reqSubs = bay ? 1 : 2;
-          const farTotal = (sim._corridorOrder || []).length;
-          const farActive = Math.max(0, sim._activatedHubIndices.size - 1);
-          const innerBuilt = countInnerModernBuilt(sim, bay ? 4200 : 3600);
-          return `远郊小镇 ${farActive}/${farTotal} · 主城 ${innerBuilt}/${reqSegs} · 副中心 ${sim.subcenters.length}/${reqSubs}`;
+          const minSegs = bay ? 1100 : 2100;
+          return `达标小镇(≥500m) ${cp.readyTowns}/${cp.needTowns} · 双通道走廊 ${cp.corridorTowns}/${cp.needTowns} · 主城 ${countInnerModernBuilt(sim, bay ? 4200 : 3600)}/${minSegs}`;
         },
       },
       {
         id: 'T09',
         code: '09',
-        name: '现代高速按需蓝图规划与修建',
+        name: '第二一级中心立项与规模门槛高速',
         era: 'modern',
-        desc: '城市成型后按真实拥堵痛点逐条出 C¹ Hermite 蓝图 → 施工 → 永久锁定',
+        desc: '立项高新一级中心，仅对直径 ≥1.0km 的成熟城镇/中心按需修建高速；待高新直径 ≥3.0km 且含 ≥2 座自有二级中心后进 T10',
         canAdvance(sim) {
-          const farTotal = (sim._corridorOrder || []).length;
-          const builtC = (sim.field.highwayNet && sim.field.highwayNet._corridorSeq) || 0;
-          const noBp = (sim.field.highwayNet.plannedCorridors || []).length === 0;
-          const stay = stageStayMonths(sim, 'T09');
-          return (builtC >= farTotal + 2 && noBp) || (builtC >= 2 && noBp && stay >= 36) || (noBp && stay >= 60);
+          const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
+          const bay = isBayActive(sim);
+          if (!bay) return p1.exists && p1.diamM >= 3000 && p1.ownL2 >= 2;
+          // 海湾地形受大面积海峡水域挤压：高新达 2.2km+1副中心，或在 T09 稳健发育满 180 月且高速网成型后进入 T10（解锁海港船坞/铁路/第三核）
+          const t09Obj = sim.timeline && sim.timeline.stages.find((x) => x.id === 'T09');
+          const stay = sim.totalMonths - ((t09Obj && t09Obj.triggerMonth) || sim.totalMonths);
+          return (p1.exists && p1.diamM >= 2200 && p1.ownL2 >= 1) || (stay >= 180 && (sim.timedHighways || []).length >= 24);
         },
         getProgress(sim) {
-          const farTotal = (sim._corridorOrder || []).length;
-          const builtC = (sim.field.highwayNet && sim.field.highwayNet._corridorSeq) || 0;
-          const bpN = (sim.field.highwayNet && sim.field.highwayNet.plannedCorridors) ? sim.field.highwayNet.plannedCorridors.length : 0;
-          return `高速走廊 ${builtC}/${farTotal + 2} 条 · 施工蓝图 ${bpN} 条`;
+          const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
+          const km = (p1.diamM / 1000).toFixed(2);
+          return p1.exists
+            ? `高新直径 ${km}/3.00km · 归属二级中心 ${p1.ownL2}/2 · 高速 ${(sim.timedHighways || []).length} 段`
+            : `等待立项第二一级中心 · 资金 ${Math.round(sim.treasury || 0)}`;
         },
       },
       {
         id: 'T10',
         code: '10',
-        name: '综合交通枢纽、铁路与港口蓝图修建',
+        name: '第三一级中心选址与三核联动规划',
         era: 'modern',
-        desc: '高速网成型后立项中心交通枢纽站、乡镇小站、港铁联运与逐月铺轨蓝图（造价高于高速，工期更缓）',
+        desc: '第二一级中心直径达 3km 并带 2 座自有副中心后，正式触发第三一级中心（天府）选址规划与全网高速合龙',
+        onEnter(sim) {
+          sim._t10EnterMonth = sim.totalMonths;
+          sim._nextSubcenterTryMonth = sim.totalMonths;
+        },
         canAdvance(sim) {
-          const rn = sim.railNet;
-          if (!rn || !rn.lines || rn.lines.length === 0) return false;
-          const allDone = rn.lines.every((l) => l.state === 'built' || (l.buildProgress || 0) >= 0.99);
-          const t10Obj = sim.timeline && sim.timeline.stages.find((st) => st.id === 'T10');
-          const stay = sim.totalMonths - ((t10Obj && t10Obj.triggerMonth) || sim.totalMonths);
-          return (allDone && stay >= 4) || stageStayMonths(sim, 'T10') >= 36;
+          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
+          const age = sim.totalMonths - (sim._t10EnterMonth || sim.totalMonths);
+          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
+          return (p1Cnt >= 2 && age >= 6 && hw >= 6) || age >= 24;
         },
         getProgress(sim) {
-          const rn = sim.railNet;
-          const total = (rn && rn.lines) ? rn.lines.length : 0;
-          const built = (rn && rn.lines) ? rn.lines.filter((l) => l.state === 'built' || (l.buildProgress || 0) >= 0.99).length : 0;
-          const stCnt = (rn && rn.stations) ? rn.stations.length : 0;
-          const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0;
-          return `枢纽/小站 ${stCnt} 座 · 铁路完工 ${built}/${total} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
+          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
+          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `一级中心 ${p1Cnt + 1}/3 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
         },
       },
       {
         id: 'T11',
         code: '11',
-        name: '多核稳态与海陆综合交通合龙',
+        name: '三核稳态与全网高速走廊合龙',
         era: 'modern',
-        desc: '主城绕城高速、全城铁路枢纽与海港航运网络全面稳态运行',
-        canAdvance() {
-          return false; // 终态
-        },
+        desc: '全图进入三核稳态：局部去时间化模型持续补齐未饱和辐射带，事件驱动局部灾损维护',
+        canAdvance() { return false; },
         getProgress(sim) {
-          const s = sim.stats || {};
-          const rn = sim.railNet;
-          return `高速 ${s.highways || 0} 段 · 铁路 ${(rn && rn.lines) ? rn.lines.length : 0} 线 · 3向${s.jct3Way || 0}/4向${s.jct4Way || 0}`;
+          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
+          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `已建 ${sim.stats.builtSegs} 段 · ${p1Cnt + 1}一级中心 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
         },
       },
     ];

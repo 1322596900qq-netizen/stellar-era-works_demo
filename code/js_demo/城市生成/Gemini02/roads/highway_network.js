@@ -599,7 +599,7 @@
       return { ok: true, lengthM: Math.round(routeLen) };
     }
 
-    advanceBlueprints(sim, stepFraction = 0.22) {
+    advanceBlueprints(sim, stepFraction = 0.52) {
       let changed = false;
       const completedIds = new Set();
       for (const bp of this.plannedCorridors) {
@@ -736,9 +736,11 @@
       const bayObj = (tm && tm.bayField && tm.bayField.active) ? tm.bayField : null;
       const featLen = tm && tm.features ? tm.features.length : 0;
       const parkLen = tm && tm.parks ? tm.parks.length : 0;
+      const tVer = (tm && tm.terrainVersion) || 0;
       if (!this._staticTerrCache || this._staticTerrCache.len !== totalCells ||
           this._staticTerrCache.bayObj !== bayObj || this._staticTerrCache.featLen !== featLen ||
-          this._staticTerrCache.parkLen !== parkLen || this._staticTerrCache.tmRef !== tm) {
+          this._staticTerrCache.parkLen !== parkLen || this._staticTerrCache.tVer !== tVer ||
+          this._staticTerrCache.tmRef !== tm) {
         const stBlk = (this._staticTerrCache && this._staticTerrCache.len === totalCells)
           ? this._staticTerrCache.blocked : new Uint8Array(totalCells);
         const stCost = (this._staticTerrCache && this._staticTerrCache.len === totalCells)
@@ -759,7 +761,7 @@
             }
           }
         }
-        this._staticTerrCache = { len: totalCells, bayObj, featLen, parkLen, tmRef: tm, blocked: stBlk, cost: stCost };
+        this._staticTerrCache = { len: totalCells, bayObj, featLen, parkLen, tVer, tmRef: tm, blocked: stBlk, cost: stCost };
       }
       const stBlk = this._staticTerrCache.blocked;
       const stCost = this._staticTerrCache.cost;
@@ -897,21 +899,7 @@
             tPenalty = dot > 0 ? turnPen * 0.45 : turnPen * 1.4;
           }
 
-          let tensorMul = 1.0;
-          const gField = grid && grid.field;
-          if (gField && gField.sample) {
-            const wpN = toWorld(nx, ny);
-            const tSamp = gField.sample(wpN.x, wpN.y);
-            if (tSamp && tSamp.getMajor) {
-              const maj = tSamp.getMajor();
-              const dLen = dirs[d][2] || 1;
-              const ux = dirs[d][0] / dLen, uy = dirs[d][1] / dLen;
-              const align = Math.max(Math.abs(ux * maj.x + uy * maj.y), Math.abs(ux * -maj.y + uy * maj.x));
-              const mis = (1.0 - align) / 0.2929;
-              tensorMul = 1.0 + 0.26 * (mis - 0.35);
-            }
-          }
-          const stepCost = dirs[d][2] * cVal * tensorMul + tPenalty;
+          const stepCost = dirs[d][2] * cVal + tPenalty;
           const tentG = gScore[cur.idx] + stepCost;
           if (tentG < gScore[nIdx]) {
             gScore[nIdx] = tentG;
@@ -937,7 +925,7 @@
       raw[0] = { x: start.x, y: start.y };
       raw[raw.length - 1] = { x: end.x, y: end.y };
 
-      // 简化 + 工程化局部拐角倒圆 + 温和张量场微弯松弛（打破 8 方向锁死的 sinuosity=1.0000 死直线，保持高速大半径特性）
+      // 简化 + 工程化局部拐角倒圆 + 温和张量场微弯松弛（合入 Gemini02：打破死直线，保持高速大半径特性）
       const simplified = douglasPeucker(raw, 92);
       const filleted = filletPolyline(simplified, params.turnRadiusSmooth || 300);
       const resampled = resamplePolyline(filleted, 105);
@@ -960,7 +948,6 @@
               const dot = v.x * ux + v.y * uy;
               if (dot > bestDot) { bestDot = dot; bestV = v; }
             }
-            // 将中点朝张量主/次方向柔和牵引（严格限制步幅 <= 18m 且不落水、不穿山）
             const nx = -uy, ny = ux;
             const crossErr = bestV.x * nx + bestV.y * ny;
             const shift = Math.max(-18, Math.min(18, crossErr * 34));
@@ -972,7 +959,6 @@
             resampled[i].x = candX;
             resampled[i].y = candY;
           }
-          // 轻度拉普拉斯平滑保大半径（杜绝局部小抖动）
           for (let i = 2; i < resampled.length - 2; i++) {
             resampled[i].x = resampled[i].x * 0.62 + (resampled[i - 1].x + resampled[i + 1].x) * 0.19;
             resampled[i].y = resampled[i].y * 0.62 + (resampled[i - 1].y + resampled[i + 1].y) * 0.19;
@@ -1155,7 +1141,7 @@
       const subs = sim.subcenters || [];
       for (let i = 0; i < subs.length; i++) {
         const s = subs[i];
-        // v9.4 仅为主城级一级中心与前 4 个二级中心设外缘高速门户（偏移 540m / 440m，绝不直插中心！）
+        if (sim.getNodeBuiltDiameter && sim.getNodeBuiltDiameter(s.x, s.y, s.level === 1 ? 1800 : 1200) < 1000) continue;
         if (s.level !== 1 && i >= 6) continue;
         const offDist = s.level === 1 ? 540 : 440;
         const sr = Math.hypot(s.x - mainHub.x, s.y - mainHub.y) || 1;
@@ -1165,7 +1151,7 @@
           id: `sub_${i}`, x: offX, y: offY,
           pop: s.level === 1 ? 24000 : 15000,
           jobs: s.level === 1 ? 42000 : 25000,
-          kind: 'sub',
+          kind: s.level === 1 ? 'primary' : 'sub',
           label: `${s.label || '副中心'}高速门户`,
         });
       }
@@ -1198,6 +1184,8 @@
         const h = hubs[i];
         if (h === mainHub || h.era === 'medieval_near') continue;
         if (!activeSet.has(i)) continue;
+        const hChk = (sim.field && sim.field.hubs || [])[i];
+        if (hChk && sim.getNodeBuiltDiameter && sim.getNodeBuiltDiameter(hChk.x, hChk.y, 1200) < 1000) continue;
         nodes.push({
           id: `town_${i}`, x: h.x, y: h.y,
           pop: 9500, jobs: 25000, kind: 'town', label: h.label || `卫星镇${i}`,
@@ -1288,17 +1276,29 @@
      */
     planNextCorridor(sim, overrideParams) {
       const params = Object.assign({}, this.hwParams, overrideParams || {});
-      const maxC = params.maxCorridors || DEFAULT_HW_PARAMS.maxCorridors;
-      if (this._corridorSeq >= maxC + 3) return false;
-      if (this._corridorSeq >= maxC) {
-        // 超过常规配额后，仅允许执行主城断头消灭/环线合龙
-        const gOnly = this._buildCostGrid(sim, params);
-        return this._tryCloseUrbanRingOrStub(sim, gOnly, params);
-      }
+      const baseMaxC = params.maxCorridors || DEFAULT_HW_PARAMS.maxCorridors;
 
       const grid = this._buildCostGrid(sim, params);
       const nodes = this._collectRealDemandNodes(sim, grid);
       if (nodes.length < 2) return false;
+
+      // v9.24 废除写死 13 条高速硬上限！按活跃需求节点动态扩容，且只要存在未通高速的成熟一级中心/副中心/卫星镇，绝不封顶拒建！
+      const distNodeToHwPre = (nd) => {
+        let best = 1e9;
+        for (const e of this.edges) {
+          for (let k = 0; k < e.pts.length - 1; k++) {
+            const d = distToSeg(nd.x, nd.y, e.pts[k], e.pts[k + 1]).dist;
+            if (d < best) best = d;
+          }
+        }
+        return best;
+      };
+      const hasUnconnectedMajor = nodes.some((nd) => (nd.kind === 'primary' || nd.kind === 'sub' || nd.kind === 'town') && distNodeToHwPre(nd) > 700);
+      const dynMaxC = Math.max(baseMaxC, 12 + nodes.length * 2);
+      if (!hasUnconnectedMajor && this._corridorSeq >= dynMaxC + 4) return false;
+      if (!hasUnconnectedMajor && this._corridorSeq >= dynMaxC) {
+        return this._tryCloseUrbanRingOrStub(sim, grid, params);
+      }
 
       const curT = this._estimateCurrentTravelMatrix(nodes);
       const HW_SPEED = 3.5;
@@ -1321,7 +1321,7 @@
       };
       const unconnectedTownIds = new Set();
       for (const nd of nodes) {
-        if (nd.kind === 'town' && distNodeToHw(nd) > 550) unconnectedTownIds.add(nd.id);
+        if ((nd.kind === 'primary' || nd.kind === 'town') && distNodeToHw(nd) > 650) unconnectedTownIds.add(nd.id);
       }
 
       for (let i = 0; i < nodes.length; i++) {
@@ -1395,7 +1395,7 @@
       const smoothR = Math.max(260, params.turnRadiusSmooth || 320);
       for (let bIdx = 0; bIdx < branches.length; bIdx++) {
         const rawSeg = branches[bIdx];
-        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 92), smoothR), 95);
+        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 175), smoothR), 95);
         smPts[0].x = rawSeg[0].x; smPts[0].y = rawSeg[0].y;
         smPts[smPts.length - 1].x = rawSeg[rawSeg.length - 1].x; smPts[smPts.length - 1].y = rawSeg[rawSeg.length - 1].y;
         this._classifyElevation(smPts, grid, params);
@@ -1566,7 +1566,7 @@
       const smoothR = Math.max(260, params.turnRadiusSmooth || 320);
       for (let bIdx = 0; bIdx < branches.length; bIdx++) {
         const rawSeg = branches[bIdx];
-        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 92), smoothR), 95);
+        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 175), smoothR), 95);
         smPts[0].x = rawSeg[0].x; smPts[0].y = rawSeg[0].y;
         smPts[smPts.length - 1].x = rawSeg[rawSeg.length - 1].x; smPts[smPts.length - 1].y = rawSeg[rawSeg.length - 1].y;
         this._classifyElevation(smPts, grid, params);

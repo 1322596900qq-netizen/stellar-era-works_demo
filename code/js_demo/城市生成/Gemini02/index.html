@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>张量场纯道路实验室 v9.12 · 全链路性能优化与实时性能监控</title>
+  <title>张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
     .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
@@ -107,7 +107,7 @@
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div class="panel-title">张量场纯道路实验室 v9.12 · 全链路性能优化与实时性能监控</div>
+        <div class="panel-title">张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</div>
         <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
         <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
       </div>
@@ -236,6 +236,27 @@
     <button class="btn" data-distool="nuke">☢ 战术核打击</button>
     <button class="btn btn-confirm" id="btnDemolishConfirm" disabled>✅ 确认拆除</button>
     <button class="btn" id="btnDemolishReset">↺ 重选</button>
+    <button class="btn" id="btnWarToggle">⚔ 进入战时冻结</button>
+  </div>
+
+  <div class="hw-lab-bar" id="funcHeatBar" style="flex-wrap:wrap;max-width:calc(100vw - 16px);padding:6px 10px;gap:8px;align-items:center;">
+    <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">叠加图层(越深越热):</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatPop" checked style="accent-color:#16a34a;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#16a34a;"></span>人口(绿)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatInd" checked style="accent-color:#ea580c;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#ea580c;"></span>工业岗位(橙)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatCbd" checked style="accent-color:#0ea5e9;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#0ea5e9;"></span>CBD岗位(天蓝)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatComm" checked style="accent-color:#2563eb;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#2563eb;"></span>商业(蓝)
+    </label>
   </div>
 
   <div class="hw-lab-bar" id="eraTerrainBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
@@ -296,6 +317,8 @@
       <button class="btn active" data-stage="3">全三级路网</button>
       <button class="btn active" id="btnEnvelope">边缘包络</button>
       <button class="btn active" id="btnZoneView">🗺 区域视图</button>
+      <button class="btn" id="btnHeatmap">🔥 发展吸引热力图</button>
+      <button class="btn" id="btnFuncHeatmap">🗺 功能叠加热力图</button>
       <button class="btn" id="btnCross">张量十字</button>
       <button class="btn" id="btnTimeline">⏱ 时序节点</button>
       <button class="btn" id="btnPerf">📊 性能监控</button>
@@ -308,18 +331,19 @@
   </div>
 
   <script src="core/noise.js"></script>
+  <script src="core/city_event_bus.js"></script>
   <script src="core/spatial_hash.js"></script>
   <script src="core/poly_clip.js"></script>
   <script src="field/tensor.js"></script>
   <script src="world/bay_terrain_field.js"></script>
   <script src="world/terrain_manager.js"></script>
+  <script src="world/target_density_map.js"></script>
   <script src="planning/reconstruction_manager.js"></script>
   <script src="roads/highway_network.js"></script>
   <script src="planning/player_zone.js"></script>
   <script src="planning/industrial_zones.js"></script>
   <script src="planning/maritime_network.js"></script>
   <script src="planning/rail_network.js"></script>
-  
   <!-- 街道分类与一二三级道路疏密实验室（基于 v9.12 张量场与流线底座） -->
   <div id="streetLabBar" style="display:none;position:fixed;top:10px;right:10px;z-index:45;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 125px);overflow-y:auto;background:rgba(15,23,42,0.95);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:8px 10px;box-shadow:0 10px 28px rgba(0,0,0,0.48);font-size:12px;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">

@@ -1,3 +1,9 @@
+/* ============================================================================
+ * @AI_RULE_1 (ZERO_POLLING): 严禁新增全图轮询；玩家拆建/战争/核打击/新中心/科技突破一律走 this.eventBus.emit()。
+ * @AI_RULE_2 (LOCAL_ONLY_RECON): 灾损/战后重建严禁调用全局 expandHorizonTo()，只允许局部框修复。
+ * @AI_RULE_3 (WARTIME_FREEZE): worldState === 'WARTIME' 时冻结民用扩张，仅大后方 PLAYER_BUILD 走局部接驳。
+ * @AI_RULE_4 (TIME_FREE_LOCAL_GROWTH): 区域发展公式严禁包含 totalMonths / t，只依赖局部 (Ni, Ki)。
+ * ============================================================================ */
 /**
  * @file simulation/road_growth.js
  * @description 纯道路双时代「真·按月波前增量生长」模拟器（零建筑、零农田、零树木，100% 专注研究路网拓扑与演进）：
@@ -54,7 +60,9 @@
       this.isMedieval = false;
       this.year = 1;
       this.month = 1;
+      this.day = 1;
       this.totalMonths = 1;
+      this.totalDays = 1;
       this._dayAccum = 0;
       this.treasury = 90;
       this.monthlyIncome = 24;
@@ -82,6 +90,11 @@
       this._nextSubcenterTryMonth = 0;
       this._lastHwDoneMonth = 0;
       this._matureSpawnedCount = 0;
+      // v9.13 纯事件驱动总线 + 世界状态机 + 160² 疏密目标图 + 去时间化局部中心发展模型
+      this.eventBus = this.eventBus || (window.CityEventBus ? new window.CityEventBus() : null);
+      this.worldState = 'PEACE';
+      this.targetDensityMap = this.targetDensityMap || (window.TargetDensityMap ? new window.TargetDensityMap(160, 7000) : null);
+      this.regionModels = [];
       this.timedRoads = [];
       this.timedHighways = [];
       this.timedInterchanges = [];
@@ -114,6 +127,7 @@
       this._activatedHubIndices = new Set([0]);
       this._unlockedHwIds = new Set();
       this._unlockedTradeHubIdx = new Set();
+      this._skippedTradeHubIdx = new Set();
       this._farmRoadsBuilt = false;
       this._ruralPairsDone = new Set();
       this._allHwCandidates = [];
@@ -176,7 +190,9 @@
 
       this.year = 1;
       this.month = 1;
+      this.day = 1;
       this.totalMonths = 1;
+      this.totalDays = 1;
       this._dayAccum = 0;
 
       this.activeCorridors = [];
@@ -200,6 +216,11 @@
       this._nextSubcenterTryMonth = 0;
       this._lastHwDoneMonth = 0;
       this._matureSpawnedCount = 0;
+      // v9.13 纯事件驱动总线 + 世界状态机 + 160² 疏密目标图 + 去时间化局部中心发展模型
+      this.eventBus = this.eventBus || (window.CityEventBus ? new window.CityEventBus() : null);
+      this.worldState = 'PEACE';
+      this.targetDensityMap = this.targetDensityMap || (window.TargetDensityMap ? new window.TargetDensityMap(160, 7000) : null);
+      this.regionModels = [];
       this.timedRoads = [];
       this.timedHighways = [];
       this.timedInterchanges = [];
@@ -233,6 +254,7 @@
       this._activatedHubIndices = new Set([0]);
       this._unlockedHwIds = new Set();
       this._unlockedTradeHubIdx = new Set();
+      this._skippedTradeHubIdx = new Set();
       this._farmRoadsBuilt = false;
 
       if (this.field.playerPlan && this.field.playerPlan.roads) {
@@ -301,6 +323,7 @@
           }
         } else if (s.state === 'planned') {
           s._wsVer = -1;
+          s.hitCross = false;
           active.push(s);
         }
       }
@@ -311,6 +334,178 @@
       this._builtCacheDirty = true;
       this._cacheEpoch++;
       this._hwPlanNextTryMonth = this.totalMonths;
+    }
+
+    /** v9.13 战争状态切换（纯事件驱动：WAR_START 冻结民用扩张 / WAR_END 触发战后局部重建） */
+    setWartime(isWar) {
+      if (isWar) {
+        this.worldState = 'WARTIME';
+        if (this.eventBus) this.eventBus.emit('WAR_START', {});
+      } else {
+        const hasZones = Boolean(this.recon && this.recon.zones && this.recon.zones.length > 0);
+        this.worldState = hasZones ? 'RECONSTRUCTION' : 'PEACE';
+        if (hasZones && this.recon) {
+          for (const z of this.recon.zones) {
+            if (z.state === 'waiting' && z.cooldownWaves > 3) z.cooldownWaves = 3;
+          }
+        }
+        if (this.eventBus) this.eventBus.emit('WAR_END', { queuedZones: hasZones ? this.recon.zones.length : 0 });
+      }
+    }
+
+    /** v9.13 同步所有局部发展单元（主城 + 一级中心 + 二级中心）的去时间化局部承载力 Ki */
+    _syncLocalRegionModels() {
+      const prev = new Map();
+      for (const m of (this.regionModels || [])) prev.set(m.id, m);
+      const next = [];
+      const hb0 = (this.field && this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const addModel = (id, level, x, y, radius, eta) => {
+        const old = prev.get(id);
+        const Ki = this.targetDensityMap ? this.targetDensityMap.computeRegionCapacity(x, y, radius) : (level === 2 ? 180 : 900);
+        next.push({
+          id, level, x, y, radius,
+          eta: eta !== undefined ? eta : 1.0,
+          Ki,
+          Ni: old ? old.Ni : 0,
+          ui: old ? old.ui : 0,
+          dripAccum: old ? old.dripAccum : 0,
+        });
+      };
+      addModel('main', 0, hb0.x, hb0.y, this.isMedieval ? 900 : 3200, 1.05);
+      for (let i = 0; i < (this.subcenters || []).length; i++) {
+        const sc = this.subcenters[i];
+        const r = sc.level === 1 ? 3375 : 740;
+        addModel(sc.id || `sc_${i}`, sc.level === 1 ? 1 : 2, sc.x, sc.y, r, sc.eta || 1.0);
+      }
+      this.regionModels = next;
+    }
+
+    /** v9.23 实测指定城镇/中心周边已建道路真实直径（米） */
+    getNodeBuiltDiameter(cx, cy, searchR = 1100) {
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, ptsCnt = 0;
+      const r2 = searchR * searchR;
+      const roads = this.timedRoads || [];
+      for (let i = 0; i < roads.length; i++) {
+        const pts = roads[i].pts;
+        if (!pts || pts.length < 2) continue;
+        for (let k = 0; k < pts.length; k += 2) {
+          const p = pts[k];
+          if (p.birthT > 0.5) continue;
+          const dx = p.x - cx, dy = p.y - cy;
+          if (dx * dx + dy * dy <= r2) {
+            if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+            ptsCnt++;
+          }
+        }
+      }
+      if (ptsCnt < 6) return 0;
+      return Math.max(maxX - minX, maxY - minY);
+    }
+
+    /** v9.23 统计指定卫星镇与主城之间已建成的独立地面张量通道数（横向分桶 >= 240m） */
+    countGroundCorridorsToMain(hub) {
+      const mh = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const dx = hub.x - mh.x, dy = hub.y - mh.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 600) return 2;
+      const ux = dx / dist, uy = dy / dist;
+      const px = -uy, py = ux;
+      const midDist = dist * 0.45;
+      const bandHalf = Math.min(820, dist * 0.28);
+      const latBuckets = new Set();
+      const roads = this.timedRoads || [];
+      for (let i = 0; i < roads.length; i++) {
+        const r = roads[i];
+        if (r.tier === 'minor' || !r.pts || r.pts.length < 2) continue;
+        for (let k = 0; k < r.pts.length; k += 2) {
+          const p = r.pts[k];
+          if (p.birthT > 0.5) continue;
+          const rx = p.x - mh.x, ry = p.y - mh.y;
+          const along = rx * ux + ry * uy;
+          if (Math.abs(along - midDist) > bandHalf) continue;
+          const lat = rx * px + ry * py;
+          if (Math.abs(lat) > 2200) continue;
+          latBuckets.add(Math.round(lat / 240));
+        }
+      }
+      return latBuckets.size;
+    }
+
+    /** v9.23 统计 T08 卫星镇达标数（直径>=500m 且与主城地面通道>=2条） */
+    getT08CorridorProgress() {
+      const farHubs = (this.field.hubs || []).filter((h, idx) => idx > 0 && h.era !== 'medieval_near');
+      let readyTowns = 0, corridorTowns = 0;
+      for (let i = 0; i < farHubs.length; i++) {
+        const h = farHubs[i];
+        const diam = this.getNodeBuiltDiameter(h.x, h.y, 1050);
+        if (diam >= 500) {
+          readyTowns++;
+          if (this.countGroundCorridorsToMain(h) >= 2) corridorTowns++;
+        }
+      }
+      const needTowns = Math.min(2, Math.max(1, farHubs.length));
+      return { totalFar: farHubs.length, readyTowns, corridorTowns, needTowns };
+    }
+
+    /** v9.23 统计指定一级中心的 Voronoi 自身实测直径与自有二级中心数（用于 T09->T10 触发天府） */
+    getPrimaryCenterProgress(idx = 0) {
+      const p1s = (this.subcenters || []).filter((s) => s.level === 1);
+      const sc = p1s[idx];
+      if (!sc) return { exists: false, diamM: 0, ownL2: 0, ownPts: 0 };
+      const mh = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, ownPts = 0;
+      const r2 = 2400 * 2400;
+      const roads = this.timedRoads || [];
+      for (let i = 0; i < roads.length; i++) {
+        const r = roads[i];
+        if (!r.pts || r.pts.length < 2) continue;
+        for (let k = 0; k < r.pts.length; k += 2) {
+          const p = r.pts[k];
+          if (p.birthT > 0.5) continue;
+          const dx = p.x - sc.x, dy = p.y - sc.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > r2) continue;
+          const dm2 = (p.x - mh.x) * (p.x - mh.x) + (p.y - mh.y) * (p.y - mh.y);
+          if (d2 > dm2 * 0.85) continue;
+          if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+          ownPts++;
+        }
+      }
+      const rawDiam = ownPts >= 20 ? Math.max(maxX - minX, maxY - minY) : 0;
+      const diamM = ownPts >= 160 ? rawDiam : Math.min(rawDiam, rawDiam * (ownPts / 160));
+      const ownL2 = (this.subcenters || []).filter((s) => {
+        if (s.level === 1) return false;
+        if (sc.id && s.parentId === sc.id) return true;
+        const dSc = Math.hypot(s.x - sc.x, s.y - sc.y);
+        const dMh = Math.hypot(s.x - mh.x, s.y - mh.y);
+        return dSc < 2800 && dSc < dMh * 0.92;
+      }).length;
+      return { exists: true, id: sc.id, diamM, ownL2, ownPts };
+    }
+
+    /** O(1) 级从 59×59 增量密度网格读取指定区域的当前已建量 Ni（去时间化） */
+    _measureRegionBuilt(reg) {
+      if (!this._incRoadCount) return 0;
+      const dim = this._incGridDim || 59, half = this._incGridHalf || 6380, cell = this._incGridCell || 220;
+      const gx0 = Math.max(0, Math.floor((reg.x - reg.radius + half) / cell));
+      const gx1 = Math.min(dim - 1, Math.ceil((reg.x + reg.radius + half) / cell));
+      const gy0 = Math.max(0, Math.floor((reg.y - reg.radius + half) / cell));
+      const gy1 = Math.min(dim - 1, Math.ceil((reg.y + reg.radius + half) / cell));
+      const r2 = reg.radius * reg.radius;
+      let sum = 0;
+      for (let gy = gy0; gy <= gy1; gy++) {
+        const wy = -half + (gy + 0.5) * cell;
+        const dy = wy - reg.y;
+        const row = gy * dim;
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const wx = -half + (gx + 0.5) * cell;
+          const dx = wx - reg.x;
+          if (dx * dx + dy * dy <= r2) sum += this._incRoadCount[row + gx];
+        }
+      }
+      return sum;
     }
 
     _ingestPlanned(segs) {
@@ -357,6 +552,7 @@
 
     stepDays(days, maxMs = 6) {
       this._dayAccum += days;
+      this.totalDays = (this.totalDays || 1) + days;
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       let guard = 0;
       while (this._dayAccum >= 30 && guard < 40) {
@@ -366,13 +562,14 @@
         if (maxMs > 0) {
           const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
           if (now - t0 >= maxMs) {
-            // v9.11 8ms 帧时间预算熔断：丢弃多余积压天数，彻底杜绝手机端高倍速掉帧死亡螺旋与 ANR 闪退！
+            // v9.12 6ms 帧时间预算熔断：丢弃多余积压天数，彻底杜绝手机端高倍速掉帧死亡螺旋与 ANR 闪退！
             if (this._dayAccum > 29.9) this._dayAccum = 29.9;
             if (window.PerfStats) window.PerfStats.budgetClamps++;
             break;
           }
         }
       }
+      this.day = Math.max(1, Math.min(30, Math.floor(this._dayAccum) + 1));
     }
 
     stepMonths(count) {
@@ -466,6 +663,8 @@
       }
 
       this.gen.initHorizonOnline(params || { majorSep: 96, arterialSep: 54, minorSep: 28 });
+      if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
+      this._syncLocalRegionModels();
       this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
       this._commitMedievalSegments();
       this._updateStats();
@@ -608,8 +807,25 @@
           }
         }
         if (hitWater) {
-          const dryPath = this._findDryMedievalPath(mh.x, mh.y, oh.x, oh.y);
-          if (!dryPath || dryPath.length < 2) return; // 严禁中世纪商道跨水，无干陆通路则跳过！
+          let dryPath = this._findDryMedievalPath(mh.x, mh.y, oh.x, oh.y);
+          // v9.16 若近郊小村恰好落入湖泊/沼泽/山体，先在周围 280m 内寻找最近干陆岸点重连；仍无干陆通路则登记跳过，绝不卡死 T03！
+          if (!dryPath || dryPath.length < 2) {
+            outerDry: for (let rad = 70; rad <= 280; rad += 70) {
+              for (let a = 0; a < 12; a++) {
+                const ang = (a / 12) * Math.PI * 2;
+                const tx = oh.x + Math.cos(ang) * rad, ty = oh.y + Math.sin(ang) * rad;
+                if (!this._isMedievalTerrainBlocked(tx, ty, 20)) {
+                  const cand = this._findDryMedievalPath(mh.x, mh.y, tx, ty);
+                  if (cand && cand.length >= 2) { dryPath = cand; oh.x = tx; oh.y = ty; break outerDry; }
+                }
+              }
+            }
+          }
+          if (!dryPath || dryPath.length < 2) {
+            if (!this._skippedTradeHubIdx) this._skippedTradeHubIdx = new Set();
+            this._skippedTradeHubIdx.add(hubIdx);
+            return;
+          }
           finalPts = dryPath;
         }
       }
@@ -1118,6 +1334,27 @@
       this._corridorsVersion = (this._corridorsVersion || 0) + 1;
       this.gen.activateHubHorizon(hub);
       if (this.industrialZones && !this.isMedieval) this.industrialZones.spawnForHub(hub, this);
+      // v9.24 100% 原生张量场由卫星镇边缘向主城方向自然相向延伸（附着于小镇端点、零悬空断线、零假折线！）
+      if (hubIdx > 0 && hub.era !== 'medieval_near') {
+        const mh = hubs[0] || { x: 0, y: 0 };
+        const dx = mh.x - hub.x, dy = mh.y - hub.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist, uy = dy / dist, px = -uy, py = ux;
+        for (const side of [-1, 1]) {
+          const sx = hub.x + ux * 160 + px * (side * 140);
+          const sy = hub.y + uy * 160 + py * (side * 140);
+          if (!this.field.inPlayerZone(sx, sy, 20)) {
+            this.gen.spawnOutwardContinuation(sx, sy, ux, uy, 'major', true);
+          }
+          // 同时从主城外缘向卫星镇方向顺张量场相向延伸，形成双向有机走廊
+          const mx0 = mh.x - ux * Math.min(1850, dist * 0.35) + px * (side * 220);
+          const my0 = mh.y - uy * Math.min(1850, dist * 0.35) + py * (side * 220);
+          if (!this.field.inPlayerZone(mx0, my0, 20) && !(this.field.terrain && this.field.terrain.isRoadBlocked && this.field.terrain.isRoadBlocked(mx0, my0, 20))) {
+            this.gen.spawnOutwardContinuation(mx0, my0, -ux, -uy, 'major', true);
+          }
+        }
+        this._ingestPlanned(this.gen.expandHorizonTo(Math.max(this.horizonR, 0.62), this.activeCorridors));
+      }
       this._hwPlanNextTryMonth = this.totalMonths;
 
       // v6.4 严禁在城市还没建起来时提前修高速：仅当城市建成规模达标后才按需规划高速！
@@ -1153,10 +1390,7 @@
         if (this.isEraEvolution && wallIntact && this.medievalWall.verts && pointInPoly(mx, my, this.medievalWall.verts)) {
           return 'cancel';
         }
-        if (dCore > 900 && s.tier !== 'major' && !s.hitCross) {
-          if (this.gen.hasCrossRoadNear(mx, my, s.road.id, 115)) s.hitCross = true;
-          else return 'skip';
-        }
+        // v9.23 废除 dCore > 900 跳过非主干路旧规则，由五档疏密单一真相源控路
         return 'buildable';
       });
       this._activeBuildingStreets = res.builtStreets;
@@ -1219,18 +1453,18 @@
       // v8.0 成熟期「极慢速自然外扩 + 城内快速灾后维护」双速机制：
       // 哪怕已到 T10 稳态，城内遭拆毁/战乱/核打击立刻高速维护重建；同时约每年向外极缓慢微扩几根街道！
       this._commitModernSegments();
-      const hasActiveRecon = Boolean(this.recon && this.recon.zones.some((z) => z.state === 'rebuilding'));
-      if (this._fastOneShot || hasActiveRecon || this.scheduler.isCurrentBatchComplete()) {
+      // v9.13 @AI_RULE_3：战时冻结民用扩张（安全大后方玩家建厂走 PLAYER_BUILD 局部事件，不走民用自动扩张）
+      if (this.worldState === 'WARTIME') return;
+
+      // v9.13 @AI_RULE_2：彻底移除 hasActiveRecon 调用全局 expandHorizonTo()！灾损只走局部框重建，绝不唤醒全城！
+      if (this._fastOneShot || this.scheduler.isCurrentBatchComplete()) {
         if (this.builtR < 0.945) {
           this.builtR = Math.min(0.945, this.builtR + Math.max(delta, 0.028));
           this.horizonR = Math.min(0.975, this.builtR + 0.036);
           this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
-        } else if (hasActiveRecon) {
-          // 成熟期城内灾后快速维护：立即规划重建蓝图！
-          this._ingestPlanned(this.gen.expandHorizonTo(Math.max(this.horizonR, 0.975), this.activeCorridors));
-        } else if (!this._fastOneShot && this.totalMonths % 6 === 0) {
-          // v8.8 T10 成熟期持续缓慢稀疏外扩（每3个月从外缘开放端点主动播撒2~3条稀疏蓝图并逐月施工，×50倍速肉眼清晰可见持续演化！）
-          this._stepMatureSlowOuterExpansion();
+        } else if (!this._fastOneShot) {
+          // v9.13 @AI_RULE_4：去时间化局部区域发展模型（无 420 硬上限、无 totalMonths 依赖、优先补未饱和中心辐射带！）
+          this._stepLocalRegionGrowth();
         }
       }
       if (this.field.terrain && this.field.terrain.updateUrbanParks) this.field.terrain.updateUrbanParks(this);
@@ -1248,6 +1482,129 @@
      * 每 3 个月从城市外缘挑 2~3 个可向外延伸的干道末端，突破 maxRoads 上限播撒稀疏主干蓝图，
      * 先呈蓝色规划蓝图，随后由常规施工调度逐月落地建设！
      */
+    /**
+     * v9.13 去时间化局部区域发展模型（Autonomous Time-Free Local Logistic Growth）：
+     * - 每个区域（主城 + 每个一级中心 + 每个二级中心）独立核算局部 (Ni, Ki)，完全不含时间变量 t；
+     * - 满足 u_i >= u_cap (0.985) 的老城区自然收口，未饱和新区无论何时规划都按完整 Ki/2 曲线全速成长；
+     * - 仅对选中区域辐射带局部播撒 1~2 条干道 + 局部横向支路，并严格受 TargetDensityMap 疏密门槛约束。
+     */
+    _stepLocalRegionGrowth() {
+      if (!this.regionModels || !this.regionModels.length) this._syncLocalRegionModels();
+      if (!this.regionModels.length) return;
+
+      const uCap = 0.985;
+      let bestReg = null;
+      let bestScore = -1;
+      for (let i = 0; i < this.regionModels.length; i++) {
+        const reg = this.regionModels[i];
+        reg.Ni = this._measureRegionBuilt(reg);
+        reg.ui = Math.max(0, Math.min(1, reg.Ni / Math.max(1, reg.Ki)));
+        if (reg.ui >= uCap || (reg.stallCount || 0) >= 6) continue;
+        const logistic = 4.0 * Math.max(0.08, reg.ui) * (1.0 - reg.ui);
+        const rate = Math.max(0.35, logistic * 2.2) * (reg.eta || 1.0);
+        reg.dripAccum = (reg.dripAccum || 0) + rate;
+        const prio = (1.0 - reg.ui) * (reg.eta || 1.0) * (reg.level === 1 ? 1.35 : 1.0);
+        if (reg.dripAccum >= 1.0 && prio > bestScore) {
+          bestScore = prio;
+          bestReg = reg;
+        }
+      }
+      if (!bestReg) return;
+      bestReg.dripAccum = Math.max(0, bestReg.dripAccum - 1.0);
+
+      this.builtR = Math.min(0.985, Math.max(this.builtR, 0.945));
+      this.horizonR = Math.min(0.995, this.builtR + 0.02);
+      this.field._matureOuterBoost = 0;
+
+      const b = this.gen.bounds || { halfW: 6600, halfH: 6600 };
+      const frontier = [];
+      const totalRoads = this.timedRoads.length;
+      const stride = Math.max(1, Math.floor(totalRoads / 220));
+      const startOff = Math.floor(this._rng() * stride);
+      const minBand = bestReg.ui < 0.35 ? 0 : bestReg.radius * 0.12;
+      const maxBand = bestReg.radius * 1.12;
+      for (let i = startOff; i < totalRoads; i += stride) {
+        const r = this.timedRoads[i];
+        if (r.tier !== 'major' && r.tier !== 'arterial') continue;
+        const pts = r.pts;
+        if (!pts || pts.length < 2) continue;
+        for (let ei = 0; ei < 2; ei++) {
+          const isEnd = ei === 1;
+          const tip = isEnd ? pts[pts.length - 1] : pts[0];
+          if (tip.birthT > 0.5) continue;
+          const dReg = Math.hypot(tip.x - bestReg.x, tip.y - bestReg.y);
+          if (dReg < minBand || dReg > maxBand) continue;
+          const prev = isEnd ? pts[pts.length - 2] : pts[1];
+          const dx = tip.x - prev.x, dy = tip.y - prev.y;
+          const dl = Math.hypot(dx, dy);
+          if (dl < 5) continue;
+          const ux = dx / dl, uy = dy / dl;
+          const nx = tip.x + ux * 65, ny = tip.y + uy * 65;
+          if (Math.abs(nx) > b.halfW - 220 || Math.abs(ny) > b.halfH - 220) continue;
+          if (this.field.inPlayerZone(nx, ny, 16)) continue;
+          if (this.targetDensityMap && this.targetDensityMap.getTier(nx, ny) < 1) continue;
+          // v9.15 严格校验前方 85m 确实是未建空地（绝不往已有密集路网里反复插针叠成一坨！）
+          if (this.gen && this.gen._hAllGrid && this.gen._hAllGrid.hasNear(tip.x + ux * 85, tip.y + uy * 85, 58)) continue;
+          frontier.push({ x: tip.x, y: tip.y, ux, uy, dReg });
+        }
+      }
+      if (!frontier.length) {
+        bestReg.stallCount = (bestReg.stallCount || 0) + 1;
+        return;
+      }
+      // v9.18 统计该中心 8 个方位扇区的当前已建密度，优先把外扩前沿导向辐射圈内最空的可建平地象限（根治橙圈荒废！）
+      const secBuilt = new Float32Array(8);
+      if (this._incRoadCount) {
+        const gDim = this._incGridDim || 59, gHalf = this._incGridHalf || 6380, gCell = this._incGridCell || 220;
+        const gx0 = Math.max(0, Math.floor((bestReg.x - bestReg.radius + gHalf) / gCell));
+        const gx1 = Math.min(gDim - 1, Math.ceil((bestReg.x + bestReg.radius + gHalf) / gCell));
+        const gy0 = Math.max(0, Math.floor((bestReg.y - bestReg.radius + gHalf) / gCell));
+        const gy1 = Math.min(gDim - 1, Math.ceil((bestReg.y + bestReg.radius + gHalf) / gCell));
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const wy = -gHalf + (gy + 0.5) * gCell, dy = wy - bestReg.y;
+          const row = gy * gDim;
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const wx = -gHalf + (gx + 0.5) * gCell, dx = wx - bestReg.x;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < 90000 || d2 > bestReg.radius * bestReg.radius) continue;
+            const si = Math.min(7, Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 8));
+            secBuilt[si] += this._incRoadCount[row + gx];
+          }
+        }
+      }
+      for (let fi = 0; fi < frontier.length; fi++) {
+        const fr = frontier[fi];
+        const si = Math.min(7, Math.floor(((Math.atan2(fr.y - bestReg.y, fr.x - bestReg.x) + Math.PI) / (Math.PI * 2)) * 8));
+        fr.quadScore = (1.0 / (1.0 + secBuilt[si] * 0.08)) * 1000 + fr.dReg * 0.18;
+      }
+      frontier.sort((a, b2) => b2.quadScore - a.quadScore);
+      const poolLen = Math.max(4, Math.floor(frontier.length * 0.45));
+      const maxSpawn = bestReg.ui < 0.65 ? 3 : (bestReg.ui < 0.85 ? 2 : 1);
+      const newTips = [];
+      for (let tries = 0; tries < 14 && newTips.length < maxSpawn; tries++) {
+        const pick = frontier[Math.floor(this._rng() * Math.min(poolLen, frontier.length))];
+        if (!pick) break;
+        const allowT = this.targetDensityMap ? this.targetDensityMap.getTier(pick.x + pick.ux * 50, pick.y + pick.uy * 50) : 1;
+        let spawnTier = 'major';
+        const roll = this._rng();
+        if (allowT >= 3 && roll < 0.25) spawnTier = 'minor';
+        else if (allowT >= 2 && roll < 0.55) spawnTier = 'arterial';
+        const created = this.gen.spawnOutwardContinuation(pick.x, pick.y, pick.ux, pick.uy, spawnTier, true);
+        if (created && created._spawnedTip) newTips.push(created._spawnedTip);
+      }
+      if (newTips.length > 0 && this.gen.expandSpecificTips) {
+        bestReg.stallCount = 0;
+        this._ingestPlanned(this.gen.expandSpecificTips(newTips, this.horizonR, this.activeCorridors, 22, {
+          targetDensityMap: this.targetDensityMap,
+          spawnLocalCross: true,
+          maxCrossSpawns: 4,
+          denseInfill: false,
+        }));
+      } else {
+        bestReg.stallCount = (bestReg.stallCount || 0) + 1;
+      }
+    }
+
     _stepMatureSlowOuterExpansion() {
       this._matureSpawnedCount = this._matureSpawnedCount || 0;
       if (this._matureSpawnedCount >= 420) return;
@@ -1313,23 +1670,25 @@
 
     _maybeSpawnModernSubcenter() {
       const st = this.field._runStoch || {};
-      const primaryTarget = (this.field.randConfig && this.field.randConfig.subcenterPersona && st.primaryExtraTarget)
-        ? st.primaryExtraTarget : 1; // 加上主城核 = 2~3 个一级中心（如成都主城+高新+天府 / 香港中环+九龙）
+      const primaryTarget = Math.max(2, (this.field.randConfig && this.field.randConfig.subcenterPersona && st.primaryExtraTarget) ? st.primaryExtraTarget : 2);
       const secondaryTarget = (this.field.randConfig && this.field.randConfig.subcenterPersona && st.secondaryTarget)
-        ? st.secondaryTarget : 7; // 5~10 个二级中心
+        ? st.secondaryTarget : 8;
       const curPrimary = this.subcenters.filter((s) => s.level === 1);
       const curSecondary = this.subcenters.filter((s) => s.level !== 1);
       if (curPrimary.length >= primaryTarget && curSecondary.length >= secondaryTarget) return;
-      // v9.12 若上轮因水域/山地挡路未能落地，则退避 6 个月再复检，杜绝海湾地图 150 年每月空扫全图道路！
       if (!this._fastOneShot && this.totalMonths < (this._nextSubcenterTryMonth || 0)) return;
 
       const mAgeSub = this.totalMonths - (this._eraModernStartMonth || 0);
-      const needPrimary = curPrimary.length < primaryTarget;
-      // v9.10 一级中心最高优先：T08 起步即率先立项高新/天府一级中心（绝不排在资源小镇和二级中心后面！）
-      if (needPrimary) {
-        if (mAgeSub < 4 + curPrimary.length * 4) return;
-      } else {
-        if (mAgeSub < 10 + curSecondary.length * 2) return;
+      const hasT09 = this.timeline ? this.timeline.hasReached('T09') : (this.stats.builtSegs >= 2200);
+      const hasT10 = this.timeline ? this.timeline.hasReached('T10') : false;
+      let canLaunchPrimary = false;
+      if (curPrimary.length === 0 && primaryTarget >= 1) canLaunchPrimary = hasT09 && (this._fastOneShot || this.treasury >= 110);
+      else if (curPrimary.length === 1 && primaryTarget >= 2) canLaunchPrimary = hasT10 && (this._fastOneShot || this.treasury >= 120);
+      const needPrimary = canLaunchPrimary;
+      if (!needPrimary) {
+        const maxSecBeforeNextL1 = curPrimary.length === 0 ? 2 : (curPrimary.length === 1 ? 6 : secondaryTarget);
+        if (curSecondary.length >= maxSecBeforeNextL1) return;
+        if (mAgeSub < 8 + curSecondary.length * 2) return;
       }
 
       const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
@@ -1368,7 +1727,7 @@
       };
 
       // A. 优先孵化「🏛 一级中心」（与主城核及彼此之间严格距离 >= 3,000m！）
-      if (curPrimary.length < primaryTarget) {
+      if (needPrimary && curPrimary.length < primaryTarget) {
         const primaryNames = ['🏛 高新一级中心', '🏛 天府一级中心', '🏛 滨海一级中心', '🏛 新城一级中心'];
         const cands = [];
         for (let k = 0; k < 24; k++) {
@@ -1385,14 +1744,20 @@
           }
           if (tooCloseP) continue;
           const sc1 = {
+            id: `p1_${curPrimary.length}`,
             x: Math.round(c.x),
             y: Math.round(c.y),
             level: 1,
             label: primaryNames[curPrimary.length % primaryNames.length],
             weight: 0.96,
           };
+          sc1.eta = Number((0.92 + this._rng() * 0.30).toFixed(2));
+          sc1.lobePhase = this._rng() * Math.PI * 2;
           this.subcenters.push(sc1);
           if (this.field.invalidateFieldRegion) this.field.invalidateFieldRegion(sc1.x, sc1.y, 4200);
+          if (this.targetDensityMap) this.targetDensityMap.updateRegion(this.field, this, sc1.x, sc1.y, 3800);
+          this._syncLocalRegionModels();
+          if (this.eventBus) this.eventBus.emit('CENTER_PLANNED', { id: sc1.id, level: 1, x: sc1.x, y: sc1.y, radius: 3375, eta: sc1.eta });
           this._hwPlanNextTryMonth = this.totalMonths;
           // v9.6 为每个一级中心（高新区/天府新区）分配独立的完整城市级建设配额，绝不因主城占满上限而“舍不得建”！
           if (this.gen && this.gen._hCfgs) {
@@ -1449,7 +1814,7 @@
           ownedCnt.set(pid, (ownedCnt.get(pid) || 0) + 1);
         }
         // 主城区在有未分配完的一级中心时预留配额，防止主城把所有二级中心名额全抢光！
-        const maxPerMain = Math.max(2, Math.min(4, secondaryTarget - curPrimary.length * 2));
+        const maxPerMain = curPrimary.length === 1 ? 3 : Math.max(2, Math.min(4, secondaryTarget - curPrimary.length * 2));
         const orderedAnchors = anchors.slice().sort((a, b) => {
           const ca = ownedCnt.get(a.id) || 0, cb = ownedCnt.get(b.id) || 0;
           if (ca !== cb) return ca - cb;
@@ -1472,14 +1837,15 @@
               if (pt.birthT > 0.5) continue;
               const dTarget = Math.hypot(pt.x - targetAnc.x, pt.y - targetAnc.y);
               // v9.9 严格落在该一级核心自身外围稀疏郊区环带内（1,540m ~ 2,850m），绝不跑去 4km 外的资源小镇抢名额！
-              if (dTarget < 1540 || dTarget > 2850) continue;
+              const minL2R = targetAnc.id === 'main' ? 1540 : 1220;
+              if (dTarget < minL2R || dTarget > 2850) continue;
               // 必须以 targetAnc 为最近的一级核心，且距所有一级核心均 >= 1,540m！
               let minPrimaryD = dTarget, nearestId = targetAnc.id;
               for (const anc of anchors) {
                 const dA = Math.hypot(pt.x - anc.x, pt.y - anc.y);
                 if (dA < minPrimaryD) { minPrimaryD = dA; nearestId = anc.id; }
               }
-              if (nearestId !== targetAnc.id || minPrimaryD < 1540) continue;
+              if (nearestId !== targetAnc.id || minPrimaryD < minL2R) continue;
               const dens = this.field.urbanDensity(pt.x, pt.y);
               if (targetAnc.id === 'main' && dens > 0.72) continue;
               roadCands.push({ x: pt.x, y: pt.y, dens });
@@ -1508,8 +1874,13 @@
               label: secNames[curSecondary.length % secNames.length],
               weight: Number((0.58 + this._rng() * 0.14).toFixed(2)),
             };
+            sc2.eta = Number((0.85 + this._rng() * 0.36).toFixed(2));
+            sc2.lobePhase = this._rng() * Math.PI * 2;
             this.subcenters.push(sc2);
             if (this.field.invalidateFieldRegion) this.field.invalidateFieldRegion(sc2.x, sc2.y, 1200);
+            if (this.targetDensityMap) this.targetDensityMap.updateRegion(this.field, this, sc2.x, sc2.y, 1000);
+            this._syncLocalRegionModels();
+            if (this.eventBus) this.eventBus.emit('CENTER_PLANNED', { id: sc2.id, level: 2, x: sc2.x, y: sc2.y, radius: 740, eta: sc2.eta });
             this._hwPlanNextTryMonth = this.totalMonths;
             this.gen._spawnHorizonStream(sc2.x, sc2.y, true, 'arterial', true, 0);
             this.gen._spawnHorizonStream(sc2.x, sc2.y, false, 'arterial', true, 0);
@@ -1719,6 +2090,11 @@
       this._nextSubcenterTryMonth = 0;
       this._lastHwDoneMonth = 0;
       this._matureSpawnedCount = 0;
+      // v9.13 纯事件驱动总线 + 世界状态机 + 160² 疏密目标图 + 去时间化局部中心发展模型
+      this.eventBus = this.eventBus || (window.CityEventBus ? new window.CityEventBus() : null);
+      this.worldState = 'PEACE';
+      this.targetDensityMap = this.targetDensityMap || (window.TargetDensityMap ? new window.TargetDensityMap(160, 7000) : null);
+      this.regionModels = [];
       this.timedRoads = [];
       this._trackedRoadIds = new Set();
       this._activatedHubIndices = new Set([0]);
@@ -1808,6 +2184,9 @@
           this.gen.spawnOutwardContinuation(sx, sy, Math.cos(ang), Math.sin(ang), 'major');
         }
       }
+      if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
+      this._syncLocalRegionModels();
+      if (this.eventBus) this.eventBus.emit('TECH_UNLOCK', { era: 'modern' });
       this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
       this._commitModernSegments();
       this._updateStats();

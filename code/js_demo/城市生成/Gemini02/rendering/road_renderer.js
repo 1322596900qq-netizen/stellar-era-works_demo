@@ -60,6 +60,9 @@
       this.showBlueprint = true;
       this.showEnvelope = true;
       this.showCrossField = false;
+      this.showHeatmap = false;
+      this.showFuncHeatmap = false;
+      this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
       this.showHandles = true;
       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
       this.highwayFocusMode = false;
@@ -110,6 +113,10 @@
       if (this.showEnvelope && !hasBay) this._drawUrbanEnvelope(ctx, st, z);
       if (this.field && this.field.terrain) this.field.terrain.render(this);
       if (this.sim && this.sim.industrialZones) this.sim.industrialZones.renderZones(this);
+
+      // 2.5 v9.19 百度地图风格连续平滑「吸引度热力图」（基于 160² 第二自然吸引势场，零圆圈硬叠！）
+      if (this.showHeatmap) this._drawAttractionHeatmap(ctx, z);
+      if (this.showFuncHeatmap) this._drawFuncHeatmap(ctx, z);
 
       // 3. 可选张量十字场
       if (this.showCrossField) this._drawCrossField(ctx, st, z);
@@ -201,6 +208,304 @@
           }
         }
       }
+    }
+
+
+    /** v9.20 四维功能叠加热力图：人口(绿) / 工业岗位(橙) / CBD岗位(天蓝) / 商业(蓝)，越热越深、越冷越浅，可任意叠加开关 */
+    _drawFuncHeatmap(ctx, z) {
+      if (!this.field || !this.sim || typeof document === 'undefined') return;
+      const layers = this.funcHeatLayers || { pop: true, ind: true, cbd: true, comm: true };
+      const mask = (layers.pop ? 1 : 0) | (layers.ind ? 2 : 0) | (layers.cbd ? 4 : 0) | (layers.comm ? 8 : 0);
+      if (mask === 0) return;
+
+      const dim = 160;
+      const half = this.field._lutHalfSpan || 7000;
+      const tVer = (this.field.terrain && this.field.terrain.terrainVersion) || 0;
+      const builtBucket = Math.floor((this.sim.stats ? this.sim.stats.builtSegs : 0) / 80);
+      const scCnt = (this.sim.subcenters || []).length;
+      const icCnt = (this.sim.timedServiceICs || []).length;
+      const sig = `${mask}|${builtBucket}|${scCnt}|${icCnt}|${this.field.seed}|${this.field.isMedieval ? 1 : 0}|${tVer}`;
+
+      if (!this._funcHeatCanvas) {
+        this._funcHeatCanvas = document.createElement('canvas');
+        this._funcHeatCanvas.width = dim;
+        this._funcHeatCanvas.height = dim;
+        this._funcHeatCtx = this._funcHeatCanvas.getContext('2d');
+      }
+      if (this._funcHeatCacheSig !== sig) {
+        const hctx = this._funcHeatCtx;
+        const img = hctx.createImageData(dim, dim);
+        const data = img.data;
+        const tm = this.field.terrain;
+        const hubs = this.field.hubs || [];
+        const mh = hubs[0] || { x: 0, y: 0 };
+        const subcenters = this.sim.subcenters || [];
+        const p1s = [];
+        const p2s = [];
+        for (let i = 0; i < subcenters.length; i++) {
+          if (subcenters[i].level === 1) p1s.push(subcenters[i]);
+          else p2s.push(subcenters[i]);
+        }
+        const satHubs = [];
+        for (let i = 1; i < hubs.length; i++) satHubs.push(hubs[i]);
+        const serviceICs = this.sim.timedServiceICs || [];
+        const feats = (tm && tm.features) || [];
+        const incArr = this.sim._incRoadCount;
+        const incDim = this.sim._incGridDim || 59;
+        const incHalf = this.sim._incGridHalf || 6380;
+        const incCell = this.sim._incGridCell || 220;
+
+        // 单色浅->深色带（越冷越浅，越热越深饱和）
+        const rampColor = (v, rL, gL, bL, rM, gM, bM, rD, gD, bD) => {
+          if (v <= 0.5) {
+            const t = v * 2;
+            return [rL + (rM - rL) * t, gL + (gM - gL) * t, bL + (bM - bL) * t];
+          }
+          const t = (v - 0.5) * 2;
+          return [rM + (rD - rM) * t, gM + (gD - gM) * t, bM + (bD - bM) * t];
+        };
+
+        const step = (half * 2) / (dim - 1);
+        for (let gy = 0; gy < dim; gy++) {
+          const wy = -half + gy * step;
+          const row = gy * dim;
+          for (let gx = 0; gx < dim; gx++) {
+            const wx = -half + gx * step;
+            const p4 = (row + gx) * 4;
+            if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 0)) {
+              data[p4 + 3] = 0;
+              continue;
+            }
+            // 读取实时已建道路密度（0~1），未开发荒野保持极浅/无色
+            let builtD = 0;
+            if (incArr) {
+              const igx = Math.floor((wx + incHalf) / incCell);
+              const igy = Math.floor((wy + incHalf) / incCell);
+              if (igx >= 0 && igx < incDim && igy >= 0 && igy < incDim) {
+                builtD = Math.min(1, incArr[igy * incDim + igx] / 9.5);
+              }
+            }
+            const devMask = 0.14 + 0.86 * Math.pow(builtD, 0.65);
+
+            // 1. CBD 岗位（天蓝色）：主城核 + 一级中心极高竞租核心
+            let vCbd = 0;
+            const dMain = Math.hypot(wx - mh.x, wy - mh.y);
+            vCbd = Math.max(vCbd, Math.exp(-(dMain * dMain) / (860 * 860)));
+            for (let i = 0; i < p1s.length; i++) {
+              const d1 = Math.hypot(wx - p1s[i].x, wy - p1s[i].y);
+              vCbd = Math.max(vCbd, 0.94 * Math.exp(-(d1 * d1) / (940 * 940)));
+            }
+            vCbd = Math.min(1, vCbd * devMask);
+
+            // 2. 商业（蓝色）：主城核 + 一级中心 + 全部二级副中心 + 卫星镇中心
+            let vComm = Math.exp(-(dMain * dMain) / (1180 * 1180)) * 0.92;
+            for (let i = 0; i < p1s.length; i++) {
+              const d1 = Math.hypot(wx - p1s[i].x, wy - p1s[i].y);
+              vComm = Math.max(vComm, 0.88 * Math.exp(-(d1 * d1) / (1120 * 1120)));
+            }
+            for (let i = 0; i < p2s.length; i++) {
+              const d2 = Math.hypot(wx - p2s[i].x, wy - p2s[i].y);
+              vComm = Math.max(vComm, 0.96 * Math.exp(-(d2 * d2) / (760 * 760)));
+            }
+            for (let i = 0; i < satHubs.length; i++) {
+              const ds = Math.hypot(wx - satHubs[i].x, wy - satHubs[i].y);
+              vComm = Math.max(vComm, 0.58 * Math.exp(-(ds * ds) / (460 * 460)));
+            }
+            vComm = Math.min(1, vComm * devMask);
+
+            // 3. 工业岗位（橙色）：资源卫星镇 + 高速上下口物流带 + 外围低地租工业环（避开CBD核心）
+            let vInd = 0;
+            for (let i = 0; i < satHubs.length; i++) {
+              const ds = Math.hypot(wx - satHubs[i].x, wy - satHubs[i].y);
+              vInd = Math.max(vInd, 0.98 * Math.exp(-(ds * ds) / (920 * 920)));
+            }
+            for (let i = 0; i < serviceICs.length; i++) {
+              const dic = Math.hypot(wx - serviceICs[i].x, wy - serviceICs[i].y);
+              vInd = Math.max(vInd, 0.84 * Math.exp(-(dic * dic) / (740 * 740)));
+            }
+            // 外环工业带（距主城 2.2~3.8km 且避开核心CBD）
+            if (dMain > 1700 && dMain < 4200) {
+              const ringD = (dMain - 2850) / 920;
+              vInd = Math.max(vInd, 0.52 * Math.exp(-(ringD * ringD)) * builtD);
+            }
+            if (this.field.inPlayerZone && this.field.inPlayerZone(wx, wy, 20)) {
+              vInd = Math.max(vInd, 0.92);
+            }
+            // 核心 CBD 内压低重工业
+            if (dMain < 820) vInd *= (dMain / 820) * 0.45;
+            vInd = Math.min(1, vInd * (0.22 + 0.78 * Math.pow(builtD, 0.55)));
+
+            // 4. 人口/居住（绿色）：主城/一级/二级/卫星镇广泛居住环带 + 公园湖景宜居加成 - 重工业区略微排斥
+            let vPop = Math.exp(-(dMain * dMain) / (2450 * 2450)) * 0.92;
+            for (let i = 0; i < p1s.length; i++) {
+              const d1 = Math.hypot(wx - p1s[i].x, wy - p1s[i].y);
+              vPop = Math.max(vPop, 0.90 * Math.exp(-(d1 * d1) / (2300 * 2300)));
+            }
+            for (let i = 0; i < p2s.length; i++) {
+              const d2 = Math.hypot(wx - p2s[i].x, wy - p2s[i].y);
+              vPop = Math.max(vPop, 0.82 * Math.exp(-(d2 * d2) / (1280 * 1280)));
+            }
+            for (let i = 0; i < satHubs.length; i++) {
+              const ds = Math.hypot(wx - satHubs[i].x, wy - satHubs[i].y);
+              vPop = Math.max(vPop, 0.72 * Math.exp(-(ds * ds) / (860 * 860)));
+            }
+            // 公园/城市湖景宜居居住加成
+            for (let i = 0; i < feats.length; i++) {
+              const ft = feats[i];
+              if (ft.kind === 'park' || ft.kind === 'lake' || ft.kind === 'wetland') {
+                const df = Math.hypot(wx - ft.x, wy - ft.y);
+                const fr = ft.r || 180;
+                if (df >= fr && df <= fr + 460) {
+                  vPop += 0.14 * Math.exp(-Math.pow((df - (fr + 140)) / 220, 2));
+                }
+              }
+            }
+            vPop = Math.min(1, Math.max(0, vPop * (1 - vInd * 0.28)) * (0.18 + 0.82 * Math.pow(builtD, 0.58)));
+
+            // 叠加合成：各开启图层独立由浅到深着色，多图层重叠时按权重平滑混合并随总热度加深
+            let wSum = 0, rSum = 0, gSum = 0, bSum = 0;
+            let invAlpha = 1;
+            const addLayer = (v, rL, gL, bL, rM, gM, bM, rD, gD, bD) => {
+              const n = (v - 0.10) / 0.90;
+              if (n <= 0) return;
+              const nv = n > 1 ? 1 : n;
+              const a = Math.pow(nv, 0.85) * 0.72;
+              const rgb = rampColor(nv, rL, gL, bL, rM, gM, bM, rD, gD, bD);
+              const w = a * (0.45 + 0.55 * nv);
+              rSum += rgb[0] * w;
+              gSum += rgb[1] * w;
+              bSum += rgb[2] * w;
+              wSum += w;
+              invAlpha *= (1 - a);
+            };
+
+            if (layers.pop)  addLayer(vPop,  187, 247, 208,  34, 197, 94,   20, 83, 45);    // 人口：浅绿 → 翠绿 → 深森林绿
+            if (layers.ind)  addLayer(vInd,  254, 215, 170,  249, 115, 22,  154, 52, 18);   // 工业岗位：浅橙 → 工业橙 → 深焦橙
+            if (layers.cbd)  addLayer(vCbd,  186, 230, 253,  14, 165, 233,  3, 105, 161);   // CBD岗位：浅天蓝 → 天蓝 → 深天蓝
+            if (layers.comm) addLayer(vComm, 191, 219, 254,  37, 99, 235,   30, 58, 138);   // 商业：浅蓝 → 宝蓝 → 深海蓝
+
+            if (wSum <= 0.001) {
+              data[p4 + 3] = 0;
+            } else {
+              data[p4]     = Math.round(rSum / wSum);
+              data[p4 + 1] = Math.round(gSum / wSum);
+              data[p4 + 2] = Math.round(bSum / wSum);
+              data[p4 + 3] = Math.round(Math.min(0.84, 1 - invAlpha) * 255);
+            }
+          }
+        }
+        hctx.putImageData(img, 0, 0);
+        this._funcHeatCacheSig = sig;
+      }
+
+      const tl = this.worldToScreen(-half, -half);
+      const br = this.worldToScreen(half, half);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this._funcHeatCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      ctx.restore();
+    }
+
+    /**
+     * v9.22 发展吸引热力图（100% 读取单一真相源 field.getSparsityProfile）：
+     * - 红色 (0级稀疏/密集, A >= 0.78): 2级格子填满3级小街道（克制小核心）
+     * - 橙色 (1级稀疏,     0.58~0.78): 标准2级格子 + 少量3级小街道
+     * - 黄色 (2级稀疏,     0.38~0.58): 放大2级格子，几乎无3级小街道
+     * - 青色 (3级稀疏,     0.20~0.38): 大幅张开的2级格子（城际/近郊开阔区）
+     * - 蓝色 (4级稀疏,     0.09~0.20): 极稀疏弯曲探索型2级道路
+     * - 透明 (无吸引,      A < 0.09) : 荒野/禁建区
+     */
+    _drawAttractionHeatmap(ctx, z) {
+      if (!this.field || typeof document === 'undefined') return;
+      if (this.field._ensureFieldLut) this.field._ensureFieldLut();
+      const dim = this.field._lutDim || 160;
+      const half = this.field._lutHalfSpan || 7000;
+      const tVer = (this.field.terrain && this.field.terrain.terrainVersion) || 0;
+      const scCnt = (this.sim && this.sim.subcenters) ? this.sim.subcenters.length : 0;
+      const sig = `v922|${this.field._lutVersion || 0}|${scCnt}|${this.field.seed}|${this.field.isMedieval ? 1 : 0}|${tVer}`;
+
+      if (!this._heatCacheCanvas) {
+        this._heatCacheCanvas = document.createElement('canvas');
+        this._heatCacheCanvas.width = dim;
+        this._heatCacheCanvas.height = dim;
+        this._heatCacheCtx = this._heatCacheCanvas.getContext('2d');
+      }
+      if (this._heatCacheSig !== sig) {
+        const hctx = this._heatCacheCtx;
+        const img = hctx.createImageData(dim, dim);
+        const data = img.data;
+        const tm = this.field.terrain;
+        const step = (half * 2) / (dim - 1);
+        for (let gy = 0; gy < dim; gy++) {
+          const wy = -half + gy * step;
+          const row = gy * dim;
+          for (let gx = 0; gx < dim; gx++) {
+            const wx = -half + gx * step;
+            const p4 = (row + gx) * 4;
+            if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 0)) {
+              data[p4 + 3] = 0;
+              continue;
+            }
+            const d = this.field.urbanDensity(wx, wy);
+            if (d < 0.09) {
+              data[p4 + 3] = 0;
+              continue;
+            }
+            let r = 0, g = 0, b = 0, a = 0;
+            if (d < 0.20) {
+              // 4级稀疏：蓝色（浅蓝 → 天蓝，极稀疏弯曲探索区）
+              const u = (d - 0.09) / 0.11;
+              r = Math.round(96 * (1 - u) + 37 * u);
+              g = Math.round(165 * (1 - u) + 99 * u);
+              b = Math.round(250 * (1 - u) + 235 * u);
+              a = Math.round(28 + u * 62);
+            } else if (d < 0.38) {
+              // 3级稀疏：青色（青蓝 → 亮青，大幅张开的大尺度2级格子）
+              const u = (d - 0.20) / 0.18;
+              r = Math.round(14 * (1 - u) + 20 * u);
+              g = Math.round(165 * (1 - u) + 184 * u);
+              b = Math.round(233 * (1 - u) + 166 * u);
+              a = Math.round(92 + u * 36);
+            } else if (d < 0.58) {
+              // 2级稀疏：黄色（浅柠檬黄 → 明黄，放大2级格子、无3级小街）
+              const u = (d - 0.38) / 0.20;
+              r = Math.round(250 * (1 - u) + 250 * u);
+              g = Math.round(230 * (1 - u) + 204 * u);
+              b = Math.round(70 * (1 - u) + 21 * u);
+              a = Math.round(130 + u * 30);
+            } else if (d < 0.78) {
+              // 1级稀疏：橙色（亮橙 → 暖橙，标准2级格子 + 少量3级小街）
+              const u = (d - 0.58) / 0.20;
+              r = Math.round(251 * (1 - u) + 249 * u);
+              g = Math.round(146 * (1 - u) + 115 * u);
+              b = Math.round(60 * (1 - u) + 22 * u);
+              a = Math.round(160 + u * 28);
+            } else {
+              // 0级稀疏（密集）：红色（鲜红 → 深红，2级格子填满3级小街）
+              const u = Math.min(1, (d - 0.78) / 0.22);
+              r = Math.round(239 * (1 - u) + 185 * u);
+              g = Math.round(68 * (1 - u) + 24 * u);
+              b = Math.round(68 * (1 - u) + 24 * u);
+              a = Math.round(190 + u * 36);
+            }
+            data[p4] = r;
+            data[p4 + 1] = g;
+            data[p4 + 2] = b;
+            data[p4 + 3] = a;
+          }
+        }
+        hctx.putImageData(img, 0, 0);
+        this._heatCacheSig = sig;
+      }
+
+      const tl = this.worldToScreen(-half, -half);
+      const br = this.worldToScreen(half, half);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this._heatCacheCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      ctx.restore();
     }
 
     _drawCrossField(ctx, st, z) {
