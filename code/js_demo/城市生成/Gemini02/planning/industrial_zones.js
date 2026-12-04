@@ -201,18 +201,40 @@
         });
       }
 
-      // 3) 修建一条连接生活小镇与工业区起点的通勤货运连接干道
+      // 3) 修建一条顺应当地张量场微弯的连接干道（告别死直线连接！）
       if (sim && sim.timedRoads) {
         const connPts = [];
-        const steps = Math.max(4, Math.ceil(Math.hypot(zone.cx - hub.x, zone.cy - hub.y) / 30));
-        for (let i = 0; i <= steps; i++) {
-          const f = i / steps;
-          connPts.push({
-            x: hub.x + (zone.cx - hub.x) * f,
-            y: hub.y + (zone.cy - hub.y) * f,
-            birthT: 0, state: 'built', isIndustrial: true,
-          });
+        const totalD = Math.hypot(zone.cx - hub.x, zone.cy - hub.y);
+        const steps = Math.max(6, Math.ceil(totalD / 32));
+        let cx = hub.x, cy = hub.y;
+        connPts.push({ x: cx, y: cy, birthT: 0, state: 'built', isIndustrial: true });
+        for (let i = 1; i < steps; i++) {
+          const rx = zone.cx - cx, ry = zone.cy - cy;
+          const rem = Math.hypot(rx, ry) || 1;
+          const tx = rx / rem, ty = ry / rem;
+          let dx = tx, dy = ty;
+          if (this.field && this.field.sample) {
+            const tS = this.field.sample(cx, cy);
+            if (tS && tS.getMajor) {
+              const maj = tS.getMajor();
+              const min = { x: -maj.y, y: maj.x };
+              const cands = [maj, { x: -maj.x, y: -maj.y }, min, { x: -min.x, y: -min.y }];
+              let bestV = cands[0], bestDot = -2;
+              for (const v of cands) {
+                const dot = v.x * tx + v.y * ty;
+                if (dot > bestDot) { bestDot = dot; bestV = v; }
+              }
+              const blend = 0.42 * Math.sin((i / steps) * Math.PI); // 中段顺张量场弯曲，两端平滑收敛
+              dx = tx * (1 - blend) + bestV.x * blend;
+              dy = ty * (1 - blend) + bestV.y * blend;
+              const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+            }
+          }
+          const stepLen = rem / (steps - i + 1);
+          cx += dx * stepLen; cy += dy * stepLen;
+          connPts.push({ x: cx, y: cy, birthT: 0, state: 'built', isIndustrial: true });
         }
+        connPts.push({ x: zone.cx, y: zone.cy, birthT: 0, state: 'built', isIndustrial: true });
         const connRoad = { id: this._nextId++, tier: 'major', isIndustrialConnector: true, pts: connPts };
         sim.timedRoads.push(connRoad);
         for (let i = 0; i < connPts.length; i++) {

@@ -209,15 +209,39 @@
       {
         id: 'T10',
         code: '10',
-        name: '多核稳态与绕城高速走廊合龙',
+        name: '综合交通枢纽、铁路与港口蓝图修建',
         era: 'modern',
-        desc: '主城有机绕城高速合龙 + 卫星镇稀疏走廊稳态成型',
+        desc: '高速网成型后立项中心交通枢纽站、乡镇小站、港铁联运与逐月铺轨蓝图（造价高于高速，工期更缓）',
+        canAdvance(sim) {
+          const rn = sim.railNet;
+          if (!rn || !rn.lines || rn.lines.length === 0) return false;
+          const allDone = rn.lines.every((l) => l.state === 'built' || (l.buildProgress || 0) >= 0.99);
+          const t10Obj = sim.timeline && sim.timeline.stages.find((st) => st.id === 'T10');
+          const stay = sim.totalMonths - ((t10Obj && t10Obj.triggerMonth) || sim.totalMonths);
+          return allDone && stay >= 4;
+        },
+        getProgress(sim) {
+          const rn = sim.railNet;
+          const total = (rn && rn.lines) ? rn.lines.length : 0;
+          const built = (rn && rn.lines) ? rn.lines.filter((l) => l.state === 'built' || (l.buildProgress || 0) >= 0.99).length : 0;
+          const stCnt = (rn && rn.stations) ? rn.stations.length : 0;
+          const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0;
+          return `枢纽/小站 ${stCnt} 座 · 铁路完工 ${built}/${total} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
+        },
+      },
+      {
+        id: 'T11',
+        code: '11',
+        name: '多核稳态与海陆综合交通合龙',
+        era: 'modern',
+        desc: '主城绕城高速、全城铁路枢纽与海港航运网络全面稳态运行',
         canAdvance() {
           return false; // 终态
         },
         getProgress(sim) {
           const s = sim.stats || {};
-          return `高速 ${s.highways || 0} 段 · 3向${s.jct3Way || 0}/4向${s.jct4Way || 0} · IC ${s.serviceICs || 0}`;
+          const rn = sim.railNet;
+          return `高速 ${s.highways || 0} 段 · 铁路 ${(rn && rn.lines) ? rn.lines.length : 0} 线 · 3向${s.jct3Way || 0}/4向${s.jct4Way || 0}`;
         },
       },
     ];

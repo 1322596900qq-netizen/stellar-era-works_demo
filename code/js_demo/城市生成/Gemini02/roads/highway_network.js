@@ -599,7 +599,7 @@
       return { ok: true, lengthM: Math.round(routeLen) };
     }
 
-    advanceBlueprints(sim, stepFraction = 0.52) {
+    advanceBlueprints(sim, stepFraction = 0.22) {
       let changed = false;
       const completedIds = new Set();
       for (const bp of this.plannedCorridors) {
@@ -897,7 +897,20 @@
             tPenalty = dot > 0 ? turnPen * 0.45 : turnPen * 1.4;
           }
 
-          const stepCost = dirs[d][2] * cVal + tPenalty;
+          let tensorMul = 1.0;
+          if (sim && sim.field && sim.field.sample) {
+            const wpN = toWorld(nx, ny);
+            const tSamp = sim.field.sample(wpN.x, wpN.y);
+            if (tSamp && tSamp.getMajor) {
+              const maj = tSamp.getMajor();
+              const dLen = dirs[d][2] || 1;
+              const ux = dirs[d][0] / dLen, uy = dirs[d][1] / dLen;
+              const align = Math.max(Math.abs(ux * maj.x + uy * maj.y), Math.abs(ux * -maj.y + uy * maj.x));
+              const mis = (1.0 - align) / 0.2929;
+              tensorMul = 1.0 + 0.26 * (mis - 0.35);
+            }
+          }
+          const stepCost = dirs[d][2] * cVal * tensorMul + tPenalty;
           const tentG = gScore[cur.idx] + stepCost;
           if (tentG < gScore[nIdx]) {
             gScore[nIdx] = tentG;
@@ -924,7 +937,7 @@
       raw[raw.length - 1] = { x: end.x, y: end.y };
 
       // 简化 + 工程化局部拐角倒圆（绝不做成完美大圆弧！）
-      const simplified = douglasPeucker(raw, 175);
+      const simplified = douglasPeucker(raw, 92);
       const filleted = filletPolyline(simplified, params.turnRadiusSmooth || 300);
       return resamplePolyline(filleted, 110);
     }
@@ -1342,7 +1355,7 @@
       const smoothR = Math.max(260, params.turnRadiusSmooth || 320);
       for (let bIdx = 0; bIdx < branches.length; bIdx++) {
         const rawSeg = branches[bIdx];
-        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 175), smoothR), 95);
+        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 92), smoothR), 95);
         smPts[0].x = rawSeg[0].x; smPts[0].y = rawSeg[0].y;
         smPts[smPts.length - 1].x = rawSeg[rawSeg.length - 1].x; smPts[smPts.length - 1].y = rawSeg[rawSeg.length - 1].y;
         this._classifyElevation(smPts, grid, params);
@@ -1513,7 +1526,7 @@
       const smoothR = Math.max(260, params.turnRadiusSmooth || 320);
       for (let bIdx = 0; bIdx < branches.length; bIdx++) {
         const rawSeg = branches[bIdx];
-        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 175), smoothR), 95);
+        const smPts = resamplePolyline(filletPolyline(douglasPeucker(rawSeg, 92), smoothR), 95);
         smPts[0].x = rawSeg[0].x; smPts[0].y = rawSeg[0].y;
         smPts[smPts.length - 1].x = rawSeg[rawSeg.length - 1].x; smPts[smPts.length - 1].y = rawSeg[rawSeg.length - 1].y;
         this._classifyElevation(smPts, grid, params);

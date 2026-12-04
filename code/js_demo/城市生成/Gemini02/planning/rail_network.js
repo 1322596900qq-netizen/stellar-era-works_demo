@@ -10,7 +10,7 @@
  *    - 强转弯惩罚 + 大最小曲线半径（R >= 340–420m）平曲线松弛与缓和过渡平滑。
  * 2) 站场朝向对齐当地张量主轴，借鉴二维单向双复线与多股道站场规范，在两端绘制真实 G1 扇形道岔咽喉区（Station Throat）。
  * 3) 严格遵循 @AI_RULE_1（阶段事件触发，零每帧/每月全图轮询）与 @AI_RULE_6（零性能退化）。
- * @version 9.13.1
+ * @version 9.15.0
  */
 (function () {
   function distPtToSeg(px, py, ax, ay, bx, by) {
@@ -59,7 +59,7 @@
     // 1. 保留首 2 点与末 2 点（锁定咽喉切线），中间做 Douglas-Peucker + 最小间距过滤
     const head = rawPts.slice(0, 2);
     const tail = rawPts.slice(-2);
-    const mid = rawPts.length > 4 ? douglasPeucker(rawPts.slice(1, -1), 72) : rawPts.slice(1, -1);
+    const mid = rawPts.length > 4 ? douglasPeucker(rawPts.slice(1, -1), 42) : rawPts.slice(1, -1);
     const merged = [head[0], head[1]];
     for (let i = 1; i < mid.length - 1; i++) {
       const prev = merged[merged.length - 1];
@@ -318,7 +318,15 @@
             const bi = bf._toIdx(wp.x, wp.y);
             if (bi >= 0) {
               if (bf.waterMask && bf.waterMask[bi] >= 1) {
-                terrCost += 15.0; // 水域高造价，仅必要处架桥跨越
+                // 跨海铁路/海上高铁造价为陆地铁路 8~15 倍（参考平潭海峡公铁大桥/福厦高铁），严禁乱修海上铁路！
+                // 仅在陆路彻底不可达时被迫跨海，否则宁可沿海岸/城市边缘绕行或轻度拆迁
+                const biN = bf._toIdx(wp.x, wp.y - this._cellM * 1.5);
+                const biS = bf._toIdx(wp.x, wp.y + this._cellM * 1.5);
+                const biE = bf._toIdx(wp.x + this._cellM * 1.5, wp.y);
+                const biW = bf._toIdx(wp.x - this._cellM * 1.5, wp.y);
+                const deepSea = (biN >= 0 && bf.waterMask[biN] >= 1) && (biS >= 0 && bf.waterMask[biS] >= 1)
+                  && (biE >= 0 && bf.waterMask[biE] >= 1) && (biW >= 0 && bf.waterMask[biW] >= 1);
+                terrCost += deepSea ? 225.0 : 145.0;
               } else if (bf.mountainMask && bf.mountainMask[bi] === 1) {
                 terrCost += 13.5; // 山体高造价，优先绕山麓/垭口
               }
@@ -349,9 +357,9 @@
           // 4. 建成区密度与「客内货外」拆迁代价梯度
           const dens = this.field.urbanDensity ? Math.max(0, Math.min(1, this.field.urbanDensity(wp.x, wp.y))) : 0;
           // 原料货运线（raw_gather）：严避高密住宅核心，优先沿外围工业带走廊集散
-          this._baseCostRaw[idx] = terrCost + Math.pow(dens, 1.55) * 11.5;
+          this._baseCostRaw[idx] = terrCost + Math.pow(dens, 1.55) * 7.8;
           // 成品进城干线（goods_dist）：允许低破坏切入中心，但仍避开最极端高密块并顺街区走廊进站
-          this._baseCostDist[idx] = terrCost + Math.pow(dens, 1.35) * 3.8;
+          this._baseCostDist[idx] = terrCost + Math.pow(dens, 1.35) * 3.2;
         }
       }
       this._costCacheMonth = sim.totalMonths;
@@ -370,7 +378,7 @@
       const cellM = this._cellM;
       const baseCost = kind === 'raw_gather' ? this._baseCostRaw : this._baseCostDist;
       const reuseDiscount = kind === 'raw_gather' ? 0.26 : 0.42;
-      const tensorWeight = kind === 'raw_gather' ? 0.24 : 0.34;
+      const tensorWeight = kind === 'raw_gather' ? 0.36 : 0.44;
 
       // 从咽喉点沿切线外推 1.25 格作为 A* 起终点，保证出站与进站首尾顺直平滑
       const leadDist = cellM * 2.1;
@@ -404,7 +412,7 @@
       }
 
       const heap = new MinHeap();
-      const hMinCost = 0.72; // 略保守启发式，确保快速收敛且保持走廊优美
+      const hMinCost = 1.25; // 略保守启发式，确保快速收敛且保持走廊优美
       const initState = sc.idx * 8 + initDir;
       gScore[initState] = 0;
       const h0 = Math.hypot(ec.gx - sc.gx, ec.gy - sc.gy) * hMinCost;
@@ -412,7 +420,7 @@
 
       let bestGoalState = -1;
       let expanded = 0;
-      const maxExpand = 26000;
+      const maxExpand = 95000;
 
       while (heap.size > 0 && expanded < maxExpand) {
         const cur = heap.pop();
@@ -771,18 +779,42 @@
         bridges: audited.bridges,
         tunnels: audited.tunnels,
         demolished: dem,
+        buildProgress: 0.08, // 铁路蓝图起步（后续逐月缓慢铺轨，工期慢于高速）
+        state: 'blueprint',
       };
       this.lines.push(line);
       return line;
     }
 
+    /**
+     * 每月推进铁路施工蓝图（工期慢于高速：单月推进约 7.5%，约 13 个月通车一条干线）。
+     */
+    advanceBlueprints() {
+      for (let i = 0; i < this.lines.length; i++) {
+        const ln = this.lines[i];
+        if (ln.state === 'built') continue;
+        ln.buildProgress = Math.min(1.0, (ln.buildProgress || 0) + 0.075);
+        if (ln.buildProgress >= 0.995) {
+          ln.buildProgress = 1.0;
+          ln.state = 'built';
+        }
+      }
+    }
+
     syncFromCityState(sim) {
       if (!sim || sim.isMedieval) return;
-      if (this._lastSyncMonth >= 0 && sim.totalMonths - this._lastSyncMonth < 10) return;
-      this._lastSyncMonth = sim.totalMonths;
+      // 每月平滑推进已立项的铁路蓝图施工进度
+      if (this.lines.length > 0) this.advanceBlueprints();
 
+      if (this._lastSyncMonth >= 0 && sim.totalMonths - this._lastSyncMonth < 10) return;
+
+      // 时序门控：必须进入 T10（综合交通枢纽修建）或 T11 才立项铁路与枢纽（绝不在 T09 高速建完前抢跑！）
+      const curStageId = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : null;
+      const stageReady = !curStageId || curStageId === 'T10' || curStageId === 'T11';
+      if (!stageReady) return;
+
+      this._lastSyncMonth = sim.totalMonths;
       const indZones = (sim.industrialZones && sim.industrialZones.zones) || [];
-      if (sim.totalMonths < 42 && indZones.length < 2) return;
 
       const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
       const subs = sim.subcenters || [];
@@ -902,27 +934,53 @@
         }
       }
 
-      // 4. 远郊原料工业区货运站（按距天河总枢纽由远到近排序：最远站先铺设主干走廊，近站自动共线汇入形成 Y 型道岔！）
-      const rawZones = indZones
-        .filter((z) => !z.isAssemblyMega)
-        .slice()
-        .sort((a, b) => Math.hypot(b.cx - stAssembly.x, b.cy - stAssembly.y) - Math.hypot(a.cx - stAssembly.x, a.cy - stAssembly.y));
-
-      for (let i = 0; i < rawZones.length; i++) {
-        const z = rawZones[i];
-        const stRaw = this._ensureStation(`raw_${z.id}`, {
-          kind: 'raw_freight',
-          label: `🚂 ${z.label.replace(/工业区.*/, '')}货运站`,
-          x: z.cx,
-          y: z.cy,
+      // 4. 笼络【所有】远郊资源小镇与原料工业区 → 全部设为紧凑「小型乡镇火车站」（1~2 股道），仅中心城区才是大型交通枢纽！
+      const townTargets = [];
+      for (const z of indZones) {
+        if (z.isAssemblyMega) continue;
+        const cleanName = String(z.label || '资源').replace(/工业区.*/, '').replace(/^[⛏🌲🛢⚙🏭\s]+/, '').trim();
+        townTargets.push({
+          key: `town_ind_${z.id}`,
+          label: `🚂 ${cleanName}小镇小站`,
+          x: z.cx, y: z.cy,
           angle: z.angle !== undefined ? z.angle : this._sampleLocalTensorAngle(z.cx, z.cy, 0),
+          accent: z.accent || '#0d9488',
+          cargo: z.kind === 'mining' ? '矿石原料' : z.kind === 'forestry' ? '原木原料' : z.kind === 'oil' ? '原油/石化' : '工业原料',
+        });
+      }
+      // 补全所有未被工业区覆盖的资源小镇（field.hubs[1..n]，如伐木林村、农贸集市村等），绝不漏掉任何资源小镇！
+      const allHubs = this.field.hubs || [];
+      for (let hIdx = 1; hIdx < allHubs.length; hIdx++) {
+        const h = allHubs[hIdx];
+        if (!h || h.role === 'cbd' || h.role === 'industrial_zone') continue;
+        if (Math.hypot(h.x - stAssembly.x, h.y - stAssembly.y) < 750) continue;
+        if (Math.hypot(h.x - stMain.x, h.y - stMain.y) < 750) continue;
+        if (townTargets.some((t) => Math.hypot(t.x - h.x, t.y - h.y) < 1150)) continue;
+        const nm = String(h.label || `卫星镇${hIdx}`).replace(/^[⛏🌲🛢⚙⚓🏘🏡\s]+/, '').trim();
+        townTargets.push({
+          key: `town_hub_${hIdx}`,
+          label: `🚂 ${nm}小站`,
+          x: h.x, y: h.y,
+          angle: this._sampleLocalTensorAngle(h.x, h.y, 0),
+          accent: '#14b8a6',
+          cargo: '乡镇资源/通勤',
+        });
+      }
+      // 按距天河总枢纽由远到近排序，使近站自然共线并入远站干线形成 Y 型道岔
+      townTargets.sort((a, b) => Math.hypot(b.x - stAssembly.x, b.y - stAssembly.y) - Math.hypot(a.x - stAssembly.x, a.y - stAssembly.y));
+
+      for (const tt of townTargets) {
+        const stSmall = this._ensureStation(tt.key, {
+          kind: 'small_town_station',
+          label: tt.label,
+          x: tt.x, y: tt.y,
+          angle: tt.angle,
           tracks: 2,
-          lengthM: 165,
-          widthM: 40,
-          accent: z.accent || '#d97706',
+          lengthM: 108, // 紧凑乡镇小站（明显小于中心城区 220~310m 交通枢纽站！）
+          widthM: 28,
+          accent: tt.accent,
         }, sim);
-        const cargoName = z.kind === 'mining' ? '矿石原料' : z.kind === 'forestry' ? '原木原料' : z.kind === 'oil' ? '原油/石化原料' : '重工原材料';
-        this._ensureLine(stRaw, stAssembly, 'raw_gather', `${cargoName} → 天河总枢纽`, sim);
+        this._ensureLine(stSmall, stAssembly, 'raw_gather', `${tt.cargo} → 天河总枢纽`, sim);
       }
     }
 
@@ -938,11 +996,32 @@
       const ctx = renderer.ctx;
       const z = renderer.cam.zoom;
 
-      // 1. 渲染铁路线路
+      // 1. 渲染铁路线路（支持规划蓝图虚线 → 逐月实景铺轨进度）
       for (const line of this.lines) {
-        const pts = line.pts;
-        if (!pts || pts.length < 2) continue;
+        const fullPts = line.pts;
+        if (!fullPts || fullPts.length < 2) continue;
         const isDist = line.kind === 'goods_dist';
+        const prog = line.buildProgress !== undefined ? line.buildProgress : 1.0;
+        const builtEndIdx = Math.max(1, Math.min(fullPts.length - 1, Math.floor((fullPts.length - 1) * prog)));
+
+        // 若仍在蓝图施工期，先绘制未建段的青/琥珀色规划蓝图虚线
+        if (prog < 0.995) {
+          ctx.save();
+          ctx.beginPath();
+          for (let i = builtEndIdx; i < fullPts.length; i++) {
+            const sp = renderer.worldToScreen(fullPts[i].x, fullPts[i].y);
+            if (i === builtEndIdx) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          }
+          ctx.setLineDash([7, 6]);
+          ctx.strokeStyle = isDist ? 'rgba(56, 189, 248, 0.72)' : 'rgba(251, 191, 36, 0.72)';
+          ctx.lineWidth = Math.max(2.0, 5.2 * z);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        const pts = prog >= 0.995 ? fullPts : fullPts.slice(0, builtEndIdx + 1);
+        if (pts.length < 2) continue;
         const baseW = Math.max(2.8, (isDist ? 10.5 : 6.8) * z);
 
         ctx.save();
