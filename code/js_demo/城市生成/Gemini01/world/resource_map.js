@@ -419,8 +419,9 @@
         if (tm && tm.isRoadBlocked && tm.isRoadBlocked(x, y, 24)) return false;
         if (bf && bf.isRoadBlocked && bf.isRoadBlocked(x, y, 24)) return false;
         if (field.inPlayerZone && field.inPlayerZone(x, y, 16)) return false;
-        // 不闯入高密主城核心（0级红/1级橙核心留给城市街道）
-        if (field.getSparsityProfile && field.getSparsityProfile(x, y).level <= 1) return false;
+        // 不闯入主城高密核心（距离主城核 < 1450m 留给城市街道；农垦小镇自身中心允许自然辐射出乡镇小路！）
+        const mhA = (field.hubs && field.hubs[0]) || { x: 0, y: 0 };
+        if (Math.hypot(x - mhA.x, y - mhA.y) < 1450) return false;
         return true;
       };
 
