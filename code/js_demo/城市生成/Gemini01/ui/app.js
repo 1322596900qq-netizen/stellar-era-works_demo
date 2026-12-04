@@ -169,6 +169,30 @@
     bindFuncChk('chkHeatInd', 'ind');
     bindFuncChk('chkHeatCbd', 'cbd');
     bindFuncChk('chkHeatComm', 'comm');
+    const btnResViewEl = document.getElementById('btnResourceView');
+    const resViewBarEl = document.getElementById('resViewBar');
+    if (btnResViewEl) {
+      btnResViewEl.addEventListener('click', () => {
+        renderer.showResourceView = !renderer.showResourceView;
+        btnResViewEl.classList.toggle('active', renderer.showResourceView);
+        if (resViewBarEl) resViewBarEl.classList.toggle('open', renderer.showResourceView);
+        renderer.render();
+      });
+    }
+    const bindResChk = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!renderer.resourceViewLayers) renderer.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
+        renderer.resourceViewLayers[key] = el.checked;
+        if (field.resourceMap) field.resourceMap._cacheSig = '';
+        renderer.render();
+      });
+    };
+    bindResChk('chkResOre', 'ore');
+    bindResChk('chkResOil', 'oil');
+    bindResChk('chkResForest', 'forest');
+    bindResChk('chkResAgri', 'agri');
 
     if (btnPerfCloseEl) {
       btnPerfCloseEl.addEventListener('click', () => {

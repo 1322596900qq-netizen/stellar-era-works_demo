@@ -63,6 +63,8 @@
       this.showHeatmap = false;
       this.showFuncHeatmap = false;
       this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
+      this.showResourceView = false;
+      this.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
       this.showHandles = true;
       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
       this.highwayFocusMode = false;
@@ -117,6 +119,12 @@
       // 2.5 v9.19 百度地图风格连续平滑「吸引度热力图」（基于 160² 第二自然吸引势场，零圆圈硬叠！）
       if (this.showHeatmap) this._drawAttractionHeatmap(ctx, z);
       if (this.showFuncHeatmap) this._drawFuncHeatmap(ctx, z);
+      if (this.showResourceView && this.field && this.field.resourceMap) {
+        this.field.resourceMap.renderResourceOverlay(this, this.resourceViewLayers);
+      }
+      if (this.field && this.field.resourceMap && this.sim && !this.sim.isMedieval) {
+        this.field.resourceMap.renderAgriRoads(this);
+      }
 
       // 3. 可选张量十字场
       if (this.showCrossField) this._drawCrossField(ctx, st, z);

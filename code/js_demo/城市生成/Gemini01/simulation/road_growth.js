@@ -663,6 +663,10 @@
       }
 
       this.gen.initHorizonOnline(params || { majorSep: 96, arterialSep: 54, minorSep: 28 });
+      if (this.field.resourceMap) {
+        if (!this.field.resourceMap._generated) this.field.resourceMap.generate(this.field);
+        if (!this.isMedieval) this.field.resourceMap.buildAgriRoadNetwork(this.field);
+      }
       if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
       this._syncLocalRegionModels();
       this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
@@ -1281,6 +1285,10 @@
       this.gen.initHorizonOnline(params || { majorSep: 175, arterialSep: 92, minorSep: 50 });
       // v7.3 转型当月只展示现代延续干道与核心三级补密蓝图，严禁同帧跳过蓝图直接落地！
       this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
+      if (this.field.resourceMap) {
+        if (!this.field.resourceMap._generated) this.field.resourceMap.generate(this.field);
+        this.field.resourceMap.buildAgriRoadNetwork(this.field);
+      }
       this._updateStats();
     }
 

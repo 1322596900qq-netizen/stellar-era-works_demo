@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</title>
+  <title>张量场纯道路实验室 v9.27 · 资源分布视图·资源选址小镇·农田纯路网</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
     .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
@@ -107,7 +107,7 @@
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div class="panel-title">张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</div>
+        <div class="panel-title">张量场纯道路实验室 v9.27 · 资源分布视图·资源选址小镇·农田纯路网</div>
         <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
         <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
       </div>
@@ -239,6 +239,26 @@
     <button class="btn" id="btnWarToggle">⚔ 进入战时冻结</button>
   </div>
 
+  <div class="hw-lab-bar" id="resViewBar" style="flex-wrap:wrap;max-width:calc(100vw - 16px);padding:6px 10px;gap:8px;align-items:center;">
+    <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">自然资源图层:</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResOre" checked style="accent-color:#a855f7;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#a855f7;"></span>⛏ 矿产(山/山边)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResOil" checked style="accent-color:#d97706;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#d97706;"></span>🛢 石油(平原/近海)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResForest" checked style="accent-color:#15803d;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#15803d;"></span>🌲 森林
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResAgri" checked style="accent-color:#eab308;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#eab308;"></span>🌾 农业(沃土平地)
+    </label>
+  </div>
+
   <div class="hw-lab-bar" id="funcHeatBar" style="flex-wrap:wrap;max-width:calc(100vw - 16px);padding:6px 10px;gap:8px;align-items:center;">
     <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">叠加图层(越深越热):</span>
     <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
@@ -319,6 +339,7 @@
       <button class="btn active" id="btnZoneView">🗺 区域视图</button>
       <button class="btn" id="btnHeatmap">🔥 发展吸引热力图</button>
       <button class="btn" id="btnFuncHeatmap">🗺 功能叠加热力图</button>
+      <button class="btn" id="btnResourceView">💎 资源视图</button>
       <button class="btn" id="btnCross">张量十字</button>
       <button class="btn" id="btnTimeline">⏱ 时序节点</button>
       <button class="btn" id="btnPerf">📊 性能监控</button>
@@ -338,6 +359,7 @@
   <script src="world/bay_terrain_field.js"></script>
   <script src="world/terrain_manager.js"></script>
   <script src="world/target_density_map.js"></script>
+  <script src="world/resource_map.js"></script>
   <script src="planning/reconstruction_manager.js"></script>
   <script src="roads/highway_network.js"></script>
   <script src="planning/player_zone.js"></script>
