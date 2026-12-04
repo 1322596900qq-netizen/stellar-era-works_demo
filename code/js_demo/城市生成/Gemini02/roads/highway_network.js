@@ -936,10 +936,48 @@
       raw[0] = { x: start.x, y: start.y };
       raw[raw.length - 1] = { x: end.x, y: end.y };
 
-      // 简化 + 工程化局部拐角倒圆（绝不做成完美大圆弧！）
+      // 简化 + 工程化局部拐角倒圆 + 温和张量场微弯松弛（打破 8 方向锁死的 sinuosity=1.0000 死直线，保持高速大半径特性）
       const simplified = douglasPeucker(raw, 92);
       const filleted = filletPolyline(simplified, params.turnRadiusSmooth || 300);
-      return resamplePolyline(filleted, 110);
+      const resampled = resamplePolyline(filleted, 105);
+      if (sim && sim.field && sim.field.sample && resampled.length >= 6) {
+        const bf = sim.field.terrain && sim.field.terrain.bayField && sim.field.terrain.bayField.active ? sim.field.terrain.bayField : null;
+        for (let pass = 0; pass < 3; pass++) {
+          const copy = resampled.map((pt) => ({ x: pt.x, y: pt.y }));
+          for (let i = 2; i < resampled.length - 2; i++) {
+            const prev = copy[i - 1], cur = copy[i], next = copy[i + 1];
+            const vx = next.x - prev.x, vy = next.y - prev.y;
+            const vl = Math.hypot(vx, vy) || 1;
+            const ux = vx / vl, uy = vy / vl;
+            const tS = sim.field.sample(cur.x, cur.y);
+            if (!tS || !tS.getMajor) continue;
+            const maj = tS.getMajor();
+            const cands = [maj, { x: -maj.x, y: -maj.y }, { x: -maj.y, y: maj.x }, { x: maj.y, y: -maj.x }];
+            let bestV = cands[0], bestDot = -2;
+            for (const v of cands) {
+              const dot = v.x * ux + v.y * uy;
+              if (dot > bestDot) { bestDot = dot; bestV = v; }
+            }
+            // 将中点朝张量主/次方向柔和牵引（严格限制步幅 <= 18m 且不落水、不穿山）
+            const nx = -uy, ny = ux;
+            const crossErr = bestV.x * nx + bestV.y * ny;
+            const shift = Math.max(-18, Math.min(18, crossErr * 34));
+            const candX = cur.x + nx * shift, candY = cur.y + ny * shift;
+            if (bf && bf._toIdx) {
+              const bi = bf._toIdx(candX, candY);
+              if (bi >= 0 && (bf.waterMask[bi] >= 1 || bf.mountainMask[bi] === 1)) continue;
+            }
+            resampled[i].x = candX;
+            resampled[i].y = candY;
+          }
+          // 轻度拉普拉斯平滑保大半径（杜绝局部小抖动）
+          for (let i = 2; i < resampled.length - 2; i++) {
+            resampled[i].x = resampled[i].x * 0.62 + (resampled[i - 1].x + resampled[i + 1].x) * 0.19;
+            resampled[i].y = resampled[i].y * 0.62 + (resampled[i - 1].y + resampled[i + 1].y) * 0.19;
+          }
+        }
+      }
+      return resampled;
     }
 
     /**

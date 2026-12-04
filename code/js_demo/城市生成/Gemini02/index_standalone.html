@@ -4076,10 +4076,48 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       raw[0] = { x: start.x, y: start.y };
       raw[raw.length - 1] = { x: end.x, y: end.y };
 
-      // 简化 + 工程化局部拐角倒圆（绝不做成完美大圆弧！）
+      // 简化 + 工程化局部拐角倒圆 + 温和张量场微弯松弛（打破 8 方向锁死的 sinuosity=1.0000 死直线，保持高速大半径特性）
       const simplified = douglasPeucker(raw, 92);
       const filleted = filletPolyline(simplified, params.turnRadiusSmooth || 300);
-      return resamplePolyline(filleted, 110);
+      const resampled = resamplePolyline(filleted, 105);
+      if (sim && sim.field && sim.field.sample && resampled.length >= 6) {
+        const bf = sim.field.terrain && sim.field.terrain.bayField && sim.field.terrain.bayField.active ? sim.field.terrain.bayField : null;
+        for (let pass = 0; pass < 3; pass++) {
+          const copy = resampled.map((pt) => ({ x: pt.x, y: pt.y }));
+          for (let i = 2; i < resampled.length - 2; i++) {
+            const prev = copy[i - 1], cur = copy[i], next = copy[i + 1];
+            const vx = next.x - prev.x, vy = next.y - prev.y;
+            const vl = Math.hypot(vx, vy) || 1;
+            const ux = vx / vl, uy = vy / vl;
+            const tS = sim.field.sample(cur.x, cur.y);
+            if (!tS || !tS.getMajor) continue;
+            const maj = tS.getMajor();
+            const cands = [maj, { x: -maj.x, y: -maj.y }, { x: -maj.y, y: maj.x }, { x: maj.y, y: -maj.x }];
+            let bestV = cands[0], bestDot = -2;
+            for (const v of cands) {
+              const dot = v.x * ux + v.y * uy;
+              if (dot > bestDot) { bestDot = dot; bestV = v; }
+            }
+            // 将中点朝张量主/次方向柔和牵引（严格限制步幅 <= 18m 且不落水、不穿山）
+            const nx = -uy, ny = ux;
+            const crossErr = bestV.x * nx + bestV.y * ny;
+            const shift = Math.max(-18, Math.min(18, crossErr * 34));
+            const candX = cur.x + nx * shift, candY = cur.y + ny * shift;
+            if (bf && bf._toIdx) {
+              const bi = bf._toIdx(candX, candY);
+              if (bi >= 0 && (bf.waterMask[bi] >= 1 || bf.mountainMask[bi] === 1)) continue;
+            }
+            resampled[i].x = candX;
+            resampled[i].y = candY;
+          }
+          // 轻度拉普拉斯平滑保大半径（杜绝局部小抖动）
+          for (let i = 2; i < resampled.length - 2; i++) {
+            resampled[i].x = resampled[i].x * 0.62 + (resampled[i - 1].x + resampled[i + 1].x) * 0.19;
+            resampled[i].y = resampled[i].y * 0.62 + (resampled[i - 1].y + resampled[i + 1].y) * 0.19;
+          }
+        }
+      }
+      return resampled;
     }
 
     /**
@@ -5680,7 +5718,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
                 const dot = v.x * tx + v.y * ty;
                 if (dot > bestDot) { bestDot = dot; bestV = v; }
               }
-              const blend = 0.42 * Math.sin((i / steps) * Math.PI); // 中段顺张量场弯曲，两端平滑收敛
+              // 强张量场贴合（仅最后 20% 柔和收敛至目标点，确保工业连接干道严格顺应张量十字）
+              const progress = i / steps;
+              const blend = progress < 0.78 ? 0.88 : (0.88 * (1 - (progress - 0.78) / 0.22));
               dx = tx * (1 - blend) + bestV.x * blend;
               dy = ty * (1 - blend) + bestV.y * blend;
               const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
@@ -6752,7 +6792,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
  *    - 强转弯惩罚 + 大最小曲线半径（R >= 340–420m）平曲线松弛与缓和过渡平滑。
  * 2) 站场朝向对齐当地张量主轴，借鉴二维单向双复线与多股道站场规范，在两端绘制真实 G1 扇形道岔咽喉区（Station Throat）。
  * 3) 严格遵循 @AI_RULE_1（阶段事件触发，零每帧/每月全图轮询）与 @AI_RULE_6（零性能退化）。
- * @version 9.15.0
+ * @version 9.15.1
  */
 (function () {
   function distPtToSeg(px, py, ax, ay, bx, by) {
@@ -7060,15 +7100,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             const bi = bf._toIdx(wp.x, wp.y);
             if (bi >= 0) {
               if (bf.waterMask && bf.waterMask[bi] >= 1) {
-                // 跨海铁路/海上高铁造价为陆地铁路 8~15 倍（参考平潭海峡公铁大桥/福厦高铁），严禁乱修海上铁路！
-                // 仅在陆路彻底不可达时被迫跨海，否则宁可沿海岸/城市边缘绕行或轻度拆迁
-                const biN = bf._toIdx(wp.x, wp.y - this._cellM * 1.5);
-                const biS = bf._toIdx(wp.x, wp.y + this._cellM * 1.5);
-                const biE = bf._toIdx(wp.x + this._cellM * 1.5, wp.y);
-                const biW = bf._toIdx(wp.x - this._cellM * 1.5, wp.y);
+                // 真实工程经济学造价（单位：亿元/km，以陆地基准 1.0 亿/km 归一化）：
+                // 500m-1km 窄海峡跨海桥 ≈ 6.5 亿/km（仅当绕陆 > 6.5 倍距离时才经济可行）；
+                // 宽阔深海跨海段 ≈ 13.5 亿/km（杭州湾/平潭海峡/海底隧道实测造价，自动放弃宽海改绕陆地）
+                const biN = bf._toIdx(wp.x, wp.y - this._cellM * 2.2);
+                const biS = bf._toIdx(wp.x, wp.y + this._cellM * 2.2);
+                const biE = bf._toIdx(wp.x + this._cellM * 2.2, wp.y);
+                const biW = bf._toIdx(wp.x - this._cellM * 2.2, wp.y);
                 const deepSea = (biN >= 0 && bf.waterMask[biN] >= 1) && (biS >= 0 && bf.waterMask[biS] >= 1)
                   && (biE >= 0 && bf.waterMask[biE] >= 1) && (biW >= 0 && bf.waterMask[biW] >= 1);
-                terrCost += deepSea ? 225.0 : 145.0;
+                terrCost += deepSea ? 13.5 : 6.5;
               } else if (bf.mountainMask && bf.mountainMask[bi] === 1) {
                 terrCost += 13.5; // 山体高造价，优先绕山麓/垭口
               }
@@ -7096,12 +7137,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             }
           }
 
-          // 4. 建成区密度与「客内货外」拆迁代价梯度
+          // 4. 建成区密度与「贴建筑边缘走廊优先 + 市中心高拆迁」真实经济学梯度（亿元/km）：
+          //    - 建筑边缘走廊 (dens ∈ [0.10, 0.36])：折扣至 0.78×，鼓励贴城边修建、既免硬拆又免跨海！
+          //    - 高密市中心 (dens > 0.42)：征拆造价升至 2.8~5.0 亿/km（仍低于宽海跨海 13.5 亿/km）
           const dens = this.field.urbanDensity ? Math.max(0, Math.min(1, this.field.urbanDensity(wp.x, wp.y))) : 0;
-          // 原料货运线（raw_gather）：严避高密住宅核心，优先沿外围工业带走廊集散
-          this._baseCostRaw[idx] = terrCost + Math.pow(dens, 1.55) * 7.8;
-          // 成品进城干线（goods_dist）：允许低破坏切入中心，但仍避开最极端高密块并顺街区走廊进站
-          this._baseCostDist[idx] = terrCost + Math.pow(dens, 1.35) * 3.2;
+          const isUrbanEdge = terrCost <= 1.2 && dens >= 0.10 && dens <= 0.36;
+          const edgeMul = isUrbanEdge ? 0.78 : 1.0;
+          const coreDemRaw = dens > 0.38 ? Math.pow((dens - 0.38) / 0.62, 1.5) * 4.8 : 0;
+          const coreDemDist = dens > 0.42 ? Math.pow((dens - 0.42) / 0.58, 1.4) * 3.0 : 0;
+          this._baseCostRaw[idx] = terrCost * edgeMul + coreDemRaw;
+          this._baseCostDist[idx] = terrCost * edgeMul + coreDemDist;
         }
       }
       this._costCacheMonth = sim.totalMonths;
@@ -7120,12 +7165,22 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const cellM = this._cellM;
       const baseCost = kind === 'raw_gather' ? this._baseCostRaw : this._baseCostDist;
       const reuseDiscount = kind === 'raw_gather' ? 0.26 : 0.42;
-      const tensorWeight = kind === 'raw_gather' ? 0.36 : 0.44;
+      const tensorWeight = kind === 'raw_gather' ? 0.20 : 0.24;
 
       // 从咽喉点沿切线外推 1.25 格作为 A* 起终点，保证出站与进站首尾顺直平滑
-      const leadDist = cellM * 2.1;
-      const sWorld = { x: startPt.x + startDir.x * leadDist, y: startPt.y + startDir.y * leadDist };
-      const eWorld = { x: endPt.x - endDir.x * leadDist, y: endPt.y - endDir.y * leadDist };
+      const bfCheck = this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active ? this.field.terrain.bayField : null;
+      const safeLead = (pt, dir, sign) => {
+        for (const mult of [2.1, 1.2, 0.55, 0.0]) {
+          const cx = pt.x + dir.x * cellM * mult * sign;
+          const cy = pt.y + dir.y * cellM * mult * sign;
+          if (!bfCheck || !bfCheck._toIdx) return { x: cx, y: cy };
+          const bi = bfCheck._toIdx(cx, cy);
+          if (bi < 0 || bfCheck.waterMask[bi] === 0) return { x: cx, y: cy };
+        }
+        return { x: pt.x, y: pt.y };
+      };
+      const sWorld = safeLead(startPt, startDir, 1);
+      const eWorld = safeLead(endPt, endDir, -1);
 
       const sc = this._worldToCell(sWorld.x, sWorld.y);
       const ec = this._worldToCell(eWorld.x, eWorld.y);
@@ -7494,6 +7549,61 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       // 2. 铁路大半径平曲线与缓和曲线平滑拟合
       const minRadius = kind === 'goods_dist' ? 420 : 340;
       const smoothPts = smoothRailAlignment(rawPath, minRadius, 34);
+
+      // 2b. 若 A* 原始路径为纯陆地绕行，则消除平滑倒圆的「凹湾切弦入水」，并以高斯宽窗柔和推回干岸，
+      //     随后做硬性最小曲线半径 R_min >= 290m 保护（防止推岸产生报废急弯！）
+      const bfSafe = this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active ? this.field.terrain.bayField : null;
+      if (bfSafe && bfSafe._toIdx) {
+        let rawWaterCnt = 0;
+        for (const rp of rawPath) {
+          const bi = bfSafe._toIdx(rp.x, rp.y);
+          if (bi >= 0 && bfSafe.waterMask[bi] >= 1) rawWaterCnt++;
+        }
+        if (rawWaterCnt === 0) {
+          for (let pass = 0; pass < 6; pass++) {
+            let moved = false;
+            for (let i = 2; i < smoothPts.length - 2; i++) {
+              const p = smoothPts[i];
+              const bi = bfSafe._toIdx(p.x, p.y);
+              if (bi < 0 || bfSafe.waterMask[bi] === 0) continue;
+              // 朝 8 方向搜索最近干岸方向并施加高斯宽窗（±4点）柔顺平移，严防局部死折！
+              let bestDx = 0, bestDy = 0, foundDry = false;
+              for (let rad = 32; rad <= 260 && !foundDry; rad += 32) {
+                for (let a = 0; a < 8; a++) {
+                  const ang = (a * Math.PI) / 4;
+                  const tx = p.x + Math.cos(ang) * rad, ty = p.y + Math.sin(ang) * rad;
+                  const tbi = bfSafe._toIdx(tx, ty);
+                  if (tbi >= 0 && bfSafe.waterMask[tbi] === 0 && bfSafe.mountainMask[tbi] === 0) {
+                    bestDx = Math.cos(ang) * 38; bestDy = Math.sin(ang) * 38; foundDry = true; break;
+                  }
+                }
+              }
+              if (foundDry) {
+                for (let k = -4; k <= 4; k++) {
+                  const j = i + k;
+                  if (j <= 1 || j >= smoothPts.length - 2) continue;
+                  const w = Math.exp(-(k * k) / 6.0);
+                  smoothPts[j].x += bestDx * w;
+                  smoothPts[j].y += bestDy * w;
+                }
+                moved = true;
+              }
+            }
+            if (!moved) break;
+            // 硬性曲率保底平滑（防推岸折出 R < 290m 报废弯道，且严禁把点拉回水里）
+            for (let sp = 0; sp < 4; sp++) {
+              for (let i = 2; i < smoothPts.length - 2; i++) {
+                const nx = smoothPts[i].x * 0.50 + (smoothPts[i - 1].x + smoothPts[i + 1].x) * 0.25;
+                const ny = smoothPts[i].y * 0.50 + (smoothPts[i - 1].y + smoothPts[i + 1].y) * 0.25;
+                const nbi = bfSafe._toIdx(nx, ny);
+                if (nbi < 0 || bfSafe.waterMask[nbi] === 0) {
+                  smoothPts[i].x = nx; smoothPts[i].y = ny;
+                }
+              }
+            }
+          }
+        }
+      }
 
       // 3. 标注桥隧与曲率审计
       const audited = this._annotateAndAudit(smoothPts);

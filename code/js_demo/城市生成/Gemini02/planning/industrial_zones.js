@@ -224,7 +224,9 @@
                 const dot = v.x * tx + v.y * ty;
                 if (dot > bestDot) { bestDot = dot; bestV = v; }
               }
-              const blend = 0.42 * Math.sin((i / steps) * Math.PI); // 中段顺张量场弯曲，两端平滑收敛
+              // 强张量场贴合（仅最后 20% 柔和收敛至目标点，确保工业连接干道严格顺应张量十字）
+              const progress = i / steps;
+              const blend = progress < 0.78 ? 0.88 : (0.88 * (1 - (progress - 0.78) / 0.22));
               dx = tx * (1 - blend) + bestV.x * blend;
               dy = ty * (1 - blend) + bestV.y * blend;
               const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
