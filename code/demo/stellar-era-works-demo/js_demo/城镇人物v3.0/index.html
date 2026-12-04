@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="data:," />
+  <title>星纪工厂 · 城镇方块人 v3.0</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0f172a; color: #cbd5e1;
+      font: 13px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .wrap { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+    a { color: #38bdf8; text-decoration: none; border: 1px solid rgba(56,189,248,.4);
+      padding: 10px 22px; border-radius: 10px; }
+    a:hover { background: rgba(56,189,248,.12); }
+    .hint { color: #64748b; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>星纪工厂 · 城镇方块人 v3.0</div>
+    <a id="go" href="index_pc.html">进入电脑版</a>
+    <div class="hint">手机请用 index_mobile.html（离线单体版）；也可手动点击上面的按钮</div>
+  </div>
+  <script>
+    (function () {
+      var ua = navigator.userAgent;
+      var mobile = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile|Windows Phone/i.test(ua)
+        || (Math.min(screen.width, screen.height) < 640 && 'ontouchstart' in window);
+      var target = mobile ? 'index_mobile.html' : 'index_pc.html';
+      document.getElementById('go').href = target;
+      document.getElementById('go').textContent = mobile ? '进入手机版' : '进入电脑版';
+      location.replace(target);
+    })();
+  </script>
+</body>
+</html>

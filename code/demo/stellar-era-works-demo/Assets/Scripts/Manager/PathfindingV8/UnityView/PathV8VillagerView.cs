@@ -169,22 +169,18 @@ namespace PathfindingV8.UnityView
             var host = new GameObject("Villager_" + index);
             host.transform.SetParent(parent, false);
 
-            var prefab = Resources.Load<GameObject>(prefabPath);
+            // 2026-12-04：换成城镇方块人 v3.0（10 个老村民按映射取职业，行人按 53 职业轮转）
+            var modelRoot = Stellar.TownCharacters.TownVillagerFactory.SpawnModel(
+                host.transform, index < 10 ? Stellar.TownCharacters.TownVillagerFactory.RoleForLegacyIndex(index)
+                                           : index % 53);
             Transform model;
             VillagerGaitRig rig = null;
-            if (prefab != null)
+            if (modelRoot != null)
             {
-                var go = Object.Instantiate(prefab, host.transform);
-                go.name = "Model";
-                foreach (var a in go.GetComponentsInChildren<Animator>(true)) a.enabled = false;
-                ApplyMatteClayMaterials(go);
-                go.transform.localScale = Vector3.one;
-                go.transform.localPosition = Vector3.zero;
-                go.transform.localRotation = Quaternion.identity;
-                AlignFeet(go.transform, host.transform);
-                model = go.transform;
+                modelRoot.name = "Model";
+                model = modelRoot;
                 rig = new VillagerGaitRig();
-                rig.Bind(go.transform);
+                rig.Bind(modelRoot);
             }
             else
             {
@@ -248,9 +244,6 @@ namespace PathfindingV8.UnityView
         public GameObject BuildGaitStrip(Vector3 origin, float spacing, int count, string prefabPath = null)
         {
             var root = new GameObject("GaitStrip").transform;
-            string path = string.IsNullOrEmpty(prefabPath) ? Prefabs[0] : prefabPath;
-            var prefab = Resources.Load<GameObject>(path);
-            if (prefab == null) return root.gameObject;
 
             for (int k = 0; k < count; k++)
             {
@@ -259,15 +252,12 @@ namespace PathfindingV8.UnityView
                 host.transform.position = origin + new Vector3(0f, 0f, k * spacing);
                 host.transform.rotation = Quaternion.identity;
 
-                var go = Object.Instantiate(prefab, host.transform);
+                var go = Stellar.TownCharacters.TownVillagerFactory.SpawnModel(host.transform, k % 53);
+                if (go == null) continue;
                 go.name = "Model";
-                foreach (var a in go.GetComponentsInChildren<Animator>(true)) a.enabled = false;
-                go.transform.localPosition = Vector3.zero;
-                go.transform.localRotation = Quaternion.identity;
-                AlignFeet(go.transform, host.transform);
 
                 var rig = new VillagerGaitRig();
-                if (!rig.Bind(go.transform)) continue;
+                if (!rig.Bind(go)) continue;
                 if (k == 0) rig.LogRestPose("strip", host.transform);
                 var p = GaitParams();
                 float phase = k / (float)count;
@@ -285,17 +275,12 @@ namespace PathfindingV8.UnityView
             host.transform.position = origin;
             host.transform.rotation = Quaternion.identity;
 
-            var prefab = Resources.Load<GameObject>(Prefabs[0]);
-            if (prefab == null) return null;
-            var go = Object.Instantiate(prefab, host.transform);
+            var go = Stellar.TownCharacters.TownVillagerFactory.SpawnModel(host.transform, 0);
+            if (go == null) return null;
             go.name = "Model";
-            foreach (var a in go.GetComponentsInChildren<Animator>(true)) a.enabled = false;
-            go.transform.localPosition = Vector3.zero;
-            go.transform.localRotation = Quaternion.identity;
-            AlignFeet(go.transform, host.transform);
 
             var rig = new VillagerGaitRig();
-            if (!rig.Bind(go.transform)) return null;
+            if (!rig.Bind(go)) return null;
 
             Vector3 centerOffset = Vector3.zero;
             var rends = go.GetComponentsInChildren<Renderer>(true);

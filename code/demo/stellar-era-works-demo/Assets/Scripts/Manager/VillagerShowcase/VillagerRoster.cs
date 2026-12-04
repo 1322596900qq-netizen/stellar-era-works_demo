@@ -74,6 +74,16 @@ public static class VillagerRoster
         triangleCount = 0;
         Entry e = All[((index % Count) + Count) % Count];
 
+        // 2026-12-04：全工程人物统一换成「城镇方块人 v3.0」，不再读 Chibi FBX。
+        int roleIndex = Stellar.TownCharacters.TownVillagerFactory.RoleForLegacyIndex(index);
+        GameObject blocky = Stellar.TownCharacters.TownVillagerFactory.SpawnHost(
+            roleIndex, parent, localPos, yawDeg, out heightM, out triangleCount);
+        if (blocky != null)
+        {
+            blocky.name = "Villager_" + e.id;
+            return blocky;
+        }
+
         GameObject prefab = Resources.Load<GameObject>(e.path);
         if (prefab == null)
         {

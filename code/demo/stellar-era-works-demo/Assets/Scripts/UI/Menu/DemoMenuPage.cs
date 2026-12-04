@@ -86,12 +86,11 @@ public class DemoMenuPage : MonoBehaviour
             "10 树种单株陈列 · 群落成林势撒树 · 换种子刷新森林", "TreeShowcase"));
         _groups.Add(nature);
 
-        // 人物：静态陈列 + 行走展示
-        var people = new DemoGroup("人物", false);
-        people.cases.Add(new DemoCase("人物展示",
-            "10 位程序化村民单株陈列 · 头顶名称 · 正面/侧面/自动环绕", "VillagerShowcase"));
-        people.cases.Add(new DemoCase("人物行走",
-            "程序化步态 · 圆环与横队两种队形 · 可调速暂停 · 相位由位移推进不滑步", "VillagerWalk"));
+        // 人物：城镇方块人 v3.0（53 职业 · 单人 / 阵列 / 城镇漫游）
+        var people = new DemoGroup("人物", true);
+        people.cases.Add(new DemoCase("城镇方块人 v3.0",
+            "53 职业方块人（覆盖 143 科技节点）· 单人预览 / 53 人阵列 / 城镇 53-5000 人漫游 · 待机/行走/奔跑/劳作/挥手/欢呼",
+            "TownCharactersDemo"));
         _groups.Add(people);
 
         // 建筑：小木屋建设 + 16 栋中世纪建筑建设

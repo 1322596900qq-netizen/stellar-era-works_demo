@@ -19,6 +19,19 @@ namespace BuildV7
         public void EnsureLoaded()
         {
             if (Loaded) return;
+            // 2026-12-04：比例参考小人同样换成城镇方块人 v3.0（农夫，1.79m）
+            var blocky = Stellar.TownCharacters.TownVillagerFactory.SpawnHost(
+                Stellar.TownCharacters.TownVillagerFactory.RoleForLegacyIndex(0),
+                transform, Vector3.zero, 0f, out float h, out _);
+            if (blocky != null)
+            {
+                ModelRoot = blocky;
+                ModelRoot.name = "Villager_Blocky_M01";
+                targetBodyHeight = h;
+                Loaded = true;
+                return;
+            }
+
             var prefab = Resources.Load<GameObject>("Villagers/Villager_M01");
             if (prefab == null)
             {

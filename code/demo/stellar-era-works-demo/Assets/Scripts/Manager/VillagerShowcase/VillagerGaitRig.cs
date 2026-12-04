@@ -41,6 +41,7 @@ public sealed class VillagerGaitRig
     /// <summary>Bind 时实测的髋关节→脚底长度（米）；测不到时回退 0.44。</summary>
     public float LegLength { get; private set; } = 0.44f;
 
+    Stellar.TownCharacters.TownVillagerActor _blocky;
     Transform _thighL, _thighR, _shinL, _shinR, _armL, _armR, _forearmL, _forearmR, _footL, _footR, _pelvis, _spine;
     Quaternion _thighL0, _thighR0, _shinL0, _shinR0, _armL0, _armR0, _forearmL0, _forearmR0, _footL0, _footR0, _spine0;
     Quaternion _pelvisRot0;
@@ -55,6 +56,16 @@ public sealed class VillagerGaitRig
     {
         Bound = false;
         if (root == null) return false;
+
+        // 方块人（v3.0）：没有骨骼，直接转接到 6 部位关节
+        _blocky = root.GetComponentInChildren<Stellar.TownCharacters.TownVillagerActor>(true);
+        if (_blocky != null)
+        {
+            Bound = true;
+            LegLength = 0.672f;   // 12px 腿 = 0.672m
+            _sideAxis = root.right;
+            return true;
+        }
 
         Transform[] all = root.GetComponentsInChildren<Transform>(true);
         _thighL = Find(all, "Thigh.L");
@@ -154,6 +165,12 @@ public sealed class VillagerGaitRig
     public void Apply(VillagerGaitParams p, Vector3 sideAxis, Vector3 upAxis, float phase01, float weight)
     {
         if (!Bound) return;
+
+        if (_blocky != null)
+        {
+            _blocky.ApplyGait(p, phase01, weight);
+            return;
+        }
 
         float a = Mathf.Repeat(phase01, 1f) * 2f * Mathf.PI;
         float sL = Mathf.Sin(a);

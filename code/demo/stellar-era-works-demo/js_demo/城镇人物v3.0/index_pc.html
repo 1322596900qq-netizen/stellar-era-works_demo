@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 · 城镇方块人 53 职业融合版 v3.0</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+
+  <!-- 左上角悬浮 HUD -->
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">星纪工厂 · 城镇方块人 53 职业融合版 v3.0</div>
+        <div class="panel-sub" id="hudRole">👤 #1 采集者（MC自然版）· 浆果采集 / 石制工具</div>
+        <div class="hud-stats" id="hudStats">单人 0 Tris · 总 0 Tris · 0 DC · 60 FPS</div>
+      </div>
+      <button class="btn" id="btnTogglePanel">图鉴/姿势</button>
+    </div>
+  </div>
+
+  <!-- 可折叠悬浮图鉴与 5 关节姿势面板 -->
+  <div class="param-panel" id="paramPanel">
+    <div class="param-group">📋 全科技树 53 角色速查（143 节点全覆盖）</div>
+    <input type="text" id="roleSearch" class="search-input" placeholder="🔍 搜索角色或科技（如：医生、宇航员、原油、铁匠）..." />
+    <div class="role-catalog-grid" id="roleCatalogGrid"></div>
+
+    <div class="param-group">🦴 5 关节手动姿势调试（拖动自动切单人姿势模式）</div>
+    <div id="jointSliders"></div>
+
+    <div class="param-actions">
+      <button class="btn" id="btnResetJoints">↺ 5关节归零</button>
+      <button class="btn confirm" id="btnExportJson">⬇️ 导出 53 角色 JSON</button>
+    </div>
+
+    <div class="param-note">
+      <b>融合特性：</b>明亮方块城镇场景 + 像素烘焙 AO 方块人 + 全量 53 职业 + 单人姿势动作 / 阵列检阅 / 城镇千人自由漫游。<br />
+      <b>操作：</b>左键或单指旋转 · 右键平移 · 滚轮或双指缩放。
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 底部 3 行悬浮 Dock（手机单行横滑，电脑居中铺开） -->
+  <div class="dock">
+    <!-- 第 1 行：三大核心预览模式 + 时代筛选 -->
+    <div class="row wrap-pc">
+      <button class="btn mode-btn active" data-mode="single">👤 单人预览</button>
+      <button class="btn mode-btn" data-mode="lineup">👥 阵列预览</button>
+      <button class="btn mode-btn" data-mode="town">🏘️ 城镇自由移动</button>
+      <span class="sep"></span>
+      <button class="btn active" data-era="all">全部(53)</button>
+      <button class="btn" data-era="era1">时代一(14)</button>
+      <button class="btn" data-era="era2">时代二(9)</button>
+      <button class="btn" data-era="era3">时代三(16)</button>
+      <button class="btn" data-era="era4">时代四(9)</button>
+      <button class="btn" data-era="theory">理论社会(5)</button>
+    </div>
+
+    <!-- 第 2 行：单人/阵列时显示 53 角色横滑条；城镇漫游时显示人数档位 -->
+    <div class="row" id="roleDockBar"></div>
+    <div class="row wrap-pc hidden" id="townCountBar">
+      <button class="btn gold" data-towncount="53">53人(全职业各1)</button>
+      <button class="btn gold active" data-towncount="300">300人(小镇)</button>
+      <button class="btn gold" data-towncount="1000">1000人(繁华)</button>
+      <button class="btn gold" data-towncount="2500">2500人(大城)</button>
+      <button class="btn gold" data-towncount="5000">5000人(压测)</button>
+    </div>
+
+    <!-- 第 3 行：动作/倍速 + 体型/脸型/自转/线框 + 视角 -->
+    <div class="row wrap-pc">
+      <span id="animGroup" style="display:inline-flex;gap:5px;align-items:center;">
+        <button class="btn active" data-anim="idle">待机</button>
+        <button class="btn" data-anim="walk">行走</button>
+        <button class="btn" data-anim="run">奔跑</button>
+        <button class="btn" data-anim="work">劳作</button>
+        <button class="btn" data-anim="wave">挥手</button>
+        <button class="btn" data-anim="cheer">欢呼</button>
+        <button class="btn" data-anim="pose">手动姿势</button>
+        <span class="sep"></span>
+      </span>
+      <button class="btn" data-speed="0">暂停</button>
+      <button class="btn active" data-speed="1">×1</button>
+      <button class="btn" data-speed="5">×5</button>
+      <button class="btn" data-speed="15">×15</button>
+      <span class="sep"></span>
+      <button class="btn gold" id="btnBodyStyle">🧱 自然版(MC)</button>
+      <button class="btn" id="btnFaceStyle">🙂 经典像素脸</button>
+      <button class="btn" id="btnSpin">🔄 自转</button>
+      <button class="btn" id="btnWire">🕸️ 线框</button>
+      <span class="sep"></span>
+      <button class="btn" data-cam="front">正面</button>
+      <button class="btn" data-cam="threeQuarter">3/4</button>
+      <button class="btn" data-cam="side">侧面</button>
+      <button class="btn" data-cam="back">背面</button>
+      <button class="btn" data-cam="top">俯视</button>
+    </div>
+  </div>
+
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/util/geom.js"></script>
+  <script src="js/util/pixel.js"></script>
+  <script src="js/character/roles.js"></script>
+  <script src="js/character/blockman.js"></script>
+  <script src="js/character/animator.js"></script>
+  <script src="js/scene/stage.js"></script>
+  <script src="js/character/crowd.js"></script>
+  <script src="js/ui/app.js"></script>
+</body>
+</html>

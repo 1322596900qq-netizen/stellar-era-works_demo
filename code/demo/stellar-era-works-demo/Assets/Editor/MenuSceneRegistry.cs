@@ -20,8 +20,7 @@ public static class MenuSceneRegistry
         "Assets/Scenes/GrassLab.unity",
         "Assets/Scenes/TreeShowcase.unity",
         // 人物
-        "Assets/Scenes/VillagerShowcase.unity",
-        "Assets/Scenes/VillagerWalk.unity",
+        "Assets/Scenes/TownCharactersDemo.unity",
         // 建筑
         "Assets/Scenes/CabinBuild.unity",
         "Assets/Scenes/MedievalBuild.unity",

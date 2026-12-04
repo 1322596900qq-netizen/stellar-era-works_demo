@@ -348,10 +348,16 @@ namespace ChibiV61
             float height = g.elevation;
 
             string id = VillagerIds[_placed.Count % VillagerIds.Length];
-            var prefab = Resources.Load<GameObject>(ResDir + id);
-            if (prefab == null) { Debug.LogError("[Place] Resources 缺少 " + ResDir + id); return null; }
-
-            var go = Instantiate(prefab);
+            // 2026-12-04：星球上放置的村民也换成城镇方块人 v3.0
+            int roleIndex = Stellar.TownCharacters.TownVillagerFactory.RoleForLegacyIndex(_placed.Count);
+            var go = Stellar.TownCharacters.TownVillagerFactory.SpawnHost(
+                roleIndex, null, Vector3.zero, 0f, out _, out _);
+            if (go == null)
+            {
+                var prefabFallback = Resources.Load<GameObject>(ResDir + id);
+                if (prefabFallback == null) { Debug.LogError("[Place] 无法生成人物 " + id); return null; }
+                go = Instantiate(prefabFallback);
+            }
             go.name = "Villager_" + _placed.Count.ToString("00") + "_" + id;
 
             // ★ 挂到星球 transform 下：星球自转/拖拽时人物跟着一起转，不再「贴屏幕上漂走」。
