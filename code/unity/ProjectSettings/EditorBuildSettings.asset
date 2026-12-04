@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 257528500f1de5341925d47706648fd0
+  - enabled: 1
+    path: Assets/Scenes/Demo4PlanetTerrain.unity
+    guid: 79bd0170baf3e1848b526c4ec52031e5
+  - enabled: 1
+    path: Assets/Scenes/Demo5Entry.unity
+    guid: 3d99e1e5b0a06df4d840d035c2809d47
+  - enabled: 1
+    path: Assets/Scenes/Demo5SaveLoad.unity
+    guid: 7fdce2e25780061488532f14afc5c17d
+  - enabled: 1
+    path: Assets/Scenes/Demo6PlanetTerrain.unity
+    guid: 473a28893b647fe4ba35ed466584ef54
+  - enabled: 1
+    path: Assets/Scenes/GrassLab.unity
+    guid: e3e78d52e01922b48a00426538ab64b2
+  - enabled: 1
+    path: Assets/Scenes/TreeShowcase.unity
+    guid: c81cdec0097e5104ab9edd974d9625ad
+  - enabled: 1
+    path: Assets/Scenes/BuildV7Demo.unity
+    guid: 21360077af0a6344486ad0883832a8ac
+  - enabled: 1
+    path: Assets/Scenes/Pack16Demo.unity
+    guid: 4b3bf4bebe037d24bb110680fd7ea18a
+  - enabled: 1
+    path: Assets/Scenes/PathfindingV8Bench.unity
+    guid: 3058df6eaa9f49b4b9143e01001ffba7
+  - enabled: 1
+    path: Assets/Scenes/TownCharactersDemo.unity
+    guid: 11b6b28eb764d99408a5eb41b0266d67
+  - enabled: 1
+    path: Assets/Scenes/CabinBuild.unity
+    guid: aa9e9fc991148ca4c8fac1081b3516cb
+  - enabled: 1
+    path: Assets/Scenes/MedievalBuild.unity
+    guid: 9d05c398fe869aa4cae4132f5c57d3d6
+  - enabled: 1
+    path: Assets/Scenes/PathfindingShowcase.unity
+    guid: 3446815a49dfd5145a12d86879666460
+  - enabled: 1
+    path: Assets/Scenes/ExcavationShowcase.unity
+    guid: b7452b841de3b4a49ac726fbea2db739
+  - enabled: 1
+    path: Assets/Scenes/CityBuilderDemo.unity
+    guid: 4da25f98d00767b428e673c09d9cff06
+  - enabled: 1
+    path: Assets/Scenes/ExcavationPlannerDemo.unity
+    guid: 3e4baed0012a0874d880157720073ce1
+  - enabled: 1
+    path: Assets/Scenes/ExcavationV83Demo.unity
+    guid: e5d95f050a492234bab936e41f640611
+  - enabled: 1
+    path: Assets/Scenes/C4BlastDemo.unity
+    guid: 9ad1cca676d40fa42a8b61ba8c2e7828
+  - enabled: 1
+    path: Assets/Scenes/CityEvolutionDemo.unity
+    guid: 7aec90253aec0034d97d5f7551ffb5ad
+  - enabled: 1
+    path: Assets/Scenes/SteamTrainDemo.unity
+    guid: 196ce793fbfde794a84bf66a21b4a8b4
+  - enabled: 1
+    path: Assets/Scenes/Demo7IsometricCity.unity
+    guid: fd564ca1eb8a85a448b391f1f4417a32
+  - enabled: 1
+    path: Assets/Scenes/TensorRoadsDemo.unity
+    guid: 885ab061a82652447bb9650c850ef55c
+  m_BuildProfiles: []
+  m_configObjects: {}
+  m_SlimFeaturesWeixinMiniGame:
+    ACLDecompression: 0
+    AllocateOverhead: 1
+    DecompressASTC: 0
+    DecompressDXT: 0
+    DecompressETC: 1
+    FreeTypeSfntPng: 1
+    JobWorker: 2
+    LightProbe: 2
+    RootMotion: 0
+    UseStringInternPool: 2

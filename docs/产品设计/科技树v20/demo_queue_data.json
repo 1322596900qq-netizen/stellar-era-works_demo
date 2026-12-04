@@ -1,0 +1,1144 @@
+{
+  "fileName": "demo_queue_data.json",
+  "version": "v20",
+  "updatedAt": "2026-11-29T14:23:00.815Z",
+  "queue": [
+    {
+      "id": "dq_tech_e1_berry_1795960335942",
+      "targetType": "tech",
+      "targetId": "e1_berry",
+      "targetTitle": "浆果采集",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:52:15.942Z",
+      "updatedAt": "2026-11-29T13:52:15.942Z"
+    },
+    {
+      "id": "dq_tech_e1_cloth_1795960577007",
+      "targetType": "tech",
+      "targetId": "e1_cloth",
+      "targetTitle": "手工业：织布、棉衣与马车",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "马车物流与驿站",
+      "createdAt": "2026-11-29T13:56:17.007Z",
+      "updatedAt": "2026-11-29T13:56:45.482Z"
+    },
+    {
+      "id": "dq_tech_e1_wood_1795960535614",
+      "targetType": "tech",
+      "targetId": "e1_wood",
+      "targetTitle": "伐木与木板",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "伐木营地最近的小城镇",
+      "createdAt": "2026-11-29T13:55:35.614Z",
+      "updatedAt": "2026-11-29T13:57:37.396Z"
+    },
+    {
+      "id": "dq_tech_e1_storage1_1795960385317",
+      "targetType": "tech",
+      "targetId": "e1_storage1",
+      "targetTitle": "一级存储技术（固体仓库）",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "存储与取存储逻辑",
+      "createdAt": "2026-11-29T13:53:05.317Z",
+      "updatedAt": "2026-11-29T13:56:35.774Z"
+    },
+    {
+      "id": "dq_tech_e1_build1_1795960360997",
+      "targetType": "tech",
+      "targetId": "e1_build1",
+      "targetTitle": "建造技术 I：木制建筑",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "城镇建设开发；3个AI开发",
+      "createdAt": "2026-11-29T13:52:40.997Z",
+      "updatedAt": "2026-11-29T14:14:01.893Z"
+    },
+    {
+      "id": "dq_tech_e1_stone_tool_1795960380573",
+      "targetType": "tech",
+      "targetId": "e1_stone_tool",
+      "targetTitle": "石制工具与抛光技术",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:53:00.573Z",
+      "updatedAt": "2026-11-29T13:53:00.573Z"
+    },
+    {
+      "id": "dq_tech_e1_wheat_1795960431526",
+      "targetType": "tech",
+      "targetId": "e1_wheat",
+      "targetTitle": "小麦、面粉与面包",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "小麦麦田在小镇的UI",
+      "createdAt": "2026-11-29T13:53:51.526Z",
+      "updatedAt": "2026-11-29T13:54:05.221Z"
+    },
+    {
+      "id": "dq_tech_e1_ferment_1795960538134",
+      "targetType": "tech",
+      "targetId": "e1_ferment",
+      "targetTitle": "小麦发酵与酒馆",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:55:38.134Z",
+      "updatedAt": "2026-11-29T13:55:38.134Z"
+    },
+    {
+      "id": "dq_tech_e1_charcoal_1795960539630",
+      "targetType": "tech",
+      "targetId": "e1_charcoal",
+      "targetTitle": "烧炭窑与砖坯",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:55:39.630Z",
+      "updatedAt": "2026-11-29T13:55:39.630Z"
+    },
+    {
+      "id": "dq_tech_e1_fish_1795960542182",
+      "targetType": "tech",
+      "targetId": "e1_fish",
+      "targetTitle": "渔屋",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:55:42.182Z",
+      "updatedAt": "2026-11-29T13:55:42.182Z"
+    },
+    {
+      "id": "dq_tech_e1_hunt_1795960547894",
+      "targetType": "tech",
+      "targetId": "e1_hunt",
+      "targetTitle": "野猪狩猎与肉铺",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:55:47.894Z",
+      "updatedAt": "2026-11-29T13:55:47.894Z"
+    },
+    {
+      "id": "dq_tech_e1_mine1_1795960555070",
+      "targetType": "tech",
+      "targetId": "e1_mine1",
+      "targetTitle": "一级挖掘技术（石镐挖掘）",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:55:55.070Z",
+      "updatedAt": "2026-11-29T13:55:55.070Z"
+    },
+    {
+      "id": "dq_tech_e1_smelt_1795960557086",
+      "targetType": "tech",
+      "targetId": "e1_smelt",
+      "targetTitle": "冶炼技术 I（低温烧砖）",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:55:57.086Z",
+      "updatedAt": "2026-11-29T13:55:57.086Z"
+    },
+    {
+      "id": "dq_tech_e1_livestock_1795960562007",
+      "targetType": "tech",
+      "targetId": "e1_livestock",
+      "targetTitle": "畜牧业",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:56:02.007Z",
+      "updatedAt": "2026-11-29T13:56:02.007Z"
+    },
+    {
+      "id": "dq_tech_e1_build2_1795960566110",
+      "targetType": "tech",
+      "targetId": "e1_build2",
+      "targetTitle": "建造技术 II：石质砖瓦",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:56:06.110Z",
+      "updatedAt": "2026-11-29T13:56:06.110Z"
+    },
+    {
+      "id": "dq_tech_e1_smelt2_1795960732127",
+      "targetType": "tech",
+      "targetId": "e1_smelt2",
+      "targetTitle": "冶炼技术 II（铁器与高炉）",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:58:52.127Z",
+      "updatedAt": "2026-11-29T13:58:52.127Z"
+    },
+    {
+      "id": "dq_tech_e1_plow_1795960744935",
+      "targetType": "tech",
+      "targetId": "e1_plow",
+      "targetTitle": "牛耕耕地",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:59:04.935Z",
+      "updatedAt": "2026-11-29T13:59:04.935Z"
+    },
+    {
+      "id": "dq_tech_e1_sail_1795960750919",
+      "targetType": "tech",
+      "targetId": "e1_sail",
+      "targetTitle": "帆船",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T13:59:10.919Z",
+      "updatedAt": "2026-11-29T13:59:10.919Z"
+    },
+    {
+      "id": "dq_tech_e1_glass_1795960896480",
+      "targetType": "tech",
+      "targetId": "e1_glass",
+      "targetTitle": "沙子冶炼与玻璃（含窗户）",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:01:36.480Z",
+      "updatedAt": "2026-11-29T14:01:36.480Z"
+    },
+    {
+      "id": "dq_tech_e1_gold_1795960963025",
+      "targetType": "tech",
+      "targetId": "e1_gold",
+      "targetTitle": "黄金冶炼与高权重贸易",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:02:43.025Z",
+      "updatedAt": "2026-11-29T14:02:50.713Z"
+    },
+    {
+      "id": "dq_tech_e1_port_1795960993689",
+      "targetType": "tech",
+      "targetId": "e1_port",
+      "targetTitle": "港口与航海",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:03:13.689Z",
+      "updatedAt": "2026-11-29T14:03:13.689Z"
+    },
+    {
+      "id": "dq_tech_e1_regime_1795961028641",
+      "targetType": "tech",
+      "targetId": "e1_regime",
+      "targetTitle": "社会体制（跨入时代二标志）",
+      "era": "era1",
+      "devStatus": "queued",
+      "queueNote": "政府系统，学校系统，贸易系统，军事系统",
+      "createdAt": "2026-11-29T14:03:48.641Z",
+      "updatedAt": "2026-11-29T14:03:52.587Z"
+    },
+    {
+      "id": "dq_tech_e2_sulfur_1795961196418",
+      "targetType": "tech",
+      "targetId": "e2_sulfur",
+      "targetTitle": "硝石提炼",
+      "era": "era2",
+      "devStatus": "queued",
+      "queueNote": "需要确认建筑",
+      "createdAt": "2026-11-29T14:06:36.418Z",
+      "updatedAt": "2026-11-29T14:06:41.590Z"
+    },
+    {
+      "id": "dq_tech_e2_steel_1795961209770",
+      "targetType": "tech",
+      "targetId": "e2_steel",
+      "targetTitle": "钢梁冶炼",
+      "era": "era2",
+      "devStatus": "queued",
+      "queueNote": "跟中世纪的自动化流水线一起开发",
+      "createdAt": "2026-11-29T14:06:49.770Z",
+      "updatedAt": "2026-11-29T14:07:01.061Z"
+    },
+    {
+      "id": "dq_tech_e2_gunpowder_1795961228042",
+      "targetType": "tech",
+      "targetId": "e2_gunpowder",
+      "targetTitle": "黑火药与热武器（武器 II）",
+      "era": "era4",
+      "devStatus": "developed",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:07:08.042Z",
+      "updatedAt": "2026-11-29T14:07:08.042Z"
+    },
+    {
+      "id": "dq_tech_e2_greenhouse_1795961247450",
+      "targetType": "tech",
+      "targetId": "e2_greenhouse",
+      "targetTitle": "基础农耕与现代温室",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:07:27.450Z",
+      "updatedAt": "2026-11-29T14:07:27.450Z"
+    },
+    {
+      "id": "dq_tech_e2_build3_1795961255211",
+      "targetType": "tech",
+      "targetId": "e2_build3",
+      "targetTitle": "建造技术 III：水泥与钢筋混凝土",
+      "era": "era2",
+      "devStatus": "queued",
+      "queueNote": "需要现代建筑",
+      "createdAt": "2026-11-29T14:07:35.211Z",
+      "updatedAt": "2026-11-29T14:07:55.264Z"
+    },
+    {
+      "id": "dq_tech_e2_steam_1795961327355",
+      "targetType": "tech",
+      "targetId": "e2_steam",
+      "targetTitle": "蒸汽马达与蒸汽机",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:08:47.355Z",
+      "updatedAt": "2026-11-29T14:08:47.355Z"
+    },
+    {
+      "id": "dq_tech_e2_boiler_1795961333883",
+      "targetType": "tech",
+      "targetId": "e2_boiler",
+      "targetTitle": "锅炉与蒸汽发电",
+      "era": "era2",
+      "devStatus": "queued",
+      "queueNote": "现代流水线的开端",
+      "createdAt": "2026-11-29T14:08:53.883Z",
+      "updatedAt": "2026-11-29T14:09:02.512Z"
+    },
+    {
+      "id": "dq_tech_e2_steelship_1795961348347",
+      "targetType": "tech",
+      "targetId": "e2_steelship",
+      "targetTitle": "钢制舰船（蒸汽船：货轮与战船）",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:09:08.347Z",
+      "updatedAt": "2026-11-29T14:09:08.347Z"
+    },
+    {
+      "id": "dq_tech_e2_train_1795961350815",
+      "targetType": "tech",
+      "targetId": "e2_train",
+      "targetTitle": "蒸汽火车与铁路网",
+      "era": "era2",
+      "devStatus": "queued",
+      "queueNote": "火车与铁路运输",
+      "createdAt": "2026-11-29T14:09:10.815Z",
+      "updatedAt": "2026-11-29T14:09:22.919Z"
+    },
+    {
+      "id": "dq_tech_e2_power1_1795961374027",
+      "targetType": "tech",
+      "targetId": "e2_power1",
+      "targetTitle": "一级能源技术（燃煤/燃油火电）",
+      "era": "era2",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:09:34.027Z",
+      "updatedAt": "2026-11-29T14:09:34.027Z"
+    },
+    {
+      "id": "dq_tech_e2_bulb_1795961377595",
+      "targetType": "tech",
+      "targetId": "e2_bulb",
+      "targetTitle": "电灯泡与城市照明（跨入时代三标志）",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "夜晚建筑灯火UI",
+      "createdAt": "2026-11-29T14:09:37.595Z",
+      "updatedAt": "2026-11-29T14:09:54.543Z"
+    },
+    {
+      "id": "dq_tech_e3_oil_1795961399131",
+      "targetType": "tech",
+      "targetId": "e3_oil",
+      "targetTitle": "原油开采",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "第三实际最重要的",
+      "createdAt": "2026-11-29T14:09:59.131Z",
+      "updatedAt": "2026-11-29T14:10:07.864Z"
+    },
+    {
+      "id": "dq_tech_e3_asphalt_1795961433379",
+      "targetType": "tech",
+      "targetId": "e3_asphalt",
+      "targetTitle": "沥青公路与现代立体路网",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "现代道路体系",
+      "createdAt": "2026-11-29T14:10:33.379Z",
+      "updatedAt": "2026-11-29T14:10:37.510Z"
+    },
+    {
+      "id": "dq_tech_e3_plane_1795961451252",
+      "targetType": "tech",
+      "targetId": "e3_plane",
+      "targetTitle": "飞行器",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "设计空中飞行算法",
+      "createdAt": "2026-11-29T14:10:51.252Z",
+      "updatedAt": "2026-11-29T14:11:00.600Z"
+    },
+    {
+      "id": "dq_tech_e3_dtrain_1795961474427",
+      "targetType": "tech",
+      "targetId": "e3_dtrain",
+      "targetTitle": "内燃机火车",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:11:14.427Z",
+      "updatedAt": "2026-11-29T14:11:14.427Z"
+    },
+    {
+      "id": "dq_tech_e3_mcu_1795961480740",
+      "targetType": "tech",
+      "targetId": "e3_mcu",
+      "targetTitle": "编程与单片机（半自动化）",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "半自动化",
+      "createdAt": "2026-11-29T14:11:20.740Z",
+      "updatedAt": "2026-11-29T14:11:34.349Z"
+    },
+    {
+      "id": "dq_tech_e3_city_recycle_1795961515796",
+      "targetType": "tech",
+      "targetId": "e3_city_recycle",
+      "targetTitle": "城市补给与垃圾回收中心",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "垃圾机制与回收机制",
+      "createdAt": "2026-11-29T14:11:55.796Z",
+      "updatedAt": "2026-11-29T14:12:10.277Z"
+    },
+    {
+      "id": "dq_tech_e3_sour_1795961502431",
+      "targetType": "tech",
+      "targetId": "e3_sour",
+      "targetTitle": "酸性水汽提与废气洗涤",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:11:42.431Z",
+      "updatedAt": "2026-11-29T14:11:42.431Z"
+    },
+    {
+      "id": "dq_tech_e3_tnt_1795961504901",
+      "targetType": "tech",
+      "targetId": "e3_tnt",
+      "targetTitle": "TNT 硝化炸药（挖掘 III / 武器 III）",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:11:44.901Z",
+      "updatedAt": "2026-11-29T14:11:44.901Z"
+    },
+    {
+      "id": "dq_tech_e3_solar_1795961511108",
+      "targetType": "tech",
+      "targetId": "e3_solar",
+      "targetTitle": "二级能源：太阳能光伏板",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:11:51.108Z",
+      "updatedAt": "2026-11-29T14:11:51.108Z"
+    },
+    {
+      "id": "dq_tech_e3_dist3_1795961514348",
+      "targetType": "tech",
+      "targetId": "e3_dist3",
+      "targetTitle": "原油蒸馏 III 阶段（石脑油/燃料气）",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:11:54.348Z",
+      "updatedAt": "2026-11-29T14:11:54.348Z"
+    },
+    {
+      "id": "dq_tech_e3_med_1795961570508",
+      "targetType": "tech",
+      "targetId": "e3_med",
+      "targetTitle": "有机药物与一级医院",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "医院机制",
+      "createdAt": "2026-11-29T14:12:50.508Z",
+      "updatedAt": "2026-11-29T14:12:55.910Z"
+    },
+    {
+      "id": "dq_tech_e3_conveyor_1795961579644",
+      "targetType": "tech",
+      "targetId": "e3_conveyor",
+      "targetTitle": "传送带与管道自动化网络",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "自动化流水线",
+      "createdAt": "2026-11-29T14:12:59.644Z",
+      "updatedAt": "2026-11-29T14:13:03.825Z"
+    },
+    {
+      "id": "dq_tech_e3_mine2_1795961596148",
+      "targetType": "tech",
+      "targetId": "e3_mine2",
+      "targetTitle": "二级挖掘技术（挖掘机与车辆）",
+      "era": "era3",
+      "devStatus": "developed",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:13:16.148Z",
+      "updatedAt": "2026-11-29T14:13:19.100Z"
+    },
+    {
+      "id": "dq_tech_e3_chip_1795961606092",
+      "targetType": "tech",
+      "targetId": "e3_chip",
+      "targetTitle": "硅片与微芯片（通用计算机）",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "梳理清楚整个流程",
+      "createdAt": "2026-11-29T14:13:26.092Z",
+      "updatedAt": "2026-11-29T14:13:34.485Z"
+    },
+    {
+      "id": "dq_tech_t_mobile_1795961680932",
+      "targetType": "tech",
+      "targetId": "t_mobile",
+      "targetTitle": "移动通讯",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "服务器梳理清楚",
+      "createdAt": "2026-11-29T14:14:40.932Z",
+      "updatedAt": "2026-11-29T14:14:52.279Z"
+    },
+    {
+      "id": "dq_tech_e3_aviation_1795961704085",
+      "targetType": "tech",
+      "targetId": "e3_aviation",
+      "targetTitle": "客运飞机与机场跑道",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "飞机及飞机跑道",
+      "createdAt": "2026-11-29T14:15:04.085Z",
+      "updatedAt": "2026-11-29T14:15:16.216Z"
+    },
+    {
+      "id": "dq_tech_e3_drone_net_1795961730661",
+      "targetType": "tech",
+      "targetId": "e3_drone_net",
+      "targetTitle": "无人机物流网",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "无人机网络，非常重要",
+      "createdAt": "2026-11-29T14:15:30.661Z",
+      "updatedAt": "2026-11-29T14:15:38.094Z"
+    },
+    {
+      "id": "dq_tech_e3_tbm_1795961742901",
+      "targetType": "tech",
+      "targetId": "e3_tbm",
+      "targetTitle": "盾构机（山体隧道工程）",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "挖掘山路",
+      "createdAt": "2026-11-29T14:15:42.901Z",
+      "updatedAt": "2026-11-29T14:15:49.763Z"
+    },
+    {
+      "id": "dq_tech_e3_manhattan_1795961753590",
+      "targetType": "tech",
+      "targetId": "e3_manhattan",
+      "targetTitle": "曼哈顿计划与核武器",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "核武器打击",
+      "createdAt": "2026-11-29T14:15:53.590Z",
+      "updatedAt": "2026-11-29T14:15:57.861Z"
+    },
+    {
+      "id": "dq_tech_e3_rocket_1795961770214",
+      "targetType": "tech",
+      "targetId": "e3_rocket",
+      "targetTitle": "太空火箭与人造卫星（跨入时代四标志）",
+      "era": "era3",
+      "devStatus": "queued",
+      "queueNote": "火箭工业流程",
+      "createdAt": "2026-11-29T14:16:10.214Z",
+      "updatedAt": "2026-11-29T14:16:20.484Z"
+    },
+    {
+      "id": "dq_tech_e4_dome_1795961803645",
+      "targetType": "tech",
+      "targetId": "e4_dome",
+      "targetTitle": "模块化穹顶",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "穹顶",
+      "createdAt": "2026-11-29T14:16:43.645Z",
+      "updatedAt": "2026-11-29T14:16:46.434Z"
+    },
+    {
+      "id": "dq_tech_e4_elevator_1795961819149",
+      "targetType": "tech",
+      "targetId": "e4_elevator",
+      "targetTitle": "太空电梯与近地空间站",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "地球空间站与天空电梯",
+      "createdAt": "2026-11-29T14:16:59.149Z",
+      "updatedAt": "2026-11-29T14:17:06.054Z"
+    },
+    {
+      "id": "dq_tech_e4_lunar_1795961834382",
+      "targetType": "tech",
+      "targetId": "e4_lunar",
+      "targetTitle": "月球基地与氦-3采集",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "引入月球与太阳系以及半人马阿尔法",
+      "createdAt": "2026-11-29T14:17:14.382Z",
+      "updatedAt": "2026-11-29T14:17:26.773Z"
+    },
+    {
+      "id": "dq_tech_e4_solar_sail_1795961851054",
+      "targetType": "tech",
+      "targetId": "e4_solar_sail",
+      "targetTitle": "太阳帆计划（前期恒星能源）",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "戴森球",
+      "createdAt": "2026-11-29T14:17:31.054Z",
+      "updatedAt": "2026-11-29T14:17:33.933Z"
+    },
+    {
+      "id": "dq_tech_e4_ghg_1795961865142",
+      "targetType": "tech",
+      "targetId": "e4_ghg",
+      "targetTitle": "温室气体发生器 (SF6)",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "行星环境系统",
+      "createdAt": "2026-11-29T14:17:45.142Z",
+      "updatedAt": "2026-11-29T14:17:50.239Z"
+    },
+    {
+      "id": "dq_tech_e4_digital_twin_1795961880550",
+      "targetType": "tech",
+      "targetId": "e4_digital_twin",
+      "targetTitle": "行星级数字孪生 (Digital Twin)",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "数字孪生系统",
+      "createdAt": "2026-11-29T14:18:00.550Z",
+      "updatedAt": "2026-11-29T14:18:04.491Z"
+    },
+    {
+      "id": "dq_tech_e4_accelerator_1795961913550",
+      "targetType": "tech",
+      "targetId": "e4_accelerator",
+      "targetTitle": "巨型粒子加速器",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "奇观",
+      "createdAt": "2026-11-29T14:18:33.550Z",
+      "updatedAt": "2026-11-29T14:18:38.471Z"
+    },
+    {
+      "id": "dq_tech_e4_antimatter_1795961938478",
+      "targetType": "tech",
+      "targetId": "e4_antimatter",
+      "targetTitle": "微型粒子对撞机与反物质",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "梳理反物质形成",
+      "createdAt": "2026-11-29T14:18:58.478Z",
+      "updatedAt": "2026-11-29T14:19:08.395Z"
+    },
+    {
+      "id": "dq_tech_e4_orbital_col_1795961951622",
+      "targetType": "tech",
+      "targetId": "e4_orbital_col",
+      "targetTitle": "轨道采集器（气态巨星）",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "轨道采集",
+      "createdAt": "2026-11-29T14:19:11.622Z",
+      "updatedAt": "2026-11-29T14:19:15.984Z"
+    },
+    {
+      "id": "dq_tech_e4_high_atom_1795961964926",
+      "targetType": "tech",
+      "targetId": "e4_high_atom",
+      "targetTitle": "高原子材料（奇异夸克滴原胚）",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "水滴！！！",
+      "createdAt": "2026-11-29T14:19:24.926Z",
+      "updatedAt": "2026-11-29T14:19:29.059Z"
+    },
+    {
+      "id": "dq_tech_e4_star_core_pillar_1795961974350",
+      "targetType": "tech",
+      "targetId": "e4_star_core_pillar",
+      "targetTitle": "四级能源：戴森球（戴森云 ➔ 戴森壳）",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:19:34.350Z",
+      "updatedAt": "2026-11-29T14:19:34.350Z"
+    },
+    {
+      "id": "dq_tech_e4_am_bomb_1795961975622",
+      "targetType": "tech",
+      "targetId": "e4_am_bomb",
+      "targetTitle": "反物质弹（行星毁灭级武器）",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "趣味性星球毁灭，需要新增新球内核，而且反物质弹打入太阳太阳会急速剧烈反应，所有星球的环境系统受到机器严重的损坏",
+      "createdAt": "2026-11-29T14:19:35.622Z",
+      "updatedAt": "2026-11-29T14:20:37.627Z"
+    },
+    {
+      "id": "dq_tech_e4_laplace_1795962045895",
+      "targetType": "tech",
+      "targetId": "e4_laplace",
+      "targetTitle": "超级世界模型：拉普拉斯 (Laplace)",
+      "era": "era4",
+      "devStatus": "no_need",
+      "queueNote": "",
+      "createdAt": "2026-11-29T14:20:45.895Z",
+      "updatedAt": "2026-11-29T14:20:45.895Z"
+    },
+    {
+      "id": "dq_tech_e4_entangle_1795962092783",
+      "targetType": "tech",
+      "targetId": "e4_entangle",
+      "targetTitle": "量子信息传送门（量子信息守恒）",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "量子信息守恒系统",
+      "createdAt": "2026-11-29T14:21:32.783Z",
+      "updatedAt": "2026-11-29T14:21:39.663Z"
+    },
+    {
+      "id": "dq_tech_e4_water_cycle_1795962103729",
+      "targetType": "tech",
+      "targetId": "e4_water_cycle",
+      "targetTitle": "行星资源迁移计划（外星制水与水循环）",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "星际航线",
+      "createdAt": "2026-11-29T14:21:43.729Z",
+      "updatedAt": "2026-11-29T14:21:47.111Z"
+    },
+    {
+      "id": "dq_tech_e4_eden_1795962111247",
+      "targetType": "tech",
+      "targetId": "e4_eden",
+      "targetTitle": "终极奇观：赤道环世界“伊甸园”",
+      "era": "era4",
+      "devStatus": "queued",
+      "queueNote": "伊甸园！",
+      "createdAt": "2026-11-29T14:21:51.247Z",
+      "updatedAt": "2026-11-29T14:21:55.160Z"
+    }
+  ],
+  "itemNotes": {
+    "tech:e1_berry": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_build1": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_stone_tool": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_storage1": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_wheat": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_wood": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_ferment": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_charcoal": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_fish": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_hunt": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_mine1": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_smelt": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_livestock": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_build2": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_cloth": {
+      "devStatus": "queued",
+      "nodeDemoNote": "需要开发世界迷雾，GPS之后才全部解锁"
+    },
+    "tech:e1_plow": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_smelt2": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e1_sail": {
+      "devStatus": "queued",
+      "nodeDemoNote": "海运航线"
+    },
+    "tech:e1_glass": {
+      "devStatus": "queued",
+      "nodeDemoNote": "中世纪工业区流水线"
+    },
+    "tech:e1_gold": {
+      "devStatus": "queued",
+      "nodeDemoNote": "经济系统"
+    },
+    "tech:e1_port": {
+      "devStatus": "queued",
+      "nodeDemoNote": "码头与海运航线"
+    },
+    "tech:e1_regime": {
+      "devStatus": "queued",
+      "nodeDemoNote": "政府系统，学校系统，贸易系统，军事系统"
+    },
+    "tech:e2_sulfur": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_steel": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_gunpowder": {
+      "devStatus": "developed",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_greenhouse": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_build3": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_storage2": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_steam": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_boiler": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_steelship": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_train": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_power1": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e2_bulb": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_oil": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_airsep": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_asphalt": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_dist2": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_plane": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_dtrain": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_mcu": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_sour": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_tnt": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_solar": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_dist3": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_city_recycle": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_crack": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_plastic": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_rubber": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_med": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_conveyor": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_mine2": {
+      "devStatus": "developed",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_chip": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:t_mobile": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_tpu": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_hard_mine": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:t_iot": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_ai_llm": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_uranium": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_titanium": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_aviation": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_nuc1": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_drone_net": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_tbm": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_manhattan": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_swarm": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_rocket": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e3_fast_breeder": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_build4": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_cnt": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_dome": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_superheavy": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_nanobot": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_elevator": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_lunar": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_solar_sail": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_fusion": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_digital_twin": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_ghg": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_accelerator": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_antimatter": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_orbital_col": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_high_atom": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_star_core_pillar": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_am_bomb": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_laplace": {
+      "devStatus": "no_need",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_droplet": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_warp": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_info_wormhole": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_gene2": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_entangle": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_water_cycle": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_qcomp": {
+      "devStatus": "none",
+      "nodeDemoNote": ""
+    },
+    "tech:e4_eden": {
+      "devStatus": "queued",
+      "nodeDemoNote": ""
+    }
+  }
+}

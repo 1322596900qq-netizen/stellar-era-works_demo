@@ -1,0 +1,2823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 星球城镇规划 · 路口拓扑防横穿 + 区域确认/撤回 + 100人口成片小镇</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #070d16;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      color: #e2f1f8; user-select: none; -webkit-user-select: none; touch-action: none;
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+    .glass {
+      background: rgba(9, 16, 28, 0.89);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .btn-chip { transition: all 0.14s ease; }
+    .btn-chip:hover { filter: brightness(1.14); }
+    .btn-chip:active { transform: scale(0.96); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+    .demand-bar-track {
+      width: 14px; height: 42px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(100, 116, 139, 0.45);
+      border-radius: 5px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+    .demand-bar-fill { width: 100%; transition: height 0.35s ease; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left: Desktop Control Drawer (also opens on Mobile via ⚙️) -->
+  <div id="desktop-left-wrap" class="fixed top-3 left-3 z-30 pointer-events-auto">
+    <button id="btn-open-menu" class="hidden glass btn-chip px-3 py-2 rounded-xl text-xs font-bold text-cyan-200 shadow-xl">
+      ☰ 规划与道路
+    </button>
+
+    <div id="left-drawer" class="glass rounded-2xl p-3 w-[294px] sm:w-[322px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-110px)] overflow-y-auto custom-scroll shadow-2xl space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 class="text-sm font-bold text-emerald-300 tracking-wide">3D 城镇道路与分区规划</h1>
+          <p class="text-[10px] text-slate-400">100 人口 (2人/房) · 路口节点拓扑 · 草稿确认/撤回</p>
+        </div>
+        <button id="btn-close-menu" class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-xs text-slate-300">✕</button>
+      </div>
+
+      <!-- Tool Modes -->
+      <div class="space-y-1.5">
+        <div class="text-[10px] text-slate-400 flex justify-between">
+          <span>建造与规划工具</span>
+          <span class="text-slate-500">快捷键 1-5</span>
+        </div>
+        <div class="grid grid-cols-1 gap-1.5 text-xs">
+          <button data-tool="select" class="tool-btn btn-chip flex items-center justify-between px-2.5 py-2 rounded-xl border text-left">
+            <span class="font-semibold">🖱️ 浏览 / 选中编辑区域</span>
+            <span class="text-[10px] opacity-70 font-mono">1</span>
+          </button>
+          <button data-tool="road" class="tool-btn btn-chip flex items-center justify-between px-2.5 py-2 rounded-xl border text-left">
+            <span class="font-semibold">🛣️ 铺设道路 (土3.5m / 石7m)</span>
+            <span class="text-[10px] opacity-70 font-mono">2</span>
+          </button>
+          <button data-tool="zone_res" class="tool-btn btn-chip flex items-center justify-between px-2.5 py-2 rounded-xl border text-left">
+            <span class="font-semibold">🏠 规划住宅区 (确认后生长)</span>
+            <span class="text-[10px] opacity-70 font-mono">3</span>
+          </button>
+          <button data-tool="zone_forest" class="tool-btn btn-chip flex items-center justify-between px-2.5 py-2 rounded-xl border text-left">
+            <span class="font-semibold">🌲 规划树木采集区 (确认后伐木)</span>
+            <span class="text-[10px] opacity-70 font-mono">4</span>
+          </button>
+          <button data-tool="demolish" class="tool-btn btn-chip flex items-center justify-between px-2.5 py-2 rounded-xl border text-left">
+            <span class="font-semibold">🧹 拆除道路 / 删除区域</span>
+            <span class="text-[10px] opacity-70 font-mono">5</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Road Sub-Options -->
+      <div id="panel-road-opts" class="hidden rounded-xl bg-slate-950/80 border border-sky-500/35 p-2.5 space-y-2">
+        <div class="text-[11px] font-semibold text-sky-300">标准路宽：单道土路 3.5m · 双道石路 7.0m</div>
+        <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+          <button id="btn-road-dirt" class="btn-chip px-1.5 py-1.5 rounded-lg border font-semibold">🟤 土路3.5m</button>
+          <button id="btn-road-stone" class="btn-chip px-1.5 py-1.5 rounded-lg border font-semibold">⬜ 石路7.0m</button>
+          <button id="btn-road-upgrade" class="btn-chip px-1.5 py-1.5 rounded-lg border font-semibold">⬆️ 升石路</button>
+        </div>
+        <div class="text-[10px] text-slate-400 leading-relaxed">
+          <b>禁止横穿道路</b>（先点目标路打圆形路口）；选<b>「⬆️ 升石路」</b>点击 3.5m 单道土路可加宽升级为 7.0m 双道石路，<b>自动拆迁</b>侵占路面的沿街房屋。
+        </div>
+      </div>
+
+      <!-- Active Polygon Editor & Confirm/Revert Inspector -->
+      <div id="panel-poly-opts" class="hidden rounded-xl bg-slate-950/85 border border-emerald-500/40 p-2.5 space-y-2">
+        <div class="flex items-center justify-between gap-1">
+          <span id="poly-title" class="text-[11px] font-bold text-emerald-300">多边形区域编辑</span>
+          <span id="poly-vcount" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">0 / 1024 点</span>
+        </div>
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400">状态 / 面积:</span>
+          <div class="flex items-center gap-1.5">
+            <span id="poly-status-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-bold">待确认草稿</span>
+            <span id="poly-area" class="font-mono text-slate-200">0 m²</span>
+          </div>
+        </div>
+
+        <!-- Residential Zone Road Style Config -->
+        <div id="poly-style-wrap" class="hidden space-y-1.5 pt-1 border-t border-slate-800">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-cyan-300 font-semibold">小镇二级路排列风格</span>
+            <span id="poly-l1-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">待确认</span>
+          </div>
+          <select id="sel-road-style" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-400">
+            <option value="manhattan">🇺🇸 纽约网格 (正交规整街区)</option>
+            <option value="european">🇪🇺 欧洲老城 (微曲有机小巷)</option>
+            <option value="suburban">🌳 美式郊区 (主支+尽端胡同)</option>
+            <option value="parisian">🎡 巴黎放射环 (放射线+折环)</option>
+            <option value="courtyard">🏮 东方里坊 (主巷+错落里弄)</option>
+          </select>
+          <p id="poly-style-desc" class="text-[10px] text-slate-400 leading-snug">
+            确认前居民不会动工；已确认区域二次修改时，旧路不拆迁，剩余空间按新风格生长。
+          </p>
+        </div>
+
+        <div id="poly-guide" class="text-[10px] text-slate-300 bg-slate-900/90 rounded-lg p-2 leading-relaxed border border-slate-800">
+          点 <b>3 点</b>成初始三角形 → <b>点任意边拖拽</b>塑形（上限 1024 点）→ 满意后点<b>「✓ 确认生效」</b>居民才开始布置！
+        </div>
+
+        <!-- Confirm / Undo-Cancel Bar inside Inspector -->
+        <div id="poly-confirm-bar" class="hidden grid grid-cols-2 gap-1.5 text-xs pt-0.5">
+          <button id="btn-poly-confirm" class="btn-chip px-2.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow-lg shadow-emerald-500/25">✓ 确认生效</button>
+          <button id="btn-poly-revert" class="btn-chip px-2.5 py-2 rounded-xl bg-amber-500/25 border border-amber-400/70 text-amber-100 font-bold">↩ 撤回/取消</button>
+        </div>
+
+        <div id="poly-actions" class="hidden grid grid-cols-3 gap-1.5 text-[11px]">
+          <button id="btn-poly-done" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-700 border border-slate-500 text-white font-semibold">取消选中</button>
+          <button id="btn-poly-del-vert" class="btn-chip px-2 py-1.5 rounded-lg bg-amber-600/30 border border-amber-400/60 text-amber-100 font-semibold">删选中点</button>
+          <button id="btn-poly-del" class="btn-chip px-2 py-1.5 rounded-lg bg-rose-600/30 border border-rose-500/60 text-rose-200 font-semibold">删区域</button>
+        </div>
+      </div>
+
+      <!-- Quick Zone Picker for Effortless Re-Editing -->
+      <div id="zone-list-wrap" class="hidden pt-1.5 border-t border-slate-800 space-y-1">
+        <div class="text-[10px] text-slate-400">已建区域快捷编辑（点击直接选中）</div>
+        <div id="zone-list-chips" class="flex flex-wrap gap-1"></div>
+      </div>
+
+      <!-- Layers & View -->
+      <div class="pt-1.5 border-t border-slate-800 space-y-1.5 text-[11px]">
+        <div class="text-[10px] text-slate-400">地图图层</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-toggle-grid" class="btn-chip px-2 py-1.5 rounded-lg border font-semibold">✓ 世界网格</button>
+          <button id="btn-toggle-pass" class="btn-chip px-2 py-1.5 rounded-lg border font-semibold">通路图层</button>
+        </div>
+        <label class="flex items-center justify-between cursor-pointer text-slate-300 pt-0.5">
+          <span>显示居民寻路轨迹</span>
+          <input id="chk-paths" type="checkbox" checked class="rounded" />
+        </label>
+      </div>
+
+      <!-- Quick Demo & Sim Speed -->
+      <div class="pt-1.5 border-t border-slate-800 space-y-1.5">
+        <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+          <button id="btn-pause" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 font-semibold">⏸ 暂停</button>
+          <button id="btn-speed" class="btn-chip px-2 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/60 text-sky-200 font-mono font-bold">1× 速度</button>
+          <button id="btn-reset" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200">重置</button>
+        </div>
+        <button id="btn-sample" class="btn-chip w-full px-2.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600/40 border border-indigo-400/70 text-indigo-100">
+          ✨ 一键生成示例十字路口 + 双风格住宅区 + 伐木区
+        </button>
+        <button id="btn-nolimit" class="btn-chip w-full px-2.5 py-2 rounded-xl text-xs font-semibold bg-rose-600/30 border border-rose-400/70 text-rose-100">
+          🧪 测试无人口限制
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right: Mode Switch + Cities: Skylines Demand Bars + Telemetry -->
+  <div class="fixed top-3 right-3 z-30 flex flex-col items-end gap-1.5 pointer-events-auto max-w-[calc(100vw-24px)]">
+    <div class="flex items-center gap-1.5">
+      <button id="btn-mobile-stats-toggle" class="hidden glass btn-chip px-2.5 py-2 rounded-xl text-[11px] font-mono text-slate-100 shadow-lg flex items-center gap-1.5">
+        <span>👥<b id="m-stat-pop">0/100</b></span>
+        <span class="text-amber-300">🪵<b id="m-stat-wood">30</b></span>
+        <span class="text-emerald-300">🏠<b id="m-stat-houses">0</b></span>
+        <span class="text-cyan-300 text-[10px]">▾</span>
+      </button>
+      <button id="btn-quick-pause" class="glass btn-chip px-2.5 py-2 rounded-xl text-xs font-bold text-slate-100 shadow-xl" title="暂停/继续模拟">⏸</button>
+      <button id="btn-quick-speed" class="glass btn-chip px-2.5 py-2 rounded-xl text-xs font-mono font-black text-amber-300 border-amber-400/50 shadow-xl" title="切换模拟倍速">1×</button>
+      <button id="btn-ui-mode" class="glass btn-chip px-3 py-2 rounded-xl text-xs font-bold border-cyan-400/60 text-cyan-200 shadow-xl whitespace-nowrap">
+        📱 切手机模式
+      </button>
+    </div>
+
+    <!-- Cities: Skylines-Style 4-Bar Demand Meter -->
+    <div id="demand-card" class="glass rounded-2xl px-3 py-2 shadow-2xl cursor-pointer" title="点击查看需求解锁说明">
+      <div class="flex items-center justify-between gap-3 mb-1.5">
+        <span class="text-[10px] font-bold text-slate-300 tracking-wide">城镇需求指数</span>
+        <span id="wood-alert-badge" class="hidden text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/60 text-amber-200 animate-pulse">缺木材!</span>
+      </div>
+      <div class="flex items-end justify-between gap-2.5">
+        <div class="flex flex-col items-center gap-0.5">
+          <div class="demand-bar-track"><div id="bar-dem-res" class="demand-bar-fill bg-emerald-400" style="height: 100%"></div></div>
+          <span class="text-[9px] text-emerald-300 font-bold">住宅</span>
+        </div>
+        <div class="flex flex-col items-center gap-0.5">
+          <div class="demand-bar-track"><div id="bar-dem-com" class="demand-bar-fill bg-sky-400" style="height: 0%"></div></div>
+          <span id="lbl-dem-com" class="text-[9px] text-slate-400 font-bold">商业</span>
+        </div>
+        <div class="flex flex-col items-center gap-0.5">
+          <div class="demand-bar-track"><div id="bar-dem-work" class="demand-bar-fill bg-orange-400" style="height: 0%"></div></div>
+          <span id="lbl-dem-work" class="text-[9px] text-slate-400 font-bold">工作</span>
+        </div>
+        <div class="flex flex-col items-center gap-0.5">
+          <div class="demand-bar-track relative">
+            <div id="bar-dem-spirit" class="demand-bar-fill bg-purple-400" style="height: 0%"></div>
+            <span id="lock-dem-spirit" class="absolute inset-0 flex items-center justify-center text-[9px] opacity-80">🔒</span>
+          </div>
+          <span id="lbl-dem-spirit" class="text-[9px] text-slate-500 font-bold">精神</span>
+        </div>
+      </div>
+      <div id="demand-detail-pop" class="hidden mt-2 pt-1.5 border-t border-slate-700/80 text-[10px] space-y-0.5 text-slate-300 w-[198px]">
+        <div class="flex justify-between"><span class="text-emerald-300">🏠 住宅 (2人/房):</span><span id="txt-dem-res" class="font-mono">100%</span></div>
+        <div class="flex justify-between"><span class="text-sky-300">🏪 商业需求:</span><span id="txt-dem-com" class="font-mono">待住宅满足</span></div>
+        <div class="flex justify-between"><span class="text-orange-300">⚒️ 工作需求:</span><span id="txt-dem-work" class="font-mono">待住宅满足</span></div>
+        <div class="flex justify-between"><span class="text-purple-300">🎭 精神/文艺:</span><span id="txt-dem-spirit" class="font-mono">🔒 需前三项满足</span></div>
+      </div>
+    </div>
+
+    <!-- Full Telemetry Card -->
+    <div id="telemetry-card" class="glass rounded-2xl p-2.5 w-[218px] sm:w-[238px] shadow-2xl space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-cyan-300">城镇运行监控</span>
+        <span id="stat-fps" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">60 FPS</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 text-center font-mono">
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 py-1.5 px-1">
+          <div class="text-[9px] text-slate-400 font-sans">已住 / 总人口</div>
+          <div id="stat-pop" class="text-sm font-bold text-slate-100">0 / 100</div>
+        </div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 py-1.5 px-1">
+          <div class="text-[9px] text-slate-400 font-sans">木材 (房10/路2)</div>
+          <div id="stat-wood" class="text-sm font-bold text-amber-300">30</div>
+        </div>
+      </div>
+      <div class="text-[11px] font-mono space-y-0.5 text-slate-300 pt-0.5">
+        <div class="flex justify-between"><span class="text-slate-400 font-sans">一级路 / 路口:</span><span id="stat-l1" class="text-sky-300">0段 / 0口</span></div>
+        <div class="flex justify-between"><span class="text-slate-400 font-sans">二级路 (3.5m):</span><span id="stat-l2" class="text-amber-200">0 / 0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400 font-sans">住宅 (完/在建):</span><span id="stat-houses" class="text-emerald-300">0 / 0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400 font-sans">森林树木余量:</span><span id="stat-trees" class="text-lime-300">0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400 font-sans">寻路 LRU 命中:</span><span id="stat-lru" class="text-cyan-300">--</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Desktop Floating Confirmation Banner (pops up whenever a zone is unconfirmed or has pending edits!) -->
+  <div id="desktop-confirm-banner" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+    <div class="glass rounded-2xl px-3.5 py-2 border-emerald-400/70 shadow-2xl flex items-center gap-2.5">
+      <span id="d-confirm-label" class="text-xs font-bold text-emerald-200">区域草稿待确认：拖拽满意并选好风格后点击确认</span>
+      <button id="d-btn-confirm" class="btn-chip px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-lg">✓ 确认生效</button>
+      <button id="d-btn-revert" class="btn-chip px-3 py-1.5 rounded-xl bg-amber-500/25 border border-amber-400/70 text-amber-100 text-xs font-bold">↩ 撤回/取消</button>
+    </div>
+  </div>
+
+  <!-- Desktop Bottom Toast & Camera Bar -->
+  <div id="desktop-bottom-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-auto max-w-[calc(100vw-16px)]">
+    <div id="bottom-toast" class="glass px-3.5 py-1.5 rounded-xl text-xs font-medium text-slate-100 shadow-lg text-center max-w-[92vw] truncate">
+      道路禁止直接横穿（需先点击目标道路打出圆形路口）；规划区域拖完点「✓ 确认生效」后居民才动工
+    </div>
+    <div class="glass rounded-xl p-1 flex items-center gap-1 text-xs">
+      <button id="btn-zoom-in" class="btn-chip px-2.5 py-1 rounded-lg bg-slate-800/90 text-cyan-200 font-bold">＋</button>
+      <button id="btn-zoom-out" class="btn-chip px-2.5 py-1 rounded-lg bg-slate-800/90 text-cyan-200 font-bold">－</button>
+      <button id="btn-cam-top" class="btn-chip px-2.5 py-1 rounded-lg bg-slate-800/90 text-slate-200">俯视规划</button>
+      <button id="btn-cam-reset" class="btn-chip px-2.5 py-1 rounded-lg bg-slate-800/90 text-slate-200">默认视角</button>
+      <span class="px-2 text-[10px] font-mono text-slate-400 hidden sm:inline">WASD 平移 · Q/E 旋转</span>
+    </div>
+  </div>
+
+  <!-- Mobile-Friendly Bottom Thumb Dock -->
+  <div id="mobile-dock" class="hidden fixed bottom-0 left-0 right-0 z-30 px-2 pb-2.5 pt-1 flex flex-col items-center gap-1.5 pointer-events-none">
+    <div id="mobile-toast" class="glass pointer-events-auto px-3 py-1.5 rounded-xl text-[11px] font-medium text-slate-100 shadow-lg text-center max-w-[96vw] leading-snug">
+      单指操作 · 双指缩放平移 · 区域拖完请点「✓ 确认生效」
+    </div>
+
+    <div id="mobile-subbar" class="glass pointer-events-auto rounded-2xl px-2 py-1.5 flex items-center justify-center flex-wrap gap-1.5 shadow-xl max-w-[98vw]">
+      <div id="m-sub-road" class="hidden flex items-center gap-1.5 flex-wrap justify-center">
+        <button id="m-road-dirt" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold border">🟤 土3.5m</button>
+        <button id="m-road-stone" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold border">⬜ 石7.0m</button>
+        <button id="m-road-upgrade" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold border">⬆️ 升石路</button>
+        <button id="m-road-end" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-slate-200">✓ 断连</button>
+      </div>
+      <div id="m-sub-poly" class="hidden flex items-center gap-1.5 flex-wrap justify-center">
+        <span id="m-poly-badge" class="text-[11px] font-mono px-2 py-1 rounded-lg bg-slate-900 text-cyan-300 border border-slate-700">0/1024</span>
+        <select id="m-sel-road-style" class="hidden rounded-xl bg-slate-900 border border-cyan-400/70 px-2 py-1.5 text-xs font-bold text-cyan-100">
+          <option value="manhattan">🇺🇸 纽约网格</option>
+          <option value="european">🇪🇺 欧洲老城</option>
+          <option value="suburban">🌳 美式郊区</option>
+          <option value="parisian">🎡 巴黎放射</option>
+          <option value="courtyard">🏮 东方里坊</option>
+        </select>
+        <button id="m-poly-confirm" class="hidden btn-chip px-3 py-2 rounded-xl text-xs font-black bg-emerald-500 text-slate-950 shadow-md">✓ 确认生效</button>
+        <button id="m-poly-revert" class="hidden btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-500/30 border border-amber-400/70 text-amber-100">↩ 撤回</button>
+        <button id="m-poly-del-vert" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-600 text-amber-200">删点</button>
+        <button id="m-poly-done" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-700 border border-slate-500 text-white">收起</button>
+        <button id="m-poly-del" class="btn-chip px-2.5 py-2 rounded-xl text-xs font-bold bg-rose-600/40 border border-rose-400/70 text-rose-100">删区</button>
+      </div>
+      <div id="m-sub-browse" class="flex items-center gap-1.5 flex-wrap justify-center">
+        <button id="m-btn-edit-zone" class="btn-chip px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600/45 border border-emerald-400/80 text-emerald-100">✏️ 选区编辑</button>
+        <button id="m-cam-top" class="btn-chip px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-600 text-cyan-200">俯视</button>
+        <button id="m-cam-reset" class="btn-chip px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-600 text-slate-200">重置视角</button>
+        <button id="m-btn-sample" class="btn-chip px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600/50 border border-indigo-400/80 text-indigo-100">✨ 示例</button>
+      </div>
+    </div>
+
+    <div class="glass pointer-events-auto rounded-2xl p-1.5 grid grid-cols-6 gap-1 w-full max-w-[520px] shadow-2xl">
+      <button data-mtool="select" class="m-tool-btn btn-chip flex flex-col items-center justify-center py-2 rounded-xl border text-[11px] font-bold min-h-[48px]">
+        <span class="text-base leading-none">👆</span><span class="mt-0.5">浏览</span>
+      </button>
+      <button data-mtool="road" class="m-tool-btn btn-chip flex flex-col items-center justify-center py-2 rounded-xl border text-[11px] font-bold min-h-[48px]">
+        <span class="text-base leading-none">🛣️</span><span class="mt-0.5">一级路</span>
+      </button>
+      <button data-mtool="zone_res" class="m-tool-btn btn-chip flex flex-col items-center justify-center py-2 rounded-xl border text-[11px] font-bold min-h-[48px]">
+        <span class="text-base leading-none">🏠</span><span class="mt-0.5">住宅区</span>
+      </button>
+      <button data-mtool="zone_forest" class="m-tool-btn btn-chip flex flex-col items-center justify-center py-2 rounded-xl border text-[11px] font-bold min-h-[48px]">
+        <span class="text-base leading-none">🌲</span><span class="mt-0.5">伐木区</span>
+      </button>
+      <button data-mtool="demolish" class="m-tool-btn btn-chip flex flex-col items-center justify-center py-2 rounded-xl border text-[11px] font-bold min-h-[48px]">
+        <span class="text-base leading-none">🧹</span><span class="mt-0.5">拆除</span>
+      </button>
+      <button id="m-btn-more" class="btn-chip flex flex-col items-center justify-center py-2 rounded-xl border bg-slate-800/90 border-slate-600 text-slate-200 text-[11px] font-bold min-h-[48px]">
+        <span class="text-base leading-none">⚙️</span><span class="mt-0.5">更多</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. World, Road Topology & Economy Constants
+    // =========================================================================
+    const WORLD_SIZE = 800;
+    const HALF_WORLD = WORLD_SIZE / 2;
+    const CELL_M = 4.0;
+    const GRID_N = 200;
+    const TOTAL_CELLS = GRID_N * GRID_N;
+    const MAX_POLY_VERTS = 1024;
+
+    // 100 Residents, 2 Residents per House -> 50 Houses needed for full town!
+    const AGENT_COUNT = 100;
+    const RESIDENTS_PER_HOUSE = 2;
+
+    // Unified Real-World Road Specs: Single-Lane = 3.5m (All Dirt), Dual-Lane = 7.0m (Stone)
+    const ROAD_W_L1_DIRT = 3.5;     // 3.5m Single-lane Dirt Road
+    const ROAD_W_L1_STONE = 7.0;    // 7.0m Dual-lane Stone Road (upgrading widens 3.5m -> 7.0m & demolishes encroaching houses!)
+    const ROAD_W_L1 = 7.0;
+    const ROAD_W_L2 = 3.5;          // 3.5m Single-lane Secondary Dirt Road
+    function getL1Width(matType) { return matType === ROAD_L1_STONE ? ROAD_W_L1_STONE : ROAD_W_L1_DIRT; }
+    const MAX_NODE_BRANCHES = 6;    // Max 6 road branches per planar junction (Cities: Skylines style!)
+    const MIN_BRANCH_ANGLE = 0.42;  // ~24 degrees minimum separation between branches at a junction
+    const MAX_L1_CONNECT_DIST = 65; // Max distance for L2 to connect to nearest L1 road
+
+    const HOUSE_WOOD_COST = 10;
+    const ROAD_WOOD_COST = 2;
+    const TREE_WOOD_YIELD = 15;
+
+    const ROAD_STYLE_INFO = {
+      manhattan: { name: '纽约网格', desc: '正交横平竖直街区，紧凑规整，适合高密度住宅。' },
+      european:  { name: '欧洲老城', desc: '微曲折有机小巷，带自然偏转角度，错落有致。' },
+      suburban:  { name: '美式郊区', desc: '主支路延伸出短尽端胡同 (Cul-de-sac)，低密度舒适。' },
+      parisian:  { name: '巴黎放射环', desc: '以区域核心呈多向放射线，并辅以折线环路串联。' },
+      courtyard: { name: '东方里坊', desc: '南北主街搭配东西错位细胡同/里弄，院落感强。' },
+    };
+
+    const CELL_GREEN = 0, CELL_YELLOW = 1, CELL_RED = 2;
+    const ROAD_NONE = 0, ROAD_L1_DIRT = 1, ROAD_L1_STONE = 2, ROAD_L2_PLANNED = 3, ROAD_L2_BUILT = 4;
+    const ZONE_NONE = 0, ZONE_RESIDENTIAL = 1, ZONE_FORESTRY = 2;
+
+    const cellHeight = new Float32Array(TOTAL_CELLS);
+    const cellState = new Uint8Array(TOTAL_CELLS);
+    const cellRegion = new Int32Array(TOTAL_CELLS);
+    const cellRoad = new Uint8Array(TOTAL_CELLS);
+    const cellZone = new Uint8Array(TOTAL_CELLS);
+    const cellZoneId = new Int32Array(TOTAL_CELLS);
+    const cellBuilding = new Uint8Array(TOTAL_CELLS);
+    const cellVersion = new Uint32Array(TOTAL_CELLS);
+
+    function cIdx(gx, gz) { return gz * GRID_N + gx; }
+    function worldToGrid(wx, wz) {
+      return {
+        gx: Math.max(0, Math.min(GRID_N - 1, Math.floor((wx + HALF_WORLD) / CELL_M))),
+        gz: Math.max(0, Math.min(GRID_N - 1, Math.floor((wz + HALF_WORLD) / CELL_M)))
+      };
+    }
+    function gridToWorld(gx, gz) {
+      return { x: (gx + 0.5) * CELL_M - HALF_WORLD, z: (gz + 0.5) * CELL_M - HALF_WORLD };
+    }
+
+    // =========================================================================
+    // 2. Terrain Heightfield & Nav Grid
+    // =========================================================================
+    function sampleHeight(x, z) {
+      let h = 0.6 + 0.55 * Math.sin(x * 0.011) * Math.cos(z * 0.012);
+      const dx1 = x - 165, dz1 = z + 135, r1 = Math.hypot(dx1, dz1);
+      if (r1 < 115) {
+        const ang = (dx1 * 0.70 - dz1 * 0.71) / Math.max(1, r1);
+        const cliffBlend = Math.max(0, Math.min(1, (ang + 0.15) / 0.55));
+        const ramp = r1 < 22 ? 26 : Math.max(0, 26 * (1 - (r1 - 22) / 93));
+        const cliff = r1 < 36 ? 26 : (r1 < 48 ? 26 * (1 - (r1 - 36) / 12) : 0);
+        h += ramp * (1 - cliffBlend) + cliff * cliffBlend;
+      }
+      const r2 = Math.hypot(x + 195, z - 160);
+      if (r2 < 85) h += 13.5 * Math.pow(Math.max(0, 1 - r2 / 85), 1.6);
+      const rPond = Math.hypot(x + 230, z + 195);
+      if (rPond < 52) h -= 7.5 * Math.max(0, 1 - (rPond / 52) * (rPond / 52));
+      const rCenter = Math.hypot(x, z);
+      if (rCenter < 115) { const t = Math.max(0, 1 - rCenter / 115); h = h * (1 - t * 0.78) + 0.6 * (t * 0.78); }
+      return h;
+    }
+
+    const bfsQueue = new Int32Array(TOTAL_CELLS);
+    function buildNavGrid() {
+      for (let gz = 0; gz < GRID_N; gz++) {
+        for (let gx = 0; gx < GRID_N; gx++) {
+          const p = gridToWorld(gx, gz);
+          cellHeight[cIdx(gx, gz)] = sampleHeight(p.x, p.z);
+        }
+      }
+      const dirs4 = [[1,0],[-1,0],[0,1],[0,-1]];
+      for (let gz = 0; gz < GRID_N; gz++) {
+        for (let gx = 0; gx < GRID_N; gx++) {
+          const id = cIdx(gx, gz), h = cellHeight[id];
+          if (h < -0.5) { cellState[id] = CELL_RED; continue; }
+          let maxDh = 0;
+          for (const [dx, dz] of dirs4) {
+            const nx = gx + dx, nz = gz + dz;
+            if (nx < 0 || nx >= GRID_N || nz < 0 || nz >= GRID_N) continue;
+            const dh = Math.abs(cellHeight[cIdx(nx, nz)] - h);
+            if (dh > maxDh) maxDh = dh;
+          }
+          if (maxDh > 2.6) cellState[id] = CELL_RED;
+          else if (maxDh > 0.95) cellState[id] = CELL_YELLOW;
+          else cellState[id] = CELL_GREEN;
+        }
+      }
+      cellRegion.fill(-1);
+      let nextReg = 1;
+      for (let i = 0; i < TOTAL_CELLS; i++) {
+        if (cellState[i] === CELL_RED || cellRegion[i] !== -1) continue;
+        let head = 0, tail = 0;
+        bfsQueue[tail++] = i; cellRegion[i] = nextReg;
+        while (head < tail) {
+          const cur = bfsQueue[head++];
+          const cx = cur % GRID_N, cz = (cur / GRID_N) | 0, ch = cellHeight[cur];
+          for (const [dx, dz] of dirs4) {
+            const nx = cx + dx, nz = cz + dz;
+            if (nx < 0 || nx >= GRID_N || nz < 0 || nz >= GRID_N) continue;
+            const nid = cIdx(nx, nz);
+            if (cellRegion[nid] !== -1 || cellState[nid] === CELL_RED) continue;
+            if (Math.abs(cellHeight[nid] - ch) > 2.6) continue;
+            cellRegion[nid] = nextReg; bfsQueue[tail++] = nid;
+          }
+        }
+        nextReg++;
+      }
+    }
+    buildNavGrid();
+
+    // =========================================================================
+    // 3. Three.js Scene & Terrain
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1524);
+    scene.fog = new THREE.FogExp2(0x0b1524, 0.0005);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 2800);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x9ab4d4, 0.72));
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x263829, 0.45));
+    const sun = new THREE.DirectionalLight(0xfff4dd, 0.92);
+    sun.position.set(280, 420, 220);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -450; sun.shadow.camera.right = 450;
+    sun.shadow.camera.top = 450; sun.shadow.camera.bottom = -450;
+    sun.shadow.camera.near = 50; sun.shadow.camera.far = 1100;
+    sun.shadow.bias = -0.0006;
+    scene.add(sun);
+
+    const terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, GRID_N, GRID_N);
+    terrainGeo.rotateX(-Math.PI / 2);
+    const posAttr = terrainGeo.attributes.position;
+    const tColors = new Float32Array(posAttr.count * 3);
+    const tmpCol = new THREE.Color();
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i), vz = posAttr.getZ(i), h = sampleHeight(vx, vz);
+      posAttr.setY(i, h);
+      if (h < -0.5) tmpCol.setHex(0x164e63);
+      else if (h < 3.5) tmpCol.setHex(0x4b7744);
+      else if (h < 12) tmpCol.setHex(0x5c8046);
+      else if (h < 21) tmpCol.setHex(0x747064);
+      else tmpCol.setHex(0xa8a29e);
+      tColors[i * 3] = tmpCol.r; tColors[i * 3 + 1] = tmpCol.g; tColors[i * 3 + 2] = tmpCol.b;
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+    terrainGeo.computeVertexNormals();
+
+    const terrainMesh = new THREE.Mesh(terrainGeo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    const waterMesh = new THREE.Mesh(new THREE.CircleGeometry(54, 32), new THREE.MeshLambertMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.72 }));
+    waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.set(-230, -0.35, -195);
+    scene.add(waterMesh);
+
+    const TEX_RES = 1000, CELL_PX = TEX_RES / GRID_N;
+    const overlayCanvas = document.createElement('canvas');
+    overlayCanvas.width = TEX_RES; overlayCanvas.height = TEX_RES;
+    const octx = overlayCanvas.getContext('2d');
+    const overlayTex = new THREE.CanvasTexture(overlayCanvas);
+    overlayTex.anisotropy = 8;
+
+    const overlayMesh = new THREE.Mesh(
+      terrainGeo,
+      new THREE.MeshBasicMaterial({ map: overlayTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+    );
+    overlayMesh.position.y = 0.06;
+    scene.add(overlayMesh);
+
+    // =========================================================================
+    // 4. App State & Data Structures
+    // =========================================================================
+    const state = {
+      uiMode: window.innerWidth < 768 ? 'mobile' : 'desktop',
+      mobileStatsOpen: false,
+      tool: 'select',
+      roadMaterial: ROAD_L1_DIRT,
+      roadSubMode: 'build',
+      upgradeHoverSegId: -1,
+      showGrid: true,
+      showPass: false,
+      showPaths: true,
+      paused: false,
+      speed: 1,
+      wood: 30,
+      overlayDirty: true,
+      roadsDirty: true,
+      // Road drawing & topology validation
+      roadStart: null,    // { x, z, snapType: 'none'|'node'|'seg', nodeId, segId }
+      roadHover: null,    // { x, z, snapType: 'none'|'node'|'seg', nodeId, segId }
+      roadValidation: { valid: true, reason: '', crossPt: null },
+      // CS2 Polygon draft + confirm/revert editing
+      draftPoints: [],
+      draftInvalid: false,
+      selectedZoneId: null,
+      activeVertIdx: -1,
+      draggingVertIdx: -1,
+      dragBackup: null,
+      hoverVertIdx: -1,
+      hoverEdgeInfo: null,
+      polyValidation: { valid: true, reason: '', badEdges: new Set(), conflictZoneIds: new Set() },
+      demands: { res: 100, com: 0, work: 0, spirit: 0, comUnlocked: false, workUnlocked: false, spiritUnlocked: false }
+    };
+
+    // Zones: { id, type, points, area, cells, roadStyle, l1Status, growthSeed, confirmed: bool, hasPendingEdit: bool, editSnapshot: null|{points, roadStyle} }
+    const zones = [];
+    let nextZoneId = 1;
+
+    // Road Topology Graph (Nodes + L1 Segments + L2 Segments)
+    const roadNodes = []; // { id, x, z }
+    let nextNodeId = 1;
+    const l1Roads = [];   // { id, n0, n1, x0, z0, x1, z1, type, width }
+    const l2Roads = [];   // { id, x0, z0, x1, z1, zoneId, status, claimedBy, width, genDepth }
+    let nextRoadId = 1;
+    const houses = [];
+    let nextHouseId = 1;
+
+    const DEPOT_CELL = worldToGrid(0, 0);
+    const depotGroup = new THREE.Group();
+    function buildTownDepot() {
+      const h = sampleHeight(0, 0);
+      depotGroup.position.set(0, h, 0);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(11, 4.2, 9), new THREE.MeshLambertMaterial({ color: 0xd6cfc2 }));
+      base.position.y = 2.1; base.castShadow = true; base.receiveShadow = true;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(8.5, 4.0, 4), new THREE.MeshLambertMaterial({ color: 0xb45309 }));
+      roof.position.y = 6.2; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+      const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 11, 6), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+      flagPole.position.set(6.5, 5.5, 4.5);
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 0.15), new THREE.MeshLambertMaterial({ color: 0x38bdf8 }));
+      banner.position.set(7.8, 10.0, 4.5);
+      depotGroup.add(base, roof, flagPole, banner);
+      scene.add(depotGroup);
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) cellBuilding[cIdx(DEPOT_CELL.gx + dx, DEPOT_CELL.gz + dz)] = 1;
+    }
+    buildTownDepot();
+
+    // =========================================================================
+    // 5. Forests (1100 Instanced Trees for 100-Pop Wood Economy)
+    // =========================================================================
+    const MAX_TREES = 1100;
+    const trees = [];
+    const trunkGeo = new THREE.CylinderGeometry(0.35, 0.55, 3.6, 6); trunkGeo.translate(0, 1.8, 0);
+    const crownGeo = new THREE.ConeGeometry(2.4, 7.2, 7); crownGeo.translate(0, 6.2, 0);
+    const trunkInst = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x6b4423 }), MAX_TREES);
+    const crownInst = new THREE.InstancedMesh(crownGeo, new THREE.MeshLambertMaterial({ color: 0x2d6a36 }), MAX_TREES);
+    trunkInst.castShadow = true; crownInst.castShadow = true;
+    scene.add(trunkInst, crownInst);
+
+    const dummyObj = new THREE.Object3D();
+    const treeColorNormal = new THREE.Color(0x2d6a36);
+    const treeColorMarked = new THREE.Color(0x84cc16);
+
+    function spawnForests() {
+      trees.length = 0;
+      const groves = [
+        { cx: -155, cz: -75, r: 100, count: 250 },
+        { cx: -135, cz: 120, r: 90, count: 210 },
+        { cx: 155, cz: 145, r: 95, count: 230 },
+        { cx: 45, cz: -205, r: 90, count: 210 },
+        { cx: 250, cz: -15, r: 80, count: 160 },
+      ];
+      let seed = 1337;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      for (const g of groves) {
+        let tries = 0, added = 0;
+        while (added < g.count && tries < g.count * 8 && trees.length < MAX_TREES) {
+          tries++;
+          const a = rand() * Math.PI * 2, dist = Math.sqrt(rand()) * g.r;
+          const x = g.cx + Math.cos(a) * dist, z = g.cz + Math.sin(a) * dist;
+          if (Math.abs(x) > HALF_WORLD - 20 || Math.abs(z) > HALF_WORLD - 20 || Math.hypot(x, z) < 38) continue;
+          const { gx, gz } = worldToGrid(x, z), id = cIdx(gx, gz);
+          if (cellState[id] === CELL_RED || cellBuilding[id]) continue;
+          trees.push({ id: trees.length, x, z, gx, gz, scale: 0.78 + rand() * 0.55, alive: true, claimedBy: -1 });
+          added++;
+        }
+      }
+      refreshTreeInstances();
+    }
+
+    function refreshTreeInstances() {
+      for (let i = 0; i < MAX_TREES; i++) {
+        if (i < trees.length && trees[i].alive) {
+          const t = trees[i];
+          dummyObj.position.set(t.x, sampleHeight(t.x, t.z), t.z);
+          dummyObj.scale.setScalar(t.scale);
+          dummyObj.rotation.set(0, t.id * 1.7, 0);
+          dummyObj.updateMatrix();
+          trunkInst.setMatrixAt(i, dummyObj.matrix);
+          crownInst.setMatrixAt(i, dummyObj.matrix);
+          const zid = cellZoneId[cIdx(t.gx, t.gz)];
+          const z = zid > 0 ? zones.find(zz => zz.id === zid) : null;
+          const marked = z && z.type === ZONE_FORESTRY && z.confirmed;
+          crownInst.setColorAt(i, marked ? treeColorMarked : treeColorNormal);
+        } else {
+          dummyObj.position.set(0, -500, 0);
+          dummyObj.scale.setScalar(0.001);
+          dummyObj.updateMatrix();
+          trunkInst.setMatrixAt(i, dummyObj.matrix);
+          crownInst.setMatrixAt(i, dummyObj.matrix);
+        }
+      }
+      trunkInst.instanceMatrix.needsUpdate = true;
+      crownInst.instanceMatrix.needsUpdate = true;
+      if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
+    }
+    spawnForests();
+
+    // =========================================================================
+    // 6. Geometry Helpers
+    // =========================================================================
+    function polygonArea(pts) {
+      let a = 0;
+      for (let i = 0, n = pts.length; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += p.x * q.z - q.x * p.z; }
+      return Math.abs(a) * 0.5;
+    }
+    function pointInPolygon(x, z, pts) {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i].x, zi = pts[i].z, xj = pts[j].x, zj = pts[j].z;
+        if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / ((zj - zi) || 1e-9) + xi)) inside = !inside;
+      }
+      return inside;
+    }
+    function closestPointOnSegment(px, pz, ax, az, bx, bz) {
+      const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+      if (len2 < 1e-6) return { x: ax, z: az, t: 0, dist: Math.hypot(px - ax, pz - az) };
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2));
+      const cx = ax + t * dx, cz = az + t * dz;
+      return { x: cx, z: cz, t, dist: Math.hypot(px - cx, pz - cz) };
+    }
+    function orient2D(a, b, c) { return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x); }
+    function onSegment2D(a, b, p) {
+      const eps = 1e-4;
+      return p.x >= Math.min(a.x, b.x) - eps && p.x <= Math.max(a.x, b.x) + eps && p.z >= Math.min(a.z, b.z) - eps && p.z <= Math.max(a.z, b.z) + eps;
+    }
+    function segmentsIntersect(a, b, c, d) {
+      if (Math.max(a.x, b.x) < Math.min(c.x, d.x) - 1e-4 || Math.max(c.x, d.x) < Math.min(a.x, b.x) - 1e-4 ||
+          Math.max(a.z, b.z) < Math.min(c.z, d.z) - 1e-4 || Math.max(c.z, d.z) < Math.min(a.z, b.z) - 1e-4) return false;
+      const o1 = orient2D(a, b, c), o2 = orient2D(a, b, d), o3 = orient2D(c, d, a), o4 = orient2D(c, d, b), eps = 1e-4;
+      if (((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) && ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))) return true;
+      if (Math.abs(o1) <= eps && onSegment2D(a, b, c)) return true;
+      if (Math.abs(o2) <= eps && onSegment2D(a, b, d)) return true;
+      if (Math.abs(o3) <= eps && onSegment2D(c, d, a)) return true;
+      if (Math.abs(o4) <= eps && onSegment2D(c, d, b)) return true;
+      return false;
+    }
+    // Exact interior segment intersection point (returns null if parallel or only touching at endpoints)
+    function segmentInteriorCrossing(a, b, c, d) {
+      const rX = b.x - a.x, rZ = b.z - a.z;
+      const sX = d.x - c.x, sZ = d.z - c.z;
+      const denom = rX * sZ - rZ * sX;
+      if (Math.abs(denom) < 1e-6) return null;
+      const t = ((c.x - a.x) * sZ - (c.z - a.z) * sX) / denom;
+      const u = ((c.x - a.x) * rZ - (c.z - a.z) * rX) / denom;
+      // Strictly interior on our candidate segment (t in 0.02..0.98) and anywhere on existing road (u in -0.02..1.02)
+      if (t > 0.02 && t < 0.98 && u > -0.02 && u < 1.02) {
+        return { x: a.x + t * rX, z: a.z + t * rZ, t, u };
+      }
+      return null;
+    }
+    function polyBBox(pts) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of pts) { if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z; }
+      return { minX, maxX, minZ, maxZ };
+    }
+    function polyCentroid(pts) {
+      let sx = 0, sz = 0;
+      for (const p of pts) { sx += p.x; sz += p.z; }
+      return { x: sx / pts.length, z: sz / pts.length };
+    }
+
+    // =========================================================================
+    // 7. Smooth 3D Vector Road Mesh + Junction Node Graph (No Crossing + Max 6 Branches!)
+    // =========================================================================
+    const roadMeshGroup = new THREE.Group();
+    scene.add(roadMeshGroup);
+    const roadPreviewGroup = new THREE.Group();
+    scene.add(roadPreviewGroup);
+
+    function clearGroup(grp) {
+      while (grp.children.length > 0) {
+        const ch = grp.children[0]; grp.remove(ch);
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) { if (Array.isArray(ch.material)) ch.material.forEach(m => m.dispose()); else ch.material.dispose(); }
+      }
+    }
+
+    function createTerrainConformingRibbon(x0, z0, x1, z1, width, colorHex, yLift, opacity = 1.0) {
+      const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+      if (len < 0.4) return null;
+      const nx = -dz / len, nz = dx / len, halfW = width * 0.5;
+      const segs = Math.max(2, Math.ceil(len / 4.0));
+      const verts = [], indices = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs, cx = x0 + dx * t, cz = z0 + dz * t;
+        const lx = cx + nx * halfW, lz = cz + nz * halfW;
+        const rx = cx - nx * halfW, rz = cz - nz * halfW;
+        verts.push(lx, sampleHeight(lx, lz) + yLift, lz);
+        verts.push(rx, sampleHeight(rx, rz) + yLift, rz);
+        if (i < segs) { const b = i * 2; indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setIndex(indices); geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: colorHex, transparent: opacity < 1.0, opacity, side: THREE.DoubleSide, depthWrite: opacity >= 0.99 }));
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function createRoadCap(cx, cz, radius, colorHex, yLift, opacity = 1.0) {
+      const segs = 18, verts = [cx, sampleHeight(cx, cz) + yLift, cz], indices = [];
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const px = cx + Math.cos(a) * radius, pz = cz + Math.sin(a) * radius;
+        verts.push(px, sampleHeight(px, pz) + yLift, pz);
+        if (i < segs) indices.push(0, i + 1, i + 2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setIndex(indices); geo.computeVertexNormals();
+      return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: colorHex, transparent: opacity < 1.0, opacity, side: THREE.DoubleSide, depthWrite: opacity >= 0.99 }));
+    }
+
+    function createDashedCenterLine(x0, z0, x1, z1, colorHex, yLift) {
+      const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+      if (len < 4) return null;
+      const pts = [], dash = 3.2, gap = 3.0;
+      for (let d = 2.0; d < len - 2.0; d += dash + gap) {
+        const t0 = d / len, t1 = Math.min(len - 1.5, d + dash) / len;
+        const ax = x0 + dx * t0, az = z0 + dz * t0, bx = x0 + dx * t1, bz = z0 + dz * t1;
+        pts.push(new THREE.Vector3(ax, sampleHeight(ax, az) + yLift, az));
+        pts.push(new THREE.Vector3(bx, sampleHeight(bx, bz) + yLift, bz));
+      }
+      if (pts.length < 2) return null;
+      return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: colorHex }));
+    }
+
+    // Road Node Topology Helpers
+    function getNodeBranches(nodeId) {
+      const res = [];
+      for (const r of l1Roads) {
+        if (r.n0 === nodeId) res.push({ seg: r, angle: Math.atan2(r.z1 - r.z0, r.x1 - r.x0) });
+        else if (r.n1 === nodeId) res.push({ seg: r, angle: Math.atan2(r.z0 - r.z1, r.x0 - r.x1) });
+      }
+      return res;
+    }
+
+    function angleDiff(a, b) {
+      let d = Math.abs(a - b) % (Math.PI * 2);
+      return d > Math.PI ? Math.PI * 2 - d : d;
+    }
+
+    function snapRoadPoint(wx, wz) {
+      const nodeSnapR = state.uiMode === 'mobile' ? 14 : 10;
+      const segSnapR = state.uiMode === 'mobile' ? 11 : 7.5;
+      // 1) Prefer snapping to existing Junction Node
+      let bestNode = null, bestND = nodeSnapR;
+      for (const nd of roadNodes) {
+        const d = Math.hypot(wx - nd.x, wz - nd.z);
+        if (d < bestND) { bestND = d; bestNode = nd; }
+      }
+      if (bestNode) return { x: bestNode.x, z: bestNode.z, snapType: 'node', nodeId: bestNode.id, segId: -1 };
+
+      // 2) Next snap onto an existing L1 Road segment (to create a new circular junction!)
+      let bestSeg = null, bestProj = null, bestSD = segSnapR;
+      for (const seg of l1Roads) {
+        const proj = closestPointOnSegment(wx, wz, seg.x0, seg.z0, seg.x1, seg.z1);
+        const len = Math.hypot(seg.x1 - seg.x0, seg.z1 - seg.z0);
+        // Only split if not too close to existing endpoints (at least 6m away)
+        if (proj.dist < bestSD && proj.t * len > 6 && (1 - proj.t) * len > 6) {
+          bestSD = proj.dist; bestSeg = seg; bestProj = proj;
+        }
+      }
+      if (bestSeg) return { x: bestProj.x, z: bestProj.z, snapType: 'seg', nodeId: -1, segId: bestSeg.id };
+
+      return { x: wx, z: wz, snapType: 'none', nodeId: -1, segId: -1 };
+    }
+
+    // Validate candidate L1 road segment: NO direct crossing, MAX 6 branches per node, min angle >= 24°!
+    function validateCandidateRoad(startSnap, endSnap) {
+      const dx = endSnap.x - startSnap.x, dz = endSnap.z - startSnap.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 6) return { valid: false, reason: '路段过短', crossPt: null };
+
+      const newAngFromStart = Math.atan2(dz, dx);
+      const newAngFromEnd = Math.atan2(-dz, -dx);
+
+      // 1) Check start node branch count & min angle
+      if (startSnap.snapType === 'node') {
+        const br = getNodeBranches(startSnap.nodeId);
+        if (br.length >= MAX_NODE_BRANCHES) return { valid: false, reason: `⛔ 起点路口已达上限（最多 ${MAX_NODE_BRANCHES} 岔口）`, crossPt: null };
+        for (const b of br) {
+          if (angleDiff(b.angle, newAngFromStart) < MIN_BRANCH_ANGLE) return { valid: false, reason: '⛔ 与已有支路夹角过小（请拉开角度）', crossPt: null };
+        }
+      }
+      // 2) Check end node branch count & min angle
+      if (endSnap.snapType === 'node') {
+        const br = getNodeBranches(endSnap.nodeId);
+        if (br.length >= MAX_NODE_BRANCHES) return { valid: false, reason: `⛔ 终点路口已达上限（最多 ${MAX_NODE_BRANCHES} 岔口）`, crossPt: null };
+        for (const b of br) {
+          if (angleDiff(b.angle, newAngFromEnd) < MIN_BRANCH_ANGLE) return { valid: false, reason: '⛔ 接入路口夹角过小（请拉开角度）', crossPt: null };
+        }
+      }
+      // 3) Check splitting angle when snapping onto a road segment middle
+      if (endSnap.snapType === 'seg') {
+        const seg = l1Roads.find(r => r.id === endSnap.segId);
+        if (seg) {
+          const segAng = Math.atan2(seg.z1 - seg.z0, seg.x1 - seg.x0);
+          if (angleDiff(segAng, newAngFromEnd) < MIN_BRANCH_ANGLE || angleDiff(segAng + Math.PI, newAngFromEnd) < MIN_BRANCH_ANGLE) {
+            return { valid: false, reason: '⛔ 接入道路夹角过小，无法形成有效路口', crossPt: null };
+          }
+        }
+      }
+      if (startSnap.snapType === 'seg' && endSnap.snapType === 'seg' && startSnap.segId === endSnap.segId) {
+        return { valid: false, reason: '⛔ 不能在同一条道路上重复叠铺', crossPt: null };
+      }
+
+      // 4) STRICT NO-CROSSING CHECK: cannot pass straight through any existing L1 road!
+      for (const seg of l1Roads) {
+        // Ignore segments directly attached to our snapped start/end node, or the exact segment we're snapping onto
+        if (startSnap.snapType === 'node' && (seg.n0 === startSnap.nodeId || seg.n1 === startSnap.nodeId)) continue;
+        if (endSnap.snapType === 'node' && (seg.n0 === endSnap.nodeId || seg.n1 === endSnap.nodeId)) continue;
+        if (startSnap.snapType === 'seg' && seg.id === startSnap.segId) continue;
+        if (endSnap.snapType === 'seg' && seg.id === endSnap.segId) continue;
+
+        const cross = segmentInteriorCrossing(startSnap, endSnap, { x: seg.x0, z: seg.z0 }, { x: seg.x1, z: seg.z1 });
+        if (cross) {
+          return {
+            valid: false,
+            reason: '⛔ 道路不能直接横穿！请先点击目标道路打出圆形路口，再继续拖出',
+            crossPt: { x: cross.x, z: cross.z }
+          };
+        }
+      }
+
+      return { valid: true, reason: '', crossPt: null };
+    }
+
+    function ensureNodeFromSnap(snap) {
+      if (snap.snapType === 'node') {
+        const existing = roadNodes.find(n => n.id === snap.nodeId);
+        if (existing) return existing;
+      }
+      if (snap.snapType === 'seg') {
+        // Split the existing road segment at (snap.x, snap.z) and create a real Junction Node!
+        const idx = l1Roads.findIndex(r => r.id === snap.segId);
+        if (idx !== -1) {
+          const old = l1Roads[idx];
+          const newNode = { id: nextNodeId++, x: snap.x, z: snap.z };
+          roadNodes.push(newNode);
+          l1Roads.splice(idx, 1);
+          l1Roads.push({ id: nextRoadId++, n0: old.n0, n1: newNode.id, x0: old.x0, z0: old.z0, x1: newNode.x, z1: newNode.z, type: old.type, width: old.width });
+          l1Roads.push({ id: nextRoadId++, n0: newNode.id, n1: old.n1, x0: newNode.x, z0: newNode.z, x1: old.x1, z1: old.z1, type: old.type, width: old.width });
+          return newNode;
+        }
+      }
+      const nd = { id: nextNodeId++, x: snap.x, z: snap.z };
+      roadNodes.push(nd);
+      return nd;
+    }
+
+    function layPrimaryRoadWithTopology(startSnap, endSnap, matType) {
+      const check = validateCandidateRoad(startSnap, endSnap);
+      if (!check.valid) return { ok: false, reason: check.reason, endNode: null };
+      const nodeA = ensureNodeFromSnap(startSnap);
+      // Re-resolve endSnap in case startSnap split the same segment (already blocked above, safe!)
+      const nodeB = ensureNodeFromSnap(endSnap);
+      l1Roads.push({
+        id: nextRoadId++, n0: nodeA.id, n1: nodeB.id,
+        x0: nodeA.x, z0: nodeA.z, x1: nodeB.x, z1: nodeB.z,
+        type: matType, width: getL1Width(matType)
+      });
+      rebuildAllRoadNavGrid();
+      state.roadsDirty = true;
+      return { ok: true, reason: '', endNode: nodeB, createdJunction: endSnap.snapType === 'seg' || endSnap.snapType === 'node' };
+    }
+
+    function cleanupOrphanNodes() {
+      const used = new Set();
+      for (const r of l1Roads) { used.add(r.n0); used.add(r.n1); }
+      for (let i = roadNodes.length - 1; i >= 0; i--) {
+        if (!used.has(roadNodes[i].id)) roadNodes.splice(i, 1);
+      }
+    }
+
+    function rebuildSmoothRoadMeshes() {
+      clearGroup(roadMeshGroup);
+
+      // 1) L2 Secondary Roads (3.5m)
+      for (const r of l2Roads) {
+        if (r.status === 'planned') {
+          const rib = createTerrainConformingRibbon(r.x0, r.z0, r.x1, r.z1, ROAD_W_L2, 0xfbbf24, 0.16, 0.36);
+          if (rib) roadMeshGroup.add(rib);
+          const dash = createDashedCenterLine(r.x0, r.z0, r.x1, r.z1, 0xfef08a, 0.28);
+          if (dash) roadMeshGroup.add(dash);
+        } else {
+          const shoulder = createTerrainConformingRibbon(r.x0, r.z0, r.x1, r.z1, ROAD_W_L2 + 0.5, 0x7c6952, 0.14);
+          const surface = createTerrainConformingRibbon(r.x0, r.z0, r.x1, r.z1, ROAD_W_L2, 0xb8a386, 0.19);
+          if (shoulder) roadMeshGroup.add(shoulder);
+          if (surface) roadMeshGroup.add(surface);
+          roadMeshGroup.add(createRoadCap(r.x0, r.z0, ROAD_W_L2 * 0.5, 0xb8a386, 0.19));
+          roadMeshGroup.add(createRoadCap(r.x1, r.z1, ROAD_W_L2 * 0.5, 0xb8a386, 0.19));
+        }
+      }
+
+      // 2) L1 Primary Roads (6.0m Dirt / 9.0m Stone)
+      for (const r of l1Roads) {
+        const isStone = r.type === ROAD_L1_STONE;
+        const rw = r.width || getL1Width(r.type);
+        const borderCol = isStone ? 0x475569 : 0x78512d;
+        const mainCol = isStone ? 0xa3b2c4 : 0xa97d52;
+        const shoulder = createTerrainConformingRibbon(r.x0, r.z0, r.x1, r.z1, rw + 1.1, borderCol, 0.22);
+        const surface = createTerrainConformingRibbon(r.x0, r.z0, r.x1, r.z1, rw, mainCol, 0.28);
+        if (shoulder) roadMeshGroup.add(shoulder);
+        if (surface) roadMeshGroup.add(surface);
+        if (isStone) {
+          const centerLine = createDashedCenterLine(r.x0, r.z0, r.x1, r.z1, 0xf8fafc, 0.34);
+          if (centerLine) roadMeshGroup.add(centerLine);
+        }
+      }
+
+      // 3) Render Real Circular Junction Hubs at Road Nodes!
+      for (const nd of roadNodes) {
+        const br = getNodeBranches(nd.id);
+        if (br.length === 0) continue;
+        const hasStone = br.some(b => b.seg.type === ROAD_L1_STONE);
+        const maxW = Math.max(...br.map(b => b.seg.width || getL1Width(b.seg.type)));
+        const borderCol = hasStone ? 0x475569 : 0x78512d;
+        const mainCol = hasStone ? 0xa3b2c4 : 0xa97d52;
+        const isJunction = br.length >= 3;
+        const jRad = isJunction ? maxW * 0.68 : maxW * 0.5;
+        roadMeshGroup.add(createRoadCap(nd.x, nd.z, jRad + 0.65, borderCol, 0.23));
+        roadMeshGroup.add(createRoadCap(nd.x, nd.z, jRad, mainCol, 0.29));
+        // Subtle circular junction ring marking for T-junction / Crossroads / 5-6 way hubs
+        if (isJunction) {
+          const ringGeo = new THREE.RingGeometry(jRad * 0.42, jRad * 0.56, 20);
+          ringGeo.rotateX(-Math.PI / 2);
+          const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: hasStone ? 0xf8fafc : 0xe7d3b7, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
+          ring.position.set(nd.x, sampleHeight(nd.x, nd.z) + 0.37, nd.z);
+          roadMeshGroup.add(ring);
+        }
+      }
+
+      state.roadsDirty = false;
+    }
+
+    function upgradeDirtRoadAt(wx, wz) {
+      const hitR = state.uiMode === 'mobile' ? 14 : 9.5;
+      let target = null, bestD = hitR;
+      for (const seg of l1Roads) {
+        if (seg.type !== ROAD_L1_DIRT) continue;
+        const d = closestPointOnSegment(wx, wz, seg.x0, seg.z0, seg.x1, seg.z1).dist;
+        if (d < bestD) { bestD = d; target = seg; }
+      }
+      if (!target) {
+        setToast('请点击需要升级的一级土路（石路无需再升级）', true);
+        return false;
+      }
+      target.type = ROAD_L1_STONE;
+      target.width = ROAD_W_L1_STONE;
+
+      // Demolish any houses encroaching on the newly widened 7.0m dual-lane stone road!
+      const demolishDist = ROAD_W_L1_STONE * 0.5 + 3.2;
+      let demolished = 0;
+      for (let i = houses.length - 1; i >= 0; i--) {
+        const h = houses[i];
+        const d = closestPointOnSegment(h.x, h.z, target.x0, target.z0, target.x1, target.z1).dist;
+        if (d < demolishDist) {
+          houseGroupContainer.remove(h.group);
+          for (const ag of agents) {
+            if (ag.targetHouse && ag.targetHouse.id === h.id) {
+              ag.targetHouse = null; ag.path = null; ag.state = 'IDLE'; ag.idleCooldown = 0.2;
+            }
+          }
+          houses.splice(i, 1);
+          demolished++;
+        }
+      }
+      rebuildAllRoadNavGrid();
+      state.roadsDirty = true;
+      state.upgradeHoverSegId = -1;
+      updateRoadPreview();
+      setToast(demolished > 0
+        ? `⬆️ 已将 3.5m 单道土路升级为 7.0m 双道石路，并直接拆除了 ${demolished} 栋沿街侵占建筑！`
+        : '⬆️ 已将 3.5m 单道土路升级为 7.0m 双道石路（2.1× 移动速度）！');
+      return true;
+    }
+
+    function updateRoadPreview() {
+      clearGroup(roadPreviewGroup);
+      if (state.tool !== 'road') return;
+
+      if (state.roadSubMode === 'upgrade') {
+        if (state.upgradeHoverSegId !== -1) {
+          const seg = l1Roads.find(r => r.id === state.upgradeHoverSegId);
+          if (seg) {
+            const rib = createTerrainConformingRibbon(seg.x0, seg.z0, seg.x1, seg.z1, ROAD_W_L1_STONE, 0x38bdf8, 0.48, 0.55);
+            if (rib) roadPreviewGroup.add(rib);
+          }
+        }
+        return;
+      }
+
+      // Show snap ring under cursor even before clicking start
+      if (state.roadHover && !state.roadStart) {
+        if (state.roadHover.snapType === 'node' || state.roadHover.snapType === 'seg') {
+          const rRing = new THREE.Mesh(
+            new THREE.RingGeometry(4.0, 5.4, 24).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+          );
+          rRing.position.set(state.roadHover.x, sampleHeight(state.roadHover.x, state.roadHover.z) + 0.55, state.roadHover.z);
+          roadPreviewGroup.add(rRing);
+        }
+        return;
+      }
+
+      if (!state.roadStart || !state.roadHover) return;
+      const check = validateCandidateRoad(state.roadStart, state.roadHover);
+      state.roadValidation = check;
+
+      const isBad = !check.valid;
+      const pw = getL1Width(state.roadMaterial);
+      const col = isBad ? 0xef4444 : (state.roadMaterial === ROAD_L1_STONE ? 0xe2e8f0 : 0xd97706);
+      const rib = createTerrainConformingRibbon(state.roadStart.x, state.roadStart.z, state.roadHover.x, state.roadHover.z, pw, col, 0.46, isBad ? 0.72 : 0.56);
+      if (rib) roadPreviewGroup.add(rib);
+      roadPreviewGroup.add(createRoadCap(state.roadStart.x, state.roadStart.z, pw * 0.5, col, 0.47, 0.7));
+
+      // Highlight circular junction preview ring if snapping onto a target road/node!
+      const isJunctionSnap = state.roadHover.snapType === 'seg' || state.roadHover.snapType === 'node';
+      if (isJunctionSnap) {
+        const ringCol = isBad ? 0xef4444 : 0x34d399;
+        const jRing = new THREE.Mesh(
+          new THREE.RingGeometry(4.4, 6.2, 24).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: ringCol, side: THREE.DoubleSide })
+        );
+        jRing.position.set(state.roadHover.x, sampleHeight(state.roadHover.x, state.roadHover.z) + 0.58, state.roadHover.z);
+        roadPreviewGroup.add(jRing);
+      } else {
+        roadPreviewGroup.add(createRoadCap(state.roadHover.x, state.roadHover.z, ROAD_W_L1 * 0.5, isBad ? 0xef4444 : 0x38bdf8, 0.47, 0.7));
+      }
+
+      // Red crossing warning sphere right where it illegally crosses another road!
+      if (isBad && check.crossPt) {
+        const warn = new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 14), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        warn.position.set(check.crossPt.x, sampleHeight(check.crossPt.x, check.crossPt.z) + 2.6, check.crossPt.z);
+        roadPreviewGroup.add(warn);
+      }
+    }
+
+    function rasterizeRoadToNavGrid(x0, z0, x1, z1, widthM, roadType) {
+      const dist = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(1, Math.ceil(dist / 2.0));
+      const halfCells = Math.max(0, Math.floor((widthM * 0.5) / CELL_M));
+      const prio = (r) => r === ROAD_L1_STONE ? 4 : (r === ROAD_L1_DIRT ? 3 : (r === ROAD_L2_BUILT ? 2 : (r === ROAD_L2_PLANNED ? 1 : 0)));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps, wx = x0 + (x1 - x0) * t, wz = z0 + (z1 - z0) * t;
+        const { gx, gz } = worldToGrid(wx, wz);
+        for (let dz = -halfCells; dz <= halfCells; dz++) {
+          for (let dx = -halfCells; dx <= halfCells; dx++) {
+            const nx = gx + dx, nz = gz + dz;
+            if (nx < 1 || nx >= GRID_N - 1 || nz < 1 || nz >= GRID_N - 1) continue;
+            const id = cIdx(nx, nz);
+            if (cellState[id] === CELL_RED) continue;
+            if (prio(roadType) >= prio(cellRoad[id]) && cellRoad[id] !== roadType) {
+              cellRoad[id] = roadType; cellVersion[id]++;
+            }
+          }
+        }
+      }
+    }
+
+    function rebuildAllRoadNavGrid() {
+      cellRoad.fill(ROAD_NONE);
+      for (const r of l2Roads) rasterizeRoadToNavGrid(r.x0, r.z0, r.x1, r.z1, ROAD_W_L2, r.status === 'built' ? ROAD_L2_BUILT : ROAD_L2_PLANNED);
+      for (const r of l1Roads) rasterizeRoadToNavGrid(r.x0, r.z0, r.x1, r.z1, r.width || getL1Width(r.type), r.type);
+      lruCache.clear();
+    }
+
+    // =========================================================================
+    // 8. Overlay Texture & Polygon Validation
+    // =========================================================================
+    function redrawOverlayTexture() {
+      octx.clearRect(0, 0, TEX_RES, TEX_RES);
+      if (state.showPass) {
+        for (let gz = 0; gz < GRID_N; gz++) {
+          for (let gx = 0; gx < GRID_N; gx++) {
+            const st = cellState[cIdx(gx, gz)];
+            octx.fillStyle = st === CELL_GREEN ? 'rgba(34,197,94,0.26)' : (st === CELL_YELLOW ? 'rgba(250,204,21,0.34)' : 'rgba(239,68,68,0.42)');
+            octx.fillRect(gx * CELL_PX, gz * CELL_PX, CELL_PX, CELL_PX);
+          }
+        }
+      }
+      const toTexX = (wx) => ((wx + HALF_WORLD) / WORLD_SIZE) * TEX_RES;
+      const toTexZ = (wz) => ((wz + HALF_WORLD) / WORLD_SIZE) * TEX_RES;
+      for (const z of zones) {
+        if (z.points.length < 3) continue;
+        const isConflict = state.polyValidation.conflictZoneIds.has(z.id) || (z.id === state.selectedZoneId && !state.polyValidation.valid);
+        octx.beginPath();
+        octx.moveTo(toTexX(z.points[0].x), toTexZ(z.points[0].z));
+        for (let i = 1; i < z.points.length; i++) octx.lineTo(toTexX(z.points[i].x), toTexZ(z.points[i].z));
+        octx.closePath();
+        if (isConflict) {
+          octx.fillStyle = 'rgba(239, 68, 68, 0.36)';
+        } else if (!z.confirmed || z.hasPendingEdit) {
+          // Unconfirmed draft or pending re-edit has distinct pulsing-feel brighter tint
+          octx.fillStyle = z.type === ZONE_RESIDENTIAL ? 'rgba(52, 211, 153, 0.22)' : 'rgba(251, 191, 36, 0.22)';
+        } else {
+          octx.fillStyle = z.type === ZONE_RESIDENTIAL ? 'rgba(16, 185, 129, 0.28)' : 'rgba(217, 119, 6, 0.28)';
+        }
+        octx.fill();
+      }
+      if (state.showGrid) {
+        octx.strokeStyle = 'rgba(226, 241, 248, 0.13)'; octx.lineWidth = 0.65; octx.beginPath();
+        for (let i = 0; i <= GRID_N; i++) { const p = i * CELL_PX; octx.moveTo(p, 0); octx.lineTo(p, TEX_RES); octx.moveTo(0, p); octx.lineTo(TEX_RES, p); }
+        octx.stroke();
+        octx.strokeStyle = 'rgba(56, 189, 248, 0.22)'; octx.lineWidth = 1.0; octx.beginPath();
+        for (let i = 0; i <= GRID_N; i += 10) { const p = i * CELL_PX; octx.moveTo(p, 0); octx.lineTo(p, TEX_RES); octx.moveTo(0, p); octx.lineTo(TEX_RES, p); }
+        octx.stroke();
+      }
+      overlayTex.needsUpdate = true;
+      state.overlayDirty = false;
+    }
+
+    function validatePolygon(pts, zoneType, excludeZoneId = -1) {
+      const badEdges = new Set(), conflictZoneIds = new Set();
+      let reason = '';
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const a = pts[i], b = pts[(i + 1) % n];
+        for (let j = i + 2; j < n; j++) {
+          if (i === 0 && j === n - 1) continue;
+          if (segmentsIntersect(a, b, pts[j], pts[(j + 1) % n])) {
+            badEdges.add(i); badEdges.add(j);
+            if (!reason) reason = '⛔ 多边形不能自相交（穿过自己）';
+          }
+        }
+      }
+      const bb1 = polyBBox(pts);
+      for (const oz of zones) {
+        if (oz.id === excludeZoneId || oz.type !== zoneType) continue;
+        const bb2 = polyBBox(oz.points);
+        if (bb1.maxX < bb2.minX || bb2.maxX < bb1.minX || bb1.maxZ < bb2.minZ || bb2.maxZ < bb1.minZ) continue;
+        let overlapped = false;
+        const m = oz.points.length;
+        for (let i = 0; i < n; i++) {
+          const a = pts[i], b = pts[(i + 1) % n];
+          for (let j = 0; j < m; j++) {
+            if (segmentsIntersect(a, b, oz.points[j], oz.points[(j + 1) % m])) {
+              badEdges.add(i); conflictZoneIds.add(oz.id); overlapped = true;
+              if (!reason) reason = '⛔ 同种类多边形区域不能重叠';
+            }
+          }
+        }
+        if (!overlapped && (pointInPolygon(pts[0].x, pts[0].z, oz.points) || pointInPolygon(oz.points[0].x, oz.points[0].z, pts))) {
+          for (let i = 0; i < n; i++) badEdges.add(i);
+          conflictZoneIds.add(oz.id);
+          if (!reason) reason = '⛔ 同种类多边形区域不能相互包含或重叠';
+        }
+      }
+      return { valid: badEdges.size === 0 && conflictZoneIds.size === 0, reason, badEdges, conflictZoneIds };
+    }
+
+    function isDraftEdgeInvalid(a, b, zType) {
+      for (const oz of zones) {
+        if (oz.type !== zType) continue;
+        if (pointInPolygon(b.x, b.z, oz.points) || pointInPolygon((a.x + b.x) * 0.5, (a.z + b.z) * 0.5, oz.points)) return true;
+        for (let j = 0; j < oz.points.length; j++) if (segmentsIntersect(a, b, oz.points[j], oz.points[(j + 1) % oz.points.length])) return true;
+      }
+      return false;
+    }
+
+    function findVertexHit(zone, wx, wz, thresh) {
+      let best = -1, bestD = thresh;
+      for (let i = 0; i < zone.points.length; i++) { const d = Math.hypot(wx - zone.points[i].x, wz - zone.points[i].z); if (d < bestD) { bestD = d; best = i; } }
+      return best;
+    }
+    function findEdgeHit(zone, wx, wz, thresh) {
+      let best = null, bestD = thresh, pts = zone.points;
+      for (let i = 0; i < pts.length; i++) {
+        const proj = closestPointOnSegment(wx, wz, pts[i].x, pts[i].z, pts[(i + 1) % pts.length].x, pts[(i + 1) % pts.length].z);
+        if (proj.t > 0.05 && proj.t < 0.95 && proj.dist < bestD) { bestD = proj.dist; best = { edgeIdx: i, x: proj.x, z: proj.z }; }
+      }
+      return best;
+    }
+
+    // =========================================================================
+    // 9. 3D Polygon Visuals + Confirm/Revert Snapshot Logic
+    // =========================================================================
+    const zoneVisualGroup = new THREE.Group();
+    scene.add(zoneVisualGroup);
+    const edgeInsertMarker = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 14), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    edgeInsertMarker.visible = false;
+    scene.add(edgeInsertMarker);
+
+    function addTerrainEdgeSegment(group, a, b, colorHex, yOffset, thickRibbon = false) {
+      if (thickRibbon) {
+        const rib = createTerrainConformingRibbon(a.x, a.z, b.x, b.z, 2.2, colorHex, yOffset, 0.92);
+        if (rib) group.add(rib);
+        return;
+      }
+      const dist = Math.hypot(b.x - a.x, b.z - a.z);
+      const steps = Math.max(1, Math.min(24, Math.ceil(dist / 6)));
+      const pts = [];
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+        pts.push(new THREE.Vector3(x, sampleHeight(x, z) + yOffset, z));
+      }
+      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: colorHex })));
+    }
+
+    function rebuildZone3DVisuals() {
+      clearGroup(zoneVisualGroup);
+      const handleRadius = state.uiMode === 'mobile' ? 3.5 : 2.3;
+      const pv = state.polyValidation;
+      for (const z of zones) {
+        const isSel = z.id === state.selectedZoneId;
+        const isConflictZone = pv.conflictZoneIds.has(z.id);
+        const isDraftOrEditing = !z.confirmed || z.hasPendingEdit;
+        const baseHex = z.type === ZONE_RESIDENTIAL ? 0x34d399 : 0xf59e0b;
+        const n = z.points.length;
+        for (let i = 0; i < n; i++) {
+          const a = z.points[i], b = z.points[(i + 1) % n];
+          const isBadEdge = (isSel && pv.badEdges.has(i)) || isConflictZone;
+          const col = isBadEdge ? 0xef4444 : (isDraftOrEditing ? 0xfef08a : (isSel ? 0xffffff : baseHex));
+          addTerrainEdgeSegment(zoneVisualGroup, a, b, col, isBadEdge ? 1.55 : (isSel ? 1.25 : 0.85), isBadEdge);
+        }
+        if (isSel) {
+          const hGeo = new THREE.SphereGeometry(handleRadius, 12, 12);
+          for (let i = 0; i < n; i++) {
+            const p = z.points[i];
+            const isDragged = i === state.draggingVertIdx;
+            const isBadNode = isDragged && !pv.valid;
+            const isHoverOrActive = i === state.hoverVertIdx || i === state.activeVertIdx;
+            const col = isBadNode ? 0xef4444 : (isDragged || isHoverOrActive ? 0xfef08a : baseHex);
+            const sphere = new THREE.Mesh(hGeo, new THREE.MeshBasicMaterial({ color: col }));
+            sphere.position.set(p.x, sampleHeight(p.x, p.z) + 2.0, p.z);
+            if (isBadNode) sphere.scale.setScalar(1.55);
+            else if (isDragged || isHoverOrActive) sphere.scale.setScalar(1.32);
+            zoneVisualGroup.add(sphere);
+          }
+        }
+      }
+      if (state.draftPoints.length > 0) {
+        const zType = state.tool === 'zone_res' ? ZONE_RESIDENTIAL : ZONE_FORESTRY;
+        const baseCol = zType === ZONE_RESIDENTIAL ? 0x34d399 : 0xf59e0b;
+        const previewPts = state.roadHover ? [...state.draftPoints, state.roadHover] : [...state.draftPoints];
+        const col = state.draftInvalid ? 0xef4444 : baseCol;
+        for (let i = 0; i < previewPts.length - 1; i++) addTerrainEdgeSegment(zoneVisualGroup, previewPts[i], previewPts[i + 1], col, 1.4, state.draftInvalid);
+        if (previewPts.length === 3) addTerrainEdgeSegment(zoneVisualGroup, previewPts[2], previewPts[0], col, 1.4, state.draftInvalid);
+        const hGeo = new THREE.SphereGeometry(handleRadius, 10, 10);
+        for (const p of state.draftPoints) {
+          const m = new THREE.Mesh(hGeo, new THREE.MeshBasicMaterial({ color: state.draftInvalid ? 0xef4444 : 0xffffff }));
+          m.position.set(p.x, sampleHeight(p.x, p.z) + 2.0, p.z);
+          zoneVisualGroup.add(m);
+        }
+      }
+    }
+
+    function beginZonePendingEdit(z) {
+      if (!z.confirmed) return; // Already an unconfirmed new draft
+      if (!z.hasPendingEdit) {
+        z.editSnapshot = {
+          points: z.points.map(p => ({ x: p.x, z: p.z })),
+          roadStyle: z.roadStyle
+        };
+        z.hasPendingEdit = true;
+      }
+    }
+
+    function confirmSelectedZone() {
+      const z = getSelectedZone();
+      if (!z) return;
+      const val = validatePolygon(z.points, z.type, z.id);
+      if (!val.valid) { setToast('无法确认：' + val.reason, true); return; }
+      const wasNew = !z.confirmed;
+      z.confirmed = true;
+      z.hasPendingEdit = false;
+      z.editSnapshot = null;
+      rasterizeAllZones();
+      rebuildZone3DVisuals();
+      updateInspectorUI();
+      if (z.type === ZONE_RESIDENTIAL) {
+        setToast(wasNew
+          ? `✓ 住宅区 #${z.id} 已确认生效（${ROAD_STYLE_INFO[z.roadStyle].name}），居民开始按需修二级路与盖房！`
+          : `✓ 住宅区 #${z.id} 修改已确认！剩余空间将按「${ROAD_STYLE_INFO[z.roadStyle].name}」继续生长`);
+      } else {
+        setToast(`✓ 树木采集区 #${z.id} 已确认生效，居民可前往伐木！`);
+      }
+    }
+
+    function revertOrCancelSelectedZone() {
+      const z = getSelectedZone();
+      if (!z) return;
+      if (!z.confirmed) {
+        // Cancel brand-new unconfirmed draft zone
+        deleteZoneById(z.id);
+        setToast('已取消新建草稿区域');
+      } else if (z.hasPendingEdit && z.editSnapshot) {
+        // Undo edits back to pre-edit snapshot!
+        z.points = z.editSnapshot.points.map(p => ({ x: p.x, z: p.z }));
+        z.roadStyle = z.editSnapshot.roadStyle;
+        z.hasPendingEdit = false;
+        z.editSnapshot = null;
+        state.polyValidation = { valid: true, reason: '', badEdges: new Set(), conflictZoneIds: new Set() };
+        rasterizeAllZones();
+        rebuildZone3DVisuals();
+        updateInspectorUI();
+        setToast(`↩ 已撤回对区域 #${z.id} 的本次修改，恢复原状`);
+      }
+    }
+
+    // =========================================================================
+    // 10. ON-DEMAND Residential Growth Engine (Only Runs on CONFIRMED Zones!)
+    // =========================================================================
+    const houseGroupContainer = new THREE.Group();
+    scene.add(houseGroupContainer);
+    const ROOF_COLORS = [0xc2410c, 0x0f766e, 0x1d4ed8, 0xb45309, 0x9f1239];
+    const WALL_COLORS = [0xf1ece1, 0xe7e5e4, 0xfef3c7, 0xe0f2fe];
+
+    function createHousePlot(x, z, angle, zoneId, l2RoadId) {
+      const { gx, gz } = worldToGrid(x, z), y = sampleHeight(x, z);
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z); grp.rotation.y = angle;
+
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.35, 5.0), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+      pad.position.y = 0.18; grp.add(pad);
+
+      const scaffold = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.4, 4.6), new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true }));
+      scaffold.position.y = 1.8; scaffold.visible = true; grp.add(scaffold);
+
+      const hHeight = 3.0 + (nextHouseId % 3) * 0.85;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, hHeight, 4.2), new THREE.MeshLambertMaterial({ color: WALL_COLORS[nextHouseId % WALL_COLORS.length] }));
+      body.position.y = hHeight * 0.5 + 0.3; body.castShadow = true; body.receiveShadow = true; body.visible = false; grp.add(body);
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.2, 4), new THREE.MeshLambertMaterial({ color: ROOF_COLORS[nextHouseId % ROOF_COLORS.length] }));
+      roof.position.y = hHeight + 1.4; roof.rotation.y = Math.PI / 4; roof.castShadow = true; roof.visible = false; grp.add(roof);
+
+      houseGroupContainer.add(grp);
+      const hObj = { id: nextHouseId++, x, z, gx, gz, angle, zoneId, l2RoadId, status: 'ready', progress: 0, claimedBy: -1, group: grp, pad, scaffold, body, roof };
+      houses.push(hObj);
+      return hObj;
+    }
+
+    function isSpotFreeForHouse(hx, hz, zone) {
+      if (!pointInPolygon(hx, hz, zone.points)) return false;
+      const { gx, gz } = worldToGrid(hx, hz);
+      if (cellState[cIdx(gx, gz)] === CELL_RED) return false;
+      if (Math.hypot(hx, hz) < 16) return false;
+      if (l1Roads.some(r => closestPointOnSegment(hx, hz, r.x0, r.z0, r.x1, r.z1).dist < ((r.width || getL1Width(r.type)) * 0.5 + 3.1))) return false;
+      if (l2Roads.some(r => closestPointOnSegment(hx, hz, r.x0, r.z0, r.x1, r.z1).dist < 4.3)) return false;
+      if (houses.some(h => Math.hypot(h.x - hx, h.z - hz) < 7.4)) return false;
+      return true;
+    }
+
+    function tryPlanOneHouseInZone(zone) {
+      const builtL2 = l2Roads.filter(r => r.zoneId === zone.id && r.status === 'built');
+      for (let i = builtL2.length - 1; i >= 0; i--) {
+        const seg = builtL2[i];
+        const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0, len = Math.hypot(dx, dz);
+        if (len < 6) continue;
+        const nx = -dz / len, nz = dx / len, angle = Math.atan2(dx, dz);
+        const slots = Math.max(1, Math.floor(len / 8.2));
+        for (let k = 0; k < slots; k++) {
+          const t = (k + 0.5) / slots, bx = seg.x0 + dx * t, bz = seg.z0 + dz * t;
+          for (const side of [-1, 1]) {
+            const hx = bx + nx * side * 5.6, hz = bz + nz * side * 5.6;
+            if (isSpotFreeForHouse(hx, hz, zone)) return createHousePlot(hx, hz, angle, zone.id, seg.id);
+          }
+        }
+      }
+      for (const seg of l1Roads) {
+        const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0, len = Math.hypot(dx, dz);
+        if (len < 8) continue;
+        const nx = -dz / len, nz = dx / len, angle = Math.atan2(dx, dz);
+        const offset = (seg.width || getL1Width(seg.type)) * 0.5 + 3.6;
+        const slots = Math.max(1, Math.floor(len / 9.0));
+        for (let k = 0; k < slots; k++) {
+          const t = (k + 0.5) / slots, bx = seg.x0 + dx * t, bz = seg.z0 + dz * t;
+          for (const side of [-1, 1]) {
+            const hx = bx + nx * side * offset, hz = bz + nz * side * offset;
+            if (isSpotFreeForHouse(hx, hz, zone)) return createHousePlot(hx, hz, angle, zone.id, seg.id);
+          }
+        }
+      }
+      return null;
+    }
+
+    function isValidNewL2Segment(x0, z0, x1, z1, zone) {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 9 || len > 32) return false;
+      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+      if (!pointInPolygon(x1, z1, zone.points) || !pointInPolygon(mx, mz, zone.points)) return false;
+      const gEnd = worldToGrid(x1, z1), gMid = worldToGrid(mx, mz);
+      if (cellState[cIdx(gEnd.gx, gEnd.gz)] === CELL_RED || cellState[cIdx(gMid.gx, gMid.gz)] === CELL_RED) return false;
+      if (houses.some(h => closestPointOnSegment(h.x, h.z, x0, z0, x1, z1).dist < 4.8)) return false;
+      for (const r of l2Roads) {
+        if (closestPointOnSegment(mx, mz, r.x0, r.z0, r.x1, r.z1).dist < 7.2 || closestPointOnSegment(x1, z1, r.x0, r.z0, r.x1, r.z1).dist < 6.8) return false;
+      }
+      return true;
+    }
+
+    function nextZoneRand(zone) { zone.growthSeed = (zone.growthSeed * 16807) % 2147483647; return (zone.growthSeed - 1) / 2147483646; }
+
+    function tryPlanOneL2RoadInZone(zone) {
+      const existing = l2Roads.filter(r => r.zoneId === zone.id);
+      const center = polyCentroid(zone.points);
+
+      if (existing.length === 0) {
+        let bestL1Dist = Infinity, bestL1Pt = null;
+        for (const r of l1Roads) {
+          const pProj = closestPointOnSegment(center.x, center.z, r.x0, r.z0, r.x1, r.z1);
+          let bDist = Infinity;
+          if (pointInPolygon(pProj.x, pProj.z, zone.points)) bDist = 0;
+          else {
+            for (let i = 0; i < zone.points.length; i++) {
+              const a = zone.points[i], b = zone.points[(i + 1) % zone.points.length];
+              const bp = closestPointOnSegment(pProj.x, pProj.z, a.x, a.z, b.x, b.z);
+              if (bp.dist < bDist) bDist = bp.dist;
+            }
+          }
+          if (bDist < bestL1Dist) { bestL1Dist = bDist; bestL1Pt = { x: pProj.x, z: pProj.z }; }
+        }
+
+        if (bestL1Pt && bestL1Dist <= MAX_L1_CONNECT_DIST) {
+          zone.l1Status = 'connected';
+          const dx = center.x - bestL1Pt.x, dz = center.z - bestL1Pt.z, distC = Math.hypot(dx, dz);
+          const dirX = distC > 0.1 ? dx / distC : 1, dirZ = distC > 0.1 ? dz / distC : 0;
+          const targetLen = Math.min(distC, bestL1Dist + 22);
+          const chunks = Math.max(1, Math.ceil(targetLen / 22));
+          let added = null;
+          for (let k = 0; k < chunks; k++) {
+            const d0 = (k / chunks) * targetLen, d1 = ((k + 1) / chunks) * targetLen;
+            const seg = { id: nextRoadId++, x0: bestL1Pt.x + dirX * d0, z0: bestL1Pt.z + dirZ * d0, x1: bestL1Pt.x + dirX * d1, z1: bestL1Pt.z + dirZ * d1, zoneId: zone.id, status: 'planned', claimedBy: -1, width: ROAD_W_L2, genDepth: 0 };
+            l2Roads.push(seg); if (!added) added = seg;
+          }
+          rebuildAllRoadNavGrid(); state.roadsDirty = true; updateInspectorUI();
+          return added;
+        } else {
+          zone.l1Status = 'too_far';
+          const angle = zone.roadStyle === 'european' ? 0.35 : 0;
+          const x0 = center.x - Math.cos(angle) * 10, z0 = center.z - Math.sin(angle) * 10;
+          const x1 = center.x + Math.cos(angle) * 10, z1 = center.z + Math.sin(angle) * 10;
+          if (pointInPolygon(x0, z0, zone.points) && pointInPolygon(x1, z1, zone.points)) {
+            const seg = { id: nextRoadId++, x0, z0, x1, z1, zoneId: zone.id, status: 'planned', claimedBy: -1, width: ROAD_W_L2, genDepth: 0 };
+            l2Roads.push(seg); rebuildAllRoadNavGrid(); state.roadsDirty = true; updateInspectorUI();
+            return seg;
+          }
+          return null;
+        }
+      }
+
+      const style = zone.roadStyle;
+      const anchorOrder = [...existing].reverse();
+      for (const baseSeg of anchorOrder) {
+        const baseAngle = Math.atan2(baseSeg.z1 - baseSeg.z0, baseSeg.x1 - baseSeg.x0);
+        const candidates = [];
+        const endPt = { x: baseSeg.x1, z: baseSeg.z1 };
+        const midPt = { x: (baseSeg.x0 + baseSeg.x1) * 0.5, z: (baseSeg.z0 + baseSeg.z1) * 0.5 };
+
+        if (style === 'manhattan') {
+          const snapped = Math.round(baseAngle / (Math.PI / 2)) * (Math.PI / 2);
+          candidates.push(
+            { ...endPt, angle: snapped, len: 20 },
+            { ...endPt, angle: snapped + Math.PI / 2, len: 20 },
+            { ...endPt, angle: snapped - Math.PI / 2, len: 20 },
+            { ...midPt, angle: snapped + Math.PI / 2, len: 20 },
+            { ...midPt, angle: snapped - Math.PI / 2, len: 20 }
+          );
+        } else if (style === 'european') {
+          const j1 = (nextZoneRand(zone) - 0.5) * 0.65, j2 = 0.85 + nextZoneRand(zone) * 0.65;
+          candidates.push(
+            { ...endPt, angle: baseAngle + j1, len: 16 + nextZoneRand(zone) * 5 },
+            { ...endPt, angle: baseAngle + j2, len: 15 + nextZoneRand(zone) * 5 },
+            { ...endPt, angle: baseAngle - j2, len: 15 + nextZoneRand(zone) * 5 },
+            { ...midPt, angle: baseAngle + Math.PI * 0.45 + j1 * 0.4, len: 15 }
+          );
+        } else if (style === 'suburban') {
+          const depth = baseSeg.genDepth || 0;
+          if (depth === 0) {
+            candidates.push(
+              { ...endPt, angle: baseAngle + (nextZoneRand(zone) - 0.5) * 0.35, len: 21, depth: 0 },
+              { ...midPt, angle: baseAngle + Math.PI / 2, len: 15, depth: 1 },
+              { ...midPt, angle: baseAngle - Math.PI / 2, len: 15, depth: 1 }
+            );
+          } else {
+            candidates.push({ ...endPt, angle: baseAngle + (nextZoneRand(zone) - 0.5) * 0.3, len: 12, depth: 2 });
+          }
+        } else if (style === 'parisian') {
+          const radAngle = Math.atan2(endPt.z - center.z, endPt.x - center.x), rayStep = Math.PI / 3;
+          const snappedRay = Math.round(radAngle / rayStep) * rayStep;
+          candidates.push(
+            { ...endPt, angle: snappedRay, len: 19 },
+            { ...endPt, angle: snappedRay + Math.PI / 2, len: 17 },
+            { ...endPt, angle: snappedRay - Math.PI / 2, len: 17 },
+            { x: center.x, z: center.z, angle: snappedRay + rayStep, len: 20 }
+          );
+        } else if (style === 'courtyard') {
+          if (Math.abs(Math.sin(baseAngle)) > 0.7) {
+            candidates.push(
+              { ...endPt, angle: baseAngle, len: 20 },
+              { ...midPt, angle: 0, len: 17 }, { ...midPt, angle: Math.PI, len: 17 },
+              { ...endPt, angle: 0, len: 17 }, { ...endPt, angle: Math.PI, len: 17 }
+            );
+          } else {
+            candidates.push(
+              { ...endPt, angle: baseAngle, len: 17 },
+              { ...endPt, angle: Math.PI / 2, len: 19 }, { ...endPt, angle: -Math.PI / 2, len: 19 }
+            );
+          }
+        }
+
+        for (const c of candidates) {
+          const nx = c.x + Math.cos(c.angle) * c.len, nz = c.z + Math.sin(c.angle) * c.len;
+          if (isValidNewL2Segment(c.x, c.z, nx, nz, zone)) {
+            const seg = { id: nextRoadId++, x0: c.x, z0: c.z, x1: nx, z1: nz, zoneId: zone.id, status: 'planned', claimedBy: -1, width: ROAD_W_L2, genDepth: c.depth !== undefined ? c.depth : (baseSeg.genDepth || 0) };
+            l2Roads.push(seg); rebuildAllRoadNavGrid(); state.roadsDirty = true;
+            return seg;
+          }
+        }
+      }
+
+      // Fallback Empty-Space Seeder: scans remaining open interior space so all 100 residents get housed!
+      const bb = polyBBox(zone.points);
+      for (let sz = bb.minZ + 10; sz <= bb.maxZ - 10; sz += 14) {
+        for (let sx = bb.minX + 10; sx <= bb.maxX - 10; sx += 14) {
+          if (!pointInPolygon(sx, sz, zone.points)) continue;
+          const farFromL2 = l2Roads.every(r => closestPointOnSegment(sx, sz, r.x0, r.z0, r.x1, r.z1).dist > 11);
+          const farFromH = houses.every(h => Math.hypot(h.x - sx, h.z - sz) > 8.2);
+          if (!farFromL2 || !farFromH) continue;
+          const ang = zone.roadStyle === 'european' ? nextZoneRand(zone) * Math.PI : (Math.random() < 0.5 ? 0 : Math.PI / 2);
+          const nx = sx + Math.cos(ang) * 16, nz = sz + Math.sin(ang) * 16;
+          if (isValidNewL2Segment(sx, sz, nx, nz, zone)) {
+            const seg = { id: nextRoadId++, x0: sx, z0: sz, x1: nx, z1: nz, zoneId: zone.id, status: 'planned', claimedBy: -1, width: ROAD_W_L2, genDepth: 0 };
+            l2Roads.push(seg); rebuildAllRoadNavGrid(); state.roadsDirty = true;
+            return seg;
+          }
+        }
+      }
+      return null;
+    }
+
+    let zoneRoundRobin = 0;
+    // 「测试无人口限制」：取消 50 栋上限 / 每区待建配额 / 人口需求门槛，各住宅区按风格把二级路与房屋建满，蓝图自动施工（不耗木材、不占居民）
+    let noPopLimit = false;
+    const fullZones = new Set();
+    let noLimitCooldown = 0;
+    function noLimitGrowthStep() {
+      const resZones = zones.filter(z => z.type === ZONE_RESIDENTIAL && z.confirmed && !z.hasPendingEdit && z.area >= 150);
+      for (const z of resZones) {
+        if (fullZones.has(z.id)) continue;
+        const zoneL2All = l2Roads.filter(r => r.zoneId === z.id);
+        const planned = zoneL2All.filter(r => r.status === 'planned').length;
+        if (zoneL2All.length === 0 && tryPlanOneL2RoadInZone(z)) continue;
+        if (tryPlanOneHouseInZone(z)) continue;
+        if (planned < 4 && tryPlanOneL2RoadInZone(z)) continue;
+        if (planned > 0 || houses.some(h => h.zoneId === z.id && h.status !== 'done')) continue;
+        fullZones.add(z.id);
+      }
+    }
+    function noLimitAutoConstruct(dt) {
+      for (const r of l2Roads) {
+        if (r.status !== 'planned' || r.claimedBy !== -1) continue;
+        r.autoProg = (r.autoProg || 0) + dt / 0.45;
+        if (r.autoProg >= 1) {
+          r.status = 'built';
+          rasterizeRoadToNavGrid(r.x0, r.z0, r.x1, r.z1, ROAD_W_L2, ROAD_L2_BUILT);
+          state.roadsDirty = true;
+        }
+      }
+      for (const h of houses) {
+        if (h.status !== 'ready' || h.claimedBy !== -1) continue;
+        h.progress = Math.min(1, h.progress + dt / 0.9);
+        h.scaffold.scale.y = 0.25 + h.progress * 0.75;
+        if (h.progress >= 1) { h.status = 'done'; h.scaffold.visible = false; h.body.visible = true; h.roof.visible = true; }
+      }
+    }
+    function setNoPopLimit(on) {
+      noPopLimit = on; fullZones.clear(); noLimitCooldown = 0;
+      const b = document.getElementById('btn-nolimit');
+      if (b) b.textContent = on ? '🧪 测试无人口限制：开（点击关闭）' : '🧪 测试无人口限制';
+      setToast(on ? '🧪 测试无人口限制已开启：取消人口/配额上限，各区按风格建满' : '测试无人口限制已关闭，恢复按人口需求生长');
+    }
+    function handleVillagerGrowthRequest() {
+      if (noPopLimit) return false;
+      // STRICTLY ONLY grow in CONFIRMED residential zones that are NOT currently in pending re-edit!
+      const resZones = zones.filter(z => z.type === ZONE_RESIDENTIAL && z.confirmed && !z.hasPendingEdit && z.area >= 150);
+      if (resZones.length === 0) return false;
+      if (houses.length * RESIDENTS_PER_HOUSE >= AGENT_COUNT + 4) return false;
+
+      for (let step = 0; step < resZones.length; step++) {
+        const z = resZones[(zoneRoundRobin + step) % resZones.length];
+        const zoneL2All = l2Roads.filter(r => r.zoneId === z.id);
+        const plannedRoadsInZone = zoneL2All.filter(r => r.status === 'planned').length;
+        // [同步修复] 若本住宅区尚无任何二级路，必须先按所选风格规划首段二级路，防止区域包住一级路时跳过二级路！
+        if (zoneL2All.length === 0) {
+          const firstR = tryPlanOneL2RoadInZone(z);
+          if (firstR) { zoneRoundRobin++; return true; }
+        }
+        const readyInZone = houses.filter(h => h.zoneId === z.id && h.status === 'ready').length;
+        if (readyInZone < 3) {
+          const newH = tryPlanOneHouseInZone(z);
+          if (newH) { zoneRoundRobin++; return true; }
+        }
+        if (plannedRoadsInZone < 3) {
+          const newR = tryPlanOneL2RoadInZone(z);
+          if (newR) { zoneRoundRobin++; return true; }
+        }
+      }
+      return false;
+    }
+
+    function rasterizeAllZones() {
+      cellZone.fill(ZONE_NONE); cellZoneId.fill(0);
+      for (const z of zones) {
+        z.cells = []; z.area = polygonArea(z.points);
+        const bb = polyBBox(z.points);
+        const gMin = worldToGrid(bb.minX, bb.minZ), gMax = worldToGrid(bb.maxX, bb.maxZ);
+        for (let gz = gMin.gz; gz <= gMax.gz; gz++) {
+          for (let gx = gMin.gx; gx <= gMax.gx; gx++) {
+            const p = gridToWorld(gx, gz);
+            if (pointInPolygon(p.x, p.z, z.points)) {
+              const id = cIdx(gx, gz);
+              if (cellState[id] !== CELL_RED) { cellZone[id] = z.type; cellZoneId[id] = z.id; z.cells.push(id); }
+            }
+          }
+        }
+      }
+      refreshTreeInstances();
+      state.overlayDirty = true;
+      updateInspectorUI();
+    }
+
+    // =========================================================================
+    // 11. A* Pathfinding with Versioned LRU Cache
+    // =========================================================================
+    const LRU_CAP = 512;
+    const lruCache = new Map();
+    const pfStats = { requests: 0, hits: 0 };
+    const astarG = new Float32Array(TOTAL_CELLS);
+    const astarParent = new Int32Array(TOTAL_CELLS);
+    const astarGen = new Uint32Array(TOTAL_CELLS);
+    const astarClosed = new Uint32Array(TOTAL_CELLS);
+    let curAStarGen = 1;
+
+    function getStepCost(cellId) {
+      const rt = cellRoad[cellId];
+      if (rt === ROAD_L1_STONE) return 0.22;
+      if (rt === ROAD_L1_DIRT) return 0.36;
+      if (rt === ROAD_L2_BUILT) return 0.45;
+      if (cellState[cellId] === CELL_YELLOW) return 1.85;
+      return 1.0;
+    }
+
+    function runAStarRaw(sx, sz, tx, tz) {
+      const sId = cIdx(sx, sz), tId = cIdx(tx, tz);
+      if (sId === tId) return [sId];
+      if (cellState[sId] === CELL_RED || cellState[tId] === CELL_RED || cellRegion[sId] !== cellRegion[tId]) return null;
+      curAStarGen++;
+      if (curAStarGen >= 0xFFFFFFF0) { astarGen.fill(0); astarClosed.fill(0); curAStarGen = 1; }
+      const gen = curAStarGen;
+      const heap = [];
+      const push = (id, f) => {
+        heap.push({ id, f }); let i = heap.length - 1;
+        while (i > 0) { const p = (i - 1) >> 1; if (heap[p].f <= heap[i].f) break; const tmp = heap[p]; heap[p] = heap[i]; heap[i] = tmp; i = p; }
+      };
+      const pop = () => {
+        const top = heap[0], last = heap.pop();
+        if (heap.length > 0) {
+          heap[0] = last; let i = 0;
+          while (true) {
+            let l = i * 2 + 1, r = l + 1, sm = i;
+            if (l < heap.length && heap[l].f < heap[sm].f) sm = l;
+            if (r < heap.length && heap[r].f < heap[sm].f) sm = r;
+            if (sm === i) break;
+            const tmp = heap[i]; heap[i] = heap[sm]; heap[sm] = tmp; i = sm;
+          }
+        }
+        return top;
+      };
+      astarGen[sId] = gen; astarG[sId] = 0; astarParent[sId] = -1;
+      push(sId, Math.hypot(tx - sx, tz - sz) * 0.25);
+      const nbrs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+      let expanded = 0;
+      while (heap.length > 0 && expanded < 8500) {
+        const cur = pop().id;
+        if (astarClosed[cur] === gen) continue;
+        astarClosed[cur] = gen; expanded++;
+        if (cur === tId) { const path = []; for (let c = tId; c !== -1; c = astarParent[c]) path.push(c); path.reverse(); return path; }
+        const cx = cur % GRID_N, cz = (cur / GRID_N) | 0, ch = cellHeight[cur];
+        for (const [ox, oz, dist] of nbrs) {
+          const nx = cx + ox, nz = cz + oz;
+          if (nx < 0 || nx >= GRID_N || nz < 0 || nz >= GRID_N) continue;
+          const nid = cIdx(nx, nz);
+          if (astarClosed[nid] === gen || cellState[nid] === CELL_RED) continue;
+          const dh = Math.abs(cellHeight[nid] - ch);
+          if (dh > 2.6) continue;
+          if (ox !== 0 && oz !== 0 && (cellState[cIdx(cx + ox, cz)] === CELL_RED || cellState[cIdx(cx, cz + oz)] === CELL_RED)) continue;
+          const ng = astarG[cur] + dist * getStepCost(nid) + dh * 0.15;
+          if (astarGen[nid] !== gen || ng < astarG[nid]) { astarGen[nid] = gen; astarG[nid] = ng; astarParent[nid] = cur; push(nid, ng + Math.hypot(tx - nx, tz - nz) * 0.35); }
+        }
+      }
+      return null;
+    }
+
+    function findPathCached(sx, sz, tx, tz) {
+      pfStats.requests++;
+      const key = `${sx >> 1},${sz >> 1}->${tx >> 1},${tz >> 1}`;
+      const cached = lruCache.get(key);
+      if (cached) {
+        let valid = true;
+        for (let i = 0; i < cached.path.length; i += 3) if (cellVersion[cached.path[i]] !== cached.versions[i]) { valid = false; break; }
+        if (valid) { pfStats.hits++; lruCache.delete(key); lruCache.set(key, cached); return cached.path; }
+        lruCache.delete(key);
+      }
+      const path = runAStarRaw(sx, sz, tx, tz);
+      if (path && path.length > 1) {
+        const versions = new Uint32Array(path.length);
+        for (let i = 0; i < path.length; i++) versions[i] = cellVersion[path[i]];
+        lruCache.set(key, { path, versions });
+        if (lruCache.size > LRU_CAP) lruCache.delete(lruCache.keys().next().value);
+      }
+      return path;
+    }
+
+    // =========================================================================
+    // 12. 100 Autonomous Villagers
+    // =========================================================================
+    const agents = [];
+    const agentGroupContainer = new THREE.Group();
+    scene.add(agentGroupContainer);
+    const pathLinesGroup = new THREE.Group();
+    scene.add(pathLinesGroup);
+
+    const bodyGeo = new THREE.CylinderGeometry(0.62, 0.80, 2.2, 7); bodyGeo.translate(0, 1.1, 0);
+    const headGeo = new THREE.SphereGeometry(0.65, 7, 7); headGeo.translate(0, 2.65, 0);
+    const hatGeo = new THREE.ConeGeometry(1.10, 0.62, 6); hatGeo.translate(0, 3.22, 0);
+    const logGeo = new THREE.CylinderGeometry(0.26, 0.26, 2.5, 5); logGeo.rotateZ(Math.PI / 2);
+    const TUNIC_COLORS = [0x38bdf8, 0x34d399, 0xfbbf24, 0xf472b6, 0xa78bfa, 0xfb923c];
+
+    function spawnAgents() {
+      clearGroup(agentGroupContainer);
+      agents.length = 0;
+      for (let i = 0; i < AGENT_COUNT; i++) {
+        const angle = (i / AGENT_COUNT) * Math.PI * 2 + (i % 4) * 0.2;
+        const rad = 12 + (i % 7) * 5.2;
+        const x = Math.cos(angle) * rad, z = Math.sin(angle) * rad;
+        const grp = new THREE.Group();
+        const body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: TUNIC_COLORS[i % TUNIC_COLORS.length] }));
+        body.castShadow = true;
+        const head = new THREE.Mesh(headGeo, new THREE.MeshLambertMaterial({ color: 0xfde68a }));
+        const hat = new THREE.Mesh(hatGeo, new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+        const logMesh = new THREE.Mesh(logGeo, new THREE.MeshLambertMaterial({ color: 0x78350f }));
+        logMesh.position.set(0, 2.1, 0.85); logMesh.visible = false;
+        grp.add(body, head, hat, logMesh);
+        grp.position.set(x, sampleHeight(x, z), z);
+        agentGroupContainer.add(grp);
+        agents.push({
+          id: i, x, z, state: 'IDLE', path: null, pathIdx: 0, pathProg: 0,
+          targetRoad: null, targetHouse: null, targetTree: null,
+          workTimer: 0, idleCooldown: Math.random() * 1.4, group: grp, logMesh
+        });
+      }
+    }
+    spawnAgents();
+
+    function isTreeInConfirmedForestZone(t) {
+      const zid = cellZoneId[cIdx(t.gx, t.gz)];
+      if (zid <= 0) return false;
+      const z = zones.find(zz => zz.id === zid);
+      return !!(z && z.type === ZONE_FORESTRY && z.confirmed && !z.hasPendingEdit);
+    }
+
+    function hasForestryTrees() {
+      for (const t of trees) if (t.alive && t.claimedBy === -1 && isTreeInConfirmedForestZone(t)) return true;
+      return false;
+    }
+
+    function sendAgentToChopWood(ag, gx, gz) {
+      let bestTree = null, bestTD = Infinity;
+      for (const t of trees) {
+        if (!t.alive || t.claimedBy !== -1 || !isTreeInConfirmedForestZone(t)) continue;
+        const d = Math.hypot(t.x - ag.x, t.z - ag.z);
+        if (d < bestTD) { bestTD = d; bestTree = t; }
+      }
+      if (!bestTree) return false;
+      const path = findPathCached(gx, gz, bestTree.gx, bestTree.gz);
+      if (!path) return false;
+      bestTree.claimedBy = ag.id; ag.targetTree = bestTree;
+      ag.path = path; ag.pathIdx = 0; ag.pathProg = 0; ag.state = 'WALK_TREE';
+      return true;
+    }
+
+    let growthCooldown = 0;
+    function assignAgentTask(ag) {
+      const { gx, gz } = worldToGrid(ag.x, ag.z);
+
+      if (growthCooldown <= 0 && state.demands.res > 0) {
+        if (handleVillagerGrowthRequest()) growthCooldown = 0.38;
+      }
+
+      if (state.wood < HOUSE_WOOD_COST && hasForestryTrees()) {
+        if (sendAgentToChopWood(ag, gx, gz)) return;
+      }
+
+      if (state.wood >= ROAD_WOOD_COST) {
+        let bestRoad = null, bestRD = Infinity;
+        for (const r of l2Roads) {
+          if (r.status !== 'planned' || r.claimedBy !== -1) continue;
+          const d = Math.hypot((r.x0 + r.x1) * 0.5 - ag.x, (r.z0 + r.z1) * 0.5 - ag.z);
+          if (d < bestRD) { bestRD = d; bestRoad = r; }
+        }
+        if (bestRoad) {
+          const tg = worldToGrid((bestRoad.x0 + bestRoad.x1) * 0.5, (bestRoad.z0 + bestRoad.z1) * 0.5);
+          const path = findPathCached(gx, gz, tg.gx, tg.gz);
+          if (path) {
+            state.wood -= ROAD_WOOD_COST; bestRoad.claimedBy = ag.id; ag.targetRoad = bestRoad;
+            ag.path = path; ag.pathIdx = 0; ag.pathProg = 0; ag.state = 'WALK_ROAD'; return;
+          }
+        }
+      }
+
+      if (state.wood >= HOUSE_WOOD_COST) {
+        let bestHouse = null, bestHD = Infinity;
+        for (const h of houses) {
+          if (h.status !== 'ready' || h.claimedBy !== -1) continue;
+          const d = Math.hypot(h.x - ag.x, h.z - ag.z);
+          if (d < bestHD) { bestHD = d; bestHouse = h; }
+        }
+        if (bestHouse) {
+          const path = findPathCached(gx, gz, bestHouse.gx, bestHouse.gz);
+          if (path) {
+            state.wood -= HOUSE_WOOD_COST; bestHouse.claimedBy = ag.id; bestHouse.status = 'building';
+            ag.targetHouse = bestHouse; ag.path = path; ag.pathIdx = 0; ag.pathProg = 0; ag.state = 'WALK_HOUSE'; return;
+          }
+        }
+      }
+
+      if (state.wood < 180 && hasForestryTrees()) {
+        if (sendAgentToChopWood(ag, gx, gz)) return;
+      }
+
+      const doneHouses = houses.filter(h => h.status === 'done');
+      let tx, tz;
+      if (doneHouses.length > 0 && Math.random() < 0.7) {
+        const pick = doneHouses[Math.floor(Math.random() * doneHouses.length)]; tx = pick.gx; tz = pick.gz;
+      } else {
+        tx = Math.max(10, Math.min(GRID_N - 10, DEPOT_CELL.gx + Math.floor((Math.random() - 0.5) * 36)));
+        tz = Math.max(10, Math.min(GRID_N - 10, DEPOT_CELL.gz + Math.floor((Math.random() - 0.5) * 36)));
+      }
+      const path = findPathCached(gx, gz, tx, tz);
+      if (path) { ag.path = path; ag.pathIdx = 0; ag.pathProg = 0; ag.state = 'STROLL'; }
+      else ag.idleCooldown = 1.0;
+    }
+
+    function updateAgents(dt) {
+      if (growthCooldown > 0) growthCooldown -= dt;
+      if (noPopLimit && dt > 0) {
+        noLimitCooldown -= dt;
+        if (noLimitCooldown <= 0) { noLimitGrowthStep(); noLimitCooldown = 0.12; }
+        noLimitAutoConstruct(dt);
+      }
+      let pathBudget = 6; // Smooth 60fps for 100 agents
+      for (const ag of agents) {
+        if (ag.state === 'IDLE') {
+          ag.idleCooldown -= dt;
+          if (ag.idleCooldown <= 0 && pathBudget > 0) { pathBudget--; assignAgentTask(ag); }
+          continue;
+        }
+        if (ag.state === 'BUILD_ROAD') {
+          ag.workTimer -= dt;
+          ag.group.position.y = sampleHeight(ag.x, ag.z) + Math.abs(Math.sin(ag.workTimer * 14)) * 0.9;
+          if (ag.workTimer <= 0) {
+            if (ag.targetRoad && ag.targetRoad.status === 'planned') {
+              ag.targetRoad.status = 'built'; ag.targetRoad.claimedBy = -1;
+              rasterizeRoadToNavGrid(ag.targetRoad.x0, ag.targetRoad.z0, ag.targetRoad.x1, ag.targetRoad.z1, ROAD_W_L2, ROAD_L2_BUILT);
+              state.roadsDirty = true;
+            }
+            ag.targetRoad = null; ag.state = 'IDLE'; ag.idleCooldown = 0.12;
+          }
+          continue;
+        }
+        if (ag.state === 'BUILD_HOUSE') {
+          const h = ag.targetHouse;
+          if (!h) { ag.state = 'IDLE'; continue; }
+          ag.workTimer -= dt;
+          h.progress = Math.min(1, h.progress + dt * 0.5);
+          h.scaffold.scale.y = 0.25 + h.progress * 0.75;
+          ag.group.position.y = sampleHeight(ag.x, ag.z) + Math.abs(Math.sin(ag.workTimer * 16)) * 0.85;
+          if (h.progress >= 1) { h.status = 'done'; h.scaffold.visible = false; h.body.visible = true; h.roof.visible = true; ag.targetHouse = null; ag.state = 'IDLE'; ag.idleCooldown = 0.2; }
+          continue;
+        }
+        if (ag.state === 'CHOP_TREE') {
+          ag.workTimer -= dt;
+          ag.group.rotation.z = Math.sin(ag.workTimer * 18) * 0.22;
+          if (ag.workTimer <= 0) {
+            ag.group.rotation.z = 0;
+            if (ag.targetTree && ag.targetTree.alive) { ag.targetTree.alive = false; ag.targetTree.claimedBy = -1; refreshTreeInstances(); }
+            ag.targetTree = null; ag.logMesh.visible = true;
+            const { gx, gz } = worldToGrid(ag.x, ag.z);
+            const backPath = findPathCached(gx, gz, DEPOT_CELL.gx, DEPOT_CELL.gz);
+            if (backPath) { ag.path = backPath; ag.pathIdx = 0; ag.pathProg = 0; ag.state = 'HAUL_WOOD'; }
+            else { state.wood += TREE_WOOD_YIELD; ag.logMesh.visible = false; ag.state = 'IDLE'; }
+          }
+          continue;
+        }
+        if (ag.path && ag.path.length >= 2) {
+          const nextCell = ag.path[Math.min(ag.path.length - 1, ag.pathIdx + 1)];
+          const rt = cellRoad[nextCell];
+          let speedCells = 3.3;
+          if (rt === ROAD_L1_STONE) speedCells = 7.0;
+          else if (rt === ROAD_L1_DIRT) speedCells = 5.0;
+          else if (rt === ROAD_L2_BUILT) speedCells = 4.3;
+          else if (cellState[nextCell] === CELL_YELLOW) speedCells = 1.8;
+
+          ag.pathProg += dt * speedCells;
+          while (ag.pathProg >= 1.0 && ag.pathIdx < ag.path.length - 2) { ag.pathProg -= 1.0; ag.pathIdx++; }
+          const c0 = ag.path[ag.pathIdx], c1 = ag.path[Math.min(ag.path.length - 1, ag.pathIdx + 1)];
+          const p0 = gridToWorld(c0 % GRID_N, (c0 / GRID_N) | 0), p1 = gridToWorld(c1 % GRID_N, (c1 / GRID_N) | 0);
+          const t = Math.min(1, ag.pathProg);
+          ag.x = p0.x + (p1.x - p0.x) * t; ag.z = p0.z + (p1.z - p0.z) * t;
+          ag.group.position.set(ag.x, sampleHeight(ag.x, ag.z) + Math.abs(Math.sin(performance.now() * 0.012 + ag.id)) * 0.28, ag.z);
+          if (Math.hypot(p1.x - p0.x, p1.z - p0.z) > 0.01) ag.group.rotation.y = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+
+          if (ag.pathIdx >= ag.path.length - 2 && ag.pathProg >= 1.0) {
+            ag.path = null;
+            if (ag.state === 'WALK_ROAD') { ag.state = 'BUILD_ROAD'; ag.workTimer = 0.9; }
+            else if (ag.state === 'WALK_HOUSE') { ag.state = 'BUILD_HOUSE'; ag.workTimer = 1.9; }
+            else if (ag.state === 'WALK_TREE') { ag.state = 'CHOP_TREE'; ag.workTimer = 1.4; }
+            else if (ag.state === 'HAUL_WOOD') { state.wood += TREE_WOOD_YIELD; ag.logMesh.visible = false; ag.state = 'IDLE'; ag.idleCooldown = 0.2; }
+            else { ag.state = 'IDLE'; ag.idleCooldown = 0.6 + Math.random() * 1.4; }
+          }
+        } else { ag.state = 'IDLE'; ag.idleCooldown = 0.4; }
+      }
+    }
+
+    let pathRedrawTimer = 0;
+    function refreshSampledPaths() {
+      clearGroup(pathLinesGroup);
+      if (!state.showPaths) return;
+      let shown = 0;
+      for (let i = 0; i < agents.length && shown < 18; i += 5) {
+        const ag = agents[i];
+        if (!ag.path || ag.path.length < 2) continue;
+        const pts = [];
+        for (let k = ag.pathIdx; k < ag.path.length; k += 2) {
+          const c = ag.path[k], p = gridToWorld(c % GRID_N, (c / GRID_N) | 0);
+          pts.push(new THREE.Vector3(p.x, sampleHeight(p.x, p.z) + 0.65, p.z));
+        }
+        if (pts.length >= 2) {
+          const col = ag.state === 'WALK_ROAD' ? 0xfbbf24 : (ag.state === 'WALK_HOUSE' ? 0x34d399 : (ag.state === 'HAUL_WOOD' || ag.state === 'WALK_TREE' ? 0xa3e635 : 0x38bdf8));
+          pathLinesGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.5 })));
+          shown++;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 13. Cities: Skylines Demand Bars (2 Residents/House, 100 Pop)
+    // =========================================================================
+    function updateDemandBars() {
+      const doneHouses = houses.filter(h => h.status === 'done').length;
+      const housedPop = Math.min(AGENT_COUNT, doneHouses * RESIDENTS_PER_HOUSE);
+      const housingRatio = housedPop / AGENT_COUNT;
+
+      const demRes = Math.max(0, Math.round((1 - housingRatio) * 100));
+      const comUnlocked = housingRatio >= 0.16;
+      const workUnlocked = housingRatio >= 0.16;
+      const activeWorkers = agents.filter(a => a.state !== 'IDLE' && a.state !== 'STROLL').length;
+      const demCom = comUnlocked ? Math.min(90, Math.round((housingRatio - 0.10) * 95)) : 0;
+      const demWork = workUnlocked ? Math.max(12, Math.min(88, Math.round((housingRatio - 0.08) * 90 - activeWorkers * 0.35))) : 0;
+      const spiritUnlocked = (demRes <= 15) && (comUnlocked && demCom <= 20) && (workUnlocked && demWork <= 20);
+      const demSpirit = spiritUnlocked ? 65 : 0;
+
+      state.demands = { res: demRes, com: demCom, work: demWork, spirit: demSpirit, comUnlocked, workUnlocked, spiritUnlocked };
+      document.getElementById('bar-dem-res').style.height = `${demRes}%`;
+      document.getElementById('bar-dem-com').style.height = `${demCom}%`;
+      document.getElementById('bar-dem-work').style.height = `${demWork}%`;
+      document.getElementById('bar-dem-spirit').style.height = `${demSpirit}%`;
+
+      document.getElementById('lbl-dem-com').className = comUnlocked ? 'text-[9px] text-sky-300 font-bold' : 'text-[9px] text-slate-500 font-bold';
+      document.getElementById('lbl-dem-work').className = workUnlocked ? 'text-[9px] text-orange-300 font-bold' : 'text-[9px] text-slate-500 font-bold';
+      document.getElementById('lbl-dem-spirit').className = spiritUnlocked ? 'text-[9px] text-purple-300 font-bold' : 'text-[9px] text-slate-500 font-bold';
+      document.getElementById('lock-dem-spirit').classList.toggle('hidden', spiritUnlocked);
+
+      document.getElementById('txt-dem-res').textContent = `${demRes}% (${housedPop}/${AGENT_COUNT}已住)`;
+      document.getElementById('txt-dem-com').textContent = comUnlocked ? `${demCom}% (已解锁)` : '需先满足部分住宅';
+      document.getElementById('txt-dem-work').textContent = workUnlocked ? `${demWork}% (已解锁)` : '需先满足部分住宅';
+      document.getElementById('txt-dem-spirit').textContent = spiritUnlocked ? `${demSpirit}% (文艺需求)` : '🔒 需住/商/工均满足';
+
+      const hasConfirmedRes = zones.some(z => z.type === ZONE_RESIDENTIAL && z.confirmed);
+      const lowWoodAlert = hasConfirmedRes && state.wood < HOUSE_WOOD_COST && demRes > 0 && !hasForestryTrees();
+      document.getElementById('wood-alert-badge').classList.toggle('hidden', !lowWoodAlert);
+    }
+
+    // =========================================================================
+    // 14. Camera & Pointer / Touch Controller
+    // =========================================================================
+    const cam = { targetX: 0, targetZ: 0, curX: 0, curZ: 0, yaw: 0.45, targetYaw: 0.45, pitch: 0.88, targetPitch: 0.88, dist: 420, targetDist: 420, mode: null, lastX: 0, lastY: 0, moved: 0 };
+    const keys = {};
+
+    function updateCamera(dt) {
+      const panSpeed = cam.dist * 0.85 * dt;
+      const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+      if (keys['KeyW'] || keys['ArrowUp']) { cam.targetX += fx * panSpeed; cam.targetZ += fz * panSpeed; }
+      if (keys['KeyS'] || keys['ArrowDown']) { cam.targetX -= fx * panSpeed; cam.targetZ -= fz * panSpeed; }
+      if (keys['KeyD'] || keys['ArrowRight']) { cam.targetX += rx * panSpeed; cam.targetZ += rz * panSpeed; }
+      if (keys['KeyA'] || keys['ArrowLeft']) { cam.targetX -= rx * panSpeed; cam.targetZ -= rz * panSpeed; }
+      if (keys['KeyQ']) cam.targetYaw -= 1.4 * dt;
+      if (keys['KeyE']) cam.targetYaw += 1.4 * dt;
+      cam.targetX = Math.max(-HALF_WORLD, Math.min(HALF_WORLD, cam.targetX));
+      cam.targetZ = Math.max(-HALF_WORLD, Math.min(HALF_WORLD, cam.targetZ));
+      cam.curX += (cam.targetX - cam.curX) * 0.16; cam.curZ += (cam.targetZ - cam.curZ) * 0.16;
+      cam.yaw += (cam.targetYaw - cam.yaw) * 0.16; cam.pitch += (cam.targetPitch - cam.pitch) * 0.16; cam.dist += (cam.targetDist - cam.dist) * 0.16;
+      const sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+      camera.position.set(cam.curX + cam.dist * sp * Math.sin(cam.yaw), sampleHeight(cam.curX, cam.curZ) + cam.dist * cp, cam.curZ + cam.dist * sp * Math.cos(cam.yaw));
+      camera.lookAt(cam.curX, sampleHeight(cam.curX, cam.curZ), cam.curZ);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2();
+    const activePointers = new Map();
+    let pinchLastDist = 0, pinchLastMidX = 0, pinchLastMidY = 0;
+
+    function raycastTerrain(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouseNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hits = raycaster.intersectObject(terrainMesh, false);
+      if (hits.length > 0) return { x: Math.max(-HALF_WORLD + 6, Math.min(HALF_WORLD - 6, hits[0].point.x)), z: Math.max(-HALF_WORLD + 6, Math.min(HALF_WORLD - 6, hits[0].point.z)) };
+      return null;
+    }
+
+    function getSelectedZone() { return zones.find(z => z.id === state.selectedZoneId) || null; }
+    function setToast(msg, isError = false) {
+      for (const id of ['bottom-toast', 'mobile-toast']) {
+        const el = document.getElementById(id);
+        el.textContent = msg;
+        el.style.borderColor = isError ? 'rgba(239,68,68,0.85)' : 'rgba(148,163,184,0.25)';
+        el.style.color = isError ? '#fecaca' : '#f1f5f9';
+      }
+    }
+    function getHitThreshold() { return state.uiMode === 'mobile' ? Math.max(6.0, cam.dist * 0.022) * 2.1 : Math.max(6.0, cam.dist * 0.022); }
+
+    container.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    container.addEventListener('pointerdown', (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        if (state.draggingVertIdx !== -1) rollbackDragIfInvalid(true);
+        cam.mode = 'pinch';
+        const pts = Array.from(activePointers.values());
+        pinchLastDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        pinchLastMidX = (pts[0].x + pts[1].x) * 0.5; pinchLastMidY = (pts[0].y + pts[1].y) * 0.5;
+        return;
+      }
+      cam.lastX = e.clientX; cam.lastY = e.clientY; cam.moved = 0;
+      if (e.button === 1 || (e.button === 0 && e.shiftKey)) { cam.mode = 'orbit'; return; }
+      if (e.button === 2) {
+        if (state.tool === 'road' && state.roadStart) { state.roadStart = null; updateRoadPreview(); setToast('已结束连续铺路'); return; }
+        const selZ = getSelectedZone();
+        if (selZ && selZ.points.length > 3) {
+          const hit = raycastTerrain(e.clientX, e.clientY);
+          if (hit) { const vi = findVertexHit(selZ, hit.x, hit.z, getHitThreshold()); if (vi !== -1) { tryDeleteVertex(selZ, vi); return; } }
+        }
+        cam.mode = 'pan'; return;
+      }
+      if (e.button === 0) {
+        const hit = raycastTerrain(e.clientX, e.clientY);
+        const selZ = getSelectedZone(), thresh = getHitThreshold();
+        if (hit && selZ && (state.tool === 'select' || state.tool === 'zone_res' || state.tool === 'zone_forest')) {
+          const vi = findVertexHit(selZ, hit.x, hit.z, thresh);
+          if (vi !== -1) {
+            beginZonePendingEdit(selZ);
+            state.activeVertIdx = vi; state.draggingVertIdx = vi;
+            state.dragBackup = { isInserted: false, idx: vi, origX: selZ.points[vi].x, origZ: selZ.points[vi].z };
+            edgeInsertMarker.visible = false; rebuildZone3DVisuals(); updateInspectorUI();
+            setToast(`拖拽节点 #${vi + 1}（拖完请点「✓ 确认生效」或「↩ 撤回」）`); return;
+          }
+          const edgeHit = findEdgeHit(selZ, hit.x, hit.z, thresh * 0.92);
+          if (edgeHit) {
+            if (selZ.points.length >= MAX_POLY_VERTS) { setToast(`已达多边形节点上限 (${MAX_POLY_VERTS})`, true); return; }
+            beginZonePendingEdit(selZ);
+            const insertIdx = edgeHit.edgeIdx + 1;
+            selZ.points.splice(insertIdx, 0, { x: edgeHit.x, z: edgeHit.z });
+            state.activeVertIdx = insertIdx; state.draggingVertIdx = insertIdx;
+            state.dragBackup = { isInserted: true, idx: insertIdx, origX: edgeHit.x, origZ: edgeHit.z };
+            edgeInsertMarker.visible = false; rebuildZone3DVisuals(); updateInspectorUI();
+            setToast(`✨ 插入新节点 (${selZ.points.length}/${MAX_POLY_VERTS})，拖完点「✓ 确认生效」`); return;
+          }
+        }
+        if (state.tool === 'select') cam.mode = 'pan';
+      }
+    });
+
+    function rollbackDragIfInvalid(forceRollback = false) {
+      const selZ = getSelectedZone();
+      if (selZ && state.dragBackup && (forceRollback || !state.polyValidation.valid)) {
+        const bk = state.dragBackup;
+        if (bk.isInserted) { selZ.points.splice(bk.idx, 1); state.activeVertIdx = -1; }
+        else if (selZ.points[bk.idx]) { selZ.points[bk.idx].x = bk.origX; selZ.points[bk.idx].z = bk.origZ; }
+        const reason = state.polyValidation.reason || '操作已取消';
+        state.polyValidation = { valid: true, reason: '', badEdges: new Set(), conflictZoneIds: new Set() };
+        state.draggingVertIdx = -1; state.dragBackup = null; state.overlayDirty = true;
+        rebuildZone3DVisuals(); updateInspectorUI();
+        if (!forceRollback) setToast(`已拦截并回弹：${reason}`, true);
+        return true;
+      }
+      return false;
+    }
+
+    function tryDeleteVertex(zone, vi) {
+      if (!zone || zone.points.length <= 3 || vi < 0 || vi >= zone.points.length) { setToast('多边形至少保留 3 个顶点', true); return; }
+      const testPts = zone.points.filter((_, idx) => idx !== vi);
+      const val = validatePolygon(testPts, zone.type, zone.id);
+      if (!val.valid) { setToast(`无法删除：会导致 ${val.reason}`, true); return; }
+      beginZonePendingEdit(zone);
+      zone.points.splice(vi, 1); state.activeVertIdx = -1;
+      state.overlayDirty = true; rebuildZone3DVisuals(); updateInspectorUI();
+      setToast(`已删节点（${zone.points.length}/${MAX_POLY_VERTS}），请点「✓ 确认生效」或「↩ 撤回」`);
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (cam.mode === 'pinch' && activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const midX = (pts[0].x + pts[1].x) * 0.5, midY = (pts[0].y + pts[1].y) * 0.5;
+        if (pinchLastDist > 10 && dist > 10) cam.targetDist = Math.max(75, Math.min(920, cam.targetDist * (pinchLastDist / dist)));
+        const dx = midX - pinchLastMidX, dy = midY - pinchLastMidY, scale = cam.dist * 0.0016;
+        const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw), fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+        cam.targetX -= (rx * dx - fx * dy) * scale; cam.targetZ -= (rz * dx - fz * dy) * scale;
+        pinchLastDist = dist; pinchLastMidX = midX; pinchLastMidY = midY; return;
+      }
+      const dx = e.clientX - cam.lastX, dy = e.clientY - cam.lastY;
+      cam.moved += Math.hypot(dx, dy); cam.lastX = e.clientX; cam.lastY = e.clientY;
+      if (cam.mode === 'orbit') { cam.targetYaw -= dx * 0.006; cam.targetPitch = Math.max(0.08, Math.min(1.32, cam.targetPitch - dy * 0.006)); return; }
+      if (cam.mode === 'pan') {
+        const scale = cam.dist * 0.00145, rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw), fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+        cam.targetX -= (rx * dx - fx * dy) * scale; cam.targetZ -= (rz * dx - fz * dy) * scale; return;
+      }
+      const hit = raycastTerrain(e.clientX, e.clientY);
+      if (!hit) return;
+
+      if (state.draggingVertIdx !== -1) {
+        const selZ = getSelectedZone();
+        if (selZ && selZ.points[state.draggingVertIdx]) {
+          selZ.points[state.draggingVertIdx].x = hit.x; selZ.points[state.draggingVertIdx].z = hit.z;
+          state.polyValidation = validatePolygon(selZ.points, selZ.type, selZ.id);
+          state.overlayDirty = true; rebuildZone3DVisuals();
+          document.getElementById('poly-area').textContent = `${Math.round(polygonArea(selZ.points)).toLocaleString()} m²`;
+          if (!state.polyValidation.valid) setToast(state.polyValidation.reason + '（松手将自动回弹）', true);
+          else setToast(`拖拽塑形中 · 面积 ${Math.round(polygonArea(selZ.points)).toLocaleString()} m²`);
+        }
+        return;
+      }
+
+      if (state.tool === 'road') {
+        if (state.roadSubMode === 'upgrade') {
+          let bestId = -1, bestD = state.uiMode === 'mobile' ? 14 : 9.5;
+          for (const seg of l1Roads) {
+            if (seg.type !== ROAD_L1_DIRT) continue;
+            const d = closestPointOnSegment(hit.x, hit.z, seg.x0, seg.z0, seg.x1, seg.z1).dist;
+            if (d < bestD) { bestD = d; bestId = seg.id; }
+          }
+          if (bestId !== state.upgradeHoverSegId) { state.upgradeHoverSegId = bestId; updateRoadPreview(); }
+          return;
+        }
+        state.roadHover = snapRoadPoint(hit.x, hit.z);
+        updateRoadPreview();
+        if (state.roadStart && !state.roadValidation.valid) setToast(state.roadValidation.reason, true);
+        else if (state.roadStart && (state.roadHover.snapType === 'seg' || state.roadHover.snapType === 'node')) {
+          setToast('🟢 已吸附目标道路！点击即可打出圆形路口节点并继续延伸');
+        }
+        return;
+      }
+
+      if ((state.tool === 'zone_res' || state.tool === 'zone_forest') && state.draftPoints.length > 0) {
+        state.roadHover = hit;
+        const zType = state.tool === 'zone_res' ? ZONE_RESIDENTIAL : ZONE_FORESTRY;
+        if (state.draftPoints.length === 1) state.draftInvalid = isDraftEdgeInvalid(state.draftPoints[0], hit, zType);
+        else if (state.draftPoints.length === 2) state.draftInvalid = !validatePolygon([state.draftPoints[0], state.draftPoints[1], hit], zType, -1).valid;
+        rebuildZone3DVisuals(); return;
+      }
+
+      if (state.uiMode === 'desktop') {
+        const selZ = getSelectedZone();
+        if (selZ && (state.tool === 'select' || state.tool === 'zone_res' || state.tool === 'zone_forest')) {
+          const thresh = getHitThreshold();
+          const vi = findVertexHit(selZ, hit.x, hit.z, thresh);
+          if (vi !== -1) { state.hoverVertIdx = vi; state.hoverEdgeInfo = null; edgeInsertMarker.visible = false; container.style.cursor = 'grab'; rebuildZone3DVisuals(); return; }
+          const edgeHit = findEdgeHit(selZ, hit.x, hit.z, thresh * 0.9);
+          if (edgeHit && selZ.points.length < MAX_POLY_VERTS) {
+            state.hoverVertIdx = -1; state.hoverEdgeInfo = edgeHit;
+            edgeInsertMarker.position.set(edgeHit.x, sampleHeight(edgeHit.x, edgeHit.z) + 2.0, edgeHit.z);
+            edgeInsertMarker.visible = true; container.style.cursor = 'crosshair'; rebuildZone3DVisuals(); return;
+          }
+          if (state.hoverVertIdx !== -1 || state.hoverEdgeInfo) { state.hoverVertIdx = -1; state.hoverEdgeInfo = null; edgeInsertMarker.visible = false; rebuildZone3DVisuals(); }
+        } else edgeInsertMarker.visible = false;
+        container.style.cursor = state.tool === 'select' ? 'default' : 'crosshair';
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      activePointers.delete(e.pointerId);
+      if (cam.mode === 'pinch') { if (activePointers.size < 2) cam.mode = null; return; }
+      if (state.draggingVertIdx !== -1) {
+        if (rollbackDragIfInvalid(false)) return;
+        state.draggingVertIdx = -1; state.dragBackup = null;
+        state.polyValidation = { valid: true, reason: '', badEdges: new Set(), conflictZoneIds: new Set() };
+        const selZ = getSelectedZone();
+        if (selZ) {
+          selZ.area = polygonArea(selZ.points);
+          state.overlayDirty = true; rebuildZone3DVisuals(); updateInspectorUI();
+          setToast(`形状已调整（${selZ.points.length}/${MAX_POLY_VERTS} 点），请点「✓ 确认生效」或「↩ 撤回」`);
+        }
+        return;
+      }
+      const clickTol = state.uiMode === 'mobile' ? 22 : 10;
+      const wasClick = cam.moved < clickTol && e.button === 0 && e.target === renderer.domElement && !e.shiftKey;
+      cam.mode = null;
+      if (!wasClick) return;
+      const hit = raycastTerrain(e.clientX, e.clientY);
+      if (!hit) return;
+
+      if (state.tool === 'select') {
+        const hitZ = zones.find(z => pointInPolygon(hit.x, hit.z, z.points));
+        if (hitZ) {
+          state.selectedZoneId = hitZ.id; state.activeVertIdx = -1;
+          rebuildZone3DVisuals(); updateInspectorUI();
+          setToast(`已选中区域 #${hitZ.id}：拖动边/节点或切换风格后，点击「✓ 确认生效」或「↩ 撤回」`);
+        } else {
+          // If clicking outside while current zone has unconfirmed draft, remind user rather than silently abandoning
+          const cur = getSelectedZone();
+          if (cur && (!cur.confirmed || cur.hasPendingEdit)) {
+            setToast('当前区域尚未确认！请点「✓ 确认生效」或「↩ 撤回/取消」', true);
+            return;
+          }
+          state.selectedZoneId = null; state.activeVertIdx = -1; edgeInsertMarker.visible = false;
+          rebuildZone3DVisuals(); updateInspectorUI();
+        }
+        return;
+      }
+
+      if (state.tool === 'road') {
+        if (state.roadSubMode === 'upgrade') {
+          upgradeDirtRoadAt(hit.x, hit.z);
+          return;
+        }
+        const snapped = snapRoadPoint(hit.x, hit.z);
+        if (!state.roadStart) {
+          state.roadStart = snapped; state.roadHover = snapped; updateRoadPreview();
+          setToast(snapped.snapType !== 'none' ? '已从路口/路面起笔，点击终点延伸（禁横穿）' : '已定起点，点击终点或点击其他道路打出圆形路口');
+        } else {
+          const res = layPrimaryRoadWithTopology(state.roadStart, snapped, state.roadMaterial);
+          if (!res.ok) {
+            setToast(res.reason, true);
+            return;
+          }
+          const label = state.roadMaterial === ROAD_L1_STONE ? '7.0m 双道石路' : '3.5m 单道土路';
+          const len = Math.round(Math.hypot(snapped.x - state.roadStart.x, snapped.z - state.roadStart.z));
+          // Advance roadStart to the newly created/connected node!
+          state.roadStart = { x: res.endNode.x, z: res.endNode.z, snapType: 'node', nodeId: res.endNode.id, segId: -1 };
+          state.roadHover = state.roadStart;
+          updateRoadPreview();
+          setToast(res.createdJunction
+            ? `✓ 已接通并生成圆形路口节点！可从路口继续往对面拖出下一段 ${label}`
+            : `✓ 已铺设 ${len}m ${label}（继续点击延长，点「断连」或右键结束）`);
+        }
+        return;
+      }
+
+      if (state.tool === 'zone_res' || state.tool === 'zone_forest') {
+        const zType = state.tool === 'zone_res' ? ZONE_RESIDENTIAL : ZONE_FORESTRY;
+        // Block starting a new zone if current one is an unconfirmed draft
+        const cur = getSelectedZone();
+        if (cur && (!cur.confirmed || cur.hasPendingEdit) && state.draftPoints.length === 0) {
+          setToast('请先对当前编辑中的区域点「✓ 确认生效」或「↩ 撤回/取消」', true);
+          return;
+        }
+        if (state.draftPoints.length === 0) {
+          const existing = zones.find(z => pointInPolygon(hit.x, hit.z, z.points));
+          if (existing) {
+            state.selectedZoneId = existing.id; rebuildZone3DVisuals(); updateInspectorUI();
+            setToast(`✓ 已选中区域 #${existing.id} 进行二次编辑（拖边插点或换风格后点「✓ 确认生效」）`); return;
+          }
+          state.selectedZoneId = null; state.activeVertIdx = -1;
+        }
+        if (state.draftPoints.length === 1 && isDraftEdgeInvalid(state.draftPoints[0], hit, zType)) {
+          setToast('⛔ 线段与同类区域重叠，请换个位置落点', true); return;
+        }
+        if (state.draftPoints.length === 2) {
+          const candPts = [state.draftPoints[0], state.draftPoints[1], { x: hit.x, z: hit.z }];
+          const area = polygonArea(candPts);
+          if (area < 60) { setToast('三角形面积过小，请把第 3 点放远一些', true); return; }
+          const val = validatePolygon(candPts, zType, -1);
+          if (!val.valid) { setToast(val.reason + '，请调整第 3 个点位置', true); return; }
+          // Created as UNCONFIRMED DRAFT first! Villagers will NOT build until user clicks "✓ 确认生效"!
+          const newZone = {
+            id: nextZoneId++, type: zType, points: candPts, area, cells: [],
+            roadStyle: 'european', l1Status: 'pending', growthSeed: nextZoneId * 7919,
+            confirmed: false, hasPendingEdit: false, editSnapshot: null
+          };
+          zones.push(newZone);
+          state.draftPoints = []; state.draftInvalid = false; state.roadHover = null;
+          state.selectedZoneId = newZone.id;
+          state.overlayDirty = true; rebuildZone3DVisuals(); updateInspectorUI();
+          setToast('📐 初始三角形草稿已建！请继续拖边塑形并选风格，满意后点「✓ 确认生效」小人才会动工');
+          return;
+        }
+        state.draftPoints.push({ x: hit.x, z: hit.z });
+        setToast(`已放第 ${state.draftPoints.length}/3 个顶点，再点 ${3 - state.draftPoints.length} 下形成初始草稿`);
+        rebuildZone3DVisuals(); updateInspectorUI();
+        return;
+      }
+
+      if (state.tool === 'demolish') {
+        const hitZ = zones.find(z => pointInPolygon(hit.x, hit.z, z.points));
+        if (hitZ) { deleteZoneById(hitZ.id); setToast('已删除该规划区域'); return; }
+        let removed = false;
+        for (let i = l1Roads.length - 1; i >= 0; i--) {
+          if (closestPointOnSegment(hit.x, hit.z, l1Roads[i].x0, l1Roads[i].z0, l1Roads[i].x1, l1Roads[i].z1).dist < 8) {
+            l1Roads.splice(i, 1); cleanupOrphanNodes(); removed = true; break;
+          }
+        }
+        if (!removed) {
+          for (let i = l2Roads.length - 1; i >= 0; i--) {
+            if (closestPointOnSegment(hit.x, hit.z, l2Roads[i].x0, l2Roads[i].z0, l2Roads[i].x1, l2Roads[i].z1).dist < 6) { l2Roads.splice(i, 1); removed = true; break; }
+          }
+        }
+        if (removed) { rebuildAllRoadNavGrid(); state.roadsDirty = true; setToast('已拆除该段道路'); }
+      }
+    });
+
+    window.addEventListener('pointercancel', (e) => { activePointers.delete(e.pointerId); cam.mode = null; });
+    container.addEventListener('wheel', (e) => { e.preventDefault(); cam.targetDist = Math.max(75, Math.min(920, cam.targetDist * (e.deltaY > 0 ? 1.14 : 0.87))); }, { passive: false });
+
+    function deleteZoneById(zid) {
+      const idx = zones.findIndex(z => z.id === zid);
+      if (idx === -1) return;
+      zones.splice(idx, 1);
+      if (state.selectedZoneId === zid) { state.selectedZoneId = null; state.activeVertIdx = -1; }
+      edgeInsertMarker.visible = false;
+      rasterizeAllZones(); rebuildZone3DVisuals(); updateInspectorUI();
+    }
+
+    // =========================================================================
+    // 15. Dual-Mode UI, Confirm/Revert Controls & Sample Layout
+    // =========================================================================
+    const leftDrawer = document.getElementById('left-drawer');
+    const btnOpenMenu = document.getElementById('btn-open-menu');
+    const setMenuOpen = (open) => { leftDrawer.classList.toggle('hidden', !open); btnOpenMenu.classList.toggle('hidden', open || state.uiMode === 'mobile'); };
+    document.getElementById('btn-close-menu').addEventListener('click', () => setMenuOpen(false));
+    btnOpenMenu.addEventListener('click', () => setMenuOpen(true));
+    document.getElementById('demand-card').addEventListener('click', () => document.getElementById('demand-detail-pop').classList.toggle('hidden'));
+
+    function applyUIMode() {
+      const isMob = state.uiMode === 'mobile';
+      document.getElementById('btn-ui-mode').textContent = isMob ? '💻 切电脑模式' : '📱 切手机模式';
+      document.getElementById('desktop-bottom-bar').classList.toggle('hidden', isMob);
+      document.getElementById('mobile-dock').classList.toggle('hidden', !isMob);
+      document.getElementById('btn-mobile-stats-toggle').classList.toggle('hidden', !isMob);
+      document.getElementById('telemetry-card').classList.toggle('hidden', isMob && !state.mobileStatsOpen);
+      setMenuOpen(!isMob);
+      rebuildZone3DVisuals(); syncUI();
+    }
+
+    document.getElementById('btn-ui-mode').addEventListener('click', () => {
+      state.uiMode = state.uiMode === 'mobile' ? 'desktop' : 'mobile';
+      state.mobileStatsOpen = false; applyUIMode();
+      setToast(state.uiMode === 'mobile' ? '已切至手机审核模式：底部触控栏 + 确认/撤回按钮' : '已切至电脑模式：完整侧边栏 + 快捷键 1-5');
+    });
+    document.getElementById('btn-mobile-stats-toggle').addEventListener('click', () => {
+      state.mobileStatsOpen = !state.mobileStatsOpen;
+      document.getElementById('telemetry-card').classList.toggle('hidden', !state.mobileStatsOpen);
+    });
+    document.getElementById('m-btn-more').addEventListener('click', () => setMenuOpen(leftDrawer.classList.contains('hidden')));
+
+    function togglePause() {
+      state.paused = !state.paused;
+      document.getElementById('btn-pause').textContent = state.paused ? '▶ 继续' : '⏸ 暂停';
+      document.getElementById('btn-quick-pause').textContent = state.paused ? '▶' : '⏸';
+    }
+    document.getElementById('btn-pause').addEventListener('click', togglePause);
+    document.getElementById('btn-quick-pause').addEventListener('click', togglePause);
+
+    function setTool(tool) {
+      state.tool = tool; state.roadStart = null; state.roadHover = null; state.draftPoints = []; state.draftInvalid = false;
+      if (tool !== 'select' && tool !== 'zone_res' && tool !== 'zone_forest') {
+        // Keep unconfirmed zone warning clean
+        const cur = getSelectedZone();
+        if (!cur || (cur.confirmed && !cur.hasPendingEdit)) { state.selectedZoneId = null; state.activeVertIdx = -1; }
+      }
+      edgeInsertMarker.visible = false; updateRoadPreview(); rebuildZone3DVisuals(); syncUI();
+      const hints = {
+        select: '浏览模式：点击已有区域可二次拖边/改风格，改完点「✓ 确认生效」或「↩ 撤回」',
+        road: '一级道路(7.0m)：禁止直接横穿！请先点击目标道路打出圆形路口，再继续延伸（上限6岔口）',
+        zone_res: '住宅区：点 3 点出草稿 → 拖边塑形并选道路风格 → 点「✓ 确认生效」后居民才动工',
+        zone_forest: '树木采集区：点 3 点出草稿 → 拖边框选森林 → 点「✓ 确认生效」后居民才来砍树',
+        demolish: '拆除模式：点击区域或道路即可拆除'
+      };
+      setToast(hints[tool]);
+    }
+
+    function onRoadStyleChange(newStyle) {
+      const selZ = getSelectedZone();
+      if (!selZ || selZ.type !== ZONE_RESIDENTIAL) return;
+      beginZonePendingEdit(selZ);
+      selZ.roadStyle = newStyle;
+      updateInspectorUI();
+      setToast(`已选「${ROAD_STYLE_INFO[newStyle].name}」风格，点「✓ 确认生效」立即应用（旧路不拆迁）`);
+    }
+    document.getElementById('sel-road-style').addEventListener('change', (e) => onRoadStyleChange(e.target.value));
+    document.getElementById('m-sel-road-style').addEventListener('change', (e) => onRoadStyleChange(e.target.value));
+
+    function updateInspectorUI() {
+      const panel = document.getElementById('panel-poly-opts');
+      const actions = document.getElementById('poly-actions');
+      const confirmBar = document.getElementById('poly-confirm-bar');
+      const dConfirmBanner = document.getElementById('desktop-confirm-banner');
+      const styleWrap = document.getElementById('poly-style-wrap');
+      const mStyleSel = document.getElementById('m-sel-road-style');
+      const mConfirmBtn = document.getElementById('m-poly-confirm');
+      const mRevertBtn = document.getElementById('m-poly-revert');
+
+      const selZ = getSelectedZone();
+      const show = selZ || state.tool === 'zone_res' || state.tool === 'zone_forest';
+      panel.classList.toggle('hidden', !show);
+
+      document.getElementById('m-sub-road').classList.toggle('hidden', state.tool !== 'road');
+      document.getElementById('m-sub-poly').classList.toggle('hidden', !selZ);
+      document.getElementById('m-sub-browse').classList.toggle('hidden', state.tool === 'road' || !!selZ);
+
+      const needsConfirm = !!(selZ && (!selZ.confirmed || selZ.hasPendingEdit));
+      confirmBar.classList.toggle('hidden', !needsConfirm);
+      dConfirmBanner.classList.toggle('hidden', !needsConfirm || state.uiMode === 'mobile');
+      mConfirmBtn.classList.toggle('hidden', !needsConfirm);
+      mRevertBtn.classList.toggle('hidden', !needsConfirm);
+
+      const zWrap = document.getElementById('zone-list-wrap');
+      const zChips = document.getElementById('zone-list-chips');
+      zWrap.classList.toggle('hidden', zones.length === 0);
+      zChips.innerHTML = '';
+      for (const z of zones) {
+        const b = document.createElement('button');
+        const active = z.id === state.selectedZoneId;
+        const icon = z.type === ZONE_RESIDENTIAL ? '🏠' : '🌲';
+        b.textContent = `${icon}#${z.id}`;
+        b.className = active
+          ? 'btn-chip px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-500 text-slate-950'
+          : 'btn-chip px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 border border-slate-600 text-slate-200';
+        b.addEventListener('click', () => {
+          state.selectedZoneId = z.id; state.activeVertIdx = -1;
+          const c = polyCentroid(z.points); cam.targetX = c.x; cam.targetZ = c.z;
+          rebuildZone3DVisuals(); updateInspectorUI();
+          if (state.uiMode === 'mobile') setMenuOpen(false);
+          setToast(`已选中区域 #${z.id}：可直接拖边插点、改风格，改完点「✓ 确认生效」或「↩ 撤回」`);
+        });
+        zChips.appendChild(b);
+      }
+
+      if (selZ) {
+        const isRes = selZ.type === ZONE_RESIDENTIAL;
+        document.getElementById('poly-title').textContent = isRes ? `配置住宅区 #${selZ.id}` : `编辑树木采集区 #${selZ.id}`;
+        document.getElementById('poly-title').className = isRes ? 'text-[11px] font-bold text-emerald-300' : 'text-[11px] font-bold text-amber-300';
+        document.getElementById('poly-vcount').textContent = `${selZ.points.length} / ${MAX_POLY_VERTS} 点`;
+        document.getElementById('poly-area').textContent = `${Math.round(selZ.area).toLocaleString()} m²`;
+        document.getElementById('m-poly-badge').textContent = `${isRes ? '住宅' : '伐木'} ${selZ.points.length}点`;
+
+        const stBadge = document.getElementById('poly-status-badge');
+        if (!selZ.confirmed) {
+          stBadge.textContent = '草稿未生效'; stBadge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-bold';
+          document.getElementById('d-confirm-label').textContent = `新建${isRes ? '住宅区' : '伐木区'}草稿：拖好形状并选好风格后点确认，居民才开始布置`;
+          document.getElementById('btn-poly-revert').textContent = '✕ 取消新建';
+          document.getElementById('d-btn-revert').textContent = '✕ 取消新建';
+          mRevertBtn.textContent = '✕ 取消';
+        } else if (selZ.hasPendingEdit) {
+          stBadge.textContent = '修改待确认'; stBadge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 font-bold';
+          document.getElementById('d-confirm-label').textContent = `正在修改区域 #${selZ.id}：点确认提交新形状/风格，或点撤回恢复原状`;
+          document.getElementById('btn-poly-revert').textContent = '↩ 撤回修改';
+          document.getElementById('d-btn-revert').textContent = '↩ 撤回修改';
+          mRevertBtn.textContent = '↩ 撤回';
+        } else {
+          stBadge.textContent = '✓ 已生效'; stBadge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-bold';
+        }
+
+        actions.classList.remove('hidden');
+        styleWrap.classList.toggle('hidden', !isRes);
+        mStyleSel.classList.toggle('hidden', !isRes);
+        if (isRes) {
+          document.getElementById('sel-road-style').value = selZ.roadStyle;
+          mStyleSel.value = selZ.roadStyle;
+          document.getElementById('poly-style-desc').textContent = ROAD_STYLE_INFO[selZ.roadStyle].desc;
+          const badge = document.getElementById('poly-l1-badge');
+          if (!selZ.confirmed) { badge.textContent = '待确认生效'; badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200'; }
+          else if (selZ.l1Status === 'connected') { badge.textContent = '✓ 已接入一级路'; badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300'; }
+          else if (selZ.l1Status === 'too_far') { badge.textContent = '独立内网(>65m)'; badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300'; }
+          else { badge.textContent = '等待按需规划'; badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300'; }
+        }
+      } else if (show) {
+        const isRes = state.tool === 'zone_res';
+        document.getElementById('poly-title').textContent = isRes ? '新建住宅区（点 3 点出草稿）' : '新建树木采集区（点 3 点出草稿）';
+        document.getElementById('poly-title').className = isRes ? 'text-[11px] font-bold text-emerald-300' : 'text-[11px] font-bold text-amber-300';
+        document.getElementById('poly-vcount').textContent = `${state.draftPoints.length} / 3 初始点`;
+        document.getElementById('poly-area').textContent = '0 m²';
+        document.getElementById('poly-status-badge').textContent = '绘制中';
+        styleWrap.classList.add('hidden'); mStyleSel.classList.add('hidden'); actions.classList.add('hidden');
+      }
+    }
+
+    function syncUI() {
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-tool') === state.tool;
+        btn.className = active
+          ? 'tool-btn btn-chip flex items-center justify-between px-2.5 py-2 rounded-xl border text-left bg-emerald-600/75 border-emerald-300 text-white shadow-md'
+          : 'tool-btn btn-chip flex items-center justify-between px-2.5 py-2 rounded-xl border text-left bg-slate-800/85 border-slate-700 text-slate-200';
+      });
+      document.querySelectorAll('.m-tool-btn').forEach((btn) => {
+        const active = btn.getAttribute('data-mtool') === state.tool;
+        btn.className = active
+          ? 'm-tool-btn btn-chip flex flex-col items-center justify-center py-2 rounded-xl border text-[11px] font-bold min-h-[48px] bg-emerald-600/85 border-emerald-300 text-white shadow-md'
+          : 'm-tool-btn btn-chip flex flex-col items-center justify-center py-2 rounded-xl border text-[11px] font-bold min-h-[48px] bg-slate-800/90 border-slate-700 text-slate-200';
+      });
+      document.getElementById('panel-road-opts').classList.toggle('hidden', state.tool !== 'road');
+      const isUpg = state.roadSubMode === 'upgrade';
+      const isDirt = !isUpg && state.roadMaterial === ROAD_L1_DIRT;
+      const isStone = !isUpg && state.roadMaterial === ROAD_L1_STONE;
+      const dirtCls = isDirt ? 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-amber-600/80 border-amber-300 text-white' : 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-slate-800 border-slate-700 text-slate-300';
+      const stoneCls = isStone ? 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-slate-500/85 border-slate-200 text-white' : 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-slate-800 border-slate-700 text-slate-300';
+      const upgCls = isUpg ? 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-cyan-600/85 border-cyan-300 text-white' : 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-slate-800 border-slate-700 text-cyan-200';
+      document.getElementById('btn-road-dirt').className = dirtCls;
+      document.getElementById('btn-road-stone').className = stoneCls;
+      document.getElementById('btn-road-upgrade').className = upgCls;
+      document.getElementById('m-road-dirt').className = dirtCls + ' text-xs py-2';
+      document.getElementById('m-road-stone').className = stoneCls + ' text-xs py-2';
+      document.getElementById('m-road-upgrade').className = upgCls + ' text-xs py-2';
+      document.getElementById('btn-toggle-grid').className = state.showGrid ? 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-cyan-600/75 border-cyan-300 text-white' : 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-slate-800 border-slate-700 text-slate-300';
+      document.getElementById('btn-toggle-pass').className = state.showPass ? 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-emerald-600/75 border-emerald-300 text-white' : 'btn-chip px-2 py-1.5 rounded-lg border font-semibold bg-slate-800 border-slate-700 text-slate-300';
+      document.getElementById('btn-toggle-grid').textContent = state.showGrid ? '✓ 世界网格' : '世界网格';
+      document.getElementById('btn-toggle-pass').textContent = state.showPass ? '✓ 通路图层' : '通路图层';
+      updateInspectorUI();
+    }
+
+    document.querySelectorAll('.tool-btn').forEach(btn => btn.addEventListener('click', () => { setTool(btn.getAttribute('data-tool')); if (state.uiMode === 'mobile') setMenuOpen(false); }));
+    document.querySelectorAll('.m-tool-btn').forEach(btn => btn.addEventListener('click', () => setTool(btn.getAttribute('data-mtool'))));
+
+    const setRoadDirt = () => { state.roadSubMode = 'build'; state.roadMaterial = ROAD_L1_DIRT; state.upgradeHoverSegId = -1; syncUI(); updateRoadPreview(); setToast('单道土路(3.5m)：点击起点与终点铺设'); };
+    const setRoadStone = () => { state.roadSubMode = 'build'; state.roadMaterial = ROAD_L1_STONE; state.upgradeHoverSegId = -1; syncUI(); updateRoadPreview(); setToast('双道石路(7.0m)：点击起点与终点铺设'); };
+    const setRoadUpgrade = () => { state.roadSubMode = 'upgrade'; state.roadStart = null; state.upgradeHoverSegId = -1; syncUI(); updateRoadPreview(); setToast('⬆️ 道路升级模式：点击任意 3.5m 土路升级加宽为 7.0m 双道石路（自动拆除沿街侵占房屋）'); };
+    document.getElementById('btn-road-dirt').addEventListener('click', setRoadDirt);
+    document.getElementById('btn-road-stone').addEventListener('click', setRoadStone);
+    document.getElementById('btn-road-upgrade').addEventListener('click', setRoadUpgrade);
+    document.getElementById('m-road-dirt').addEventListener('click', setRoadDirt);
+    document.getElementById('m-road-stone').addEventListener('click', setRoadStone);
+    document.getElementById('m-road-upgrade').addEventListener('click', setRoadUpgrade);
+
+    document.getElementById('m-btn-edit-zone').addEventListener('click', () => {
+      if (zones.length === 0) { setToast('当前还没有已规划的区域，请先点下方「住宅区」或「伐木区」绘制', true); return; }
+      const curIdx = zones.findIndex(z => z.id === state.selectedZoneId);
+      const nextZ = zones[(curIdx + 1) % zones.length];
+      state.tool = 'select';
+      state.selectedZoneId = nextZ.id;
+      state.activeVertIdx = -1;
+      const c = polyCentroid(nextZ.points);
+      cam.targetX = c.x; cam.targetZ = c.z;
+      rebuildZone3DVisuals(); syncUI();
+      setToast(`✏️ 已选中${nextZ.type === ZONE_RESIDENTIAL ? '住宅区' : '伐木区'} #${nextZ.id}：可直接拖边插点或换风格，改完点「✓ 确认生效」`);
+    });
+    document.getElementById('m-road-end').addEventListener('click', () => { state.roadStart = null; updateRoadPreview(); setToast('已断开连续铺路'); });
+
+    // Confirm & Revert bindings (Desktop Drawer + Desktop Floating Banner + Mobile Dock)
+    document.getElementById('btn-poly-confirm').addEventListener('click', confirmSelectedZone);
+    document.getElementById('d-btn-confirm').addEventListener('click', confirmSelectedZone);
+    document.getElementById('m-poly-confirm').addEventListener('click', confirmSelectedZone);
+    document.getElementById('btn-poly-revert').addEventListener('click', revertOrCancelSelectedZone);
+    document.getElementById('d-btn-revert').addEventListener('click', revertOrCancelSelectedZone);
+    document.getElementById('m-poly-revert').addEventListener('click', revertOrCancelSelectedZone);
+
+    const closePolySelection = () => {
+      const cur = getSelectedZone();
+      if (cur && (!cur.confirmed || cur.hasPendingEdit)) { setToast('请先点「✓ 确认生效」或「↩ 撤回/取消」', true); return; }
+      state.selectedZoneId = null; state.activeVertIdx = -1; edgeInsertMarker.visible = false; rebuildZone3DVisuals(); updateInspectorUI();
+    };
+    const delActiveVert = () => { const selZ = getSelectedZone(); if (!selZ) return; tryDeleteVertex(selZ, state.activeVertIdx !== -1 ? state.activeVertIdx : selZ.points.length - 1); };
+    const delCurZone = () => { if (state.selectedZoneId) deleteZoneById(state.selectedZoneId); };
+    document.getElementById('btn-poly-done').addEventListener('click', closePolySelection);
+    document.getElementById('m-poly-done').addEventListener('click', closePolySelection);
+    document.getElementById('btn-poly-del-vert').addEventListener('click', delActiveVert);
+    document.getElementById('m-poly-del-vert').addEventListener('click', delActiveVert);
+    document.getElementById('btn-poly-del').addEventListener('click', delCurZone);
+    document.getElementById('m-poly-del').addEventListener('click', delCurZone);
+
+    document.getElementById('btn-toggle-grid').addEventListener('click', () => { state.showGrid = !state.showGrid; state.overlayDirty = true; syncUI(); });
+    document.getElementById('btn-toggle-pass').addEventListener('click', () => { state.showPass = !state.showPass; state.overlayDirty = true; syncUI(); });
+    document.getElementById('chk-paths').addEventListener('change', (e) => { state.showPaths = e.target.checked; refreshSampledPaths(); });
+    const SPEEDS = [1, 3, 5, 10, 20];
+    function cycleSpeed() {
+      state.speed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length];
+      document.getElementById('btn-speed').textContent = `${state.speed}× 速度`;
+      document.getElementById('btn-quick-speed').textContent = `${state.speed}×`;
+      setToast(`⚡ 模拟倍速已切换为 ${state.speed}×`);
+    }
+    document.getElementById('btn-speed').addEventListener('click', cycleSpeed);
+    document.getElementById('btn-quick-speed').addEventListener('click', cycleSpeed);
+
+    function resetWorld() {
+      zones.length = 0; roadNodes.length = 0; l1Roads.length = 0; l2Roads.length = 0;
+      clearGroup(houseGroupContainer); houses.length = 0;
+      cellRoad.fill(ROAD_NONE); cellZone.fill(ZONE_NONE); cellZoneId.fill(0);
+      cellBuilding.fill(0); cellVersion.fill(0);
+      lruCache.clear(); pfStats.requests = 0; pfStats.hits = 0;
+      state.wood = 30; state.selectedZoneId = null; state.activeVertIdx = -1;
+      state.draftPoints = []; state.roadStart = null;
+      state.polyValidation = { valid: true, reason: '', badEdges: new Set(), conflictZoneIds: new Set() };
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) cellBuilding[cIdx(DEPOT_CELL.gx + dx, DEPOT_CELL.gz + dz)] = 1;
+      spawnForests(); spawnAgents(); rebuildZone3DVisuals(); updateRoadPreview();
+      state.overlayDirty = true; state.roadsDirty = true; syncUI();
+      setToast('地图已重置：100 名居民在平原集结，每房住 2 人');
+    }
+    document.getElementById('btn-reset').addEventListener('click', resetWorld);
+
+    function runSampleLayout() {
+      resetWorld();
+      // Build a real 4-way circular crossroads using topology (no crossing!)
+      const nW = { id: nextNodeId++, x: -145, z: 0 }, nC = { id: nextNodeId++, x: 0, z: 0 }, nE = { id: nextNodeId++, x: 165, z: 0 };
+      const nN = { id: nextNodeId++, x: 0, z: -145 }, nS = { id: nextNodeId++, x: 0, z: 145 };
+      roadNodes.push(nW, nC, nE, nN, nS);
+      l1Roads.push(
+        { id: nextRoadId++, n0: nW.id, n1: nC.id, x0: nW.x, z0: nW.z, x1: nC.x, z1: nC.z, type: ROAD_L1_STONE, width: ROAD_W_L1_STONE },
+        { id: nextRoadId++, n0: nC.id, n1: nE.id, x0: nC.x, z0: nC.z, x1: nE.x, z1: nE.z, type: ROAD_L1_STONE, width: ROAD_W_L1_STONE },
+        { id: nextRoadId++, n0: nN.id, n1: nC.id, x0: nN.x, z0: nN.z, x1: nC.x, z1: nC.z, type: ROAD_L1_DIRT, width: ROAD_W_L1_DIRT },
+        { id: nextRoadId++, n0: nC.id, n1: nS.id, x0: nC.x, z0: nC.z, x1: nS.x, z1: nS.z, type: ROAD_L1_DIRT, width: ROAD_W_L1_DIRT }
+      );
+      rebuildAllRoadNavGrid(); state.roadsDirty = true;
+
+      // Confirmed sample zones: European SE + Manhattan NE + Suburban SW + Forestry NW
+      zones.push(
+        { id: nextZoneId++, type: ZONE_RESIDENTIAL, roadStyle: 'european', l1Status: 'pending', growthSeed: 1009, confirmed: true, hasPendingEdit: false, editSnapshot: null,
+          points: [{ x: 22, z: 18 }, { x: 130, z: 18 }, { x: 142, z: 86 }, { x: 96, z: 132 }, { x: 22, z: 118 }], area: 0, cells: [] },
+        { id: nextZoneId++, type: ZONE_RESIDENTIAL, roadStyle: 'manhattan', l1Status: 'pending', growthSeed: 2027, confirmed: true, hasPendingEdit: false, editSnapshot: null,
+          points: [{ x: 22, z: -118 }, { x: 120, z: -118 }, { x: 120, z: -18 }, { x: 22, z: -18 }], area: 0, cells: [] },
+        { id: nextZoneId++, type: ZONE_FORESTRY, roadStyle: 'manhattan', l1Status: 'pending', growthSeed: 3037, confirmed: true, hasPendingEdit: false, editSnapshot: null,
+          points: [{ x: -205, z: -135 }, { x: -75, z: -115 }, { x: -85, z: -22 }, { x: -195, z: -26 }], area: 0, cells: [] }
+      );
+      state.selectedZoneId = zones[0].id;
+      rasterizeAllZones(); rebuildZone3DVisuals();
+      if (state.uiMode === 'mobile') setMenuOpen(false);
+      setToast('✨ 已生成带圆形十字路口的主干道 + 欧洲/纽约双住宅区 + 伐木区，100 名居民正在成片建房！');
+    }
+    document.getElementById('btn-sample').addEventListener('click', runSampleLayout);
+    document.getElementById('btn-nolimit').addEventListener('click', () => setNoPopLimit(!noPopLimit));
+    document.getElementById('m-btn-sample').addEventListener('click', runSampleLayout);
+
+    const setTopCam = () => { cam.targetPitch = 0.12; cam.targetDist = 540; };
+    const resetCam = () => { cam.targetX = 0; cam.targetZ = 0; cam.targetYaw = 0.45; cam.targetPitch = 0.88; cam.targetDist = 420; };
+    document.getElementById('btn-zoom-in').addEventListener('click', () => { cam.targetDist = Math.max(75, cam.targetDist * 0.78); });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => { cam.targetDist = Math.min(920, cam.targetDist * 1.28); });
+    document.getElementById('btn-cam-top').addEventListener('click', setTopCam);
+    document.getElementById('m-cam-top').addEventListener('click', setTopCam);
+    document.getElementById('btn-cam-reset').addEventListener('click', resetCam);
+    document.getElementById('m-cam-reset').addEventListener('click', resetCam);
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.key === '1') setTool('select');
+      else if (e.key === '2') setTool('road');
+      else if (e.key === '3') setTool('zone_res');
+      else if (e.key === '4') setTool('zone_forest');
+      else if (e.key === '5') setTool('demolish');
+      else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+      else if (e.key === 'Enter') { const cur = getSelectedZone(); if (cur && (!cur.confirmed || cur.hasPendingEdit)) confirmSelectedZone(); }
+      else if (e.key === 'Escape') {
+        state.roadStart = null; state.draftPoints = []; edgeInsertMarker.visible = false;
+        updateRoadPreview(); rebuildZone3DVisuals(); updateInspectorUI();
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+    // =========================================================================
+    // 16. Main Loop & Telemetry
+    // =========================================================================
+    let fpsFrames = 0, fpsLast = performance.now(), statTimer = 0;
+
+    function updateTelemetry() {
+      const l2Built = l2Roads.filter(r => r.status === 'built').length;
+      const hDone = houses.filter(h => h.status === 'done').length;
+      const hBuild = houses.filter(h => h.status === 'building' || h.status === 'ready').length;
+      const housedPop = Math.min(AGENT_COUNT, hDone * RESIDENTS_PER_HOUSE);
+      let aliveTrees = 0;
+      for (const t of trees) if (t.alive) aliveTrees++;
+      const junctionCount = roadNodes.filter(nd => getNodeBranches(nd.id).length >= 3).length;
+
+      document.getElementById('stat-pop').textContent = `${housedPop} / ${AGENT_COUNT}`;
+      document.getElementById('stat-wood').textContent = String(state.wood);
+      document.getElementById('stat-l1').textContent = `${l1Roads.length}段 / ${junctionCount}口`;
+      document.getElementById('stat-l2').textContent = `${l2Built} / ${l2Roads.length}`;
+      document.getElementById('stat-houses').textContent = `${hDone} / ${hBuild}`;
+      document.getElementById('stat-trees').textContent = String(aliveTrees);
+      const hitPct = pfStats.requests > 0 ? ((pfStats.hits / pfStats.requests) * 100).toFixed(0) + '%' : '--';
+      document.getElementById('stat-lru').textContent = hitPct;
+
+      document.getElementById('m-stat-pop').textContent = `${housedPop}/${AGENT_COUNT}`;
+      document.getElementById('m-stat-wood').textContent = String(state.wood);
+      document.getElementById('m-stat-houses').textContent = String(hDone);
+
+      updateDemandBars();
+    }
+
+    applyUIMode();
+    redrawOverlayTexture();
+    rebuildSmoothRoadMeshes();
+    updateTelemetry();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, clock.getDelta());
+      let simDt = state.paused ? 0 : rawDt * state.speed;
+
+      if (simDt > 0) {
+        // Sub-step high speeds (3x~20x) in <=0.05s slices so 100 villagers & growth stay smooth
+        const maxSubSteps = Math.min(20, Math.ceil(simDt / 0.05));
+        const stepDt = simDt / maxSubSteps;
+        for (let st = 0; st < maxSubSteps; st++) updateAgents(stepDt);
+      }
+      if (state.overlayDirty) redrawOverlayTexture();
+      if (state.roadsDirty) rebuildSmoothRoadMeshes();
+
+      pathRedrawTimer += rawDt;
+      if (pathRedrawTimer > 0.35) { pathRedrawTimer = 0; refreshSampledPaths(); }
+
+      statTimer += rawDt;
+      if (statTimer > 0.35) { statTimer = 0; updateTelemetry(); }
+
+      fpsFrames++;
+      const now = performance.now();
+      if (now - fpsLast >= 500) {
+        document.getElementById('stat-fps').textContent = `${Math.round((fpsFrames * 1000) / (now - fpsLast))} FPS`;
+        fpsFrames = 0; fpsLast = now;
+      }
+
+      updateCamera(rawDt);
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,5371 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>统一科技树、社会体制与资源批注工作台 v16（硬科幻闭环 · 戴森球与拉普拉斯版）</title>
+  <style>
+/* ==================== 主题变量（默认低眩光夜间模式） ==================== */
+:root, [data-theme="dark"] {
+  --bg-body: #0b1120;
+  --bg-surface: #111827;
+  --bg-card: #1e293b;
+  --bg-card-hover: #26354d;
+  --bg-input: #0f172a;
+  --border: #2d3b52;
+  --border-strong: #475569;
+  --text-main: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --grid-dot: #1e293b;
+
+  --c-theory: #a78bfa;
+  --c-era1: #d99b66;
+  --c-era2: #f59e0b;
+  --c-era3: #38bdf8;
+  --c-era4: #10b981;
+
+  --c-keep: #22c55e;
+  --c-pending: #eab308;
+  --c-drop: #ef4444;
+  --c-up: #38bdf8;
+  --c-down: #fb923c;
+  --shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="light"] {
+  --bg-body: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8fafc;
+  --bg-input: #f8fafc;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  --grid-dot: #cbd5e1;
+
+  --c-theory: #7c3aed;
+  --c-era1: #9a5b25;
+  --c-era2: #b45309;
+  --c-era3: #0284c7;
+  --c-era4: #059669;
+
+  --c-keep: #16a34a;
+  --c-pending: #ca8a04;
+  --c-drop: #dc2626;
+  --c-up: #0284c7;
+  --c-down: #ea580c;
+  --shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg-body);
+  color: var(--text-main);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+/* ==================== 顶部导航栏 ==================== */
+.topbar {
+  height: 54px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  z-index: 30;
+  flex-shrink: 0;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-logo { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-title { font-weight: 800; font-size: 15px; letter-spacing: 0.3px; }
+.brand-ver { font-size: 11px; color: var(--c-era3); font-weight: 600; }
+
+.main-tabs { display: flex; gap: 6px; }
+.tab-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s;
+}
+.tab-btn:hover { background: var(--bg-card); color: var(--text-main); }
+.tab-btn.active {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border-color: var(--c-era3);
+}
+.badge {
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--c-era3);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.action-btn {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s;
+}
+.action-btn:hover { background: var(--bg-card-hover); border-color: var(--border-strong); }
+.action-btn.small { padding: 5px 10px; font-size: 12px; }
+.action-btn.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+.action-btn.primary:hover { background: #0369a1; }
+.action-btn.danger { color: #f87171; border-color: rgba(239, 68, 68, 0.35); }
+.action-btn.danger:hover { background: rgba(239, 68, 68, 0.15); }
+.diff-badge {
+  background: rgba(255, 255, 255, 0.22);
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+/* ==================== 视图容器 ==================== */
+.view { display: none; flex: 1; flex-direction: column; overflow: hidden; position: relative; }
+.view.active { display: flex; }
+
+/* ==================== 科技树子工具栏 ==================== */
+.subbar {
+  height: 44px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  gap: 10px;
+  z-index: 20;
+  flex-shrink: 0;
+}
+.era-jumps { display: flex; align-items: center; gap: 6px; }
+.subbar-label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+.jump-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.jump-btn:hover { background: var(--bg-card-hover); }
+.jump-btn.era-t { border-left: 3px solid var(--c-theory); }
+.jump-btn.era-1 { border-left: 3px solid var(--c-era1); }
+.jump-btn.era-2 { border-left: 3px solid var(--c-era2); }
+.jump-btn.era-3 { border-left: 3px solid var(--c-era3); }
+
+.subbar-right { display: flex; align-items: center; gap: 8px; }
+.search-input, .select-input {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  outline: none;
+}
+.search-input:focus, .select-input:focus { border-color: var(--c-era3); }
+
+/* 时代总批注抽屉 */
+.era-notes-bar {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  z-index: 19;
+}
+.era-notes-bar.hidden { display: none; }
+.era-note-col { display: flex; flex-direction: column; gap: 5px; }
+.era-note-col label { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.era-note-col textarea {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 7px;
+  font-size: 12px;
+  resize: vertical;
+  min-height: 58px;
+}
+
+/* ==================== 画布区域 ==================== */
+.viewport {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  user-select: none;
+}
+.viewport:active { cursor: grabbing; }
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.connections {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+.conn-path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.8;
+  opacity: 0.45;
+  transition: opacity 0.15s, stroke 0.15s, stroke-width 0.15s;
+}
+.conn-path.up { stroke: var(--c-up); stroke-width: 3; opacity: 1; }
+.conn-path.down { stroke: var(--c-down); stroke-width: 3; opacity: 1; }
+.conn-path.dim { opacity: 0.08; }
+
+.era-zone {
+  position: absolute;
+  border-radius: 14px;
+  border: 1.5px dashed var(--border);
+  background: rgba(148, 163, 184, 0.03);
+  pointer-events: none;
+  z-index: 1;
+}
+.era-zone-label {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  opacity: 0.85;
+}
+
+/* ==================== 科技节点卡片 ==================== */
+.tech-node {
+  position: absolute;
+  width: 226px;
+  height: 76px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  z-index: 5;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  transition: transform 0.12s, border-color 0.15s, opacity 0.15s, box-shadow 0.15s;
+}
+.tech-node:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow);
+  z-index: 10;
+}
+.tech-node.selected {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+  z-index: 15;
+}
+.tech-node.rel-up { border-color: var(--c-up); }
+.tech-node.rel-down { border-color: var(--c-down); }
+.tech-node.dim { opacity: 0.22; }
+.tech-node.st-drop { opacity: 0.45; border-style: dashed; border-color: var(--c-drop); }
+.tech-node.st-pending { border-color: var(--c-pending); }
+
+.node-icon-box {
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(148, 163, 184, 0.1);
+}
+.node-icon-box svg { width: 24px; height: 24px; }
+
+.node-content { flex: 1; min-width: 0; }
+.node-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+.node-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.3;
+}
+.node-note-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #000;
+  font-size: 9px;
+  font-weight: 900;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+}
+.tech-node.has-note .node-note-dot { display: flex; }
+
+.node-new-badge {
+  position: absolute;
+  top: -7px;
+  left: 8px;
+  background: #0284c7;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.canvas-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  color: var(--text-muted);
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* ==================== 右侧详情抽屉 ==================== */
+.inspector {
+  position: absolute;
+  top: 44px;
+  right: -390px;
+  width: 380px;
+  height: calc(100% - 44px);
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  transition: right 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.inspector.open { right: 0; }
+.insp-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.insp-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.insp-icon svg { width: 26px; height: 26px; }
+.insp-titles { flex: 1; min-width: 0; }
+.insp-era { font-size: 11px; font-weight: 700; margin-bottom: 2px; }
+.insp-title { font-size: 16px; font-weight: 800; line-height: 1.25; }
+.close-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 22px;
+  cursor: pointer;
+  line-height: 1;
+}
+.close-btn:hover { color: var(--text-main); }
+
+.insp-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.insp-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 11px 12px;
+}
+.insp-card h4 {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.insp-card p { font-size: 12.5px; line-height: 1.5; color: var(--text-main); }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--c-era3);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.dep-row { font-size: 12px; line-height: 1.5; margin-bottom: 4px; }
+.dep-label { font-weight: 700; }
+.dep-label.up { color: var(--c-up); }
+.dep-label.down { color: var(--c-down); }
+
+.status-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.st-btn {
+  padding: 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+.st-btn.active[data-st="keep"] { background: rgba(34, 197, 94, 0.18); border-color: var(--c-keep); color: var(--c-keep); }
+.st-btn.active[data-st="pending"] { background: rgba(234, 179, 8, 0.18); border-color: var(--c-pending); color: var(--c-pending); }
+.st-btn.active[data-st="drop"] { background: rgba(239, 68, 68, 0.18); border-color: var(--c-drop); color: var(--c-drop); }
+
+.insp-card textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.quick-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.qtag {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.qtag:hover { color: var(--text-main); border-color: var(--c-era3); }
+
+/* ==================== 社会体制视图 ==================== */
+.regime-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 28px;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.regime-top-bar {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+}
+.active-regime-banner {
+  background: var(--bg-card);
+  border: 1.5px solid var(--c-era3);
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.active-regime-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.active-regime-icon svg { width: 34px; height: 34px; }
+.banner-label { font-size: 11px; color: var(--c-era3); font-weight: 700; margin-bottom: 3px; }
+.banner-title { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+.banner-sub { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+
+.regime-global-note {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.regime-global-note label { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.regime-global-note textarea {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 12px;
+  resize: none;
+}
+
+.endgame-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+.endgame-box h3 { font-size: 14px; margin-bottom: 10px; color: var(--c-theory); }
+.endgame-routes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.route-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px 13px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.route-title { font-weight: 800; margin-bottom: 5px; font-size: 13px; }
+.route-war { border-left: 3px solid #ef4444; }
+.route-eco { border-left: 3px solid #eab308; }
+.route-tech { border-left: 3px solid #22c55e; }
+
+.regime-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 16px;
+}
+.regime-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.regime-card.is-active { border-color: var(--c-era3); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22); }
+.regime-card-head { display: flex; align-items: center; gap: 12px; }
+.regime-badge-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.regime-badge-icon svg { width: 26px; height: 26px; }
+.regime-meta { flex: 1; }
+.regime-name { font-size: 15px; font-weight: 800; }
+.regime-tag { font-size: 11px; color: var(--text-muted); }
+.regime-kv { font-size: 12px; line-height: 1.5; color: var(--text-main); }
+.regime-kv b { color: var(--text-muted); }
+.regime-card textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 12px;
+  resize: vertical;
+  min-height: 54px;
+}
+.regime-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* ==================== 资源表视图 ==================== */
+.resource-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px 20px;
+  gap: 12px;
+}
+.res-toolbar { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.res-toolbar .search-input { width: 280px; }
+.res-table-wrap {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.res-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.res-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  z-index: 5;
+}
+.res-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.res-table tr:hover td { background: rgba(148, 163, 184, 0.05); }
+.res-name { font-weight: 700; color: var(--text-main); }
+.res-new-tag {
+  display: inline-block;
+  font-size: 10px;
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--c-era3);
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-left: 5px;
+}
+.res-note-input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.res-note-input:focus { border-color: var(--c-era3); outline: none; }
+
+/* ==================== 弹窗与 Toast ==================== */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.modal.hidden { display: none; }
+.modal-content {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  width: 560px;
+  max-width: 92vw;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+.modal-content.large { width: 780px; }
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.export-mode-toggle { display: flex; gap: 6px; }
+.mode-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mode-btn.active { background: #0284c7; border-color: #0284c7; color: #fff; font-weight: 700; }
+.modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.modal-body textarea {
+  width: 100%;
+  min-height: 320px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.export-summary { font-size: 12px; color: var(--c-era3); font-weight: 600; }
+.modal-tip { font-size: 12px; color: var(--text-muted); }
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+.form-grid { display: flex; flex-direction: column; gap: 10px; }
+.form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); font-weight: 600; }
+.form-grid input, .form-grid select, .form-grid textarea {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  min-height: auto;
+}
+
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: #0284c7;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 12.5px;
+  box-shadow: var(--shadow);
+  z-index: 200;
+}
+.toast.hidden { display: none; }
+
+
+/* ==================== 太空与行星改造参考池视图 (v11) ==================== */
+.spaceref-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px 20px;
+  gap: 12px;
+}
+.spaceref-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.space-game-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.game-tab-btn {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  color: var(--text-muted);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.15s;
+}
+.game-tab-btn:hover { background: var(--bg-card-hover); color: var(--text-main); }
+.game-tab-btn.active { color: var(--text-main); background: var(--bg-card-hover); }
+.game-tab-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+.spaceref-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spaceref-filters .search-input { width: 250px; }
+
+.space-game-banner {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-shrink: 0;
+}
+.space-banner-info h3 { font-size: 15px; font-weight: 800; margin-bottom: 3px; }
+.space-banner-info p { font-size: 12px; color: var(--text-muted); }
+.space-banner-stats {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.stat-keep { color: var(--c-keep); }
+.stat-pending { color: var(--c-pending); }
+.stat-drop { color: var(--c-drop); }
+
+.spaceref-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+  align-content: start;
+  padding-bottom: 20px;
+}
+.sref-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s, opacity 0.15s;
+}
+.sref-card.st-keep { border-color: var(--c-keep); }
+.sref-card.st-pending { border-color: var(--c-pending); }
+.sref-card.st-drop { border-color: var(--c-drop); border-style: dashed; opacity: 0.55; }
+
+.sref-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sref-cat {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--bg-input);
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+.sref-tier {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+.sref-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+.sref-meta {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.sref-meta b { color: var(--text-main); }
+.sref-recipe {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  color: var(--c-era3);
+  line-height: 1.45;
+}
+.sref-actions {
+  display: flex;
+  gap: 6px;
+}
+.sref-st-btn {
+  flex: 1;
+  padding: 5px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sref-st-btn:hover { color: var(--text-main); border-color: var(--border-strong); }
+.sref-st-btn.active[data-st="keep"] { background: rgba(34, 197, 94, 0.18); border-color: var(--c-keep); color: var(--c-keep); }
+.sref-st-btn.active[data-st="pending"] { background: rgba(234, 179, 8, 0.18); border-color: var(--c-pending); color: var(--c-pending); }
+.sref-st-btn.active[data-st="drop"] { background: rgba(239, 68, 68, 0.18); border-color: var(--c-drop); color: var(--c-drop); }
+
+.sref-note {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  outline: none;
+}
+.sref-note:focus { border-color: var(--c-era3); }
+
+.jump-btn.era-4 { border-left: 3px solid var(--c-era4); }
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div id="brandLogo" class="brand-logo"></div>
+      <div class="brand-text">
+        <span class="brand-title">文明演进工作台</span>
+        <span class="brand-ver">v16 · 硬科幻闭环 · 戴森球与拉普拉斯版</span>
+      </div>
+    </div>
+
+    <nav class="main-tabs">
+      <button class="tab-btn active" data-tab="tech">统一科技树 <span id="techCountBadge" class="badge"></span></button>
+      <button class="tab-btn" data-tab="regime">社会体制 <span class="badge">5</span></button>
+      <button class="tab-btn" data-tab="resource">全局资源表 <span id="resCountBadge" class="badge"></span></button>
+    </nav>
+
+    <div class="top-actions">
+      <button id="btnTheme" class="action-btn" title="切换日间/夜间模式">☀️ 日间</button>
+      <button id="btnExport" class="action-btn primary">📤 增量导出 <span id="diffBadge" class="diff-badge">0</span></button>
+      <button id="btnBackup" class="action-btn">💾 备份/恢复</button>
+      <button id="btnClear" class="action-btn danger">🗑️ 清空批注</button>
+    </div>
+  </header>
+
+  <!-- ==================== 视图 1：统一科技树 ==================== -->
+  <section id="view-tech" class="view active">
+    <div class="subbar">
+      <div class="era-jumps">
+        <span class="subbar-label">快速定位：</span>
+        <button class="jump-btn era-t" data-jump="theory">理论科学轨</button>
+        <button class="jump-btn era-1" data-jump="era1">时代一：中世纪</button>
+        <button class="jump-btn era-2" data-jump="era2">时代二：蒸汽电气</button>
+        <button class="jump-btn era-3" data-jump="era3">时代三：现代重工核能</button>
+        <button class="jump-btn era-4" data-jump="era4">时代四：星际与伊甸园</button>
+      </div>
+      <div class="subbar-right">
+        <input id="techSearch" class="search-input" type="text" placeholder="搜索科技节点/解锁项..." />
+        <button id="btnEraNotes" class="action-btn small">📝 时代总批注</button>
+        <button id="btnResetView" class="action-btn small">🎯 重置视角</button>
+      </div>
+    </div>
+
+    <div id="eraNotesDrawer" class="era-notes-bar hidden">
+      <div class="era-note-col">
+        <label>理论科学轨总批注</label>
+        <textarea data-eranote="theory" placeholder="填写理论科学轨的整体修改意见..."></textarea>
+      </div>
+      <div class="era-note-col">
+        <label>时代一：中世纪拓荒总批注</label>
+        <textarea data-eranote="era1" placeholder="填写时代一的整体修改意见..."></textarea>
+      </div>
+      <div class="era-note-col">
+        <label>时代二：蒸汽与电气化总批注</label>
+        <textarea data-eranote="era2" placeholder="填写时代二的整体修改意见..."></textarea>
+      </div>
+      <div class="era-note-col">
+        <label>时代三：现代重工与核能总批注</label>
+        <textarea data-eranote="era3" placeholder="填写时代三的整体修改意见..."></textarea>
+      </div>
+      <div class="era-note-col">
+        <label>时代四：星际殖民与伊甸园总批注</label>
+        <textarea data-eranote="era4" placeholder="填写时代四的整体修改意见..."></textarea>
+      </div>
+    </div>
+
+    <div id="viewport" class="viewport">
+      <div id="world" class="world">
+        <svg id="connections" class="connections"></svg>
+        <div id="eraZones"></div>
+        <div id="nodesLayer"></div>
+      </div>
+      <div class="canvas-hint">左键拖拽画布 · 滚轮缩放 · 点击节点高亮上下游依赖（蓝=前置 / 橙=解锁）并打开批注</div>
+    </div>
+
+    <!-- 右侧节点详情与批注抽屉 -->
+    <aside id="inspector" class="inspector">
+      <div class="insp-header">
+        <div id="inspIcon" class="insp-icon"></div>
+        <div class="insp-titles">
+          <div id="inspEra" class="insp-era"></div>
+          <h2 id="inspTitle" class="insp-title"></h2>
+        </div>
+        <button id="btnCloseInsp" class="close-btn">&times;</button>
+      </div>
+
+      <div class="insp-body">
+        <div class="insp-card">
+          <h4>定位与说明</h4>
+          <p id="inspDesc"></p>
+        </div>
+
+        <div class="insp-card">
+          <h4>解锁建筑 / 物品 / 机制</h4>
+          <div id="inspUnlocks" class="tag-list"></div>
+        </div>
+
+        <div class="insp-card">
+          <h4>依赖关系</h4>
+          <div class="dep-row"><span class="dep-label up">上游前置：</span><span id="inspPrereq"></span></div>
+          <div class="dep-row"><span class="dep-label down">下游解锁：</span><span id="inspNext"></span></div>
+        </div>
+
+        <div class="insp-card">
+          <h4>审核状态</h4>
+          <div class="status-group" id="inspStatusGroup">
+            <button class="st-btn" data-st="keep">保留</button>
+            <button class="st-btn" data-st="pending">待定</button>
+            <button class="st-btn" data-st="drop">删减</button>
+          </div>
+        </div>
+
+        <div class="insp-card">
+          <h4>我的节点批注</h4>
+          <textarea id="inspNote" rows="5" placeholder="输入对该科技的修改意见、前后置调整或新想法..."></textarea>
+          <div class="quick-tags">
+            <button class="qtag" data-text="前置需要调整：">+前置调整</button>
+            <button class="qtag" data-text="需要拆分为两个科技：">+拆分</button>
+            <button class="qtag" data-text="与某科技合并：">+合并</button>
+            <button class="qtag" data-text="补充配方/资源：">+补资源</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ==================== 视图 2：社会体制（单槽位） ==================== -->
+  <section id="view-regime" class="view">
+    <div class="regime-container">
+      <div class="regime-top-bar">
+        <div class="active-regime-banner">
+          <div id="activeRegimeIcon" class="active-regime-icon"></div>
+          <div>
+            <div class="banner-label">当前激活社会体制（单槽位 · 开局默认保守主义）</div>
+            <div id="activeRegimeName" class="banner-title"></div>
+            <div id="activeRegimeRule" class="banner-sub"></div>
+          </div>
+        </div>
+        <div class="regime-global-note">
+          <label>社会体制全局总批注</label>
+          <textarea id="regimeGlobalNote" placeholder="记录体制切换冷却、稳定度代价或整体设计想法..."></textarea>
+        </div>
+      </div>
+
+      <div class="endgame-box">
+        <h3>终局体制【星际共同体】三条统一路线</h3>
+        <div class="endgame-routes">
+          <div class="route-card route-war">
+            <div class="route-title">路线 A：武力统一（单一文明）</div>
+            <p>适用：<strong>集权主义 ➔ 星际殖民主义</strong>（无法走联邦路线）</p>
+            <p>达成条件：军事消灭其余所有文明。</p>
+          </div>
+          <div class="route-card route-eco">
+            <div class="route-title">路线 B：经济吞并（单一文明联邦）</div>
+            <p>适用：<strong>自由主义</strong></p>
+            <p>达成条件：通过贸易与金融渗透，将所有其他文明变为<strong>经济傀儡</strong>。</p>
+          </div>
+          <div class="route-card route-tech">
+            <div class="route-title">路线 C：科技合并（单一文明联邦）</div>
+            <p>适用：<strong>集体主义</strong></p>
+            <p>达成条件：科技领先所有其他文明<strong>整整一个时代</strong>，要求全文明合并。</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="regimeGrid" class="regime-grid"></div>
+    </div>
+  </section>
+
+  <!-- ==================== 视图 3：全局资源表 ==================== -->
+  <section id="view-resource" class="view">
+    <div class="resource-container">
+      <div class="res-toolbar">
+        <input id="resSearch" class="search-input" type="text" placeholder="搜索资源名称、来源或用途..." />
+        <select id="resCatFilter" class="select-input">
+          <option value="all">全部分类</option>
+        </select>
+        <select id="resEraFilter" class="select-input">
+          <option value="all">全部时代</option>
+          <option value="时代一">时代一：中世纪</option>
+          <option value="时代二">时代二：蒸汽电气</option>
+          <option value="时代三">时代三：现代重工核能</option>
+          <option value="时代四">时代四：星际与伊甸园</option>
+        </select>
+        <button id="btnAddRes" class="action-btn primary">＋ 新增自定义资源</button>
+      </div>
+
+      <div class="res-table-wrap">
+        <table class="res-table">
+          <thead>
+            <tr>
+              <th style="width:150px">资源名称</th>
+              <th style="width:95px">所属时代</th>
+              <th style="width:110px">分类</th>
+              <th style="width:170px">产出/解锁来源</th>
+              <th style="width:210px">主要用途</th>
+              <th style="width:95px">状态</th>
+              <th>我的用途与修改批注（行内直接编辑）</th>
+            </tr>
+          </thead>
+          <tbody id="resTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 导出弹窗 ==================== -->
+  <div id="exportModal" class="modal hidden">
+    <div class="modal-content large">
+      <div class="modal-header">
+        <h3>导出批注（Markdown）</h3>
+        <div class="export-mode-toggle">
+          <button id="btnModeDelta" class="mode-btn active">增量导出（省 Token）</button>
+          <button id="btnModeFull" class="mode-btn">全量导出</button>
+        </div>
+        <button class="close-btn" data-close="exportModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="exportSummary" class="export-summary"></div>
+        <textarea id="exportOutput" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCopyExport" class="action-btn primary">📋 一键复制发给 AI</button>
+        <button class="action-btn" data-close="exportModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 备份/恢复弹窗 ==================== -->
+  <div id="backupModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>JSON 批注备份与恢复</h3>
+        <button class="close-btn" data-close="backupModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-tip">可导出当前全部批注为 JSON 文件，或粘贴之前备份的 JSON 进行恢复。</p>
+        <textarea id="backupJsonArea" rows="10" placeholder="粘贴 JSON 备份内容..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button id="btnDownloadJson" class="action-btn primary">⬇️ 下载 JSON 备份</button>
+        <button id="btnImportJson" class="action-btn">⬆️ 从文本框导入恢复</button>
+        <button class="action-btn" data-close="backupModal">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 新增资源弹窗 ==================== -->
+  <div id="addResModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>新增自定义资源</h3>
+        <button class="close-btn" data-close="addResModal">&times;</button>
+      </div>
+      <div class="modal-body form-grid">
+        <label>资源名称 *<input id="newResName" type="text" placeholder="如：稀土矿 / 氦-3" /></label>
+        <label>所属时代
+          <select id="newResEra">
+            <option value="时代一">时代一</option>
+            <option value="时代二">时代二</option>
+            <option value="时代三">时代三</option>
+            <option value="时代四" selected>时代四</option>
+          </select>
+        </label>
+        <label>分类<input id="newResCat" type="text" placeholder="如：矿产 / 能源 / 化工 / 建材" value="矿产" /></label>
+        <label>产出/解锁来源<input id="newResSrc" type="text" placeholder="如：深层采矿" /></label>
+        <label>主要用途<input id="newResUse" type="text" placeholder="如：制造永磁体与芯片" /></label>
+        <label>我的批注<textarea id="newResNote" rows="3" placeholder="可选填写详细规划..."></textarea></label>
+      </div>
+      <div class="modal-footer">
+        <button id="btnConfirmAddRes" class="action-btn primary">确认添加</button>
+        <button class="action-btn" data-close="addResModal">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+// 内联 SVG 矢量图标库（品牌 Logo + 科技节点 + 五大社会体制）
+window.ICONS = {
+  brand: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="18" cy="18" r="7" stroke="#38bdf8"/>
+    <ellipse cx="18" cy="18" rx="15" ry="5.5" transform="rotate(-24 18 18)" stroke="#a78bfa" stroke-width="1.8"/>
+    <circle cx="18" cy="18" r="2.6" fill="#f59e0b" stroke="none"/>
+    <path d="M18 3v3M18 30v3M3 18h3M30 18h3" stroke="#38bdf8" stroke-width="2"/>
+  </svg>`,
+
+  // 理论科学轨
+  math: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16M4 12h6M7 9v6M14 9l6 6M20 9l-6 6"/></svg>`,
+  chem: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/></svg>`,
+  calculus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 4c-2.5 0-3 2-3.5 8S10.5 20 8 20"/><path d="M5 12h14"/></svg>`,
+  physics: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(35 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-35 12 12)"/></svg>`,
+  thermo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/></svg>`,
+  fluid: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8c2.5-2 5.5 2 8 0s5.5-2 10 0M3 14c2.5-2 5.5 2 8 0s5.5-2 10 0M3 20c2.5-2 5.5 2 8 0s5.5-2 10 0"/></svg>`,
+  aero: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 16c6-6 12-6 18-6-2 4-7 7-18 6z"/><path d="M4 9h10M7 6h6"/></svg>`,
+  astro: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 14l14-8 2 3.5-14 8zM10 13l-3 8M12 12l4 9"/></svg>`,
+  volt: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M10 2h4M12 9l-2 4h4l-2 4"/></svg>`,
+  em: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4v9a6 6 0 0 0 12 0V4"/><path d="M6 8h3M15 8h3M12 2v3"/></svg>`,
+  prob: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19c4 0 5-13 9-13s5 13 9 13"/><path d="M12 6v13"/></svg>`,
+  matrix: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4H4v16h2M18 4h2v16h-2"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/></svg>`,
+  bool: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><path d="M8 7h8M7 9l4 6M17 9l-4 6"/></svg>`,
+  agronomy: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21V9M12 13c-4 0-7-3-7-7 4 0 7 3 7 7zM12 11c4 0 7-3 7-7-4 0-7 3-7 7z"/></svg>`,
+  orgchem: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 3 19 7 19 15 12 19 5 15 5 7"/><circle cx="12" cy="11" r="3"/></svg>`,
+  nuclear: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.2"/><path d="M12 10L8.5 4a8 8 0 0 1 7 0L12 10zM10.3 13L3.5 13a8 8 0 0 0 3.5 6.1L10.3 13zM13.7 13l3.3 6.1a8 8 0 0 0 3.5-6.1h-6.8z"/></svg>`,
+  cs: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M8 9l-2 2 2 2M16 9l2 2-2 2M13 8l-2 6"/></svg>`,
+
+  // 时代一：中世纪
+  woodhouse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/></svg>`,
+  warehouse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-5 9 5v11H3V9z"/><rect x="7" y="13" width="4" height="4"/><rect x="13" y="13" width="4" height="4"/></svg>`,
+  stoneTool: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4l6 6-4 2-4-4 2-4zM12 10L4 18l2 2 8-8"/></svg>`,
+  wood: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3L5 12h4l-3 6h12l-3-6h4L12 3zM12 18v4"/></svg>`,
+  berry: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="14" r="3"/><circle cx="15" cy="14" r="3"/><circle cx="12" cy="9" r="3"/><path d="M12 6c0-2 2-3 4-3"/></svg>`,
+  fish: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12c3-4 8-5 13-2l5-3v10l-5-3c-5 3-10 2-13-2z"/><circle cx="8" cy="11.5" r="0.8" fill="currentColor"/></svg>`,
+  charcoal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3c3 4 5 6.5 5 10a5 5 0 0 1-10 0c0-3.5 2-6 5-10z"/><path d="M5 20h14"/></svg>`,
+  brick: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 15h18M10 5v5M15 10v5M9 15v4"/></svg>`,
+  wheat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21V5M12 8l-4-2M12 8l4-2M12 12l-4-2M12 12l4-2M12 16l-4-2M12 16l4-2"/></svg>`,
+  rice: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18h16M7 18c0-5 2-9 5-12M12 18c0-4 2-8 5-10M17 18c0-3 1-5 3-7"/></svg>`,
+  hunt: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 19L19 5M13 5h6v6M5 9c2 4 6 8 10 10"/></svg>`,
+  livestock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="9" width="12" height="7" rx="2"/><path d="M17 10l3-2v4l-3 1M7 16v4M15 16v4M5 11l-2 2"/></svg>`,
+  cloth: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4l4 2h4l4-2 3 4-3 2v10H6V10L3 8l3-4z"/></svg>`,
+  cart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="13" height="7" rx="1"/><path d="M16 12h4l1-2"/><circle cx="7" cy="17" r="2.2"/><circle cx="15" cy="17" r="2.2"/></svg>`,
+  smelt: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 20h12l-2-10H8L6 20z"/><path d="M9 10V6c0-1.5 1.5-3 3-3s3 1.5 3 3v4"/><path d="M10 15h4"/></svg>`,
+  pickaxe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7c4-3 10-3 15 1M12 6l-7 14"/></svg>`,
+  gold: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="4 18 7 12 17 12 20 18"/><polygon points="8 12 10 7 14 7 16 12"/></svg>`,
+  glass: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M12 4v16M4 12h16M7 7l2 2"/></svg>`,
+  sail: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v14M12 4l7 11H12M4 18h16l-2 3H6l-2-3z"/></svg>`,
+  port: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="6" r="2"/><path d="M12 8v12M5 13a7 7 0 0 0 14 0M8 10h8"/></svg>`,
+  beer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8h10v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8z"/><path d="M16 10h2.5a2 2 0 0 1 0 4H16M7 8a3 3 0 0 1 5-2 3 3 0 0 1 4 2"/></svg>`,
+  regime: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19h18M5 19V9l7-5 7 5v10M9 19v-6h6v6"/></svg>`,
+
+  // 时代二：蒸汽与电气化
+  coal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="5 17 8 7 16 6 20 13 15 19"/></svg>`,
+  sulfur: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 3 19 9 16 19 8 19 5 9"/><path d="M12 8v6M9 11h6"/></svg>`,
+  gunpowder: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="14" r="6"/><path d="M14.5 9.5L18 6M19 4l1 1M20 8h2M16 3v2"/></svg>`,
+  copper: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><path d="M19 12h3M2 12h3"/></svg>`,
+  lithium: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="14" height="10" rx="2"/><path d="M18 10h2v4h-2M9 12h4M11 10v4"/></svg>`,
+  steel: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 18h16M12 6v12M8 6v12M16 6v12"/></svg>`,
+  steam: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="6"/><circle cx="12" cy="13" r="2"/><path d="M9 4c0 2 2 2 2 4M14 3c0 2 2 2 2 4"/></svg>`,
+  boiler: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="7" width="14" height="12" rx="3"/><path d="M9 7V4h6v3M9 13h6M12 10v6"/></svg>`,
+  train: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="15" height="9" rx="2"/><path d="M15 7V4h3v3M4 19h16"/><circle cx="8" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></svg>`,
+  power: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg>`,
+  bulb: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.3 1 2.1h5c0-.8.3-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>`,
+  tank: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg>`,
+  concrete: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2M11 21v-3h2v3"/></svg>`,
+  can: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M6 8h12M6 16h12"/></svg>`,
+  steelship: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 16l3 4h14l3-4H2zM5 16V10h10v6M8 10V7h3v3M13 10V8h2v2"/></svg>`,
+  greenhouse: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V11a8 8 0 0 1 16 0v9H4zM12 3v17M4 13h16"/></svg>`,
+
+  // 时代三：现代重工、石化、信息与核能
+  oil: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3C8 9 6 12 6 15a6 6 0 0 0 12 0c0-3-2-6-6-12z"/></svg>`,
+  distill: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M8 8h8M8 13h8M16 7h4M16 12h4M4 16h4"/></svg>`,
+  engine: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="7" width="14" height="10" rx="2"/><path d="M9 4h6M12 4v3M3 10v4M21 10v4M9 12h6"/></svg>`,
+  rubber: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>`,
+  excavator: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="15" width="12" height="4" rx="2"/><path d="M5 15v-4h6v4M11 11l4-5 4 3-1 4"/></svg>`,
+  plane: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`,
+  road: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 20L9 4M18 20L15 4M12 6v3M12 12v3M12 18v2"/></svg>`,
+  conveyor: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="13" width="18" height="6" rx="3"/><circle cx="7" cy="16" r="1.2" fill="currentColor"/><circle cx="12" cy="16" r="1.2" fill="currentColor"/><circle cx="17" cy="16" r="1.2" fill="currentColor"/><rect x="7" y="6" width="6" height="6" rx="1"/></svg>`,
+  fridge: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12M9 6v2M9 13v3"/></svg>`,
+  tnt: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="7" width="14" height="12" rx="1.5"/><path d="M9 7v12M15 7v12M12 7V4l3-1"/></svg>`,
+  hospital: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></svg>`,
+  chip: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>`,
+  titanium: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>`,
+  solar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="18" height="10" rx="1"/><path d="M9 8v10M15 8v10M3 13h18M12 18v3M8 21h8"/></svg>`,
+  rocket: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2c3.5 3 5 7 5 12H7c0-5 1.5-9 5-12z"/><path d="M7 12l-3 4h3M17 12l3 4h-3M10 17l2 4 2-4"/><circle cx="12" cy="9" r="1.5"/></svg>`,
+
+  // 五大社会体制徽章
+  reg_conservative: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4z"/><path d="M9 12h6M12 9v6"/></svg>`,
+  reg_liberal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M5 7h14M6 7l-3 6h6l-3-6zM18 7l-3 6h6l-3-6zM8 21h8"/></svg>`,
+  reg_authoritarian: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15 9 22 9 16.5 13.5 18.5 21 12 16.5 5.5 21 7.5 13.5 2 9 9 9"/></svg>`,
+  reg_collectivist: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/></svg>`,
+  reg_interstellar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-25 12 12)"/><circle cx="18" cy="6" r="1.5" fill="currentColor"/></svg>`
+};
+
+window.getIcon = function(name) {
+  return window.ICONS[name] || window.ICONS.physics;
+};
+
+Object.assign(window.ICONS, {
+  radio: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M19.1 4.9a10 10 0 0 1 0 14.2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>`,
+  iot: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/></svg>`,
+  heli: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M12 6v4M7 10h9l3 3v3H7a3 3 0 0 1 0-6zM3 13h4M6 19h12"/></svg>`,
+  drone: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8 8l8 8M16 8l-8 8"/><rect x="10" y="10" width="4" height="4" rx="1" fill="currentColor"/></svg>`,
+  ai: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9.5" cy="10" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10" r="1.2" fill="currentColor"/><path d="M8.5 15c1 1.2 2.2 1.5 3.5 1.5s2.5-.3 3.5-1.5"/></svg>`,
+  sat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="6" height="6" rx="1" transform="rotate(45 12 12)"/><path d="M3 7l4-4 3 3-4 4-3-3zM14 18l4-4 3 3-4 4-3-3zM8 16l-3 3"/></svg>`,
+  tbm: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="15" cy="12" r="6"/><path d="M15 6v12M9 12h12M3 9h6v6H3z"/></svg>`,
+  recycle: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 19H4.8a2 2 0 0 1-1.7-3l1.4-2.5M11 4.5l1.4-2.5a2 2 0 0 1 3.4 0l1.4 2.5M19.5 13.5l1.4 2.5a2 2 0 0 1-1.7 3H16"/><path d="M7 19l3-3M14 5l3 3M17 16l-3 3"/></svg>`,
+  dna: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3c0 5 10 5 10 10s-10 5-10 8M17 3c0 5-10 5-10 10s10 5 10 8M8 6h8M8 18h8"/></svg>`,
+  quantum: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg>`,
+  elevator: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v20M8 20h8M9 8h6v5H9zM6 4h12"/></svg>`,
+  dome: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18a9 9 0 0 1 18 0H3z"/><path d="M12 9v9M6 14h12"/></svg>`,
+  antimatter: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`,
+  warp: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12c4-6 16-6 20 0-4 6-16 6-20 0z"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3"/></svg>`,
+  eden: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-20 12 12)"/><circle cx="12" cy="12" r="3.5"/><path d="M12 5v2M12 17v2"/></svg>`
+});
+
+</script>
+  <script>
+// 统一科技树数据 v16（硬科幻闭环 · 戴森球与拉普拉斯版 · 理论轨 + 时代一/二/三）
+window.ERA_ZONES = [
+  {
+    "id": "theory",
+    "label": "理论科学轨（学校修建后开启 · 与下方应用列共用 · 严格零折返）",
+    "color": "#a78bfa",
+    "x": 30,
+    "y": 20,
+    "w": 11140,
+    "h": 354
+  },
+  {
+    "id": "era1",
+    "label": "时代一：中世纪拓荒（快速序章 · 终点：社会体制）",
+    "color": "#d99b66",
+    "x": 42,
+    "y": 412,
+    "w": 2152,
+    "h": 838
+  },
+  {
+    "id": "era2",
+    "label": "时代二：蒸汽与电气化（快速过渡 · 终点：电灯泡）",
+    "color": "#f59e0b",
+    "x": 2202,
+    "y": 412,
+    "w": 2422,
+    "h": 838
+  },
+  {
+    "id": "era3",
+    "label": "时代三：化工、自动化流水线与信息核能（起点：原油开采 ➔ 终点：太空火箭）",
+    "color": "#38bdf8",
+    "x": 4632,
+    "y": 412,
+    "w": 3232,
+    "h": 838
+  },
+  {
+    "id": "era4",
+    "label": "时代四：星际重构、戴森球、拉普拉斯与赤道伊甸园（起点：X射线裂解 ➔ 终极：伊甸园）",
+    "color": "#10b981",
+    "x": 7872,
+    "y": 412,
+    "w": 3232,
+    "h": 838
+  }
+];
+
+window.TECH_NODES = [
+  {
+    "id": "e1_berry",
+    "era": "era1",
+    "icon": "berry",
+    "title": "浆果采集",
+    "desc": "采集野生浆果丛，解决拓荒初期村民最基础的口粮供应。",
+    "unlocks": [
+      "采集小屋",
+      "野生浆果"
+    ],
+    "prereq": [],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 0,
+    "row": 0,
+    "x": 60,
+    "y": 458
+  },
+  {
+    "id": "e1_build1",
+    "era": "era1",
+    "icon": "woodhouse",
+    "title": "建造技术 I：木制建筑",
+    "desc": "初始默认拥有。限制为仅能搭建 1 层木结构，无法形成中高密度住宅。",
+    "unlocks": [
+      "1层低密度木屋",
+      "3.5米自然土路",
+      "一级存储前置"
+    ],
+    "prereq": [],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 0,
+    "row": 1,
+    "x": 60,
+    "y": 554
+  },
+  {
+    "id": "e1_stone_tool",
+    "era": "era1",
+    "icon": "stoneTool",
+    "title": "石制工具与抛光技术",
+    "desc": "拾取地表散落石块抛光制作石斧、石镐、石锄；同步附加解锁挖水井（不单列科技）。",
+    "unlocks": [
+      "石斧/石镐/石锄",
+      "挖水井（附加解锁）",
+      "地表拾石采集"
+    ],
+    "prereq": [],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 0,
+    "row": 2,
+    "x": 60,
+    "y": 650
+  },
+  {
+    "id": "e1_storage1",
+    "era": "era1",
+    "icon": "warehouse",
+    "title": "一级存储技术（固体仓库）",
+    "desc": "建造遮风挡雨的木结构固体仓库，集中存放木材、石料、矿石与粮食。",
+    "unlocks": [
+      "固体仓库",
+      "区域物资集散",
+      "二级存储前置"
+    ],
+    "prereq": [
+      "e1_build1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 1,
+    "row": 0,
+    "x": 330,
+    "y": 458
+  },
+  {
+    "id": "e1_wheat",
+    "era": "era1",
+    "icon": "wheat",
+    "title": "小麦、面粉与面包",
+    "desc": "用石锄开垦麦田，风车磨粉烘焙面包，支撑大规模聚落人口。",
+    "unlocks": [
+      "小麦农场",
+      "风车磨坊",
+      "面包房"
+    ],
+    "prereq": [
+      "e1_stone_tool",
+      "e1_berry"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 1,
+    "row": 1,
+    "x": 330,
+    "y": 554
+  },
+  {
+    "id": "e1_wood",
+    "era": "era1",
+    "icon": "wood",
+    "title": "伐木与木板",
+    "desc": "借助石制工具砍伐森林并锯成木板，支撑房屋、渔屋与早期作坊建设。",
+    "unlocks": [
+      "伐木营地",
+      "锯木厂",
+      "原木 ➔ 木板"
+    ],
+    "prereq": [
+      "e1_stone_tool"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 1,
+    "row": 2,
+    "x": 330,
+    "y": 650
+  },
+  {
+    "id": "e1_ferment",
+    "era": "era1",
+    "icon": "beer",
+    "title": "小麦发酵与酒馆",
+    "desc": "中世纪即可开展小麦发酵酿造啤酒并开设酒馆提升精神度；后续为理论农学提供发酵经验。",
+    "unlocks": [
+      "小麦发酵作坊",
+      "酒馆（提升精神度）",
+      "乙醇基础"
+    ],
+    "prereq": [
+      "e1_wheat"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 2,
+    "row": 0,
+    "x": 600,
+    "y": 458
+  },
+  {
+    "id": "e1_charcoal",
+    "era": "era1",
+    "icon": "charcoal",
+    "title": "烧炭窑与砖坯",
+    "desc": "焖烧原木得木炭，并烧制土砖与石砖，开启石质建筑与高温冶炼。",
+    "unlocks": [
+      "烧炭窑（木炭）",
+      "土砖与石砖",
+      "冶炼前置"
+    ],
+    "prereq": [
+      "e1_wood",
+      "e1_stone_tool"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 2,
+    "row": 1,
+    "x": 600,
+    "y": 554
+  },
+  {
+    "id": "e1_fish",
+    "era": "era1",
+    "icon": "fish",
+    "title": "渔屋",
+    "desc": "有了木板后建造临水渔屋捕鱼，为后续造船与港口贸易打下基础。",
+    "unlocks": [
+      "渔夫小屋",
+      "河湖捕鱼"
+    ],
+    "prereq": [
+      "e1_wood"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 2,
+    "row": 2,
+    "x": 600,
+    "y": 650
+  },
+  {
+    "id": "e1_hunt",
+    "era": "era1",
+    "icon": "hunt",
+    "title": "野猪狩猎与肉铺",
+    "desc": "使用石制武器与弓箭狩猎野猪，提供肉食并成为驯化畜牧的前提。",
+    "unlocks": [
+      "猎人小屋",
+      "屠夫肉铺",
+      "石制武器/弓箭"
+    ],
+    "prereq": [
+      "e1_stone_tool",
+      "e1_wood"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 2,
+    "row": 3,
+    "x": 600,
+    "y": 746
+  },
+  {
+    "id": "e1_mine1",
+    "era": "era1",
+    "icon": "pickaxe",
+    "title": "一级挖掘技术（石镐挖掘）",
+    "desc": "利用石镐与木支架突破地表限制，解锁全部基础矿物开采：铁矿、煤矿、铜矿、石灰石、硫矿、锂矿、金矿与沙子（均作为本科技解锁产物，不再单列矿脉科技）。",
+    "unlocks": [
+      "石镐采矿",
+      "铁矿/煤矿/铜矿/石灰石",
+      "硫矿/锂矿/金矿/沙子"
+    ],
+    "prereq": [
+      "e1_stone_tool",
+      "e1_wood"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 2,
+    "row": 4,
+    "x": 600,
+    "y": 842
+  },
+  {
+    "id": "e1_smelt",
+    "era": "era1",
+    "icon": "smelt",
+    "title": "冶炼技术 I（低温烧砖）",
+    "desc": "利用烧炭窑木炭进行低温窑烧，产出建筑用土砖与石砖，引出二级建造与高温冶炼技术 II。",
+    "unlocks": [
+      "低温砖窑",
+      "土砖与石砖",
+      "冶炼技术 II 前置"
+    ],
+    "prereq": [
+      "e1_charcoal",
+      "e1_mine1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 3,
+    "row": 0,
+    "x": 870,
+    "y": 458
+  },
+  {
+    "id": "e1_livestock",
+    "era": "era1",
+    "icon": "livestock",
+    "title": "畜牧业",
+    "desc": "驯化野生动物，解锁牧羊、牧马、牧牛三大分支。",
+    "unlocks": [
+      "牧羊场",
+      "牧马场",
+      "牧牛场"
+    ],
+    "prereq": [
+      "e1_hunt"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 3,
+    "row": 1,
+    "x": 870,
+    "y": 554
+  },
+  {
+    "id": "e1_build2",
+    "era": "era1",
+    "icon": "brick",
+    "title": "建造技术 II：石质砖瓦",
+    "desc": "使用土砖、石砖与抛光石建造多层石屋与石质道路。",
+    "unlocks": [
+      "中密度石屋住宅",
+      "石质道路",
+      "港口/城堡前置"
+    ],
+    "prereq": [
+      "e1_smelt"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 4,
+    "row": 0,
+    "x": 1140,
+    "y": 458
+  },
+  {
+    "id": "e1_cloth",
+    "era": "era1",
+    "icon": "cloth",
+    "title": "手工业：织布、棉衣与马车",
+    "desc": "牧羊配手工业产出布匹棉衣，牧马配手工业解锁马车与陆路物流。",
+    "unlocks": [
+      "织布坊/裁缝铺",
+      "马车与马车物流",
+      "帆布前置"
+    ],
+    "prereq": [
+      "e1_livestock",
+      "e1_wood"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 4,
+    "row": 1,
+    "x": 1140,
+    "y": 554
+  },
+  {
+    "id": "e1_smelt2",
+    "era": "era1",
+    "icon": "smelt",
+    "title": "冶炼技术 II（铁器与高炉）",
+    "desc": "高温鼓风高炉冶炼铁矿石，正式打造铁制工具与铁质武器，并支撑玻璃、黄金冶炼与后续炼钢。",
+    "unlocks": [
+      "炼铁高炉",
+      "铁匠铺",
+      "铁制工具/铁质武器"
+    ],
+    "prereq": [
+      "e1_smelt",
+      "e1_mine1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 4,
+    "row": 2,
+    "x": 1140,
+    "y": 650
+  },
+  {
+    "id": "e1_plow",
+    "era": "era1",
+    "icon": "wheat",
+    "title": "牛耕耕地",
+    "desc": "牧牛结合铁制犁具大幅提升耕作效率（小麦并非绝对前置，人力亦可耕作）。",
+    "unlocks": [
+      "铁犁牛耕",
+      "大面积农田"
+    ],
+    "prereq": [
+      "e1_livestock",
+      "e1_smelt2"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 5,
+    "row": 0,
+    "x": 1410,
+    "y": 458
+  },
+  {
+    "id": "e1_sail",
+    "era": "era1",
+    "icon": "sail",
+    "title": "帆船",
+    "desc": "木板结合帆布打造木质帆船，是建造港口与跨海航行的必要前置。",
+    "unlocks": [
+      "木质帆船",
+      "近海航行",
+      "港口前置"
+    ],
+    "prereq": [
+      "e1_fish",
+      "e1_cloth"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 5,
+    "row": 1,
+    "x": 1410,
+    "y": 554
+  },
+  {
+    "id": "e1_glass",
+    "era": "era1",
+    "icon": "glass",
+    "title": "沙子冶炼与玻璃（含窗户）",
+    "desc": "高温熔炼沙子制成玻璃，窗户作为解锁物品附属产出，不再单列科技。",
+    "unlocks": [
+      "玻璃厂",
+      "窗户（附属物品）",
+      "光学镜片/混凝土前置"
+    ],
+    "prereq": [
+      "e1_smelt2",
+      "e1_mine1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 5,
+    "row": 2,
+    "x": 1410,
+    "y": 650
+  },
+  {
+    "id": "e1_gold",
+    "era": "era1",
+    "icon": "gold",
+    "title": "黄金冶炼与高权重贸易",
+    "desc": "独立于金矿开采的贵金属精炼与贸易体系，提炼黄金作为跨文明极高权重硬通货与金融储备。",
+    "unlocks": [
+      "金矿冶炼",
+      "黄金（极高贸易权重）"
+    ],
+    "prereq": [
+      "e1_smelt2",
+      "e1_mine1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 5,
+    "row": 3,
+    "x": 1410,
+    "y": 746
+  },
+  {
+    "id": "e1_port",
+    "era": "era1",
+    "icon": "port",
+    "title": "港口与航海",
+    "desc": "依托帆船与二级建造修建港口，开启跨大洲贸易路线与海上登陆作战。",
+    "unlocks": [
+      "海港码头",
+      "跨大洲贸易航线",
+      "两栖登陆作战"
+    ],
+    "prereq": [
+      "e1_sail",
+      "e1_build2"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 6,
+    "row": 0,
+    "x": 1680,
+    "y": 458
+  },
+  {
+    "id": "e1_regime",
+    "era": "era1",
+    "icon": "regime",
+    "title": "社会体制（跨入时代二标志）",
+    "desc": "时代一迈向时代二的基石标志！解锁政府、学校、贸易站、前哨站与城堡攻防；修建学校后正式开启顶部【理论科学轨】研究。",
+    "unlocks": [
+      "政府 / 学校（开启理论研究）",
+      "贸易站 / 前哨站",
+      "社会体制单槽位面板"
+    ],
+    "prereq": [
+      "e1_build2",
+      "e1_smelt2",
+      "e1_cloth",
+      "e1_port"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 7,
+    "row": 0,
+    "x": 1950,
+    "y": 458
+  },
+  {
+    "id": "e2_sulfur",
+    "era": "era2",
+    "icon": "sulfur",
+    "title": "硝石提炼",
+    "desc": "利用畜牧业牲畜粪便与腐殖土提炼硝石（硫矿已由一级挖掘直接产出），是黑火药与基础化学的核心原料。",
+    "unlocks": [
+      "硝石提炼场",
+      "火药/基础化学前置"
+    ],
+    "prereq": [
+      "e1_livestock",
+      "e1_regime"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 8,
+    "row": 0,
+    "x": 2220,
+    "y": 458
+  },
+  {
+    "id": "t_math",
+    "era": "theory",
+    "icon": "math",
+    "title": "基础数学与几何",
+    "desc": "修建学校后开启的首个理论学科，涵盖计数、比例、几何测量与化学计量基础。",
+    "unlocks": [
+      "基础几何测量",
+      "账簿记账",
+      "理论科学前置"
+    ],
+    "prereq": [
+      "e1_regime"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 8,
+    "row": 0,
+    "x": 2220,
+    "y": 64
+  },
+  {
+    "id": "e2_steel",
+    "era": "era2",
+    "icon": "steel",
+    "title": "钢梁冶炼",
+    "desc": "铁矿配煤炭转炉炼钢轧制钢梁，是三级高密度建筑、铁轨与钢船的骨架。",
+    "unlocks": [
+      "炼钢厂",
+      "钢梁/钢板",
+      "钢轨"
+    ],
+    "prereq": [
+      "e1_smelt2",
+      "e1_regime"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 8,
+    "row": 1,
+    "x": 2220,
+    "y": 554
+  },
+  {
+    "id": "e2_gunpowder",
+    "era": "era2",
+    "icon": "gunpowder",
+    "title": "黑火药与热武器（武器 II）",
+    "desc": "硝石 + 木炭 + 硫磺配制黑火药，跨入火枪火炮等二级热武器与初级爆破。",
+    "unlocks": [
+      "黑火药作坊",
+      "热武器（二级武器）",
+      "初级开山爆破"
+    ],
+    "prereq": [
+      "e2_sulfur",
+      "e1_charcoal"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 9,
+    "row": 0,
+    "x": 2490,
+    "y": 458
+  },
+  {
+    "id": "t_agronomy",
+    "era": "theory",
+    "icon": "agronomy",
+    "title": "农学（理论）",
+    "desc": "整合灌溉、畜牧与耕作经验，研究作物育种、土壤氮循环与硝石提炼。",
+    "unlocks": [
+      "作物轮作",
+      "硝石提炼理论",
+      "现代温室前置"
+    ],
+    "prereq": [
+      "t_math",
+      "e1_plow",
+      "e1_livestock",
+      "e1_ferment"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 9,
+    "row": 0,
+    "x": 2490,
+    "y": 64
+  },
+  {
+    "id": "t_calc",
+    "era": "theory",
+    "icon": "calculus",
+    "title": "微积分",
+    "desc": "处理连续变化率与积分的数学工具，经典力学与工程学的核心支柱。",
+    "unlocks": [
+      "高等数学推导",
+      "经典物理前置"
+    ],
+    "prereq": [
+      "t_math"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 9,
+    "row": 1,
+    "x": 2490,
+    "y": 156
+  },
+  {
+    "id": "t_chem",
+    "era": "theory",
+    "icon": "chem",
+    "title": "基础化学",
+    "desc": "基于数学数量关系的化学式与物质反应规律。",
+    "unlocks": [
+      "酸碱反应",
+      "元素配比",
+      "化学实验台"
+    ],
+    "prereq": [
+      "t_math",
+      "e2_sulfur"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 9,
+    "row": 2,
+    "x": 2490,
+    "y": 248
+  },
+  {
+    "id": "e2_greenhouse",
+    "era": "era2",
+    "icon": "greenhouse",
+    "title": "基础农耕与现代温室",
+    "desc": "由理论农学与玻璃结合升级，无视季节稳定产出多样化高产农作物。",
+    "unlocks": [
+      "灌溉农田",
+      "玻璃温室",
+      "全天候农业供给"
+    ],
+    "prereq": [
+      "t_agronomy",
+      "e1_glass"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 10,
+    "row": 0,
+    "x": 2760,
+    "y": 458
+  },
+  {
+    "id": "t_physics",
+    "era": "theory",
+    "icon": "physics",
+    "title": "经典物理（牛顿力学）",
+    "desc": "力学三大定律与万有引力，支撑机械设计、三级建筑与天文学。",
+    "unlocks": [
+      "工程力学",
+      "机械设计",
+      "三级建造理论支柱"
+    ],
+    "prereq": [
+      "t_calc",
+      "e1_build2"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 10,
+    "row": 0,
+    "x": 2760,
+    "y": 64
+  },
+  {
+    "id": "e2_build3",
+    "era": "era2",
+    "icon": "concrete",
+    "title": "建造技术 III：水泥与钢筋混凝土",
+    "desc": "钢梁 + 石灰石水泥 + 玻璃 + 经典物理力学，解锁高密度现代建筑与三级住宅。",
+    "unlocks": [
+      "水泥窑/搅拌站",
+      "钢筋混凝土",
+      "三级高密度住宅"
+    ],
+    "prereq": [
+      "e2_steel",
+      "e1_glass",
+      "t_physics"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 11,
+    "row": 0,
+    "x": 3030,
+    "y": 458
+  },
+  {
+    "id": "t_astro",
+    "era": "theory",
+    "icon": "astro",
+    "title": "天文学",
+    "desc": "结合经典力学与光学玻璃望远镜，探索天体轨道与精密历法。",
+    "unlocks": [
+      "天文台",
+      "远洋精准导航",
+      "轨道力学前置"
+    ],
+    "prereq": [
+      "t_physics",
+      "e1_glass"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 11,
+    "row": 0,
+    "x": 3030,
+    "y": 64
+  },
+  {
+    "id": "t_fluid",
+    "era": "theory",
+    "icon": "fluid",
+    "title": "流体力学",
+    "desc": "研究液体与气体流动规律，是钢制巨轮、管网工程与航空的基础。",
+    "unlocks": [
+      "船体水动力",
+      "管网流体设计",
+      "空气动力学前置"
+    ],
+    "prereq": [
+      "t_physics"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 11,
+    "row": 1,
+    "x": 3030,
+    "y": 156
+  },
+  {
+    "id": "t_thermo",
+    "era": "theory",
+    "icon": "thermo",
+    "title": "热力学",
+    "desc": "研究热功转换、熵与能量守恒，指导高效蒸汽机、内燃机与制冷技术。",
+    "unlocks": [
+      "卡诺循环",
+      "热机效率优化",
+      "制冷循环理论"
+    ],
+    "prereq": [
+      "t_physics",
+      "t_calc"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 11,
+    "row": 2,
+    "x": 3030,
+    "y": 248
+  },
+  {
+    "id": "e2_storage2",
+    "era": "era2",
+    "icon": "tank",
+    "title": "二级存储技术（液体及气体存储）",
+    "desc": "起初用于储存淡水，由一级固体存储与钢筋混凝土共同演进，后续支持原油、柴油与各类化工气液储罐。",
+    "unlocks": [
+      "大型液体储罐",
+      "高压气体球罐",
+      "化工/石化缓冲库"
+    ],
+    "prereq": [
+      "e1_storage1",
+      "e2_build3"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 12,
+    "row": 0,
+    "x": 3300,
+    "y": 458
+  },
+  {
+    "id": "t_aero",
+    "era": "theory",
+    "icon": "aero",
+    "title": "空气动力学",
+    "desc": "流体力学在高速气流下的分支，直接解锁机翼升力与飞机设计。",
+    "unlocks": [
+      "风洞实验",
+      "机翼升力公式",
+      "飞机前置"
+    ],
+    "prereq": [
+      "t_fluid"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 12,
+    "row": 0,
+    "x": 3300,
+    "y": 64
+  },
+  {
+    "id": "e2_steam",
+    "era": "era2",
+    "icon": "steam",
+    "title": "蒸汽马达与蒸汽机",
+    "desc": "矿坑抽水演进为通用旋转蒸汽机，解锁蒸汽马车、蒸汽拖拉机与工业动力。",
+    "unlocks": [
+      "蒸汽抽水机",
+      "通用蒸汽马达",
+      "蒸汽马车/蒸汽拖拉机"
+    ],
+    "prereq": [
+      "e2_steel",
+      "t_thermo"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 12,
+    "row": 1,
+    "x": 3300,
+    "y": 554
+  },
+  {
+    "id": "t_prob",
+    "era": "theory",
+    "icon": "prob",
+    "title": "概率论与统计力学",
+    "desc": "从基础数学独立演进并在热力学统计中成熟，支撑核物理与信息论。",
+    "unlocks": [
+      "统计力学",
+      "质量抽检",
+      "核物理前置"
+    ],
+    "prereq": [
+      "t_math",
+      "t_thermo"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 12,
+    "row": 1,
+    "x": 3300,
+    "y": 156
+  },
+  {
+    "id": "e2_boiler",
+    "era": "era2",
+    "icon": "boiler",
+    "title": "锅炉与蒸汽发电",
+    "desc": "已取消高压/低压蒸汽区分。统一蒸汽锅炉直接驱动汽轮机，衔接一级发电。",
+    "unlocks": [
+      "统一工业蒸汽锅炉",
+      "蒸汽汽轮机",
+      "一级发电前置"
+    ],
+    "prereq": [
+      "e2_steam"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 13,
+    "row": 0,
+    "x": 3570,
+    "y": 458
+  },
+  {
+    "id": "t_volt",
+    "era": "theory",
+    "icon": "volt",
+    "title": "初等电学（伏打电堆）",
+    "desc": "通过化学电池首次获得稳定电流，是电磁学与电化学的直接起点。",
+    "unlocks": [
+      "伏打电堆",
+      "初级直流电",
+      "电磁学前置"
+    ],
+    "prereq": [
+      "t_chem",
+      "e2_steam"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 13,
+    "row": 0,
+    "x": 3570,
+    "y": 64
+  },
+  {
+    "id": "e2_steelship",
+    "era": "era2",
+    "icon": "steelship",
+    "title": "钢制舰船（蒸汽船：货轮与战船）",
+    "desc": "钢铁、机械、流体力学与热力学结合，木质帆船全面进化为远洋钢制舰船。",
+    "unlocks": [
+      "钢制远洋货轮",
+      "钢制战列舰",
+      "跨洋大规模物流"
+    ],
+    "prereq": [
+      "e1_sail",
+      "e2_steam",
+      "t_fluid",
+      "t_calc"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 13,
+    "row": 1,
+    "x": 3570,
+    "y": 554
+  },
+  {
+    "id": "e2_train",
+    "era": "era2",
+    "icon": "train",
+    "title": "蒸汽火车与铁路网",
+    "desc": "蒸汽马达结合钢轨开启大宗重物陆路干线运输，后续可由内燃机升级。",
+    "unlocks": [
+      "蒸汽火车头",
+      "铁路货运站",
+      "内燃机火车前置"
+    ],
+    "prereq": [
+      "e2_steam",
+      "e2_steel"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 13,
+    "row": 2,
+    "x": 3570,
+    "y": 650
+  },
+  {
+    "id": "t_em",
+    "era": "theory",
+    "icon": "em",
+    "title": "电磁学",
+    "desc": "由初等电学与经典物理共同演进，揭示电磁感应与麦克斯韦方程组。",
+    "unlocks": [
+      "电磁感应原理",
+      "发电机/电动机理论",
+      "无线电前置"
+    ],
+    "prereq": [
+      "t_volt",
+      "t_physics",
+      "e2_boiler"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 14,
+    "row": 0,
+    "x": 3840,
+    "y": 64
+  },
+  {
+    "id": "e2_power1",
+    "era": "era2",
+    "icon": "power",
+    "title": "一级能源技术（燃煤/燃油火电）",
+    "desc": "蒸汽驱动叠加电磁学原理实现大规模发电，原料可灵活选择煤炭或原油。",
+    "unlocks": [
+      "火力发电厂（煤/油双燃料）",
+      "高压输电网",
+      "区域工业电气化"
+    ],
+    "prereq": [
+      "e2_boiler",
+      "t_em"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 15,
+    "row": 0,
+    "x": 4110,
+    "y": 458
+  },
+  {
+    "id": "t_bool",
+    "era": "theory",
+    "icon": "bool",
+    "title": "布尔代数与图论",
+    "desc": "继电器控制电路将布尔逻辑工程化，图论用于路网与管线拓扑优化。",
+    "unlocks": [
+      "继电器逻辑控制",
+      "路网/管线拓扑算法",
+      "计算机前置"
+    ],
+    "prereq": [
+      "t_math",
+      "t_physics",
+      "t_em"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 15,
+    "row": 0,
+    "x": 4110,
+    "y": 64
+  },
+  {
+    "id": "t_linalg",
+    "era": "theory",
+    "icon": "matrix",
+    "title": "线性代数",
+    "desc": "源于基础数学并在电磁学多支路电路矩阵求解中爆发式发展。",
+    "unlocks": [
+      "电路矩阵求解",
+      "结构有限元",
+      "计算机/核物理前置"
+    ],
+    "prereq": [
+      "t_math",
+      "t_em"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 15,
+    "row": 1,
+    "x": 4110,
+    "y": 156
+  },
+  {
+    "id": "t_radio",
+    "era": "theory",
+    "icon": "radio",
+    "title": "无线电技术",
+    "desc": "前置仅为电磁学（不依赖计算机），与计算机科学为两条独立分支，解锁顺序自由。",
+    "unlocks": [
+      "无线电广播",
+      "远程无线通讯",
+      "移动通讯前置"
+    ],
+    "prereq": [
+      "t_em"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 15,
+    "row": 2,
+    "x": 4110,
+    "y": 248
+  },
+  {
+    "id": "e2_bulb",
+    "era": "era2",
+    "icon": "bulb",
+    "title": "电灯泡与城市照明（跨入时代三标志）",
+    "desc": "玻璃泡壳配碳丝接入电网，实现全天候夜间作业与现代城市亮化。",
+    "unlocks": [
+      "电灯泡工厂",
+      "城市路灯照明",
+      "夜间产能加成"
+    ],
+    "prereq": [
+      "e2_power1",
+      "e1_glass"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 16,
+    "row": 0,
+    "x": 4380,
+    "y": 458
+  },
+  {
+    "id": "t_cs",
+    "era": "theory",
+    "icon": "cs",
+    "title": "计算机科学",
+    "desc": "综合离散/布尔、微积分、概率论与线性代数，开启编程与自动化时代。",
+    "unlocks": [
+      "算法与编程语言",
+      "单片机前置",
+      "数字逻辑架构"
+    ],
+    "prereq": [
+      "t_calc",
+      "t_prob",
+      "t_linalg",
+      "t_bool"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 16,
+    "row": 0,
+    "x": 4380,
+    "y": 64
+  },
+  {
+    "id": "t_nucphys",
+    "era": "theory",
+    "icon": "nuclear",
+    "title": "核物理学",
+    "desc": "结合热力学、线性代数与概率论，揭示原子核裂变与聚变能量释放。",
+    "unlocks": [
+      "链式反应理论",
+      "同位素分离原理",
+      "核能/核武器前置"
+    ],
+    "prereq": [
+      "t_thermo",
+      "t_linalg",
+      "t_prob"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 16,
+    "row": 1,
+    "x": 4380,
+    "y": 156
+  },
+  {
+    "id": "e3_oil",
+    "era": "era3",
+    "icon": "oil",
+    "title": "原油开采",
+    "desc": "时代三化工与现代重工的起点！开采地下油田获取原油，开启有机化学与石化分馏体系。",
+    "unlocks": [
+      "抽油机（Oil Pump）",
+      "原油管线",
+      "石化工业起点"
+    ],
+    "prereq": [
+      "e2_bulb",
+      "e2_storage2"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 17,
+    "row": 0,
+    "x": 4650,
+    "y": 458
+  },
+  {
+    "id": "e3_airsep",
+    "era": "era3",
+    "icon": "fluid",
+    "title": "空气分离",
+    "desc": "深冷空分塔从空气中提取高纯度氮气与氧气，供给合成氨、炼钢与火箭。",
+    "unlocks": [
+      "空气分离塔",
+      "氮气（N2）",
+      "氧气（O2）"
+    ],
+    "prereq": [
+      "e2_power1",
+      "e2_storage2",
+      "e3_oil"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 18,
+    "row": 0,
+    "x": 4920,
+    "y": 458
+  },
+  {
+    "id": "t_orgchem",
+    "era": "theory",
+    "icon": "orgchem",
+    "title": "有机化学",
+    "desc": "在原油开采、基础化学与热力学基础上建立（无需电学），直接指导基础原油蒸馏、化纤塑料与有机药物。",
+    "unlocks": [
+      "高分子合成理论",
+      "有机药物研发",
+      "精细化工"
+    ],
+    "prereq": [
+      "t_chem",
+      "t_calc",
+      "t_thermo",
+      "e3_oil"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 18,
+    "row": 0,
+    "x": 4920,
+    "y": 64
+  },
+  {
+    "id": "e3_desal",
+    "era": "era3",
+    "icon": "fluid",
+    "title": "海水淡化与盐水",
+    "desc": "利用工业蒸汽热力淡化海水（无需电力），产出工业淡水与浓盐水支撑后续电解化工。",
+    "unlocks": [
+      "热力海水淡化器",
+      "工业淡水",
+      "浓盐水"
+    ],
+    "prereq": [
+      "e2_boiler",
+      "e2_storage2",
+      "e3_oil"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 18,
+    "row": 1,
+    "x": 4920,
+    "y": 554
+  },
+  {
+    "id": "e3_food_proc",
+    "era": "era3",
+    "icon": "wheat",
+    "title": "工厂化与饲料养殖",
+    "desc": "工业化生产动物饲料并建立高密度现代养殖场（肉蛋禽类），稳定供给高密度城市与外星穹顶。",
+    "unlocks": [
+      "食品加工厂",
+      "养鸡场/肉蛋香肠",
+      "高效率人口口粮"
+    ],
+    "prereq": [
+      "e2_greenhouse",
+      "e2_power1",
+      "e3_oil"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 18,
+    "row": 2,
+    "x": 4920,
+    "y": 650
+  },
+  {
+    "id": "e3_coking",
+    "era": "era3",
+    "icon": "charcoal",
+    "title": "炼焦厂与甲苯分馏",
+    "desc": "煤炭干馏产出焦炭、石墨与煤焦油，进一步分馏提取 TNT 核心原料甲苯。",
+    "unlocks": [
+      "炼焦炉",
+      "煤焦油 ➔ 甲苯",
+      "工业石墨"
+    ],
+    "prereq": [
+      "e2_steel",
+      "e3_oil"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 18,
+    "row": 3,
+    "x": 4920,
+    "y": 746
+  },
+  {
+    "id": "e3_dist0",
+    "era": "era3",
+    "icon": "distill",
+    "title": "基础原油蒸馏",
+    "desc": "应用有机化学原理优化原油初炼分馏工艺，高效制取基础柴油，快速启动早期柴油机械并伴生废气与废水。",
+    "unlocks": [
+      "基础蒸馏器",
+      "初级柴油",
+      "废气/废水副产"
+    ],
+    "prereq": [
+      "e3_oil",
+      "t_orgchem"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 19,
+    "row": 0,
+    "x": 5190,
+    "y": 458
+  },
+  {
+    "id": "t_bio",
+    "era": "theory",
+    "icon": "dna",
+    "title": "生物学",
+    "desc": "由理论农学与有机化学共同演进，揭示细胞、遗传与生命代谢规律。",
+    "unlocks": [
+      "微生物学",
+      "医学前置",
+      "生态学前置"
+    ],
+    "prereq": [
+      "t_agronomy",
+      "t_orgchem"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 19,
+    "row": 0,
+    "x": 5190,
+    "y": 64
+  },
+  {
+    "id": "e3_electrolysis",
+    "era": "era3",
+    "icon": "chem",
+    "title": "电解制氯与氢",
+    "desc": "通电电解浓盐水或淡水，生产氯气（造塑料/提钛）与氢气（合成氨/裂化）。",
+    "unlocks": [
+      "工业电解槽",
+      "氯气（Cl2）",
+      "氢气（H2）"
+    ],
+    "prereq": [
+      "e3_desal",
+      "e2_power1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 19,
+    "row": 1,
+    "x": 5190,
+    "y": 554
+  },
+  {
+    "id": "e3_acid",
+    "era": "era3",
+    "icon": "chem",
+    "title": "硫酸与氢氟酸",
+    "desc": "硫磺制浓硫酸、萤石制氢氟酸，是硝化炸药、铀矿浸出与晶圆蚀刻的血液。",
+    "unlocks": [
+      "硫酸工厂",
+      "氢氟酸产线",
+      "强酸工业原料"
+    ],
+    "prereq": [
+      "e1_mine1",
+      "e3_airsep"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 19,
+    "row": 2,
+    "x": 5190,
+    "y": 650
+  },
+  {
+    "id": "e3_dist1",
+    "era": "era3",
+    "icon": "distill",
+    "title": "原油蒸馏 I 阶段（重油/中油）",
+    "desc": "独立一级分馏塔：产重油（铺设现代沥青公路）、中油与酸性水。",
+    "unlocks": [
+      "蒸馏塔 I",
+      "重油（沥青原料）",
+      "中油 / 酸性水"
+    ],
+    "prereq": [
+      "e3_dist0"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 20,
+    "row": 0,
+    "x": 5460,
+    "y": 458
+  },
+  {
+    "id": "t_ecology",
+    "era": "theory",
+    "icon": "agronomy",
+    "title": "生态学",
+    "desc": "由生物学演进，研究封闭生态系统与大气循环，直接支撑生态穹顶与行星大气改造。",
+    "unlocks": [
+      "封闭生态循环",
+      "生态穹顶理论",
+      "行星改造学前置"
+    ],
+    "prereq": [
+      "t_bio"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 20,
+    "row": 0,
+    "x": 5460,
+    "y": 64
+  },
+  {
+    "id": "e3_ammonia",
+    "era": "era3",
+    "icon": "chem",
+    "title": "合成氨、化肥与浓硝酸",
+    "desc": "氮气 + 氢气合成氨气；一方面生产高效化肥，另一方面催化氧化制浓硝酸。",
+    "unlocks": [
+      "合成氨工厂",
+      "化肥 I/II",
+      "氨氧化浓硝酸产线"
+    ],
+    "prereq": [
+      "e3_airsep",
+      "e3_electrolysis"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 20,
+    "row": 1,
+    "x": 5460,
+    "y": 554
+  },
+  {
+    "id": "t_medicine",
+    "era": "theory",
+    "icon": "hospital",
+    "title": "医学（理论）",
+    "desc": "由生物学演进，系统研究人体解剖、病理与药理机制，直接支撑有机药物与一级医院。",
+    "unlocks": [
+      "现代药理学",
+      "临床医疗体系",
+      "一级医院前置"
+    ],
+    "prereq": [
+      "t_bio"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 20,
+    "row": 1,
+    "x": 5460,
+    "y": 156
+  },
+  {
+    "id": "e3_ice",
+    "era": "era3",
+    "icon": "engine",
+    "title": "内燃机",
+    "desc": "原油燃料与蒸汽马达机械结构融合，高功重比动力核心，驱动现代载具。",
+    "unlocks": [
+      "内燃机工厂",
+      "内燃机核心模块",
+      "现代交通动力起点"
+    ],
+    "prereq": [
+      "e3_dist0",
+      "e2_steam",
+      "t_thermo"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 20,
+    "row": 2,
+    "x": 5460,
+    "y": 650
+  },
+  {
+    "id": "e2_libattery",
+    "era": "era3",
+    "icon": "lithium",
+    "title": "锂电池制造",
+    "desc": "涉及强酸化工工艺，归属时代三！结合锂矿、硫酸与初等电学制造高密度储能锂电池。",
+    "unlocks": [
+      "锂电池工厂",
+      "移动储能模块",
+      "电网调峰/电子设备前置"
+    ],
+    "prereq": [
+      "e1_mine1",
+      "t_volt",
+      "e3_acid"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 20,
+    "row": 3,
+    "x": 5460,
+    "y": 746
+  },
+  {
+    "id": "e3_poly_si",
+    "era": "era3",
+    "icon": "glass",
+    "title": "高纯多晶硅提炼",
+    "desc": "石英砂与酸类反应还原提纯多晶硅，为硅片、太阳能板与芯片提供基底。",
+    "unlocks": [
+      "多晶硅还原炉",
+      "电子级多晶硅"
+    ],
+    "prereq": [
+      "e1_glass",
+      "e3_acid"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 20,
+    "row": 4,
+    "x": 5460,
+    "y": 842
+  },
+  {
+    "id": "e3_asphalt",
+    "era": "era3",
+    "icon": "road",
+    "title": "沥青公路与现代立体路网",
+    "desc": "利用蒸馏 I 产出的重油铺设双向多车道沥青高速与立交桥，实现客货分离。",
+    "unlocks": [
+      "重油沥青搅拌",
+      "7米+/多车道沥青高速",
+      "立体立交桥"
+    ],
+    "prereq": [
+      "e3_dist1",
+      "e2_build3"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 21,
+    "row": 0,
+    "x": 5730,
+    "y": 458
+  },
+  {
+    "id": "e3_dist2",
+    "era": "era3",
+    "icon": "distill",
+    "title": "原油蒸馏 II 阶段（柴油/轻油）",
+    "desc": "独立二级分馏塔：将中油精细分馏为车用柴油与轻油。",
+    "unlocks": [
+      "蒸馏塔 II",
+      "高品质柴油",
+      "轻油"
+    ],
+    "prereq": [
+      "e3_dist1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 21,
+    "row": 1,
+    "x": 5730,
+    "y": 554
+  },
+  {
+    "id": "e3_plane",
+    "era": "era3",
+    "icon": "heli",
+    "title": "飞行器",
+    "desc": "由空气动力学与内燃机解锁的初级航空科技，解锁物品为直升机；后续结合物联网演进为无人机与客运飞机跑道。",
+    "unlocks": [
+      "直升机",
+      "停机坪",
+      "无人机/民航前置"
+    ],
+    "prereq": [
+      "t_aero",
+      "e3_ice"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 21,
+    "row": 2,
+    "x": 5730,
+    "y": 650
+  },
+  {
+    "id": "e3_dtrain",
+    "era": "era3",
+    "icon": "train",
+    "title": "内燃机火车",
+    "desc": "由蒸汽火车与内燃机直接升级，牵引力与时速大幅跃升且免去沿途加煤加水。",
+    "unlocks": [
+      "内燃机车头",
+      "高速重型货运干线"
+    ],
+    "prereq": [
+      "e2_train",
+      "e3_ice"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 21,
+    "row": 3,
+    "x": 5730,
+    "y": 746
+  },
+  {
+    "id": "e3_mcu",
+    "era": "era3",
+    "icon": "chip",
+    "title": "编程与单片机（半自动化）",
+    "desc": "先于通用计算机普及，单片机直接接管产线控制，让工厂人力需求直接减半！",
+    "unlocks": [
+      "单片机控制器",
+      "工厂半自动化（人力-50%）",
+      "可编程逻辑"
+    ],
+    "prereq": [
+      "t_cs",
+      "e3_poly_si"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 21,
+    "row": 4,
+    "x": 5730,
+    "y": 842
+  },
+  {
+    "id": "e3_sour",
+    "era": "era3",
+    "icon": "chem",
+    "title": "酸性水汽提与废气洗涤",
+    "desc": "处理石化酸性水与工业废气，回收硫磺、氨气与净水，抑制现代都市污染危机。",
+    "unlocks": [
+      "酸性水汽提塔",
+      "废气洗涤塔",
+      "环保硫磺回收",
+      "城市补给与垃圾回收前置"
+    ],
+    "prereq": [
+      "e3_dist1",
+      "e1_mine1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 21,
+    "row": 5,
+    "x": 5730,
+    "y": 938
+  },
+  {
+    "id": "e3_tnt",
+    "era": "era3",
+    "icon": "tnt",
+    "title": "TNT 硝化炸药（挖掘 III / 武器 III）",
+    "desc": "甲苯 + 浓硝酸 + 浓硫酸硝化合成 TNT，实现快速穿山爆破、拆迁与火炮/坦克武器 III。",
+    "unlocks": [
+      "硝化工厂（TNT）",
+      "三级挖掘：快速炸山穿隧",
+      "三级武器：火炮与坦克"
+    ],
+    "prereq": [
+      "e3_coking",
+      "e3_ammonia",
+      "e3_acid",
+      "e3_ice"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 21,
+    "row": 6,
+    "x": 5730,
+    "y": 1034
+  },
+  {
+    "id": "e3_solar",
+    "era": "era3",
+    "icon": "solar",
+    "title": "二级能源：太阳能光伏板",
+    "desc": "高纯多晶硅结合锂电池储能实现清洁太阳能发电，零排放补充城市电网。",
+    "unlocks": [
+      "太阳能光伏阵列",
+      "分布式清洁电力"
+    ],
+    "prereq": [
+      "e3_poly_si",
+      "e2_libattery",
+      "e2_power1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 21,
+    "row": 7,
+    "x": 5730,
+    "y": 1130
+  },
+  {
+    "id": "e3_dist3",
+    "era": "era3",
+    "icon": "distill",
+    "title": "原油蒸馏 III 阶段（石脑油/燃料气）",
+    "desc": "独立三级分馏塔：将轻油分离为化工母料石脑油与清洁燃料气，并催生有机化学。",
+    "unlocks": [
+      "蒸馏塔 III",
+      "石脑油（塑料/橡胶原料）",
+      "燃料气"
+    ],
+    "prereq": [
+      "e3_dist2"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 22,
+    "row": 0,
+    "x": 6000,
+    "y": 458
+  },
+  {
+    "id": "e3_city_recycle",
+    "era": "era3",
+    "icon": "recycle",
+    "title": "城市补给与垃圾回收中心",
+    "desc": "整合 Plan B 城市后勤：集中向高密度都市输血补给，并回收城市垃圾再生金属与聚合物。",
+    "unlocks": [
+      "城市补给中心",
+      "垃圾回收再生厂",
+      "高密度都市维稳"
+    ],
+    "prereq": [
+      "e3_asphalt",
+      "e2_build3",
+      "e3_sour"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 22,
+    "row": 1,
+    "x": 6000,
+    "y": 554
+  },
+  {
+    "id": "e3_crack",
+    "era": "era3",
+    "icon": "distill",
+    "title": "催化裂化装置",
+    "desc": "将过剩重油/轻油配合氢气与蒸汽裂解，按需灵活调配柴油、石脑油与燃料气比例。",
+    "unlocks": [
+      "催化裂化塔",
+      "石化产物动态配平"
+    ],
+    "prereq": [
+      "e3_dist3",
+      "e3_electrolysis"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 23,
+    "row": 0,
+    "x": 6270,
+    "y": 458
+  },
+  {
+    "id": "e3_plastic",
+    "era": "era3",
+    "icon": "orgchem",
+    "title": "纤维与聚合塑料厂",
+    "desc": "由原油蒸馏 III 石脑油裂解单体聚合生产工业塑料与合成化学纤维（涤纶/锦纶衣物），前置结合传统纺织手工业。",
+    "unlocks": [
+      "聚合塑料",
+      "化纤衣物（现代服装）",
+      "微芯片/医疗原料"
+    ],
+    "prereq": [
+      "e3_dist3",
+      "e3_electrolysis",
+      "t_orgchem",
+      "e1_cloth"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 23,
+    "row": 1,
+    "x": 6270,
+    "y": 554
+  },
+  {
+    "id": "e3_rubber",
+    "era": "era3",
+    "icon": "rubber",
+    "title": "合成橡胶厂",
+    "desc": "石脑油与硫磺合成工业橡胶，是轮胎、履带减震、密封件与传送带的必备原料。",
+    "unlocks": [
+      "合成橡胶厂",
+      "工业橡胶/轮胎",
+      "现代车辆前置"
+    ],
+    "prereq": [
+      "e3_dist3",
+      "e1_mine1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 23,
+    "row": 2,
+    "x": 6270,
+    "y": 650
+  },
+  {
+    "id": "e3_med",
+    "era": "era3",
+    "icon": "hospital",
+    "title": "有机药物与一级医院",
+    "desc": "有机化学 ➔ 有机药物 ➔ 现代医学 ➔ 一级医院（合并医疗用品），显著提高市民寿命与工作年限。",
+    "unlocks": [
+      "有机制药厂",
+      "抗生素与医疗用品",
+      "一级医院（延长寿命/工龄）"
+    ],
+    "prereq": [
+      "t_medicine",
+      "t_orgchem",
+      "e3_plastic",
+      "e1_ferment"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 24,
+    "row": 0,
+    "x": 6540,
+    "y": 458
+  },
+  {
+    "id": "e3_conveyor",
+    "era": "era3",
+    "icon": "conveyor",
+    "title": "传送带与管道自动化网络",
+    "desc": "橡胶 + 钢材 + 电力搭建全自动散料传送带与液体管网，释放地表卡车压力。",
+    "unlocks": [
+      "散料传送带",
+      "工业液体管道",
+      "分流/平衡器"
+    ],
+    "prereq": [
+      "e3_rubber",
+      "e2_steel",
+      "e2_power1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 24,
+    "row": 1,
+    "x": 6540,
+    "y": 554
+  },
+  {
+    "id": "e3_mine2",
+    "era": "era3",
+    "icon": "excavator",
+    "title": "二级挖掘技术（挖掘机与车辆）",
+    "desc": "配方：内燃机 + 玻璃 + 钢梁 + 橡胶。解锁现代挖掘机、卡车、汽车与农用拖拉机！",
+    "unlocks": [
+      "现代挖掘机与矿卡",
+      "汽车/卡车/拖拉机",
+      "大规模地形挖填"
+    ],
+    "prereq": [
+      "e3_ice",
+      "e3_rubber",
+      "e2_steel",
+      "e1_glass"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 24,
+    "row": 2,
+    "x": 6540,
+    "y": 650
+  },
+  {
+    "id": "e3_chip",
+    "era": "era3",
+    "icon": "chip",
+    "title": "硅片与微芯片（通用计算机）",
+    "desc": "硅片 + 塑料 + 铜 + 氢氟酸在洁净室制造微芯片，迈向通用计算机与高度自动化。",
+    "unlocks": [
+      "洁净室晶圆厂",
+      "微芯片",
+      "通用计算机与全自动产线",
+      "算力 TPU 矩阵前置"
+    ],
+    "prereq": [
+      "e3_mcu",
+      "e3_poly_si",
+      "e3_plastic",
+      "e3_acid"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 24,
+    "row": 3,
+    "x": 6540,
+    "y": 746
+  },
+  {
+    "id": "t_mobile",
+    "era": "era3",
+    "icon": "radio",
+    "title": "移动通讯",
+    "desc": "无线电技术与通用微芯片计算机交汇产生的第三时代应用技术，实现便携式高速无线互联。",
+    "unlocks": [
+      "移动通讯设备",
+      "蜂窝基站",
+      "物联网前置"
+    ],
+    "prereq": [
+      "t_radio",
+      "e3_chip"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 25,
+    "row": 0,
+    "x": 6810,
+    "y": 458
+  },
+  {
+    "id": "t_quantum",
+    "era": "theory",
+    "icon": "quantum",
+    "title": "量子力学",
+    "desc": "依赖通用微芯片计算机完成大量精密电学与概率实验，掌握量子信息守恒定律。",
+    "unlocks": [
+      "量子信息守恒定律",
+      "高能粒子物理前置",
+      "量子计算机前置"
+    ],
+    "prereq": [
+      "t_nucphys",
+      "e3_chip"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 25,
+    "row": 0,
+    "x": 6810,
+    "y": 64
+  },
+  {
+    "id": "e3_tpu",
+    "era": "era3",
+    "icon": "chip",
+    "title": "算力 TPU 矩阵",
+    "desc": "由硅片与微芯片解锁的专用张量计算集群建筑，是训练与运行人工智能 LLM 的核心算力底座。",
+    "unlocks": [
+      "算力 TPU 矩阵建筑",
+      "AI 大模型训练算力",
+      "人工智能 LLM 前置"
+    ],
+    "prereq": [
+      "e3_chip"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 25,
+    "row": 1,
+    "x": 6810,
+    "y": 554
+  },
+  {
+    "id": "e3_hard_mine",
+    "era": "era3",
+    "icon": "pickaxe",
+    "title": "坚硬矿物开采（铀矿与钛矿）",
+    "desc": "由 TNT 爆破衍生出的深层坚硬岩体采矿技术，包含两大分支小标题：【铀矿开采】与【钛矿开采】。",
+    "unlocks": [
+      "小标题：铀矿开采",
+      "小标题：钛矿开采",
+      "深层硬岩爆破采掘"
+    ],
+    "prereq": [
+      "e3_tnt",
+      "e3_mine2"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 25,
+    "row": 2,
+    "x": 6810,
+    "y": 650
+  },
+  {
+    "id": "t_iot",
+    "era": "era3",
+    "icon": "iot",
+    "title": "物联网 (IoT)",
+    "desc": "第三时代应用技术：移动通讯与传感器网络全面覆盖，解锁服务器与基站、无人机空管与民航客运。",
+    "unlocks": [
+      "万物互联协议",
+      "服务器与基站前置",
+      "无人机/民航空管前置"
+    ],
+    "prereq": [
+      "t_mobile"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 26,
+    "row": 0,
+    "x": 7080,
+    "y": 458
+  },
+  {
+    "id": "e3_ai_llm",
+    "era": "era3",
+    "icon": "ai",
+    "title": "人工智能 LLM",
+    "desc": "依托微芯片通用计算机诞生大语言模型，极大推进全文明工程设计与科研进度！",
+    "unlocks": [
+      "LLM 算力中心",
+      "科研速度大幅跃升",
+      "世界模型前置"
+    ],
+    "prereq": [
+      "e3_chip",
+      "t_cs",
+      "e3_tpu"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 26,
+    "row": 1,
+    "x": 7080,
+    "y": 554
+  },
+  {
+    "id": "e3_uranium",
+    "era": "era3",
+    "icon": "nuclear",
+    "title": "铀同位素富集厂",
+    "desc": "接收坚硬矿物开采产出的铀矿，在富集厂分离为低浓铀（发电）、高浓铀（核武）与贫铀 U238（快堆），全程无钚简化。",
+    "unlocks": [
+      "铀矿开采场",
+      "铀同位素富集厂",
+      "低浓铀 / 高浓铀 / U238"
+    ],
+    "prereq": [
+      "e3_hard_mine",
+      "t_nucphys",
+      "e3_acid",
+      "e3_ammonia"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 26,
+    "row": 2,
+    "x": 7080,
+    "y": 650
+  },
+  {
+    "id": "e3_titanium",
+    "era": "era3",
+    "icon": "titanium",
+    "title": "钛合金冶炼（含星际特种钛合金）",
+    "desc": "接收坚硬矿物开采产出的钛矿，经氯化还原冶炼海绵钛、基础钛合金与星际特种钛合金（不再单独设科技点）。",
+    "unlocks": [
+      "氯化/还原钛厂",
+      "基础钛合金",
+      "星际特种钛合金（产物）"
+    ],
+    "prereq": [
+      "e3_hard_mine",
+      "e3_electrolysis",
+      "e3_coking"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 26,
+    "row": 3,
+    "x": 7080,
+    "y": 746
+  },
+  {
+    "id": "e3_aviation",
+    "era": "era3",
+    "icon": "plane",
+    "title": "客运飞机与机场跑道",
+    "desc": "结合直升机空气动力基础与物联网精密空管，正式解锁民航客运飞机与现代机场跑道。",
+    "unlocks": [
+      "客运飞机",
+      "机场跑道",
+      "跨洲客运与航空物流"
+    ],
+    "prereq": [
+      "e3_plane",
+      "t_iot",
+      "e3_dist2",
+      "e2_build3"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 27,
+    "row": 0,
+    "x": 7350,
+    "y": 458
+  },
+  {
+    "id": "e3_nuc1",
+    "era": "era3",
+    "icon": "nuclear",
+    "title": "一级低效能核电站（裂变）",
+    "desc": "消耗低浓铀稳定输出高基荷核电，同时产出乏燃料供后续后处理。",
+    "unlocks": [
+      "一级裂变核电站",
+      "乏燃料副产",
+      "清洁基荷电力"
+    ],
+    "prereq": [
+      "e3_uranium",
+      "e2_build3"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 27,
+    "row": 1,
+    "x": 7350,
+    "y": 554
+  },
+  {
+    "id": "e3_world_model",
+    "era": "era3",
+    "icon": "ai",
+    "title": "世界模型与智械（重大社会事件）",
+    "desc": "物理世界模型 + 智械实现几乎零人力全自动化！触发重大事件：集权/集体主义易通过，自由主义反对极高。",
+    "unlocks": [
+      "全自动智械工厂（近零人力）",
+      "重大社会政策事件",
+      "纳米机器人/外星集群前置"
+    ],
+    "prereq": [
+      "e3_ai_llm",
+      "e3_conveyor"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 27,
+    "row": 2,
+    "x": 7350,
+    "y": 650
+  },
+  {
+    "id": "e3_server_station",
+    "era": "era3",
+    "icon": "radio",
+    "title": "服务器与基站",
+    "desc": "物联网落地基础设施：建设大型数据中心服务器集群与广域通信基站，支撑卫星网络与 GPS 通信。",
+    "unlocks": [
+      "数据中心服务器",
+      "广域通信基站",
+      "卫星网络与 GPS 前置"
+    ],
+    "prereq": [
+      "t_iot",
+      "e3_chip"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 27,
+    "row": 3,
+    "x": 7350,
+    "y": 746
+  },
+  {
+    "id": "e3_drone_net",
+    "era": "era3",
+    "icon": "drone",
+    "title": "无人机物流网",
+    "desc": "飞行器结合物联网直接落地于时代三！无视地形水域实现全城点对点空中货运。",
+    "unlocks": [
+      "无人机基站",
+      "全城空中货运网",
+      "外星无人机集群前置"
+    ],
+    "prereq": [
+      "e3_plane",
+      "t_iot",
+      "e2_libattery"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 27,
+    "row": 4,
+    "x": 7350,
+    "y": 842
+  },
+  {
+    "id": "e3_tbm",
+    "era": "era3",
+    "icon": "tbm",
+    "title": "盾构机（山体隧道工程）",
+    "desc": "替代传统采矿机，专门用于在山体之间直接打通地下隧道与星球轨道地下干线。",
+    "unlocks": [
+      "重型盾构机",
+      "穿山公路/铁路隧道",
+      "地下轨道干线"
+    ],
+    "prereq": [
+      "e3_mine2",
+      "e3_titanium"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 27,
+    "row": 5,
+    "x": 7350,
+    "y": 938
+  },
+  {
+    "id": "e3_manhattan",
+    "era": "era3",
+    "icon": "nuclear",
+    "title": "曼哈顿计划与核武器",
+    "desc": "利用富集厂产出的高浓铀 U235 研制战略铀弹，形成终极军事威慑。",
+    "unlocks": [
+      "曼哈顿工程",
+      "战略铀弹（无钚简化）",
+      "终极外交威慑"
+    ],
+    "prereq": [
+      "e3_uranium",
+      "e3_tnt"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 27,
+    "row": 6,
+    "x": 7350,
+    "y": 1034
+  },
+  {
+    "id": "e3_fast_breeder",
+    "era": "era3",
+    "icon": "nuclear",
+    "title": "乏燃料后处理与 U238 快堆",
+    "desc": "纯铀简化设定：不做钚产线，直接回收并消耗贫铀 U238 实现高效增殖发电。",
+    "unlocks": [
+      "乏燃料后处理厂",
+      "U238 快中子堆",
+      "时代四核聚变前置"
+    ],
+    "prereq": [
+      "e3_nuc1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 28,
+    "row": 0,
+    "x": 7620,
+    "y": 458
+  },
+  {
+    "id": "t_hep",
+    "era": "theory",
+    "icon": "antimatter",
+    "title": "高能粒子物理",
+    "desc": "基于对裂变核反应堆长期观测积累与量子力学建立，研究强弱核力、质能转化与反物质生成理论。",
+    "unlocks": [
+      "巨型粒子加速器理论",
+      "反物质生成理论",
+      "超重稳定岛元素理论"
+    ],
+    "prereq": [
+      "t_quantum",
+      "e3_nuc1"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 28,
+    "row": 0,
+    "x": 7620,
+    "y": 64
+  },
+  {
+    "id": "e3_rocket",
+    "era": "era3",
+    "icon": "rocket",
+    "title": "太空火箭与人造卫星（跨入时代四标志）",
+    "desc": "时代三最后一个标志性节点！整合人造卫星与 GPS 全球定位星座作为发射产物，开启永久全局视野与星际时代。",
+    "unlocks": [
+      "火箭发射场",
+      "人造卫星与 GPS（产物）",
+      "永久全局视野 / 跨入时代四"
+    ],
+    "prereq": [
+      "e3_titanium",
+      "e3_chip",
+      "e3_airsep",
+      "e3_electrolysis",
+      "t_astro",
+      "e3_server_station"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 28,
+    "row": 1,
+    "x": 7620,
+    "y": 554
+  },
+  {
+    "id": "e4_swarm",
+    "era": "era3",
+    "icon": "drone",
+    "title": "无人机枢纽、漫游车与集群装配",
+    "desc": "时代三后期自动化集大成：结合世界模型智械与无人机网，实现自动化基建、采矿与外星先遣着陆绿化。",
+    "unlocks": [
+      "外星无人机枢纽/漫游车",
+      "无人机集群装配厂",
+      "自动化外星绿化"
+    ],
+    "prereq": [
+      "e3_world_model",
+      "e3_drone_net",
+      "e3_titanium"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 28,
+    "row": 2,
+    "x": 7620,
+    "y": 650
+  },
+  {
+    "id": "t_terraforming",
+    "era": "theory",
+    "icon": "eden",
+    "title": "行星改造学",
+    "desc": "结合生态学与太空卫星观测数据，建立行星大气、温度、水循环与磁场改造模型。",
+    "unlocks": [
+      "行星气候模型",
+      "温室气体改造前置",
+      "宜居星筛选（需自带熔岩磁场）"
+    ],
+    "prereq": [
+      "t_ecology",
+      "e3_rocket"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 29,
+    "row": 0,
+    "x": 7890,
+    "y": 64
+  },
+  {
+    "id": "t_uft",
+    "era": "theory",
+    "icon": "quantum",
+    "title": "统一场论",
+    "desc": "在高能粒子物理之后统一四大基本力，掌握时空操控技术：解锁量子引力约束场（制造致密核凝聚态材料）、曲率驱动与虫洞信息通道。",
+    "unlocks": [
+      "量子引力约束场",
+      "阿库别瑞曲率泡理论前置",
+      "微观信息虫洞理论"
+    ],
+    "prereq": [
+      "t_hep",
+      "e4_qcomp"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 33,
+    "row": 0,
+    "x": 8970,
+    "y": 64
+  },
+  {
+    "id": "t_alcubierre",
+    "era": "theory",
+    "icon": "warp",
+    "title": "阿库别瑞曲率泡理论",
+    "desc": "由统一场论衍生，利用负能量密度压缩前方空间、膨胀后方空间，并在中间维持平直时空泡；同时衍生微观信息虫洞理论。",
+    "unlocks": [
+      "负能量场发生器理论",
+      "曲率飞船理论",
+      "微观信息虫洞理论"
+    ],
+    "prereq": [
+      "t_uft",
+      "e4_high_atom",
+      "e4_antimatter"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 36,
+    "row": 0,
+    "x": 9780,
+    "y": 64
+  }
+];
+
+</script>
+  <script>
+// 时代四：星际重构、戴森球、拉普拉斯与赤道伊甸园 v16
+window.TECH_NODES.push(...(
+[
+  {
+    "id": "e3_x_crack",
+    "era": "era4",
+    "icon": "distill",
+    "title": "X射线裂解",
+    "desc": "时代四第一个科技节点！依托近地轨道空间实验室的强辐射环境突破 X 射线裂解工艺，将精炼油深度裂解为高纯度氢气与高能石墨，开启纳米航天材料链。",
+    "unlocks": [
+      "X射线裂解塔",
+      "高效制氢与高能石墨"
+    ],
+    "prereq": [
+      "e3_crack",
+      "e3_rocket"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 29,
+    "row": 0,
+    "x": 7890,
+    "y": 458
+  },
+  {
+    "id": "e4_poly_ht",
+    "era": "era4",
+    "icon": "orgchem",
+    "title": "高分子聚合物",
+    "desc": "先进高分子聚合物与复合纳米材料，是开启第四级星际建造技术与纳米机器人的核心材料。",
+    "unlocks": [
+      "特种高分子聚合物",
+      "第四级建造技术前置",
+      "纳米机器人前置"
+    ],
+    "prereq": [
+      "e3_plastic",
+      "t_orgchem",
+      "e3_x_crack"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 30,
+    "row": 0,
+    "x": 8160,
+    "y": 458
+  },
+  {
+    "id": "e4_cnt",
+    "era": "era4",
+    "icon": "titanium",
+    "title": "碳纳米管与石墨烯框架",
+    "desc": "高能石墨与钛合金合成石墨烯与碳纳米管；支撑太空电梯，并与世界模型智械共同解锁纳米机器人。",
+    "unlocks": [
+      "石墨烯产线",
+      "碳纳米管缆索",
+      "纳米机器人前置"
+    ],
+    "prereq": [
+      "e3_x_crack",
+      "e3_titanium",
+      "t_orgchem"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 30,
+    "row": 1,
+    "x": 8160,
+    "y": 554
+  },
+  {
+    "id": "e4_build4",
+    "era": "era4",
+    "icon": "concrete",
+    "title": "建造技术 IV：高分子与星际建造",
+    "desc": "由高分子聚合物解锁的第四级星际建造技术！外星殖民地几乎所有基础建筑与自动化流水线均需采用高分子复合材料重新设计重构，并衍生出专供戴森球、太空电梯与赤道伊甸园等超级巨构的配套自动化衍生工厂，以工业反哺城市进化。",
+    "unlocks": [
+      "高分子重构工业流水线",
+      "巨构配套衍生工厂",
+      "模块化穹顶/四代生态城前置"
+    ],
+    "prereq": [
+      "e4_poly_ht",
+      "e2_build3"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 31,
+    "row": 0,
+    "x": 8430,
+    "y": 458
+  },
+  {
+    "id": "e4_superheavy",
+    "era": "era4",
+    "icon": "quantum",
+    "title": "超重稳定岛元素与常温超导",
+    "desc": "由【高能粒子物理】解锁！合成质子数 Z=114~126 附近的长寿命准稳定同位素（半衰期达百万年级）；利用超重原子核极强正电荷引发的【相对论电子效应（强自旋-轨道耦合）】，构建常温常压下的拓扑超导平带。",
+    "unlocks": [
+      "长寿命准稳定岛同位素",
+      "拓扑超导平带（常温超导电网）",
+      "量子存储阵列 / 超导线圈阵列"
+    ],
+    "prereq": [
+      "t_hep",
+      "e4_cnt"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 31,
+    "row": 1,
+    "x": 8430,
+    "y": 554
+  },
+  {
+    "id": "e4_nanobot",
+    "era": "era4",
+    "icon": "drone",
+    "title": "纳米机器人",
+    "desc": "由碳纳米管、高分子聚合物与世界模型智械联合解锁，可在分子/细胞尺度执行精密制造与基因编辑。",
+    "unlocks": [
+      "纳米装配集群",
+      "分子级精密修复",
+      "基因工程前置"
+    ],
+    "prereq": [
+      "e4_cnt",
+      "e4_poly_ht",
+      "e3_world_model"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 31,
+    "row": 2,
+    "x": 8430,
+    "y": 650
+  },
+  {
+    "id": "e4_elevator",
+    "era": "era4",
+    "icon": "elevator",
+    "title": "太空电梯与近地空间站",
+    "desc": "依托碳纳米管与星际特种钛合金直连地表与近地轨道，以极低成本吞吐海量物资，成为星际物流总枢纽。",
+    "unlocks": [
+      "行星太空电梯",
+      "近地空间站",
+      "星际物流运输网"
+    ],
+    "prereq": [
+      "e4_cnt",
+      "e3_rocket",
+      "e3_titanium"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 31,
+    "row": 3,
+    "x": 8430,
+    "y": 746
+  },
+  {
+    "id": "e4_gene",
+    "era": "era4",
+    "icon": "dna",
+    "title": "基因工程",
+    "desc": "大幅后置！依赖纳米机器人深入细胞级编辑，结合生物学与医学改造人体基因，实现寿命翻倍与适应外星环境。",
+    "unlocks": [
+      "纳米级人体基因编辑",
+      "人类寿命翻倍",
+      "外星环境适应性"
+    ],
+    "prereq": [
+      "e4_nanobot",
+      "t_bio",
+      "e3_med"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 32,
+    "row": 0,
+    "x": 8700,
+    "y": 458
+  },
+  {
+    "id": "e4_qcomp",
+    "era": "era4",
+    "icon": "quantum",
+    "title": "量子计算机",
+    "desc": "以稳定岛【量子存储阵列】为存储单元，可依据量子信息守恒定律对物质量子信息进行编辑转换（传送门前身），并负责曲率泡实时闭环调控。",
+    "unlocks": [
+      "物质量子信息编辑转换",
+      "曲率泡实时闭环调控",
+      "量子信息传送门前置"
+    ],
+    "prereq": [
+      "t_quantum",
+      "e4_superheavy",
+      "e3_ai_llm"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 32,
+    "row": 1,
+    "x": 8700,
+    "y": 554
+  },
+  {
+    "id": "e4_dome",
+    "era": "era4",
+    "icon": "dome",
+    "title": "模块化穹顶",
+    "desc": "外星殖民前哨站！依赖第四级建造技术、城市补给与垃圾回收中心（穹顶内部自循环）、现代养殖与生态学。",
+    "unlocks": [
+      "模块化生态穹顶",
+      "穹顶水培农场",
+      "外星前哨定居点"
+    ],
+    "prereq": [
+      "t_ecology",
+      "e4_build4",
+      "e3_food_proc",
+      "e4_elevator",
+      "e3_city_recycle"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 32,
+    "row": 2,
+    "x": 8700,
+    "y": 650
+  },
+  {
+    "id": "e4_solar_sail",
+    "era": "era4",
+    "icon": "solar",
+    "title": "太阳帆计划（前期恒星能源）",
+    "desc": "戴森球工程的起点（戴森云阶段）！利用碳纳米管轻质框架在恒星轨道批量部署太阳帆阵列，提供星际前期过渡能源，并为后续全面合拢【四级能源：戴森球】铺路。",
+    "unlocks": [
+      "轨道太阳帆阵列（戴森云）",
+      "四级能源：戴森球前置"
+    ],
+    "prereq": [
+      "e4_cnt",
+      "e4_elevator"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 32,
+    "row": 3,
+    "x": 8700,
+    "y": 746
+  },
+  {
+    "id": "e4_lunar",
+    "era": "era4",
+    "icon": "rocket",
+    "title": "月球基地与氦-3采集",
+    "desc": "经由太空电梯与无人集群在月球建立前哨，开采地球极度稀缺的核聚变核心燃料——氦-3。",
+    "unlocks": [
+      "月球采矿基地",
+      "氦-3 战略燃料",
+      "核聚变前置"
+    ],
+    "prereq": [
+      "e4_elevator",
+      "e4_swarm"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 32,
+    "row": 4,
+    "x": 8700,
+    "y": 842
+  },
+  {
+    "id": "e4_ghg",
+    "era": "era4",
+    "icon": "chem",
+    "title": "温室气体发生器 (SF6)",
+    "desc": "选择自带熔岩磁场的候选星球后，大规模排放 SF6 强效温室气体，实时抬升全球气温与大气压。",
+    "unlocks": [
+      "SF6 温室气体工厂",
+      "全球气温/气压实时上升"
+    ],
+    "prereq": [
+      "t_terraforming",
+      "e4_dome"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 33,
+    "row": 0,
+    "x": 8970,
+    "y": 458
+  },
+  {
+    "id": "e4_digital_twin",
+    "era": "era4",
+    "icon": "quantum",
+    "title": "行星级数字孪生 (Digital Twin)",
+    "desc": "在量子计算机算力中为母星、第二家园与伊甸园构建 1:1 原子级实时镜像模型，实现【局部星球未来预测】：提前推演气候演变、生态平衡、自动化流水线瓶颈与地质灾害，防患于未然。",
+    "unlocks": [
+      "母星/殖民星 1:1 实时镜像",
+      "局部星球未来预测推演",
+      "拉普拉斯超级世界模型前置"
+    ],
+    "prereq": [
+      "e4_qcomp",
+      "e3_world_model",
+      "e3_server_station"
+    ],
+    "isNew": true,
+    "isUpdated": false,
+    "col": 33,
+    "row": 1,
+    "x": 8970,
+    "y": 554
+  },
+  {
+    "id": "e4_fusion",
+    "era": "era4",
+    "icon": "power",
+    "title": "三级能源：超级磁场环与核聚变",
+    "desc": "依托月球氦-3与常温超导磁场环实现可控核聚变，开启星际级清洁能源底座。",
+    "unlocks": [
+      "超级磁场环",
+      "核聚变电站",
+      "轨道采集/对撞机前置"
+    ],
+    "prereq": [
+      "e4_lunar",
+      "e4_superheavy",
+      "e3_fast_breeder",
+      "e3_solar"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 33,
+    "row": 2,
+    "x": 8970,
+    "y": 650
+  },
+  {
+    "id": "e4_accelerator",
+    "era": "era4",
+    "icon": "quantum",
+    "title": "巨型粒子加速器",
+    "desc": "由高能粒子物理衍生，利用超重稳定岛超导磁场在真空管道中将裸原子核加速至极高动能，专门用于制造高原子材料。",
+    "unlocks": [
+      "巨型环形粒子加速器",
+      "高能裸核粒子束",
+      "高原子材料前置"
+    ],
+    "prereq": [
+      "t_hep",
+      "e4_fusion",
+      "e4_superheavy"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 34,
+    "row": 0,
+    "x": 9240,
+    "y": 458
+  },
+  {
+    "id": "e4_antimatter",
+    "era": "era4",
+    "icon": "antimatter",
+    "title": "微型粒子对撞机与反物质",
+    "desc": "由高能粒子物理衍生，专门通过微型粒子对撞机合成并约束反物质（超越核能的超高密能源），为反物质弹与曲率驱动供能。",
+    "unlocks": [
+      "微型粒子对撞机",
+      "反物质储备",
+      "曲率驱动/反物质弹供能"
+    ],
+    "prereq": [
+      "t_hep",
+      "e4_fusion",
+      "e4_superheavy"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 34,
+    "row": 1,
+    "x": 9240,
+    "y": 554
+  },
+  {
+    "id": "e4_orbital_col",
+    "era": "era4",
+    "icon": "sat",
+    "title": "轨道采集器（气态巨星）",
+    "desc": "部署在木星等气态巨行星轨道，依托超级磁场环无限采集海量氢气与重氢，支撑星际化工能源。",
+    "unlocks": [
+      "气态巨星轨道采集器",
+      "无限氢气/重氢供给"
+    ],
+    "prereq": [
+      "e4_elevator",
+      "e4_fusion"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 34,
+    "row": 2,
+    "x": 9240,
+    "y": 650
+  },
+  {
+    "id": "e4_high_atom",
+    "era": "era4",
+    "icon": "titanium",
+    "title": "高原子材料（奇异夸克滴原胚）",
+    "desc": "【奇异化轰击工艺】利用巨型粒子加速器将剥离电子的裸重核加速至近光速对撞，短暂制造夸克-胶子等离子体（QGP），诱导部分下夸克转化为奇异夸克，冷却捕获基于威滕假说、在零外部压力下即可自稳不炸的微米级【奇异滴（高原子材料原胚）】。",
+    "unlocks": [
+      "奇异夸克滴（零压自稳原胚）",
+      "曲率泡理论前置",
+      "中子鞘梭核膜原料"
+    ],
+    "prereq": [
+      "t_uft",
+      "e4_accelerator",
+      "e4_superheavy"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 35,
+    "row": 0,
+    "x": 9510,
+    "y": 458
+  },
+  {
+    "id": "e4_star_core_pillar",
+    "era": "era4",
+    "icon": "solar",
+    "title": "四级能源：戴森球（戴森云 ➔ 戴森壳）",
+    "desc": "放弃存在力学与热力学硬伤的实心采集柱，正式回归经典的恒星级巨构——戴森球！承接前期太阳帆计划（戴森云），依托太空电梯、碳纳米管框架与常温超导接收网，分阶段模块化构筑包裹恒星的戴森壳，彻底实现恒星级无限能源自由，为海量反物质生产、拉普拉斯算力与赤道伊甸园供能。",
+    "unlocks": [
+      "戴森球节点与光子接收阵列",
+      "恒星级无限能源自由",
+      "超级世界模型/伊甸园供能"
+    ],
+    "prereq": [
+      "e4_solar_sail",
+      "e4_cnt",
+      "e4_superheavy",
+      "e4_fusion",
+      "e4_orbital_col"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 35,
+    "row": 1,
+    "x": 9510,
+    "y": 554
+  },
+  {
+    "id": "e4_am_bomb",
+    "era": "era4",
+    "icon": "antimatter",
+    "title": "反物质弹（行星毁灭级武器）",
+    "desc": "曼哈顿计划核武器的终极星际演进！依赖反物质三级能源，一发即可将整颗星球的一半炸没，提供极致的终局威慑与趣味性。",
+    "unlocks": [
+      "战略反物质弹",
+      "半星级毁灭打击",
+      "终极军事威慑"
+    ],
+    "prereq": [
+      "e3_manhattan",
+      "e4_antimatter"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 35,
+    "row": 2,
+    "x": 9510,
+    "y": 650
+  },
+  {
+    "id": "e4_droplet",
+    "era": "era4",
+    "icon": "titanium",
+    "title": "致密核凝聚态材料与“中子鞘梭”",
+    "desc": "【奇异夸克核凝聚态 + 微型自持力场闭环】1. 核膜压延：消耗约 0.16kg 反物质供能，在统一场论量子引力约束腔内将奇异滴压延为单层核厚 10⁻¹⁵m 的二维奇异核膜（空客 A320 体积、表面积 1200m²、核密度 2×10¹⁷kg/m³ ➔ 膜质量 240 吨）；2. 拓扑锁形：内衬超重稳定岛常温超导线圈，激发微型统一场论力场将核膜“绷紧”成绝对光滑刚体并隔绝船舱普通物质防吞噬；3. 双态能耗：静态待机靠超导闭环电流零损耗维持（断油不自爆），进入曲率航行/恒星潮汐/受击等动态抗压时必须持续供能，过载则软化或退出曲率。",
+    "unlocks": [
+      "中子鞘梭（奇异核膜舰体）",
+      "双态自持拓扑力场（断油不炸）",
+      "硬扛曲率泡时空畸变"
+    ],
+    "prereq": [
+      "e4_high_atom",
+      "e4_antimatter",
+      "t_uft",
+      "e4_superheavy"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 36,
+    "row": 0,
+    "x": 9780,
+    "y": 458
+  },
+  {
+    "id": "e4_laplace",
+    "era": "era4",
+    "icon": "ai",
+    "title": "超级世界模型：拉普拉斯 (Laplace)",
+    "desc": "以物理学经典“拉普拉斯妖”命名，由量子计算机、行星级数字孪生与戴森球无限能源共同驱动的超级 AI 文明中枢！全面接管母星、第二家园与赤道伊甸园的数字城市与全自动化流水线运转，人类彻底从生存劳动中解放，GDP 指标正式退役。（体制锁：集权主义严厉否决交权予 AI，无法解锁）",
+    "unlocks": [
+      "全自动数字城市中枢（拉普拉斯）",
+      "后稀缺社会（GDP 指标退役）",
+      "基因工程 II / 赤道伊甸园前置"
+    ],
+    "prereq": [
+      "e4_digital_twin",
+      "e4_star_core_pillar"
+    ],
+    "isNew": true,
+    "isUpdated": false,
+    "col": 36,
+    "row": 1,
+    "x": 9780,
+    "y": 554
+  },
+  {
+    "id": "e4_warp",
+    "era": "era4",
+    "icon": "warp",
+    "title": "曲率飞船（阿库别瑞曲率驱动）",
+    "desc": "三大核心支柱：1.负能量场发生器（统一场论+反物质，前缩后胀形成平直时空泡）；2.超导线圈阵列（稳定岛超导布置于核膜内侧塑形时空泡）；3.量子计算机实时闭环调控（避开恒星/行星引力干扰）。用于前往目标星系建立前哨站！",
+    "unlocks": [
+      "负能量场发生器",
+      "超光速曲率飞船",
+      "跨星系前哨建站"
+    ],
+    "prereq": [
+      "t_alcubierre",
+      "e4_droplet",
+      "e4_antimatter",
+      "e4_superheavy",
+      "e4_qcomp"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 37,
+    "row": 0,
+    "x": 10050,
+    "y": 458
+  },
+  {
+    "id": "e4_info_wormhole",
+    "era": "era4",
+    "icon": "radio",
+    "title": "信息虫洞（微观虫洞信息通道）",
+    "desc": "统一场论与阿库别瑞理论衍生：微观尺度稳定虫洞，开口极细仅容光子与量子信号穿过（无法通过宏观实体），实现跨星系近瞬时通信。受限于【贝肯斯坦上限 (Bekenstein Bound)】，虫洞喉部面积决定单位时间信息吞吐带宽，需随负能量/反物质供能逐步升级。",
+    "unlocks": [
+      "微观虫洞通信中继",
+      "贝肯斯坦带宽分级通道",
+      "量子信息传送门前置"
+    ],
+    "prereq": [
+      "t_alcubierre",
+      "e4_antimatter",
+      "e4_qcomp"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 37,
+    "row": 1,
+    "x": 10050,
+    "y": 554
+  },
+  {
+    "id": "e4_gene2",
+    "era": "era4",
+    "icon": "dna",
+    "title": "基因工程 II：底层代码重构（永生与飞升）",
+    "desc": "人类彻底重写自身生命底层代码！认清自然繁衍与个体死亡仅是碳基原始生物用于适应环境与防止癌细胞毁灭族群的旧机制，正式放弃原始生育，迈入绝对永生与定向自我进化。市民可自由选择【碳基伊甸园派】（留守赤道环世界享受艺术、快乐与纯科研）或【硅基机械飞升派】（意识上传机械/核膜躯体投身深空无尽探索）。（体制锁：自由主义议会人伦否决；仅集体主义全票通过）",
+    "unlocks": [
+      "放弃原始生育 ➔ 绝对永生与自我进化",
+      "双轨存在：碳基伊甸园 / 硅基机械飞升",
+      "精神文明升维"
+    ],
+    "prereq": [
+      "e4_gene",
+      "e4_nanobot",
+      "e4_laplace"
+    ],
+    "isNew": true,
+    "isUpdated": false,
+    "col": 37,
+    "row": 2,
+    "x": 10050,
+    "y": 650
+  },
+  {
+    "id": "e4_entangle",
+    "era": "era4",
+    "icon": "quantum",
+    "title": "量子信息传送门（量子信息守恒）",
+    "desc": "严格遵循【量子信息守恒（幺正性）与不可克隆定理】（放弃伪科学量子纠缠超光速通信）：量子场解离剥离装置剥离目标全部量子信息，经信息虫洞传至曲率飞船建立的前哨站，用等质量基础粒子原料重构；宇宙有且仅有一个本体，彻底消除克隆伦理恐怖谷，本地残留回归原料库。受贝肯斯坦带宽限制，初期仅传小型物资与单人先遣队，接入戴森球与高能反物质后方可支持百万级星际移民传送。",
+    "unlocks": [
+      "量子场解离剥离装置",
+      "分级星际传送门（单人➔百万移民）",
+      "基础粒子原料库循环"
+    ],
+    "prereq": [
+      "e4_qcomp",
+      "e4_info_wormhole",
+      "e4_warp"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 38,
+    "row": 0,
+    "x": 10320,
+    "y": 458
+  },
+  {
+    "id": "e4_water_cycle",
+    "era": "era4",
+    "icon": "fluid",
+    "title": "行星资源迁移计划（外星制水与水循环）",
+    "desc": "在曲率飞船解锁后启动！跨星系从木星等气态巨星采集氢气、从其他星球采集氧化矿石合成海量液态水，构建海洋、降雨水循环与防洪堤坝。",
+    "unlocks": [
+      "跨星系采氢+氧化矿石制水",
+      "全球海洋与降雨循环",
+      "抽水站与防洪堤坝"
+    ],
+    "prereq": [
+      "e4_warp",
+      "e4_orbital_col",
+      "e4_ghg"
+    ],
+    "isNew": false,
+    "isUpdated": false,
+    "col": 38,
+    "row": 1,
+    "x": 10320,
+    "y": 554
+  },
+  {
+    "id": "e4_forest",
+    "era": "era4",
+    "icon": "wood",
+    "title": "全球绿化与四代树状生态城",
+    "desc": "自动化流水线反哺生态城市的巅峰！利用有机堆肥改良土壤，由无人机集群播撒耐寒针叶/阔叶林重塑富氧大气；氧气达标拆除穹顶后，结合建造技术 IV 建成《三体》式巨型“生命树”垂直生态塔（叶片状空中湖泊、森林与住宅 + 高空磁悬浮光轨），将地表彻底还给自然。",
+    "unlocks": [
+      "有机堆肥与全球森林绿化",
+      "四代树状垂直生态巨塔",
+      "空中磁悬浮光轨与生态都市"
+    ],
+    "prereq": [
+      "e4_water_cycle",
+      "e4_swarm",
+      "e4_build4"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 39,
+    "row": 0,
+    "x": 10590,
+    "y": 458
+  },
+  {
+    "id": "e4_eden",
+    "era": "era4",
+    "icon": "eden",
+    "title": "终极奇观：赤道环世界“伊甸园”",
+    "desc": "集体主义终极真结局！以行星赤道同步轨道为超导磁悬浮传输环轨，经由太空电梯、曲率飞船与量子传送门接收外星全自动工业基地运抵的海量资源，由智械与拉普拉斯中枢以模块化六边形/矩形拼图逐格建造山川湖海与生态拱廊（0%➔100% 奇观合拢）。GDP 归零，人类彻底告别劳动与生老病死，进入由幸福度、艺术创作与无尽宇宙探索主导的后稀缺永恒乌托邦！",
+    "unlocks": [
+      "赤道同步轨道环世界奇观",
+      "模块化生态格拼图建造",
+      "后稀缺零 GDP 真结局（幸福/艺术/纯科研）"
+    ],
+    "prereq": [
+      "e4_star_core_pillar",
+      "e4_entangle",
+      "e4_forest",
+      "e4_laplace",
+      "e4_gene2"
+    ],
+    "isNew": false,
+    "isUpdated": true,
+    "col": 40,
+    "row": 0,
+    "x": 10860,
+    "y": 458
+  }
+]
+));
+
+</script>
+  <script>
+// 五大社会体制 + 全局资源表（v10：补齐锂矿、锂电池、钛矿、井水）
+window.REGIMES = [
+  {
+    id: "conservative",
+    name: "1. 保守主义",
+    tag: "开局默认激活 · 守成型",
+    icon: "reg_conservative",
+    color: "#94a3b8",
+    prereq: "开局默认拥有（单槽位初始状态）",
+    rules: "禁止对外贸易、禁止外空探索；换取高内部稳定度与自给自足产出加成。",
+    aiBehavior: "偏好稳定、自给自足，扩张欲望极低；排斥激进变革，除非你威慑极强，否则拒绝加入联合政府。",
+    endgame: "必须切换至其他体制，才能开启对外贸易或迈向太空时代。"
+  },
+  {
+    id: "liberal",
+    name: "2. 自由主义",
+    tag: "类似资本主义 · 商业与经济傀儡",
+    icon: "reg_liberal",
+    color: "#eab308",
+    prereq: "发现其他文明并建立外交关系",
+    rules: "解锁自由市场、大宗商品贸易与跨国金融渗透；更容易推动并接受联合议会。",
+    aiBehavior: "看重贸易与互通有无，擅长通过贸易倾销与资本控制将其他文明转化为经济傀儡。",
+    endgame: "联邦路线：全文明经济傀儡化 ➔ 组建【单一文明联邦】。终局分歧：议会以捍卫自然繁衍人伦为由否决【基因工程 II】与机械飞升，止步于繁华的商业星际联邦，无法解锁后稀缺永生飞升。"
+  },
+  {
+    id: "authoritarian",
+    name: "3. 集权主义",
+    tag: "类似民族主义 · 后期演进为星际殖民主义",
+    icon: "reg_authoritarian",
+    color: "#ef4444",
+    prereq: "手动切换（需经过体制转型期）",
+    rules: "军工优先、资源抢占加成；所有扩张类决议自动通过。后期演进为【星际殖民主义】，对任何星际探索与殖民决议均自动通过。",
+    aiBehavior: "追求力量与资源掠夺；极难和平谈判，若强行要求统一会直接开战。",
+    endgame: "武力统一：军事消灭其余所有文明 ➔ 达成【单一文明】。终局分歧：最高层严厉否决将人类命运交予超级 AI【拉普拉斯】，无法解锁后稀缺赤道【伊甸园】，走铁血星际帝国征服结局。"
+  },
+  {
+    id: "collectivist",
+    name: "4. 集体主义",
+    tag: "类似共产主义 · 联合大型工程",
+    icon: "reg_collectivist",
+    color: "#22c55e",
+    prereq: "手动切换（需经过体制转型期）",
+    rules: "愿意为大型共同工程让步，对行星生态改造、太空联合项目具有极高效率与协作加成。",
+    aiBehavior: "合作意愿强，对星际改造和太空联合项目兴趣极高，是最容易同意加入联合政府的一类 AI。",
+    endgame: "科技合并：领先全文明一个时代合并为【单一文明联邦】。终局唯一真结局：全票通过【拉普拉斯】超级 AI 托管与【基因工程 II】永生/双轨飞升，建成赤道环世界【伊甸园】与零 GDP 后稀缺社会！"
+  },
+  {
+    id: "interstellar",
+    name: "5. 星际共同体",
+    tag: "终局体制 · 文明大一统",
+    icon: "reg_interstellar",
+    color: "#38bdf8",
+    prereq: "达成【单一文明】或【单一文明联邦】",
+    rules: "母星资源、人口与算力彻底一体化，消除内耗（已无敌对独立 AI）。集体主义路线下可进一步演进为【后稀缺零 GDP 社会】，交由拉普拉斯托管，人类专注幸福、艺术与纯科研。",
+    aiBehavior: "母星已无敌对独立势力（已全部消灭、合并或经济傀儡化）。",
+    endgame: "游戏终局最高体制形态，直通第二家园定居胜利。"
+  }
+];
+
+window.RESOURCES = [
+  // 时代一
+  { id: "r_wood", name: "原木 / 木板", era: "时代一", cat: "建材", src: "伐木营地 / 锯木厂", use: "1层木屋、烧炭、造船、马车与初级作坊" },
+  { id: "r_stone", name: "地表石块 / 抛光石", era: "时代一", cat: "建材", src: "地表拾石 / 露天采石", use: "石制工具（斧/镐/锄）、石屋与石质道路" },
+  { id: "r_wellwater", name: "井水 / 淡水", era: "时代一", cat: "民生", src: "挖水井（石制工具附加）", use: "居民饮水、面粉烘焙、酿酒与农业灌溉", isNew: true },
+  { id: "r_berry", name: "浆果", era: "时代一", cat: "食品", src: "采集小屋", use: "拓荒初期基础口粮" },
+  { id: "r_fish", name: "鱼", era: "时代一", cat: "食品", src: "渔夫小屋", use: "稳定蛋白质口粮、港口渔业基础" },
+  { id: "r_charcoal", name: "木炭", era: "时代一", cat: "能源", src: "烧炭窑", use: "早期高温冶铁、烧砖与黑火药原料" },
+  { id: "r_claybrick", name: "土砖 / 石砖", era: "时代一", cat: "建材", src: "烧炭窑与砖坯", use: "二级建造（中密度住宅、石质道路）" },
+  { id: "r_wheat", name: "小麦 / 面粉 / 面包", era: "时代一", cat: "食品", src: "麦田 / 风车磨坊 / 面包房", use: "中世纪核心主粮、小麦发酵原料" },
+  { id: "r_meat", name: "野猪肉 / 畜肉", era: "时代一", cat: "食品", src: "猎人小屋 / 牧牛场", use: "高营养肉食、罐头食品原料" },
+  { id: "r_wool", name: "羊毛 / 布匹 / 棉衣", era: "时代一", cat: "消费品", src: "牧羊场 / 织布坊 / 裁缝铺", use: "市民衣物保暖、船帆原料" },
+  { id: "r_horse", name: "马匹 / 马车", era: "时代一", cat: "物流", src: "牧马场 / 手工业作坊", use: "马车陆路物流、骑兵军备" },
+  { id: "r_cattle", name: "耕牛", era: "时代一", cat: "农业", src: "牧牛场", use: "配合铁犁解锁高效牛耕耕地" },
+  { id: "r_ironore", name: "铁矿石 / 铁锭", era: "时代一", cat: "矿产", src: "浅层采矿 / 炼铁高炉", use: "铁制工具、铁质武器、炼钢原料" },
+  { id: "r_irontool", name: "铁制工具 / 武器 I", era: "时代一", cat: "装备", src: "铁匠铺", use: "一级挖掘（铁镐）、牛耕铁犁、早期军队" },
+  { id: "r_sand", name: "沙子 / 石英砂", era: "时代一", cat: "矿产", src: "一级挖掘（镐子挖掘）", use: "冶炼玻璃、多晶硅提炼与混凝土骨料" },
+  { id: "r_glass", name: "玻璃（含窗户）", era: "时代一", cat: "建材", src: "玻璃厂", use: "窗户附属物品、温室、电灯泡、三级建造与挖掘机" },
+  { id: "r_gold", name: "金矿 / 黄金", era: "时代一", cat: "金融", src: "一级挖掘 / 黄金冶炼", use: "极高贸易权重硬通货、后期芯片镀金" },
+  { id: "r_sail", name: "船帆 / 木质帆船", era: "时代一", cat: "物流", src: "帆布厂 / 造船厂", use: "解锁港口、跨大洲贸易与海上登陆" },
+  { id: "r_beer", name: "啤酒 / 发酵乙醇", era: "时代一", cat: "消费品", src: "小麦发酵作坊 / 酒馆", use: "提升市民精神度、后期有机制药消毒剂" },
+
+  // 时代二
+  { id: "r_coal", name: "煤炭", era: "时代二", cat: "能源", src: "一级挖掘（石镐挖掘）", use: "炼钢、蒸汽机锅炉、一级火力发电、炼焦" },
+  { id: "r_copper", name: "铜矿 / 纯铜 / 铜线", era: "时代二", cat: "矿产", src: "一级挖掘（石镐挖掘）", use: "黄铜、伏打电堆、高压电网、微芯片布线" },
+  { id: "r_limestone", name: "石灰石", era: "时代二", cat: "矿产", src: "一级挖掘（石镐挖掘）", use: "烧制水泥、高炉造渣、废气洗涤剂" },
+  { id: "r_sulfur", name: "硫矿 / 硫磺", era: "时代二", cat: "矿产", src: "一级挖掘 / 汽提回收", use: "黑火药、合成橡胶硫化、浓硫酸制造" },
+  { id: "r_niter", name: "硝石", era: "时代二", cat: "化工", src: "硝石提炼（畜牧业）", use: "黑火药核心氧化剂" },
+  { id: "r_lithium", name: "锂矿（锂辉石/碳酸锂）", era: "时代一", cat: "矿产", src: "一级挖掘（石镐挖掘）", use: "制造锂电池储能模块的核心原料", isNew: true },
+  { id: "r_libattery", name: "锂电池", era: "时代三", cat: "能源", src: "锂电池工厂（化工厂硫酸）", use: "电网调峰、太阳能储能、移动电子设备电源", isNew: true },
+  { id: "r_steel", name: "钢锭 / 钢梁 / 钢轨", era: "时代二", cat: "建材", src: "炼钢厂", use: "三级建筑骨架、铁路、钢船、蒸汽马达与挖掘机" },
+  { id: "r_gunpowder", name: "黑火药 / 热武器 II", era: "时代二", cat: "军工", src: "黑火药作坊", use: "二级热武器军队、初级开山爆破" },
+  { id: "r_steam", name: "统一蒸汽（取消高低压）", era: "时代二", cat: "能源", src: "统一工业蒸汽锅炉", use: "驱动蒸汽汽轮机发电、海水淡化与石化蒸馏", isNew: true },
+  { id: "r_steammotor", name: "蒸汽马达", era: "时代二", cat: "机械", src: "马达组装厂", use: "蒸汽火车、蒸汽马车、蒸汽拖拉机与内燃机前置" },
+  { id: "r_cement", name: "水泥 / 钢筋混凝土", era: "时代二", cat: "建材", src: "水泥窑 / 搅拌站", use: "三级高密度住宅、二级液体/气体储罐、核电站外壳" },
+  { id: "r_elec", name: "电力（电网）", era: "时代二", cat: "能源", src: "火电 / 太阳能 / 核电", use: "驱动现代工厂、电解槽、照明与算力中心" },
+  { id: "r_bulb", name: "电灯泡", era: "时代二", cat: "消费品", src: "灯泡厂", use: "城市夜间照明、提升工业与商业运转效率" },
+
+  // 时代三
+  { id: "r_crude", name: "原油", era: "时代三", cat: "石化", src: "抽油机（Oil Pump）", use: "基础蒸馏与一/二/三级分馏总原料、燃油火电" },
+  { id: "r_heavyoil", name: "重油", era: "时代三", cat: "石化", src: "原油蒸馏 I 阶段", use: "铺设现代沥青公路、催化裂化原料" },
+  { id: "r_asphalt", name: "沥青", era: "时代三", cat: "建材", src: "重油沥青搅拌站", use: "双向多车道高速公路与机场跑道铺设" },
+  { id: "r_medoil", name: "中油", era: "时代三", cat: "石化", src: "原油蒸馏 I 阶段", use: "送入蒸馏 II 产出柴油与轻油" },
+  { id: "r_diesel", name: "柴油", era: "时代三", cat: "能源", src: "基础蒸馏 / 蒸馏 II / 裂化", use: "内燃机火车、卡车、挖掘机、航空与拖拉机燃料" },
+  { id: "r_lightoil", name: "轻油", era: "时代三", cat: "石化", src: "原油蒸馏 II 阶段", use: "送入蒸馏 III 产出石脑油与燃料气" },
+  { id: "r_naphtha", name: "石脑油", era: "时代三", cat: "石化", src: "原油蒸馏 III / 裂化", use: "聚合塑料与合成橡胶核心化工母料" },
+  { id: "r_fuelgas", name: "燃料气", era: "时代三", cat: "能源", src: "原油蒸馏 III / 裂化", use: "清洁工业锅炉燃料与化工合成" },
+  { id: "r_sourwater", name: "酸性水", era: "时代三", cat: "环保", src: "原油蒸馏 I 阶段", use: "送入汽提塔回收氨气、硫磺与净水" },
+  { id: "r_brine", name: "工业淡水 / 浓盐水", era: "时代三", cat: "化工", src: "热力海水淡化器", use: "锅炉补水、电解槽制氯气与氢气" },
+  { id: "r_cl2", name: "氯气 (Cl2)", era: "时代三", cat: "化工", src: "工业电解槽", use: "聚合塑料制造、氯化法提炼海绵钛" },
+  { id: "r_h2", name: "氢气 (H2)", era: "时代三", cat: "化工", src: "工业电解槽", use: "合成氨、原油催化裂化、液氢火箭燃料" },
+  { id: "r_n2", name: "氮气 (N2)", era: "时代三", cat: "化工", src: "空气分离塔", use: "与氢气合成氨气" },
+  { id: "r_o2", name: "氧气 (O2)", era: "时代三", cat: "化工", src: "空气分离塔", use: "氨氧化制硝酸、炼钢、硫酸与液氧火箭氧化剂" },
+  { id: "r_nh3", name: "氨气 (NH3)", era: "时代三", cat: "化工", src: "合成氨工厂 / 汽提回收", use: "制造化肥、浓硝酸、冰箱制冷剂与铀矿提纯" },
+  { id: "r_fert", name: "化肥 I / II", era: "时代三", cat: "农业", src: "合成氨工厂", use: "大幅提升灌溉农田与现代温室产量" },
+  { id: "r_hno3", name: "浓硝酸 (HNO3)", era: "时代三", cat: "化工", src: "氨氧化硝酸产线", use: "与甲苯、浓硫酸硝化合成 TNT 炸药" },
+  { id: "r_toluene", name: "焦炭 / 煤焦油 / 甲苯", era: "时代三", cat: "化工", src: "炼焦厂", use: "高炉焦炭、工业石墨、TNT 核心原料甲苯" },
+  { id: "r_acid", name: "浓硫酸 / 氢氟酸", era: "时代三", cat: "化工", src: "强酸工厂", use: "TNT 硝化、铀矿浸出、多晶硅与微芯片蚀刻" },
+  { id: "r_tnt", name: "TNT 硝化炸药", era: "时代三", cat: "军工", src: "硝化工厂", use: "三级挖掘（穿山爆破/拆迁）、三级武器（火炮/坦克）" },
+  { id: "r_rubber", name: "合成橡胶", era: "时代三", cat: "石化", src: "合成橡胶厂", use: "挖掘机/卡车/汽车/拖拉机轮胎、散料传送带" },
+  { id: "r_plastic", name: "工业塑料 / 化纤衣物", era: "时代三", cat: "石化", src: "纤维与聚合塑料厂", use: "微芯片封装、医疗耗材、现代合成纤维服装与消费品" },
+  { id: "r_ice", name: "内燃机模块", era: "时代三", cat: "机械", src: "内燃机工厂", use: "内燃机火车、飞机、挖掘机、卡车、坦克核心动力" },
+  { id: "r_excavator", name: "现代挖掘机 / 矿卡", era: "时代三", cat: "机械", src: "重工车辆装配厂", use: "二级挖掘（深层钛矿/大土方工程/填海造陆）" },
+  { id: "r_plane", name: "小型客机 / 大型客机", era: "时代三", cat: "物流", src: "飞机制造厂", use: "跨洲客运与高价值快速航空货运", isNew: true },
+  { id: "r_med", name: "有机药物 / 抗生素", era: "时代三", cat: "民生", src: "有机制药厂", use: "供给一级医院，提高市民寿命上限与工作年限" },
+  { id: "r_polysi", name: "电子级多晶硅 / 硅片", era: "时代三", cat: "电子", src: "多晶硅还原炉", use: "太阳能光伏板、单片机与洁净室微芯片基底" },
+  { id: "r_mcu", name: "单片机控制器", era: "时代三", cat: "电子", src: "电子装配厂", use: "工厂半自动化改造（人力需求直接减半）" },
+  { id: "r_chip", name: "微芯片", era: "时代三", cat: "电子", src: "洁净室晶圆厂", use: "通用计算机、全自动产线、核聚变控制与太空火箭" },
+  { id: "r_ti_ore", name: "钛矿（钛铁矿）", era: "时代三", cat: "矿产", src: "钛矿采集场（二级挖掘）", use: "氯化还原冶炼海绵钛与钛合金的原矿", isNew: true },
+  { id: "r_titanium", name: "海绵钛 / 钛合金", era: "时代三", cat: "建材", src: "钛合金冶炼厂", use: "大型客机结构、核聚变约束腔、太空火箭箭体" },
+  { id: "r_u_ore", name: "铀矿原矿", era: "时代三", cat: "核能", src: "铀矿开采场", use: "送入铀同位素富集厂分离各类铀同位素" },
+  { id: "r_leu", name: "低浓铀 (LEU)", era: "时代三", cat: "核能", src: "铀同位素富集厂", use: "供给一级低效能裂变核电站发电" },
+  { id: "r_heu", name: "高浓铀 (HEU U235)", era: "时代三", cat: "军工", src: "铀同位素富集厂", use: "供给曼哈顿计划制造战略铀弹（无钚简化）" },
+  { id: "r_u238", name: "贫铀 (U238) / 乏燃料", era: "时代三", cat: "核能", src: "富集厂 / 一级核电站", use: "经后处理直接供给 U238 快中子堆高效发电" },
+  { id: "r_sat", name: "太空火箭 / 人造卫星", era: "时代三", cat: "航天", src: "火箭发射场", use: "解锁星球全局视野，开启时代四/五太空殖民" }
+];
+
+window.RESOURCES.push(
+  // 时代三补充
+  { id: "r_radio_iot", name: "无线电 / 物联网模块", era: "时代三", cat: "电子", src: "无线电 / 移动通讯 / 物联网", use: "无人机空管、客运飞机导航与智慧城市调度", isNew: true },
+  { id: "r_drone", name: "工业物流无人机", era: "时代三", cat: "物流", src: "无人机基站（时代三）", use: "无视地形水域全城空运、外星无人机集群前置", isNew: true },
+  { id: "r_tbm", name: "重型盾构机", era: "时代三", cat: "机械", src: "盾构机装配厂", use: "山体穿山隧道、地下星球轨道干线掘进", isNew: true },
+  { id: "r_ai_omnic", name: "LLM 算力 / 智械机器人", era: "时代三", cat: "电子", src: "人工智能 LLM / 世界模型", use: "大幅加速科研工程，智械实现近零人力自动化", isNew: true },
+  { id: "r_gps", name: "GPS 导航卫星星座", era: "时代三", cat: "航天", src: "火箭发射场", use: "永久无迷雾全局视野、行星改造学前置", isNew: true },
+
+  // 时代四：星际殖民与伊甸园
+  { id: "r_cnt", name: "石墨烯 / 碳纳米管", era: "时代四", cat: "航天", src: "碳纳米管产线", use: "建造太空电梯缆索、近地空间站与轻质航天框架", isNew: true },
+  { id: "r_ht_parts", name: "特种聚合物 / 高科技组件", era: "时代四", cat: "航天", src: "高科技装配厂", use: "模块化生态穹顶、行星改造设施与外星前哨", isNew: true },
+  { id: "r_superheavy", name: "准稳定岛同位素 / 拓扑常温超导", era: "时代四", cat: "前沿", src: "超重元素合成炉（百万年级半衰期）", use: "利用相对论电子效应构建拓扑超导平带：常温超导电网、量子存储与中子鞘梭内衬", isNew: true },
+  { id: "r_he3", name: "氦-3 (He-3)", era: "时代四", cat: "能源", src: "月球基地采矿", use: "可控核聚变核心战略燃料（地球稀缺）", isNew: true },
+  { id: "r_qchip", name: "量子计算核心", era: "时代四", cat: "电子", src: "量子计算机", use: "AI 极致算力，推演曲率航行、虫洞与量子传送门", isNew: true },
+  { id: "r_antimatter", name: "反物质（三级能源）", era: "时代四", cat: "能源", src: "微型粒子对撞机", use: "超越核能的三级能源，超光速曲率飞行核心动力", isNew: true },
+  { id: "r_droplet", name: "奇异核凝聚态膜 / 中子鞘梭（240吨/A320级）", era: "时代四", cat: "前沿", src: "量子引力约束腔（奇异滴压延+0.16kg反物质）", use: "奇异夸克自稳不炸+超导微型力场（静态零耗/动态供能），硬扛曲率泡时空畸变", isNew: true },
+  { id: "r_ghg", name: "温室气体 (SF6 / NF3)", era: "时代四", cat: "生态", src: "SF6 / NF3 温室工厂", use: "排放至候选星球大气，实时抬升全球气温与气压", isNew: true },
+  { id: "r_compost", name: "有机堆肥 / 基因林种", era: "时代四", cat: "生态", src: "堆肥厂 / 无人机集群", use: "改良外星土壤并自动播撒针叶/阔叶林产氧", isNew: true },
+  { id: "r_warper", name: "负能量场发生器 / 曲率飞船", era: "时代四", cat: "航天", src: "阿库别瑞曲率船坞", use: "反物质负能量+超导线圈+量子闭环调控，前往目标星系建立前哨站", isNew: true },
+  { id: "r_star_ti", name: "星际特种钛合金", era: "时代四", cat: "建材", src: "真空轨道钛合金炉", use: "深空空间站、太空电梯与星际舰船骨架", isNew: true },
+  { id: "r_nanobot", name: "纳米机器人", era: "时代四", cat: "前沿", src: "纳米装配厂（碳纳米管+高分子+智械）", use: "分子级精密制造与基因工程核心前置", isNew: true },
+  { id: "r_qmem", name: "量子存储阵列 / 超导线圈阵列", era: "时代四", cat: "前沿", src: "超重稳定岛常温超导产线", use: "量子计算机存储单元（存储物质量子信息）+ 核膜内侧曲率泡调制", isNew: true },
+  { id: "r_dyson", name: "戴森球节点 / 戴森壳组件", era: "时代四", cat: "能源", src: "四级能源：戴森球巨构工程", use: "承接太阳帆戴森云，包裹恒星获取无限能源，供能反物质、拉普拉斯与伊甸园", isNew: true },
+  { id: "r_infoworm", name: "微观信息虫洞 / 量子场解离剥离装置", era: "时代四", cat: "航天", src: "统一场论量子通讯与传送工程", use: "遵循量子信息守恒（无克隆伦理问题）+ 贝肯斯坦带宽分级（单人➔百万移民）", isNew: true },
+  { id: "r_server_bs", name: "服务器与基站", era: "时代三", cat: "电子", src: "物联网基建", use: "支撑卫星网络与 GPS 通信及智慧城市调度", isNew: true },
+  { id: "r_tpu", name: "算力 TPU 矩阵", era: "时代三", cat: "电子", src: "硅片与微芯片", use: "人工智能 LLM 训练与推理核心算力建筑", isNew: true },
+  { id: "r_am_bomb", name: "反物质弹（行星毁灭级）", era: "时代四", cat: "军工", src: "曼哈顿计划 + 反物质", use: "终局战略武器，一发可炸毁半颗星球", isNew: true },
+  { id: "r_high_atom", name: "高原子材料（奇异夸克滴原胚）", era: "时代四", cat: "前沿", src: "巨型粒子加速器（QGP 奇异化轰击）", use: "零外部压力下自稳的奇异物质原胚，用于曲率泡理论与压延中子鞘梭核膜", isNew: true },
+  { id: "r_dt_laplace", name: "数字孪生镜像 / 拉普拉斯量子中枢", era: "时代四", cat: "电子", src: "行星级数字孪生 / 超级世界模型：拉普拉斯", use: "1:1 预测局部星球未来并全自动接管数字城市与流水线，令 GDP 指标退役", isNew: true },
+  { id: "r_gene2_ascend", name: "基因重写模组 / 硅基飞升躯体", era: "时代四", cat: "前沿", src: "基因工程 II：底层代码重构", use: "放弃原始生育实现绝对永生与自我进化，自由选择碳基伊甸园或硅基深空探索", isNew: true },
+  { id: "r_eden_sector", name: "高分子重构组件 / 赤道环世界生态格", era: "时代四", cat: "航天", src: "巨构衍生自动化工厂", use: "外星高分子工业建筑重构、四代树状生态塔与赤道环世界模块化拼图建造", isNew: true }
+);
+
+</script>
+  <script>
+// 统一科技树、社会体制与资源批注工作台 v10 核心逻辑
+(function () {
+  const STORAGE_KEY = "tech_tree_v16_state";
+  const LEGACY_KEYS = ["tech_tree_v15_state", "tech_tree_v14_state", "tech_tree_v13_state"];
+
+  const ERA_COLORS = {
+    theory: "#a78bfa",
+    era1: "#d99b66",
+    era2: "#f59e0b",
+    era3: "#38bdf8",
+    era4: "#10b981"
+  };
+
+  const ERA_NAMES = {
+    theory: "理论科学轨",
+    era1: "时代一：中世纪拓荒",
+    era2: "时代二：蒸汽与电气化",
+    era3: "时代三：现代重工、石化、信息与核能",
+    era4: "时代四：星际殖民、行星改造与伊甸园"
+  };
+
+  const STATUS_TEXT = { keep: "保留", pending: "待定", drop: "删减" };
+
+  // ==================== 状态初始化与自动继承 ====================
+  function defaultState() {
+    return {
+      theme: "dark",
+      activeRegime: "conservative",
+      eraNotes: { theory: "", era1: "", era2: "", era3: "", era4: "" },
+      regimeGlobalNote: "",
+      techNotes: {},     // id -> { status: "keep"|"pending"|"drop", note: "" }
+      regimeNotes: {},   // id -> { note: "" }
+      resNotes: {},      // id -> { status: "keep"|"pending"|"drop", note: "" }
+      customResources: []
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return Object.assign(defaultState(), JSON.parse(raw));
+      // 尝试平滑继承 v9 / v8 的旧批注
+      for (const k of LEGACY_KEYS) {
+        const legacy = localStorage.getItem(k);
+        if (legacy) {
+          const parsed = JSON.parse(legacy);
+          const merged = Object.assign(defaultState(), parsed);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+          return merged;
+        }
+      }
+    } catch (e) {
+      console.warn("State load fallback:", e);
+    }
+    return defaultState();
+  }
+
+  let state = loadState();
+  let selectedTechId = null;
+  let exportMode = "delta"; // "delta" | "full"
+  let clearConfirmPending = false;
+
+  const techMap = new Map(window.TECH_NODES.map(n => [n.id, n]));
+  const nextMap = new Map(window.TECH_NODES.map(n => [n.id, []]));
+  window.TECH_NODES.forEach(n => {
+    n.prereq.forEach(pid => {
+      if (nextMap.has(pid)) nextMap.get(pid).push(n.id);
+    });
+  });
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+    updateDiffBadge();
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.add("hidden"), 2200);
+  }
+
+  // ==================== 主题切换 ====================
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    const btn = document.getElementById("btnTheme");
+    btn.textContent = state.theme === "dark" ? "☀️ 日间" : "🌙 夜间";
+  }
+
+  document.getElementById("btnTheme").onclick = () => {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    applyTheme();
+    saveState();
+  };
+
+  // ==================== 主标签切换 ====================
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("view-" + btn.dataset.tab).classList.add("active");
+    };
+  });
+
+  // ==================== 科技树渲染与交互 ====================
+  const world = document.getElementById("world");
+  const svg = document.getElementById("connections");
+  const eraZonesEl = document.getElementById("eraZones");
+  const nodesLayer = document.getElementById("nodesLayer");
+  const nodeEls = new Map();
+  const edgeEls = [];
+
+  function renderTechTree() {
+    // 时代区块背景
+    eraZonesEl.innerHTML = "";
+    window.ERA_ZONES.forEach(z => {
+      const div = document.createElement("div");
+      div.className = "era-zone";
+      div.style.left = z.x + "px";
+      div.style.top = z.y + "px";
+      div.style.width = z.w + "px";
+      div.style.height = z.h + "px";
+      div.style.borderColor = z.color + "66";
+      div.innerHTML = `<div class="era-zone-label" style="color:${z.color}">${z.label}</div>`;
+      eraZonesEl.appendChild(div);
+    });
+
+    // 节点卡片
+    nodesLayer.innerHTML = "";
+    nodeEls.clear();
+    window.TECH_NODES.forEach(n => {
+      const color = ERA_COLORS[n.era];
+      const div = document.createElement("div");
+      div.className = "tech-node";
+      div.dataset.id = n.id;
+      div.style.left = n.x + "px";
+      div.style.top = n.y + "px";
+      const badgeHtml = n.isNew
+        ? `<span class="node-new-badge">NEW</span>`
+        : (n.isUpdated ? `<span class="node-new-badge" style="background:#0f766e">v16改</span>` : "");
+      div.innerHTML = `
+        ${badgeHtml}
+        <div class="node-icon-box" style="color:${color}; background:${color}1f">${window.getIcon(n.icon)}</div>
+        <div class="node-content">
+          <div class="node-title" title="${n.title}">${n.title}</div>
+          <div class="node-sub">${n.unlocks.slice(0, 2).join(" · ")}</div>
+        </div>
+        <div class="node-note-dot" title="已有批注">✎</div>
+      `;
+      div.onclick = (e) => {
+        e.stopPropagation();
+        selectTech(n.id);
+      };
+      nodesLayer.appendChild(div);
+      nodeEls.set(n.id, div);
+    });
+
+    // SVG 连线
+    svg.innerHTML = "";
+    edgeEls.length = 0;
+    window.TECH_NODES.forEach(n => {
+      n.prereq.forEach(pid => {
+        const p = techMap.get(pid);
+        if (!p) return;
+        const x1 = p.x + 226;
+        const y1 = p.y + 38;
+        const x2 = n.x;
+        const y2 = n.y + 38;
+        const dx = Math.max(40, Math.abs(x2 - x1) * 0.45);
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`);
+        path.classList.add("conn-path");
+        svg.appendChild(path);
+        edgeEls.push({ from: pid, to: n.id, el: path });
+      });
+    });
+
+    document.getElementById("techCountBadge").textContent = window.TECH_NODES.length;
+    refreshTechVisuals();
+  }
+
+  function getAncestors(id) {
+    const res = new Set();
+    const stack = [id];
+    while (stack.length) {
+      const curr = techMap.get(stack.pop());
+      if (!curr) continue;
+      curr.prereq.forEach(pid => {
+        if (!res.has(pid)) { res.add(pid); stack.push(pid); }
+      });
+    }
+    return res;
+  }
+
+  function getDescendants(id) {
+    const res = new Set();
+    const stack = [id];
+    while (stack.length) {
+      const cid = stack.pop();
+      (nextMap.get(cid) || []).forEach(nid => {
+        if (!res.has(nid)) { res.add(nid); stack.push(nid); }
+      });
+    }
+    return res;
+  }
+
+  function refreshTechVisuals() {
+    const keyword = (document.getElementById("techSearch").value || "").trim().toLowerCase();
+    const upSet = selectedTechId ? getAncestors(selectedTechId) : null;
+    const downSet = selectedTechId ? getDescendants(selectedTechId) : null;
+
+    window.TECH_NODES.forEach(n => {
+      const el = nodeEls.get(n.id);
+      const info = state.techNotes[n.id] || { status: n.defaultStatus || "keep", note: "" };
+      el.classList.remove("selected", "rel-up", "rel-down", "dim", "st-drop", "st-pending", "has-note");
+
+      if (info.status === "drop") el.classList.add("st-drop");
+      if (info.status === "pending") el.classList.add("st-pending");
+      if (info.note && info.note.trim()) el.classList.add("has-note");
+
+      if (selectedTechId) {
+        if (n.id === selectedTechId) el.classList.add("selected");
+        else if (upSet.has(n.id)) el.classList.add("rel-up");
+        else if (downSet.has(n.id)) el.classList.add("rel-down");
+        else el.classList.add("dim");
+      } else if (keyword) {
+        const hay = (n.title + " " + n.desc + " " + n.unlocks.join(" ")).toLowerCase();
+        if (!hay.includes(keyword)) el.classList.add("dim");
+      }
+    });
+
+    edgeEls.forEach(e => {
+      e.el.classList.remove("up", "down", "dim");
+      if (selectedTechId) {
+        const isUp = (e.to === selectedTechId || upSet.has(e.to)) && upSet.has(e.from);
+        const isDown = (e.from === selectedTechId || downSet.has(e.from)) && downSet.has(e.to);
+        if (isUp) e.el.classList.add("up");
+        else if (isDown) e.el.classList.add("down");
+        else e.el.classList.add("dim");
+      } else if (keyword) {
+        e.el.classList.add("dim");
+      }
+    });
+  }
+
+  // ==================== 右侧抽屉交互 ====================
+  const inspector = document.getElementById("inspector");
+  const inspNote = document.getElementById("inspNote");
+
+  function selectTech(id) {
+    selectedTechId = id;
+    const n = techMap.get(id);
+    if (!n) return;
+    const color = ERA_COLORS[n.era];
+    const info = state.techNotes[id] || { status: n.defaultStatus || "keep", note: "" };
+
+    const iconEl = document.getElementById("inspIcon");
+    iconEl.innerHTML = window.getIcon(n.icon);
+    iconEl.style.color = color;
+    iconEl.style.background = color + "22";
+
+    const eraEl = document.getElementById("inspEra");
+    eraEl.textContent = ERA_NAMES[n.era];
+    eraEl.style.color = color;
+
+    document.getElementById("inspTitle").textContent = n.title;
+    document.getElementById("inspDesc").textContent = n.desc;
+    document.getElementById("inspUnlocks").innerHTML = n.unlocks.map(u => `<span class="tag">${u}</span>`).join("");
+
+    document.getElementById("inspPrereq").textContent = n.prereq.length
+      ? n.prereq.map(pid => techMap.get(pid)?.title || pid).join(" + ")
+      : "无（初始起点）";
+    const nexts = nextMap.get(id) || [];
+    document.getElementById("inspNext").textContent = nexts.length
+      ? nexts.map(nid => techMap.get(nid)?.title || nid).join("、")
+      : "当前阶段终点";
+
+    document.querySelectorAll("#inspStatusGroup .st-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.st === info.status);
+    });
+    inspNote.value = info.note || "";
+
+    inspector.classList.add("open");
+    refreshTechVisuals();
+  }
+
+  document.getElementById("btnCloseInsp").onclick = () => {
+    selectedTechId = null;
+    inspector.classList.remove("open");
+    refreshTechVisuals();
+  };
+
+  document.querySelectorAll("#inspStatusGroup .st-btn").forEach(btn => {
+    btn.onclick = () => {
+      if (!selectedTechId) return;
+      if (!state.techNotes[selectedTechId]) state.techNotes[selectedTechId] = { status: "keep", note: "" };
+      state.techNotes[selectedTechId].status = btn.dataset.st;
+      document.querySelectorAll("#inspStatusGroup .st-btn").forEach(b => b.classList.toggle("active", b === btn));
+      saveState();
+      refreshTechVisuals();
+    };
+  });
+
+  inspNote.addEventListener("input", () => {
+    if (!selectedTechId) return;
+    if (!state.techNotes[selectedTechId]) state.techNotes[selectedTechId] = { status: "keep", note: "" };
+    state.techNotes[selectedTechId].note = inspNote.value;
+    saveState();
+    refreshTechVisuals();
+  });
+
+  document.querySelectorAll(".qtag").forEach(q => {
+    q.onclick = () => {
+      if (!selectedTechId) return;
+      const cur = inspNote.value.trim();
+      inspNote.value = cur ? cur + "\n" + q.dataset.text : q.dataset.text;
+      inspNote.dispatchEvent(new Event("input"));
+      inspNote.focus();
+    };
+  });
+
+  document.getElementById("techSearch").addEventListener("input", refreshTechVisuals);
+
+  // 时代总批注
+  document.getElementById("btnEraNotes").onclick = () => {
+    document.getElementById("eraNotesDrawer").classList.toggle("hidden");
+  };
+  document.querySelectorAll("[data-eranote]").forEach(ta => {
+    const key = ta.dataset.eranote;
+    ta.value = state.eraNotes[key] || "";
+    ta.addEventListener("input", () => {
+      state.eraNotes[key] = ta.value;
+      saveState();
+    });
+  });
+
+  // ==================== 画布拖拽与缩放 ====================
+  const viewport = document.getElementById("viewport");
+  let scale = 0.72, panX = 24, panY = 18;
+  let dragging = false, sx = 0, sy = 0;
+
+  function applyTransform() {
+    world.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+  }
+
+  viewport.addEventListener("mousedown", e => {
+    dragging = true;
+    sx = e.clientX - panX;
+    sy = e.clientY - panY;
+  });
+  window.addEventListener("mousemove", e => {
+    if (!dragging) return;
+    panX = e.clientX - sx;
+    panY = e.clientY - sy;
+    applyTransform();
+  });
+  window.addEventListener("mouseup", () => { dragging = false; });
+
+  viewport.addEventListener("click", e => {
+    if (e.target === viewport || e.target === world) {
+      selectedTechId = null;
+      inspector.classList.remove("open");
+      refreshTechVisuals();
+    }
+  });
+
+  viewport.addEventListener("wheel", e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    const ns = Math.min(1.5, Math.max(0.28, scale * factor));
+    const rect = viewport.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    panX = mx - (mx - panX) * (ns / scale);
+    panY = my - (my - panY) * (ns / scale);
+    scale = ns;
+    applyTransform();
+  }, { passive: false });
+
+  document.querySelectorAll(".jump-btn").forEach(btn => {
+    btn.onclick = () => {
+      const z = window.ERA_ZONES.find(x => x.id === btn.dataset.jump);
+      if (!z) return;
+      scale = z.id === "theory" ? 0.68 : 0.78;
+      panX = -(z.x - 20) * scale;
+      panY = -(z.y - 16) * scale;
+      applyTransform();
+    };
+  });
+
+  document.getElementById("btnResetView").onclick = () => {
+    scale = 0.72; panX = 24; panY = 18;
+    applyTransform();
+  };
+
+  // ==================== 社会体制视图 ====================
+  function renderRegimes() {
+    const active = window.REGIMES.find(r => r.id === state.activeRegime) || window.REGIMES[0];
+    const iconEl = document.getElementById("activeRegimeIcon");
+    iconEl.innerHTML = window.getIcon(active.icon);
+    iconEl.style.color = active.color;
+    document.getElementById("activeRegimeName").textContent = active.name;
+    document.getElementById("activeRegimeRule").textContent = active.rules;
+
+    const gNote = document.getElementById("regimeGlobalNote");
+    gNote.value = state.regimeGlobalNote || "";
+    gNote.oninput = () => {
+      state.regimeGlobalNote = gNote.value;
+      saveState();
+    };
+
+    const grid = document.getElementById("regimeGrid");
+    grid.innerHTML = "";
+    window.REGIMES.forEach(r => {
+      const isAct = r.id === state.activeRegime;
+      const note = (state.regimeNotes[r.id] && state.regimeNotes[r.id].note) || "";
+      const card = document.createElement("div");
+      card.className = "regime-card" + (isAct ? " is-active" : "");
+      card.innerHTML = `
+        <div class="regime-card-head">
+          <div class="regime-badge-icon" style="color:${r.color}; background:${r.color}22">${window.getIcon(r.icon)}</div>
+          <div class="regime-meta">
+            <div class="regime-name">${r.name}</div>
+            <div class="regime-tag">${r.tag}</div>
+          </div>
+          <button class="action-btn small ${isAct ? "primary" : ""}" data-activate="${r.id}">
+            ${isAct ? "✓ 已激活" : "模拟切换"}
+          </button>
+        </div>
+        <div class="regime-kv"><b>前置条件：</b>${r.prereq}</div>
+        <div class="regime-kv"><b>核心规则：</b>${r.rules}</div>
+        <div class="regime-kv"><b>AI 性格：</b>${r.aiBehavior}</div>
+        <div class="regime-kv"><b>终局路径：</b>${r.endgame}</div>
+        <textarea data-regnote="${r.id}" placeholder="填写对该社会体制的批注或调整建议...">${note}</textarea>
+      `;
+      grid.appendChild(card);
+    });
+
+    grid.querySelectorAll("[data-activate]").forEach(btn => {
+      btn.onclick = () => {
+        state.activeRegime = btn.dataset.activate;
+        saveState();
+        renderRegimes();
+        showToast("已模拟切换至：" + window.REGIMES.find(x => x.id === state.activeRegime).name);
+      };
+    });
+
+    grid.querySelectorAll("[data-regnote]").forEach(ta => {
+      ta.addEventListener("input", () => {
+        state.regimeNotes[ta.dataset.regnote] = { note: ta.value };
+        saveState();
+      });
+    });
+  }
+
+  // ==================== 全局资源表视图 ====================
+  function getAllResources() {
+    return [...window.RESOURCES, ...(state.customResources || [])];
+  }
+
+  function initResFilters() {
+    const sel = document.getElementById("resCatFilter");
+    const cats = [...new Set(getAllResources().map(r => r.cat))];
+    sel.innerHTML = `<option value="all">全部分类</option>` + cats.map(c => `<option value="${c}">${c}</option>`).join("");
+  }
+
+  function renderResources() {
+    const kw = (document.getElementById("resSearch").value || "").trim().toLowerCase();
+    const cat = document.getElementById("resCatFilter").value;
+    const era = document.getElementById("resEraFilter").value;
+    const all = getAllResources();
+    document.getElementById("resCountBadge").textContent = all.length;
+
+    const tbody = document.getElementById("resTableBody");
+    tbody.innerHTML = "";
+
+    all.filter(r => {
+      if (cat !== "all" && r.cat !== cat) return false;
+      if (era !== "all" && r.era !== era) return false;
+      if (kw && !(r.name + " " + r.src + " " + r.use + " " + r.cat).toLowerCase().includes(kw)) return false;
+      return true;
+    }).forEach(r => {
+      const info = state.resNotes[r.id] || { status: "keep", note: r.initialNote || "" };
+      const tr = document.createElement("tr");
+      const tag = r.isCustom
+        ? `<span class="res-new-tag">自定义</span>`
+        : (r.isNew ? `<span class="res-new-tag">v16新</span>` : "");
+      tr.innerHTML = `
+        <td class="res-name">${r.name}${tag}</td>
+        <td>${r.era}</td>
+        <td>${r.cat}</td>
+        <td>${r.src}</td>
+        <td>${r.use}</td>
+        <td>
+          <select class="select-input" data-resst="${r.id}">
+            <option value="keep" ${info.status === "keep" ? "selected" : ""}>保留</option>
+            <option value="pending" ${info.status === "pending" ? "selected" : ""}>待定</option>
+            <option value="drop" ${info.status === "drop" ? "selected" : ""}>删减</option>
+          </select>
+        </td>
+        <td><input class="res-note-input" data-resnote="${r.id}" type="text" value="${(info.note || "").replace(/"/g, "&quot;")}" placeholder="填写该资源的用途或修改意见..." /></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll("[data-resst]").forEach(sel => {
+      sel.onchange = () => {
+        const id = sel.dataset.resst;
+        if (!state.resNotes[id]) state.resNotes[id] = { status: "keep", note: "" };
+        state.resNotes[id].status = sel.value;
+        saveState();
+      };
+    });
+
+    tbody.querySelectorAll("[data-resnote]").forEach(inp => {
+      inp.oninput = () => {
+        const id = inp.dataset.resnote;
+        if (!state.resNotes[id]) state.resNotes[id] = { status: "keep", note: "" };
+        state.resNotes[id].note = inp.value;
+        saveState();
+      };
+    });
+  }
+
+  document.getElementById("resSearch").oninput = renderResources;
+  document.getElementById("resCatFilter").onchange = renderResources;
+  document.getElementById("resEraFilter").onchange = renderResources;
+
+  // 新增自定义资源
+  document.getElementById("btnAddRes").onclick = () => {
+    document.getElementById("addResModal").classList.remove("hidden");
+  };
+  document.getElementById("btnConfirmAddRes").onclick = () => {
+    const name = document.getElementById("newResName").value.trim();
+    if (!name) return showToast("请填写资源名称");
+    const id = "custom_" + Date.now();
+    const note = document.getElementById("newResNote").value.trim();
+    state.customResources.push({
+      id,
+      name,
+      era: document.getElementById("newResEra").value,
+      cat: document.getElementById("newResCat").value.trim() || "其他",
+      src: document.getElementById("newResSrc").value.trim() || "待定",
+      use: document.getElementById("newResUse").value.trim() || "待定",
+      isCustom: true
+    });
+    if (note) state.resNotes[id] = { status: "keep", note };
+    saveState();
+    initResFilters();
+    renderResources();
+    document.getElementById("newResName").value = "";
+    document.getElementById("newResSrc").value = "";
+    document.getElementById("newResUse").value = "";
+    document.getElementById("newResNote").value = "";
+    document.getElementById("addResModal").classList.add("hidden");
+    showToast("已新增自定义资源：" + name);
+  };
+
+  // ==================== 增量 / 全量导出 ====================
+  function countDiffs() {
+    let c = 0;
+    Object.values(state.eraNotes).forEach(v => { if (v && v.trim()) c++; });
+    if (state.regimeGlobalNote && state.regimeGlobalNote.trim()) c++;
+    Object.values(state.techNotes).forEach(v => { if (v.status !== "keep" || (v.note && v.note.trim())) c++; });
+    Object.values(state.regimeNotes).forEach(v => { if (v.note && v.note.trim()) c++; });
+    Object.values(state.resNotes).forEach(v => { if (v.status !== "keep" || (v.note && v.note.trim())) c++; });
+    c += (state.customResources || []).length;
+    return c;
+  }
+
+  function updateDiffBadge() {
+    document.getElementById("diffBadge").textContent = countDiffs();
+  }
+
+  function buildExportMarkdown(mode) {
+    const lines = [];
+    lines.push(`# 统一科技树、社会体制与资源批注（v16 ${mode === "delta" ? "增量导出" : "全量导出"}）`);
+    lines.push("");
+
+    // 1. 科技树
+    const techSections = [];
+    ["theory", "era1", "era2", "era3", "era4"].forEach(ek => {
+      const eNote = (state.eraNotes[ek] || "").trim();
+      const rows = [];
+      window.TECH_NODES.filter(n => n.era === ek).forEach(n => {
+        const info = state.techNotes[n.id] || { status: n.defaultStatus || "keep", note: "" };
+        const changed = info.status !== "keep" || (info.note && info.note.trim());
+        if (mode === "full" || changed) {
+          const cleanNote = (info.note || "—").replace(/\n/g, " / ");
+          rows.push(`| ${n.title} | ${STATUS_TEXT[info.status]} | ${cleanNote} |`);
+        }
+      });
+      if (eNote || rows.length) {
+        let sec = `### ${ERA_NAMES[ek]}\n`;
+        if (eNote) sec += `> **时代总批注**：${eNote.replace(/\n/g, " / ")}\n\n`;
+        if (rows.length) {
+          sec += `| 节点名 | 状态 | 批注内容 |\n| :--- | :---: | :--- |\n` + rows.join("\n") + "\n";
+        }
+        techSections.push(sec);
+      }
+    });
+    if (techSections.length) {
+      lines.push("## 一、统一科技树\n");
+      lines.push(techSections.join("\n"));
+    }
+
+    // 2. 社会体制
+    const regRows = [];
+    window.REGIMES.forEach(r => {
+      const note = ((state.regimeNotes[r.id] && state.regimeNotes[r.id].note) || "").trim();
+      if (mode === "full" || note) {
+        regRows.push(`| ${r.name} | ${note ? note.replace(/\n/g, " / ") : "—"} |`);
+      }
+    });
+    const rgNote = (state.regimeGlobalNote || "").trim();
+    if (rgNote || regRows.length) {
+      lines.push("## 二、社会体制\n");
+      if (rgNote) lines.push(`> **社会体制总批注**：${rgNote.replace(/\n/g, " / ")}\n`);
+      if (regRows.length) {
+        lines.push(`| 体制名称 | 批注内容 |\n| :--- | :--- |`);
+        lines.push(regRows.join("\n") + "\n");
+      }
+    }
+
+    // 3. 全局资源表
+    const resRows = [];
+    getAllResources().forEach(r => {
+      const info = state.resNotes[r.id] || { status: "keep", note: "" };
+      const changed = r.isCustom || info.status !== "keep" || (info.note && info.note.trim());
+      if (mode === "full" || changed) {
+        const tag = r.isCustom ? "（新增）" : "";
+        const cleanNote = (info.note || "—").replace(/\n/g, " / ");
+        resRows.push(`| ${r.name}${tag} | ${r.era} | ${STATUS_TEXT[info.status]} | ${cleanNote} |`);
+      }
+    });
+    if (resRows.length) {
+      lines.push("## 三、全局资源表\n");
+      lines.push(`| 资源名称 | 时代 | 状态 | 批注内容 |\n| :--- | :---: | :---: | :--- |`);
+      lines.push(resRows.join("\n") + "\n");
+    }
+
+    if (lines.length <= 2) {
+      lines.push("（当前暂无新增批注或状态变更）");
+    }
+    return lines.join("\n");
+  }
+
+  function refreshExportModal() {
+    const md = buildExportMarkdown(exportMode);
+    document.getElementById("exportOutput").value = md;
+    document.getElementById("exportSummary").textContent =
+      exportMode === "delta"
+        ? `当前为【增量导出】模式：仅包含 ${countDiffs()} 处改动（极省 Token）`
+        : `当前为【全量导出】模式：包含全部科技、体制与资源`;
+  }
+
+  document.getElementById("btnExport").onclick = () => {
+    refreshExportModal();
+    document.getElementById("exportModal").classList.remove("hidden");
+  };
+  document.getElementById("btnModeDelta").onclick = () => {
+    exportMode = "delta";
+    document.getElementById("btnModeDelta").classList.add("active");
+    document.getElementById("btnModeFull").classList.remove("active");
+    refreshExportModal();
+  };
+  document.getElementById("btnModeFull").onclick = () => {
+    exportMode = "full";
+    document.getElementById("btnModeFull").classList.add("active");
+    document.getElementById("btnModeDelta").classList.remove("active");
+    refreshExportModal();
+  };
+  document.getElementById("btnCopyExport").onclick = () => {
+    const ta = document.getElementById("exportOutput");
+    ta.select();
+    navigator.clipboard.writeText(ta.value).then(() => showToast("已复制到剪贴板，可直接粘贴发给 AI！"));
+  };
+
+  // ==================== JSON 备份与清空 ====================
+  document.getElementById("btnBackup").onclick = () => {
+    document.getElementById("backupJsonArea").value = JSON.stringify(state, null, 2);
+    document.getElementById("backupModal").classList.remove("hidden");
+  };
+  document.getElementById("btnDownloadJson").onclick = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "tech_tree_v16_backup.json";
+    a.click();
+    showToast("已下载 JSON 备份文件");
+  };
+  document.getElementById("btnImportJson").onclick = () => {
+    try {
+      const parsed = JSON.parse(document.getElementById("backupJsonArea").value);
+      state = Object.assign(defaultState(), parsed);
+      saveState();
+      location.reload();
+    } catch (e) {
+      showToast("JSON 格式错误，导入失败");
+    }
+  };
+
+  document.getElementById("btnClear").onclick = () => {
+    const btn = document.getElementById("btnClear");
+    if (!clearConfirmPending) {
+      clearConfirmPending = true;
+      btn.textContent = "⚠️ 再次点击确认清空";
+      setTimeout(() => {
+        clearConfirmPending = false;
+        btn.textContent = "🗑️ 清空批注";
+      }, 3500);
+      return;
+    }
+    const keepTheme = state.theme;
+    state = defaultState();
+    state.theme = keepTheme;
+    saveState();
+    location.reload();
+  };
+
+  // 关闭弹窗通用
+  document.querySelectorAll("[data-close]").forEach(btn => {
+    btn.onclick = () => document.getElementById(btn.dataset.close).classList.add("hidden");
+  });
+
+  // ==================== 启动初始化 ====================
+  document.getElementById("brandLogo").innerHTML = window.ICONS.brand;
+  applyTheme();
+  renderTechTree();
+  applyTransform();
+  renderRegimes();
+  initResFilters();
+  renderResources();
+  updateDiffBadge();
+})();
+
+</script>
+</body>
+</html>

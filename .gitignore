@@ -51,19 +51,19 @@ art/generated/
 !**/废弃/.gitkeep
 
 # --- Unity / 团结 demo project local generated ---
-code/demo/stellar-era-works-demo/[Ll]ibrary/
-code/demo/stellar-era-works-demo/[Tt]emp/
-code/demo/stellar-era-works-demo/[Oo]bj/
-code/demo/stellar-era-works-demo/[Bb]uild/
-code/demo/stellar-era-works-demo/[Bb]uilds/
-code/demo/stellar-era-works-demo/[Ll]ogs/
-code/demo/stellar-era-works-demo/[Uu]ser[Ss]ettings/
-code/demo/stellar-era-works-demo/MemoryCaptures/
-code/demo/stellar-era-works-demo/Recordings/
+code/unity/[Ll]ibrary/
+code/unity/[Tt]emp/
+code/unity/[Oo]bj/
+code/unity/[Bb]uild/
+code/unity/[Bb]uilds/
+code/unity/[Ll]ogs/
+code/unity/[Uu]ser[Ss]ettings/
+code/unity/MemoryCaptures/
+code/unity/Recordings/
 
 # FBX 本体不入库（保留 .meta）；权威副本在 resource/探索
-code/demo/stellar-era-works-demo/Assets/Models/*.fbx
-code/demo/stellar-era-works-demo/Assets/Models/**/*.fbx
+code/unity/Assets/Models/*.fbx
+code/unity/Assets/Models/**/*.fbx
 *.fbx
 
 *.csproj
@@ -128,3 +128,29 @@ art/
 
 # isometric-city 参考瓦片缓存（可重新下载）
 code/demo/script/isometric-city/ref/
+
+# --- 本仓库布局：code/unity（Unity 工程）· code/js_demo（网页 demo）· docs（设计文档）---
+# 任意层级的 Unity 本地产物兜底（AI 换目录摆放也不会误提交构建缓存）
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/MemoryCaptures/
+**/Recordings/
+
+# --- 本仓库只保留“能跑起来的代码”：不保留任何图片与大型文件 ---
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.bmp
+*.tga
+*.psd
+*.ico
+# OSM 城市原始数据（单城 8~17MB，本机保留；缺失只影响 isometric 城市 Demo 的城市场景）
+code/unity/Assets/StreamingAssets/IsometricCity/*.json
+# 超大 FBX 附属 meta（模型本体本来就不入库）
+code/unity/Assets/Models/*.fbx.meta

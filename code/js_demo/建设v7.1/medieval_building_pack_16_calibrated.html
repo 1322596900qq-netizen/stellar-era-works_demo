@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>中世纪石木建筑群 · 16款逐块砌筑与真门窗洞口审核台</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #232b1e;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", sans-serif;
+      color: #f6eedc; user-select: none;
+    }
+
+    #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    #canvas-wrap canvas { display: block; width: 100%; height: 100%; }
+
+    #labels-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+
+    .tag {
+      position: absolute; transform: translate(-50%, -100%);
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(18, 22, 28, 0.85);
+      border: 1px solid rgba(56, 219, 255, 0.78);
+      color: #d4f6ff; font-size: 11px; font-weight: 700;
+      white-space: nowrap; font-variant-numeric: tabular-nums;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+    .tag.villager {
+      background: rgba(30, 48, 25, 0.88);
+      border-color: rgba(162, 224, 114, 0.78);
+      color: #ebffe0;
+    }
+
+    .top-bar {
+      position: fixed; top: 10px; left: 10px; right: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      z-index: 20; pointer-events: none;
+    }
+
+    .title-pill {
+      pointer-events: auto; display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px; border-radius: 12px;
+      background: rgba(24, 21, 16, 0.88);
+      border: 1px solid rgba(224, 188, 122, 0.36);
+      backdrop-filter: blur(10px); min-width: 0;
+    }
+
+    .title-dot {
+      width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+      background: #38bdf8; box-shadow: 0 0 9px rgba(56, 189, 248, 0.9);
+    }
+    .title-dot.approved { background: #4ade80; box-shadow: 0 0 9px rgba(74, 222, 128, 0.9); }
+
+    .title-text { min-width: 0; }
+    .title-text h1 {
+      font-size: 13px; font-weight: 700; color: #fbf2de;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .title-text p {
+      font-size: 10.5px; color: #7ee3ff; margin-top: 1px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .top-actions { pointer-events: auto; display: flex; gap: 5px; flex-shrink: 0; }
+
+    .icon-btn {
+      height: 34px; padding: 0 9px; border-radius: 10px;
+      border: 1px solid rgba(224, 188, 122, 0.35);
+      background: rgba(24, 21, 16, 0.88); color: #f6eedc;
+      font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .icon-btn.bp-active { background: rgba(14, 165, 233, 0.32); border-color: #38bdf8; color: #e0f7ff; }
+    .icon-btn.approved-btn { background: rgba(34, 197, 94, 0.28); border-color: #4ade80; color: #dcfce7; }
+
+    .asset-bar-wrap {
+      position: fixed; top: 56px; left: 10px; right: 10px;
+      z-index: 20; display: flex; justify-content: center; pointer-events: none;
+    }
+    .asset-bar {
+      pointer-events: auto; display: flex; gap: 5px; padding: 4px;
+      border-radius: 12px; background: rgba(24, 21, 16, 0.86);
+      border: 1px solid rgba(224, 188, 122, 0.32);
+      backdrop-filter: blur(10px);
+      overflow-x: auto; max-width: 100%; scrollbar-width: none;
+    }
+    .asset-bar::-webkit-scrollbar { display: none; }
+
+    .asset-btn {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; color: #d1c4aa;
+      font-size: 11.5px; font-weight: 600; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .asset-btn.active {
+      background: linear-gradient(135deg, #c98f38, #96631c);
+      color: #fffaf0; box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    .asset-btn.ok { border-color: rgba(74, 222, 128, 0.72); }
+    .asset-btn.fix { border-color: rgba(248, 113, 113, 0.78); }
+    .icon-btn.fix-btn { background: rgba(239, 68, 68, 0.28); border-color: #f87171; color: #fee2e2; }
+    .note-row {
+      display: flex; gap: 5px; align-items: center; margin-top: 2px;
+    }
+    .note-input {
+      flex: 1; min-width: 0; height: 32px; padding: 0 10px;
+      border-radius: 8px; border: 1px solid rgba(224, 188, 122, 0.32);
+      background: rgba(14, 12, 9, 0.75); color: #fbf2de;
+      font-size: 11.5px; outline: none;
+    }
+    .note-input:focus { border-color: #e5b352; }
+    .note-input::placeholder { color: #9c8d73; }
+
+    .step-bar-wrap {
+      position: fixed; top: 100px; left: 10px; right: 10px;
+      z-index: 19; display: flex; justify-content: center; pointer-events: none;
+    }
+    .step-bar {
+      pointer-events: auto; display: flex; gap: 4px; padding: 4px;
+      border-radius: 10px; background: rgba(24, 21, 16, 0.8);
+      border: 1px solid rgba(224, 188, 122, 0.25);
+      overflow-x: auto; max-width: 100%; scrollbar-width: none;
+    }
+    .step-bar::-webkit-scrollbar { display: none; }
+
+    .step-btn {
+      padding: 5px 8px; border-radius: 7px; border: none;
+      background: transparent; color: #cab898;
+      font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .step-btn.active { background: linear-gradient(135deg, #5d9b3a, #3f7225); color: #ffffff; }
+    .step-btn.bp-step.active { background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; }
+
+    .bottom-dock {
+      position: fixed; left: 10px; right: 10px; bottom: 10px;
+      z-index: 25; display: flex; flex-direction: column; align-items: center; pointer-events: none;
+    }
+
+    .panel {
+      pointer-events: auto; width: 100%; max-width: 490px;
+      border-radius: 16px; background: rgba(24, 20, 15, 0.92);
+      border: 1px solid rgba(224, 188, 122, 0.35);
+      backdrop-filter: blur(14px); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.52);
+      overflow: hidden;
+    }
+
+    .progress-strip { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .progress-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .progress-title { font-size: 12px; font-weight: 700; color: #faf0da; display: flex; align-items: center; gap: 6px; }
+
+    .pct-badge {
+      font-size: 11px; font-weight: 700; color: #f3c66b;
+      font-variant-numeric: tabular-nums;
+      background: rgba(229, 179, 82, 0.14); padding: 2px 7px; border-radius: 999px;
+    }
+
+    .progress-actions { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+
+    .mini-btn {
+      padding: 5px 8px; border-radius: 8px;
+      border: 1px solid rgba(224, 188, 122, 0.36);
+      background: rgba(255, 255, 255, 0.06); color: #f7eedb;
+      font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .mini-btn.primary { background: linear-gradient(135deg, #d1983a, #9e6a1f); border-color: #e5b352; color: #fffaf0; }
+
+    .step-subline { font-size: 10.5px; color: #c9ba9d; }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 6px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16); outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 19px; height: 19px; border-radius: 50%;
+      background: #e5b352; border: 2px solid #2b2216;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.48); cursor: pointer;
+    }
+
+    .drawer-body {
+      padding: 10px 14px 12px;
+      border-top: 1px solid rgba(224, 188, 122, 0.16);
+      display: grid; gap: 8px;
+    }
+    .panel.collapsed .drawer-body { display: none; }
+
+    .nav-row { display: flex; gap: 6px; align-items: center; }
+    .nav-row .mini-btn { flex: 1; text-align: center; padding: 7px 6px; }
+    .hint-text { font-size: 10.5px; color: #b7a78a; text-align: center; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(12, 9, 6, 0.78);
+      backdrop-filter: blur(6px); z-index: 40; display: none;
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%; max-width: 540px; max-height: 84vh;
+      background: #1f1b15; border: 1px solid rgba(224, 188, 122, 0.38);
+      border-radius: 16px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 14px; border-bottom: 1px solid rgba(224, 188, 122, 0.16);
+    }
+    .modal-head h2 { font-size: 13.5px; color: #f9eed9; }
+    .modal-close { border: none; background: transparent; color: #cbbba0; font-size: 18px; cursor: pointer; }
+
+    .modal-pre {
+      padding: 12px 14px; overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px; line-height: 1.5; color: #eadbc0;
+      background: #14110d; flex: 1; white-space: pre-wrap; user-select: text;
+    }
+    .modal-foot {
+      padding: 10px 14px; display: flex; gap: 8px;
+      border-top: 1px solid rgba(224, 188, 122, 0.16);
+    }
+
+    .toast {
+      position: fixed; top: 144px; left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 7px 14px; border-radius: 999px;
+      background: rgba(20, 26, 34, 0.94); border: 1px solid #4ade80;
+      color: #ecfdf5; font-size: 12px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (min-width: 768px) {
+      .bottom-dock { left: auto; right: 16px; bottom: 16px; width: 416px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer"></div>
+
+  <div class="top-bar">
+    <div class="title-pill">
+      <span id="title-dot" class="title-dot"></span>
+      <div class="title-text">
+        <h1 id="main-title">01 L形木构民居（1/16）</h1>
+        <p id="dim-summary">占地 7.4m × 6.4m · 总高 5.5m · 部件 0 件</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btn-approve" class="icon-btn" type="button">标记通过</button>
+      <button id="btn-blueprint" class="icon-btn bp-active" type="button">蓝图:开</button>
+    </div>
+  </div>
+
+  <div class="asset-bar-wrap">
+    <div id="asset-bar" class="asset-bar" role="tablist" aria-label="16款中世纪建筑资产"></div>
+  </div>
+
+  <div class="step-bar-wrap">
+    <div class="step-bar" role="tablist" aria-label="逐块施工阶段">
+      <button class="step-btn bp-step" data-pct="0" type="button">0 蓝图</button>
+      <button class="step-btn" data-pct="28" type="button">1 逐块砌石</button>
+      <button class="step-btn" data-pct="50" type="button">2 逐根木架</button>
+      <button class="step-btn" data-pct="68" type="button">3 留洞封墙门</button>
+      <button class="step-btn" data-pct="88" type="button">4 逐排铺瓦</button>
+      <button class="step-btn active" data-pct="100" type="button">5 烟囱构件</button>
+    </div>
+  </div>
+
+  <div class="bottom-dock">
+    <div id="panel" class="panel collapsed">
+      <div class="progress-strip">
+        <div class="progress-head">
+          <div class="progress-title">
+            <span>逐块建造</span>
+            <span id="pct-badge" class="pct-badge">100%</span>
+          </div>
+          <div class="progress-actions">
+            <button id="btn-door" class="mini-btn" type="button">🚪 开门验空</button>
+            <button id="btn-prev" class="mini-btn" type="button">◀</button>
+            <button id="btn-next" class="mini-btn" type="button">▶</button>
+            <button id="btn-play" class="mini-btn primary" type="button">▶ 建造</button>
+            <button id="btn-toggle" class="mini-btn" type="button">更多 ▲</button>
+          </div>
+        </div>
+        <div id="step-desc" class="step-subline">真实空心门窗洞口 · 逐块砌石与逐根木架 · 零烟囱穿模</div>
+        <input id="slider-progress" type="range" min="0" max="100" step="1" value="100" />
+        <div class="note-row">
+          <input id="input-note" class="note-input" type="text" placeholder="给当前建筑写审核评语（如：门再宽点、烟囱换左边）..." />
+          <button id="btn-copy-report" class="mini-btn primary" type="button">📋 复制评语</button>
+        </div>
+      </div>
+
+      <div class="drawer-body">
+        <div class="nav-row">
+          <button id="btn-wire" class="mini-btn" type="button">线框检查</button>
+          <button id="btn-cam-iso" class="mini-btn" type="button">经典45°</button>
+          <button id="btn-cam-top" class="mini-btn" type="button">俯视1㎡</button>
+        </div>
+        <div class="nav-row">
+          <button id="btn-export" class="mini-btn primary" type="button">导出当前/已通过资产规格（给 Unity AI）</button>
+        </div>
+        <div class="hint-text">点“🚪 开门验空”可直接看到真实空心室内与门窗洞口，烟囱全部外置贴墙零穿模</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="export-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>逐块砌筑建筑群审核清单（交接给 Unity AI）</h2>
+        <button id="modal-close" class="modal-close" type="button">&times;</button>
+      </div>
+      <pre id="export-json" class="modal-pre"></pre>
+      <div class="modal-foot">
+        <button id="btn-copy" class="mini-btn primary" style="flex:1;padding:8px;" type="button">一键复制</button>
+        <button id="btn-close" class="mini-btn" style="flex:1;padding:8px;" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const ASSETS = [
+        { id: '01_l_cottage',      name: '01 L形木构民居',     w: 7.4, d: 6.4, h: 5.5, cost: '木材 34 · 石料 26 · 木瓦 28 · 玻璃 3', desc: '单层L形空心半木构民居，真门窗洞口、双坡叠瓦与零穿模空心石砖烟囱' },
+        { id: '02_stilt_gallery',  name: '02 高脚木廊仓库',   w: 7.6, d: 5.2, h: 6.4, cost: '木材 42 · 石料 24 · 木瓦 26 · 玻璃 2', desc: '石砌底层 + 挑台木廊（楼梯口已开缺口通行）+ 空心矩形四坡顶' },
+        { id: '03_village_chapel', name: '03 乡村石砌教堂',   w: 5.8, d: 8.6, h: 11.5, cost: '石料 68 · 木材 32 · 木瓦 34 · 青铜 12 · 玻璃 4', desc: '侧门直通主堂空心内部 + 加高开放式木钟楼与动态摆动中世纪铜钟' },
+        { id: '04_manor_hall',     name: '04 三老虎窗庄园',   w: 11.2, d: 5.4, h: 6.8, cost: '木材 64 · 石料 40 · 木瓦 48 · 玻璃 9', desc: '双层大型半木构庄园，真门窗洞口 + 3座老虎窗 + 空心石砖烟囱' },
+        { id: '05_hip_cottage',    name: '05 四坡单层小屋',   w: 6.0, d: 5.6, h: 6.4, cost: '木材 26 · 石料 20 · 木瓦 22 · 玻璃 3', desc: '紧凑单层半木构小屋，2三角+2梯形空心四坡木板顶与屋脊空心石砖烟囱' },
+        { id: '06_stone_townhouse',name: '06 石基二层镇屋',   w: 5.2, d: 6.2, h: 7.4, cost: '石料 60 · 木材 32 · 木瓦 26 · 玻璃 5', desc: '逐块石砌一层 + 精准窗洞二层 + 屋檐外侧零穿模空心石砖烟囱' },
+        { id: '07_watermill',      name: '07 水车磨坊',       w: 5.4, d: 6.4, h: 7.2, cost: '石料 38 · 木材 44 · 木瓦 26 · 铁件 8 · 玻璃 3', desc: '逐块石砌磨坊一层 + 精准窗洞二层 + 动态旋转大型木水车' },
+        { id: '08_tavern_shop',    name: '08 悬挑酒馆商铺',   w: 5.8, d: 5.6, h: 7.0, cost: '石料 52 · 木材 38 · 木瓦 24 · 铁件 6 · 玻璃 3', desc: '空心石砌底层 + 柱撑悬挑二层 + 外置零穿模空心石砖烟囱与招牌' },
+        { id: '09_stair_hip',      name: '09 侧梯石基四坡屋', w: 6.4, d: 6.0, h: 8.0, cost: '石料 46 · 木材 38 · 木瓦 26 · 玻璃 4', desc: '逐块石砌底层 + 贴墙直降木梯 + 空心矩形四坡顶与屋脊空心石砖烟囱' },
+        { id: '10_l_stone_manor',  name: '10 L形石基双层宅',  w: 7.8, d: 7.2, h: 7.5, cost: '石料 52 · 木材 48 · 木瓦 38 · 玻璃 4', desc: 'L形逐块石砌空心底层 + 精准窗洞双层半木构架 + L形叠瓦顶' },
+        { id: '11_longhouse_barn', name: '11 长条农舍仓库',   w: 8.8, d: 4.6, h: 4.7, cost: '木材 36 · 石料 12 · 木瓦 32 · 玻璃 3', desc: '单层长条空心半木构大屋，一排精准透光侧窗与逐排叠瓦顶' },
+        { id: '12_steep_farmhouse',name: '12 高坡顶农庄屋',   w: 6.4, d: 7.2, h: 6.8, cost: '木材 40 · 石料 12 · 茅草 34 · 玻璃 3', desc: '空心半木构主体 + 高耸陡坡分层茅草顶与屋脊交叉木饰' },
+        { id: '13_compact_l',      name: '13 紧凑L形小屋',    w: 6.6, d: 5.8, h: 5.2, cost: '木材 28 · 石料 24 · 木瓦 24 · 玻璃 1', desc: '小巧L形空心半木构农家小屋，精准窗洞与零穿模空心石砖烟囱' },
+        { id: '14_blacksmith',     name: '14 铁匠锻造铺',     w: 7.6, d: 6.4, h: 7.2, cost: '石料 70 · 木材 38 · 木瓦 28 · 铁件 14 · 玻璃 3', desc: '石砌空心主屋 + 精准窗洞 + 屋檐外零穿模空心石砖烟囱与锻造棚' },
+        { id: '15_twin_estate',    name: '15 双栋连体大宅',   w: 9.8, d: 5.8, h: 7.1, cost: '石料 58 · 木材 56 · 木瓦 42 · 玻璃 7', desc: '两栋逐块石砌空心双层大宅 + 精准窗洞 + 中间真门洞连廊' },
+        { id: '16_chimney_stair',  name: '16 烟囱侧梯石木屋', w: 6.2, d: 5.6, h: 6.2, cost: '石料 50 · 木材 34 · 木瓦 24 · 玻璃 2', desc: '石砌底层 + 屋檐外侧零穿模空心石砖烟囱 + 贴墙直降侧梯' }
+      ];
+
+      const state = {
+        index: 0,
+        blueprintMode: true,
+        progress: 100,
+        doorOpen: false,
+        doorAngle: 0,
+        wireframe: false,
+        playing: false,
+        statuses: {}, // assetId -> 'approved' | 'fix' | 'pending'
+        notes: {}     // assetId -> string
+      };
+
+      const STORAGE_KEY = 'medieval_pack16_review_v1';
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && typeof saved === 'object') {
+          if (saved.statuses) state.statuses = saved.statuses;
+          if (saved.notes) state.notes = saved.notes;
+        }
+      } catch (e) {}
+
+      function persistReview() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ statuses: state.statuses, notes: state.notes }));
+        } catch (e) {}
+      }
+
+      function countByStatus(st) {
+        return ASSETS.filter(a => state.statuses[a.id] === st).length;
+      }
+
+      // ---------- 程序化纹理 ----------
+      function makeTex(w, h, fn, rx, ry) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        fn(c.getContext('2d'), w, h);
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(rx || 1, ry || 1);
+        t.encoding = THREE.sRGBEncoding;
+        return t;
+      }
+
+      // =========================================================================
+      // 1:1 真实色彩校准规范（与 Unity BuildV7Palette 严格对齐，所见即所得）
+      // 1) 所有程序纹理底色统一使用中性纯白/极浅灰，仅提供微纹与缝隙，杜绝「贴图色 × 材质色」双重相乘变暗；
+      // 2) 最终固有色完全由下方 CANONICAL_PALETTE 单点控制；
+      // 3) 场景光照总照度归一至 ~1.0（消除 Three.js r128 过曝漂白），确保 Hex 与屏幕实测颜色一致。
+      // =========================================================================
+      const CANONICAL_PALETTE = {
+        shingleA:   '#d6b385', // 浅蜂蜜木瓦（主）
+        shingleB:   '#c9a476', // 次浅蜂蜜木瓦（副）
+        shingleCap: '#b3895d', // 屋脊木条
+        timber:     '#9c7853', // 浅暖原木框架
+        doorWood:   '#c4a272', // 浅原木门板
+        floorWood:  '#b59369', // 室内木地板
+        plaster:    '#eae5d8', // 柔白米灰墙
+        stoneA:     '#b6b4aa', // 浅冷灰石砖 A
+        stoneB:     '#a8a69d', // 浅冷灰石砖 B
+        stoneC:     '#c2c0b6', // 浅冷灰石砖 C
+        thatch:     '#dec587', // 柔浅麦秆顶
+        underlay:   '#5c4734', // 屋面暗底板
+        grass:      '#b3d68c'  // 柔和粉嫩草地
+      };
+
+      const textures = {
+        stoneBlock: makeTex(128, 128, (ctx, w, h) => {
+          ctx.fillStyle = '#f6f6f4'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 240; i++) {
+            ctx.fillStyle = i % 2 ? 'rgba(90,88,82,0.14)' : 'rgba(255,255,255,0.16)';
+            ctx.fillRect((i * 29) % w, (i * 47) % h, 6, 4);
+          }
+          ctx.strokeStyle = 'rgba(72,70,64,0.34)'; ctx.lineWidth = 5;
+          ctx.strokeRect(2, 2, w - 4, h - 4);
+        }, 1, 1),
+
+        plaster: makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#faf9f5'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 800; i++) {
+            ctx.fillStyle = i % 2 ? 'rgba(130,122,106,0.06)' : 'rgba(255,255,255,0.10)';
+            ctx.fillRect((i * 47) % w, (i * 83) % h, 5, 5);
+          }
+        }, 1, 1),
+
+        timber: makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#f8f5ef'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 420; i++) {
+            ctx.fillStyle = i % 2 ? 'rgba(95,68,42,0.16)' : 'rgba(255,252,246,0.18)';
+            ctx.fillRect((i * 23) % w, (i * 37) % h, 3, 52);
+          }
+        }, 1, 1),
+
+        shingle: makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#f8f5ef'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 420; i++) {
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(255,252,245,0.20)' : 'rgba(115,82,50,0.14)';
+            ctx.fillRect((i * 31) % w, (i * 19) % h, 4, 36);
+          }
+        }, 1, 1),
+
+        thatch: makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#f8f5ec'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 1100; i++) {
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(255,250,235,0.22)' : 'rgba(128,100,52,0.18)';
+            ctx.fillRect((i * 31) % w, (i * 53) % h, 2, 26);
+          }
+        }, 2, 2),
+
+        redBrick: makeTex(128, 128, (ctx, w, h) => {
+          ctx.fillStyle = '#d8d5cc'; ctx.fillRect(0, 0, w, h);
+          const rows = 4, rh = h / rows;
+          for (let r = 0; r < rows; r++) {
+            const off = (r % 2) * 32;
+            for (let c = -1; c < 3; c++) {
+              ctx.fillStyle = ((r + c) % 2 === 0) ? '#f4f3ef' : '#e6e4de';
+              ctx.fillRect(c * 64 + off + 3, r * rh + 3, 58, rh - 6);
+            }
+          }
+        }, 1, 1),
+
+        grass: makeTex(256, 256, (ctx, w, h) => {
+          ctx.fillStyle = '#f7faf2'; ctx.fillRect(0, 0, w, h);
+          for (let i = 0; i < 650; i++) {
+            ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.14)' : 'rgba(105,148,72,0.12)';
+            ctx.fillRect((i * 43) % w, (i * 67) % h, 10, 10);
+          }
+        }, 8, 8)
+      };
+
+      // ---------- Three.js 初始化（1:1 真实照度，无过曝漂白） ----------
+      const wrap = document.getElementById('canvas-wrap');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#a3c6d4');
+      scene.fog = new THREE.FogExp2('#a3c6d4', 0.0055);
+
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 220);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.94;
+      wrap.appendChild(renderer.domElement);
+
+      // 归一化中性日光：Hemisphere(0.55) + Directional(0.76) ≈ 1.0 真实受光，确保 Hex 所见即所得
+      scene.add(new THREE.HemisphereLight('#faf8f2', '#8fa878', 0.55));
+      const sun = new THREE.DirectionalLight('#fff6e5', 0.76);
+      sun.position.set(16, 26, 14);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 1024; sun.shadow.mapSize.height = 1024;
+      sun.shadow.camera.near = 2; sun.shadow.camera.far = 85;
+      const sd = 18;
+      sun.shadow.camera.left = -sd; sun.shadow.camera.right = sd;
+      sun.shadow.camera.top = sd; sun.shadow.camera.bottom = -sd;
+      sun.shadow.bias = -0.0006;
+      scene.add(sun);
+
+      const grassMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(52, 52, 0.4, 48),
+        new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.grass, map: textures.grass, roughness: 0.94 })
+      );
+      grassMesh.position.y = -0.21; grassMesh.receiveShadow = true;
+      scene.add(grassMesh);
+
+      const mats = {
+        stoneA: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.stoneA, map: textures.stoneBlock, roughness: 0.92 }),
+        stoneB: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.stoneB, map: textures.stoneBlock, roughness: 0.94 }),
+        stoneC: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.stoneC, map: textures.stoneBlock, roughness: 0.9 }),
+        plaster: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.plaster, map: textures.plaster, roughness: 0.86 }),
+        floorWood: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.floorWood, map: textures.timber, roughness: 0.88 }),
+        timber: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.timber, map: textures.timber, roughness: 0.86 }),
+        doorWood: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.doorWood, map: textures.timber, roughness: 0.84 }),
+        shingleA: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.shingleA, map: textures.shingle, roughness: 0.84 }),
+        shingleB: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.shingleB, map: textures.shingle, roughness: 0.86 }),
+        shingleCap: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.shingleCap, map: textures.timber, roughness: 0.86 }),
+        underlay: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.underlay, roughness: 0.94 }),
+        thatch: new THREE.MeshStandardMaterial({ color: CANONICAL_PALETTE.thatch, map: textures.thatch, roughness: 0.94 }),
+        // 半透明玻璃窗：能透出空心室内与暖光，绝非死贴图！
+        glassPane: new THREE.MeshStandardMaterial({
+          color: '#b8d8e8', emissive: '#e8b45a', emissiveIntensity: 0.28,
+          transparent: true, opacity: 0.48, roughness: 0.18
+        }),
+        brickA: new THREE.MeshStandardMaterial({ color: '#c46e56', map: textures.redBrick, roughness: 0.9 }),
+        brickB: new THREE.MeshStandardMaterial({ color: '#b35e47', map: textures.redBrick, roughness: 0.92 }),
+        flueDark: new THREE.MeshStandardMaterial({ color: '#26201c', roughness: 0.98 }),
+        bronze: new THREE.MeshStandardMaterial({ color: '#b88b3b', roughness: 0.36, metalness: 0.78 }),
+        iron: new THREE.MeshStandardMaterial({ color: '#3b4046', roughness: 0.5, metalness: 0.65 }),
+        forgeGlow: new THREE.MeshBasicMaterial({ color: '#ff7b24' }),
+        bpGhost: new THREE.MeshStandardMaterial({
+          color: '#22c8ff', emissive: '#0284c7', emissiveIntensity: 0.82,
+          transparent: true, opacity: 0.3, roughness: 0.25, depthWrite: false
+        }),
+        bpFill: new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
+        bpGrid: new THREE.LineBasicMaterial({ color: '#7ceeff', transparent: true, opacity: 0.88 }),
+        bpBorder: new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95 }),
+        vSkin: new THREE.MeshStandardMaterial({ color: '#F2B47E', roughness: 0.56 }),
+        vEye: new THREE.MeshStandardMaterial({ color: '#3E241B', roughness: 0.42 }),
+        vHair: new THREE.MeshStandardMaterial({ color: '#6A4631', roughness: 0.78 }),
+        vStraw: new THREE.MeshStandardMaterial({ color: '#D8B36A', roughness: 0.88 }),
+        vMoss: new THREE.MeshStandardMaterial({ color: '#5A744D', roughness: 0.82 }),
+        vPants: new THREE.MeshStandardMaterial({ color: '#5D4535', roughness: 0.84 }),
+        vLeather: new THREE.MeshStandardMaterial({ color: '#543624', roughness: 0.68 }),
+        vBoot: new THREE.MeshStandardMaterial({ color: '#442C1E', roughness: 0.65 }),
+        vGold: new THREE.MeshStandardMaterial({ color: '#D4A34A', roughness: 0.55 })
+      };
+
+      const stoneMats = [mats.stoneA, mats.stoneB, mats.stoneC];
+
+      // ---------- 1:1 参考村民 M01 (1.76m / 戴帽 1.90m) ----------
+      function buildVillagerM01() {
+        const g = new THREE.Group();
+        for (const side of [-1, 1]) {
+          const ft = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), mats.vBoot);
+          ft.scale.set(0.094, 0.062, 0.135); ft.position.set(side * 0.145, 0.048, 0.045); g.add(ft);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.088, 0.36, 8), mats.vPants);
+          leg.position.set(side * 0.145, 0.26, 0); g.add(leg);
+          const ua = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.078, 0.21, 7), mats.vMoss);
+          ua.position.set(side * 0.30, 0.795, 0); ua.rotation.z = side * 0.28; g.add(ua);
+          const fa = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.068, 0.20, 7), mats.vSkin);
+          fa.position.set(side * 0.35, 0.61, 0); fa.rotation.z = side * 0.15; g.add(fa);
+        }
+        const torsoPts = [
+          new THREE.Vector2(0.001, 0.34), new THREE.Vector2(0.305, 0.34), new THREE.Vector2(0.275, 0.56),
+          new THREE.Vector2(0.260, 0.71), new THREE.Vector2(0.236, 0.89), new THREE.Vector2(0.130, 1.01), new THREE.Vector2(0.001, 1.01)
+        ];
+        const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 10), mats.vMoss);
+        torso.scale.set(1, 1, 0.82); g.add(torso);
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.282, 0.285, 0.08, 10), mats.vLeather);
+        belt.scale.set(1, 1, 0.83); belt.position.y = 0.59; g.add(belt);
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.045), mats.vGold);
+        bk.position.set(0, 0.59, 0.235); g.add(bk);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.118, 0.16, 8), mats.vSkin);
+        neck.position.y = 1.03; g.add(neck);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mats.vSkin);
+        head.scale.set(0.41, 0.36, 0.37); head.position.y = 1.40; g.add(head);
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.62), mats.vHair);
+        hair.scale.set(0.45, 0.39, 0.41); hair.position.set(0, 1.41, -0.02); g.add(hair);
+        for (const side of [-1, 1]) {
+          const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.11, 7), mats.vEye);
+          eye.scale.set(1, 1, 0.35); eye.position.set(side * 0.165, 1.355, 0.348); g.add(eye);
+        }
+        const hatPts = [
+          new THREE.Vector2(0.74, 1.60), new THREE.Vector2(0.46, 1.65),
+          new THREE.Vector2(0.34, 1.88), new THREE.Vector2(0.001, 1.90)
+        ];
+        const hat = new THREE.Mesh(new THREE.LatheGeometry(hatPts, 12), mats.vStraw);
+        hat.scale.set(1, 1, 0.95); hat.rotation.x = -0.05; g.add(hat);
+        g.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+        return g;
+      }
+
+      // ---------- 逐块建造核心引擎（真空心墙 + 门窗开洞 + 逐块砌石 + 逐根木架 + 逐排叠瓦） ----------
+      const worldRoot = new THREE.Group();
+      scene.add(worldRoot);
+
+      let parts = [];
+      let bpGridObj = null;
+      let tags = [];
+      let doorPivots = [];
+      let animatedWheels = [];
+      let animatedBells = [];
+
+      function reg(obj, start, end, dropH) {
+        const meshes = [];
+        obj.traverse(ch => {
+          if (ch.isMesh) {
+            ch.castShadow = true; ch.receiveShadow = true;
+            meshes.push({ mesh: ch, origMat: ch.material });
+          }
+        });
+        worldRoot.add(obj);
+        parts.push({
+          obj, meshes, start, end,
+          baseY: obj.position.y,
+          dropH: dropH !== undefined ? dropH : 0.42
+        });
+        return obj;
+      }
+
+      function addTag(text, pos, kind, bpOnly) {
+        const el = document.createElement('div');
+        el.className = 'tag' + (kind ? ' ' + kind : '');
+        el.textContent = text;
+        document.getElementById('labels-layer').appendChild(el);
+        tags.push({ el, pos, bpOnly: !!bpOnly });
+      }
+
+      function buildBlueprintGrid(W, D, H) {
+        const g = new THREE.Group();
+        const hw = W * 0.5, hd = D * 0.5;
+        const fill = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mats.bpFill);
+        fill.rotation.x = -Math.PI * 0.5; fill.position.y = 0.035; g.add(fill);
+
+        const cols = Math.ceil(hw) + 1, rows = Math.ceil(hd) + 1;
+        const gp = [];
+        for (let x = -cols; x <= cols; x += 1) gp.push(x, 0.05, -rows, x, 0.05, rows);
+        for (let z = -rows; z <= rows; z += 1) gp.push(-cols, 0.05, z, cols, 0.05, z);
+        const gGeo = new THREE.BufferGeometry();
+        gGeo.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
+        g.add(new THREE.LineSegments(gGeo, mats.bpGrid));
+
+        const bp = [
+          -hw, 0.065, -hd, hw, 0.065, -hd, hw, 0.065, -hd, hw, 0.065, hd,
+          hw, 0.065, hd, -hw, 0.065, hd, -hw, 0.065, hd, -hw, 0.065, -hd
+        ];
+        const bGeo = new THREE.BufferGeometry();
+        bGeo.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
+        g.add(new THREE.LineSegments(bGeo, mats.bpBorder));
+
+        worldRoot.add(g);
+        bpGridObj = g;
+        addTag(`宽 ${W.toFixed(1)}m`, new THREE.Vector3(0, 0.25, hd + 0.85), '', true);
+        addTag(`深 ${D.toFixed(1)}m`, new THREE.Vector3(hw + 0.9, 0.25, 0), '', true);
+        addTag(`总高 ${H.toFixed(1)}m`, new THREE.Vector3(-hw - 0.8, H, -hd), '', true);
+      }
+
+      // 区间减法工具：从 [segA, segB] 中挖掉所有门窗洞口 [oA, oB]，返回剩余实墙区间列表
+      function subtractIntervals(segA, segB, holes) {
+        let res = [[segA, segB]];
+        for (const [ha, hb] of holes) {
+          const next = [];
+          for (const [a, b] of res) {
+            if (hb <= a + 0.02 || ha >= b - 0.02) {
+              next.push([a, b]);
+            } else {
+              if (ha > a + 0.04) next.push([a, ha]);
+              if (hb < b - 0.04) next.push([hb, b]);
+            }
+          }
+          res = next;
+        }
+        return res;
+      }
+
+      // 在单面墙上安装真实凹陷窗框 + 十字窗棂 + 半透明透光玻璃，或可旋转铰链木门
+      function installWallOpenings(wallOrigin, wallDir, wallNormal, yBase, wallT, openings, startPct) {
+        const wallRotY = Math.atan2(wallNormal.x, wallNormal.z);
+
+        for (const op of openings) {
+          const center = wallOrigin.clone().addScaledVector(wallDir, op.u);
+          if (op.kind === 'window') {
+            const wg = new THREE.Group();
+            wg.position.set(center.x, yBase + op.y0 + op.h * 0.5, center.z);
+            wg.rotation.y = wallRotY;
+
+            // 窗台与四周边框（真正嵌在墙洞里）
+            const sill = new THREE.Mesh(new THREE.BoxGeometry(op.w + 0.16, 0.1, wallT + 0.12), mats.timber);
+            sill.position.y = -op.h * 0.5; wg.add(sill);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(op.w + 0.14, 0.1, wallT + 0.08), mats.timber);
+            head.position.y = op.h * 0.5; wg.add(head);
+            for (const sx of [-op.w * 0.5, op.w * 0.5]) {
+              const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.09, op.h, wallT + 0.06), mats.timber);
+              jamb.position.x = sx; wg.add(jamb);
+            }
+            // 十字窗棂 + 半透明玻璃（透过窗户能看到空心室内！）
+            wg.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, op.h, 0.08), mats.timber));
+            wg.add(new THREE.Mesh(new THREE.BoxGeometry(op.w, 0.06, 0.08), mats.timber));
+            wg.add(new THREE.Mesh(new THREE.BoxGeometry(op.w - 0.08, op.h - 0.08, 0.04), mats.glassPane));
+            reg(wg, startPct, startPct + 6, 0.3);
+          } else if (op.kind === 'door') {
+            // 粗木门框（左右门柱 + 厚门楣）
+            const fg = new THREE.Group();
+            fg.position.set(center.x, yBase + op.y0, center.z);
+            fg.rotation.y = wallRotY;
+            for (const sx of [-op.w * 0.5, op.w * 0.5]) {
+              const jb = new THREE.Mesh(new THREE.BoxGeometry(0.13, op.h, wallT + 0.08), mats.timber);
+              jb.position.set(sx, op.h * 0.5, 0); fg.add(jb);
+            }
+            const lintel = new THREE.Mesh(new THREE.BoxGeometry(op.w + 0.24, 0.15, wallT + 0.1), mats.timber);
+            lintel.position.set(0, op.h + 0.05, 0); fg.add(lintel);
+            reg(fg, startPct, startPct + 5, 0.3);
+
+            // 可旋转铰链木门（以左侧门框为旋转轴，点击“🚪开门验空”向外旋转 105°，背后是真正的空心室内！）
+            const pivotHolder = new THREE.Group();
+            pivotHolder.position.set(center.x, yBase + op.y0 + 0.04, center.z);
+            pivotHolder.rotation.y = wallRotY;
+
+            const doorPivot = new THREE.Group();
+            doorPivot.position.set(-op.w * 0.5 + 0.05, 0, wallT * 0.45);
+            const dw = op.w - 0.1, dh = op.h - 0.06;
+            const leaf = new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.09), mats.doorWood);
+            leaf.position.set(dw * 0.5, dh * 0.5, 0); doorPivot.add(leaf);
+            for (const by of [0.35, dh - 0.38]) {
+              const bar = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.12, 0.11, 0.12), mats.timber);
+              bar.position.set(dw * 0.5, by, 0.01); doorPivot.add(bar);
+              const hg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.14), mats.iron);
+              hg.position.set(0.14, by, 0.01); doorPivot.add(hg);
+            }
+            const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.02, 5, 10), mats.iron);
+            handle.position.set(dw - 0.18, dh * 0.48, 0.07); doorPivot.add(handle);
+
+            pivotHolder.add(doorPivot);
+            reg(pivotHolder, startPct + 3, startPct + 8, 0.3);
+            doorPivots.push(doorPivot);
+          }
+        }
+      }
+
+      // ========== 核心 1：逐块砌筑空心石墙层（石头一块一块往上垒，门窗位置真正留空！） ==========
+      function buildHollowStoneStory(cx, cz, w, d, h, yBase, wallSpec, startPct, endPct) {
+        const y0 = yBase || 0;
+        const hw = w * 0.5, hd = d * 0.5;
+        const wallT = 0.34;
+
+        // 室内地板（先铺底板，开门即可看到室内木地板）
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(w - wallT, 0.1, d - wallT), mats.floorWood);
+        floor.position.set(cx, y0 + 0.05, cz);
+        reg(floor, startPct, startPct + 3, 0.25);
+
+        const walls = [
+          { key: 'front', origin: new THREE.Vector3(cx, 0, cz + hd - wallT * 0.5), dir: new THREE.Vector3(1, 0, 0), normal: new THREE.Vector3(0, 0, 1), len: w },
+          { key: 'back',  origin: new THREE.Vector3(cx, 0, cz - hd + wallT * 0.5), dir: new THREE.Vector3(-1, 0, 0), normal: new THREE.Vector3(0, 0, -1), len: w },
+          { key: 'left',  origin: new THREE.Vector3(cx - hw + wallT * 0.5, 0, cz), dir: new THREE.Vector3(0, 0, 1), normal: new THREE.Vector3(-1, 0, 0), len: d - wallT * 2 },
+          { key: 'right', origin: new THREE.Vector3(cx + hw - wallT * 0.5, 0, cz), dir: new THREE.Vector3(0, 0, -1), normal: new THREE.Vector3(1, 0, 0), len: d - wallT * 2 }
+        ];
+
+        const courses = Math.max(1, Math.round(h / 0.44));
+        const courseH = h / courses;
+        const blockLen = 0.92;
+
+        // 按层从下往上逐排、逐块砌筑！
+        for (let r = 0; r < courses; r++) {
+          const yLow = r * courseH;
+          const yHigh = (r + 1) * courseH;
+          const rowStart = startPct + 2 + (r / courses) * (endPct - startPct - 6);
+          const rowSpan = (endPct - startPct - 4) / courses;
+          const stagger = (r % 2) * (blockLen * 0.48);
+
+          for (const wl of walls) {
+            const ops = (wallSpec && wallSpec[wl.key]) || [];
+            // 找出穿过当前石层高度的所有门窗洞口
+            const holes = [];
+            for (const op of ops) {
+              if (yHigh > op.y0 + 0.02 && yLow < op.y0 + op.h - 0.02) {
+                holes.push([op.u - op.w * 0.5, op.u + op.w * 0.5]);
+              }
+            }
+            const solidSegs = subtractIntervals(-wl.len * 0.5, wl.len * 0.5, holes);
+            const rotY = Math.atan2(wl.normal.x, wl.normal.z);
+
+            let bIdx = 0;
+            for (const [sa, sb] of solidSegs) {
+              // 把实墙段切成一块一块的独立条石！
+              let cur = sa;
+              while (cur < sb - 0.04) {
+                let nxt = Math.min(sb, cur + blockLen - (cur === sa ? stagger * 0.5 : 0));
+                if (sb - nxt < 0.22) nxt = sb;
+                const bl = nxt - cur;
+                const uMid = (cur + nxt) * 0.5;
+                const pos = wl.origin.clone().addScaledVector(wl.dir, uMid);
+
+                const stone = new THREE.Mesh(
+                  new THREE.BoxGeometry(bl - 0.025, courseH - 0.02, wallT),
+                  stoneMats[(r * 5 + bIdx) % stoneMats.length]
+                );
+                stone.position.set(pos.x, y0 + yLow + courseH * 0.5, pos.z);
+                stone.rotation.y = rotY;
+                const bDelay = ((bIdx % 6) / 6) * rowSpan * 0.65;
+                reg(stone, rowStart + bDelay, Math.min(endPct, rowStart + bDelay + rowSpan * 0.75), 0.38);
+
+                cur = nxt;
+                bIdx++;
+              }
+            }
+          }
+        }
+
+        // 安装石墙上的真实窗框与可开木门
+        for (const wl of walls) {
+          const ops = (wallSpec && wallSpec[wl.key]) || [];
+          if (ops.length) {
+            installWallOpenings(wl.origin, wl.dir, wl.normal, y0, wallT, ops, Math.max(50, endPct));
+          }
+        }
+      }
+
+      // ========== 核心 2：逐根搭木架 + 留洞填灰泥墙（木柱横梁一根根落位，门窗真正留空！） ==========
+      function buildHollowTimberStory(cx, cz, w, d, h, yBase, wallSpec, fStart, fEnd, wStart, wEnd) {
+        const y0 = yBase || 0;
+        const hw = w * 0.5, hd = d * 0.5;
+        const wallT = 0.22;
+        const beamT = 0.16;
+
+        // 本层木地板
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.1, d - 0.16), mats.floorWood);
+        floor.position.set(cx, y0 + 0.05, cz);
+        reg(floor, fStart, fStart + 3, 0.25);
+
+        const walls = [
+          { key: 'front', origin: new THREE.Vector3(cx, 0, cz + hd - wallT * 0.5), dir: new THREE.Vector3(1, 0, 0), normal: new THREE.Vector3(0, 0, 1), len: w },
+          { key: 'back',  origin: new THREE.Vector3(cx, 0, cz - hd + wallT * 0.5), dir: new THREE.Vector3(-1, 0, 0), normal: new THREE.Vector3(0, 0, -1), len: w },
+          { key: 'left',  origin: new THREE.Vector3(cx - hw + wallT * 0.5, 0, cz), dir: new THREE.Vector3(0, 0, 1), normal: new THREE.Vector3(-1, 0, 0), len: d - wallT * 2 },
+          { key: 'right', origin: new THREE.Vector3(cx + hw - wallT * 0.5, 0, cz), dir: new THREE.Vector3(0, 0, -1), normal: new THREE.Vector3(1, 0, 0), len: d - wallT * 2 }
+        ];
+
+        // --- Step 2: 逐根搭建承重立柱、底梁、顶梁与斜撑 ---
+        let pIdx = 0;
+        for (const wl of walls) {
+          const rotY = Math.atan2(wl.normal.x, wl.normal.z);
+          const ops = (wallSpec && wallSpec[wl.key]) || [];
+
+          // 顶梁 + 底梁（底梁跳过门洞底部！）
+          const topBeam = new THREE.Mesh(new THREE.BoxGeometry(wl.len + 0.06, beamT, beamT), mats.timber);
+          topBeam.position.set(wl.origin.x, y0 + h - beamT * 0.5, wl.origin.z);
+          topBeam.rotation.y = rotY;
+          reg(topBeam, fStart + 10, fEnd - 2, 0.45);
+
+          const doorHoles = ops.filter(o => o.kind === 'door').map(o => [o.u - o.w * 0.5, o.u + o.w * 0.5]);
+          for (const [sa, sb] of subtractIntervals(-wl.len * 0.5, wl.len * 0.5, doorHoles)) {
+            const p = wl.origin.clone().addScaledVector(wl.dir, (sa + sb) * 0.5);
+            const botBeam = new THREE.Mesh(new THREE.BoxGeometry(sb - sa, beamT, beamT), mats.timber);
+            botBeam.position.set(p.x, y0 + beamT * 0.5, p.z);
+            botBeam.rotation.y = rotY;
+            reg(botBeam, fStart + 1, fStart + 6, 0.3);
+          }
+
+          // 逐根竖直木立柱（避开窗户与门洞内部，绝不穿窗！）
+          const nStuds = Math.max(2, Math.round(wl.len / 1.4));
+          for (let i = 0; i <= nStuds; i++) {
+            const u = -wl.len * 0.5 + (wl.len * i) / nStuds;
+            const hitsOpening = ops.some(o => u > o.u - o.w * 0.46 && u < o.u + o.w * 0.46);
+            if (hitsOpening) continue;
+            const pos = wl.origin.clone().addScaledVector(wl.dir, u);
+            const post = new THREE.Mesh(new THREE.BoxGeometry(beamT, h, beamT), mats.timber);
+            post.position.set(pos.x, y0 + h * 0.5, pos.z);
+            post.rotation.y = rotY;
+            const st = fStart + 3 + ((pIdx % 8) / 8) * (fEnd - fStart - 8);
+            reg(post, st, st + 5, 0.45);
+            pIdx++;
+          }
+        }
+
+        // --- Step 3: 按每个门窗精确上下沿动态切分水平带，确保窗户下方窗台墙与上方过梁墙 100% 封实无空洞！ ---
+        for (const wl of walls) {
+          const rotY = Math.atan2(wl.normal.x, wl.normal.z);
+          const ops = (wallSpec && wallSpec[wl.key]) || [];
+          const yCutsSet = new Set([0.08, h - 0.08]);
+          for (const op of ops) {
+            yCutsSet.add(Math.max(0.08, Math.min(h - 0.08, op.y0)));
+            yCutsSet.add(Math.max(0.08, Math.min(h - 0.08, op.y0 + op.h)));
+          }
+          const yCuts = Array.from(yCutsSet).sort((a, b) => a - b);
+          const bands = [];
+          for (let k = 0; k < yCuts.length - 1; k++) {
+            if (yCuts[k + 1] - yCuts[k] > 0.04) bands.push({ yA: yCuts[k], yB: yCuts[k + 1] });
+          }
+          let segCounter = 0;
+
+          for (let bi = 0; bi < bands.length; bi++) {
+            const { yA, yB } = bands[bi];
+            const holes = [];
+            for (const op of ops) {
+              if (yB > op.y0 + 0.02 && yA < op.y0 + op.h - 0.02) {
+                holes.push([op.u - op.w * 0.5, op.u + op.w * 0.5]);
+              }
+            }
+            for (const [sa, sb] of subtractIntervals(-wl.len * 0.5, wl.len * 0.5, holes)) {
+              const p = wl.origin.clone().addScaledVector(wl.dir, (sa + sb) * 0.5);
+              const panel = new THREE.Mesh(new THREE.BoxGeometry(sb - sa, yB - yA, wallT * 0.72), mats.plaster);
+              panel.position.set(p.x, y0 + (yA + yB) * 0.5, p.z);
+              panel.rotation.y = rotY;
+              const st = wStart + (bi / bands.length) * (wEnd - wStart - 6) + (segCounter % 4) * 0.8;
+              reg(panel, st, st + 5, 0.35);
+              segCounter++;
+            }
+          }
+
+          if (ops.length) {
+            installWallOpenings(wl.origin, wl.dir, wl.normal, y0, wallT, ops, wStart + 6);
+          }
+        }
+      }
+
+      // ========== 核心 3：逐排叠压人字屋顶（先底板椽子，再5排瓦片从檐口向上逐排落位！） ==========
+      function buildLayeredGableRoof(cx, cz, w, d, roofH, yBase, rotY, roofStyle, withFinials, startPct, endPct) {
+        const root = new THREE.Group();
+        root.position.set(cx, yBase, cz);
+        root.rotation.y = rotY || 0;
+        worldRoot.add(root);
+
+        function regLocal(obj, s, e, dh) {
+          const meshes = [];
+          obj.traverse(ch => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; meshes.push({ mesh: ch, origMat: ch.material }); } });
+          root.add(obj);
+          parts.push({ obj, meshes, start: s, end: e, baseY: obj.position.y, dropH: dh || 0.5 });
+        }
+
+        const hw = w * 0.5, hd = d * 0.5;
+        // 山墙三角封板（封闭不漏光）
+        const tri = new THREE.Shape();
+        tri.moveTo(-hw, 0); tri.lineTo(hw, 0); tri.lineTo(0, roofH); tri.closePath();
+        const gGeo = new THREE.ExtrudeGeometry(tri, { depth: 0.14, bevelEnabled: false });
+        for (const sz of [-hd + 0.06, hd - 0.2]) {
+          const gb = new THREE.Mesh(gGeo, mats.plaster);
+          gb.position.set(0, 0, sz);
+          regLocal(gb, startPct - 4, startPct + 2, 0.35);
+        }
+
+        const eaveX = hw + 0.5, eaveDrop = 0.32;
+        const slopeDy = roofH + eaveDrop;
+        const slopeLen = Math.hypot(eaveX, slopeDy);
+        const slopeAng = Math.atan2(slopeDy, eaveX);
+        const roofDepth = d + 0.78;
+
+        // 屋顶深色底板（防透缝、杜绝瓦片偏层浮空感！）
+        for (const side of [-1, 1]) {
+          const sub = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.08, roofDepth - 0.08), mats.underlay);
+          sub.position.set(side * eaveX * 0.5, roofH - slopeDy * 0.5 + 0.04, 0);
+          sub.rotation.z = -side * slopeAng;
+          regLocal(sub, startPct, startPct + 4, 0.45);
+        }
+
+        if (roofStyle === 'thatch') {
+          // 陡坡分层茅草屋顶（下层 + 上层逐层落位）
+          for (const side of [-1, 1]) {
+            const lower = new THREE.Mesh(new THREE.BoxGeometry(slopeLen * 0.58, 0.28, roofDepth), mats.thatch);
+            lower.position.set(side * eaveX * 0.68, roofH - slopeDy * 0.68 + 0.18, 0);
+            lower.rotation.z = -side * slopeAng;
+            regLocal(lower, startPct + 4, startPct + 11, 0.55);
+
+            const upper = new THREE.Mesh(new THREE.BoxGeometry(slopeLen * 0.58, 0.3, roofDepth + 0.08), mats.thatch);
+            upper.position.set(side * eaveX * 0.30, roofH - slopeDy * 0.30 + 0.28, 0);
+            upper.rotation.z = -side * slopeAng;
+            regLocal(upper, startPct + 10, endPct - 2, 0.55);
+          }
+        } else {
+          // 5 排错落叠压木瓦（从檐口向上逐排落位，沿屋面法线微抬 0.012m 严丝合缝！）
+          const rows = 5;
+          const tileLen = (slopeLen / rows) * 1.18;
+          const tilesPerRow = Math.max(5, Math.round(roofDepth / 0.95));
+          const tileZ = roofDepth / tilesPerRow;
+
+          for (let r = 0; r < rows; r++) {
+            const frac = 1 - (r + 0.5) / rows;
+            const rs = startPct + 3 + (r / rows) * (endPct - startPct - 6);
+            for (const side of [-1, 1]) {
+              const rowG = new THREE.Group();
+              for (let t = 0; t < tilesPerRow; t++) {
+                const zp = -roofDepth * 0.5 + (t + 0.5) * tileZ;
+                const tile = new THREE.Mesh(
+                  new THREE.BoxGeometry(tileLen, 0.075, tileZ * 0.95),
+                  (r + t) % 2 === 0 ? mats.shingleA : mats.shingleB
+                );
+                tile.position.set(0, (t % 2) * 0.008, zp);
+                rowG.add(tile);
+              }
+              const nx = side * Math.sin(slopeAng), ny = Math.cos(slopeAng);
+              const nLift = 0.12 + r * 0.012;
+              rowG.position.set(side * eaveX * frac + nx * nLift, roofH - slopeDy * frac + ny * nLift, 0);
+              rowG.rotation.z = -side * (slopeAng - 0.03);
+              regLocal(rowG, rs, rs + 5, 0.5);
+            }
+          }
+        }
+
+        // 屋脊盖板
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, roofDepth + 0.12), mats.shingleCap);
+        ridge.position.set(0, roofH + 0.22, 0);
+        regLocal(ridge, endPct - 3, endPct, 0.4);
+
+        if (withFinials) {
+          for (let z = -hd; z <= hd; z += 0.95) {
+            for (const s of [-1, 1]) {
+              const fn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.08), mats.timber);
+              fn.position.set(s * 0.08, roofH + 0.4, z); fn.rotation.z = s * 0.55;
+              regLocal(fn, endPct - 2, endPct + 2, 0.35);
+            }
+          }
+        }
+      }
+
+      // 薄壳多边形屋面板构造器（用于拼出真正的空心矩形四坡屋顶：2个三角形短坡 + 2个梯形长坡）
+      function createThinRoofPlate(pts3D, thickness, mat) {
+        const v0 = pts3D[0], v1 = pts3D[1], v2 = pts3D[2];
+        const e1 = new THREE.Vector3().subVectors(v1, v0);
+        const e2 = new THREE.Vector3().subVectors(v2, v0);
+        const normal = new THREE.Vector3().crossVectors(e1, e2).normalize();
+        if (normal.y < 0) {
+          pts3D = pts3D.slice().reverse();
+          normal.negate();
+        }
+        const n = pts3D.length;
+        const bot = pts3D;
+        const top = pts3D.map(p => p.clone().addScaledVector(normal, thickness));
+
+        const pos = [];
+        const uvs = [];
+        function pushTri(a, b, c, uvScale) {
+          pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+          const s = uvScale || 0.35;
+          uvs.push(a.x * s, (a.y + a.z) * s, b.x * s, (b.y + b.z) * s, c.x * s, (c.y + c.z) * s);
+        }
+        // 顶面与底面（薄壳空心）
+        for (let i = 1; i < n - 1; i++) {
+          pushTri(top[0], top[i], top[i + 1]);
+          pushTri(bot[0], bot[i + 1], bot[i]);
+        }
+        // 侧边封口
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          pushTri(bot[i], bot[j], top[j]);
+          pushTri(bot[i], top[j], top[i]);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.computeVertexNormals();
+        return new THREE.Mesh(geo, mat);
+      }
+
+      // ========== 核心 4：真实空心矩形四坡屋顶（底面为正矩形，短边2个三角形板 + 长边2个梯形板，内部空心！） ==========
+      function buildLayeredHipRoof(cx, cz, w, d, roofH, yBase, startPct, endPct) {
+        const rw = w + 0.76, rd = d + 0.76;
+        const hw = rw * 0.5, hd = rd * 0.5;
+        const y0 = yBase - 0.12;
+        const yTop = yBase + roofH;
+        const plateT = 0.14;
+
+        // 决定屋脊沿长边方向（矩形底面，绝非菱形！）
+        let rA, rB, long1, long2, short1, short2;
+        if (rw >= rd) {
+          const rHalf = Math.max(0.35, (rw - rd) * 0.5 + 0.45);
+          rA = new THREE.Vector3(cx - rHalf, yTop, cz);
+          rB = new THREE.Vector3(cx + rHalf, yTop, cz);
+          const cFL = new THREE.Vector3(cx - hw, y0, cz + hd);
+          const cFR = new THREE.Vector3(cx + hw, y0, cz + hd);
+          const cBR = new THREE.Vector3(cx + hw, y0, cz - hd);
+          const cBL = new THREE.Vector3(cx - hw, y0, cz - hd);
+          long1 = [cFL, cFR, rB, rA];   // 前梯形长坡
+          long2 = [cBR, cBL, rA, rB];   // 后梯形长坡
+          short1 = [cBL, cFL, rA];      // 左三角形短坡
+          short2 = [cFR, cBR, rB];      // 右三角形短坡
+        } else {
+          const rHalf = Math.max(0.35, (rd - rw) * 0.5 + 0.45);
+          rA = new THREE.Vector3(cx, yTop, cz - rHalf);
+          rB = new THREE.Vector3(cx, yTop, cz + rHalf);
+          const cFL = new THREE.Vector3(cx - hw, y0, cz + hd);
+          const cFR = new THREE.Vector3(cx + hw, y0, cz + hd);
+          const cBR = new THREE.Vector3(cx + hw, y0, cz - hd);
+          const cBL = new THREE.Vector3(cx - hw, y0, cz - hd);
+          long1 = [cBL, cFL, rB, rA];
+          long2 = [cFR, cBR, rA, rB];
+          short1 = [cFL, cFR, rB];
+          short2 = [cBR, cBL, rA];
+        }
+
+        // 先搭 4 根斜向角椽（空心木屋架骨架）
+        const corners = [
+          [new THREE.Vector3(cx - hw, y0, cz + hd), rw >= rd ? rA : rB],
+          [new THREE.Vector3(cx + hw, y0, cz + hd), rB],
+          [new THREE.Vector3(cx + hw, y0, cz - hd), rw >= rd ? rB : rA],
+          [new THREE.Vector3(cx - hw, y0, cz - hd), rA]
+        ];
+        corners.forEach(([p1, p2], ci) => {
+          const dir = new THREE.Vector3().subVectors(p2, p1);
+          const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, dir.length(), 6), mats.timber);
+          beam.position.copy(p1).add(p2).multiplyScalar(0.5);
+          beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+          reg(beam, startPct + ci * 1.2, startPct + 4 + ci * 1.2, 0.4);
+        });
+
+        // 依次铺设 2 块三角形短坡木瓦板 + 2 块梯形长坡木瓦板（空心薄壳！）
+        reg(createThinRoofPlate(short1, plateT, mats.shingleB), startPct + 5, startPct + 11, 0.55);
+        reg(createThinRoofPlate(short2, plateT, mats.shingleB), startPct + 8, startPct + 14, 0.55);
+        reg(createThinRoofPlate(long1, plateT, mats.shingleA), startPct + 11, endPct - 3, 0.55);
+        reg(createThinRoofPlate(long2, plateT, mats.shingleA), startPct + 13, endPct - 1, 0.55);
+
+        // 顶部屋脊木盖板
+        const rDir = new THREE.Vector3().subVectors(rB, rA);
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(rDir.length() + 0.24, 0.2, 0.28), mats.shingleCap);
+        ridge.position.copy(rA).add(rB).multiplyScalar(0.5);
+        ridge.position.y += plateT + 0.04;
+        if (rd > rw) ridge.rotation.y = Math.PI * 0.5;
+        reg(ridge, endPct - 2, endPct + 1, 0.35);
+      }
+
+      // ========== 核心 5：真实空心石砖烟囱（与地基同款石砖，4面独立石壁围出空心烟道，且完全避开屋檐木梁零穿模！） ==========
+      function buildExteriorChimney(x, z, bottomY, topY, startPct, endPct, connectDirX, connectDirZ) {
+        const totalH = topY - bottomY;
+        const courses = Math.max(3, Math.round(totalH / 0.44));
+        const ch = totalH / courses;
+        const wallT = 0.16;
+
+        // 若烟囱立在屋檐外侧，底层用一段矮石炉膛连回主墙（低于屋檐高度，绝不碰屋顶木头！）
+        if ((connectDirX || connectDirZ) && bottomY < 0.5) {
+          const bridgeH = Math.min(2.1, totalH * 0.4);
+          const bx = x + (connectDirX || 0) * 0.52;
+          const bz = z + (connectDirZ || 0) * 0.52;
+          const bw = connectDirX ? 0.65 : 0.88;
+          const bd = connectDirZ ? 0.65 : 0.88;
+          const hearth = new THREE.Mesh(new THREE.BoxGeometry(bw, bridgeH, bd), mats.stoneB);
+          hearth.position.set(bx, bottomY + bridgeH * 0.5, bz);
+          reg(hearth, startPct, startPct + 4, 0.35);
+        }
+
+        for (let r = 0; r < courses; r++) {
+          const frac = r / courses;
+          const outer = (bottomY < 0.5 && frac < 0.28) ? 0.94 : (r === courses - 1 ? 0.90 : 0.78);
+          const inner = outer - wallT * 2;
+          const cy = bottomY + (r + 0.5) * ch;
+          const sMat = stoneMats[r % stoneMats.length];
+
+          const ring = new THREE.Group();
+          ring.position.set(x, cy, z);
+          for (const sz of [-1, 1]) {
+            const wFB = new THREE.Mesh(new THREE.BoxGeometry(outer, ch - 0.015, wallT), sMat);
+            wFB.position.z = sz * (outer * 0.5 - wallT * 0.5);
+            ring.add(wFB);
+          }
+          for (const sx of [-1, 1]) {
+            const wLR = new THREE.Mesh(new THREE.BoxGeometry(wallT, ch - 0.015, inner), stoneMats[(r + 1) % stoneMats.length]);
+            wLR.position.x = sx * (outer * 0.5 - wallT * 0.5);
+            ring.add(wLR);
+          }
+          if (r === 0) {
+            const soot = new THREE.Mesh(new THREE.BoxGeometry(inner, 0.06, inner), mats.flueDark);
+            soot.position.y = -ch * 0.35;
+            ring.add(soot);
+          }
+          const st = startPct + (r / courses) * (endPct - startPct - 3);
+          reg(ring, st, st + 4, 0.36);
+        }
+      }
+
+      // 逐级搭设外置木楼梯：严格从顶部平台 (topX, topY, topZ) 沿水平方向 (dirX, dirZ) 笔直向下落地，绝不歪斜！
+      function buildWoodenStairs(topX, topZ, topY, dirX, dirZ, withLanding, startPct, endPct) {
+        const g = new THREE.Group();
+        const yaw = Math.atan2(dirX, dirZ); // 局部 +Z 即为下楼方向
+        g.position.set(topX, 0, topZ);
+        g.rotation.y = yaw;
+        worldRoot.add(g);
+
+        function regStair(mesh, s, e) {
+          mesh.castShadow = true; mesh.receiveShadow = true;
+          g.add(mesh);
+          parts.push({ obj: mesh, meshes: [{ mesh, origMat: mesh.material }], start: s, end: e, baseY: mesh.position.y, dropH: 0.32 });
+        }
+
+        const wStair = 1.05;
+        let zOffset = 0;
+        if (withLanding) {
+          const land = new THREE.Mesh(new THREE.BoxGeometry(wStair + 0.16, 0.14, 1.15), mats.floorWood);
+          land.position.set(0, topY - 0.07, 0);
+          regStair(land, startPct, startPct + 2);
+          for (const sx of [-wStair * 0.48, wStair * 0.48]) {
+            const lp = new THREE.Mesh(new THREE.BoxGeometry(0.14, topY, 0.14), mats.timber);
+            lp.position.set(sx, topY * 0.5, 0.45);
+            regStair(lp, startPct, startPct + 2);
+          }
+          zOffset = 0.58;
+        }
+
+        const steps = 8;
+        const run = topY * 1.12;
+        const stepH = topY / steps;
+        const stepD = run / steps;
+
+        // 逐级踏板（从底层向上搭或顶向下清晰对齐）
+        for (let i = 0; i < steps; i++) {
+          const fracDown = (i + 0.5) / steps; // 0 = 顶部, 1 = 地面
+          const sy = topY * (1 - fracDown);
+          const sz = zOffset + fracDown * run;
+          const tread = new THREE.Mesh(new THREE.BoxGeometry(wStair, 0.12, stepD + 0.06), mats.doorWood);
+          tread.position.set(0, sy, sz);
+          const ps = startPct + 2 + ((steps - 1 - i) / steps) * (endPct - startPct - 5);
+          regStair(tread, ps, ps + 3);
+        }
+
+        // 两侧斜向支撑梁（Stringers）与扶手栏杆（与下楼坡角严格平行！）
+        const slopeLen = Math.hypot(topY, run);
+        const slopePitch = Math.atan2(topY, run);
+        for (const sx of [-wStair * 0.48, wStair * 0.48]) {
+          const str = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, slopeLen), mats.timber);
+          str.position.set(sx, topY * 0.5 - 0.08, zOffset + run * 0.5);
+          str.rotation.x = slopePitch;
+          regStair(str, startPct + 1, startPct + 4);
+
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, slopeLen), mats.timber);
+          rail.position.set(sx, topY * 0.5 + 0.72, zOffset + run * 0.5);
+          rail.rotation.x = slopePitch;
+          regStair(rail, endPct - 3, endPct);
+
+          // 底部立柱
+          const botPost = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.1), mats.timber);
+          botPost.position.set(sx, 0.42, zOffset + run);
+          regStair(botPost, endPct - 3, endPct);
+        }
+      }
+
+      // ---------- 16 款资产逐一构建（每栋均为真空心墙 + 真门窗洞口 + 外置零穿模烟囱！） ----------
+      function buildAsset(idx) {
+        while (worldRoot.children.length > 0) {
+          const o = worldRoot.children[0];
+          worldRoot.remove(o);
+          o.traverse(c => { if (c.geometry) c.geometry.dispose(); });
+        }
+        parts = [];
+        tags = [];
+        doorPivots = [];
+        animatedWheels = [];
+        animatedBells = [];
+        bpGridObj = null;
+        state.doorOpen = false;
+        state.doorAngle = 0;
+        document.getElementById('btn-door').textContent = '🚪 开门验空';
+        document.getElementById('btn-door').classList.remove('primary');
+        document.getElementById('labels-layer').innerHTML = '';
+
+        const a = ASSETS[idx];
+        buildBlueprintGrid(a.w, a.d, a.h);
+
+        switch (a.id) {
+          case '01_l_cottage':
+            buildHollowStoneStory(-0.5, -0.7, 6.2, 3.6, 0.45, 0, {}, 1, 14);
+            buildHollowStoneStory(1.2, 1.6, 3.6, 2.4, 0.45, 0, {}, 6, 18);
+            buildHollowTimberStory(-0.5, -0.7, 6.2, 3.6, 2.4, 0.45, {
+              front: [{ u: -1.8, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' }],
+              left:  [{ u: 0, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' }]
+            }, 20, 44, 46, 65);
+            buildHollowTimberStory(1.2, 1.6, 3.6, 2.4, 2.4, 0.45, {
+              front: [{ u: 0.3, y0: 0, w: 1.25, h: 2.05, kind: 'door' }],
+              right: [{ u: 0, y0: 0.95, w: 0.85, h: 0.85, kind: 'window' }]
+            }, 26, 48, 50, 68);
+            buildLayeredGableRoof(-0.5, -0.7, 3.6, 6.4, 2.35, 2.85, Math.PI * 0.5, 'shingle', false, 68, 86);
+            buildLayeredGableRoof(1.2, 1.5, 3.6, 2.8, 2.35, 2.85, 0, 'shingle', false, 72, 88);
+            // 烟囱立在屋檐悬挑之外 (x=-4.55，屋檐边 -4.09)，底层炉膛连墙，烟道内零屋顶穿模！
+            buildExteriorChimney(-4.55, -0.7, 0, 5.6, 88, 99, 1, 0);
+            break;
+
+          case '02_stilt_gallery': {
+            buildHollowStoneStory(0, -0.5, 6.4, 3.4, 2.1, 0, {
+              front: [{ u: -1.2, y0: 0, w: 1.25, h: 1.9, kind: 'door' }, { u: 1.4, y0: 0.9, w: 0.85, h: 0.8, kind: 'window' }]
+            }, 1, 24);
+            // 架空廊台木柱与木地板
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.16, 4.9), mats.floorWood);
+            deck.position.set(0, 2.18, 0.3); reg(deck, 24, 30, 0.35);
+            for (const px of [-3.6, -1.8, 0, 1.8, 3.6]) {
+              const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.15, 0.18), mats.timber);
+              p.position.set(px, 1.08, 2.62); reg(p, 18, 26, 0.35);
+            }
+            buildHollowTimberStory(0, -0.5, 6.4, 3.4, 2.35, 2.26, {
+              front: [{ u: 1.4, y0: 0, w: 1.2, h: 2.0, kind: 'door' }, { u: -1.5, y0: 0.95, w: 0.9, h: 0.85, kind: 'window' }]
+            }, 30, 48, 50, 68);
+            buildLayeredHipRoof(0, -0.3, 7.6, 4.8, 2.1, 4.61, 68, 87);
+            // 廊台前护栏在楼梯口 (x=2.6, 宽1.25m) 留出畅通开口，不再挡路！
+            const railL = new THREE.Mesh(new THREE.BoxGeometry(5.78, 0.82, 0.12), mats.timber);
+            railL.position.set(-0.91, 2.68, 2.68); reg(railL, 88, 93, 0.35);
+            const railR = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.82, 0.12), mats.timber);
+            railR.position.set(3.51, 2.68, 2.68); reg(railR, 89, 94, 0.35);
+            buildWoodenStairs(2.6, 2.75, 2.22, 0, 1, false, 90, 99);
+            break;
+          }
+
+          case '03_village_chapel': {
+            // 主礼拜堂右侧墙在 z=+1.6 (right wall dir=(0,0,-1) -> u=-1.6) 真正挖出连通拱门，开门直通教堂空心内部！
+            buildHollowStoneStory(0, 0, 4.8, 7.6, 3.2, 0, {
+              front: [{ u: 0, y0: 1.1, w: 1.0, h: 1.5, kind: 'window' }],
+              left:  [{ u: -1.4, y0: 1.1, w: 0.8, h: 1.3, kind: 'window' }, { u: 1.4, y0: 1.1, w: 0.8, h: 1.3, kind: 'window' }],
+              right: [{ u: -1.6, y0: 0, w: 1.5, h: 2.15, kind: 'arch' }]
+            }, 1, 34);
+            // 侧门厅左侧墙也完全打通（arch），右侧装可旋转木门！
+            buildHollowStoneStory(3.2, 1.6, 1.8, 2.4, 2.35, 0, {
+              left:  [{ u: 0, y0: 0, w: 1.5, h: 2.15, kind: 'arch' }],
+              right: [{ u: 0, y0: 0, w: 1.3, h: 2.05, kind: 'door' }]
+            }, 22, 42);
+            buildLayeredGableRoof(0, 0, 4.8, 7.6, 2.5, 3.2, 0, 'shingle', false, 64, 82);
+            buildLayeredGableRoof(3.2, 1.6, 2.4, 1.8, 1.15, 2.35, Math.PI * 0.5, 'shingle', false, 74, 84);
+
+            // 加高版开放式木构钟楼（4根四角柱 + 挂钟横梁，能清楚看到里面的中世纪大铜钟！）
+            const towerBase = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 2.3), mats.stoneA);
+            towerBase.position.set(0, 5.75, -1.8); reg(towerBase, 84, 89, 0.5);
+            const belfryFrame = new THREE.Group();
+            belfryFrame.position.set(0, 6.4, -1.8);
+            for (const sx of [-0.95, 0.95]) {
+              for (const sz of [-0.95, 0.95]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.2, 0.22), mats.timber);
+                post.position.set(sx, 1.1, sz); belfryFrame.add(post);
+              }
+            }
+            const topRing = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.22, 2.3), mats.timber);
+            topRing.position.y = 2.2; belfryFrame.add(topRing);
+            const yokeBeam = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.18, 0.18), mats.timber);
+            yokeBeam.position.y = 1.9; belfryFrame.add(yokeBeam);
+            reg(belfryFrame, 88, 94, 0.55);
+
+            // 悬挂在开放钟楼里的中世纪大铜钟（带轻微摆动动画！）
+            const bellPivot = new THREE.Group();
+            bellPivot.position.set(0, 8.25, -1.8);
+            const bellPts = [
+              new THREE.Vector2(0.01, 0), new THREE.Vector2(0.24, -0.06),
+              new THREE.Vector2(0.32, -0.45), new THREE.Vector2(0.52, -0.82),
+              new THREE.Vector2(0.58, -0.92), new THREE.Vector2(0.46, -0.92)
+            ];
+            const bellMesh = new THREE.Mesh(new THREE.LatheGeometry(bellPts, 14), mats.bronze);
+            bellPivot.add(bellMesh);
+            const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), mats.iron);
+            clapper.position.y = -0.96; bellPivot.add(clapper);
+            reg(bellPivot, 92, 96, 0.35);
+            animatedBells.push(bellPivot);
+
+            // 高耸尖塔屋顶（总高 11.5m）
+            const spire = new THREE.Mesh(new THREE.ConeGeometry(1.85, 3.1, 4), mats.shingleA);
+            spire.rotation.y = Math.PI * 0.25; spire.position.set(0, 10.15, -1.8); reg(spire, 95, 99, 0.6);
+            break;
+          }
+
+          case '04_manor_hall': {
+            buildHollowStoneStory(0, 0, 10.6, 4.8, 0.5, 0, {}, 1, 16);
+            buildHollowTimberStory(0, 0, 10.6, 4.8, 2.4, 0.5, {
+              front: [
+                { u: -3.5, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' },
+                { u: -1.2, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' },
+                { u: 1.2, y0: 0, w: 1.35, h: 2.1, kind: 'door' },
+                { u: 3.6, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' }
+              ]
+            }, 18, 38, 40, 54);
+            buildHollowTimberStory(0, 0, 10.8, 5.0, 2.2, 2.9, {
+              front: [
+                { u: -3.5, y0: 0.85, w: 0.9, h: 0.9, kind: 'window' },
+                { u: 0, y0: 0.85, w: 0.9, h: 0.9, kind: 'window' },
+                { u: 3.5, y0: 0.85, w: 0.9, h: 0.9, kind: 'window' }
+              ]
+            }, 38, 52, 54, 68);
+            buildLayeredGableRoof(0, 0, 5.0, 10.8, 2.2, 5.1, Math.PI * 0.5, 'shingle', false, 68, 86);
+            [-3.2, 0, 3.2].forEach((dx, i) => {
+              const dm = new THREE.Group();
+              const b = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.25, 1.35), mats.plaster);
+              b.position.set(dx, 5.4, 1.9); dm.add(b);
+              const w = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.12), mats.glassPane);
+              w.position.set(dx, 5.4, 2.58); dm.add(w);
+              const rf = new THREE.Mesh(new THREE.ConeGeometry(1.22, 1.05, 4), mats.shingleA);
+              rf.rotation.y = Math.PI * 0.25; rf.position.set(dx, 6.5, 1.9); dm.add(rf);
+              reg(dm, 86 + i * 3, 95 + i, 0.45);
+            });
+            // 烟囱立在西侧屋檐之外 (x=-6.28，屋檐边 -5.79)，零穿模！
+            buildExteriorChimney(-6.28, -0.6, 0, 7.2, 88, 99, 1, 0);
+            break;
+          }
+
+          case '05_hip_cottage':
+            buildHollowStoneStory(0, 0, 5.6, 5.2, 0.48, 0, {}, 1, 16);
+            buildHollowTimberStory(0, 0, 5.6, 5.2, 2.35, 0.48, {
+              front: [{ u: -1.3, y0: 0.95, w: 0.9, h: 0.88, kind: 'window' }, { u: 1.2, y0: 0, w: 1.25, h: 2.05, kind: 'door' }],
+              left:  [{ u: 0, y0: 0.95, w: 0.9, h: 0.88, kind: 'window' }],
+              right: [{ u: 0, y0: 0.95, w: 0.9, h: 0.88, kind: 'window' }]
+            }, 18, 44, 46, 66);
+            buildLayeredHipRoof(0, 0, 6.0, 5.6, 2.1, 2.83, 68, 88);
+            // 屋脊空心石砖烟囱严格坐落在屋脊盖板之上 (bottomY=5.18m)，烟道内部无屋脊木头穿模！
+            buildExteriorChimney(0, 0, 5.18, 6.45, 90, 99, 0, 0);
+            break;
+
+          case '06_stone_townhouse':
+            buildHollowStoneStory(0, 0, 4.8, 5.8, 2.45, 0, {
+              front: [{ u: -1.1, y0: 0.95, w: 0.85, h: 0.9, kind: 'window' }, { u: 1.0, y0: 0, w: 1.3, h: 2.1, kind: 'door' }],
+              right: [{ u: 0, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' }]
+            }, 1, 28);
+            buildHollowTimberStory(0, 0, 5.2, 6.2, 2.35, 2.45, {
+              front: [{ u: -1.2, y0: 0.85, w: 0.85, h: 0.9, kind: 'window' }, { u: 1.2, y0: 0.85, w: 0.85, h: 0.9, kind: 'window' }],
+              right: [{ u: 0, y0: 0.85, w: 0.9, h: 0.9, kind: 'window' }]
+            }, 28, 48, 50, 68);
+            buildLayeredGableRoof(0, 0, 5.2, 6.2, 2.5, 4.8, 0, 'shingle', false, 68, 88);
+            // 烟囱立在左屋檐之外 (x=-3.58，屋檐边 -3.10)，零穿模！
+            buildExteriorChimney(-3.58, 0.4, 0, 7.6, 88, 99, 1, 0);
+            break;
+
+          case '07_watermill': {
+            buildHollowStoneStory(0, 0, 4.8, 6.0, 2.4, 0, {
+              front: [{ u: 0.95, y0: 0, w: 1.3, h: 2.05, kind: 'door' }, { u: -1.1, y0: 0.95, w: 0.85, h: 0.85, kind: 'window' }]
+            }, 1, 28);
+            buildHollowTimberStory(0, 0, 5.2, 6.3, 2.3, 2.4, {
+              front: [{ u: -1.1, y0: 0.85, w: 0.85, h: 0.88, kind: 'window' }, { u: 1.1, y0: 0.85, w: 0.85, h: 0.88, kind: 'window' }]
+            }, 28, 48, 50, 68);
+            buildLayeredGableRoof(0, 0, 5.2, 6.3, 2.45, 4.7, 0, 'shingle', false, 68, 88);
+            const wheel = new THREE.Group();
+            wheel.position.set(-2.78, 1.35, 0.4);
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.14, 7, 16), mats.doorWood);
+            rim.rotation.y = Math.PI * 0.5; wheel.add(rim);
+            for (let k = 0; k < 8; k++) {
+              const sp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.45, 0.14), mats.timber);
+              sp.rotation.x = (k * Math.PI) / 4; wheel.add(sp);
+            }
+            reg(wheel, 88, 99, 0.45);
+            animatedWheels.push(wheel);
+            break;
+          }
+
+          case '08_tavern_shop': {
+            buildHollowStoneStory(-0.6, 0, 4.2, 5.2, 2.4, 0, {
+              front: [{ u: 0.2, y0: 0, w: 1.3, h: 2.05, kind: 'door' }, { u: -1.2, y0: 0.95, w: 0.8, h: 0.85, kind: 'window' }]
+            }, 1, 26);
+            for (const pz of [-2.4, 2.4]) {
+              const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.4, 0.22), mats.timber);
+              p.position.set(2.55, 1.2, pz); reg(p, 22, 30, 0.4);
+            }
+            buildHollowTimberStory(0, 0, 5.6, 5.5, 2.3, 2.4, {
+              front: [{ u: -1.4, y0: 0.85, w: 0.85, h: 0.88, kind: 'window' }, { u: 1.3, y0: 0.85, w: 1.0, h: 0.88, kind: 'window' }]
+            }, 28, 48, 50, 68);
+            buildLayeredGableRoof(0, 0, 5.6, 5.5, 2.35, 4.7, 0, 'shingle', false, 68, 88);
+            const sign = new THREE.Group();
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.1), mats.iron);
+            arm.position.set(3.2, 4.2, 2.4); sign.add(arm);
+            const board = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.65, 0.08), mats.doorWood);
+            board.position.set(3.45, 3.7, 2.4); sign.add(board);
+            reg(sign, 90, 99, 0.35);
+            buildExteriorChimney(-3.78, -0.8, 0, 7.2, 88, 99, 1, 0);
+            break;
+          }
+
+          case '09_stair_hip':
+            buildHollowStoneStory(0, 0, 5.6, 5.4, 2.0, 0, {
+              front: [{ u: -1.1, y0: 0.7, w: 0.85, h: 0.75, kind: 'window' }, { u: 1.1, y0: 0.7, w: 0.85, h: 0.75, kind: 'window' }]
+            }, 1, 26);
+            buildHollowTimberStory(0, 0, 5.8, 5.6, 2.3, 2.0, {
+              front: [{ u: -1.2, y0: 0.85, w: 0.85, h: 0.88, kind: 'window' }, { u: 1.2, y0: 0.85, w: 0.85, h: 0.88, kind: 'window' }],
+              left:  [{ u: 0.4, y0: 0, w: 1.2, h: 1.98, kind: 'door' }]
+            }, 28, 48, 50, 68);
+            buildLayeredHipRoof(0, 0, 6.2, 6.0, 2.2, 4.3, 68, 88);
+            // 严格坐落在四坡屋脊盖板之上 (bottomY=6.76m)，烟道内零穿模！
+            buildExteriorChimney(0, 0, 6.76, 8.05, 88, 96, 0, 0);
+            buildWoodenStairs(-3.5, 0.4, 2.0, 0, 1, true, 88, 99);
+            break;
+
+          case '10_l_stone_manor':
+            buildHollowStoneStory(-0.6, -1.0, 6.4, 4.0, 2.35, 0, {
+              front: [{ u: -1.6, y0: 0.9, w: 0.9, h: 0.9, kind: 'window' }]
+            }, 1, 24);
+            buildHollowStoneStory(1.4, 1.8, 3.8, 3.2, 2.35, 0, {
+              front: [{ u: 0, y0: 0, w: 1.3, h: 2.05, kind: 'door' }]
+            }, 8, 28);
+            buildHollowTimberStory(-0.6, -1.0, 6.8, 4.3, 2.35, 2.35, {
+              front: [{ u: -1.8, y0: 0.85, w: 0.9, h: 0.9, kind: 'window' }]
+            }, 28, 48, 50, 66);
+            buildHollowTimberStory(1.4, 1.8, 4.1, 3.5, 2.35, 2.35, {
+              front: [{ u: 0, y0: 0.85, w: 0.95, h: 0.9, kind: 'window' }]
+            }, 32, 50, 52, 68);
+            buildLayeredGableRoof(-0.6, -1.0, 4.3, 6.8, 2.4, 4.7, Math.PI * 0.5, 'shingle', false, 68, 86);
+            buildLayeredGableRoof(1.4, 1.6, 4.1, 3.8, 2.4, 4.7, 0, 'shingle', false, 74, 92);
+            break;
+
+          case '11_longhouse_barn':
+            buildHollowStoneStory(0, 0, 8.4, 4.2, 0.45, 0, {}, 1, 16);
+            buildHollowTimberStory(0, 0, 8.4, 4.2, 2.35, 0.45, {
+              front: [
+                { u: -2.8, y0: 0.95, w: 0.85, h: 0.88, kind: 'window' },
+                { u: -0.9, y0: 0.95, w: 0.85, h: 0.88, kind: 'window' },
+                { u: 1.0, y0: 0.95, w: 0.85, h: 0.88, kind: 'window' },
+                { u: 2.8, y0: 0, w: 1.3, h: 2.05, kind: 'door' }
+              ]
+            }, 18, 46, 48, 68);
+            buildLayeredGableRoof(0, 0, 4.2, 8.4, 2.05, 2.8, Math.PI * 0.5, 'shingle', false, 68, 94);
+            break;
+
+          case '12_steep_farmhouse':
+            buildHollowStoneStory(0, 0, 5.8, 6.8, 0.45, 0, {}, 1, 16);
+            buildHollowTimberStory(0, 0, 5.8, 6.8, 2.4, 0.45, {
+              front: [{ u: -1.3, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' }, { u: 1.2, y0: 0, w: 1.3, h: 2.05, kind: 'door' }],
+              left:  [{ u: -1.4, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' }, { u: 1.4, y0: 0.95, w: 0.9, h: 0.9, kind: 'window' }]
+            }, 18, 46, 48, 68);
+            buildLayeredGableRoof(0, 0, 5.8, 6.8, 3.85, 2.85, 0, 'thatch', true, 68, 96);
+            break;
+
+          case '13_compact_l':
+            buildHollowStoneStory(-0.5, -0.6, 5.4, 3.4, 0.45, 0, {}, 1, 14);
+            buildHollowStoneStory(0.9, 1.4, 3.2, 2.2, 0.45, 0, {}, 6, 18);
+            buildHollowTimberStory(-0.5, -0.6, 5.4, 3.4, 2.3, 0.45, {
+              front: [{ u: -1.4, y0: 0.9, w: 0.85, h: 0.85, kind: 'window' }]
+            }, 20, 44, 46, 65);
+            buildHollowTimberStory(0.9, 1.4, 3.2, 2.2, 2.3, 0.45, {
+              front: [{ u: 0.15, y0: 0, w: 1.2, h: 2.0, kind: 'door' }]
+            }, 26, 48, 50, 68);
+            buildLayeredGableRoof(-0.5, -0.6, 3.4, 5.6, 2.15, 2.75, Math.PI * 0.5, 'shingle', false, 68, 86);
+            buildLayeredGableRoof(0.9, 1.3, 3.2, 2.6, 2.15, 2.75, 0, 'shingle', false, 72, 88);
+            buildExteriorChimney(-4.18, -0.6, 0, 5.3, 88, 99, 1, 0);
+            break;
+
+          case '14_blacksmith': {
+            buildHollowStoneStory(-1.0, -0.4, 4.6, 5.2, 2.4, 0, {
+              front: [{ u: -0.8, y0: 0.95, w: 0.85, h: 0.85, kind: 'window' }, { u: 0.9, y0: 0, w: 1.25, h: 2.05, kind: 'door' }]
+            }, 1, 28);
+            buildHollowTimberStory(-1.0, -0.4, 4.9, 5.5, 2.3, 2.4, {
+              front: [{ u: -1.0, y0: 0.85, w: 0.85, h: 0.85, kind: 'window' }, { u: 1.0, y0: 0.85, w: 0.85, h: 0.85, kind: 'window' }]
+            }, 28, 48, 50, 68);
+            buildLayeredGableRoof(-1.0, -0.4, 4.9, 5.5, 2.35, 4.7, 0, 'shingle', false, 68, 86);
+            // 烟囱立在右屋檐之外 (x=+2.45，屋檐边 +1.95)，零穿模！
+            buildExteriorChimney(2.45, -0.6, 0, 7.6, 84, 94, -1, 0);
+            // 开放式木架锻造棚
+            const hearth = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.05, 1.4), mats.stoneA);
+            hearth.position.set(2.8, 0.52, 1.2); reg(hearth, 88, 93, 0.4);
+            const embers = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.14, 0.9), mats.forgeGlow);
+            embers.position.set(2.8, 1.1, 1.2); reg(embers, 93, 96, 0.2);
+            for (const [px, pz] of [[1.9, 2.7], [4.1, 2.7], [4.1, -0.3]]) {
+              const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.3, 0.2), mats.timber);
+              p.position.set(px, 1.15, pz); reg(p, 90, 95, 0.4);
+            }
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, 3.8), mats.shingleA);
+            roof.position.set(3.0, 2.55, 1.2); roof.rotation.z = -0.32; reg(roof, 94, 99, 0.45);
+            break;
+          }
+
+          case '15_twin_estate':
+            buildHollowStoneStory(-2.7, 0.2, 3.8, 5.2, 2.25, 0, {
+              front: [{ u: 0, y0: 0.9, w: 0.85, h: 0.85, kind: 'window' }]
+            }, 1, 22);
+            buildHollowStoneStory(2.6, -0.2, 4.0, 5.0, 2.25, 0, {
+              front: [{ u: 0, y0: 0.9, w: 0.85, h: 0.85, kind: 'window' }]
+            }, 6, 26);
+            buildHollowStoneStory(0, 0.1, 2.0, 3.0, 2.15, 0, {
+              front: [{ u: 0, y0: 0, w: 1.2, h: 1.98, kind: 'door' }]
+            }, 12, 28);
+            buildHollowTimberStory(-2.7, 0.2, 4.1, 5.4, 2.25, 2.25, {
+              front: [{ u: -0.8, y0: 0.85, w: 0.8, h: 0.85, kind: 'window' }, { u: 0.8, y0: 0.85, w: 0.8, h: 0.85, kind: 'window' }]
+            }, 28, 46, 48, 64);
+            buildHollowTimberStory(2.6, -0.2, 4.3, 5.2, 2.25, 2.25, {
+              front: [{ u: -0.8, y0: 0.85, w: 0.8, h: 0.85, kind: 'window' }, { u: 0.8, y0: 0.85, w: 0.8, h: 0.85, kind: 'window' }]
+            }, 32, 48, 50, 66);
+            buildHollowTimberStory(0, 0.1, 2.0, 3.0, 1.65, 2.15, {
+              front: [{ u: 0, y0: 0.5, w: 0.75, h: 0.75, kind: 'window' }]
+            }, 36, 50, 52, 68);
+            buildLayeredGableRoof(-2.7, 0.2, 4.1, 5.4, 2.3, 4.5, 0, 'shingle', false, 68, 84);
+            buildLayeredGableRoof(2.6, -0.2, 4.3, 5.2, 2.3, 4.5, 0, 'shingle', false, 72, 88);
+            buildLayeredGableRoof(0, 0.1, 3.0, 2.4, 1.3, 3.8, Math.PI * 0.5, 'shingle', false, 80, 94);
+            break;
+
+          case '16_chimney_stair':
+            buildHollowStoneStory(0, 0, 5.4, 4.8, 2.1, 0, {
+              front: [{ u: 0.8, y0: 0, w: 1.25, h: 1.98, kind: 'door' }]
+            }, 1, 26);
+            buildHollowTimberStory(0, 0, 5.7, 5.1, 2.2, 2.1, {
+              front: [{ u: 0.8, y0: 0.8, w: 0.9, h: 0.88, kind: 'window' }, { u: -1.4, y0: 0.8, w: 0.85, h: 0.88, kind: 'window' }]
+            }, 28, 48, 50, 68);
+            buildLayeredGableRoof(0, 0, 5.1, 5.7, 2.15, 4.3, Math.PI * 0.5, 'shingle', false, 68, 88);
+            // 正面屋檐悬挑之外 (z=+3.55，屋檐边 +3.05)，零穿模！
+            buildExteriorChimney(-1.5, 3.55, 0, 6.6, 86, 96, 0, -1);
+            buildWoodenStairs(-3.45, 0.2, 2.1, 0, 1, true, 88, 99);
+            break;
+        }
+
+        const villager = buildVillagerM01();
+        const vx = a.w * 0.5 + 1.15;
+        const vz = a.d * 0.5 + 0.75;
+        villager.position.set(vx, 0, vz);
+        villager.rotation.y = -0.45;
+        worldRoot.add(villager);
+        addTag('参考村民 M01 · 1.76m (帽1.90m)', new THREE.Vector3(vx, 2.18, vz), 'villager', false);
+
+        updateBuild(state.progress);
+        syncUI();
+      }
+
+      // ---------- 分步建造刷新（100% 原尺寸逐块落位 + 全程蓝图虚影） ----------
+      function updateBuild(pct) {
+        state.progress = pct;
+        document.getElementById('pct-badge').textContent = Math.round(pct) + '%';
+        document.getElementById('slider-progress').value = Math.round(pct);
+
+        const bpOn = state.blueprintMode;
+        if (bpGridObj) bpGridObj.visible = bpOn;
+
+        for (const p of parts) {
+          if (pct <= p.start) {
+            if (bpOn) {
+              p.obj.visible = true;
+              p.obj.position.y = p.baseY;
+              for (const m of p.meshes) {
+                m.mesh.material = mats.bpGhost;
+                m.mesh.material.wireframe = state.wireframe;
+                m.mesh.castShadow = false;
+              }
+            } else {
+              p.obj.visible = false;
+            }
+          } else {
+            p.obj.visible = true;
+            const t = Math.min(1, (pct - p.start) / Math.max(0.1, p.end - p.start));
+            const ease = 1 - Math.pow(1 - t, 3);
+            p.obj.position.y = p.baseY + (1 - ease) * p.dropH;
+            for (const m of p.meshes) {
+              m.mesh.material = m.origMat;
+              m.mesh.material.wireframe = state.wireframe;
+              m.mesh.castShadow = true;
+            }
+          }
+        }
+
+        const stepIdx = pct === 0 ? 0 : (pct <= 28 ? 1 : (pct <= 50 ? 2 : (pct <= 68 ? 3 : (pct <= 88 ? 4 : 5))));
+        document.querySelectorAll('.step-btn').forEach((b, i) => b.classList.toggle('active', i === stepIdx));
+      }
+
+      function syncUI() {
+        const a = ASSETS[state.index];
+        const st = state.statuses[a.id] || 'pending';
+        const isOk = st === 'approved';
+        const isFix = st === 'fix';
+        const area = (a.w * a.d).toFixed(1);
+        const okCnt = countByStatus('approved');
+        const fixCnt = countByStatus('fix');
+
+        document.getElementById('main-title').textContent = `${a.name}（${state.index + 1}/16）`;
+        document.getElementById('dim-summary').textContent =
+          `占地 ${a.w.toFixed(1)}×${a.d.toFixed(1)}m (${area}㎡) · 总高 ${a.h.toFixed(1)}m · 通过${okCnt}/待改${fixCnt}`;
+        document.getElementById('step-desc').textContent = `材料：${a.cost}｜${a.desc}`;
+        document.getElementById('title-dot').classList.toggle('approved', isOk);
+
+        const appBtn = document.getElementById('btn-approve');
+        appBtn.textContent = isOk ? '✓ 已通过' : (isFix ? '✗ 需修改' : '标记通过');
+        appBtn.classList.toggle('approved-btn', isOk);
+        appBtn.classList.toggle('fix-btn', isFix);
+
+        const noteInput = document.getElementById('input-note');
+        if (noteInput && noteInput.value !== (state.notes[a.id] || '')) {
+          noteInput.value = state.notes[a.id] || '';
+        }
+
+        document.querySelectorAll('.asset-btn').forEach((b, i) => {
+          const id = ASSETS[i].id;
+          const bst = state.statuses[id] || 'pending';
+          b.classList.toggle('active', i === state.index);
+          b.classList.toggle('ok', bst === 'approved');
+          b.classList.toggle('fix', bst === 'fix');
+        });
+      }
+
+      const assetBar = document.getElementById('asset-bar');
+      ASSETS.forEach((a, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'asset-btn' + (idx === 0 ? ' active' : '');
+        btn.type = 'button';
+        btn.textContent = a.name;
+        btn.addEventListener('click', () => {
+          stopPlay();
+          state.index = idx;
+          buildAsset(idx);
+          fitCamera(false);
+        });
+        assetBar.appendChild(btn);
+      });
+
+      // ---------- 移动端轨道相机 ----------
+      const camCtrl = {
+        target: new THREE.Vector3(0, 2.5, 0),
+        goalTarget: new THREE.Vector3(0, 2.5, 0),
+        theta: 0.62, phi: 1.04, radius: 17,
+        goalTheta: 0.62, goalPhi: 1.04, goalRadius: 17
+      };
+
+      function fitCamera(topView) {
+        const a = ASSETS[state.index];
+        const span = Math.max(a.w, a.d, a.h);
+        camCtrl.goalTarget.set(0, a.h * 0.36, 0);
+        camCtrl.goalTheta = topView ? 0.35 : 0.62;
+        camCtrl.goalPhi = topView ? 0.45 : 1.04;
+        camCtrl.goalRadius = Math.max(14, span * 2.15);
+      }
+
+      const pointers = new Map();
+      let prevPinch = 0;
+      const domEl = renderer.domElement;
+
+      domEl.addEventListener('pointerdown', e => {
+        domEl.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          prevPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      domEl.addEventListener('pointermove', e => {
+        if (!pointers.has(e.pointerId)) return;
+        const prev = pointers.get(e.pointerId);
+        const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          camCtrl.goalTheta -= dx * 0.0072;
+          camCtrl.goalPhi = Math.max(0.24, Math.min(1.48, camCtrl.goalPhi - dy * 0.0058));
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (prevPinch > 0) camCtrl.goalRadius = Math.max(7, Math.min(48, camCtrl.goalRadius + (prevPinch - dist) * 0.06));
+          prevPinch = dist;
+        }
+      });
+
+      function endPtr(e) { pointers.delete(e.pointerId); if (pointers.size < 2) prevPinch = 0; }
+      domEl.addEventListener('pointerup', endPtr);
+      domEl.addEventListener('pointercancel', endPtr);
+      domEl.addEventListener('wheel', e => {
+        e.preventDefault();
+        camCtrl.goalRadius = Math.max(7, Math.min(48, camCtrl.goalRadius + e.deltaY * 0.02));
+      }, { passive: false });
+
+      // ---------- UI 交互 ----------
+      const toastEl = document.getElementById('toast');
+      let toastT = null;
+      function showToast(m) {
+        toastEl.textContent = m; toastEl.classList.add('show');
+        clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2100);
+      }
+
+      document.getElementById('btn-door').addEventListener('click', e => {
+        if (state.progress < 68) { stopPlay(); updateBuild(100); }
+        state.doorOpen = !state.doorOpen;
+        e.currentTarget.textContent = state.doorOpen ? '🚪 关门' : '🚪 开门验空';
+        e.currentTarget.classList.toggle('primary', state.doorOpen);
+        showToast(state.doorOpen ? '木门已旋开，可直接查看真实空心室内！' : '木门已关闭');
+      });
+
+      document.getElementById('btn-approve').addEventListener('click', () => {
+        const a = ASSETS[state.index];
+        const cur = state.statuses[a.id] || 'pending';
+        const next = cur === 'pending' ? 'approved' : (cur === 'approved' ? 'fix' : 'pending');
+        state.statuses[a.id] = next;
+        persistReview();
+        if (next === 'approved') showToast(`✓ ${a.name} 标记为【通过】`);
+        else if (next === 'fix') showToast(`✗ ${a.name} 标记为【需修改】（可在下方写评语）`);
+        else showToast(`已重置 ${a.name} 为待审核`);
+        syncUI();
+      });
+
+      document.getElementById('input-note').addEventListener('input', e => {
+        const a = ASSETS[state.index];
+        const val = e.target.value;
+        state.notes[a.id] = val;
+        if (val.trim() && (!state.statuses[a.id] || state.statuses[a.id] === 'pending')) {
+          state.statuses[a.id] = 'fix';
+        }
+        persistReview();
+        syncUI();
+      });
+
+      function buildHumanReviewReport() {
+        const lines = ['【16款中世纪建筑群 · 审核结果与评语】'];
+        let touched = 0;
+        ASSETS.forEach(a => {
+          const st = state.statuses[a.id] || 'pending';
+          const note = (state.notes[a.id] || '').trim();
+          if (st !== 'pending' || note) {
+            touched++;
+            const badge = st === 'approved' ? '✅ 通过' : (st === 'fix' ? '🛠️ 需修改' : '📝 备注');
+            lines.push(`- ${a.name} (${a.w}×${a.d}m, 高${a.h}m｜${a.cost})｜${badge}${note ? '｜评语：' + note : ''}`);
+          }
+        });
+        if (touched === 0) {
+          lines.push('（当前尚未标记任何建筑，已导出全部 16 栋尺寸清单供参考）');
+          ASSETS.forEach(a => lines.push(`- ${a.name} (${a.w}×${a.d}m, 高${a.h}m)`));
+        }
+        return lines.join('\n');
+      }
+
+      document.getElementById('btn-copy-report').addEventListener('click', () => {
+        const report = buildHumanReviewReport();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(report).then(() => showToast('已复制全部审核评语！直接粘贴发给 Gemini')).catch(() => fallbackCopy(report));
+        } else fallbackCopy(report);
+      });
+
+      document.getElementById('btn-blueprint').addEventListener('click', e => {
+        state.blueprintMode = !state.blueprintMode;
+        e.currentTarget.textContent = state.blueprintMode ? '蓝图:开' : '蓝图:关';
+        e.currentTarget.classList.toggle('bp-active', state.blueprintMode);
+        updateBuild(state.progress);
+      });
+
+      document.getElementById('btn-prev').addEventListener('click', () => {
+        stopPlay(); state.index = (state.index - 1 + ASSETS.length) % ASSETS.length;
+        buildAsset(state.index); fitCamera(false);
+      });
+
+      document.getElementById('btn-next').addEventListener('click', () => {
+        stopPlay(); state.index = (state.index + 1) % ASSETS.length;
+        buildAsset(state.index); fitCamera(false);
+      });
+
+      function stopPlay() { state.playing = false; document.getElementById('btn-play').textContent = '▶ 建造'; }
+      document.getElementById('btn-play').addEventListener('click', () => {
+        if (state.playing) { stopPlay(); return; }
+        state.playing = true;
+        if (state.progress >= 99) updateBuild(0);
+        document.getElementById('btn-play').textContent = '⏸ 暂停';
+      });
+
+      document.getElementById('slider-progress').addEventListener('input', e => { stopPlay(); updateBuild(Number(e.target.value)); });
+      document.querySelectorAll('.step-btn').forEach(btn => {
+        btn.addEventListener('click', () => { stopPlay(); updateBuild(Number(btn.dataset.pct)); });
+      });
+
+      const panel = document.getElementById('panel');
+      document.getElementById('btn-toggle').addEventListener('click', e => {
+        const c = panel.classList.toggle('collapsed');
+        e.currentTarget.textContent = c ? '更多 ▲' : '收起 ▼';
+      });
+
+      document.getElementById('btn-wire').addEventListener('click', e => {
+        state.wireframe = !state.wireframe;
+        e.currentTarget.classList.toggle('primary', state.wireframe);
+        updateBuild(state.progress);
+      });
+
+      document.getElementById('btn-cam-iso').addEventListener('click', () => fitCamera(false));
+      document.getElementById('btn-cam-top').addEventListener('click', () => fitCamera(true));
+
+      const modal = document.getElementById('export-modal');
+      const pre = document.getElementById('export-json');
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const list = ASSETS.map(a => ({
+          id: a.id, name: a.name,
+          reviewStatus: state.statuses[a.id] || 'pending',
+          comment: (state.notes[a.id] || '').trim(),
+          widthM: a.w, depthM: a.d, areaSqM: Number((a.w * a.d).toFixed(1)), totalHeightM: a.h, materials: a.cost, desc: a.desc
+        }));
+        pre.textContent = JSON.stringify({
+          packName: 'Medieval_Stone_Timber_16_PieceByPiece_HollowOpenings',
+          approvedCount: countByStatus('approved'),
+          needsFixCount: countByStatus('fix'),
+          assets: list
+        }, null, 2);
+        modal.classList.add('open');
+      });
+
+      function closeModal() { modal.classList.remove('open'); }
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('btn-close').addEventListener('click', closeModal);
+      modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+      document.getElementById('btn-copy').addEventListener('click', () => {
+        const txt = pre.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(() => showToast('审核清单已复制')).catch(() => fallbackCopy(txt));
+        } else fallbackCopy(txt);
+      });
+      function fallbackCopy(txt) {
+        const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('审核清单已复制'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      const proj = new THREE.Vector3();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, clock.getDelta());
+        const t = clock.elapsedTime;
+
+        if (state.blueprintMode) mats.bpGhost.opacity = 0.26 + Math.sin(t * 3.0) * 0.05;
+
+        // 铰链门平滑旋开（方便直接检查空心室内！）
+        const targetAng = state.doorOpen ? -1.82 : 0;
+        state.doorAngle += (targetAng - state.doorAngle) * Math.min(1, dt * 6);
+        for (const dp of doorPivots) dp.rotation.y = state.doorAngle;
+
+        for (const wh of animatedWheels) {
+          if (state.progress >= 92) wh.rotation.x += dt * 1.1;
+        }
+        for (const bl of animatedBells) {
+          if (state.progress >= 95) bl.rotation.z = Math.sin(t * 2.2) * 0.22;
+        }
+
+        if (state.playing) {
+          const next = state.progress + dt * 14;
+          if (next >= 100) { updateBuild(100); stopPlay(); showToast('逐块砌筑演示完成！'); }
+          else updateBuild(next);
+        }
+
+        camCtrl.theta += (camCtrl.goalTheta - camCtrl.theta) * 0.12;
+        camCtrl.phi += (camCtrl.goalPhi - camCtrl.phi) * 0.12;
+        camCtrl.radius += (camCtrl.goalRadius - camCtrl.radius) * 0.12;
+        camCtrl.target.lerp(camCtrl.goalTarget, 0.12);
+
+        const sp = Math.sin(camCtrl.phi);
+        camera.position.set(
+          camCtrl.target.x + camCtrl.radius * sp * Math.sin(camCtrl.theta),
+          camCtrl.target.y + camCtrl.radius * Math.cos(camCtrl.phi),
+          camCtrl.target.z + camCtrl.radius * sp * Math.cos(camCtrl.theta)
+        );
+        camera.lookAt(camCtrl.target);
+        renderer.render(scene, camera);
+
+        const w = window.innerWidth, h = window.innerHeight;
+        for (const tg of tags) {
+          if (tg.bpOnly && !state.blueprintMode) { tg.el.style.display = 'none'; continue; }
+          tg.el.style.display = 'block';
+          proj.copy(tg.pos).project(camera);
+          tg.el.style.left = (proj.x * 0.5 + 0.5) * w + 'px';
+          tg.el.style.top = (-proj.y * 0.5 + 0.5) * h + 'px';
+          tg.el.style.opacity = proj.z > 1 ? '0' : '1';
+        }
+      }
+
+      buildAsset(0);
+      fitCamera(false);
+      animate();
+    })();
+  </script>
+</body>
+</html>

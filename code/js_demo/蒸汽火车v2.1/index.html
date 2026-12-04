@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 · 蒸汽火车与多车道单向光轨 Demo v1</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="mode-mobile">
+  <!-- 3D WebGL 画布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 顶部状态栏 -->
+  <header id="top-bar">
+    <div class="brand-block">
+      <span class="brand-icon">🚂</span>
+      <div class="brand-text">
+        <div class="brand-title">蒸汽火车 · 多车道光轨</div>
+        <div class="brand-sub" id="hud-stats">列车 4 · 货运 0t · 轨道 0段</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-speed" class="pill-btn speed-btn" title="切换倍速">1×</button>
+      <button id="btn-cam-angle" class="pill-btn" title="切换3D/俯视视角">3D</button>
+      <button id="btn-device-mode" class="pill-btn mode-btn" title="切换电脑端/移动端界面">💻 切电脑模式</button>
+    </div>
+  </header>
+
+  <!-- 车站快速跳转栏 -->
+  <nav id="station-jump-bar">
+    <button class="jump-chip active" data-target="overview">🗺️ 全图</button>
+    <button class="jump-chip" data-target="S1">① 苍松北站(分叉)</button>
+    <button class="jump-chip" data-target="S2">② 镜湖西站</button>
+    <button class="jump-chip" data-target="S3">③ 炭谷东站</button>
+    <button class="jump-chip highlight" data-target="S4">④ 星纪总站(6道)</button>
+    <button class="jump-chip highlight" data-target="PORT">⚓ 货运港口</button>
+    <button class="jump-chip highlight" data-target="AIRPORT">✈️ 货运机场</button>
+  </nav>
+
+  <!-- 实时铺轨校验遥测条（建造模式显示） -->
+  <div id="telemetry-pill" class="hidden">
+    <span id="telemetry-icon">✓</span>
+    <span id="telemetry-text">请选择起点节点或平地</span>
+  </div>
+
+  <!-- 建造子选项浮层（直轨/弯轨时显示） -->
+  <div id="build-options-bar" class="hidden">
+    <button id="btn-lane-mode" class="opt-chip active" title="单向双光轨可自动并行铺设一进一出两条单向轨道">
+      ⚡ 单向双光轨
+    </button>
+    <button id="btn-flip-dir" class="opt-chip" title="反转当前铺设单向光轨的行进方向">
+      ⇄ 反转方向
+    </button>
+    <button id="btn-curve-bend" class="opt-chip hidden" title="调整弯轨弯曲偏置方向">
+      ↷ 弯向: 自动
+    </button>
+    <button id="btn-cancel-build" class="opt-chip danger">✕ 取消起点</button>
+  </div>
+
+  <!-- 移动端确认铺设浮动按钮（选好起终点后显示） -->
+  <div id="mobile-confirm-bar" class="hidden">
+    <button id="btn-confirm-rail" class="confirm-btn">✓ 确认铺设这段铁轨</button>
+    <button id="btn-redo-rail" class="redo-btn">↺ 重选</button>
+  </div>
+
+  <!-- 可折叠右侧/底部抽屉：列车调度、仓库库存与快捷示范 -->
+  <aside id="info-drawer" class="collapsed">
+    <div class="drawer-header" id="drawer-toggle-header">
+      <span id="drawer-title">📦 车站仓库与列车调度</span>
+      <button id="btn-drawer-toggle" class="icon-btn">▲</button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <div class="drawer-section">
+        <div class="section-label">快捷演示与线路</div>
+        <div class="quick-grid">
+          <button id="btn-auto-connect-34" class="action-btn primary">✨ 一键接通 3↔4 (满6车道)</button>
+          <button id="btn-spawn-train" class="action-btn">🚂 增发蒸汽列车</button>
+          <button id="btn-toggle-lights" class="action-btn">💡 光轨流向: 开</button>
+          <button id="btn-clear-custom" class="action-btn danger">🗑️ 清空自建轨道</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">自定义发车路线（单向光轨自动寻路+分道进站）</div>
+        <div class="route-picker">
+          <select id="sel-from-station">
+            <option value="S1">① 苍松北站</option>
+            <option value="S2">② 镜湖西站</option>
+            <option value="S3">③ 炭谷东站</option>
+            <option value="S4">④ 星纪总站(6道)</option>
+            <option value="S5">⑤ 货运港口</option>
+            <option value="S6">⑥ 空港货运站</option>
+          </select>
+          <span class="route-arrow">⇄</span>
+          <select id="sel-to-station">
+            <option value="S4" selected>④ 星纪总站(6道)</option>
+            <option value="S5">⑤ 货运港口</option>
+            <option value="S6">⑥ 空港货运站</option>
+            <option value="S2">② 镜湖西站</option>
+            <option value="S3">③ 炭谷东站</option>
+            <option value="S1">① 苍松北站</option>
+          </select>
+          <button id="btn-dispatch-custom" class="action-btn primary">发车</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">⚓ 货运深水港实况（卸货船 · 搬运小人 · 远航装货船）</div>
+        <div id="port-status-box" class="card-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">✈️ 货运机场与城际航班实况</div>
+        <div id="airport-status-box" class="card-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">5 座车站与港口仓库状态</div>
+        <div id="station-list" class="card-list"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-label">运行中蒸汽列车（点击可镜头跟随）</div>
+        <div id="train-list" class="card-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 底部主工具栏 -->
+  <footer id="bottom-toolbar">
+    <button class="tool-btn active" data-tool="view">
+      <span class="t-ico">👆</span>
+      <span class="t-lbl">浏览</span>
+    </button>
+    <button class="tool-btn" data-tool="straight">
+      <span class="t-ico">📏</span>
+      <span class="t-lbl">直轨</span>
+    </button>
+    <button class="tool-btn" data-tool="curve">
+      <span class="t-ico">〰️</span>
+      <span class="t-lbl">弯轨</span>
+    </button>
+    <button class="tool-btn" data-tool="demolish">
+      <span class="t-ico">🔨</span>
+      <span class="t-lbl">拆除</span>
+    </button>
+    <button class="tool-btn" id="btn-open-drawer">
+      <span class="t-ico">📦</span>
+      <span class="t-lbl">调度</span>
+    </button>
+  </footer>
+
+  <!-- 桌面端快捷键提示条 -->
+  <div id="desktop-hint">
+    左键：铺轨/选中 · 右键拖拽：平移世界 · 中键拖拽：旋转视角 · 滚轮：缩放 · ESC：取消当前铺轨
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast-box"></div>
+
+  <!-- Three.js r128 (主 CDN + 备用 CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+          onerror="this.onerror=function(){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';document.head.appendChild(s);};this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
+
+  <!-- 模块化项目脚本（兼容 file:// 本地直接打开，无 CORS 限制） -->
+  <script src="js/config.js"></script>
+  <script src="js/terrain.js"></script>
+  <script src="js/rail_network.js"></script>
+  <script src="js/stations.js"></script>
+  <script src="js/port.js"></script>
+  <script src="js/airport.js"></script>
+  <script src="js/trains.js"></script>
+  <script src="js/builder.js"></script>
+  <script src="js/camera_controls.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

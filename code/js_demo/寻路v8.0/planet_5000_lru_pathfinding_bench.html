@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>5000×5000 真实七分区城镇寻路压测 · 210+建筑 + 独立个人三角 + 网状主干道 + 版本号LRU</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #050912; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #e2f1f8; user-select: none; touch-action: none; }
+    #sim-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+    #sim-canvas:active { cursor: grabbing; }
+    .glass { background: rgba(8, 15, 28, 0.86); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.24); }
+    .btn-chip { transition: all 0.15s ease; }
+    .btn-chip:hover { filter: brightness(1.15); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
+    input[type="range"] { accent-color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <canvas id="sim-canvas"></canvas>
+
+  <!-- Top-Left: Collapsible Control Panel -->
+  <div class="fixed top-3 left-3 z-20 pointer-events-auto">
+    <button id="btn-open-left" class="hidden glass btn-chip px-3 py-2 rounded-xl text-xs font-bold text-cyan-200 shadow-xl">
+      ☰ 控制台
+    </button>
+
+    <div id="left-panel" class="glass rounded-2xl p-3 w-[280px] sm:w-[304px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-110px)] overflow-y-auto custom-scroll shadow-2xl space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-sm font-bold text-cyan-300">5000×5000 真实城镇寻路压测</h1>
+          <p class="text-[10px] text-slate-400">7大分区 · 210+建筑 · 每人独立三角 + 稀疏主干道</p>
+        </div>
+        <button id="btn-close-left" class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-[11px] text-slate-300">✕</button>
+      </div>
+
+      <!-- 10% Local Terrain Mutation Buttons -->
+      <div class="space-y-1.5">
+        <div class="text-[10px] text-slate-400">局部随机更新 10% 地形（仅递增受影响区块版本号）</div>
+        <button id="btn-mut-mtn" class="btn-chip w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 border border-amber-500/50 text-amber-200">
+          ⛰️ 局部更新 10% 山体/缓坡
+        </button>
+        <button id="btn-mut-chasm" class="btn-chip w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 border border-rose-500/50 text-rose-200">
+          ⚡ 局部更新 10% 天堑断层
+        </button>
+        <button id="btn-mut-road" class="btn-chip w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 border border-sky-500/50 text-sky-200">
+          🛣️ 局部施工/修复 10% 主干道
+        </button>
+      </div>
+
+      <!-- Sliders -->
+      <div class="pt-1.5 border-t border-slate-800 space-y-2 text-[11px]">
+        <div>
+          <div class="flex justify-between text-slate-300"><span>小人总数 (2~3人/户)</span><span id="val-agents" class="font-mono text-cyan-300">120 人</span></div>
+          <input id="inp-agents" type="range" min="60" max="400" step="10" value="120" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-300"><span>每帧寻路限流配额</span><span id="val-quota" class="font-mono text-emerald-300">6 人/帧</span></div>
+          <input id="inp-quota" type="range" min="1" max="30" step="1" value="6" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-300"><span>LRU 缓存容量</span><span id="val-lrucap" class="font-mono text-amber-300">512 条</span></div>
+          <input id="inp-lrucap" type="range" min="64" max="2048" step="64" value="512" class="w-full" />
+        </div>
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>显示 30% 绿/黄/红通路层</span>
+          <input id="chk-pass" type="checkbox" checked class="rounded" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>显示抽样路线轨迹</span>
+          <input id="chk-paths" type="checkbox" checked class="rounded" />
+        </label>
+      </div>
+
+      <!-- Controls -->
+      <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+        <button id="btn-track" class="btn-chip px-2 py-1.5 rounded-lg bg-purple-600/40 border border-purple-400/70 text-purple-100 font-semibold">追踪1人</button>
+        <button id="btn-pause" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 font-semibold">⏸ 暂停</button>
+        <button id="btn-reset-stats" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200">清零统计</button>
+      </div>
+
+      <!-- 7 Zones Legend -->
+      <div class="pt-1.5 border-t border-slate-800 grid grid-cols-2 gap-1 text-[10px] text-slate-300">
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-yellow-300"></span>中 · 主城区 (30栋)</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-pink-400"></span>内环 · 商业区 (30栋)</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-300"></span>外环 · 住宅区 (36户)</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-green-600"></span>西 · 森林砍伐 (30栋)</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-orange-400"></span>东 · 工业区 (30栋)</div>
+        <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-lime-400"></span>北 · 农业区 (30栋)</div>
+        <div class="flex items-center gap-1.5 col-span-2"><span class="w-2.5 h-2.5 rounded-sm bg-violet-400"></span>南 · 高新产业区 (30栋)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right: Live Cumulative LRU Hit Rate & Performance Dashboard -->
+  <div class="fixed top-3 right-3 z-20 pointer-events-auto">
+    <div class="glass rounded-2xl p-3 w-[224px] sm:w-[254px] shadow-2xl space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-emerald-300">真实多终点 LRU 监控</span>
+        <span id="stat-fps" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">60 FPS</span>
+      </div>
+
+      <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5 text-center">
+        <div class="text-[10px] text-slate-400">累计 LRU 命中率（独立个人三角）</div>
+        <div id="stat-hitrate" class="text-2xl sm:text-3xl font-black font-mono text-cyan-300 tracking-tight">0.0%</div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+          <div id="bar-hitrate" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <div class="mt-1.5 flex items-center justify-between text-[10px] font-mono text-slate-400">
+          <span>近200次实时命中:</span>
+          <span id="stat-recent-hit" class="text-emerald-300 font-bold">0.0%</span>
+        </div>
+      </div>
+
+      <div class="text-[11px] font-mono space-y-1 text-slate-300">
+        <div class="flex justify-between"><span class="text-slate-400">建筑总数 / 独立三角:</span><span id="stat-bldg" class="text-slate-100">216 / 120</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">总寻路请求:</span><span id="stat-req" class="text-slate-100">0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">LRU 命中 / 合并:</span><span id="stat-hits" class="text-emerald-300">0 / 0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">版本过期重算:</span><span id="stat-stale" class="text-amber-300">0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">队列排队等待:</span><span id="stat-queue" class="text-sky-300">0 人</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">本帧寻路耗时:</span><span id="stat-ms" class="text-emerald-300">0.00 ms</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">LRU 缓存占用:</span><span id="stat-lru" class="text-slate-200">0 / 512</span></div>
+      </div>
+
+      <div class="pt-1.5 border-t border-slate-800 text-[10px] font-mono space-y-0.5">
+        <div class="text-slate-400 font-sans">主干道 vs 无路荒野实时分布</div>
+        <div class="flex justify-between"><span>在网状主干道上:</span><span id="flux-road" class="text-sky-300">0 人</span></div>
+        <div class="flex justify-between"><span>在无路荒野/坡地:</span><span id="flux-wild" class="text-amber-300">0 人</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Toast & Zoom -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 pointer-events-auto">
+    <div id="bottom-toast" class="glass px-3 py-1.5 rounded-xl text-[11px] text-slate-200 shadow-lg max-w-[65vw] truncate">
+      每名小人拥有独立「住宅↔工作建筑↔商业/主城」三角路线；点「追踪1人」可看个人独立三角！
+    </div>
+    <div class="glass rounded-xl p-1 flex gap-1">
+      <button id="btn-zin" class="btn-chip px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-cyan-200">＋</button>
+      <button id="btn-zout" class="btn-chip px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-cyan-200">－</button>
+      <button id="btn-zreset" class="btn-chip px-2 py-1 rounded-lg text-[11px] bg-slate-800 text-slate-300">全景</button>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. 5000×5000 World (25,000,000 cells -> 250×250 HPA* Chunks)
+    // ============================================================
+    const WORLD_SIZE = 5000;
+    const CHUNK_CELLS = 20;
+    const GRID_W = WORLD_SIZE / CHUNK_CELLS; // 250 × 250 = 62,500 Chunks
+    const TOTAL_CHUNKS = GRID_W * GRID_W;
+    const CENTER = GRID_W / 2; // 125
+
+    const T_GREEN = 0;  // Flat plain (cost 1.0)
+    const T_YELLOW = 1; // Walkable slope (cost 1.9)
+    const T_RED = 2;    // Chasm / steep cliff (blocked)
+    const T_ROAD = 3;   // Arterial road (cost 0.24 + CS2 traffic congestion)
+
+    const chunkType = new Uint8Array(TOTAL_CHUNKS);
+    const chunkVersion = new Uint32Array(TOTAL_CHUNKS);
+    const chunkRegion = new Int32Array(TOTAL_CHUNKS);
+    const chunkTraffic = new Float32Array(TOTAL_CHUNKS);
+    const chunkFlash = new Float32Array(TOTAL_CHUNKS);
+    const isBuildingChunk = new Uint8Array(TOTAL_CHUNKS);
+
+    function cIdx(cx, cy) { return cy * GRID_W + cx; }
+
+    function hash2(x, y) { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+    function noise2(x, y) {
+      const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+      return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+    }
+    function fbm(x, y) { return 0.55 * noise2(x, y) + 0.30 * noise2(x * 2.1, y * 2.1) + 0.15 * noise2(x * 4.3, y * 4.3); }
+
+    // 7 Realistic Urban & Resource Zones
+    const ZONES = {
+      core:       { name: '主城区',     color: '#fde047', list: [] },
+      commercial: { name: '商业区',     color: '#f472b6', list: [] },
+      residential:{ name: '住宅区',     color: '#6ee7b7', list: [] },
+      forest:     { name: '西·森林区',  color: '#16a34a', list: [] },
+      industrial: { name: '东·工业区',  color: '#fb923c', list: [] },
+      agriculture:{ name: '北·农业区',  color: '#a3e635', list: [] },
+      hightech:   { name: '南·高新区',  color: '#a78bfa', list: [] },
+    };
+    const allBuildings = [];
+    const roadCells = [];
+
+    function paintRoadLine(x0, y0, x1, y1, width = 1) {
+      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2;
+      for (let s = 0; s <= steps; s++) {
+        const t = steps === 0 ? 0 : s / steps;
+        const cx = Math.round(x0 + (x1 - x0) * t);
+        const cy = Math.round(y0 + (y1 - y0) * t);
+        for (let dy = 0; dy < width; dy++) {
+          for (let dx = 0; dx < width; dx++) {
+            const rx = cx + dx, ry = cy + dy;
+            if (rx >= 2 && rx < GRID_W - 2 && ry >= 2 && ry < GRID_W - 2) {
+              const id = cIdx(rx, ry);
+              if (chunkType[id] !== T_ROAD) {
+                chunkType[id] = T_ROAD;
+                roadCells.push(id);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function paintRoadRing(radius) {
+      const steps = Math.round(2 * Math.PI * radius * 2);
+      for (let s = 0; s < steps; s++) {
+        const a = (s / steps) * Math.PI * 2;
+        const cx = Math.round(CENTER + Math.cos(a) * radius);
+        const cy = Math.round(CENTER + Math.sin(a) * radius);
+        if (cx >= 2 && cx < GRID_W - 2 && cy >= 2 && cy < GRID_W - 2) {
+          const id = cIdx(cx, cy);
+          if (chunkType[id] !== T_ROAD) { chunkType[id] = T_ROAD; roadCells.push(id); }
+        }
+      }
+    }
+
+    function spawnBuildingsInRegion(zoneKey, count, sampleFn) {
+      const z = ZONES[zoneKey];
+      let tries = 0;
+      while (z.list.length < count && tries < count * 40) {
+        tries++;
+        const [cx, cy] = sampleFn();
+        if (cx < 5 || cx >= GRID_W - 5 || cy < 5 || cy >= GRID_W - 5) continue;
+        const id = cIdx(cx, cy);
+        if (chunkType[id] === T_RED || chunkType[id] === T_ROAD || isBuildingChunk[id]) continue;
+        // Keep slight spacing between buildings
+        let tooClose = false;
+        for (let dy = -2; dy <= 2 && !tooClose; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            if (isBuildingChunk[cIdx(cx + dx, cy + dy)]) { tooClose = true; break; }
+          }
+        }
+        if (tooClose) continue;
+        // Ensure building sits on passable chunk (flatten to green if needed)
+        chunkType[id] = T_GREEN;
+        isBuildingChunk[id] = 1;
+        const b = { id, cx, cy, zone: zoneKey, color: z.color };
+        z.list.push(b);
+        allBuildings.push(b);
+      }
+    }
+
+    function generateRealisticTown() {
+      roadCells.length = 0;
+      allBuildings.length = 0;
+      isBuildingChunk.fill(0);
+      for (const k in ZONES) ZONES[k].list.length = 0;
+
+      // 1) Natural terrain: plains, walkable mountain slopes, and chasms/cliffs
+      for (let cy = 0; cy < GRID_W; cy++) {
+        for (let cx = 0; cx < GRID_W; cx++) {
+          const id = cIdx(cx, cy);
+          const distC = Math.hypot(cx - CENTER, cy - CENTER);
+          const n = fbm(cx * 0.042 + 2.1, cy * 0.042 + 3.7);
+          const ridge = Math.abs(fbm(cx * 0.028 - 3.3, cy * 0.028 + 1.9) - 0.5);
+
+          // Keep central town basin mostly flat/rolling; outer wilds have dramatic chasms & mountains!
+          if (distC < 44) {
+            chunkType[id] = n > 0.66 ? T_YELLOW : T_GREEN;
+          } else if (ridge < 0.030) {
+            chunkType[id] = T_RED;    // Deep chasm ribbon!
+          } else if (n > 0.69) {
+            chunkType[id] = T_RED;    // Steep mountain cliff!
+          } else if (n > 0.53) {
+            chunkType[id] = T_YELLOW; // Walkable mountain slope!
+          } else {
+            chunkType[id] = T_GREEN;  // Flat plain
+          }
+          chunkVersion[id] = 1;
+        }
+      }
+
+      // 2) Sparse Web of Main Arterial Roads (主干网状路，许多外围建筑和支路无铺装路！)
+      //    - Inner Ring (商业环 r=26) + Outer Ring (住宅环 r=46)
+      //    - N/S/E/W Main Avenues extending into North Farm, South High-Tech, West Forest, East Industry
+      //    - 4 Diagonal Connector Roads (forming a realistic web without covering every house!)
+      paintRoadRing(26);
+      paintRoadRing(46);
+      paintRoadLine(CENTER, 20, CENTER, GRID_W - 20, 2); // North <-> South Main Avenue
+      paintRoadLine(20, CENTER, GRID_W - 20, CENTER, 2); // West <-> East Main Avenue
+      // Secondary web links in outer districts (sparse! many buildings remain off-road!)
+      paintRoadLine(60, 46, 190, 46, 1);   // North Agricultural Trunk
+      paintRoadLine(60, 204, 190, 204, 1); // South High-Tech Trunk
+      paintRoadLine(46, 70, 46, 180, 1);   // West Forest Trunk
+      paintRoadLine(204, 70, 204, 180, 1); // East Industrial Trunk
+
+      // 3) Populate 7 Zones (~30 buildings each, 36 residential houses => ~216 buildings!)
+      const rand = (a, b) => a + Math.random() * (b - a);
+      const sampleRing = (rMin, rMax) => {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(rand(rMin * rMin, rMax * rMax));
+        return [Math.round(CENTER + Math.cos(a) * r), Math.round(CENTER + Math.sin(a) * r)];
+      };
+
+      spawnBuildingsInRegion('core', 30, () => sampleRing(2, 18));
+      spawnBuildingsInRegion('commercial', 30, () => sampleRing(21, 34));
+      spawnBuildingsInRegion('residential', 36, () => sampleRing(38, 56));
+      spawnBuildingsInRegion('forest', 30, () => [Math.round(rand(12, 68)), Math.round(rand(62, 188))]);
+      spawnBuildingsInRegion('industrial', 30, () => [Math.round(rand(182, 238)), Math.round(rand(62, 188))]);
+      spawnBuildingsInRegion('agriculture', 30, () => [Math.round(rand(52, 198)), Math.round(rand(12, 66))]);
+      spawnBuildingsInRegion('hightech', 30, () => [Math.round(rand(52, 198)), Math.round(rand(184, 238))]);
+
+      rebuildRegions();
+      // Remove any building trapped in a tiny isolated red pocket
+      const mainReg = chunkRegion[cIdx(CENTER, CENTER)];
+      for (const k in ZONES) {
+        ZONES[k].list = ZONES[k].list.filter(b => chunkRegion[b.id] === mainReg);
+      }
+      renderTerrainBitmap();
+    }
+
+    function rebuildRegions() {
+      chunkRegion.fill(-1);
+      let reg = 1;
+      const q = new Int32Array(TOTAL_CHUNKS);
+      for (let i = 0; i < TOTAL_CHUNKS; i++) {
+        if (chunkType[i] === T_RED || chunkRegion[i] !== -1) continue;
+        let h = 0, t = 0;
+        q[t++] = i;
+        chunkRegion[i] = reg;
+        while (h < t) {
+          const cur = q[h++];
+          const cx = cur % GRID_W, cy = (cur / GRID_W) | 0;
+          if (cx > 0) { const n = cur - 1; if (chunkRegion[n] === -1 && chunkType[n] !== T_RED) { chunkRegion[n] = reg; q[t++] = n; } }
+          if (cx < GRID_W - 1) { const n = cur + 1; if (chunkRegion[n] === -1 && chunkType[n] !== T_RED) { chunkRegion[n] = reg; q[t++] = n; } }
+          if (cy > 0) { const n = cur - GRID_W; if (chunkRegion[n] === -1 && chunkType[n] !== T_RED) { chunkRegion[n] = reg; q[t++] = n; } }
+          if (cy < GRID_W - 1) { const n = cur + GRID_W; if (chunkRegion[n] === -1 && chunkType[n] !== T_RED) { chunkRegion[n] = reg; q[t++] = n; } }
+        }
+        reg++;
+      }
+    }
+
+    // ============================================================
+    // 2. Terrain Bitmap Renderer
+    // ============================================================
+    const terrainCanvas = document.createElement('canvas');
+    terrainCanvas.width = GRID_W; terrainCanvas.height = GRID_W;
+    const terrainCtx = terrainCanvas.getContext('2d');
+    const terrainImg = terrainCtx.createImageData(GRID_W, GRID_W);
+
+    const simState = {
+      paused: false,
+      showPass: true,
+      showPaths: true,
+      agentCount: 120,
+      frameQuota: 6,
+      lruCapacity: 512,
+      trackedAgentIdx: -1, // -1 = none, >=0 highlights one agent's personal triangle!
+      totalRequests: 0,
+      lruHits: 0,
+      coalescedHits: 0,
+      staleInvalidations: 0,
+      lastFramePfMs: 0,
+      recentBuf: new Uint8Array(200),
+      recentIdx: 0,
+      recentCount: 0,
+    };
+
+    function recordOutcome(isHit) {
+      simState.recentBuf[simState.recentIdx] = isHit ? 1 : 0;
+      simState.recentIdx = (simState.recentIdx + 1) % simState.recentBuf.length;
+      if (simState.recentCount < simState.recentBuf.length) simState.recentCount++;
+    }
+
+    function renderTerrainBitmap() {
+      const data = terrainImg.data;
+      const showPass = simState.showPass;
+      for (let i = 0; i < TOTAL_CHUNKS; i++) {
+        const t = chunkType[i];
+        let r, g, b;
+        if (t === T_ROAD) {
+          const load = Math.min(1, chunkTraffic[i] / 5.0);
+          r = Math.round(50 + load * 200);
+          g = Math.round(188 - load * 105);
+          b = Math.round(245 - load * 195);
+        } else if (showPass) {
+          if (t === T_GREEN)       { r = 22;  g = 64;  b = 44; }
+          else if (t === T_YELLOW) { r = 92;  g = 76;  b = 24; }
+          else                     { r = 98;  g = 26;  b = 32; }
+        } else {
+          if (t === T_GREEN)       { r = 26;  g = 48;  b = 34; }
+          else if (t === T_YELLOW) { r = 64;  g = 58;  b = 48; }
+          else                     { r = 26;  g = 20;  b = 24; }
+        }
+        if (chunkFlash[i] > 0.02) {
+          const f = chunkFlash[i];
+          r = Math.min(255, r + f * 150); g = Math.min(255, g + f * 150); b = Math.min(255, b + f * 150);
+        }
+        const p = i * 4;
+        data[p] = r; data[p + 1] = g; data[p + 2] = b; data[p + 3] = 255;
+      }
+      terrainCtx.putImageData(terrainImg, 0, 0);
+    }
+
+    // ============================================================
+    // 3. Versioned LRU Cache + Request Coalescing + Rate-Limited Queue
+    // ============================================================
+    const lruCache = new Map();
+
+    function isPathVersionValid(entry) {
+      const p = entry.path, v = entry.versions;
+      for (let i = 0; i < p.length; i++) if (chunkVersion[p[i]] !== v[i]) return false;
+      return true;
+    }
+
+    function lruGet(key) {
+      const entry = lruCache.get(key);
+      if (!entry) return null;
+      if (!isPathVersionValid(entry)) {
+        lruCache.delete(key);
+        simState.staleInvalidations++;
+        return null;
+      }
+      lruCache.delete(key);
+      lruCache.set(key, entry);
+      return entry;
+    }
+
+    function lruPut(key, pathArr) {
+      const versions = new Uint32Array(pathArr.length);
+      for (let i = 0; i < pathArr.length; i++) versions[i] = chunkVersion[pathArr[i]];
+      const entry = { path: pathArr, versions };
+      if (lruCache.has(key)) lruCache.delete(key);
+      lruCache.set(key, entry);
+      while (lruCache.size > simState.lruCapacity) lruCache.delete(lruCache.keys().next().value);
+      return entry;
+    }
+
+    const astarGen = new Uint32Array(TOTAL_CHUNKS);
+    const astarG = new Float32Array(TOTAL_CHUNKS);
+    const astarParent = new Int32Array(TOTAL_CHUNKS);
+    const astarClosed = new Uint32Array(TOTAL_CHUNKS);
+    let curSearchGen = 1;
+
+    function runMacroAStar(startId, goalId) {
+      if (chunkType[startId] === T_RED || chunkType[goalId] === T_RED) return null;
+      if (chunkRegion[startId] !== chunkRegion[goalId]) return null;
+
+      curSearchGen++;
+      const gen = curSearchGen;
+      const gx = goalId % GRID_W, gy = (goalId / GRID_W) | 0;
+      const heapIds = [startId];
+      const heapF = [Math.hypot(gx - (startId % GRID_W), gy - ((startId / GRID_W) | 0)) * 0.24];
+      astarGen[startId] = gen; astarG[startId] = 0; astarParent[startId] = -1;
+
+      function push(id, f) {
+        heapIds.push(id); heapF.push(f);
+        let i = heapIds.length - 1;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (heapF[p] <= heapF[i]) break;
+          const ti = heapIds[p]; heapIds[p] = heapIds[i]; heapIds[i] = ti;
+          const tf = heapF[p]; heapF[p] = heapF[i]; heapF[i] = tf;
+          i = p;
+        }
+      }
+      function pop() {
+        const top = heapIds[0], li = heapIds.pop(), lf = heapF.pop();
+        if (heapIds.length > 0) {
+          heapIds[0] = li; heapF[0] = lf;
+          let i = 0, n = heapIds.length;
+          while (true) {
+            let l = (i << 1) + 1, r = l + 1, sm = i;
+            if (l < n && heapF[l] < heapF[sm]) sm = l;
+            if (r < n && heapF[r] < heapF[sm]) sm = r;
+            if (sm === i) break;
+            const ti = heapIds[i]; heapIds[i] = heapIds[sm]; heapIds[sm] = ti;
+            const tf = heapF[i]; heapF[i] = heapF[sm]; heapF[sm] = tf;
+            i = sm;
+          }
+        }
+        return top;
+      }
+
+      const dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+      let found = false;
+      while (heapIds.length > 0) {
+        const cur = pop();
+        if (astarClosed[cur] === gen) continue;
+        astarClosed[cur] = gen;
+        if (cur === goalId) { found = true; break; }
+        const cx = cur % GRID_W, cy = (cur / GRID_W) | 0, cg = astarG[cur];
+
+        for (let d = 0; d < 8; d++) {
+          const nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+          if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_W) continue;
+          const nid = ny * GRID_W + nx;
+          if (astarClosed[nid] === gen) continue;
+          const nt = chunkType[nid];
+          if (nt === T_RED) continue;
+          if (d >= 4 && (chunkType[cy * GRID_W + nx] === T_RED || chunkType[ny * GRID_W + cx] === T_RED)) continue;
+
+          const stepCost = nt === T_ROAD ? (0.24 + Math.min(0.60, chunkTraffic[nid] * 0.08)) : (nt === T_YELLOW ? 1.9 : 1.0);
+          const ng = cg + dirs[d][2] * stepCost;
+          if (astarGen[nid] !== gen || ng < astarG[nid]) {
+            astarGen[nid] = gen; astarG[nid] = ng; astarParent[nid] = cur;
+            push(nid, ng + Math.hypot(gx - nx, gy - ny) * 0.24);
+          }
+        }
+      }
+
+      if (!found) return null;
+      const rev = [];
+      for (let c = goalId; c !== -1; c = astarParent[c]) rev.push(c);
+      const out = new Int32Array(rev.length);
+      for (let i = 0; i < rev.length; i++) out[i] = rev[rev.length - 1 - i];
+      return out;
+    }
+
+    const pfQueue = [];
+    const pfQueueMap = new Map();
+
+    function requestPath(agent, startId, goalId, cacheable = true) {
+      // Pre-check connectivity in O(1): never enqueue impossible requests or spin-loop!
+      if (chunkType[startId] === T_RED || chunkType[goalId] === T_RED || chunkRegion[startId] !== chunkRegion[goalId]) {
+        // Try another reachable leg of this agent's personal triangle
+        const reg = chunkRegion[startId];
+        for (let offset = 1; offset <= 2; offset++) {
+          const altIdx = (agent.legIdx + offset) % 3;
+          const altGoal = agent.triangle[altIdx].id;
+          if (chunkType[altGoal] !== T_RED && chunkRegion[altGoal] === reg && altGoal !== startId) {
+            agent.legIdx = altIdx;
+            goalId = altGoal;
+            break;
+          }
+        }
+        if (chunkType[startId] === T_RED || chunkType[goalId] === T_RED || chunkRegion[startId] !== chunkRegion[goalId]) {
+          agent.waiting = false;
+          agent.blockedCooldown = 1.5; // Wait calmly until terrain opens, do NOT spam LRU misses!
+          return;
+        }
+      }
+
+      const isCanonical = cacheable && isBuildingChunk[startId] && isBuildingChunk[goalId];
+      simState.totalRequests++;
+      const key = `${startId}_${goalId}`;
+      if (isCanonical) {
+        const cached = lruGet(key);
+        if (cached) {
+          simState.lruHits++;
+          recordOutcome(true);
+          assignPath(agent, cached);
+          return;
+        }
+      }
+
+      const existing = pfQueueMap.get(key);
+      if (existing) {
+        existing.agents.push(agent);
+        simState.coalescedHits++;
+        recordOutcome(true);
+        agent.waiting = true;
+        return;
+      }
+
+      recordOutcome(false);
+      const item = { key, startId, goalId, isCanonical, agents: [agent] };
+      pfQueue.push(item);
+      pfQueueMap.set(key, item);
+      agent.waiting = true;
+    }
+
+    function processPathQueue() {
+      const t0 = performance.now();
+      let processed = 0;
+      while (pfQueue.length > 0 && processed < simState.frameQuota) {
+        const job = pfQueue.shift();
+        pfQueueMap.delete(job.key);
+
+        let entry = job.isCanonical ? lruGet(job.key) : null;
+        if (!entry) {
+          const pathArr = runMacroAStar(job.startId, job.goalId);
+          if (pathArr) {
+            if (job.isCanonical) {
+              entry = lruPut(job.key, pathArr);
+            } else {
+              // Temporary mid-route detour: attach versions for safety without evicting hot building-to-building LRU entries
+              const versions = new Uint32Array(pathArr.length);
+              for (let i = 0; i < pathArr.length; i++) versions[i] = chunkVersion[pathArr[i]];
+              entry = { path: pathArr, versions };
+            }
+          }
+          processed++;
+        } else {
+          simState.lruHits++;
+        }
+
+        for (const ag of job.agents) {
+          ag.waiting = false;
+          if (entry) {
+            assignPath(ag, entry);
+          } else {
+            // Unreachable right now: pause briefly instead of spinning 60x/sec
+            ag.blockedCooldown = 1.5;
+          }
+        }
+      }
+      simState.lastFramePfMs = performance.now() - t0;
+    }
+
+    function assignPath(agent, entry) {
+      agent.pathEntry = entry;
+      agent.pathStep = 0;
+      agent.stepProgress = 0;
+      agent.waiting = false;
+    }
+
+    // ============================================================
+    // 4. Agents: 2~3 Per Residential House, Each With Own Fixed Personal Triangle!
+    //    Triangle = [ Home (Residential), Work (Forest/Industrial/Agri/HighTech/Core), Shop (Commercial/Core) ]
+    // ============================================================
+    const agents = [];
+    const workPools = ['forest', 'industrial', 'agriculture', 'hightech', 'core'];
+    const shopPools = ['commercial', 'core'];
+
+    function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    function createAgent(i) {
+      const resList = ZONES.residential.list;
+      // 2~3 people share each residential house (i / 3)
+      const home = resList[Math.floor(i / 3) % resList.length];
+      const workZone = workPools[i % workPools.length];
+      const workList = ZONES[workZone].list.length ? ZONES[workZone].list : ZONES.core.list;
+      const work = pickRandom(workList);
+      const shopZone = shopPools[i % shopPools.length];
+      const shopList = ZONES[shopZone].list.length ? ZONES[shopZone].list : ZONES.core.list;
+      const shop = pickRandom(shopList);
+
+      const triangle = [home, work, shop];
+      const ag = {
+        id: i,
+        triangle,
+        legIdx: 1, // starts at Home, heading to Work -> Shop -> Home
+        curChunk: home.id,
+        wx: home.cx * CHUNK_CELLS + 10,
+        wy: home.cy * CHUNK_CELLS + 10,
+        pathEntry: null,
+        pathStep: 0,
+        stepProgress: 0,
+        waiting: false,
+        blockedCooldown: 0,
+        color: work.color,
+      };
+      requestPath(ag, home.id, work.id);
+      return ag;
+    }
+
+    function syncAgentCount(targetCount) {
+      while (agents.length < targetCount) agents.push(createAgent(agents.length));
+      while (agents.length > targetCount) agents.pop();
+    }
+
+    let onRoadCount = 0, onWildCount = 0;
+
+    function updateAgents(dt) {
+      chunkTraffic.fill(0);
+      onRoadCount = 0; onWildCount = 0;
+
+      for (let i = 0; i < agents.length; i++) {
+        const ag = agents[i];
+        const ct = chunkType[ag.curChunk];
+        if (ct === T_ROAD) { chunkTraffic[ag.curChunk]++; onRoadCount++; }
+        else { onWildCount++; }
+
+        if (ag.blockedCooldown > 0) {
+          ag.blockedCooldown -= dt;
+          if (ag.blockedCooldown <= 0) {
+            ag.blockedCooldown = 0;
+            requestPath(ag, ag.curChunk, ag.triangle[ag.legIdx].id, Boolean(isBuildingChunk[ag.curChunk]));
+          }
+          continue;
+        }
+        if (ag.waiting || !ag.pathEntry) continue;
+        const p = ag.pathEntry.path, v = ag.pathEntry.versions;
+
+        if (ag.pathStep >= p.length - 1) {
+          ag.legIdx = (ag.legIdx + 1) % 3;
+          requestPath(ag, ag.curChunk, ag.triangle[ag.legIdx].id);
+          continue;
+        }
+
+        const nextChunk = p[ag.pathStep + 1];
+        let aheadBroken = (chunkType[nextChunk] === T_RED);
+        if (!aheadBroken && ag.stepProgress < 0.05) {
+          const lookAhead = Math.min(p.length, ag.pathStep + 6);
+          for (let k = ag.pathStep + 1; k < lookAhead; k++) {
+            if (chunkVersion[p[k]] !== v[k]) { aheadBroken = true; break; }
+          }
+        }
+        if (aheadBroken) {
+          ag.pathEntry = null;
+          // Mid-route detour: don't pollute hot Building->Building LRU cache!
+          requestPath(ag, ag.curChunk, ag.triangle[ag.legIdx].id, false);
+          continue;
+        }
+
+        const speed = ct === T_ROAD ? 20 : (ct === T_YELLOW ? 5.5 : 10);
+        ag.stepProgress += dt * speed;
+        while (ag.stepProgress >= 1.0 && ag.pathStep < p.length - 1) {
+          ag.stepProgress -= 1.0;
+          ag.pathStep++;
+          ag.curChunk = p[ag.pathStep];
+        }
+
+        const c0 = p[ag.pathStep], c1 = p[Math.min(p.length - 1, ag.pathStep + 1)];
+        const x0 = (c0 % GRID_W) * CHUNK_CELLS + 10, y0 = ((c0 / GRID_W) | 0) * CHUNK_CELLS + 10;
+        const x1 = (c1 % GRID_W) * CHUNK_CELLS + 10, y1 = ((c1 / GRID_W) | 0) * CHUNK_CELLS + 10;
+        ag.wx = x0 + (x1 - x0) * ag.stepProgress;
+        ag.wy = y0 + (y1 - y0) * ag.stepProgress;
+      }
+    }
+
+    // ============================================================
+    // 5. 10% Localized Mutations (Never Overwrite Building Tiles!)
+    // ============================================================
+    function relocateTrappedAgents() {
+      for (let i = 0; i < agents.length; i++) {
+        const ag = agents[i];
+        if (chunkType[ag.curChunk] !== T_RED) continue;
+        const sx = ag.curChunk % GRID_W, sy = (ag.curChunk / GRID_W) | 0;
+        let found = -1;
+        for (let r = 1; r <= 20 && found === -1; r++) {
+          for (let dy = -r; dy <= r && found === -1; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+              if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+              const nx = sx + dx, ny = sy + dy;
+              if (nx < 1 || nx >= GRID_W - 1 || ny < 1 || ny >= GRID_W - 1) continue;
+              const nid = cIdx(nx, ny);
+              if (chunkType[nid] !== T_RED) { found = nid; break; }
+            }
+          }
+        }
+        if (found !== -1) {
+          ag.curChunk = found;
+          ag.wx = (found % GRID_W) * CHUNK_CELLS + 10;
+          ag.wy = ((found / GRID_W) | 0) * CHUNK_CELLS + 10;
+          ag.pathEntry = null;
+          ag.waiting = false;
+          ag.blockedCooldown = 0;
+          requestPath(ag, ag.curChunk, ag.triangle[ag.legIdx].id, false);
+        }
+      }
+    }
+
+    function mutate10Percent(mode) {
+      let changed = 0;
+      const targetChanges = Math.floor(TOTAL_CHUNKS * 0.10);
+
+      if (mode === 'road') {
+        const patchLen = Math.max(12, Math.floor(roadCells.length * 0.10));
+        const startIdx = Math.floor(Math.random() * roadCells.length);
+        let brokenCount = 0;
+        for (let i = 0; i < roadCells.length; i++) if (chunkType[roadCells[i]] !== T_ROAD) brokenCount++;
+        const damage = brokenCount < roadCells.length * 0.25 ? (Math.random() < 0.70) : (Math.random() < 0.35);
+        for (let k = 0; k < patchLen; k++) {
+          const id = roadCells[(startIdx + k) % roadCells.length];
+          if (isBuildingChunk[id]) continue;
+          const nextT = damage ? T_GREEN : T_ROAD;
+          if (chunkType[id] !== nextT) {
+            chunkType[id] = nextT;
+            chunkVersion[id]++;
+            chunkFlash[id] = 1.0;
+            changed++;
+          }
+        }
+        rebuildRegions();
+        document.getElementById('bottom-toast').textContent = damage
+          ? `🛣️ 局部 10% 主干道施工降级为土路（${changed} 区块版本号++），仅受影响路线重算并回填 LRU！`
+          : `🛣️ 局部 10% 主干道已修复铺装通车（${changed} 区块版本号++），途径路线重新写入 LRU！`;
+        return;
+      }
+
+      const blobs = 6;
+      const radius = Math.sqrt((targetChanges / blobs) / Math.PI);
+      const rInt = Math.ceil(radius);
+      for (let b = 0; b < blobs; b++) {
+        const bx = 12 + Math.floor(Math.random() * (GRID_W - 24));
+        const by = 12 + Math.floor(Math.random() * (GRID_W - 24));
+        const makeBlocked = Math.random() < 0.55;
+        for (let dy = -rInt; dy <= rInt; dy++) {
+          for (let dx = -rInt; dx <= rInt; dx++) {
+            const cx = bx + dx, cy = by + dy;
+            if (cx < 2 || cx >= GRID_W - 2 || cy < 2 || cy >= GRID_W - 2) continue;
+            const d2 = dx * dx + dy * dy;
+            if (d2 > radius * radius) continue;
+            const id = cIdx(cx, cy);
+            if (isBuildingChunk[id] || chunkType[id] === T_ROAD) continue;
+
+            let nextT = chunkType[id];
+            if (mode === 'chasm') {
+              if (Math.abs(dx * 0.7 - dy * 0.7) < radius * 0.35) nextT = makeBlocked ? T_RED : T_GREEN;
+            } else {
+              const ratio = Math.sqrt(d2) / radius;
+              nextT = makeBlocked ? (ratio < 0.45 ? T_RED : T_YELLOW) : T_GREEN;
+            }
+            if (nextT !== chunkType[id]) {
+              chunkType[id] = nextT;
+              chunkVersion[id]++;
+              chunkFlash[id] = 1.0;
+              changed++;
+            }
+          }
+        }
+      }
+      rebuildRegions();
+      relocateTrappedAgents();
+      document.getElementById('bottom-toast').textContent = mode === 'chasm'
+        ? `⚡ 局部更新 10% 天堑（${changed} 区块版本号++），仅经过断层的个人路线过期重算！`
+        : `⛰️ 局部更新 10% 山体/缓坡（${changed} 区块版本号++），其余 90% LRU 缓存保持有效！`;
+    }
+
+    // ============================================================
+    // 6. Canvas 2D High-FPS Viewport
+    // ============================================================
+    const canvas = document.getElementById('sim-canvas');
+    const ctx = canvas.getContext('2d');
+    const view = { x: WORLD_SIZE * 0.5, y: WORLD_SIZE * 0.5, zoom: 1.0, dragging: false, lastX: 0, lastY: 0 };
+
+    function resetView() {
+      const minDim = Math.min(window.innerWidth, window.innerHeight);
+      view.x = WORLD_SIZE * 0.5; view.y = WORLD_SIZE * 0.5;
+      view.zoom = (minDim * 0.92) / WORLD_SIZE;
+    }
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize(); resetView();
+    window.addEventListener('resize', resize);
+
+    canvas.addEventListener('pointerdown', (e) => { view.dragging = true; view.lastX = e.clientX; view.lastY = e.clientY; });
+    window.addEventListener('pointerup', () => { view.dragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!view.dragging) return;
+      view.x -= (e.clientX - view.lastX) / view.zoom;
+      view.y -= (e.clientY - view.lastY) / view.zoom;
+      view.lastX = e.clientX; view.lastY = e.clientY;
+    });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      view.zoom = Math.max(0.06, Math.min(8.0, view.zoom * (e.deltaY > 0 ? 0.85 : 1.18)));
+    }, { passive: false });
+
+    function worldToScreen(wx, wy) {
+      return [(wx - view.x) * view.zoom + window.innerWidth * 0.5, (wy - view.y) * view.zoom + window.innerHeight * 0.5];
+    }
+
+    const ZONE_LABELS = [
+      { text: '主城区', x: 2500, y: 2500, c: '#fde047' },
+      { text: '商业环', x: 2500, y: 1940, c: '#f472b6' },
+      { text: '住宅环', x: 2500, y: 1520, c: '#6ee7b7' },
+      { text: '北 · 大片农业区', x: 2500, y: 520, c: '#a3e635' },
+      { text: '南 · 大片高新产业区', x: 2500, y: 4460, c: '#c4b5fd' },
+      { text: '西 · 森林砍伐区', x: 640, y: 2500, c: '#4ade80' },
+      { text: '东 · 工业区', x: 4360, y: 2500, c: '#fb923c' },
+    ];
+
+    function draw() {
+      ctx.fillStyle = '#050912';
+      ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+      for (let i = 0; i < TOTAL_CHUNKS; i++) if (chunkFlash[i] > 0) chunkFlash[i] = Math.max(0, chunkFlash[i] - 0.035);
+      renderTerrainBitmap();
+
+      const [sx0, sy0] = worldToScreen(0, 0);
+      const mapPx = WORLD_SIZE * view.zoom;
+      ctx.imageSmoothingEnabled = view.zoom < 0.25;
+      ctx.drawImage(terrainCanvas, sx0, sy0, mapPx, mapPx);
+
+      // Draw ~216 buildings across the 7 zones
+      const bSize = Math.max(3, view.zoom * 22);
+      for (let i = 0; i < allBuildings.length; i++) {
+        const b = allBuildings[i];
+        const [bx, by] = worldToScreen(b.cx * CHUNK_CELLS + 10, b.cy * CHUNK_CELLS + 10);
+        if (bx < -12 || bx > window.innerWidth + 12 || by < -12 || by > window.innerHeight + 12) continue;
+        ctx.fillStyle = b.color;
+        ctx.fillRect(bx - bSize * 0.5, by - bSize * 0.5, bSize, bSize);
+      }
+
+      // Draw sampled active paths
+      if (simState.showPaths) {
+        ctx.lineWidth = Math.max(1, view.zoom * 3);
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.16)';
+        ctx.beginPath();
+        let shown = 0;
+        for (let i = 0; i < agents.length && shown < 28; i += 3) {
+          const ag = agents[i];
+          if (!ag.pathEntry) continue;
+          const p = ag.pathEntry.path;
+          for (let k = 0; k < p.length; k += 2) {
+            const [px, py] = worldToScreen((p[k] % GRID_W) * CHUNK_CELLS + 10, ((p[k] / GRID_W) | 0) * CHUNK_CELLS + 10);
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          shown++;
+        }
+        ctx.stroke();
+      }
+
+      // Highlight tracked agent's personal 3-point triangle!
+      if (simState.trackedAgentIdx >= 0 && simState.trackedAgentIdx < agents.length) {
+        const ta = agents[simState.trackedAgentIdx];
+        const pts = ta.triangle.map(b => worldToScreen(b.cx * CHUNK_CELLS + 10, b.cy * CHUNK_CELLS + 10));
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[1][0], pts[1][1]); ctx.lineTo(pts[2][0], pts[2][1]); ctx.closePath();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const labels = ['家', '工', '商'];
+        for (let k = 0; k < 3; k++) {
+          ctx.fillStyle = '#e879f9';
+          ctx.beginPath(); ctx.arc(pts[k][0], pts[k][1], 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(labels[k], pts[k][0], pts[k][1] + 3.5);
+        }
+      }
+
+      // Zone labels
+      ctx.font = 'bold 12px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      for (const zl of ZONE_LABELS) {
+        const [lx, ly] = worldToScreen(zl.x, zl.y);
+        ctx.fillStyle = 'rgba(5,9,18,0.68)';
+        ctx.fillRect(lx - 46, ly - 10, 92, 16);
+        ctx.fillStyle = zl.c;
+        ctx.fillText(zl.text, lx, ly + 2);
+      }
+
+      // Draw all agents
+      const aRad = Math.max(2.4, Math.min(6.5, view.zoom * 14));
+      for (let i = 0; i < agents.length; i++) {
+        const ag = agents[i];
+        const [px, py] = worldToScreen(ag.wx, ag.wy);
+        if (px < -10 || px > window.innerWidth + 10 || py < -10 || py > window.innerHeight + 10) continue;
+        const isTracked = i === simState.trackedAgentIdx;
+        ctx.fillStyle = isTracked ? '#f0abfc' : (ag.waiting ? '#fef08a' : '#ffffff');
+        ctx.beginPath(); ctx.arc(px, py, isTracked ? aRad * 2.0 : aRad, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // ============================================================
+    // 7. UI Bindings & Telemetry
+    // ============================================================
+    const leftPanel = document.getElementById('left-panel');
+    const btnOpenLeft = document.getElementById('btn-open-left');
+    const setLeftOpen = (open) => { leftPanel.classList.toggle('hidden', !open); btnOpenLeft.classList.toggle('hidden', open); };
+    document.getElementById('btn-close-left').addEventListener('click', () => setLeftOpen(false));
+    btnOpenLeft.addEventListener('click', () => setLeftOpen(true));
+    if (window.innerWidth < 640) setLeftOpen(false);
+
+    document.getElementById('btn-mut-mtn').addEventListener('click', () => mutate10Percent('mountain'));
+    document.getElementById('btn-mut-chasm').addEventListener('click', () => mutate10Percent('chasm'));
+    document.getElementById('btn-mut-road').addEventListener('click', () => mutate10Percent('road'));
+
+    document.getElementById('inp-agents').addEventListener('input', (e) => {
+      simState.agentCount = parseInt(e.target.value, 10);
+      document.getElementById('val-agents').textContent = `${simState.agentCount} 人`;
+      syncAgentCount(simState.agentCount);
+    });
+    document.getElementById('inp-quota').addEventListener('input', (e) => {
+      simState.frameQuota = parseInt(e.target.value, 10);
+      document.getElementById('val-quota').textContent = `${simState.frameQuota} 人/帧`;
+    });
+    document.getElementById('inp-lrucap').addEventListener('input', (e) => {
+      simState.lruCapacity = parseInt(e.target.value, 10);
+      document.getElementById('val-lrucap').textContent = `${simState.lruCapacity} 条`;
+    });
+    document.getElementById('chk-pass').addEventListener('change', (e) => { simState.showPass = e.target.checked; });
+    document.getElementById('chk-paths').addEventListener('change', (e) => { simState.showPaths = e.target.checked; });
+    document.getElementById('btn-track').addEventListener('click', () => {
+      simState.trackedAgentIdx = (simState.trackedAgentIdx + 1) % Math.max(1, agents.length);
+      const ta = agents[simState.trackedAgentIdx];
+      document.getElementById('bottom-toast').textContent = `紫色虚线已高亮小人 #${ta.id} 的专属三角（家 ↔ ${ZONES[ta.triangle[1].zone].name} ↔ ${ZONES[ta.triangle[2].zone].name}）`;
+    });
+    document.getElementById('btn-pause').addEventListener('click', (e) => {
+      simState.paused = !simState.paused;
+      e.target.textContent = simState.paused ? '▶ 继续' : '⏸ 暂停';
+    });
+    document.getElementById('btn-reset-stats').addEventListener('click', () => {
+      simState.totalRequests = 0; simState.lruHits = 0; simState.coalescedHits = 0; simState.staleInvalidations = 0;
+      simState.recentIdx = 0; simState.recentCount = 0;
+    });
+    document.getElementById('btn-zin').addEventListener('click', () => { view.zoom = Math.min(8.0, view.zoom * 1.35); });
+    document.getElementById('btn-zout').addEventListener('click', () => { view.zoom = Math.max(0.06, view.zoom * 0.72); });
+    document.getElementById('btn-zreset').addEventListener('click', resetView);
+
+    generateRealisticTown();
+    syncAgentCount(simState.agentCount);
+
+    let lastTime = performance.now(), fpsFrames = 0, fpsTimer = 0, curFps = 60, hudTimer = 0;
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      fpsFrames++; fpsTimer += dt;
+      if (fpsTimer >= 0.4) { curFps = Math.round(fpsFrames / fpsTimer); fpsFrames = 0; fpsTimer = 0; }
+
+      if (!simState.paused) { processPathQueue(); updateAgents(dt); }
+      draw();
+
+      hudTimer += dt;
+      if (hudTimer >= 0.15) {
+        hudTimer = 0;
+        const effectiveHits = simState.lruHits + simState.coalescedHits;
+        const hitRate = simState.totalRequests > 0 ? (effectiveHits / simState.totalRequests) * 100 : 0;
+        let queuedAgents = 0;
+        for (const item of pfQueue) queuedAgents += item.agents.length;
+
+        document.getElementById('stat-fps').textContent = `${curFps} FPS`;
+        let recentHits = 0;
+        for (let r = 0; r < simState.recentCount; r++) recentHits += simState.recentBuf[r];
+        const recentRate = simState.recentCount > 0 ? (recentHits / simState.recentCount) * 100 : 0;
+        document.getElementById('stat-hitrate').textContent = `${hitRate.toFixed(1)}%`;
+        document.getElementById('bar-hitrate').style.width = `${Math.min(100, hitRate).toFixed(1)}%`;
+        document.getElementById('stat-recent-hit').textContent = `${recentRate.toFixed(1)}%`;
+        document.getElementById('stat-bldg').textContent = `${allBuildings.length} / ${agents.length}`;
+        document.getElementById('stat-req').textContent = simState.totalRequests.toLocaleString();
+        document.getElementById('stat-hits').textContent = `${simState.lruHits} / ${simState.coalescedHits}`;
+        document.getElementById('stat-stale').textContent = simState.staleInvalidations.toLocaleString();
+        document.getElementById('stat-queue').textContent = `${queuedAgents} 人`;
+        document.getElementById('stat-ms').textContent = `${simState.lastFramePfMs.toFixed(2)} ms`;
+        document.getElementById('stat-lru').textContent = `${lruCache.size} / ${simState.lruCapacity}`;
+        document.getElementById('flux-road').textContent = `${onRoadCount} 人`;
+        document.getElementById('flux-wild').textContent = `${onWildCount} 人`;
+      }
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

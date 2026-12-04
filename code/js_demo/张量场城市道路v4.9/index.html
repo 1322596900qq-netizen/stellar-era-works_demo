@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>张量场纯道路实验室 v4.8 · 全随机双时代通路网真增量</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+    .param-panel {
+      position: fixed; top: 82px; left: 12px; right: 12px; max-width: 370px;
+      max-height: 68vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: rgba(15, 23, 42, 0.93); backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 14px;
+      padding: 12px 14px; color: #e2e8f0; z-index: 25; display: none;
+    }
+    .param-group { font-size: 11px; font-weight: 700; color: #38bdf8; margin: 10px 0 4px; padding-top: 6px; border-top: 1px solid rgba(148,163,184,0.18); }
+    .param-group:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    .param-row span:first-child { min-width: 112px; font-size: 11.5px; color: #cbd5e1; }
+    .param-row span:last-child { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #93c5fd; font-size: 11.5px; }
+    .param-panel.open { display: block; }
+    .param-row { display: flex; align-items: center; justify-content: space-between; margin: 7px 0; font-size: 12px; gap: 10px; }
+    .param-row input[type="range"] { flex: 1; accent-color: #38bdf8; }
+    .param-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .toast {
+      position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); color: #f8fafc; padding: 7px 14px;
+      border-radius: 999px; font-size: 12px; z-index: 40; opacity: 0; pointer-events: none;
+      transition: opacity 0.22s; border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    .toast.show { opacity: 1; }
+    .path-bar {
+      position: fixed; bottom: 138px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(10px);
+      border: 1px solid rgba(16, 185, 129, 0.55); border-radius: 12px;
+      padding: 8px 12px; color: #f8fafc; font-size: 12px; z-index: 30;
+      display: none; align-items: center; gap: 8px; max-width: calc(100vw - 20px);
+      flex-wrap: wrap; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,0.42);
+    }
+    .path-bar.open { display: flex; }
+    .btn-confirm { background: #10b981 !important; color: #052e16 !important; font-weight: 700; border-color: #34d399 !important; }
+    .btn-confirm:disabled { opacity: 0.42; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <canvas id="roadCanvas"></canvas>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">张量场纯道路实验室 v4.8 · 全随机双时代通路网</div>
+        <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
+        <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
+      </div>
+      <button class="btn" id="btnTogglePanel">展开参数</button>
+    </div>
+  </div>
+
+  <div class="param-panel" id="paramPanel">
+    <div class="param-group">🛣 一、基础路网间距与曲率</div>
+    <div class="param-row"><span>主干间距</span><input id="rngMajor" type="range" min="65" max="260" value="175" /><span id="valMajor">175m</span></div>
+    <div class="param-row"><span>次干间距</span><input id="rngArt" type="range" min="36" max="150" value="92" /><span id="valArt">92m</span></div>
+    <div class="param-row"><span>支路间距</span><input id="rngMinor" type="range" min="22" max="90" value="50" /><span id="valMinor">50m</span></div>
+    <div class="param-row"><span>张量噪声曲率</span><input id="rngNoise" type="range" min="0" max="65" value="12" /><span id="valNoise">12%</span></div>
+    <div class="param-row"><span>高速切线吸附</span><input id="rngHwPull" type="range" min="0" max="100" value="68" /><span id="valHwPull">68%</span></div>
+
+    <div class="param-group">🏙 二、主城与卫星镇形态（现代）</div>
+    <div class="param-row"><span>主城饱满半径</span><input id="rngMainRad" type="range" min="75" max="155" value="104" /><span id="valMainRad">1.04x</span></div>
+    <div class="param-row"><span>空白方向衰减</span><input id="rngMainFall" type="range" min="80" max="180" value="128" /><span id="valMainFall">1.28</span></div>
+    <div class="param-row"><span>卫星镇半径</span><input id="rngSatRad" type="range" min="55" max="130" value="85" /><span id="valSatRad">0.85x</span></div>
+    <div class="param-row"><span>卫星镇衰减</span><input id="rngSatFall" type="range" min="90" max="200" value="140" /><span id="valSatFall">1.40</span></div>
+    <div class="param-row"><span>资源点数量(0随机)</span><input id="rngResCount" type="range" min="0" max="6" value="0" /><span id="valResCount">自动</span></div>
+    <div class="param-row"><span>副中心最大数量</span><input id="rngSubMax" type="range" min="0" max="5" value="3" /><span id="valSubMax">3个</span></div>
+
+    <div class="param-group">📐 三、喇叭口稀疏笼络廊道</div>
+    <div class="param-row"><span>廊道稀疏势能</span><input id="rngFunnelStr" type="range" min="0" max="40" value="30" /><span id="valFunnelStr">0.30</span></div>
+    <div class="param-row"><span>靠主城喇叭口宽</span><input id="rngFunnelNear" type="range" min="260" max="950" step="20" value="640" /><span id="valFunnelNear">640m</span></div>
+    <div class="param-row"><span>靠小镇收口宽度</span><input id="rngFunnelFar" type="range" min="160" max="600" step="20" value="320" /><span id="valFunnelFar">320m</span></div>
+    <div class="param-row"><span>廊道扩张优先度</span><input id="rngFunnelBias" type="range" min="0" max="22" value="11" /><span id="valFunnelBias">0.11</span></div>
+    <div class="param-row"><span>空白方向抑制</span><input id="rngBarrenPen" type="range" min="0" max="22" value="10" /><span id="valBarrenPen">0.10</span></div>
+
+    <div class="param-group">🎚 四、四级稀疏门槛与波前节奏</div>
+    <div class="param-row"><span>主干密度下限</span><input id="rngMajMinD" type="range" min="14" max="34" value="22" /><span id="valMajMinD">0.22</span></div>
+    <div class="param-row"><span>次干密度下限</span><input id="rngArtMinD" type="range" min="30" max="60" value="45" /><span id="valArtMinD">0.45</span></div>
+    <div class="param-row"><span>支路密度下限</span><input id="rngMinMinD" type="range" min="50" max="82" value="66" /><span id="valMinMinD">0.66</span></div>
+    <div class="param-row"><span>3级近郊放大倍数</span><input id="rngSp3" type="range" min="15" max="40" value="26" /><span id="valSp3">2.6x</span></div>
+    <div class="param-row"><span>4级廊道放大倍数</span><input id="rngSp4" type="range" min="22" max="50" value="36" /><span id="valSp4">3.6x</span></div>
+    <div class="param-row"><span>次干波前滞后</span><input id="rngLagArt" type="range" min="0" max="20" value="10" /><span id="valLagArt">0.10</span></div>
+    <div class="param-row"><span>支路波前滞后</span><input id="rngLagMin" type="range" min="5" max="30" value="20" /><span id="valLagMin">0.20</span></div>
+
+    <div class="param-actions">
+      <button class="btn" id="btnResetParams">↺ 恢复默认</button>
+      <button class="btn" id="btnCopyParams">📋 复制参数</button>
+      <button class="btn" id="btnTheme">🌙 深蓝工程风</button>
+      <button class="btn" id="btnOneShot">⚡ 一键全图</button>
+      <button class="btn" id="btnSeed">🎲 换种子</button>
+      <button class="btn" id="btnExport">📤 导出 JSON</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="path-bar" id="pathBar">
+    <span id="pathHint">1️⃣ 点击地图选择【起点】</span>
+    <button class="btn btn-confirm" id="btnPathConfirm" disabled>✅ 确定寻路</button>
+    <button class="btn" id="btnPathReset">↺ 重选</button>
+  </div>
+
+  <div class="dock">
+    <div class="row">
+      <button class="btn active" data-preset="medieval">🏰 中世纪古城路网</button>
+      <button class="btn" data-preset="modern">🏙 现代多中心路网</button>
+      <button class="btn" id="btnRandomizeDock">🎲 刷新随机城市</button>
+      <button class="btn" id="btnZone">🚫 划禁建区</button>
+      <button class="btn" id="btnClearZone">🧹 清空禁建</button>
+      <button class="btn" id="btnPathTest">🧭 测试寻路通路</button>
+    </div>
+    <div class="row">
+      <button class="btn active" id="btnPause">▶ 开始生长</button>
+      <button class="btn" id="btnReset">↺ 重演</button>
+      <button class="btn" id="btnStepMonth">+1月</button>
+      <button class="btn" id="btnStepYear">+1年</button>
+      <button class="btn" data-speed="1">×1</button>
+      <button class="btn active" data-speed="5">×5</button>
+      <button class="btn" data-speed="10">×10</button>
+      <button class="btn active" id="btnBlueprint">📐 规划蓝图</button>
+    </div>
+    <div class="row">
+      <button class="btn" data-stage="1">高速+主干</button>
+      <button class="btn" data-stage="2">+次干</button>
+      <button class="btn active" data-stage="3">全三级路网</button>
+      <button class="btn active" id="btnEnvelope">边缘包络</button>
+      <button class="btn" id="btnCross">张量十字</button>
+      <button class="btn active" id="btnHandles">场源手柄</button>
+    </div>
+  </div>
+
+  <script src="core/noise.js"></script>
+  <script src="core/spatial_hash.js"></script>
+  <script src="core/poly_clip.js"></script>
+  <script src="field/tensor.js"></script>
+  <script src="roads/highway_network.js"></script>
+  <script src="planning/player_zone.js"></script>
+  <script src="field/tensor_field.js"></script>
+  <script src="roads/streamlines.js"></script>
+  <script src="roads/road_graph.js"></script>
+  <script src="simulation/road_growth.js"></script>
+  <script src="rendering/road_renderer.js"></script>
+  <script src="ui/presets.js"></script>
+  <script src="ui/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D 工程车辆高精度审核台 · 重型挖机 / 细节小皮卡 / 巨无霸矿车 + 颗粒倾倒</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #141c28; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #e2f1f8; user-select: none; touch-action: none; }
+    #viewport { position: fixed; inset: 0; width: 100%; height: 100%; }
+    .glass { background: rgba(12, 18, 30, 0.86); backdrop-filter: blur(10px); border: 1px solid rgba(148, 163, 184, 0.26); }
+    .btn-chip { transition: all 0.15s ease; }
+    .btn-chip:hover { filter: brightness(1.15); }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.4); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Top-Left: Collapsible Control Panel -->
+  <div class="fixed top-3 left-3 z-20 pointer-events-auto">
+    <button id="btn-open-left" class="hidden glass btn-chip px-3 py-2 rounded-xl text-xs font-bold text-amber-200 shadow-xl">
+      ☰ 车辆审核台
+    </button>
+
+    <div id="left-panel" class="glass rounded-2xl p-3 w-[274px] sm:w-[298px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-90px)] overflow-y-auto custom-scroll shadow-2xl space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-sm font-bold text-amber-300">工程车辆高精度审核台</h1>
+          <p class="text-[10px] text-slate-400">修正向后举斗倾倒 + 颗粒土料流 + 细节小皮卡</p>
+        </div>
+        <button id="btn-close-left" class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-[11px] text-slate-300">✕</button>
+      </div>
+
+      <!-- Focus Camera Buttons -->
+      <div class="space-y-1.5">
+        <div class="text-[10px] text-slate-400">切换审核镜头（左键自由360°旋转 / 滚轮缩放）</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <button id="cam-all" class="btn-chip px-2 py-1.5 rounded-lg font-bold bg-amber-500/30 border border-amber-400 text-amber-100">同框对比</button>
+          <button id="cam-exc" class="btn-chip px-2 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-200">重型挖掘机</button>
+          <button id="cam-pick" class="btn-chip px-2 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-200">细节小皮卡</button>
+          <button id="cam-mega" class="btn-chip px-2 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-200">巨无霸矿车</button>
+        </div>
+      </div>
+
+      <!-- Action Triggers -->
+      <div class="space-y-1.5 pt-1.5 border-t border-slate-800">
+        <div class="text-[10px] text-slate-400">实时机械关节与颗粒倒土测试</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <button id="act-auto" class="btn-chip px-2 py-1.5 rounded-lg font-bold bg-emerald-500/25 border border-emerald-400/70 text-emerald-200">▶ 自动演示</button>
+          <button id="act-dig" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-amber-200">挖机挖+倒土</button>
+          <button id="act-dump-pick" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-sky-200">皮卡向后倒土</button>
+          <button id="act-dump-mega" class="btn-chip px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-orange-200">巨无霸举斗倒</button>
+        </div>
+      </div>
+
+      <!-- Visual Toggles -->
+      <div class="space-y-1.5 pt-1.5 border-t border-slate-800 text-[11px]">
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>显示 4m 参考网格线</span>
+          <input id="chk-grid" type="checkbox" checked class="rounded" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer text-slate-300">
+          <span>显示 2.5D 坡度膜（&lt;15°纯透明）</span>
+          <input id="chk-slope" type="checkbox" class="rounded" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right: Exact Physical Specs -->
+  <div class="fixed top-3 right-3 z-20 pointer-events-auto">
+    <div class="glass rounded-2xl p-2.5 sm:p-3 w-[212px] sm:w-[252px] shadow-2xl space-y-2 text-[10px]">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-amber-300">尺寸与容积标定表</span>
+        <span class="font-mono text-slate-400">1格 = 4×4m</span>
+      </div>
+
+      <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-2 space-y-1.5 font-mono">
+        <div class="border-b border-slate-800 pb-1">
+          <div class="text-amber-300 font-bold">1. 重型履带挖掘机</div>
+          <div class="flex justify-between text-slate-300"><span>机身尺寸:</span><span>6.6×3.2×3.4m</span></div>
+          <div class="flex justify-between text-cyan-300"><span>单铲斗容:</span><span>4.0 m³ / 铲</span></div>
+        </div>
+        <div class="border-b border-slate-800 pb-1">
+          <div class="text-sky-300 font-bold">2. 小皮卡自卸车（初期）</div>
+          <div class="flex justify-between text-slate-300"><span>整车尺寸:</span><span>4.8×2.1×2.2m</span></div>
+          <div class="flex justify-between text-emerald-300"><span>货斗容积:</span><span>8.0 m³ (2铲满)</span></div>
+        </div>
+        <div>
+          <div class="text-orange-300 font-bold">3. 巨无霸矿车（797F级）</div>
+          <div class="flex justify-between text-slate-300"><span>整车尺寸:</span><span>11.5×6.4×5.8m</span></div>
+          <div class="flex justify-between text-emerald-300"><span>货斗容积:</span><span>48.0 m³ (12铲满)</span></div>
+        </div>
+      </div>
+
+      <div class="text-slate-400 leading-relaxed">
+        已修正：车斗绕后轴<b class="text-white">前端抬起、尾门开启向后倾倒</b>；土料改为贴合车厢全宽的柔和可形变土层，举斗时沿尾门平滑滑落倾泻。
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Status -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+    <div id="bottom-toast" class="glass px-3 py-1.5 rounded-xl text-[11px] text-slate-200 shadow-lg max-w-[88vw] truncate">
+      左键360°旋转 · 滚轮缩放 | 点「细节小皮卡」「皮卡向后倒土」「巨无霸举斗倒」近距离看颗粒倾泻！
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. Scene & Studio + Natural Earth Lighting
+    // ============================================================
+    const container = document.getElementById('viewport');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x182332);
+    scene.fog = new THREE.FogExp2(0x182332, 0.008);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 400);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xfef9c3, 0x334155, 0.78));
+    const sun = new THREE.DirectionalLight(0xfff7e6, 1.08);
+    sun.position.set(22, 34, 24);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+    sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+    sun.shadow.camera.near = 2; sun.shadow.camera.far = 90;
+    scene.add(sun);
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.36);
+    fillLight.position.set(-22, 16, -18);
+    scene.add(fillLight);
+
+    // ============================================================
+    // 2. Real Earth Ground Pad + Optional 4m Grid & Clean Slope Overlay
+    // ============================================================
+    const groundGeo = new THREE.PlaneGeometry(76, 58, 76, 58);
+    groundGeo.rotateX(-Math.PI * 0.5);
+    const gPos = groundGeo.attributes.position;
+    for (let i = 0; i < gPos.count; i++) {
+      const x = gPos.getX(i), z = gPos.getZ(i);
+      const d = Math.hypot((x - 0) * 0.8, z + 18);
+      gPos.setY(i, d < 10 ? Math.max(0, 7.2 - d * 0.88) : 0);
+    }
+    groundGeo.computeVertexNormals();
+
+    const groundUniforms = {
+      uShowGrid: { value: 1.0 },
+      uShowSlope: { value: 0.0 },
+      uLightDir: { value: new THREE.Vector3(0.5, 0.8, 0.5).normalize() },
+    };
+
+    const groundMat = new THREE.ShaderMaterial({
+      uniforms: groundUniforms,
+      vertexShader: `
+        varying vec3 vWPos; varying vec3 vWNorm;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWPos = wp.xyz;
+          vWNorm = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uShowGrid; uniform float uShowSlope; uniform vec3 uLightDir;
+        varying vec3 vWPos; varying vec3 vWNorm;
+        float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(hash21(i), hash21(i+vec2(1,0)), f.x), mix(hash21(i+vec2(0,1)), hash21(i+vec2(1,1)), f.x), f.y);
+        }
+        void main() {
+          vec3 n = normalize(vWNorm);
+          float ndl = max(dot(n, uLightDir), 0.0);
+          float n1 = vnoise(vWPos.xz * 0.35), n2 = vnoise(vWPos.xz * 2.2);
+          vec3 soil = mix(vec3(0.46, 0.36, 0.24), vec3(0.64, 0.50, 0.32), 0.45 * n1 + 0.55 * n2);
+          if (vWPos.y < 0.08) soil = mix(soil, vec3(0.35, 0.44, 0.28), smoothstep(15.0, 27.0, length(vWPos.xz)));
+          vec3 col = soil * (0.48 + 0.60 * ndl);
+          if (uShowGrid > 0.5) {
+            vec2 g = abs(fract(vWPos.xz / 4.0 - 0.5) - 0.5);
+            float line = 1.0 - smoothstep(0.008, 0.028, min(g.x, g.y));
+            col = mix(col, vec3(0.95, 0.98, 1.0), line * 0.26);
+          }
+          if (uShowSlope > 0.5) {
+            float slopeDeg = degrees(acos(clamp(n.y, 0.0, 1.0)));
+            if (slopeDeg > 45.0) col = mix(col, vec3(0.95, 0.20, 0.18), 0.35);
+            else if (slopeDeg >= 15.0) col = mix(col, vec3(0.98, 0.84, 0.16), 0.32);
+          }
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // ============================================================
+    // 3. PBR Materials & Granular Angular Soil Heap Builder (NO Potato Spheres!)
+    // ============================================================
+    const MAT = {
+      catYellow:  new THREE.MeshStandardMaterial({ color: 0xf5a614, roughness: 0.36, metalness: 0.20 }),
+      catDarkYel: new THREE.MeshStandardMaterial({ color: 0xd98a0b, roughness: 0.48, metalness: 0.18 }),
+      pickupBody: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.34, metalness: 0.28 }),
+      pickupTrim: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.45, metalness: 0.25 }),
+      pickupBed:  new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.35 }),
+      steelDark:  new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.55, metalness: 0.48 }),
+      steelMid:   new THREE.MeshStandardMaterial({ color: 0x525d6b, roughness: 0.48, metalness: 0.58 }),
+      steelTrack: new THREE.MeshStandardMaterial({ color: 0x5c5346, roughness: 0.78, metalness: 0.35 }),
+      chrome:     new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.14, metalness: 0.92 }),
+      glass:      new THREE.MeshStandardMaterial({ color: 0x99d6e0, roughness: 0.10, metalness: 0.30, transparent: true, opacity: 0.72 }),
+      tire:       new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.92, metalness: 0.05 }),
+      headlight:  new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfde047, emissiveIntensity: 0.85 }),
+      taillight:  new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.75 }),
+      beacon:     new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 0.9 }),
+      soilLight:  new THREE.MeshStandardMaterial({ color: 0xb68a4c, roughness: 0.96, flatShading: true }),
+      soilMid:    new THREE.MeshStandardMaterial({ color: 0x8f6534, roughness: 0.96, flatShading: true }),
+      soilDark:   new THREE.MeshStandardMaterial({ color: 0x6b4822, roughness: 0.96, flatShading: true }),
+      humanVest:  new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.7 }),
+      humanSkin:  new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.8 }),
+    };
+
+    function addShadow(m) { m.castShadow = true; m.receiveShadow = true; return m; }
+
+    // ============================================================
+    // 3B. Captain-of-Industry Style Deformable Continuous Soft Soil Volume
+    //     - Fills the ENTIRE truck bed wall-to-wall (NO floating potato!)
+    //     - Soft blurred earthy shader (same material feel as terrain soil)
+    //     - Dynamically deforms in real time: rises when loading, slumps & slides out the rear tailgate when dumping!
+    // ============================================================
+    const deformableSoilMat = new THREE.ShaderMaterial({
+      uniforms: { uLightDir: { value: new THREE.Vector3(0.5, 0.85, 0.45).normalize() } },
+      vertexShader: `
+        varying vec3 vObjPos; varying vec3 vWNorm;
+        void main() {
+          vObjPos = position;
+          vWNorm = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uLightDir;
+        varying vec3 vObjPos; varying vec3 vWNorm;
+        float h21(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
+        float vn(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y);
+        }
+        void main() {
+          vec3 n = normalize(vWNorm);
+          float ndl = max(dot(n, uLightDir), 0.0);
+          // Soft blurred loess/ochre soil surface (organic, continuous, zero discrete blocks)
+          float blurNoise = vn(vObjPos.xz * 2.2) * 0.65 + vn(vObjPos.xz * 5.0) * 0.35;
+          vec3 col = mix(vec3(0.50, 0.36, 0.20), vec3(0.74, 0.56, 0.32), blurNoise);
+          gl_FragColor = vec4(col * (0.48 + 0.58 * ndl), 1.0);
+        }
+      `
+    });
+
+    function buildDeformableBedSoil(width, maxH, length) {
+      // BoxGeometry subdivided on X & Z so top surface smoothly deforms wall-to-wall!
+      const geo = new THREE.BoxGeometry(width, 1.0, length, 8, 2, 10);
+      const pos = geo.attributes.position;
+      const baseXYZ = new Float32Array(pos.array.length);
+      baseXYZ.set(pos.array);
+      const mesh = addShadow(new THREE.Mesh(geo, deformableSoilMat));
+
+      function updateDeform(fill01, slumpRear01) {
+        mesh.visible = fill01 > 0.03;
+        if (!mesh.visible) return;
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const bx = baseXYZ[i * 3];
+          const by = baseXYZ[i * 3 + 1]; // -0.5 .. +0.5
+          const bz = baseXYZ[i * 3 + 2];
+          const nx = bx / (width * 0.5);  // -1..1
+          const nz = bz / (length * 0.5); // -1 (rear tailgate) .. +1 (front cab wall)
+
+          // Soft organic hump filling the whole bed wall-to-wall
+          const arch = Math.max(0, 1.0 - (nx * nx * 0.35 + nz * nz * 0.25));
+          const micro = Math.sin(bx * 2.7 + bz * 2.1) * 0.06;
+
+          // When dumping (slumpRear01 > 0): front empties first, soil slumps & flows toward rear (-Z)!
+          const frontDrain = Math.max(0, 1.0 - slumpRear01 * (0.45 + (nz + 1.0) * 0.55));
+          const localFill = Math.max(0.02, fill01 * frontDrain);
+          const topY = maxH * localFill * (0.72 + 0.42 * arch + micro);
+
+          const outY = by > 0 ? topY : (by < 0 ? 0.0 : topY * 0.5);
+          // Slide top layer slightly rearward toward tailgate during pour
+          const slideZ = (by > 0 ? -slumpRear01 * length * 0.16 : 0);
+          p.setXYZ(i, bx, outY, bz + slideZ);
+        }
+        p.needsUpdate = true;
+        geo.computeVertexNormals();
+      }
+      updateDeform(1.0, 0.0);
+      return { mesh, updateDeform };
+    }
+
+    // Soft blurred dusty-soil pour veil (lightweight soft clouds pouring from tailgate/bucket!)
+    const soilParticles = [];
+    const veilGeo = new THREE.SphereGeometry(1.0, 8, 8);
+    function spawnSoilStream(worldOrigin, worldDir, spread, count, sizeMin, sizeMax) {
+      for (let i = 0; i < count; i++) {
+        const r = sizeMin + Math.random() * (sizeMax - sizeMin);
+        const mat = new THREE.MeshLambertMaterial({ color: 0x9f7540, transparent: true, opacity: 0.62 });
+        const mesh = new THREE.Mesh(veilGeo, mat);
+        mesh.scale.set(r * 1.25, r * 0.85, r * 1.15);
+        mesh.position.copy(worldOrigin).add(new THREE.Vector3(
+          (Math.random() - 0.5) * spread,
+          (Math.random() - 0.5) * spread * 0.25,
+          (Math.random() - 0.5) * spread * 0.35
+        ));
+        scene.add(mesh);
+        const vel = worldDir.clone().multiplyScalar(1.6 + Math.random() * 1.8);
+        vel.x += (Math.random() - 0.5) * 0.9;
+        vel.z += (Math.random() - 0.5) * 0.8;
+        soilParticles.push({ mesh, mat, vel, life: 1.1 + Math.random() * 0.5, maxLife: 1.4, landed: false });
+      }
+    }
+
+    function updateSoilParticles(dt) {
+      for (let i = soilParticles.length - 1; i >= 0; i--) {
+        const p = soilParticles[i];
+        p.life -= dt;
+        if (!p.landed) {
+          p.vel.y -= 12.0 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.scale.multiplyScalar(1 + dt * 0.45);
+          if (p.mesh.position.y <= 0.25) {
+            p.mesh.position.y = 0.25;
+            p.vel.set(0, 0, 0);
+            p.landed = true;
+          }
+        } else {
+          p.mesh.scale.x *= (1 + dt * 0.8);
+          p.mesh.scale.z *= (1 + dt * 0.8);
+          p.mesh.scale.y *= Math.max(0.2, 1 - dt * 1.2);
+        }
+        p.mat.opacity = Math.max(0, Math.min(0.62, (p.life / p.maxLife) * 0.72));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          p.mat.dispose();
+          soilParticles.splice(i, 1);
+        }
+      }
+    }
+
+    // 1.75m Human Scale Figures
+    function buildHumanScale(x, z) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const legs = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.82, 0.24), MAT.steelDark)); legs.position.y = 0.41; g.add(legs);
+      const torso = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.58, 0.26), MAT.humanVest)); torso.position.y = 1.11; g.add(torso);
+      const head = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), MAT.humanSkin)); head.position.y = 1.54; g.add(head);
+      const hat = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), MAT.catYellow)); hat.position.y = 1.58; g.add(hat);
+      scene.add(g);
+    }
+    buildHumanScale(-3.8, 5.2);
+    buildHumanScale(6.2, 5.2);
+
+    // ============================================================
+    // 5. Vehicle #1: High-Detail Tracked Hydraulic Excavator (Ref 1000110183.png)
+    // ============================================================
+    function buildExcavator(x, z) {
+      const root = new THREE.Group(); root.position.set(x, 0, z);
+
+      for (const sx of [-1.25, 1.25]) {
+        const trackFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.58, 4.1), MAT.steelMid));
+        trackFrame.position.set(sx, 0.52, 0); root.add(trackFrame);
+        const trackBelt = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.96, 4.5), MAT.steelTrack));
+        trackBelt.position.set(sx, 0.48, 0); root.add(trackBelt);
+        // Track cleat grousers
+        for (let gz = -2.1; gz <= 2.11; gz += 0.42) {
+          const cleat = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.08, 0.14), MAT.steelDark);
+          cleat.position.set(sx, 0.97, gz); root.add(cleat);
+        }
+        for (const sz of [-2.25, 2.25]) {
+          const wheel = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.82, 18), MAT.steelTrack));
+          wheel.rotation.z = Math.PI * 0.5; wheel.position.set(sx, 0.48, sz); root.add(wheel);
+        }
+        for (let r = -1.5; r <= 1.5; r += 0.5) {
+          const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.86, 10), MAT.steelDark);
+          roller.rotation.z = Math.PI * 0.5; roller.position.set(sx, 0.18, r); root.add(roller);
+        }
+      }
+      const centerFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 2.6), MAT.steelDark)); centerFrame.position.y = 0.72; root.add(centerFrame);
+      const slewRing = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.92, 0.34, 20), MAT.steelDark)); slewRing.position.y = 1.05; root.add(slewRing);
+
+      const turret = new THREE.Group(); turret.position.y = 1.22; root.add(turret);
+      const deck = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.15, 3.8), MAT.catYellow)); deck.position.set(0, 0.62, -0.45); turret.add(deck);
+      const cw = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.45, 1.12, 16, 1, false, Math.PI * 0.5, Math.PI), MAT.catYellow)); cw.position.set(0, 0.62, -1.9); turret.add(cw);
+      // Black side vents & engine hood hatch
+      for (const sx of [-1.45, 1.45]) {
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 1.45), MAT.steelDark);
+        vent.position.set(sx, 0.72, -1.2); turret.add(vent);
+      }
+      const hoodTop = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.28, 1.8), MAT.steelDark)); hoodTop.position.set(0.35, 1.32, -1.35); turret.add(hoodTop);
+      const exhaust = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.05, 10), MAT.steelDark)); exhaust.position.set(0.75, 1.65, -1.75); turret.add(exhaust);
+
+      // Detailed Operator Cab + Seat + Beacon + Worklight
+      const cabBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 1.80), MAT.steelDark)); cabBase.position.set(-0.78, 1.32, 0.55); turret.add(cabBase);
+      const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(1.10, 1.28, 1.66), MAT.glass); cabGlass.position.set(-0.78, 2.02, 0.55); turret.add(cabGlass);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.75, 0.52), MAT.steelDark); seat.position.set(-0.78, 1.82, 0.32); turret.add(seat);
+      const cabRoof = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.14, 1.86), MAT.steelDark)); cabRoof.position.set(-0.78, 2.70, 0.55); turret.add(cabRoof);
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.18, 10), MAT.beacon); beacon.position.set(-0.78, 2.86, 0.1); turret.add(beacon);
+      const workLamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.12), MAT.headlight); workLamp.position.set(-0.78, 2.68, 1.50); turret.add(workLamp);
+      for (const [px, pz] of [[-1.33, 1.38], [-0.23, 1.38], [-1.33, -0.28], [-0.23, -0.28]]) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.35, 0.09), MAT.steelDark); pil.position.set(px, 2.02, pz); turret.add(pil);
+      }
+
+      // Boom + Twin Pistons
+      const boomPivot = new THREE.Group(); boomPivot.position.set(0.45, 1.05, 0.85); turret.add(boomPivot);
+      const boomLower = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.78, 3.2), MAT.catYellow)); boomLower.position.set(0, 1.15, 1.1); boomLower.rotation.x = -0.78; boomPivot.add(boomLower);
+      const boomUpper = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.68, 2.8), MAT.catYellow)); boomUpper.position.set(0, 2.65, 2.95); boomUpper.rotation.x = -0.25; boomPivot.add(boomUpper);
+      for (const cx of [-0.36, 0.36]) {
+        const cyl = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.8, 10), MAT.steelDark)); cyl.position.set(cx, 0.72, 1.35); cyl.rotation.x = 0.55; boomPivot.add(cyl);
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.4, 10), MAT.chrome); rod.position.set(cx, 1.42, 1.75); rod.rotation.x = 0.55; boomPivot.add(rod);
+      }
+
+      const stickPivot = new THREE.Group(); stickPivot.position.set(0, 2.95, 4.15); boomPivot.add(stickPivot);
+      const stick = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.3, 0.52), MAT.catYellow)); stick.position.set(0, -1.45, 0.25); stick.rotation.x = 0.16; stickPivot.add(stick);
+      const stickCyl = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.6, 10), MAT.catYellow)); stickCyl.position.set(0, 0.25, -0.75); stickCyl.rotation.x = 1.25; stickPivot.add(stickCyl);
+      const stickRod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1, 10), MAT.chrome); stickRod.position.set(0, 0.15, -0.1); stickRod.rotation.x = 1.25; stickPivot.add(stickRod);
+
+      // Bucket + Teeth + Angular Soil Heap (NO potato!)
+      const bucketPivot = new THREE.Group(); bucketPivot.position.set(0, -3.05, 0.52); stickPivot.add(bucketPivot);
+      const bucketBack = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 0.22), MAT.steelTrack)); bucketBack.position.set(0, -0.35, -0.35); bucketPivot.add(bucketBack);
+      const bucketFloor = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.20, 1.15), MAT.steelTrack)); bucketFloor.position.set(0, -0.82, 0.15); bucketPivot.add(bucketFloor);
+      for (const sx of [-0.66, 0.66]) {
+        const cheek = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 1.05), MAT.steelTrack)); cheek.position.set(sx, -0.35, 0.12); bucketPivot.add(cheek);
+      }
+      for (let t = -0.5; t <= 0.51; t += 0.25) {
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.34, 6), MAT.steelDark);
+        tooth.rotation.x = Math.PI * 0.5; tooth.position.set(t, -0.82, 0.85); bucketPivot.add(tooth);
+      }
+      const soilBed = buildDeformableBedSoil(1.24, 0.65, 0.92);
+      soilBed.mesh.position.set(0, -0.72, 0.12);
+      bucketPivot.add(soilBed.mesh);
+      const pourPoint = new THREE.Object3D();
+      pourPoint.position.set(0, -0.65, 0.82);
+      bucketPivot.add(pourPoint);
+
+      scene.add(root);
+      return { root, turret, boomPivot, stickPivot, bucketPivot, soilBed, pourPoint };
+    }
+
+    // ============================================================
+    // 6. Vehicle #2: Blender-Asset-Grade Detailed Light Pickup Dump Truck (小皮卡自卸车)
+    //    4.8m × 2.1m × 2.2m | Bed Volume: 8.0 m³ (2 scoops)
+    //    Details: Grille, Headlights/Taillights, Mirrors, Pillars, Wheel Arches, Fuel Tank,
+    //             Exhaust, Roof Beacon, Ribbed Dump Bed + Hinged Opening Tailgate + Twin Pistons!
+    // ============================================================
+    function buildPickupDump(x, z) {
+      const root = new THREE.Group(); root.position.set(x, 0, z);
+
+      // Twin Steel Chassis Rails + Crossbeams + Side Fuel Tank + Exhaust Pipe
+      for (const sx of [-0.52, 0.52]) {
+        const rail = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 4.45), MAT.steelDark));
+        rail.position.set(sx, 0.58, 0.05); root.add(rail);
+      }
+      const fuelTank = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.78), MAT.steelMid));
+      fuelTank.position.set(-0.82, 0.58, -0.15); root.add(fuelTank);
+      const exhaust = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 8), MAT.chrome));
+      exhaust.position.set(0.84, 1.35, -0.05); root.add(exhaust);
+
+      // Sculpted Front Hood + Radiator Grille + Bumper + Headlights + Turn Signals
+      const hood = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.68, 1.25), MAT.pickupBody));
+      hood.position.set(0, 1.06, 1.72); root.add(hood);
+      const grille = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 0.08), MAT.steelDark));
+      grille.position.set(0, 1.02, 2.36); root.add(grille);
+      for (let gbar = -0.14; gbar <= 0.15; gbar += 0.14) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.04, 0.10), MAT.chrome);
+        slat.position.set(0, 1.02 + gbar, 2.37); root.add(slat);
+      }
+      const bumper = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.26, 0.28), MAT.steelDark));
+      bumper.position.set(0, 0.64, 2.34); root.add(bumper);
+      for (const sx of [-0.74, 0.74]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.08), MAT.headlight);
+        hl.position.set(sx, 1.06, 2.36); root.add(hl);
+        const fender = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 1.05), MAT.steelDark));
+        fender.position.set(sx * 1.34, 0.96, 1.48); root.add(fender);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.08), MAT.taillight);
+        tail.position.set(sx * 1.15, 0.64, -2.18); root.add(tail);
+      }
+
+      // Detailed Cab + Raked Windshield + A/B Pillars + Side Mirrors + Roof Rack & Amber Beacon
+      const cabLower = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.74, 1.25), MAT.pickupBody));
+      cabLower.position.set(0, 1.09, 0.62); root.add(cabLower);
+      const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.64, 1.10), MAT.glass);
+      cabGlass.position.set(0, 1.72, 0.58); root.add(cabGlass);
+      const cabRoof = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.12, 1.26), MAT.pickupBody));
+      cabRoof.position.set(0, 2.08, 0.58); root.add(cabRoof);
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.16, 10), MAT.beacon);
+      beacon.position.set(0, 2.22, 0.62); root.add(beacon);
+      // A/B pillars + side mirrors
+      for (const [px, pz] of [[-0.92, 1.12], [0.92, 1.12], [-0.92, 0.04], [0.92, 0.04]]) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), MAT.pickupTrim);
+        pil.position.set(px, 1.72, pz); root.add(pil);
+      }
+      for (const sx of [-1.14, 1.14]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.05), MAT.steelDark);
+        arm.position.set(sx * 0.92, 1.56, 1.02); root.add(arm);
+        const mir = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.14), MAT.steelDark));
+        mir.position.set(sx, 1.56, 1.02); root.add(mir);
+      }
+
+      // Twin Hydraulic Dump Pistons under bed
+      const liftPistons = [];
+      for (const sx of [-0.42, 0.42]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.65, 10), MAT.chrome);
+        p.position.set(sx, 0.85, -0.65); root.add(p); liftPistons.push(p);
+      }
+
+      // Articulated Ribbed Steel Dump Bed (Hinged at REAR z=-2.10 -> NEGATIVE rotation.x lifts FRONT UP and dumps BACKWARD!)
+      const bedPivot = new THREE.Group();
+      bedPivot.position.set(0, 0.78, -2.10);
+      root.add(bedPivot);
+
+      const bedFloor = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.14, 2.28), MAT.pickupBed));
+      bedFloor.position.set(0, 0.07, 1.14); bedPivot.add(bedFloor);
+      const bedFront = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.05, 0.12), MAT.pickupBed));
+      bedFront.position.set(0, 0.58, 2.22); bedPivot.add(bedFront);
+      for (const sx of [-0.96, 0.96]) {
+        const wall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.78, 2.28), MAT.pickupBed));
+        wall.position.set(sx, 0.46, 1.14); bedPivot.add(wall);
+        for (let rz = 0.25; rz <= 2.05; rz += 0.6) {
+          const rib = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.74, 0.09), MAT.steelMid));
+          rib.position.set(sx, 0.46, rz); bedPivot.add(rib);
+        }
+      }
+      // Hinged Top-Swing Tailgate at rear of bed (opens automatically as bed tips backward!)
+      const tailgatePivot = new THREE.Group();
+      tailgatePivot.position.set(0, 0.82, 0.02);
+      bedPivot.add(tailgatePivot);
+      const tailgate = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.72, 0.10), MAT.pickupBed));
+      tailgate.position.set(0, -0.36, 0); tailgatePivot.add(tailgate);
+
+      // Angular Granular Soil Heap inside pickup bed + Rear Pour Anchor
+      const soilBed = buildDeformableBedSoil(1.82, 0.82, 2.12);
+      soilBed.mesh.position.set(0, 0.14, 1.14);
+      bedPivot.add(soilBed.mesh);
+      const pourPoint = new THREE.Object3D();
+      pourPoint.position.set(0, 0.32, -0.15);
+      bedPivot.add(pourPoint);
+
+      // 4 Detailed Off-road Wheels with Lug Tread & Rim Bolts
+      const wheels = [];
+      for (const [wx, wz] of [[-0.98, 1.48], [0.98, 1.48], [-0.98, -1.22], [0.98, -1.22]]) {
+        const wg = new THREE.Group(); wg.position.set(wx, 0.48, wz);
+        const tire = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.36, 20), MAT.tire));
+        tire.rotation.z = Math.PI * 0.5; wg.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.39, 12), MAT.chrome);
+        rim.rotation.z = Math.PI * 0.5; wg.add(rim);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.42, 8), MAT.steelDark);
+        hub.rotation.z = Math.PI * 0.5; wg.add(hub);
+        root.add(wg); wheels.push(wg);
+      }
+
+      scene.add(root);
+      return { root, bedPivot, tailgatePivot, soilBed, pourPoint, liftPistons, wheels };
+    }
+
+    // ============================================================
+    // 7. Vehicle #3: CAT 797F Giant Haul Truck (Ref 1000110184.jpg)
+    //    11.5m × 6.4m × 5.8m | Bed Volume: 48.0 m³ (12 scoops!)
+    //    FIXED: NEGATIVE rotation.x lifts front canopy UP & dumps soil OUT THE REAR!
+    // ============================================================
+    function buildMegaTruck(x, z) {
+      const root = new THREE.Group(); root.position.set(x, 0, z);
+
+      const chassis = addShadow(new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 8.6), MAT.steelDark));
+      chassis.position.set(0, 1.85, -0.3); root.add(chassis);
+
+      const frontDeck = addShadow(new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.55, 2.2), MAT.catYellow));
+      frontDeck.position.set(0, 2.75, 3.6); root.add(frontDeck);
+      const grille = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.45, 0.22), MAT.steelDark));
+      grille.position.set(0, 2.65, 4.72); root.add(grille);
+      // Front bumper & dual halogen work headlights
+      const fBump = addShadow(new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.55, 0.55), MAT.catDarkYel));
+      fBump.position.set(0, 1.65, 4.65); root.add(fBump);
+      for (const sx of [-2.1, -1.6, 1.6, 2.1]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.12), MAT.headlight);
+        hl.position.set(sx, 1.72, 4.94); root.add(hl);
+      }
+
+      // Diagonal Front Access Staircase + Black Safety Handrails
+      const stair = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.52, 2.55, 0.16), MAT.catYellow));
+      stair.position.set(-0.35, 2.45, 4.92); stair.rotation.z = -0.58; root.add(stair);
+      for (let rx = -2.65; rx <= 2.66; rx += 0.88) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.08), MAT.steelDark);
+        post.position.set(rx, 3.98, 4.65); root.add(post);
+      }
+      const railTop = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.09, 0.09), MAT.steelDark); railTop.position.set(0, 4.42, 4.65); root.add(railTop);
+      const railMid = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.07, 0.07), MAT.steelDark); railMid.position.set(0, 4.00, 4.65); root.add(railMid);
+
+      // Offset Black Operator Cab tucked under the yellow canopy
+      const cab = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.55, 2.15), MAT.steelDark)); cab.position.set(-1.35, 4.25, 3.15); root.add(cab);
+      const cabWin = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 0.14), MAT.glass); cabWin.position.set(-1.35, 4.42, 4.22); root.add(cabWin);
+
+      // Twin Heavy Hydraulic Lift Cylinders
+      const liftPistons = [];
+      for (const sx of [-1.45, 1.45]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 2.6, 12), MAT.chrome);
+        p.position.set(sx, 2.2, 1.2); root.add(p); liftPistons.push(p);
+      }
+
+      // Massive Articulated Ribbed Dump Body (Hinged at REAR z=-4.45 -> NEGATIVE rotation.x lifts CANOPY UP & DUMPS REARWARD!)
+      const bedPivot = new THREE.Group();
+      bedPivot.position.set(0, 2.15, -4.45);
+      root.add(bedPivot);
+
+      const bedFloor = addShadow(new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.42, 7.6), MAT.catYellow));
+      bedFloor.position.set(0, 0.35, 3.6); bedFloor.rotation.x = -0.08; bedPivot.add(bedFloor);
+      const bedFrontWall = addShadow(new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.65, 0.38), MAT.catYellow));
+      bedFrontWall.position.set(0, 1.85, 7.25); bedPivot.add(bedFrontWall);
+
+      const canopy = addShadow(new THREE.Mesh(new THREE.BoxGeometry(5.95, 0.48, 3.4), MAT.catYellow));
+      canopy.position.set(0, 3.25, 8.65); bedPivot.add(canopy);
+      const canopyBadge = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.44, 0.10), MAT.steelDark);
+      canopyBadge.position.set(0, 3.25, 10.36); bedPivot.add(canopyBadge);
+
+      for (const sx of [-2.85, 2.85]) {
+        const side = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.25, 7.5), MAT.catYellow));
+        side.position.set(sx, 1.75, 3.65); bedPivot.add(side);
+        for (let rz = 0.6; rz <= 6.8; rz += 1.25) {
+          const rib = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.46, 2.15, 0.24), MAT.catDarkYel));
+          rib.position.set(sx + (sx > 0 ? 0.12 : -0.12), 1.72, rz); bedPivot.add(rib);
+        }
+      }
+
+      // Angular Faceted Rock/Earth Heap (NO smooth potato!) + Rear Pour Anchor
+      const soilBed = buildDeformableBedSoil(5.42, 2.35, 6.95);
+      soilBed.mesh.position.set(0, 0.56, 3.65);
+      bedPivot.add(soilBed.mesh);
+      const pourPoint = new THREE.Object3D();
+      pourPoint.position.set(0, 0.85, -0.35);
+      bedPivot.add(pourPoint);
+
+      // Giant Off-Road Tires (Front Single + Rear DUAL)
+      const wheels = [];
+      function addGiantWheel(wx, wz) {
+        const wg = new THREE.Group(); wg.position.set(wx, 1.48, wz);
+        const tire = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 0.96, 24), MAT.tire)); tire.rotation.z = Math.PI * 0.5; wg.add(tire);
+        const rim = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.80, 0.80, 1.02, 16), MAT.catYellow)); rim.rotation.z = Math.PI * 0.5; wg.add(rim);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.08, 12), MAT.steelDark); hub.rotation.z = Math.PI * 0.5; wg.add(hub);
+        root.add(wg); wheels.push(wg);
+      }
+      addGiantWheel(-2.55, 2.85); addGiantWheel( 2.55, 2.85);
+      addGiantWheel(-2.05, -2.55); addGiantWheel(-3.10, -2.55);
+      addGiantWheel( 2.05, -2.55); addGiantWheel( 3.10, -2.55);
+
+      scene.add(root);
+      return { root, bedPivot, soilBed, pourPoint, liftPistons, wheels };
+    }
+
+    const exc = buildExcavator(-9.8, 0);
+    const pickup = buildPickupDump(-1.0, 1.0);
+    const mega = buildMegaTruck(10.5, 0);
+
+    // ============================================================
+    // 8. Camera Orbit & Presets
+    // ============================================================
+    const orbit = { target: new THREE.Vector3(1.5, 2.5, 0), yaw: -0.46, pitch: 0.34, dist: 33 };
+    const CAM_TARGETS = {
+      all:  { target: new THREE.Vector3(1.5, 2.5, 0),    yaw: -0.46, pitch: 0.34, dist: 33 },
+      exc:  { target: new THREE.Vector3(-9.8, 2.2, 0.8), yaw: 0.92,  pitch: 0.28, dist: 14 },
+      pick: { target: new THREE.Vector3(-1.0, 1.3, 0.8), yaw: -0.82, pitch: 0.30, dist: 9.2 },
+      mega: { target: new THREE.Vector3(10.5, 3.2, 0.0), yaw: -0.88, pitch: 0.26, dist: 21 },
+    };
+    let camGoal = null;
+
+    function updateCamera() {
+      const cp = Math.cos(orbit.pitch), sp = Math.sin(orbit.pitch);
+      camera.position.set(
+        orbit.target.x + Math.sin(orbit.yaw) * cp * orbit.dist,
+        orbit.target.y + sp * orbit.dist,
+        orbit.target.z + Math.cos(orbit.yaw) * cp * orbit.dist
+      );
+      camera.lookAt(orbit.target);
+    }
+    updateCamera();
+
+    let dragBtn = -1, lastPx = 0, lastPy = 0;
+    renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+    renderer.domElement.addEventListener('pointerdown', e => { camGoal = null; dragBtn = e.button; lastPx = e.clientX; lastPy = e.clientY; });
+    window.addEventListener('pointerup', () => { dragBtn = -1; });
+    window.addEventListener('pointermove', e => {
+      if (dragBtn < 0) return;
+      const dx = e.clientX - lastPx, dy = e.clientY - lastPy;
+      lastPx = e.clientX; lastPy = e.clientY;
+      if (dragBtn === 0) {
+        orbit.yaw -= dx * 0.007;
+        orbit.pitch = Math.max(0.08, Math.min(1.38, orbit.pitch + dy * 0.007));
+      } else {
+        const right = new THREE.Vector3(Math.cos(orbit.yaw), 0, -Math.sin(orbit.yaw));
+        const fwd = new THREE.Vector3(-Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw));
+        const sc = orbit.dist * 0.0015;
+        orbit.target.addScaledVector(right, -dx * sc);
+        orbit.target.addScaledVector(fwd, dy * sc);
+      }
+      updateCamera();
+    });
+    renderer.domElement.addEventListener('wheel', e => {
+      e.preventDefault(); camGoal = null;
+      orbit.dist = Math.max(5.0, Math.min(85, orbit.dist * (e.deltaY > 0 ? 1.1 : 0.91)));
+      updateCamera();
+    }, { passive: false });
+
+    // ============================================================
+    // 9. Mechanical Animation + Granular Particle Pouring Loop!
+    // ============================================================
+    const anim = { auto: true, t: 0, digPulse: 0, pickDump: 0, megaDump: 0, emitAcc: 0 };
+
+    function setCam(key) {
+      camGoal = CAM_TARGETS[key];
+      for (const k of ['all', 'exc', 'pick', 'mega']) {
+        const b = document.getElementById('cam-' + k);
+        b.className = k === key
+          ? 'btn-chip px-2 py-1.5 rounded-lg font-bold bg-amber-500/30 border border-amber-400 text-amber-100'
+          : 'btn-chip px-2 py-1.5 rounded-lg font-semibold bg-slate-800/80 border border-slate-600 text-slate-200';
+      }
+    }
+
+    const leftPanel = document.getElementById('left-panel');
+    const btnOpenLeft = document.getElementById('btn-open-left');
+    const setLeftOpen = (open) => { leftPanel.classList.toggle('hidden', !open); btnOpenLeft.classList.toggle('hidden', open); };
+    document.getElementById('btn-close-left').addEventListener('click', () => setLeftOpen(false));
+    btnOpenLeft.addEventListener('click', () => setLeftOpen(true));
+    if (window.innerWidth < 640) setLeftOpen(false);
+
+    document.getElementById('cam-all').addEventListener('click', () => setCam('all'));
+    document.getElementById('cam-exc').addEventListener('click', () => setCam('exc'));
+    document.getElementById('cam-pick').addEventListener('click', () => setCam('pick'));
+    document.getElementById('cam-mega').addEventListener('click', () => setCam('mega'));
+
+    document.getElementById('act-auto').addEventListener('click', (e) => {
+      anim.auto = !anim.auto;
+      e.target.textContent = anim.auto ? '▶ 自动演示' : '⏸ 已暂停自动';
+    });
+    document.getElementById('act-dig').addEventListener('click', () => { anim.digPulse = 1.0; setCam('exc'); });
+    document.getElementById('act-dump-pick').addEventListener('click', () => { anim.pickDump = 1.0; setCam('pick'); });
+    document.getElementById('act-dump-mega').addEventListener('click', () => { anim.megaDump = 1.0; setCam('mega'); });
+
+    document.getElementById('chk-grid').addEventListener('change', e => { groundUniforms.uShowGrid.value = e.target.checked ? 1.0 : 0.0; });
+    document.getElementById('chk-slope').addEventListener('change', e => { groundUniforms.uShowSlope.value = e.target.checked ? 1.0 : 0.0; });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const _wp = new THREE.Vector3();
+    let lastT = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      if (camGoal) {
+        const k = Math.min(1, dt * 6);
+        orbit.target.lerp(camGoal.target, k);
+        orbit.yaw += (camGoal.yaw - orbit.yaw) * k;
+        orbit.pitch += (camGoal.pitch - orbit.pitch) * k;
+        orbit.dist += (camGoal.dist - orbit.dist) * k;
+        updateCamera();
+      }
+
+      if (anim.auto) anim.t += dt;
+      if (anim.digPulse > 0) anim.digPulse = Math.max(0, anim.digPulse - dt * 0.40);
+      if (anim.pickDump > 0) anim.pickDump = Math.max(0, anim.pickDump - dt * 0.35);
+      if (anim.megaDump > 0) anim.megaDump = Math.max(0, anim.megaDump - dt * 0.30);
+      anim.emitAcc += dt;
+      const canEmit = anim.emitAcc >= 0.055;
+      if (canEmit) anim.emitAcc = 0;
+
+      // 1) Excavator dig + swing + granular soil pour
+      const digPhase = anim.digPulse > 0 ? (1.0 - anim.digPulse) * Math.PI * 2 : (anim.t * 1.1) % (Math.PI * 2);
+      exc.turret.rotation.y = Math.sin(digPhase) * 0.48;
+      exc.boomPivot.rotation.x = Math.sin(digPhase * 2) * 0.22 - 0.08;
+      exc.stickPivot.rotation.x = -Math.sin(digPhase * 2) * 0.36;
+      exc.bucketPivot.rotation.x = Math.cos(digPhase * 2) * 0.55;
+      const excPouring = Math.sin(digPhase) > 0.55 && Math.cos(digPhase * 2) < -0.15;
+      const excFill = Math.sin(digPhase) > -0.10 ? (excPouring ? 0.45 : 1.0) : 0.0;
+      exc.soilBed.updateDeform(excFill, excPouring ? 0.6 : 0.0);
+      if (canEmit && excPouring) {
+        exc.pourPoint.getWorldPosition(_wp);
+        spawnSoilStream(_wp, new THREE.Vector3(0, -1.2, 0.2), 0.75, 2, 0.24, 0.38);
+      }
+
+      // 2) Pickup Dump Truck: wall-to-wall deformable soft soil slumps & pours smoothly out rear tailgate!
+      const pickTip = anim.pickDump > 0 ? Math.sin(anim.pickDump * Math.PI) : Math.max(0, Math.sin(anim.t * 0.85 - 0.8));
+      pickup.bedPivot.rotation.x = -pickTip * 0.72;
+      pickup.tailgatePivot.rotation.x = pickTip * 0.72;
+      const pickFill = Math.max(0.0, 1.0 - Math.max(0, pickTip - 0.15) * 1.15);
+      pickup.soilBed.updateDeform(pickFill, pickTip);
+      for (const p of pickup.liftPistons) {
+        p.scale.y = 1.0 + pickTip * 1.4;
+        p.position.y = 0.85 + pickTip * 0.45;
+      }
+      if (canEmit && pickTip > 0.30 && pickTip < 0.92) {
+        pickup.pourPoint.getWorldPosition(_wp);
+        spawnSoilStream(_wp, new THREE.Vector3(0, -1.0, -1.6), 1.35, 3, 0.26, 0.42);
+      }
+
+      // 3) Giant 797F Haul Truck: full-bed deformable soil slumps rearward with soft earthy pour veil!
+      const megaTip = anim.megaDump > 0 ? Math.sin(anim.megaDump * Math.PI) : Math.max(0, Math.sin(anim.t * 0.65 - 2.0));
+      mega.bedPivot.rotation.x = -megaTip * 0.68;
+      const megaFill = Math.max(0.0, 1.0 - Math.max(0, megaTip - 0.15) * 1.12);
+      mega.soilBed.updateDeform(megaFill, megaTip);
+      for (const p of mega.liftPistons) {
+        p.scale.y = 1.0 + megaTip * 1.65;
+        p.position.y = 2.2 + megaTip * 1.95;
+      }
+      if (canEmit && megaTip > 0.28 && megaTip < 0.92) {
+        mega.pourPoint.getWorldPosition(_wp);
+        spawnSoilStream(_wp, new THREE.Vector3(0, -1.3, -2.5), 4.0, 5, 0.55, 0.95);
+      }
+
+      updateSoilParticles(dt);
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

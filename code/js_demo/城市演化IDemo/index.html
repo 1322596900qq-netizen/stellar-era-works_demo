@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>城市演化 AI 文明 Demo v9 · 先发散后成环 + 商沿街住入里 + 零浪费高密街景</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="sim-canvas"></canvas>
+
+  <!-- Responsive Top Bar -->
+  <div class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-col gap-1.5 pointer-events-none">
+    <div class="flex items-center justify-between gap-1.5 w-full">
+      <button id="btn-open-left" class="pointer-events-auto glass btn-chip px-2.5 h-8 rounded-full text-[11px] font-bold text-cyan-200 shadow-lg whitespace-nowrap shrink-0">
+        ☰ 控制台
+      </button>
+      <div class="flex-1"></div>
+      <div class="pointer-events-auto flex items-center gap-1 sm:gap-1.5 flex-wrap justify-end">
+        <div class="glass px-2.5 h-8 rounded-full text-[11px] font-bold text-slate-100 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+          <span id="hud-date" class="text-emerald-300">Y1·D1</span>
+          <span id="hud-clock" class="text-amber-200">08:00☀️</span>
+          <span class="text-slate-500">|</span>
+          <span id="hud-pop" class="text-cyan-200">👥100</span>
+        </div>
+        <button id="btn-q-pause" class="glass btn-chip w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0">⏸</button>
+        <button id="btn-q-speed" class="glass btn-chip px-2.5 h-8 rounded-full text-xs font-bold text-amber-300 border-amber-400/40 shrink-0">10×</button>
+        <button id="btn-layout-mode" class="glass btn-chip px-2 h-8 rounded-full text-[11px] font-semibold text-cyan-200 shrink-0">📱</button>
+      </div>
+    </div>
+    <div class="flex justify-end">
+      <div class="pointer-events-auto glass px-2.5 py-1 rounded-full text-[10px] sm:text-[10.5px] flex items-center gap-2 text-slate-200 flex-wrap justify-end">
+        <span id="pill-shift" class="text-emerald-300 font-semibold">☀️ 07~23工作</span>
+        <span id="pill-ring" class="text-amber-200 font-semibold">🌿 发散期(0环)</span>
+        <span id="pill-stone-r" class="text-slate-200 font-semibold">🪨 石路0</span>
+        <span id="pill-mid" class="text-emerald-400 font-semibold">🏢 中密0</span>
+        <span id="pill-high" class="text-teal-200 font-semibold">🏙️ 高密0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Left Collapsible Drawer -->
+  <div id="left-drawer" class="hidden fixed top-14 left-2.5 z-30 glass rounded-2xl p-3 w-[308px] sm:w-[338px] max-w-[calc(100vw-20px)] max-h-[calc(100vh-125px)] overflow-y-auto custom-scroll shadow-2xl space-y-2.5 pointer-events-auto">
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-sm font-bold text-emerald-300 tracking-wide">竞争文明 AI 演化 Demo v9</h1>
+        <p class="text-[10px] text-slate-400">先发散填满再成环 · 商沿一级路/住入里 · 寸土不浪费</p>
+      </div>
+      <button id="btn-close-left" class="px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-600/60 text-xs text-slate-300">✕</button>
+    </div>
+
+    <!-- 5 Visualization Views -->
+    <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+      <button data-view="normal" class="view-btn btn-chip px-2 py-1.5 rounded-xl border font-semibold">🗺️ 紧凑街景</button>
+      <button data-view="category" class="view-btn btn-chip px-2 py-1.5 rounded-xl border font-semibold">🎨 涩谷式RCI</button>
+      <button data-view="landvalue" class="view-btn btn-chip px-2 py-1.5 rounded-xl border font-semibold">💎 地价与嫌恶度</button>
+      <button data-view="plan" class="view-btn btn-chip px-2 py-1.5 rounded-xl border font-semibold">📐 区域规划图</button>
+      <button data-view="logistics" class="view-btn btn-chip col-span-2 px-2 py-1.5 rounded-xl border font-semibold">🚚 物流马车与资源通道</button>
+    </div>
+
+    <!-- L1 Macro Skeleton & L2 Alley Style Config -->
+    <div class="rounded-xl bg-slate-950/80 border border-emerald-500/35 p-2 text-[11px]">
+      <div class="grid grid-cols-2 gap-1.5">
+        <div>
+          <div class="text-[9px] text-emerald-300 font-semibold mb-0.5">一级路发育模式</div>
+          <select id="sel-l1-style" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-1.5 py-1 text-[10.5px] text-slate-100">
+            <option value="radial">🏛️ 放射发散→成环(巴黎/拜占庭)</option>
+            <option value="grid">🏙️ 正交发散→成格(纽约/北京)</option>
+          </select>
+        </div>
+        <div>
+          <div class="text-[9px] text-cyan-300 font-semibold mb-0.5">街块内二级巷道(2m)</div>
+          <select id="sel-zone-style" class="w-full rounded-lg bg-slate-900 border border-slate-600 px-1.5 py-1 text-[10.5px] text-slate-100">
+            <option value="organic">🏛️ 拜占庭/伦敦紧凑巷</option>
+            <option value="grid">🇺🇸 纽约/东亚方格巷</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Playback & Stress Test -->
+    <div class="space-y-1.5">
+      <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+        <button id="btn-pause" class="btn-chip px-2 py-1.5 rounded-xl bg-slate-800 border border-slate-600 font-semibold">⏸ 暂停</button>
+        <button id="btn-speed" class="btn-chip px-2 py-1.5 rounded-xl bg-amber-950/80 border border-amber-400/50 text-amber-200 font-semibold">10× 速度</button>
+        <button id="btn-reset" class="btn-chip px-2 py-1.5 rounded-xl bg-slate-800 border border-slate-600 font-semibold">↺ 重开</button>
+      </div>
+      <button id="btn-unemp50" class="w-full btn-chip px-2.5 py-2 rounded-xl bg-rose-950/85 border border-rose-400/70 text-rose-100 text-[11px] font-bold shadow">
+        ⚡ 一键测试：触发 50% 人口失业冲击
+      </button>
+    </div>
+
+    <!-- Organic Density Cap Card (50% Low / 30% Mid / 20% High) -->
+    <div class="rounded-xl bg-slate-950/85 border border-emerald-500/35 p-2.5 text-[10.5px] space-y-1.5">
+      <div class="flex justify-between items-center">
+        <span class="text-emerald-300 font-semibold">住宅自然密度（上限 50/30/20%）</span>
+        <span id="st-max-lv" class="text-amber-300 font-bold">最高地价 0</span>
+      </div>
+      <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden flex">
+        <div id="bar-low" class="bg-green-400 h-full transition-all" style="width:100%"></div>
+        <div id="bar-mid" class="bg-green-700 h-full transition-all" style="width:0%"></div>
+        <div id="bar-high" class="bg-emerald-950 border-l border-emerald-300 h-full transition-all" style="width:0%"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-1 text-[10px] text-center">
+        <div class="rounded bg-slate-900/90 py-1"><span class="inline-block w-2 h-2 rounded-sm bg-green-400 mr-1"></span>低密 <span id="st-r-low" class="font-bold text-green-300">0</span></div>
+        <div class="rounded bg-slate-900/90 py-1"><span class="inline-block w-2 h-2 rounded-sm bg-green-700 mr-1"></span>中密 <span id="st-r-mid" class="font-bold text-emerald-400">0</span></div>
+        <div class="rounded bg-slate-900/90 py-1"><span class="inline-block w-2 h-2 rounded-sm bg-emerald-950 border border-emerald-300 mr-1"></span>高密 <span id="st-r-high" class="font-bold text-teal-200">0</span></div>
+      </div>
+      <div class="flex justify-between text-[10px] text-slate-300 pt-0.5">
+        <span>沿街商业 低/中/高: <span id="st-shops" class="font-semibold text-sky-300">0 / 0 / 0</span></span>
+        <span>成环/石路拆迁: <span id="st-demolished" class="font-semibold text-rose-300">0 栋</span></span>
+      </div>
+    </div>
+
+    <!-- Demographics & Road Breakdown -->
+    <div class="rounded-xl bg-slate-950/85 border border-cyan-500/35 p-2.5 text-[11px] space-y-1.5">
+      <div class="flex justify-between items-center">
+        <span class="text-cyan-300 font-semibold">人口结构（90天 = 1年）</span>
+        <span id="stat-growth-badge" class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-[10px] text-emerald-300 font-bold">拓荒 +50%/年</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div class="rounded-lg bg-slate-900/90 py-1"><div class="text-[9px] text-slate-400">总人口</div><div id="st-pop-total" class="text-sm font-bold text-white">100</div></div>
+        <div class="rounded-lg bg-slate-900/90 py-1"><div class="text-[9px] text-pink-300">婴儿/幼童</div><div id="st-pop-babies" class="text-sm font-bold text-pink-300">0</div></div>
+        <div class="rounded-lg bg-slate-900/90 py-1"><div class="text-[9px] text-cyan-300">适龄劳力</div><div id="st-pop-adults" class="text-sm font-bold text-cyan-200">100</div></div>
+      </div>
+      <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px]">
+        <div class="flex justify-between"><span class="text-slate-400">在岗/失业</span><span id="st-emp" class="font-semibold text-emerald-300">0 / 100</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">沿街商业岗</span><span id="st-comm-emp" class="font-semibold text-sky-300">0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">一级路(已建/规)</span><span id="st-l1-roads" class="font-semibold text-amber-200">0 / 0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">二级巷(已建/规)</span><span id="st-l2-roads" class="font-semibold text-lime-300">0 / 0</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">7m一级石路</span><span id="st-stone-roads" class="font-semibold text-slate-100">0 段</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">商业/自给农</span><span id="st-farmers" class="font-semibold text-yellow-300">0 / 0</span></div>
+      </div>
+    </div>
+
+    <!-- Resources Card -->
+    <div class="rounded-xl bg-slate-950/85 border border-slate-700/70 p-2 text-[10px]">
+      <div class="grid grid-cols-4 gap-1 text-center">
+        <div class="rounded bg-slate-900/90 py-1"><div class="text-[9px] text-amber-300">🌾 粮食</div><div id="res-food" class="font-bold text-white">140</div></div>
+        <div class="rounded bg-slate-900/90 py-1"><div class="text-[9px] text-orange-300">🪵 木材</div><div id="res-wood" class="font-bold text-white">90</div></div>
+        <div class="rounded bg-slate-900/90 py-1"><div class="text-[9px] text-cyan-300">🧱 煅烧石</div><div id="res-cutstone" class="font-bold text-white">0</div></div>
+        <div class="rounded bg-slate-900/90 py-1"><div class="text-[9px] text-purple-300">🛠️ 精加工品</div><div id="res-goods" class="font-bold text-white">25</div></div>
+      </div>
+    </div>
+
+    <!-- Live AI Log -->
+    <div class="rounded-xl bg-slate-950/85 border border-indigo-500/35 p-2 text-[10px] space-y-1">
+      <div class="text-indigo-300 font-semibold">🧠 竞争文明 AI 实时决策日志</div>
+      <div id="ai-log" class="space-y-1 max-h-24 overflow-y-auto custom-scroll text-slate-300 leading-snug"></div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-1 text-[10px]">
+      <button id="btn-cam-hub" class="btn-chip py-1 rounded-lg bg-slate-800 border border-slate-600">🏛️ 中心街景</button>
+      <button id="btn-cam-city" class="btn-chip py-1 rounded-lg bg-slate-800 border border-slate-600">🏙️ 全城紧凑</button>
+      <button id="btn-cam-all" class="btn-chip py-1 rounded-lg bg-slate-800 border border-slate-600">🗺️ 4KM全览</button>
+    </div>
+  </div>
+
+  <!-- Mobile-Friendly Floating Zoom & Center Controls -->
+  <div class="zoom-fab-group pointer-events-auto">
+    <button id="btn-zoom-in" class="zoom-fab" aria-label="放大">＋</button>
+    <button id="btn-zoom-out" class="zoom-fab" aria-label="缩小">－</button>
+    <button id="btn-zoom-center" class="zoom-fab text-sm" aria-label="回中心">🎯</button>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast-box" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="toast-text" class="glass px-4 py-2 rounded-full text-xs font-semibold text-amber-200 shadow-2xl border-amber-400/50 whitespace-nowrap"></div>
+  </div>
+
+  <!-- Bottom Quick Bar -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 glass px-2 py-1.5 rounded-2xl flex items-center gap-1 text-[11px] shadow-2xl max-w-[calc(100vw-16px)] overflow-x-auto">
+    <button data-view="normal" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">🗺️ 街景</button>
+    <button data-view="category" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">🎨 RCI</button>
+    <button data-view="landvalue" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">💎 地价</button>
+    <button data-view="plan" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">📐 规划图</button>
+    <button data-view="logistics" class="qview-btn btn-chip px-2.5 py-1 rounded-xl font-semibold whitespace-nowrap">🚚 物流</button>
+    <div class="w-px h-4 bg-slate-600/70 mx-0.5"></div>
+    <button id="btn-q-unemp50" class="btn-chip px-2.5 py-1 rounded-xl bg-rose-950/90 border border-rose-400/60 text-rose-200 font-bold whitespace-nowrap">⚡ 50%失业</button>
+  </div>
+
+    <script src="js/config.js"></script>
+  <script src="js/roadnet.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
