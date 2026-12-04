@@ -2860,6 +2860,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         }
       }
 
+      // 3.3b v9.15.3 铁路枢纽、乡镇小站、铁轨与海港船坞/航运码头同样会被核打击/战乱/拆除彻底摧毁！
+      if (sim.railNet && sim.railNet.destroyInArea) {
+        sim.railNet.destroyInArea(pred);
+      }
+      if (sim.maritimeNet && sim.maritimeNet.destroyInArea) {
+        sim.maritimeNet.destroyInArea(pred);
+      }
+
       // 3.4 释放被毁区域在 SpatialGrid 中的旧道路占用，并返还道路配额确保成熟期 T10 仍可快速重建！
       if (sim.gen && sim.gen.clearSpatialGridsInArea) {
         sim.gen.clearSpatialGridsInArea(pred);
@@ -5850,7 +5858,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
  * 4) 参考 steam_train_port_airport_v2_1_web.zip（js/port.js）二维平面布局：
  *    混凝土码头坪 + 护岸警示线 + 红色集装箱岸桥俯视轨 + 进出口彩色集装箱堆场 + 港内双股铁道 + 海侧回旋水域；
  * 5) 双层航线网络：对外远洋贸易航线（经海峡直通外海门户）+ 港际跨海/沿海航线（老城港 ↔ 对岸CBD港 ↔ 深水主港 / 资源港）。
- * @version 9.15.2
+ * @version 9.15.3
  */
 (function () {
   const CONTAINER_COLORS = ['#e8743b', '#2fa39c', '#ebb949', '#3b7bc4', '#5ca856', '#ebe6d8', '#c94747'];
@@ -5934,6 +5942,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.openSeaGate = null; // { x, y, label }
       this.showMaritime = true;
       this._portByKey = new Map();
+      this._destroyedPortKeys = new Set();
       this._laneByPair = new Set();
       this._nextId = 950000;
       this._lastSyncMonth = -1;
@@ -5953,6 +5962,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.lanes = [];
       this.openSeaGate = null;
       this._portByKey.clear();
+      if (this._destroyedPortKeys) this._destroyedPortKeys.clear();
       this._laneByPair.clear();
       this._lastSyncMonth = -1;
       this._straitCentersAssigned = false;
@@ -6274,6 +6284,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      * 创建二维港口对象（参考 steam_train_port_airport_v2_1_web.zip 的双泊位集装箱码头结构）。
      */
     _ensurePort(key, cfg) {
+      if (this._destroyedPortKeys && this._destroyedPortKeys.has(key)) return null;
       if (this._portByKey.has(key)) return this._portByKey.get(key);
       const lengthM = cfg.lengthM || 260;
       const depthM = cfg.depthM || 96;
@@ -6442,6 +6453,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const lane = {
         id: this._nextId++,
         kind, // 'external_sea' | 'inter_port'
+        fromKey, toKey,
         fromLabel, toLabel,
         pts,
         lengthKm: +(lenM / 1000).toFixed(2),
@@ -6468,6 +6480,44 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         widthM: 40,
         accent: '#0ea5e9',
       };
+    }
+
+    /**
+     * 核打击 / 战乱 / 框选拆除：彻底摧毁命中区域内的船坞、集装箱主港与受影响航线，
+     * 并登记已摧毁港口键防止在核弹坑内幽灵复活。
+     */
+    destroyInArea(pred) {
+      let removedPorts = 0;
+      let removedLanes = 0;
+      const deadKeys = new Set();
+
+      const keptPorts = [];
+      for (const pt of this.ports) {
+        const hit = pred(pt.x, pt.y)
+          || (pt.railDockPos && pred(pt.railDockPos.x, pt.railDockPos.y));
+        if (hit) {
+          deadKeys.add(pt.key);
+          this._portByKey.delete(pt.key);
+          this._destroyedPortKeys.add(pt.key);
+          removedPorts++;
+        } else {
+          keptPorts.push(pt);
+        }
+      }
+      this.ports = keptPorts;
+
+      const keptLanes = [];
+      for (const ln of this.lanes) {
+        const deadEnd = deadKeys.has(ln.fromKey) || deadKeys.has(ln.toKey);
+        const hitPath = (ln.pts || []).some((pt) => pred(pt.x, pt.y));
+        if (deadEnd || hitPath) {
+          removedLanes++;
+        } else {
+          keptLanes.push(ln);
+        }
+      }
+      this.lanes = keptLanes;
+      return { removedPorts, removedLanes };
     }
 
     syncFromCityState(sim) {
@@ -6800,7 +6850,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
  *    - 强转弯惩罚 + 大最小曲线半径（R >= 340–420m）平曲线松弛与缓和过渡平滑。
  * 2) 站场朝向对齐当地张量主轴，借鉴二维单向双复线与多股道站场规范，在两端绘制真实 G1 扇形道岔咽喉区（Station Throat）。
  * 3) 严格遵循 @AI_RULE_1（阶段事件触发，零每帧/每月全图轮询）与 @AI_RULE_6（零性能退化）。
- * @version 9.15.1
+ * @version 9.15.3
  */
 (function () {
   function distPtToSeg(px, py, ax, ay, bx, by) {
@@ -7010,6 +7060,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.showRail = true;
       this.showCargoFlow = true;
       this._stationByKey = new Map();
+      this._destroyedStationKeys = new Set();
       this._lineByPair = new Set();
       this._nextId = 910000;
       this._assemblyCenter = null;
@@ -7035,6 +7086,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.junctions = [];
       this.totalDemolished = 0;
       this._stationByKey.clear();
+      if (this._destroyedStationKeys) this._destroyedStationKeys.clear();
       this._lineByPair.clear();
       this._assemblyCenter = null;
       this._cbdCenter = null;
@@ -7140,7 +7192,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             const r = ft.radius || ft.r || 120;
             const d = Math.hypot(wp.x - ft.x, wp.y - ft.y);
             if (d < r * 1.08) {
-              terrCost += ft.kind === 'lake' || ft.type === 'lake' ? 14.0 : 6.5;
+              terrCost += ft.type === 'crater' ? 400.0 : (ft.kind === 'lake' || ft.type === 'lake' ? 14.0 : 6.5);
               break;
             }
           }
@@ -7463,6 +7515,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      * 构建多股道站场及其两端 G1 扇形道岔咽喉区（借鉴 steam_train_port_airport_v2_1_web.zip 站台咽喉规范）。
      */
     _ensureStation(key, cfg, sim) {
+      if (this._destroyedStationKeys && this._destroyedStationKeys.has(key)) return null;
       if (this._stationByKey.has(key)) return this._stationByKey.get(key);
       // 车站朝向严格顺应当地张量主轴，彻底杜绝站台死瞄目的地导致直尺射线！
       const angle = cfg.angle !== undefined ? cfg.angle : this._sampleLocalTensorAngle(cfg.x, cfg.y, 0);
@@ -7534,6 +7587,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
      * 自动选择两座车站最顺向的进出咽喉端，运行各向异性代价场 A* + 大半径平曲线平滑。
      */
     _ensureLine(stFrom, stTo, kind, cargo, sim) {
+      if (!stFrom || !stTo) return null;
       const pairKey = `${stFrom.key}->${stTo.key}`;
       if (this._lineByPair.has(pairKey)) return null;
       this._lineByPair.add(pairKey);
@@ -7644,6 +7698,82 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       };
       this.lines.push(line);
       return line;
+    }
+
+    /**
+     * 核打击 / 战乱 / 框选拆除：彻底摧毁命中区域内的火车站枢纽、乡镇小站、道岔与铁轨路段，
+     * 对被截断的幸存铁路保留外侧残段（真实炸断缺口），并清除旧走廊占用与代价缓存。
+     */
+    destroyInArea(pred) {
+      let removedStations = 0;
+      let removedLineSegs = 0;
+      const destroyedIds = new Set();
+
+      // 1. 摧毁落入爆心/拆毁区的火车站（中心枢纽与乡镇小站）
+      const keptStations = [];
+      for (const st of this.stations) {
+        const hit = pred(st.x, st.y)
+          || (st.westThroat && pred(st.westThroat.x, st.westThroat.y))
+          || (st.eastThroat && pred(st.eastThroat.x, st.eastThroat.y));
+        if (hit) {
+          destroyedIds.add(st.id);
+          this._stationByKey.delete(st.key);
+          this._destroyedStationKeys.add(st.key);
+          removedStations++;
+        } else {
+          keptStations.push(st);
+        }
+      }
+      this.stations = keptStations;
+
+      // 2. 摧毁或炸断落入爆心/拆毁区的铁轨线路（按点裁剪形成真实断轨缺口！）
+      const nextLines = [];
+      for (const ln of this.lines) {
+        const endDestroyed = destroyedIds.has(ln.fromId) || destroyedIds.has(ln.toId);
+        const pts = ln.pts || [];
+        let anyHit = false;
+        const pieces = [];
+        let cur = [];
+        for (let i = 0; i < pts.length; i++) {
+          const pt = pts[i];
+          if (pred(pt.x, pt.y)) {
+            anyHit = true;
+            removedLineSegs++;
+            if (cur.length >= 2) pieces.push(cur);
+            cur = [];
+          } else {
+            cur.push(pt);
+          }
+        }
+        if (cur.length >= 2) pieces.push(cur);
+
+        if (!anyHit && !endDestroyed) {
+          nextLines.push(ln);
+        } else if (anyHit || endDestroyed) {
+          // 保留未被核爆抹平的外侧残段铁轨（若整条线全被抹平或两端全毁且极短则彻底清除）
+          for (let pIdx = 0; pIdx < pieces.length; pIdx++) {
+            const pc = pieces[pIdx];
+            if (pc.length < 4) continue;
+            nextLines.push(Object.assign({}, ln, {
+              id: this._nextId++,
+              pts: pc,
+              buildProgress: 1.0,
+              state: 'built',
+              isDamagedStub: true,
+            }));
+          }
+        }
+      }
+      this.lines = nextLines;
+
+      // 3. 清除被炸毁的 Y 型道岔并重建占用掩码
+      this.junctions = this.junctions.filter((j) => !pred(j.x, j.y));
+      if (removedStations > 0 || removedLineSegs > 0) {
+        this._railOcc.fill(0);
+        for (const ln of this.lines) this._markRailOccupancy(ln.pts);
+        this._costCacheMonth = -1;
+      }
+      return { removedStations, removedLineSegs };
     }
 
     /**
@@ -7794,6 +7924,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         }
       }
 
+      if (!stAssembly) return;
+
       // 4. 笼络【所有】远郊资源小镇与原料工业区 → 全部设为紧凑「小型乡镇火车站」（1~2 股道），仅中心城区才是大型交通枢纽！
       const townTargets = [];
       for (const z of indZones) {
@@ -7814,7 +7946,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const h = allHubs[hIdx];
         if (!h || h.role === 'cbd' || h.role === 'industrial_zone') continue;
         if (Math.hypot(h.x - stAssembly.x, h.y - stAssembly.y) < 750) continue;
-        if (Math.hypot(h.x - stMain.x, h.y - stMain.y) < 750) continue;
+        if (stMain && Math.hypot(h.x - stMain.x, h.y - stMain.y) < 750) continue;
         if (townTargets.some((t) => Math.hypot(t.x - h.x, t.y - h.y) < 1150)) continue;
         const nm = String(h.label || `卫星镇${hIdx}`).replace(/^[⛏🌲🛢⚙⚓🏘🏡\s]+/, '').trim();
         townTargets.push({

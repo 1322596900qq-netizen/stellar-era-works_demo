@@ -8,7 +8,7 @@
  * 4) 参考 steam_train_port_airport_v2_1_web.zip（js/port.js）二维平面布局：
  *    混凝土码头坪 + 护岸警示线 + 红色集装箱岸桥俯视轨 + 进出口彩色集装箱堆场 + 港内双股铁道 + 海侧回旋水域；
  * 5) 双层航线网络：对外远洋贸易航线（经海峡直通外海门户）+ 港际跨海/沿海航线（老城港 ↔ 对岸CBD港 ↔ 深水主港 / 资源港）。
- * @version 9.15.2
+ * @version 9.15.3
  */
 (function () {
   const CONTAINER_COLORS = ['#e8743b', '#2fa39c', '#ebb949', '#3b7bc4', '#5ca856', '#ebe6d8', '#c94747'];
@@ -92,6 +92,7 @@
       this.openSeaGate = null; // { x, y, label }
       this.showMaritime = true;
       this._portByKey = new Map();
+      this._destroyedPortKeys = new Set();
       this._laneByPair = new Set();
       this._nextId = 950000;
       this._lastSyncMonth = -1;
@@ -111,6 +112,7 @@
       this.lanes = [];
       this.openSeaGate = null;
       this._portByKey.clear();
+      if (this._destroyedPortKeys) this._destroyedPortKeys.clear();
       this._laneByPair.clear();
       this._lastSyncMonth = -1;
       this._straitCentersAssigned = false;
@@ -432,6 +434,7 @@
      * 创建二维港口对象（参考 steam_train_port_airport_v2_1_web.zip 的双泊位集装箱码头结构）。
      */
     _ensurePort(key, cfg) {
+      if (this._destroyedPortKeys && this._destroyedPortKeys.has(key)) return null;
       if (this._portByKey.has(key)) return this._portByKey.get(key);
       const lengthM = cfg.lengthM || 260;
       const depthM = cfg.depthM || 96;
@@ -600,6 +603,7 @@
       const lane = {
         id: this._nextId++,
         kind, // 'external_sea' | 'inter_port'
+        fromKey, toKey,
         fromLabel, toLabel,
         pts,
         lengthKm: +(lenM / 1000).toFixed(2),
@@ -626,6 +630,44 @@
         widthM: 40,
         accent: '#0ea5e9',
       };
+    }
+
+    /**
+     * 核打击 / 战乱 / 框选拆除：彻底摧毁命中区域内的船坞、集装箱主港与受影响航线，
+     * 并登记已摧毁港口键防止在核弹坑内幽灵复活。
+     */
+    destroyInArea(pred) {
+      let removedPorts = 0;
+      let removedLanes = 0;
+      const deadKeys = new Set();
+
+      const keptPorts = [];
+      for (const pt of this.ports) {
+        const hit = pred(pt.x, pt.y)
+          || (pt.railDockPos && pred(pt.railDockPos.x, pt.railDockPos.y));
+        if (hit) {
+          deadKeys.add(pt.key);
+          this._portByKey.delete(pt.key);
+          this._destroyedPortKeys.add(pt.key);
+          removedPorts++;
+        } else {
+          keptPorts.push(pt);
+        }
+      }
+      this.ports = keptPorts;
+
+      const keptLanes = [];
+      for (const ln of this.lanes) {
+        const deadEnd = deadKeys.has(ln.fromKey) || deadKeys.has(ln.toKey);
+        const hitPath = (ln.pts || []).some((pt) => pred(pt.x, pt.y));
+        if (deadEnd || hitPath) {
+          removedLanes++;
+        } else {
+          keptLanes.push(ln);
+        }
+      }
+      this.lanes = keptLanes;
+      return { removedPorts, removedLanes };
     }
 
     syncFromCityState(sim) {
