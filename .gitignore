@@ -1,0 +1,130 @@
+# --- OS / editor ---
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- Large archives / temp ---
+resource.zip
+*.zip
+*.7z
+*.rar
+temp/
+package/
+**/Downloads/
+
+# --- Resource modeling assets ---
+# 骨架 .gitkeep 入库；blend/fbx 等二进制大模型不入库（权威副本仅本机保留）
+resource/**
+!resource/**/
+!resource/**/.gitkeep
+!resource/**/README.md
+
+# PlanetTwin 二进制（可重建，不入库）
+*.planet.bin
+code/demo/script/探索/**/数字孪生/out/
+
+# 参考 blend 体积过大（7~180MB），仅本机保留，不入库
+resource/探索/20261119/
+# 根目录构建日志
+/Build/
+
+# --- Archive / discarded local dumps (never commit contents) ---
+art/archive/
+art/废弃/
+art/generated/
+**/archive/
+**/归档/**
+!**/归档/
+!**/归档/.gitkeep
+**/废弃/**
+!**/废弃/
+!**/废弃/.gitkeep
+
+# --- Unity / 团结 demo project local generated ---
+code/demo/stellar-era-works-demo/[Ll]ibrary/
+code/demo/stellar-era-works-demo/[Tt]emp/
+code/demo/stellar-era-works-demo/[Oo]bj/
+code/demo/stellar-era-works-demo/[Bb]uild/
+code/demo/stellar-era-works-demo/[Bb]uilds/
+code/demo/stellar-era-works-demo/[Ll]ogs/
+code/demo/stellar-era-works-demo/[Uu]ser[Ss]ettings/
+code/demo/stellar-era-works-demo/MemoryCaptures/
+code/demo/stellar-era-works-demo/Recordings/
+
+# FBX 本体不入库（保留 .meta）；权威副本在 resource/探索
+code/demo/stellar-era-works-demo/Assets/Models/*.fbx
+code/demo/stellar-era-works-demo/Assets/Models/**/*.fbx
+*.fbx
+
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Blender autosave
+*.blend
+*.blend1
+*.blend2
+*.blend3
+*.blend4
+*.blend5
+*.crash.txt
+
+# 视频大文件不入库（交付物走网盘/发布页，避免撑爆仓库）
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+code/*.log
+code/**/*-pid.txt
+**/tripo_cache/
+**/meshy_cache/
+**/*.tmp
+
+# --- 二进制大文件统一不入库（体积过大，权威副本仅本机/网盘保留）---
+# Blender 工程与备份
+*.[bB][lL][eE][nN][dD]
+*.[bB][lL][eE][nN][dD][1-9]
+# 3D 模型
+*.[fF][bB][xX]
+# 视频
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[aA][vV][iI]
+*.[mM][kK][vV]
+
+# Blender 探索产出的渲染预览图（如 Q 版冬装小人多视角 PNG，非交付物，仅本机保留）
+art/探索/Q版冬装小人*/
+!art/探索/Q版冬装小人*/README.md
+
+**.log
+
+# --- 2026-11-26: 整个 art/ 目录不再入库（截图/视频仅本机保留，给 Gemini 发源码用）---
+art/
+
+# isometric-city 参考瓦片缓存（可重新下载）
+code/demo/script/isometric-city/ref/
