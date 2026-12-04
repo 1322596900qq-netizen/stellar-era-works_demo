@@ -15,6 +15,8 @@
     const renderer = new window.PureRoadRenderer(canvas, field, sim);
     const hwLab = new window.HighwayLabController(field);
     renderer.hwLab = hwLab;
+    const streetLab = new window.StreetTypologyLabController(field);
+    renderer.streetLab = streetLab;
     const playerBuild = { active: false, tool: 'line', tier: 'major', angleDeg: 0, lineStart: null };
     renderer.playerBuild = playerBuild;
     const disasterMode = { active: false, tool: 'demolish', p1: null, p2: null };
@@ -390,7 +392,7 @@
       const dt = Math.min(0.08, (now - last) / 1000);
       last = now;
       let logicMs = 0, renderMs = 0;
-      if (!paused && !hwLab.active) {
+      if (!paused && !hwLab.active && !streetLab.active) {
         const tL0 = performance.now();
         // v9.12 6ms 帧时间预算熔断，高倍速下手机端也不卡死主线程
         sim.stepDays(dt * speed * 18, 6);
@@ -1176,6 +1178,159 @@
         if (currentPreset === 'era_evolution') applyPreset('era_evolution');
       });
     });
+
+    // === 街道分类与一二三级道路疏密实验室交互绑定 ===
+    const btnMaritimeToggle = document.getElementById('btnMaritimeToggle');
+  if (btnMaritimeToggle) {
+    btnMaritimeToggle.addEventListener('click', () => {
+      if (!sim.maritimeNet) return;
+      sim.maritimeNet.showMaritime = !sim.maritimeNet.showMaritime;
+      btnMaritimeToggle.classList.toggle('active', sim.maritimeNet.showMaritime);
+      renderer.render();
+    });
+  }
+  const btnRailToggle = document.getElementById('btnRailToggle');
+    if (btnRailToggle) {
+      btnRailToggle.addEventListener('click', () => {
+        if (!sim.railNet) return;
+        sim.railNet.showRail = !sim.railNet.showRail;
+        btnRailToggle.classList.toggle('active', sim.railNet.showRail);
+        renderer.render();
+      });
+    }
+
+    const btnStreetLab = document.getElementById('btnStreetLab');
+    const streetLabBar = document.getElementById('streetLabBar');
+    const btnCloseStreetLab = document.getElementById('btnCloseStreetLab');
+    const slMajor = document.getElementById('slMajorSep');
+    const slArt = document.getElementById('slArtSep');
+    const slMin = document.getElementById('slMinSep');
+    const slNoise = document.getElementById('slNoise');
+    const elSlMetrics = document.getElementById('streetLabMetrics');
+
+    function syncStreetLabUI() {
+      if (!elSlMetrics) return;
+      if (streetLab.presetKey === 'allCompare' || streetLab.presetKey === 'exurbanCompare' || streetLab.presetKey === 'industrialCompare') {
+        elSlMetrics.innerHTML = '<strong>6大核心功能区同屏对比</strong>：CBD（超高密正交）、商业区（高密+步行连廊）、大型步行街（360m Superblock 外环+内部48m步行网）、居住区（310m框+T字防穿行）、工业园（380m超大街区无细支路）、小镇（开放渐隐触手）。点击上方单个分区按钮可实时调一二三级间距滑块！';
+      } else {
+        const meta = streetLab.getPresetMeta(streetLab.presetKey);
+        const m = streetLab.metrics;
+        if (slMajor) { slMajor.value = streetLab.params.majorSep; document.getElementById('valSlMajor').textContent = `${streetLab.params.majorSep}m`; }
+        if (slArt) { slArt.value = streetLab.params.arterialSep; document.getElementById('valSlArt').textContent = `${streetLab.params.arterialSep}m`; }
+        if (slMin) { slMin.value = streetLab.params.minorSep; document.getElementById('valSlMin').textContent = `${streetLab.params.minorSep}m`; }
+        if (slNoise) { slNoise.value = streetLab.params.noise; document.getElementById('valSlNoise').textContent = `${Math.round(streetLab.params.noise * 100)}%`; }
+        elSlMetrics.innerHTML =
+          `<div><strong style="color:#7dd3fc;">${meta.name}</strong> · 目标：${meta.densityTarget}</div>` +
+          `<div>实测总密度：<strong>${m.totalDensity} km/km²</strong>（机动 ${m.motorDensity}）· 等效街区 ≈ <strong>${m.avgBlockM}m</strong></div>` +
+          `<div>里程：一级 ${m.majorLenKm}km · 二级 ${m.arterialLenKm}km · 三级 ${m.minorLenKm}km${m.pedLenKm > 0 ? ' · 步行 ' + m.pedLenKm + 'km' : ''}</div>` +
+          `<div>拓扑（Boeing 2019）：四向路口 ${m.fourWayPct}% · T字/尽端 ${m.tOrDeadPct}%</div>` +
+          `<div style="color:#94a3b8;margin-top:4px;">${meta.note}</div>`;
+      }
+      renderer.render();
+    }
+
+    const streetLabBody = document.getElementById('streetLabBody');
+    const btnToggleStreetLabBody = document.getElementById('btnToggleStreetLabBody');
+    let streetLabCollapsed = false;
+    function setStreetLabCollapsed(col) {
+      streetLabCollapsed = Boolean(col);
+      if (streetLabBody) streetLabBody.style.display = streetLabCollapsed ? 'none' : 'block';
+      if (btnToggleStreetLabBody) btnToggleStreetLabBody.textContent = streetLabCollapsed ? '展开参数' : '收起';
+      if (streetLabBar) streetLabBar.style.width = streetLabCollapsed ? 'auto' : 'min(360px,calc(100vw - 20px))';
+    }
+    if (btnToggleStreetLabBody) {
+      btnToggleStreetLabBody.addEventListener('click', () => setStreetLabCollapsed(!streetLabCollapsed));
+    }
+
+    function openStreetLab(open) {
+      streetLab.active = open;
+      const mainInfoPanel = document.getElementById('infoPanel');
+      if (open) {
+        hwLab.active = false;
+        const hwB = document.getElementById('hwLabBar');
+        if (hwB) hwB.classList.remove('open');
+        paused = true;
+        if (mainInfoPanel) mainInfoPanel.style.display = 'none';
+        if (streetLabBar) streetLabBar.style.display = 'block';
+        if (btnStreetLab) btnStreetLab.classList.add('active');
+        streetLab.selectPreset(streetLab.presetKey || 'allCompare');
+        // 窄屏手机进入时默认收起面板，直接全屏看地图！
+        setStreetLabCollapsed(window.innerWidth < 680);
+        syncStreetLabUI();
+      } else {
+        if (mainInfoPanel) mainInfoPanel.style.display = '';
+        if (streetLabBar) streetLabBar.style.display = 'none';
+        if (btnStreetLab) btnStreetLab.classList.remove('active');
+        renderer.render();
+      }
+    }
+
+    if (btnStreetLab) btnStreetLab.addEventListener('click', () => openStreetLab(!streetLab.active));
+    if (btnCloseStreetLab) btnCloseStreetLab.addEventListener('click', () => openStreetLab(false));
+
+    document.querySelectorAll('[data-stterrain]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-stterrain]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.setTerrainMode(b.dataset.stterrain);
+        if (window.innerWidth < 680) setStreetLabCollapsed(true);
+        syncStreetLabUI();
+      });
+    });
+
+    document.querySelectorAll('[data-stpreset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-stpreset]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.selectPreset(b.dataset.stpreset);
+        if (window.innerWidth < 680) setStreetLabCollapsed(true);
+        syncStreetLabUI();
+      });
+    });
+
+    document.querySelectorAll('[data-ststage]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-ststage]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.stage = Number(b.dataset.ststage);
+        renderer.render();
+      });
+    });
+
+    const onSliderChange = () => {
+      if (streetLab.presetKey === 'allCompare' || streetLab.presetKey === 'exurbanCompare' || streetLab.presetKey === 'industrialCompare') {
+        streetLab.presetKey = 'cbd';
+        document.querySelectorAll('[data-stpreset]').forEach((x) => x.classList.toggle('active', x.dataset.stpreset === 'cbd'));
+      }
+      streetLab.params.majorSep = Number(slMajor.value);
+      streetLab.params.arterialSep = Number(slArt.value);
+      streetLab.params.minorSep = Number(slMin.value);
+      streetLab.params.noise = Number(slNoise.value);
+      streetLab.rebuild();
+      syncStreetLabUI();
+    };
+    [slMajor, slArt, slMin, slNoise].forEach((el) => el && el.addEventListener('input', onSliderChange));
+
+    const btnSlPed = document.getElementById('btnSlPed');
+    if (btnSlPed) btnSlPed.addEventListener('click', () => {
+      streetLab.showPedestrian = !streetLab.showPedestrian;
+      btnSlPed.classList.toggle('active', streetLab.showPedestrian);
+      renderer.render();
+    });
+    const btnSlCross = document.getElementById('btnSlCross');
+    if (btnSlCross) btnSlCross.addEventListener('click', () => {
+      streetLab.showCrossField = !streetLab.showCrossField;
+      btnSlCross.classList.toggle('active', streetLab.showCrossField);
+      renderer.render();
+    });
+    const btnSlSeed = document.getElementById('btnSlSeed');
+    if (btnSlSeed) btnSlSeed.addEventListener('click', () => {
+      streetLab.seed = Math.floor(1000 + Math.random() * 9000);
+      streetLab.rebuild();
+      syncStreetLabUI();
+    });
+
+
   }
 
   window.addEventListener('DOMContentLoaded', initApp);

@@ -1304,10 +1304,12 @@
               const rcS = this.field.randConfig || {};
               const doStepJit = rcS.stepJitter !== false;
               const dInfo = (!this.field.isMedieval && this.field.getDistrictStyleAt) ? this.field.getDistrictStyleAt(finalPt.x, finalPt.y) : { style: 'grid', aspect: 1.0 };
-              const superMul = (rcS.districtStyle !== false && dInfo.style === 'superblock') ? 1.62 : 1.0;
-              const aspectMul = (rcS.aspectRatio !== false) ? (tip.isMajor ? (dInfo.aspect || 1.0) : (1.0 / Math.max(0.75, dInfo.aspect || 1.0))) : 1.0;
-              const jitterSep = doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0;
-              const dynSep = cfg.dSep * dynScale * jitterSep * superMul * aspectMul;
+              const indProf = (!this.field.isMedieval && this.field.industrialZonesRef && this.field.industrialZonesRef.getIndustrialProfileAt)
+                ? this.field.industrialZonesRef.getIndustrialProfileAt(finalPt.x, finalPt.y) : null;
+              const superMul = indProf ? indProf.sepMul : ((rcS.districtStyle !== false && dInfo.style === 'superblock') ? 1.62 : 1.0);
+              const aspectMul = indProf ? 1.0 : ((rcS.aspectRatio !== false) ? (tip.isMajor ? (dInfo.aspect || 1.0) : (1.0 / Math.max(0.75, dInfo.aspect || 1.0))) : 1.0);
+              const jitterSep = indProf ? 1.0 : (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0);
+              const dynSep = cfg.dSep * (indProf ? 1.0 : dynScale) * jitterSep * superMul * aspectMul;
               if (tip.distSinceSeed >= dynSep) {
                 tip.distSinceSeed = 0;
                 const p0 = tip.road.priority || 0.1;
@@ -1324,8 +1326,10 @@
                 tip.distSinceArtSeed = 0;
                 this._hQueues.arterial.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.25 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });
               }
-              const allowMinorHere = !(rcS.districtStyle !== false && dInfo.style === 'superblock');
-              const minSepJit = this._hCfgs.minor.dSep * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0);
+              const allowMinorHere = indProf ? Boolean(indProf.allowMinor) : !(rcS.districtStyle !== false && dInfo.style === 'superblock');
+              const minSepJit = (indProf && indProf.forceMinorSep > 0)
+                ? indProf.forceMinorSep
+                : (this._hCfgs.minor.dSep * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0));
               if (allowMinorHere && (tier === 'major' || tier === 'arterial') && tip.distSinceMinorSeed >= minSepJit) {
                 tip.distSinceMinorSeed = 0;
                 this._hQueues.minor.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.45 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });

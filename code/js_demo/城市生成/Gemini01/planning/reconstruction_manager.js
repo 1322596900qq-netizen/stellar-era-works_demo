@@ -146,6 +146,14 @@
         }
       }
 
+      // 3.3b 合入 Gemini02 v9.15.3：铁路枢纽、乡镇小站、铁轨与海港船坞/航运码头同样会被核打击/战乱/拆除摧毁
+      if (sim.railNet && sim.railNet.destroyInArea) {
+        sim.railNet.destroyInArea(pred);
+      }
+      if (sim.maritimeNet && sim.maritimeNet.destroyInArea) {
+        sim.maritimeNet.destroyInArea(pred);
+      }
+
       // 3.4 释放被毁区域在 SpatialGrid 中的旧道路占用，并返还道路配额确保成熟期 T10 仍可快速重建！
       if (sim.gen && sim.gen.clearSpatialGridsInArea) {
         sim.gen.clearSpatialGridsInArea(pred);

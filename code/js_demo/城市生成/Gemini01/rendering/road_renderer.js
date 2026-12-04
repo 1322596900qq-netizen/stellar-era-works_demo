@@ -94,6 +94,10 @@
         this.hwLab.render(this);
         return;
       }
+      if (this.streetLab && this.streetLab.active) {
+        this.streetLab.render(this);
+        return;
+      }
       const ctx = this.ctx;
       const w = this.canvas.width;
       const h = this.canvas.height;
@@ -108,6 +112,7 @@
       const hasBay = Boolean(this.field && this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active);
       if (this.showEnvelope && !hasBay) this._drawUrbanEnvelope(ctx, st, z);
       if (this.field && this.field.terrain) this.field.terrain.render(this);
+      if (this.sim && this.sim.industrialZones) this.sim.industrialZones.renderZones(this);
 
       // 2.5 v9.19 百度地图风格连续平滑「吸引度热力图」（基于 160² 第二自然吸引势场，零圆圈硬叠！）
       if (this.showHeatmap) this._drawAttractionHeatmap(ctx, z);
@@ -177,6 +182,8 @@
       this._drawSubcenterBadges(ctx, z);
       this._drawHubBadges(ctx);
       this._drawPlayerBuiltRoads(ctx, st, z);
+      if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
+      if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
       if (this.sim && this.sim.recon) this.sim.recon.render(this);
       this._drawDisasterPreview(ctx, z);
       if (this.showHandles) this._drawHandles(ctx);

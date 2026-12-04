@@ -125,7 +125,7 @@
 
           // 3. 远郊 3 座现代卫星资源镇（直接采用 BFS 陆地连通域选出的内陆+滨水镇！）
           const satSpots = bf.satSpots || [];
-          const inlandNames = ['⛏ 内陆矿业镇', '⚙ 平原重工镇', '🌾 谷地农垦镇'];
+          const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];
           let inIdx = 0;
           const roles = ['mining', 'industry', 'forestry'];
           for (let i = 0; i < satSpots.length; i++) {
@@ -469,7 +469,7 @@
           { x: 2800, y: -1800, kind: 'coastal' },
         ];
         if (field.terrain && field.terrain.bayField) {
-          field.terrain.bayField.generate('csl_peninsula', field.seed, 30);
+          field.terrain.bayField.generate('san_francisco', field.seed, 28);
           mainSpot = field.terrain.bayField.mainCitySpot || mainSpot;
           if (field.terrain.bayField.satSpots && field.terrain.bayField.satSpots.length) {
             satSpots = field.terrain.bayField.satSpots;
@@ -487,7 +487,7 @@
           label: '⚓ 滨海主城核',
           startT: 0,
         });
-        const inlandNames = ['⛏ 内陆矿业镇', '⚙ 平原重工镇'];
+        const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];
         let inIdx = 0;
         const roles = ['mining', 'industry', 'forestry'];
         for (let i = 0; i < satSpots.length; i++) {

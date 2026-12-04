@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>张量场纯道路实验室 v9.24 · 动态高速配额 · 三核全通高速</title>
+  <title>张量场纯道路实验室 v9.25 · 吸引热力图+铁路港口工业合流版</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
     .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
@@ -107,7 +107,7 @@
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div class="panel-title">张量场纯道路实验室 v9.24 · 动态高速配额 · 三核全通高速</div>
+        <div class="panel-title">张量场纯道路实验室 v9.25 · 吸引热力图+铁路港口工业合流版</div>
         <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
         <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
       </div>
@@ -323,6 +323,9 @@
       <button class="btn" id="btnTimeline">⏱ 时序节点</button>
       <button class="btn" id="btnPerf">📊 性能监控</button>
       <button class="btn" id="btnHwFocus">🛣 高速透视</button>
+      <button class="btn accent" id="btnStreetLab">🔬 街道分类实验室</button>
+      <button class="btn active" id="btnMaritimeToggle" title="海港城市专属：开关港口、远洋与港际航运航线">🚢 航运港口</button>
+      <button class="btn active" id="btnRailToggle">🚆 铁路货流</button>
       <button class="btn active" id="btnHandles">场源手柄</button>
     </div>
   </div>
@@ -338,7 +341,62 @@
   <script src="planning/reconstruction_manager.js"></script>
   <script src="roads/highway_network.js"></script>
   <script src="planning/player_zone.js"></script>
+  <script src="planning/industrial_zones.js"></script>
+  <script src="planning/maritime_network.js"></script>
+  <script src="planning/rail_network.js"></script>
+  <!-- 街道分类与一二三级道路疏密实验室（基于 v9.12 张量场与流线底座） -->
+  <div id="streetLabBar" style="display:none;position:fixed;top:10px;right:10px;z-index:45;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 125px);overflow-y:auto;background:rgba(15,23,42,0.95);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:8px 10px;box-shadow:0 10px 28px rgba(0,0,0,0.48);font-size:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <strong id="streetLabTitle" style="font-size:13px;color:#7dd3fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🔬 街道分类实验室</strong>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-mini" id="btnToggleStreetLabBody">收起</button>
+        <button class="btn btn-mini" id="btnCloseStreetLab">返回主城</button>
+      </div>
+    </div>
+    <div id="streetLabBody" style="margin-top:8px;">
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,0.25);">
+      <span style="color:#94a3b8;align-self:center;margin-right:2px;">地形张量场:</span>
+      <button class="btn active" data-stterrain="flat">🟩 无限平原</button>
+      <button class="btn" data-stterrain="inland_hills">🏔 湖泊山川</button>
+      <button class="btn" data-stterrain="bay">⚓ 海港半岛</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;" id="streetLabPresets">
+      <button class="btn active" data-stpreset="allCompare">🗺 主城6分区对比</button>
+      <button class="btn" data-stpreset="exurbanCompare">🌿 远郊4类对比</button>
+      <button class="btn accent" data-stpreset="industrialCompare">🏭 工业4类对比(矿/林/油/重)</button>
+      <button class="btn" data-stpreset="cbd">🏢 CBD区</button>
+      <button class="btn" data-stpreset="commercial">🛍 商业区</button>
+      <button class="btn" data-stpreset="pedestrian">🚶 大型步行街</button>
+      <button class="btn" data-stpreset="residential">🏘 居住区</button>
+      <button class="btn" data-stpreset="industrial">🏭 工业区</button>
+      <button class="btn" data-stpreset="town">🏡 小镇</button>
+      <button class="btn" data-stpreset="oldtown">🏰 历史老城</button>
+      <button class="btn" data-stpreset="campus">🎓 科技园/大学城</button>
+      <button class="btn" data-stpreset="farmland">🌾 农田机耕道</button>
+      <button class="btn" data-stpreset="village">🛖 村镇街道</button>
+      <button class="btn" data-stpreset="nimby">☢ 避邻隔离通道</button>
+      <button class="btn" data-stpreset="villa">🏔 山水别墅庄园</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;background:rgba(30,41,59,0.65);padding:8px;border-radius:8px;">
+      <label class="slider-row"><span>一级主干</span><input type="range" id="slMajorSep" min="110" max="460" step="10" value="170" /><span class="slider-val" id="valSlMajor">170m</span></label>
+      <label class="slider-row"><span>二级次干</span><input type="range" id="slArtSep" min="60" max="260" step="5" value="86" /><span class="slider-val" id="valSlArt">86m</span></label>
+      <label class="slider-row"><span>三级/步行</span><input type="range" id="slMinSep" min="32" max="130" step="2" value="46" /><span class="slider-val" id="valSlMin">46m</span></label>
+      <label class="slider-row"><span>方向熵噪声</span><input type="range" id="slNoise" min="0" max="0.50" step="0.01" value="0.03" /><span class="slider-val" id="valSlNoise">3%</span></label>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;">
+      <button class="btn" data-ststage="1">仅一级主干</button>
+      <button class="btn" data-ststage="2">一+二级</button>
+      <button class="btn active" data-ststage="3">全三级路网</button>
+      <button class="btn active" id="btnSlPed">🚶 步行层</button>
+      <button class="btn" id="btnSlCross">🧭 张量十字</button>
+      <button class="btn" id="btnSlSeed">🎲 换种子</button>
+    </div>
+    <div id="streetLabMetrics" style="background:rgba(2,6,23,0.7);padding:8px;border-radius:8px;line-height:1.55;color:#cbd5e1;"></div>
+    </div>
+  </div>
+
   <script src="planning/highway_lab.js"></script>
+  <script src="planning/street_typology_lab.js"></script>
   <script src="planning/blueprint_scheduler.js"></script>
   <script src="field/tensor_field.js"></script>
   <script src="roads/streamlines.js"></script>

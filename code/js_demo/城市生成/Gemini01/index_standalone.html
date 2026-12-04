@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>张量场纯道路实验室 v9.24 · 动态高速配额 · 三核全通高速</title>
+  <title>张量场纯道路实验室 v9.25 · 吸引热力图+铁路港口工业合流版</title>
   <style>/* === styles.css === */
 * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
 html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #f3f4f6; }
@@ -170,7 +170,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div class="panel-title">张量场纯道路实验室 v9.24 · 动态高速配额 · 三核全通高速</div>
+        <div class="panel-title">张量场纯道路实验室 v9.25 · 吸引热力图+铁路港口工业合流版</div>
         <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
         <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
       </div>
@@ -386,6 +386,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       <button class="btn" id="btnTimeline">⏱ 时序节点</button>
       <button class="btn" id="btnPerf">📊 性能监控</button>
       <button class="btn" id="btnHwFocus">🛣 高速透视</button>
+      <button class="btn accent" id="btnStreetLab">🔬 街道分类实验室</button>
+      <button class="btn active" id="btnMaritimeToggle" title="海港城市专属：开关港口、远洋与港际航运航线">🚢 航运港口</button>
+      <button class="btn active" id="btnRailToggle">🚆 铁路货流</button>
       <button class="btn active" id="btnHandles">场源手柄</button>
     </div>
   </div>
@@ -3160,6 +3163,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         }
       }
 
+      // 3.3b 合入 Gemini02 v9.15.3：铁路枢纽、乡镇小站、铁轨与海港船坞/航运码头同样会被核打击/战乱/拆除摧毁
+      if (sim.railNet && sim.railNet.destroyInArea) {
+        sim.railNet.destroyInArea(pred);
+      }
+      if (sim.maritimeNet && sim.maritimeNet.destroyInArea) {
+        sim.maritimeNet.destroyInArea(pred);
+      }
+
       // 3.4 释放被毁区域在 SpatialGrid 中的旧道路占用，并返还道路配额确保成熟期 T10 仍可快速重建！
       if (sim.gen && sim.gen.clearSpatialGridsInArea) {
         sim.gen.clearSpatialGridsInArea(pred);
@@ -4492,10 +4503,47 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       raw[0] = { x: start.x, y: start.y };
       raw[raw.length - 1] = { x: end.x, y: end.y };
 
-      // 简化 + 工程化局部拐角倒圆（绝不做成完美大圆弧！）
-      const simplified = douglasPeucker(raw, 175);
+      // 简化 + 工程化局部拐角倒圆 + 温和张量场微弯松弛（合入 Gemini02：打破死直线，保持高速大半径特性）
+      const simplified = douglasPeucker(raw, 92);
       const filleted = filletPolyline(simplified, params.turnRadiusSmooth || 300);
-      return resamplePolyline(filleted, 110);
+      const resampled = resamplePolyline(filleted, 105);
+      const gField2 = grid && grid.field;
+      if (gField2 && gField2.sample && resampled.length >= 6) {
+        const bf = gField2.terrain && gField2.terrain.bayField && gField2.terrain.bayField.active ? gField2.terrain.bayField : null;
+        for (let pass = 0; pass < 3; pass++) {
+          const copy = resampled.map((pt) => ({ x: pt.x, y: pt.y }));
+          for (let i = 2; i < resampled.length - 2; i++) {
+            const prev = copy[i - 1], cur = copy[i], next = copy[i + 1];
+            const vx = next.x - prev.x, vy = next.y - prev.y;
+            const vl = Math.hypot(vx, vy) || 1;
+            const ux = vx / vl, uy = vy / vl;
+            const tS = gField2.sample(cur.x, cur.y);
+            if (!tS || !tS.getMajor) continue;
+            const maj = tS.getMajor();
+            const cands = [maj, { x: -maj.x, y: -maj.y }, { x: -maj.y, y: maj.x }, { x: maj.y, y: -maj.x }];
+            let bestV = cands[0], bestDot = -2;
+            for (const v of cands) {
+              const dot = v.x * ux + v.y * uy;
+              if (dot > bestDot) { bestDot = dot; bestV = v; }
+            }
+            const nx = -uy, ny = ux;
+            const crossErr = bestV.x * nx + bestV.y * ny;
+            const shift = Math.max(-18, Math.min(18, crossErr * 34));
+            const candX = cur.x + nx * shift, candY = cur.y + ny * shift;
+            if (bf && bf._toIdx) {
+              const bi = bf._toIdx(candX, candY);
+              if (bi >= 0 && (bf.waterMask[bi] >= 1 || bf.mountainMask[bi] === 1)) continue;
+            }
+            resampled[i].x = candX;
+            resampled[i].y = candY;
+          }
+          for (let i = 2; i < resampled.length - 2; i++) {
+            resampled[i].x = resampled[i].x * 0.62 + (resampled[i - 1].x + resampled[i + 1].x) * 0.19;
+            resampled[i].y = resampled[i].y * 0.62 + (resampled[i - 1].y + resampled[i + 1].y) * 0.19;
+          }
+        }
+      }
+      return resampled;
     }
 
     /**
@@ -5883,6 +5931,2773 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 })();
 
 </script>
+  <script>/* === planning/industrial_zones.js === */
+/**
+ * @file planning/industrial_zones.js
+ * @description 工业小镇旁伴生「渐进生长·张量融合型工业区」管理器（IndustrialZonePlanner · v9.12.6）。
+ * 彻底修复 v9.12.5 的两大问题（见 Case 59 / [AP-12]）：
+ * 1) 不再做“单帧静态全量生成”！工业区作为真实生长锚点接入主城 `StreamlineRoadGenerator` 的逐月波前（Planned 蓝图 → Built 实景），随时间持续向外渐进扩张；
+ * 2) 不再使用孤立的纯直线 `localField`！工业区在主城 `TensorField` 中叠加中等权重规整正交 Grid 场源，与全局张量场及地形张量场自然融合——核心规整笔直、外延顺应张量场与山海自然弯曲，既有直线骨干又有张量场生长感！
+ * 3) 四大工业原型通过 O(1) 查询 `getIndustrialProfileAt(x, y)` 在主城 `streamlines.js` 播种时动态生效：
+ *    - mining（矿业）：1.95× 超大稀疏块，禁细支路；
+ *    - forestry（林业）：1.70× 大场地疏朗块，禁细支路；
+ *    - heavy（重工）：1.35× 规整大厂房块，禁细支路；
+ *    - oil（石油·电路板双尺度）：一侧 1.55× 超大炼油块禁细支路，相邻侧开启 0.90× 密集 48m 采油井场细网！
+ * @version 9.12.6
+ */
+(function () {
+  const INDUSTRIAL_ARCHETYPES = {
+    mining: {
+      kind: 'mining',
+      label: '⛏ 矿业工业区（巨型稀疏·渐进扩建）',
+      shortLabel: '⛏ 矿业工业区',
+      accent: '#d97706',
+      radius: 760,
+      sepMul: 1.95,
+      allowMinor: false,
+      pcbDualScale: false,
+      gridWeight: 1.35,
+      note: '核心叠加规整正交场源并融合全局/地形张量场，随波前逐月向外扩建，1.95× 巨型稀疏矿道、禁细支路。',
+    },
+    forestry: {
+      kind: 'forestry',
+      label: '🌲 林业工业区（大场地疏朗·渐进扩建）',
+      shortLabel: '🌲 林业工业区',
+      accent: '#65a30d',
+      radius: 740,
+      sepMul: 1.70,
+      allowMinor: false,
+      pcbDualScale: false,
+      gridWeight: 1.15,
+      note: '融合张量场与地形微弯，1.70× 疏朗大尺度堆木场与伐木道，逐月渐进生长、无硬边界。',
+    },
+    oil: {
+      kind: 'oil',
+      label: '🛢 石油工业区（电路板双尺度·渐进扩建）',
+      shortLabel: '🛢 石油工业区',
+      accent: '#0ea5e9',
+      radius: 720,
+      sepMul: 1.55,
+      allowMinor: true,
+      pcbDualScale: true,
+      gridWeight: 1.45,
+      note: '电路板双尺度渐进生长：一侧 1.55× 超大炼油块（禁细支路），相邻侧在波前推进中自动加密 48m 采油井场细网，既有直线骨干又随张量场自然延展。',
+    },
+    heavy: {
+      kind: 'heavy',
+      label: '⚙ 重工工业区（规整大厂房·渐进扩建）',
+      shortLabel: '⚙ 重工工业区',
+      accent: '#64748b',
+      radius: 700,
+      sepMul: 1.35,
+      allowMinor: false,
+      pcbDualScale: false,
+      gridWeight: 1.40,
+      note: '规整大厂房正交骨干与全局张量场平滑融合，1.35× 间距禁细支路，随主城周期持续向外扩建。',
+    },
+  };
+
+  class IndustrialZonePlanner {
+    constructor(field, gen) {
+      this.field = field;
+      this.gen = gen;
+      this.zones = [];
+      this._spawnedHubKeys = new Set();
+      this._nextId = 860000;
+    }
+
+    clear() {
+      this.zones = [];
+      this._spawnedHubKeys.clear();
+    }
+
+    inferKind(hub) {
+      const lbl = String((hub && hub.label) || '');
+      const role = String((hub && hub.role) || '');
+      if (lbl.includes('石油') || role === 'oil') return 'oil';
+      if (lbl.includes('林') || role === 'forestry') return 'forestry';
+      if (lbl.includes('重工') || lbl.includes('冶炼') || lbl.includes('制造')) return 'heavy';
+      if (lbl.includes('矿') || role === 'mining') return 'mining';
+      return 'heavy';
+    }
+
+    /**
+     * O(1) 查询世界坐标 (x, y) 是否位于某座渐进生长工业区的势力范围内，
+     * 返回当前坐标应使用的间距乘数、是否允许细支路（石油采油侧允许，其余工业区禁止）。
+     * 不再把工业区设为禁入黑盒——主城流线可以直接穿过并按工业区规则持续向外生长！
+     */
+    getIndustrialProfileAt(x, y) {
+      for (let i = 0; i < this.zones.length; i++) {
+        const z = this.zones[i];
+        const dx = x - z.cx, dy = y - z.cy;
+        const d2 = dx * dx + dy * dy;
+        const maxR = z.radius * 1.45; // 允许随时间自然向外扩建到 1.45× 半径
+        if (d2 > maxR * maxR) continue;
+        const arch = INDUSTRIAL_ARCHETYPES[z.kind] || INDUSTRIAL_ARCHETYPES.heavy;
+        if (arch.pcbDualScale) {
+          // 石油工业区电路板双尺度：按局部主轴分界，一侧超大炼油块、另一侧密集采油井场
+          const u = dx * z.cosA + dy * z.sinA;
+          if (u > 20) {
+            return { kind: 'oil', sector: 'extraction', sepMul: 0.92, allowMinor: true, forceMinorSep: 46, zone: z };
+          }
+          return { kind: 'oil', sector: 'refinery', sepMul: 1.55, allowMinor: false, forceMinorSep: 0, zone: z };
+        }
+        return { kind: arch.kind, sector: arch.kind, sepMul: arch.sepMul, allowMinor: false, forceMinorSep: 0, zone: z };
+      }
+      return null;
+    }
+
+    /**
+     * 在刚激活的工业/资源小镇旁注册一座「渐进生长工业区」：
+     * 1) 向主城 TensorField 注入规整正交 Grid 基场源（与全局张量场、地形张量场平滑融合，而非覆盖！）；
+     * 2) 注册为活跃走廊与主城 StreamlineRoadGenerator 波前起点（activateHubHorizon），从此逐月按蓝图→实景自然扩建！
+     * 3) 修建一条连接生活小镇与工业区中心的通勤货运引导干道。
+     */
+    spawnForHub(hub, sim) {
+      if (!hub || hub.role === 'main' || hub.era === 'medieval_near' || hub.role === 'industrial_zone') return null;
+      const key = `${Math.round(hub.x)},${Math.round(hub.y)}`;
+      if (this._spawnedHubKeys.has(key)) return null;
+      this._spawnedHubKeys.add(key);
+
+      const kind = this.inferKind(hub);
+      const arch = INDUSTRIAL_ARCHETYPES[kind] || INDUSTRIAL_ARCHETYPES.heavy;
+      const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const outAng = Math.atan2(hub.y - mainHub.y, hub.x - mainHub.x);
+      const tm = this.field && this.field.terrain;
+
+      let bestSpot = null, bestScore = -1e9;
+      const offsets = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, Math.PI];
+      const dists = [920, 1120, 780];
+      for (const dist of dists) {
+        for (const da of offsets) {
+          const a = outAng + da;
+          const cx = hub.x + Math.cos(a) * dist;
+          const cy = hub.y + Math.sin(a) * dist;
+          if (this.getIndustrialProfileAt(cx, cy)) continue;
+          let dry = 0;
+          for (const [px, py] of [[0, 0], [320, 0], [-320, 0], [0, 260], [0, -260]]) {
+            if (!(tm && tm.isRoadBlocked && tm.isRoadBlocked(cx + px, cy + py, 20))) dry++;
+          }
+          if (dry < 3) continue;
+          const dMain = Math.hypot(cx - mainHub.x, cy - mainHub.y);
+          const score = dry * 100 + (dMain > 2200 ? 40 : -80) - Math.abs(da) * 18;
+          if (score > bestScore) { bestScore = score; bestSpot = { cx, cy, angle: a }; }
+        }
+      }
+      if (!bestSpot) return null;
+
+      // 顺应当地张量场主方向作为规整基准角（核心规整直线，外围自然弯曲融入全局张量场！）
+      let baseAng = Math.round(bestSpot.angle / (Math.PI / 12)) * (Math.PI / 12);
+      if (this.field && this.field.sample) {
+        const tLocal = this.field.sample(bestSpot.cx, bestSpot.cy);
+        const vMaj = tLocal.getMajor();
+        baseAng = Math.atan2(vMaj.y, vMaj.x);
+      }
+      const deg = (baseAng * 180) / Math.PI;
+
+      const zone = {
+        id: this._nextId++,
+        kind: arch.kind,
+        label: arch.shortLabel,
+        fullLabel: arch.label,
+        accent: arch.accent,
+        cx: bestSpot.cx,
+        cy: bestSpot.cy,
+        angle: baseAng,
+        cosA: Math.cos(baseAng),
+        sinA: Math.sin(baseAng),
+        radius: arch.radius,
+        parentHub: hub,
+      };
+      this.zones.push(zone);
+
+      // 1) 向主城 TensorField 注入规整正交 Grid 基场源（中等衰减，让核心很规整、外围自然顺应全局与地形张量场！）
+      if (this.field && this.field.addGrid) {
+        this.field.addGrid(zone.cx, zone.cy, zone.radius * 1.15, arch.gridWeight, deg);
+        // 注册为真实生长 Hub（提供吸引度势能，确保工业区能持续逐月向外扩建！）
+        this.field.addHub(zone.cx, zone.cy, zone.radius * 0.95, 0.88, {
+          role: 'industrial_zone',
+          industrialKind: kind,
+          era: 'modern_far',
+          label: '', // 由 renderZones 统一绘工业区标牌避免重复
+          startT: 0.32,
+        });
+        if (this.field.invalidateFieldCache) this.field.invalidateFieldCache();
+      }
+
+      // 2) 接入主城渐进波前系统：激活工业区十字起步流线（后续随 sim.stepMonth() 逐月从蓝图长成实景、持续向外扩建！）
+      if (this.gen && this.gen.activateHubHorizon) {
+        this.gen.activateHubHorizon({ x: zone.cx, y: zone.cy, role: 'industrial_zone', industrialKind: kind });
+      }
+      if (sim && sim.activeCorridors) {
+        sim.activeCorridors.push({
+          x: zone.cx, y: zone.cy, weight: 0.96, hubIdx: (this.field.hubs.length - 1), activatedHub: true,
+        });
+      }
+
+      // 3) 修建一条顺应当地张量场微弯的连接干道（告别死直线连接！）
+      if (sim && sim.timedRoads) {
+        const connPts = [];
+        const totalD = Math.hypot(zone.cx - hub.x, zone.cy - hub.y);
+        const steps = Math.max(6, Math.ceil(totalD / 32));
+        let cx = hub.x, cy = hub.y;
+        connPts.push({ x: cx, y: cy, birthT: 0, state: 'built', isIndustrial: true });
+        for (let i = 1; i < steps; i++) {
+          const rx = zone.cx - cx, ry = zone.cy - cy;
+          const rem = Math.hypot(rx, ry) || 1;
+          const tx = rx / rem, ty = ry / rem;
+          let dx = tx, dy = ty;
+          if (this.field && this.field.sample) {
+            const tS = this.field.sample(cx, cy);
+            if (tS && tS.getMajor) {
+              const maj = tS.getMajor();
+              const min = { x: -maj.y, y: maj.x };
+              const cands = [maj, { x: -maj.x, y: -maj.y }, min, { x: -min.x, y: -min.y }];
+              let bestV = cands[0], bestDot = -2;
+              for (const v of cands) {
+                const dot = v.x * tx + v.y * ty;
+                if (dot > bestDot) { bestDot = dot; bestV = v; }
+              }
+              // 强张量场贴合（仅最后 20% 柔和收敛至目标点，确保工业连接干道严格顺应张量十字）
+              const progress = i / steps;
+              const blend = progress < 0.78 ? 0.88 : (0.88 * (1 - (progress - 0.78) / 0.22));
+              dx = tx * (1 - blend) + bestV.x * blend;
+              dy = ty * (1 - blend) + bestV.y * blend;
+              const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+            }
+          }
+          const stepLen = rem / (steps - i + 1);
+          cx += dx * stepLen; cy += dy * stepLen;
+          connPts.push({ x: cx, y: cy, birthT: 0, state: 'built', isIndustrial: true });
+        }
+        connPts.push({ x: zone.cx, y: zone.cy, birthT: 0, state: 'built', isIndustrial: true });
+        const connRoad = { id: this._nextId++, tier: 'major', isIndustrialConnector: true, pts: connPts };
+        sim.timedRoads.push(connRoad);
+        for (let i = 0; i < connPts.length; i++) {
+          if (this.gen && this.gen._hAllGrid) this.gen._hAllGrid.addPoint(connPts[i].x, connPts[i].y, connRoad.id);
+          if (i > 0 && sim.plannedSegments) {
+            const seg = { road: connRoad, a: connPts[i - 1], b: connPts[i], tier: 'major', state: 'built', hitCross: true };
+            sim.plannedSegments.push(seg);
+            if (sim._newlyBuiltSegs) sim._newlyBuiltSegs.push(seg);
+          }
+        }
+        if (sim._graphDirty !== undefined) sim._graphDirty = true;
+      }
+
+      return zone;
+    }
+
+    /**
+     * 实验室预览用：使用真实“混合张量场（规整工业正交 + 全局弯曲张量场 + 地形张量场）”生成 4 类工业区对比样本，
+     * 展示“既有规整直线骨干，又随张量场自然弯曲生长”的真实效果！
+     */
+    buildLabPreviewZone(kind, scaleMul = 1.0, seed = 2026, sharedTerrain = null) {
+      const arch = INDUSTRIAL_ARCHETYPES[kind] || INDUSTRIAL_ARCHETYPES.heavy;
+      const rad = Math.round(arch.radius * 0.85 * scaleMul);
+      const bnd = { halfW: Math.round(rad * 1.45), halfH: Math.round(rad * 1.25) };
+
+      const f = new window.TensorField(seed);
+      f.clear();
+      f.isMedieval = false;
+      // 保留适度全局张量弯曲（0.11），外围受其他偏角场源与地形牵引，核心受规整 Grid 引导 -> 既有直线骨干又随张量场生长！
+      f.noiseAmount = 0.10;
+      f.addHub(0, 0, rad, 1.0, { role: 'industrial_zone' });
+      f.addGrid(0, 0, rad * 0.95, 1.35, 8);          // 工业核心强规整正交场源
+      f.addGrid(-rad * 0.85, -rad * 0.55, rad * 1.1, 1.6, 36); // 外围张量场源（让外扩道路自然顺应张量场弯曲！）
+      f.addGrid(rad * 0.85, rad * 0.65, rad * 1.1, 1.6, -24);
+
+      if (sharedTerrain && sharedTerrain.bayField && sharedTerrain.bayField.active) {
+        f.terrain = sharedTerrain;
+      }
+
+      f.urbanDensity = (lx, ly) => {
+        if (sharedTerrain && sharedTerrain.isRoadBlocked && sharedTerrain.isRoadBlocked(lx, ly, 16)) return 0;
+        const ang = Math.atan2(ly, lx);
+        const lobe = 1.0 + 0.18 * Math.sin(ang * 3 + (seed % 11) * 0.4) + 0.12 * Math.cos(ang * 5 - 0.5);
+        const d = Math.hypot(lx, ly) / Math.max(120, rad * 1.05 * lobe);
+        const qn = (window.TensorNoise.fbm2D((lx + 3000) * 0.0028, (ly + 3000) * 0.0028, seed + 41, 2) - 0.5) * 0.24;
+        return Math.max(0, Math.min(1, 1.08 - d * 0.90 + qn));
+      };
+
+      const baseMajor = Math.round(175 * arch.sepMul * scaleMul);
+      const baseArt = Math.round(92 * arch.sepMul * scaleMul);
+      const g = new window.StreamlineRoadGenerator(f, bnd);
+      g.generateAll({ majorSep: baseMajor, arterialSep: baseArt, minorSep: 9999 });
+
+      const roads = [];
+      for (const r of (g.majorRoads || [])) roads.push({ ...r, tier: 'major' });
+      for (const r of (g.arterialRoads || [])) roads.push({ ...r, tier: 'arterial' });
+
+      // 石油电路板双尺度：一侧大冶炼块，相邻开放侧随同一混合张量场加密 48m 采油细网
+      if (arch.pcbDualScale) {
+        const mf = new window.TensorField(seed + 311);
+        mf.clear(); mf.isMedieval = false; mf.noiseAmount = 0.08;
+        mf.addHub(Math.round(rad * 0.34), 0, rad * 0.58, 1.0, { role: 'industrial_zone' });
+        mf.addGrid(0, 0, rad * 0.95, 1.35, 8);
+        mf.addGrid(rad * 0.85, rad * 0.65, rad * 1.1, 1.6, -24);
+        if (sharedTerrain && sharedTerrain.bayField && sharedTerrain.bayField.active) mf.terrain = sharedTerrain;
+        mf.urbanDensity = (lx, ly) => {
+          if (lx < 15) return 0;
+          if (sharedTerrain && sharedTerrain.isRoadBlocked && sharedTerrain.isRoadBlocked(lx, ly, 16)) return 0;
+          const d = Math.hypot((lx - rad * 0.36) / (rad * 0.62), ly / (rad * 0.72));
+          return Math.max(0, Math.min(1, 1.06 - d));
+        };
+        const mg = new window.StreamlineRoadGenerator(mf, bnd);
+        mg.generateAll({ majorSep: 108, arterialSep: 48, minorSep: 9999 });
+        for (const r of (mg.majorRoads || []).concat(mg.arterialRoads || [])) roads.push({ ...r, tier: 'minor' });
+      }
+
+      return { kind: arch.kind, label: arch.shortLabel, fullLabel: arch.label, accent: arch.accent, radius: rad, bounds: bnd, roads, field: f };
+    }
+
+    renderZones(renderer) {
+      if (!this.zones.length) return;
+      const ctx = renderer.ctx;
+      for (const zone of this.zones) {
+        const cp = renderer.worldToScreen(zone.cx, zone.cy);
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+        const bw = 104, bh = 20;
+        ctx.fillRect(cp.x - bw * 0.5, cp.y - bh * 0.5, bw, bh);
+        ctx.strokeStyle = zone.accent;
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(cp.x - bw * 0.5, cp.y - bh * 0.5, bw, bh);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(zone.label, cp.x, cp.y);
+        ctx.restore();
+      }
+    }
+  }
+
+  window.INDUSTRIAL_ARCHETYPES = INDUSTRIAL_ARCHETYPES;
+  window.IndustrialZonePlanner = IndustrialZonePlanner;
+})();
+
+</script>
+  <script>/* === planning/maritime_network.js === */
+/**
+ * @file planning/maritime_network.js
+ * @description 海港城市专属二维航运系统、海峡三中心布局与港铁联运集装箱码头（MaritimeNetworkManager · v9.14.0）。
+ * 依据 Bird Anyport 模型、Notteboom & Rodrigue 港口区域化、中国《海港总体设计规范》JTS 165 与五大防坑红线设计：
+ * 1) 严格门控：仅海港城市（bayField.active && archetype !== 'inland_hills'）激活，平原与内陆山水零海运；
+ * 2) 海峡三中心格局：老城主城核（海峡一侧海岸）+ 高新区 CBD（海峡对岸海岸）+ 天河二级组装工业中心（内陆腹地）；
+ * 3) 0% 穿陆地水路 A*：基于水体距岸净空距离场（Water Clearance SDF）走深水中轴线 + 大半径航道平滑 + 陆地碰撞复检；
+ * 4) 参考 steam_train_port_airport_v2_1_web.zip（js/port.js）二维平面布局：
+ *    混凝土码头坪 + 护岸警示线 + 红色集装箱岸桥俯视轨 + 进出口彩色集装箱堆场 + 港内双股铁道 + 海侧回旋水域；
+ * 5) 双层航线网络：对外远洋贸易航线（经海峡直通外海门户）+ 港际跨海/沿海航线（老城港 ↔ 对岸CBD港 ↔ 深水主港 / 资源港）。
+ * @version 9.15.3
+ */
+(function () {
+  const CONTAINER_COLORS = ['#e8743b', '#2fa39c', '#ebb949', '#3b7bc4', '#5ca856', '#ebe6d8', '#c94747'];
+
+  const DIRS = [
+    { dx: 1, dy: 0, len: 1.0, ux: 1, uy: 0 },
+    { dx: 1, dy: 1, len: Math.SQRT2, ux: Math.SQRT1_2, uy: Math.SQRT1_2 },
+    { dx: 0, dy: 1, len: 1.0, ux: 0, uy: 1 },
+    { dx: -1, dy: 1, len: Math.SQRT2, ux: -Math.SQRT1_2, uy: Math.SQRT1_2 },
+    { dx: -1, dy: 0, len: 1.0, ux: -1, uy: 0 },
+    { dx: -1, dy: -1, len: Math.SQRT2, ux: -Math.SQRT1_2, uy: -Math.SQRT1_2 },
+    { dx: 0, dy: -1, len: 1.0, ux: 0, uy: -1 },
+    { dx: 1, dy: -1, len: Math.SQRT2, ux: Math.SQRT1_2, uy: -Math.SQRT1_2 },
+  ];
+
+  class MinHeap {
+    constructor() { this.arr = []; }
+    get size() { return this.arr.length; }
+    push(item) {
+      const a = this.arr; a.push(item);
+      let i = a.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (a[p].f <= a[i].f) break;
+        const tmp = a[p]; a[p] = a[i]; a[i] = tmp; i = p;
+      }
+    }
+    pop() {
+      const a = this.arr;
+      if (!a.length) return null;
+      const top = a[0], last = a.pop();
+      if (a.length) {
+        a[0] = last;
+        let i = 0, n = a.length;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, b = i;
+          if (l < n && a[l].f < a[b].f) b = l;
+          if (r < n && a[r].f < a[b].f) b = r;
+          if (b === i) break;
+          const tmp = a[i]; a[i] = a[b]; a[b] = tmp; i = b;
+        }
+      }
+      return top;
+    }
+  }
+
+  function evalCubicBezier(p0, p1, p2, p3, t) {
+    const u = 1 - t, uu = u * u, tt = t * t;
+    return {
+      x: uu * u * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + tt * t * p3.x,
+      y: uu * u * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + tt * t * p3.y,
+    };
+  }
+
+  function distPtToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    if (l2 < 1e-6) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  }
+
+  function douglasPeucker(pts, eps) {
+    if (pts.length <= 2) return pts.slice();
+    let maxD = 0, idx = 0;
+    const a = pts[0], b = pts[pts.length - 1];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const d = distPtToSeg(pts[i].x, pts[i].y, a.x, a.y, b.x, b.y);
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > eps) {
+      return douglasPeucker(pts.slice(0, idx + 1), eps).slice(0, -1).concat(douglasPeucker(pts.slice(idx), eps));
+    }
+    return [a, b];
+  }
+
+  class MaritimeNetworkManager {
+    constructor(field) {
+      this.field = field;
+      this.ports = [];         // { id, key, kind, label, x, y, angle, nx, ny, lengthM, depthM, cranes, hasRailDock, railDockPos, turningBasin }
+      this.lanes = [];         // { id, kind: 'external_sea'|'inter_port', fromLabel, toLabel, pts, lengthKm, landHits, minRadiusM }
+      this.openSeaGate = null; // { x, y, label }
+      this.showMaritime = true;
+      this._portByKey = new Map();
+      this._destroyedPortKeys = new Set();
+      this._laneByPair = new Set();
+      this._nextId = 950000;
+      this._lastSyncMonth = -1;
+      this._straitCentersAssigned = false;
+
+      // 140×140 水体距岸净空场（Water Clearance Distance Transform）
+      this._gridDim = 140;
+      this._gridHalf = 6500;
+      this._cellM = (this._gridHalf * 2) / this._gridDim;
+      this._waterDist = null; // Float32Array (米，0 = 陆地，>0 = 距最近岸线距离)
+      this._landDist = null;  // Float32Array (米，0 = 水域，>0 = 距最近海岸内陆纵深)
+      this._fieldReady = false;
+    }
+
+    clear() {
+      this.ports = [];
+      this.lanes = [];
+      this.openSeaGate = null;
+      this._portByKey.clear();
+      if (this._destroyedPortKeys) this._destroyedPortKeys.clear();
+      this._laneByPair.clear();
+      this._lastSyncMonth = -1;
+      this._straitCentersAssigned = false;
+      this._waterDist = null;
+      this._landDist = null;
+      this._fieldReady = false;
+    }
+
+    /**
+     * 硬门控（防坑 1）：仅海港城市激活，平原与内陆山水绝对不启用海运。
+     */
+    isHarborCity() {
+      const bf = this.field && this.field.terrain && this.field.terrain.bayField;
+      return Boolean(bf && bf.active && bf.archetype !== 'inland_hills');
+    }
+
+    _worldToCell(x, y) {
+      const dim = this._gridDim, half = this._gridHalf;
+      const gx = Math.max(0, Math.min(dim - 1, Math.floor(((x + half) / (half * 2)) * dim)));
+      const gy = Math.max(0, Math.min(dim - 1, Math.floor(((y + half) / (half * 2)) * dim)));
+      return { gx, gy, idx: gy * dim + gx };
+    }
+
+    _cellToWorld(gx, gy) {
+      const dim = this._gridDim, half = this._gridHalf;
+      return {
+        x: -half + (gx + 0.5) * ((half * 2) / dim),
+        y: -half + (gy + 0.5) * ((half * 2) / dim),
+      };
+    }
+
+    _isWaterWorld(x, y) {
+      const bf = this.field.terrain.bayField;
+      if (!bf || !bf._toIdx) return false;
+      const bi = bf._toIdx(x, y);
+      return bi >= 0 && bf.waterMask && bf.waterMask[bi] >= 1;
+    }
+
+    _isDryFlatLand(x, y) {
+      const bf = this.field.terrain.bayField;
+      if (!bf || !bf._toIdx) return false;
+      const bi = bf._toIdx(x, y);
+      if (bi < 0) return false;
+      return bf.waterMask[bi] === 0 && bf.mountainMask[bi] === 0;
+    }
+
+    /**
+     * 两遍 Chamfer 距离变换：
+     * - _waterDist[idx]: 每个水域格距最近陆地的安全净空（米），引导航线走海峡/海湾深水中轴线
+     * - _landDist[idx]:  每个陆地格距最近海岸的内陆纵深（米），用于天河新区内陆腹地选址
+     */
+    _ensureWaterFields() {
+      if (this._fieldReady) return;
+      const dim = this._gridDim, n = dim * dim, cm = this._cellM;
+      const wD = new Float32Array(n);
+      const lD = new Float32Array(n);
+      const INF = 1e6;
+
+      for (let gy = 0; gy < dim; gy++) {
+        for (let gx = 0; gx < dim; gx++) {
+          const idx = gy * dim + gx;
+          const wp = this._cellToWorld(gx, gy);
+          const isW = this._isWaterWorld(wp.x, wp.y);
+          wD[idx] = isW ? INF : 0;
+          lD[idx] = isW ? 0 : INF;
+        }
+      }
+
+      const chamfer = (arr) => {
+        const d1 = cm, d2 = cm * Math.SQRT2;
+        for (let gy = 0; gy < dim; gy++) {
+          for (let gx = 0; gx < dim; gx++) {
+            const idx = gy * dim + gx;
+            let v = arr[idx];
+            if (v === 0) continue;
+            if (gx > 0) v = Math.min(v, arr[idx - 1] + d1);
+            if (gy > 0) v = Math.min(v, arr[idx - dim] + d1);
+            if (gx > 0 && gy > 0) v = Math.min(v, arr[idx - dim - 1] + d2);
+            if (gx < dim - 1 && gy > 0) v = Math.min(v, arr[idx - dim + 1] + d2);
+            arr[idx] = v;
+          }
+        }
+        for (let gy = dim - 1; gy >= 0; gy--) {
+          for (let gx = dim - 1; gx >= 0; gx--) {
+            const idx = gy * dim + gx;
+            let v = arr[idx];
+            if (v === 0) continue;
+            if (gx < dim - 1) v = Math.min(v, arr[idx + 1] + d1);
+            if (gy < dim - 1) v = Math.min(v, arr[idx + dim] + d1);
+            if (gx < dim - 1 && gy < dim - 1) v = Math.min(v, arr[idx + dim + 1] + d2);
+            if (gx > 0 && gy < dim - 1) v = Math.min(v, arr[idx + dim - 1] + d2);
+            arr[idx] = v;
+          }
+        }
+      };
+
+      chamfer(wD);
+      chamfer(lD);
+      this._waterDist = wD;
+      this._landDist = lD;
+      this._fieldReady = true;
+    }
+
+    /**
+     * 精确定位海港城市「海峡三中心」锚点：
+     * - 老城区（主城核）：海峡一侧海岸（已有 mainHub）
+     * - 高新区（CBD）：自动搜索海峡/海湾对岸的平坦滨水干地（跨海相望）
+     * - 天河新区（二级组装工业中心）：自动搜索内陆纵深平坦腹地（距海岸 >= 1200m）
+     */
+    _ensureStraitThreeCenters(sim) {
+      if (this._straitCentersAssigned) return;
+      this._straitCentersAssigned = true;
+      this._ensureWaterFields();
+
+      const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const dim = this._gridDim;
+      const subs = sim.subcenters || [];
+
+      // 1. 寻找海峡对岸的「高新区（CBD）」最优滨水干地（两点连线中段必须跨过开阔水域！）
+      let cbdSc = subs.find((s) => s.level === 1 && String(s.label || '').includes('高新'));
+      if (!cbdSc) {
+        let bestCbd = null, bestScore = -1e9;
+        for (let gy = 10; gy < dim - 10; gy += 2) {
+          for (let gx = 10; gx < dim - 10; gx += 2) {
+            const idx = gy * dim + gx;
+            const ld = this._landDist[idx];
+            // 靠近对岸海岸线（距水 220m~950m），保证是真正的滨海 CBD
+            if (ld < 220 || ld > 950) continue;
+            const wp = this._cellToWorld(gx, gy);
+            if (!this._isDryFlatLand(wp.x, wp.y)) continue;
+            const dist = Math.hypot(wp.x - mainHub.x, wp.y - mainHub.y);
+            if (dist < 2200 || dist > 4800) continue;
+
+            // 验证连线中段确实跨越海峡水域（证明位于海峡另一侧！）
+            let waterSamples = 0;
+            for (let k = 2; k <= 8; k++) {
+              const t = k / 10;
+              if (this._isWaterWorld(mainHub.x + (wp.x - mainHub.x) * t, mainHub.y + (wp.y - mainHub.y) * t)) {
+                waterSamples++;
+              }
+            }
+            if (waterSamples < 2) continue;
+
+            // 优选开阔平坦且距主城约 3.1km 的对岸良地
+            const score = waterSamples * 180 - Math.abs(dist - 3100) * 0.25 - Math.abs(ld - 480) * 0.35;
+            if (score > bestScore) { bestScore = score; bestCbd = wp; }
+          }
+        }
+        if (bestCbd) {
+          cbdSc = {
+            id: 'gaoxin_cbd_strait',
+            level: 1,
+            x: bestCbd.x, y: bestCbd.y,
+            radius: 1400,
+            weight: 0.95,
+            label: '🏢 高新区（对岸CBD）',
+            role: 'cbd_strait',
+          };
+          sim.subcenters.push(cbdSc);
+          if (this.field.addHub) {
+            this.field.addHub(bestCbd.x, bestCbd.y, 1250, 0.95, { role: 'cbd', era: 'modern_far', label: '' });
+            if (this.field.invalidateFieldCache) this.field.invalidateFieldCache();
+          }
+          if (sim.gen && sim.gen.activateHubHorizon) {
+            sim.gen.activateHubHorizon({ x: bestCbd.x, y: bestCbd.y, role: 'cbd' });
+          }
+        }
+      }
+
+      // 2. 寻找内陆腹地的「天河新区（二级组装工业中心）」（距海岸 >= 1100m 的平坦内陆）
+      let tianheSc = subs.find((s) => s.level === 1 && (String(s.label || '').includes('天河') || String(s.label || '').includes('天府')));
+      if (!tianheSc) {
+        let bestInland = null, bestScore = -1e9;
+        for (let gy = 10; gy < dim - 10; gy += 2) {
+          for (let gx = 10; gx < dim - 10; gx += 2) {
+            const idx = gy * dim + gx;
+            const ld = this._landDist[idx];
+            if (ld < 950) continue; // 必须位于内陆腹地，绝不占海岸线！
+            const wp = this._cellToWorld(gx, gy);
+            if (!this._isDryFlatLand(wp.x, wp.y)) continue;
+            const dMain = Math.hypot(wp.x - mainHub.x, wp.y - mainHub.y);
+            if (dMain < 2400 || dMain > 4900) continue;
+            const dCbd = cbdSc ? Math.hypot(wp.x - cbdSc.x, wp.y - cbdSc.y) : 3000;
+            if (dCbd < 2200) continue;
+
+            // 要求与主城之间陆地连通优先（方便铁路进城）
+            const score = Math.min(ld, 2400) * 0.45 - Math.abs(dMain - 3200) * 0.28 - Math.abs(dCbd - 3400) * 0.12;
+            if (score > bestScore) { bestScore = score; bestInland = wp; }
+          }
+        }
+        if (bestInland) {
+          tianheSc = {
+            id: 'tianhe_assembly_inland',
+            level: 1,
+            x: bestInland.x, y: bestInland.y,
+            radius: 1380,
+            weight: 0.94,
+            label: '🏭 天河新区（内陆二级组装工业中心）',
+            role: 'assembly_center',
+          };
+          sim.subcenters.push(tianheSc);
+          if (this.field.addGrid) {
+            this.field.addGrid(bestInland.x, bestInland.y, 1280, 1.35, 10);
+            this.field.addHub(bestInland.x, bestInland.y, 1220, 0.94, { role: 'industrial_zone', industrialKind: 'heavy', era: 'modern_far', label: '' });
+            if (this.field.invalidateFieldCache) this.field.invalidateFieldCache();
+          }
+          if (sim.gen && sim.gen.activateHubHorizon) {
+            sim.gen.activateHubHorizon({ x: bestInland.x, y: bestInland.y, role: 'industrial_zone', industrialKind: 'heavy' });
+          }
+          if (sim.industrialZones && !sim.industrialZones.zones.some((z) => z.isAssemblyMega)) {
+            sim.industrialZones.zones.push({
+              id: this._nextId++,
+              kind: 'heavy',
+              isAssemblyMega: true,
+              label: '🏭 天河大型组装工业园',
+              fullLabel: '🏭 天河新区大型二级组装工业中心',
+              accent: '#f59e0b',
+              cx: bestInland.x, cy: bestInland.y,
+              angle: 0.18, cosA: Math.cos(0.18), sinA: Math.sin(0.18),
+              radius: 1080,
+              parentHub: mainHub,
+            });
+          }
+        }
+      }
+    }
+
+    /**
+     * 防坑 4：精确搜索目标点附近的深水岸线落位，确保岸壁严格平行海岸切向、海侧开阔深水、陆侧平坦干地。
+     */
+    _findBestCoastPort(nearX, nearY, maxSearchR, minSepFromExisting = 650) {
+      const dim = this._gridDim, cm = this._cellM;
+      let best = null, bestScore = -1e9;
+
+      for (let gy = 6; gy < dim - 6; gy++) {
+        for (let gx = 6; gx < dim - 6; gx++) {
+          const idx = gy * dim + gx;
+          // 寻找紧邻水域的陆地岸线格（_landDist 在 1~2 格之间）
+          if (this._landDist[idx] <= 0 || this._landDist[idx] > cm * 1.65) continue;
+          const wp = this._cellToWorld(gx, gy);
+          const dNear = Math.hypot(wp.x - nearX, wp.y - nearY);
+          if (dNear > maxSearchR) continue;
+          if (!this._isDryFlatLand(wp.x, wp.y)) continue;
+
+          // 与已有港口保持安全间距
+          let tooClose = false;
+          for (const p of this.ports) {
+            if (Math.hypot(p.x - wp.x, p.y - wp.y) < minSepFromExisting) { tooClose = true; break; }
+          }
+          if (tooClose) continue;
+
+          // 用 _waterDist 梯度算指向深海的精确法向 (nx, ny)
+          const gxW = this._waterDist[idx + 1] - this._waterDist[idx - 1];
+          const gyW = this._waterDist[idx + dim] - this._waterDist[idx - dim];
+          const gl = Math.hypot(gxW, gyW);
+          if (gl < 1e-3) continue;
+          const nx = gxW / gl, ny = gyW / gl;
+
+          // 校验海侧 100m..460m 必须连续深水、陆侧 -60m..-180m 必须平坦干地
+          let seaClear = true, landClear = true, deepVal = 0;
+          for (const d of [110, 220, 340, 460]) {
+            const sx = wp.x + nx * d, sy = wp.y + ny * d;
+            if (!this._isWaterWorld(sx, sy)) { seaClear = false; break; }
+            deepVal += this._waterDist[this._worldToCell(sx, sy).idx];
+          }
+          if (!seaClear) continue;
+          for (const d of [70, 150]) {
+            if (!this._isDryFlatLand(wp.x - nx * d, wp.y - ny * d)) { landClear = false; break; }
+          }
+          if (!landClear) continue;
+
+          const score = deepVal * 0.45 - dNear * 1.15;
+          if (score > bestScore) {
+            bestScore = score;
+            // 沿外海法向 (nx, ny) 以 8m 步长精确贴合真实水陆交界线（确保后续 3/4 陆地 + 1/4 入水 精准无偏移）
+            let sx = wp.x, sy = wp.y;
+            for (let stepM = 8; stepM <= 180; stepM += 8) {
+              const tx = wp.x + nx * stepM, ty = wp.y + ny * stepM;
+              if (this._isWaterWorld(tx, ty)) {
+                sx = wp.x + nx * (stepM - 4);
+                sy = wp.y + ny * (stepM - 4);
+                break;
+              }
+            }
+            const angle = Math.atan2(-nx, ny);
+            best = { x: sx, y: sy, nx, ny, angle };
+          }
+        }
+      }
+      return best;
+    }
+
+    /**
+     * 查找地图外海深水门户点（用于对外远洋贸易航线出入海峡）。
+     */
+    _findOpenSeaGateway() {
+      if (this.openSeaGate) return this.openSeaGate;
+      const dim = this._gridDim;
+      let best = null, bestClear = -1;
+      // 扫描地图四边外海边界，优先选取净空最大的深海出口
+      const candidates = [];
+      for (let i = 6; i < dim - 6; i += 2) {
+        candidates.push([4, i], [dim - 5, i], [i, 4], [i, dim - 5]);
+      }
+      for (const [gx, gy] of candidates) {
+        const idx = gy * dim + gx;
+        const c = this._waterDist[idx];
+        if (c > bestClear) {
+          bestClear = c;
+          const wp = this._cellToWorld(gx, gy);
+          best = { x: wp.x, y: wp.y, clearance: c, label: '🌊 远洋国际航道门户（进/出口）' };
+        }
+      }
+      this.openSeaGate = best;
+      return best;
+    }
+
+    /**
+     * 创建二维港口对象（参考 steam_train_port_airport_v2_1_web.zip 的双泊位集装箱码头结构）。
+     */
+    _ensurePort(key, cfg) {
+      if (this._destroyedPortKeys && this._destroyedPortKeys.has(key)) return null;
+      if (this._portByKey.has(key)) return this._portByKey.get(key);
+      const lengthM = cfg.lengthM || 260;
+      const depthM = cfg.depthM || 96;
+      const nx = cfg.nx, ny = cfg.ny;
+      // 海侧航道停泊与回旋水域入口点（距护岸海侧 260m）
+      const berthApproach = { x: cfg.x + nx * 260, y: cfg.y + ny * 260 };
+      const turningBasin = { x: cfg.x + nx * 310, y: cfg.y + ny * 310, r: cfg.kind === 'container_hub' ? 160 : 115 };
+      // 陆侧港铁联运装卸站位置（距护岸陆侧 95m）
+      const railDockPos = { x: cfg.x - nx * (depthM * 0.86), y: cfg.y - ny * (depthM * 0.86) };
+
+      const port = {
+        id: this._nextId++,
+        key,
+        kind: cfg.kind, // 'container_hub' | 'old_city_port' | 'cbd_ferry_port' | 'resource_port'
+        label: cfg.label,
+        x: cfg.x,
+        y: cfg.y,
+        nx, ny,
+        angle: cfg.angle,
+        lengthM,
+        depthM,
+        cranes: cfg.cranes || (cfg.kind === 'container_hub' ? 4 : 2),
+        accent: cfg.accent || '#0ea5e9',
+        hasRailDock: Boolean(cfg.hasRailDock),
+        railDockPos,
+        berthApproach,
+        turningBasin,
+      };
+      this.ports.push(port);
+      this._portByKey.set(key, port);
+      return port;
+    }
+
+    /**
+     * 防坑 2 & 3：0% 穿陆地深水中轴线水路 A* + PIANC 大半径平滑 + 陆地碰撞复检。
+     */
+    _findSeawayPath(startPt, endPt) {
+      const dim = this._gridDim;
+      const sc = this._worldToCell(startPt.x, startPt.y);
+      const ec = this._worldToCell(endPt.x, endPt.y);
+      if (this._waterDist[sc.idx] <= 0 || this._waterDist[ec.idx] <= 0) return null;
+
+      const totalStates = dim * dim * 8;
+      const gScore = new Float32Array(totalStates);
+      gScore.fill(1e12);
+      const parentState = new Int32Array(totalStates);
+      parentState.fill(-1);
+      const closed = new Uint8Array(totalStates);
+
+      const heap = new MinHeap();
+      const ux = endPt.x - startPt.x, uy = endPt.y - startPt.y;
+      let initDir = 0, bestDot = -2;
+      for (let d = 0; d < 8; d++) {
+        const dot = DIRS[d].ux * ux + DIRS[d].uy * uy;
+        if (dot > bestDot) { bestDot = dot; initDir = d; }
+      }
+      const h0 = Math.hypot(ec.gx - sc.gx, ec.gy - sc.gy);
+      const s0 = sc.idx * 8 + initDir;
+      gScore[s0] = 0;
+      heap.push({ state: s0, f: h0 });
+
+      let goalState = -1, expanded = 0;
+      while (heap.size > 0 && expanded < 34000) {
+        const cur = heap.pop();
+        const st = cur.state;
+        if (closed[st]) continue;
+        closed[st] = 1;
+        expanded++;
+
+        const cIdx = st >> 3, cDir = st & 7;
+        if (cIdx === ec.idx) { goalState = st; break; }
+        const cgx = cIdx % dim, cgy = (cIdx / dim) | 0;
+        const curG = gScore[st];
+
+        // 仅允许 ±45° 平缓转向，严格禁止直角折弯
+        for (let turn = -1; turn <= 1; turn++) {
+          const nDir = (cDir + turn + 8) & 7;
+          const dInfo = DIRS[nDir];
+          const ngx = cgx + dInfo.dx, ngy = cgy + dInfo.dy;
+          if (ngx < 1 || ngx >= dim - 1 || ngy < 1 || ngy >= dim - 1) continue;
+          const nIdx = ngy * dim + ngx;
+          const clr = this._waterDist[nIdx];
+          if (clr <= 0) continue; // 硬禁入陆地！
+
+          // 深水中轴线引导：距岸 < 280m 施加强惩罚，自然贴合海峡/海湾深水中轴线
+          const shallowPen = clr < 280 ? Math.pow(1 - clr / 280, 2) * 14.0 : 0;
+          const turnPen = turn === 0 ? 0 : 0.65;
+          const ng = curG + dInfo.len * (1.0 + shallowPen) + turnPen;
+          const nState = nIdx * 8 + nDir;
+          if (!closed[nState] && ng < gScore[nState]) {
+            gScore[nState] = ng;
+            parentState[nState] = st;
+            heap.push({ state: nState, f: ng + Math.hypot(ec.gx - ngx, ec.gy - ngy) });
+          }
+        }
+      }
+
+      if (goalState === -1) return null;
+      const raw = [];
+      let curS = goalState;
+      while (curS !== -1) {
+        const cIdx = curS >> 3;
+        raw.push(this._cellToWorld(cIdx % dim, (cIdx / dim) | 0));
+        curS = parentState[curS];
+      }
+      raw.reverse();
+      raw[0] = { x: startPt.x, y: startPt.y };
+      raw[raw.length - 1] = { x: endPt.x, y: endPt.y };
+      return this._smoothSeawaySafe(raw, 480);
+    }
+
+    /**
+     * 大半径航道平滑 + 逐点陆地碰撞复检（若圆角靠近岸线则自动推向深水梯度，保证 0% 穿陆）。
+     */
+    _smoothSeawaySafe(raw, minRadiusM) {
+      if (raw.length <= 2) return raw;
+      const simp = douglasPeucker(raw, 85);
+      const dense = [simp[0]];
+      for (let i = 1; i < simp.length - 1; i++) {
+        const a = simp[i - 1], b = simp[i], c = simp[i + 1];
+        const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
+        const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+        if (l1 < 30 || l2 < 30) { dense.push(b); continue; }
+        const u1x = v1x / l1, u1y = v1y / l1, u2x = v2x / l2, u2y = v2y / l2;
+        const ang = Math.acos(Math.max(-1, Math.min(1, u1x * u2x + u1y * u2y)));
+        if (ang > Math.PI * 0.95) { dense.push(b); continue; }
+        const cut = Math.min(minRadiusM * Math.tan(Math.min(1.1, (Math.PI - ang) * 0.5)), l1 * 0.45, l2 * 0.45, 560);
+        const pS = { x: b.x + u1x * cut, y: b.y + u1y * cut };
+        const pE = { x: b.x + u2x * cut, y: b.y + u2y * cut };
+        const pC1 = { x: pS.x - u1x * cut * 0.6, y: pS.y - u1y * cut * 0.6 };
+        const pC2 = { x: pE.x - u2x * cut * 0.6, y: pE.y - u2y * cut * 0.6 };
+        for (let s = 0; s <= 12; s++) dense.push(evalCubicBezier(pS, pC1, pC2, pE, s / 12));
+      }
+      dense.push(simp[simp.length - 1]);
+
+      // 逐点陆地安全复检：若圆角擦边则沿 _waterDist 梯度推回深水
+      const dim = this._gridDim;
+      for (let i = 1; i < dense.length - 1; i++) {
+        let p = dense[i];
+        for (let step = 0; step < 5; step++) {
+          const c = this._worldToCell(p.x, p.y);
+          if (this._waterDist[c.idx] >= 95 && this._isWaterWorld(p.x, p.y)) break;
+          const gxW = (c.gx < dim - 1 ? this._waterDist[c.idx + 1] : 0) - (c.gx > 0 ? this._waterDist[c.idx - 1] : 0);
+          const gyW = (c.gy < dim - 1 ? this._waterDist[c.idx + dim] : 0) - (c.gy > 0 ? this._waterDist[c.idx - dim] : 0);
+          const gl = Math.hypot(gxW, gyW) || 1;
+          p.x += (gxW / gl) * 55;
+          p.y += (gyW / gl) * 55;
+        }
+      }
+      return dense;
+    }
+
+    _ensureLane(fromKey, fromPt, fromLabel, toKey, toPt, toLabel, kind) {
+      const pk = `${fromKey}->${toKey}`;
+      if (this._laneByPair.has(pk)) return null;
+      this._laneByPair.add(pk);
+
+      const pts = this._findSeawayPath(fromPt, toPt);
+      if (!pts || pts.length < 2) return null;
+
+      let lenM = 0, landHits = 0;
+      for (let i = 0; i < pts.length; i++) {
+        if (!this._isWaterWorld(pts[i].x, pts[i].y)) landHits++;
+        if (i > 0) lenM += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      }
+      const lane = {
+        id: this._nextId++,
+        kind, // 'external_sea' | 'inter_port'
+        fromKey, toKey,
+        fromLabel, toLabel,
+        pts,
+        lengthKm: +(lenM / 1000).toFixed(2),
+        landHits,
+      };
+      this.lanes.push(lane);
+      return lane;
+    }
+
+    /**
+     * 提供给 RailNetworkManager 的深水集装箱主港港铁联运站信息（防坑 5：港铁真联通）。
+     */
+    getIntermodalPortStation() {
+      const hubPort = this.ports.find((p) => p.hasRailDock);
+      if (!hubPort) return null;
+      return {
+        key: 'port_intermodal_rail',
+        label: '🏗 深水港铁路装卸站(港铁联运)',
+        x: hubPort.railDockPos.x,
+        y: hubPort.railDockPos.y,
+        angle: hubPort.angle,
+        tracks: 2,
+        lengthM: 185,
+        widthM: 40,
+        accent: '#0ea5e9',
+      };
+    }
+
+    /**
+     * 核打击 / 战乱 / 框选拆除：彻底摧毁命中区域内的船坞、集装箱主港与受影响航线，
+     * 并登记已摧毁港口键防止在核弹坑内幽灵复活。
+     */
+    destroyInArea(pred) {
+      let removedPorts = 0;
+      let removedLanes = 0;
+      const deadKeys = new Set();
+
+      const keptPorts = [];
+      for (const pt of this.ports) {
+        const hit = pred(pt.x, pt.y)
+          || (pt.railDockPos && pred(pt.railDockPos.x, pt.railDockPos.y));
+        if (hit) {
+          deadKeys.add(pt.key);
+          this._portByKey.delete(pt.key);
+          this._destroyedPortKeys.add(pt.key);
+          removedPorts++;
+        } else {
+          keptPorts.push(pt);
+        }
+      }
+      this.ports = keptPorts;
+
+      const keptLanes = [];
+      for (const ln of this.lanes) {
+        const deadEnd = deadKeys.has(ln.fromKey) || deadKeys.has(ln.toKey);
+        const hitPath = (ln.pts || []).some((pt) => pred(pt.x, pt.y));
+        if (deadEnd || hitPath) {
+          removedLanes++;
+        } else {
+          keptLanes.push(ln);
+        }
+      }
+      this.lanes = keptLanes;
+      return { removedPorts, removedLanes };
+    }
+
+    syncFromCityState(sim) {
+      if (!sim || sim.isMedieval || !this.isHarborCity()) return;
+      if (this._lastSyncMonth >= 0 && sim.totalMonths - this._lastSyncMonth < 10) return;
+      this._lastSyncMonth = sim.totalMonths;
+
+      const curStageId = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : null;
+      // 仅在进入现代中后期（T08+）才锚定海峡三中心；船坞/港口与航线严格等到 T10（综合交通枢纽修建）才出现！
+      if (curStageId && ['T01','T02','T03','T04','T05','T06','T07'].includes(curStageId)) return;
+
+      this._ensureWaterFields();
+      // 1. 先确保海港城市「海峡双岸 + 内陆工业」三中心格局就位
+      this._ensureStraitThreeCenters(sim);
+
+      // 船坞/港口与航运航线严格在 T10（综合交通枢纽、铁路与港口蓝图修建）或 T11 才出现，前期绝对不抢跑！
+      const portStageReady = !curStageId || curStageId === 'T10' || curStageId === 'T11';
+      if (!portStageReady) return;
+
+      const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const subs = sim.subcenters || [];
+      const cbdSc = subs.find((s) => s.level === 1 && String(s.label || '').includes('高新')) || null;
+      const tianheSc = subs.find((s) => s.level === 1 && (String(s.label || '').includes('天河') || String(s.label || '').includes('天府'))) || null;
+
+      // 2. 建设「老城客货商港」（海峡一侧老城区岸线）
+      let pOld = this._portByKey.get('old_city_port');
+      if (!pOld) {
+        const spot = this._findBestCoastPort(mainHub.x, mainHub.y, 1800, 600);
+        if (spot) {
+          pOld = this._ensurePort('old_city_port', Object.assign(spot, {
+            kind: 'old_city_port',
+            label: '⚓ 老城客货商港',
+            lengthM: 220, depthM: 82, cranes: 2, accent: '#38bdf8', hasRailDock: false,
+          }));
+        }
+      }
+
+      // 3. 建设「高新CBD滨水港」（海峡对岸 CBD 岸线）
+      let pCbd = this._portByKey.get('cbd_ferry_port');
+      if (!pCbd && cbdSc) {
+        const spot = this._findBestCoastPort(cbdSc.x, cbdSc.y, 1800, 600);
+        if (spot) {
+          pCbd = this._ensurePort('cbd_ferry_port', Object.assign(spot, {
+            kind: 'cbd_ferry_port',
+            label: '⚓ 高新CBD滨水港',
+            lengthM: 210, depthM: 76, cranes: 2, accent: '#a855f7', hasRailDock: false,
+          }));
+        }
+      }
+
+      // 4. 建设「深水集装箱主港（港铁联运）」（面向天河内陆工业中心最近的深水海岸，参考 steam_train_port_airport_v2_1_web.zip）
+      let pMega = this._portByKey.get('container_hub');
+      if (!pMega) {
+        const targetX = tianheSc ? (tianheSc.x * 0.65 + mainHub.x * 0.35) : (mainHub.x + 1200);
+        const targetY = tianheSc ? (tianheSc.y * 0.65 + mainHub.y * 0.35) : (mainHub.y + 800);
+        const spot = this._findBestCoastPort(targetX, targetY, 3400, 900);
+        if (spot) {
+          pMega = this._ensurePort('container_hub', Object.assign(spot, {
+            kind: 'container_hub',
+            label: '🏗 深水集装箱主港(港铁联运)',
+            lengthM: 320, depthM: 112, cranes: 4, accent: '#f97316', hasRailDock: true,
+          }));
+        }
+      }
+
+      // 5. 为沿海卫星镇（如滨海林木镇）补建沿海资源港
+      const hubs = this.field.hubs || [];
+      for (let i = 1; i < hubs.length; i++) {
+        const h = hubs[i];
+        if (!String(h.label || '').includes('滨海')) continue;
+        const rk = `res_port_${i}`;
+        if (!this._portByKey.has(rk)) {
+          const spot = this._findBestCoastPort(h.x, h.y, 1500, 750);
+          if (spot) {
+            this._ensurePort(rk, Object.assign(spot, {
+              kind: 'resource_port',
+              label: `⚓ ${String(h.label).replace(/镇.*/, '')}散货港`,
+              lengthM: 175, depthM: 68, cranes: 2, accent: '#10b981', hasRailDock: false,
+            }));
+          }
+        }
+      }
+
+      // 6. 规划双层航线：对外远洋国际航线 + 港际跨海峡/沿海航线
+      const seaGate = this._findOpenSeaGateway();
+      if (seaGate && pMega) {
+        this._ensureLane(pMega.key, pMega.berthApproach, pMega.label, 'open_sea', seaGate, seaGate.label, 'external_sea');
+      }
+      if (seaGate && pOld) {
+        this._ensureLane(pOld.key, pOld.berthApproach, pOld.label, 'open_sea', seaGate, seaGate.label, 'external_sea');
+      }
+      if (pOld && pCbd) {
+        this._ensureLane(pOld.key, pOld.berthApproach, pOld.label, pCbd.key, pCbd.berthApproach, pCbd.label, 'inter_port');
+      }
+      if (pOld && pMega) {
+        this._ensureLane(pOld.key, pOld.berthApproach, pOld.label, pMega.key, pMega.berthApproach, pMega.label, 'inter_port');
+      }
+      if (pCbd && pMega) {
+        this._ensureLane(pCbd.key, pCbd.berthApproach, pCbd.label, pMega.key, pMega.berthApproach, pMega.label, 'inter_port');
+      }
+      for (const rp of this.ports) {
+        if (rp.kind === 'resource_port' && pMega) {
+          this._ensureLane(rp.key, rp.berthApproach, rp.label, pMega.key, pMega.berthApproach, pMega.label, 'inter_port');
+        }
+      }
+    }
+
+    /**
+     * 渲染二维航运系统：
+     * - 航道：对外远洋深海航道（亮青蓝双虚线 + 货轮俯视剪影）与港际跨海航线（翠绿短途航标线）；
+     * - 港口：精确贴合岸线的混凝土码头坪、护岸黄色警示线、红色岸桥俯视大梁、彩色集装箱堆场阵列、港内双股铁道与海侧回旋水域圆标。
+     */
+    render(renderer) {
+      if (!this.showMaritime || !this.isHarborCity()) return;
+      if (!this.ports.length && !this.lanes.length) return;
+      const ctx = renderer.ctx;
+      const z = renderer.cam.zoom;
+
+      // 1. 渲染航运航线
+      for (const lane of this.lanes) {
+        const pts = lane.pts;
+        if (!pts || pts.length < 2) continue;
+        const isExt = lane.kind === 'external_sea';
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // 航道柔和荧光底带
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const sp = renderer.worldToScreen(pts[i].x, pts[i].y);
+          if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.strokeStyle = isExt ? 'rgba(14, 165, 233, 0.24)' : 'rgba(16, 185, 129, 0.22)';
+        ctx.lineWidth = Math.max(4.5, (isExt ? 24 : 15) * z);
+        ctx.stroke();
+
+        // 航道中轴虚线
+        ctx.setLineDash(isExt ? [Math.max(8, 18 * z), Math.max(5, 11 * z)] : [Math.max(5, 10 * z), Math.max(4, 8 * z)]);
+        ctx.strokeStyle = isExt ? '#e0f2fe' : '#a7f3d0';
+        ctx.lineWidth = Math.max(1.6, (isExt ? 3.8 : 2.6) * z);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 在航线中段绘制俯视货轮/渡轮图标（含尖船首、白色驾驶楼与集装箱甲板）
+        const shipIdxs = isExt ? [Math.floor(pts.length * 0.38), Math.floor(pts.length * 0.72)] : [Math.floor(pts.length * 0.5)];
+        for (const idx of shipIdxs) {
+          if (idx <= 0 || idx >= pts.length - 1) continue;
+          const a = renderer.worldToScreen(pts[idx].x, pts[idx].y);
+          const b = renderer.worldToScreen(pts[idx + 1].x, pts[idx + 1].y);
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+          const sl = Math.max(13, (isExt ? 46 : 30) * z);
+          const sw = Math.max(5.5, (isExt ? 15 : 10) * z);
+
+          ctx.save();
+          ctx.translate(a.x, a.y);
+          ctx.rotate(ang);
+          // 船尾白色尾流
+          ctx.beginPath();
+          ctx.moveTo(-sl * 0.45, -sw * 0.35);
+          ctx.lineTo(-sl * 1.05, -sw * 0.7);
+          ctx.lineTo(-sl * 1.05, sw * 0.7);
+          ctx.lineTo(-sl * 0.45, sw * 0.35);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.38)';
+          ctx.fill();
+
+          // 船体 + 尖船首
+          ctx.beginPath();
+          ctx.moveTo(-sl * 0.5, -sw * 0.5);
+          ctx.lineTo(sl * 0.25, -sw * 0.5);
+          ctx.lineTo(sl * 0.58, 0);
+          ctx.lineTo(sl * 0.25, sw * 0.5);
+          ctx.lineTo(-sl * 0.5, sw * 0.5);
+          ctx.closePath();
+          ctx.fillStyle = '#1e293b';
+          ctx.fill();
+          ctx.strokeStyle = isExt ? '#38bdf8' : '#34d399';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // 甲板彩色集装箱色块 + 船尾白色驾驶楼
+          ctx.fillStyle = isExt ? '#e8743b' : '#ebb949';
+          ctx.fillRect(-sl * 0.18, -sw * 0.32, sl * 0.36, sw * 0.64);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-sl * 0.44, -sw * 0.36, sl * 0.18, sw * 0.72);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // 2. 渲染外海国际航道门户标牌
+      if (this.openSeaGate) {
+        const gp = renderer.worldToScreen(this.openSeaGate.x, this.openSeaGate.y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(gp.x, gp.y, Math.max(8, 22 * z), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.32)';
+        ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        const tw = 164, th = 22;
+        const bx = Math.max(tw * 0.5 + 8, Math.min(renderer.canvas.width - tw * 0.5 - 8, gp.x));
+        const by = Math.max(82, Math.min(renderer.canvas.height - 20, gp.y - 24));
+        ctx.fillStyle = 'rgba(12, 74, 110, 0.92)';
+        ctx.fillRect(bx - tw * 0.5, by - th * 0.5, tw, th);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(bx - tw * 0.5, by - th * 0.5, tw, th);
+        ctx.fillStyle = '#f0f9ff';
+        ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.openSeaGate.label, bx, by);
+        ctx.restore();
+      }
+
+      // 3. 渲染二维港口码头（混凝土坪 + 黄色护岸线 + 红色岸桥 + 彩色集装箱堆场 + 回旋水域）
+      for (const port of this.ports) {
+        // 3a. 海侧回旋水域虚线圆（PIANC Turning Basin）
+        const tb = renderer.worldToScreen(port.turningBasin.x, port.turningBasin.y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(tb.x, tb.y, Math.max(9, port.turningBasin.r * z), 0, Math.PI * 2);
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.52)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // 3b. 码头主体（+Y 指向海侧 nx,ny；-Y 指向陆侧）
+        const cp = renderer.worldToScreen(port.x, port.y);
+        const wPx = Math.max(30, port.lengthM * z);
+        const dPx = Math.max(14, port.depthM * z);
+        ctx.save();
+        ctx.translate(cp.x, cp.y);
+        ctx.rotate(port.angle);
+
+        // 混凝土码头坪：严格遵循 3/4 在陆地 (-0.75*dPx..0) + 1/4 探入深水 (0..+0.25*dPx)
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-wPx * 0.5, -dPx * 0.75, wPx, dPx);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-wPx * 0.5, -dPx * 0.75, wPx, dPx);
+
+        // 深水护岸墙 + 黄色安全警示线（沿探入水中的前端泊位岸壁 y = +0.16..+0.25*dPx）
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(-wPx * 0.5, dPx * 0.17, wPx, dPx * 0.09);
+        ctx.fillStyle = '#ebb949';
+        ctx.fillRect(-wPx * 0.48, dPx * 0.11, wPx * 0.96, Math.max(1.5, dPx * 0.055));
+
+        // 彩色集装箱堆场（坐落在陆地侧 3/4 区间内）
+        const cols = port.kind === 'container_hub' ? 8 : 5;
+        const rows = 2;
+        const cw = (wPx * 0.84) / cols;
+        const ch = dPx * 0.15;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ctx.fillStyle = CONTAINER_COLORS[(r * 5 + c * 3) % CONTAINER_COLORS.length];
+            ctx.fillRect(-wPx * 0.42 + c * cw + 1, -dPx * 0.52 + r * (ch + 1.5), Math.max(2, cw - 2.2), Math.max(2, ch));
+          }
+        }
+
+        // 标志性红色集装箱岸桥俯视大梁（架设在探入水中的 1/4 前沿泊位上，悬臂伸向海面船位）
+        const crCnt = port.cranes || 2;
+        for (let i = 0; i < crCnt; i++) {
+          const cx = crCnt === 1 ? 0 : (-wPx * 0.36 + (wPx * 0.72) * (i / (crCnt - 1)));
+          ctx.fillStyle = '#d13f31';
+          ctx.fillRect(cx - Math.max(1.6, 4.5 * z), -dPx * 0.12, Math.max(3.2, 9 * z), dPx * 0.72);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(cx - Math.max(1.0, 2.6 * z), dPx * 0.14, Math.max(2.0, 5.2 * z), Math.max(2.0, 6 * z));
+        }
+
+        // 若支持港铁联运，在陆地后方绘制港内双股铁道
+        if (port.hasRailDock) {
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = Math.max(2.0, 4.5 * z);
+          ctx.beginPath();
+          ctx.moveTo(-wPx * 0.5, -dPx * 0.65);
+          ctx.lineTo(wPx * 0.5, -dPx * 0.65);
+          ctx.stroke();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = Math.max(0.8, 1.4 * z);
+          ctx.beginPath();
+          ctx.moveTo(-wPx * 0.5, -dPx * 0.68);
+          ctx.lineTo(wPx * 0.5, -dPx * 0.68);
+          ctx.moveTo(-wPx * 0.5, -dPx * 0.62);
+          ctx.lineTo(wPx * 0.5, -dPx * 0.62);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 3c. 水平清晰港口标牌
+        ctx.save();
+        const tagW = Math.max(122, port.label.length * 10.5);
+        const tagH = 22;
+        const ty = port.hasRailDock ? (cp.y + Math.max(24, dPx * 0.65) + 12) : (cp.y - Math.max(22, dPx * 0.85) - 10);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(cp.x - tagW * 0.5, ty - tagH * 0.5, tagW, tagH);
+        ctx.strokeStyle = port.accent;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(cp.x - tagW * 0.5, ty - tagH * 0.5, tagW, tagH);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(port.label, cp.x, ty);
+        ctx.restore();
+      }
+    }
+  }
+
+  window.MaritimeNetworkManager = MaritimeNetworkManager;
+})();
+
+</script>
+  <script>/* === planning/rail_network.js === */
+/**
+ * @file planning/rail_network.js
+ * @description 工业时代二维铁路网、多股道站场咽喉与各向异性代价场选线引擎（RailNetworkManager · v9.13.1）。
+ * 依据 TB 10098 / AREMA 铁路几何规范、Galin (2010) 各向异性代价场选线、OpenTTD 干支拓扑与 [AP-13] 复盘重构：
+ * 1) 彻底废除两点式直连样条，采用 120×120 各向异性代价场 A* 寻路：
+ *    - 地形坡度/山体/水域高代价（优先沿谷地、山麓与湖岸绕行，仅在必要处架桥/穿隧）；
+ *    - 弱张量场对齐引导（权重 0.22–0.36）：顺当地地形与街区张量主/次轴打折、45°斜切加罚；
+ *    - 客内货外拆迁梯度：原料货运线外绕高密住宅区，成品干线顺街区肌理低破坏切入市中心；
+ *    - 已有铁路共线复用折扣（0.28）：自然涌现「主干复线 + 支线 Y 型道岔并入」，告别星形射线面条网；
+ *    - 强转弯惩罚 + 大最小曲线半径（R >= 340–420m）平曲线松弛与缓和过渡平滑。
+ * 2) 站场朝向对齐当地张量主轴，借鉴二维单向双复线与多股道站场规范，在两端绘制真实 G1 扇形道岔咽喉区（Station Throat）。
+ * 3) 严格遵循 @AI_RULE_1（阶段事件触发，零每帧/每月全图轮询）与 @AI_RULE_6（零性能退化）。
+ * @version 9.15.3
+ */
+(function () {
+  function distPtToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-6) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  }
+
+  function evalCubicBezier(p0, p1, p2, p3, t) {
+    const u = 1 - t;
+    const uu = u * u, tt = t * t;
+    const uuu = uu * u, ttt = tt * t;
+    return {
+      x: uuu * p0.x + 3 * uu * t * p1.x + 3 * u * tt * p2.x + ttt * p3.x,
+      y: uuu * p0.y + 3 * uu * t * p1.y + 3 * u * tt * p2.y + ttt * p3.y,
+    };
+  }
+
+  function douglasPeucker(pts, eps) {
+    if (pts.length <= 2) return pts.slice();
+    let maxD = 0, idx = 0;
+    const a = pts[0], b = pts[pts.length - 1];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const d = distPtToSeg(pts[i].x, pts[i].y, a.x, a.y, b.x, b.y);
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > eps) {
+      const left = douglasPeucker(pts.slice(0, idx + 1), eps);
+      const right = douglasPeucker(pts.slice(idx), eps);
+      return left.slice(0, -1).concat(right);
+    }
+    return [a, b];
+  }
+
+  /**
+   * 铁路平曲线工程平滑器（TB 10098 原则：大半径圆曲线 + 缓和过渡 + 严格锁定两端咽喉切线）
+   * 1. 保留起终点及两端咽喉引出引导点，合并过近碎点防止压扁转弯半径；
+   * 2. 迭代松弛任何内角 < 138° 的急弯，确保列车大半径舒展拐弯；
+   * 3. 在每个拐点按最小曲线半径 R_min 做三次缓和圆角过渡并等距重采样。
+   */
+  function smoothRailAlignment(rawPts, minRadiusM, stepM = 34) {
+    if (!rawPts || rawPts.length <= 2) return rawPts ? rawPts.slice() : [];
+
+    // 1. 保留首 2 点与末 2 点（锁定咽喉切线），中间做 Douglas-Peucker + 最小间距过滤
+    const head = rawPts.slice(0, 2);
+    const tail = rawPts.slice(-2);
+    const mid = rawPts.length > 4 ? douglasPeucker(rawPts.slice(1, -1), 42) : rawPts.slice(1, -1);
+    const merged = [head[0], head[1]];
+    for (let i = 1; i < mid.length - 1; i++) {
+      const prev = merged[merged.length - 1];
+      if (Math.hypot(mid[i].x - prev.x, mid[i].y - prev.y) >= 190) {
+        merged.push({ x: mid[i].x, y: mid[i].y });
+      }
+    }
+    if (Math.hypot(tail[0].x - merged[merged.length - 1].x, tail[0].y - merged[merged.length - 1].y) >= 140) {
+      merged.push(tail[0]);
+    }
+    merged.push(tail[1]);
+
+    // 2. 迭代松弛内角 < 142° 的顶点（仅锁定精确咽喉端点 ctrl[0] 与 ctrl[last]，并保证首尾顺滑大弯）
+    const ctrl = merged.map((p) => ({ x: p.x, y: p.y }));
+    for (let iter = 0; iter < 10; iter++) {
+      let changed = false;
+      for (let i = 1; i < ctrl.length - 1; i++) {
+        const a = ctrl[i - 1], b = ctrl[i], c = ctrl[i + 1];
+        const v1x = a.x - b.x, v1y = a.y - b.y;
+        const v2x = c.x - b.x, v2y = c.y - b.y;
+        const l1 = Math.hypot(v1x, v1y) || 1, l2 = Math.hypot(v2x, v2y) || 1;
+        const dot = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (l1 * l2)));
+        const angDeg = Math.acos(dot) * (180 / Math.PI);
+        if (angDeg < 144) {
+          const pull = (i === 1 || i === ctrl.length - 2) ? 0.22 : (angDeg < 110 ? 0.46 : 0.30);
+          const mx = (a.x + c.x) * 0.5, my = (a.y + c.y) * 0.5;
+          ctrl[i].x += (mx - b.x) * pull;
+          ctrl[i].y += (my - b.y) * pull;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+
+    // 3. 拐点大半径缓和圆角（Clothoid-like 三次贝塞尔过渡）
+    const dense = [{ x: ctrl[0].x, y: ctrl[0].y }];
+    for (let i = 1; i < ctrl.length - 1; i++) {
+      const a = ctrl[i - 1], b = ctrl[i], c = ctrl[i + 1];
+      const v1x = a.x - b.x, v1y = a.y - b.y;
+      const v2x = c.x - b.x, v2y = c.y - b.y;
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      if (l1 < 10 || l2 < 10) {
+        dense.push({ x: b.x, y: b.y });
+        continue;
+      }
+      const u1x = v1x / l1, u1y = v1y / l1;
+      const u2x = v2x / l2, u2y = v2y / l2;
+      const dot = Math.max(-1, Math.min(1, u1x * u2x + u1y * u2y));
+      const ang = Math.acos(dot);
+      if (ang > Math.PI * 0.96) {
+        dense.push({ x: b.x, y: b.y });
+        continue;
+      }
+      // 根据转角计算切线长度 T = R * tan((pi - ang)/2)，限制不超过相邻臂长的 46%
+      const deflect = Math.PI - ang;
+      const idealT = minRadiusM * Math.tan(Math.min(1.15, deflect * 0.5));
+      const cut = Math.min(idealT, l1 * 0.46, l2 * 0.46, 520);
+      if (cut < 24) {
+        dense.push({ x: b.x, y: b.y });
+        continue;
+      }
+      const pStart = { x: b.x + u1x * cut, y: b.y + u1y * cut };
+      const pEnd = { x: b.x + u2x * cut, y: b.y + u2y * cut };
+      // 缓和曲线控制臂系数 0.62（曲率由 0 平滑增至峰值再回落至 0）
+      const pC1 = { x: pStart.x - u1x * cut * 0.62, y: pStart.y - u1y * cut * 0.62 };
+      const pC2 = { x: pEnd.x - u2x * cut * 0.62, y: pEnd.y - u2y * cut * 0.62 };
+      const segSteps = Math.max(8, Math.ceil((cut * 1.8) / stepM));
+      for (let s = 0; s <= segSteps; s++) {
+        dense.push(evalCubicBezier(pStart, pC1, pC2, pEnd, s / segSteps));
+      }
+    }
+    dense.push({ x: ctrl[ctrl.length - 1].x, y: ctrl[ctrl.length - 1].y });
+
+    // 4. 等距重采样（stepM）
+    const out = [dense[0]];
+    let carry = 0;
+    for (let i = 1; i < dense.length; i++) {
+      let ax = dense[i - 1].x, ay = dense[i - 1].y;
+      const bx = dense[i].x, by = dense[i].y;
+      let segLen = Math.hypot(bx - ax, by - ay);
+      if (segLen < 1e-4) continue;
+      const ux = (bx - ax) / segLen, uy = (by - ay) / segLen;
+      while (carry + segLen >= stepM) {
+        const take = stepM - carry;
+        ax += ux * take;
+        ay += uy * take;
+        segLen -= take;
+        out.push({ x: ax, y: ay });
+        carry = 0;
+      }
+      carry += segLen;
+    }
+    const last = dense[dense.length - 1];
+    if (Math.hypot(last.x - out[out.length - 1].x, last.y - out[out.length - 1].y) > 4) {
+      out.push({ x: last.x, y: last.y });
+    }
+    return out;
+  }
+
+  /**
+   * 最小二叉堆（用于 120×120 各向异性 A* 寻路，保证毫秒级完成）
+   */
+  class MinHeap {
+    constructor() { this.arr = []; }
+    get size() { return this.arr.length; }
+    push(item) {
+      const a = this.arr;
+      a.push(item);
+      let i = a.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (a[p].f <= a[i].f) break;
+        const tmp = a[p]; a[p] = a[i]; a[i] = tmp;
+        i = p;
+      }
+    }
+    pop() {
+      const a = this.arr;
+      if (a.length === 0) return null;
+      const top = a[0];
+      const last = a.pop();
+      if (a.length > 0) {
+        a[0] = last;
+        let i = 0;
+        const n = a.length;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, best = i;
+          if (l < n && a[l].f < a[best].f) best = l;
+          if (r < n && a[r].f < a[best].f) best = r;
+          if (best === i) break;
+          const tmp = a[i]; a[i] = a[best]; a[best] = tmp;
+          i = best;
+        }
+      }
+      return top;
+    }
+  }
+
+  // 8 邻域方向表（角度与步长）
+  const DIRS = [
+    { dx: 1, dy: 0, len: 1.0, ux: 1, uy: 0 },
+    { dx: 1, dy: 1, len: Math.SQRT2, ux: Math.SQRT1_2, uy: Math.SQRT1_2 },
+    { dx: 0, dy: 1, len: 1.0, ux: 0, uy: 1 },
+    { dx: -1, dy: 1, len: Math.SQRT2, ux: -Math.SQRT1_2, uy: Math.SQRT1_2 },
+    { dx: -1, dy: 0, len: 1.0, ux: -1, uy: 0 },
+    { dx: -1, dy: -1, len: Math.SQRT2, ux: -Math.SQRT1_2, uy: -Math.SQRT1_2 },
+    { dx: 0, dy: -1, len: 1.0, ux: 0, uy: -1 },
+    { dx: 1, dy: -1, len: Math.SQRT2, ux: Math.SQRT1_2, uy: -Math.SQRT1_2 },
+  ];
+
+  class RailNetworkManager {
+    constructor(field) {
+      this.field = field;
+      this.stations = [];      // { id, key, kind, label, x, y, angle, tracks, lengthM, widthM, throatLen, westThroat, eastThroat, throatCurves, demolished }
+      this.lines = [];         // { id, kind, fromId, toId, label, cargo, pts, lengthKm, sinuosity, minRadiusM, bridges, tunnels, demolished }
+      this.junctions = [];     // { x, y, angle, kind } 干支 Y 型道岔汇入点
+      this.totalDemolished = 0;
+      this.showRail = true;
+      this.showCargoFlow = true;
+      this._stationByKey = new Map();
+      this._destroyedStationKeys = new Set();
+      this._lineByPair = new Set();
+      this._nextId = 910000;
+      this._assemblyCenter = null;
+      this._cbdCenter = null;
+      this._mainCenter = null;
+      this._lastSyncMonth = -1;
+
+      // 120×120 各向异性铁路代价场网格（按需构建，仅在新增线路时更新占用掩码）
+      this._gridDim = 120;
+      this._gridHalf = 5600;
+      this._cellM = (this._gridHalf * 2) / this._gridDim;
+      this._railOcc = new Uint8Array(this._gridDim * this._gridDim);
+      this._costCacheMonth = -1;
+      this._baseCostRaw = null;
+      this._baseCostDist = null;
+      this._tensorDirX = null;
+      this._tensorDirY = null;
+    }
+
+    clear() {
+      this.stations = [];
+      this.lines = [];
+      this.junctions = [];
+      this.totalDemolished = 0;
+      this._stationByKey.clear();
+      if (this._destroyedStationKeys) this._destroyedStationKeys.clear();
+      this._lineByPair.clear();
+      this._assemblyCenter = null;
+      this._cbdCenter = null;
+      this._mainCenter = null;
+      this._lastSyncMonth = -1;
+      this._railOcc.fill(0);
+      this._costCacheMonth = -1;
+      this._baseCostRaw = null;
+      this._baseCostDist = null;
+    }
+
+    _worldToCell(x, y) {
+      const dim = this._gridDim, half = this._gridHalf;
+      const gx = Math.max(0, Math.min(dim - 1, Math.floor(((x + half) / (half * 2)) * dim)));
+      const gy = Math.max(0, Math.min(dim - 1, Math.floor(((y + half) / (half * 2)) * dim)));
+      return { gx, gy, idx: gy * dim + gx };
+    }
+
+    _cellToWorld(gx, gy) {
+      const dim = this._gridDim, half = this._gridHalf;
+      return {
+        x: -half + (gx + 0.5) * ((half * 2) / dim),
+        y: -half + (gy + 0.5) * ((half * 2) / dim),
+      };
+    }
+
+    /**
+     * 采样某点处的当地张量主轴方向（用于车站落位与弱张量场对齐）。
+     */
+    _sampleLocalTensorAngle(x, y, fallbackAngle = 0) {
+      if (!this.field || !this.field.sample) return fallbackAngle;
+      const t = this.field.sample(x, y);
+      if (!t || !t.getMajor) return fallbackAngle;
+      const maj = t.getMajor();
+      if (!maj || (Math.abs(maj.x) < 1e-4 && Math.abs(maj.y) < 1e-4)) return fallbackAngle;
+      return Math.atan2(maj.y, maj.x);
+    }
+
+    /**
+     * 预构建 120×120 铁路各向异性代价场缓存（地形坡度/水域/山体 + 公园 + 客内货外拆迁梯度 + 张量主轴向量）。
+     */
+    _ensureCostField(sim) {
+      if (this._baseCostRaw && this._costCacheMonth === sim.totalMonths) return;
+      const dim = this._gridDim;
+      const n = dim * dim;
+      if (!this._baseCostRaw) {
+        this._baseCostRaw = new Float32Array(n);
+        this._baseCostDist = new Float32Array(n);
+        this._tensorDirX = new Float32Array(n);
+        this._tensorDirY = new Float32Array(n);
+      }
+
+      const tm = this.field.terrain;
+      const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
+      const feats = (tm && tm.features) || [];
+
+      for (let gy = 0; gy < dim; gy++) {
+        for (let gx = 0; gx < dim; gx++) {
+          const idx = gy * dim + gx;
+          const wp = this._cellToWorld(gx, gy);
+
+          // 1. 采样当地张量主轴（用于弱张量场对齐引导）
+          const ang = this._sampleLocalTensorAngle(wp.x, wp.y, 0);
+          this._tensorDirX[idx] = Math.cos(ang);
+          this._tensorDirY[idx] = Math.sin(ang);
+
+          let terrCost = 1.0;
+
+          // 2. 地形水域 / 山体 / 坡度代价（优先沿谷地、山麓与水岸绕行）
+          if (bf && bf._toIdx) {
+            const bi = bf._toIdx(wp.x, wp.y);
+            if (bi >= 0) {
+              if (bf.waterMask && bf.waterMask[bi] >= 1) {
+                // 真实工程经济学造价（单位：亿元/km，以陆地基准 1.0 亿/km 归一化）：
+                // 500m-1km 窄海峡跨海桥 ≈ 6.5 亿/km（仅当绕陆 > 6.5 倍距离时才经济可行）；
+                // 宽阔深海跨海段 ≈ 13.5 亿/km（杭州湾/平潭海峡/海底隧道实测造价，自动放弃宽海改绕陆地）
+                const biN = bf._toIdx(wp.x, wp.y - this._cellM * 2.2);
+                const biS = bf._toIdx(wp.x, wp.y + this._cellM * 2.2);
+                const biE = bf._toIdx(wp.x + this._cellM * 2.2, wp.y);
+                const biW = bf._toIdx(wp.x - this._cellM * 2.2, wp.y);
+                const deepSea = (biN >= 0 && bf.waterMask[biN] >= 1) && (biS >= 0 && bf.waterMask[biS] >= 1)
+                  && (biE >= 0 && bf.waterMask[biE] >= 1) && (biW >= 0 && bf.waterMask[biW] >= 1);
+                terrCost += deepSea ? 13.5 : 6.5;
+              } else if (bf.mountainMask && bf.mountainMask[bi] === 1) {
+                terrCost += 13.5; // 山体高造价，优先绕山麓/垭口
+              }
+              if (bf.heightMap) {
+                const h0 = bf.heightMap[bi] || 0;
+                const biR = bf._toIdx(wp.x + this._cellM, wp.y);
+                const biD = bf._toIdx(wp.x, wp.y + this._cellM);
+                const hx = biR >= 0 ? Math.abs((bf.heightMap[biR] || 0) - h0) : 0;
+                const hy = biD >= 0 ? Math.abs((bf.heightMap[biD] || 0) - h0) : 0;
+                const slope = Math.hypot(hx, hy);
+                // 限制坡度惩罚：陡坡陡增成本，引导线路沿等高线走缓坡
+                terrCost += Math.min(10.0, slope * 32.0);
+              }
+            }
+          }
+
+          // 3. 城市公园/湖泊/绿地避让
+          for (let f = 0; f < feats.length; f++) {
+            const ft = feats[f];
+            const r = ft.radius || ft.r || 120;
+            const d = Math.hypot(wp.x - ft.x, wp.y - ft.y);
+            if (d < r * 1.08) {
+              terrCost += ft.type === 'crater' ? 400.0 : (ft.kind === 'lake' || ft.type === 'lake' ? 14.0 : 6.5);
+              break;
+            }
+          }
+
+          // 4. 建成区密度与「贴建筑边缘走廊优先 + 市中心高拆迁」真实经济学梯度（亿元/km）：
+          //    - 建筑边缘走廊 (dens ∈ [0.10, 0.36])：折扣至 0.78×，鼓励贴城边修建、既免硬拆又免跨海！
+          //    - 高密市中心 (dens > 0.42)：征拆造价升至 2.8~5.0 亿/km（仍低于宽海跨海 13.5 亿/km）
+          const dens = this.field.urbanDensity ? Math.max(0, Math.min(1, this.field.urbanDensity(wp.x, wp.y))) : 0;
+          const isUrbanEdge = terrCost <= 1.2 && dens >= 0.10 && dens <= 0.36;
+          const edgeMul = isUrbanEdge ? 0.78 : 1.0;
+          const coreDemRaw = dens > 0.38 ? Math.pow((dens - 0.38) / 0.62, 1.5) * 4.8 : 0;
+          const coreDemDist = dens > 0.42 ? Math.pow((dens - 0.42) / 0.58, 1.4) * 3.0 : 0;
+          this._baseCostRaw[idx] = terrCost * edgeMul + coreDemRaw;
+          this._baseCostDist[idx] = terrCost * edgeMul + coreDemDist;
+        }
+      }
+      this._costCacheMonth = sim.totalMonths;
+    }
+
+    /**
+     * 各向异性代价场 A* 寻路：
+     * - 融合地形坡度/水域/山体 + 客内货外拆迁代价
+     * - 弱张量场对齐引导（权重 0.24~0.34：顺街区/山麓张量主次轴打折，45°斜切加罚）
+     * - 已有铁路共线复用折扣（0.28）：自然涌现「主干复线 + 支线 Y 型道岔并入」
+     * - 强转弯角度惩罚 + 两端咽喉切线强制顺向进出
+     */
+    _findAnisotropicRailPath(startPt, startDir, endPt, endDir, kind, sim) {
+      this._ensureCostField(sim);
+      const dim = this._gridDim;
+      const cellM = this._cellM;
+      const baseCost = kind === 'raw_gather' ? this._baseCostRaw : this._baseCostDist;
+      const reuseDiscount = kind === 'raw_gather' ? 0.26 : 0.42;
+      const tensorWeight = kind === 'raw_gather' ? 0.20 : 0.24;
+
+      // 从咽喉点沿切线外推 1.25 格作为 A* 起终点，保证出站与进站首尾顺直平滑
+      const bfCheck = this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active ? this.field.terrain.bayField : null;
+      const safeLead = (pt, dir, sign) => {
+        for (const mult of [2.1, 1.2, 0.55, 0.0]) {
+          const cx = pt.x + dir.x * cellM * mult * sign;
+          const cy = pt.y + dir.y * cellM * mult * sign;
+          if (!bfCheck || !bfCheck._toIdx) return { x: cx, y: cy };
+          const bi = bfCheck._toIdx(cx, cy);
+          if (bi < 0 || bfCheck.waterMask[bi] === 0) return { x: cx, y: cy };
+        }
+        return { x: pt.x, y: pt.y };
+      };
+      const sWorld = safeLead(startPt, startDir, 1);
+      const eWorld = safeLead(endPt, endDir, -1);
+
+      const sc = this._worldToCell(sWorld.x, sWorld.y);
+      const ec = this._worldToCell(eWorld.x, eWorld.y);
+      if (sc.idx === ec.idx) {
+        return [startPt, sWorld, eWorld, endPt];
+      }
+
+      // 状态空间：(cellIdx * 8 + dirIdx)，共 120*120*8 = 115,200 态
+      const totalStates = dim * dim * 8;
+      const gScore = new Float32Array(totalStates);
+      gScore.fill(1e12);
+      const parentState = new Int32Array(totalStates);
+      parentState.fill(-1);
+      const closed = new Uint8Array(totalStates);
+
+      // 计算与 startDir 最接近的初始离散方向
+      let initDir = 0, bestDot = -2;
+      for (let d = 0; d < 8; d++) {
+        const dot = DIRS[d].ux * startDir.x + DIRS[d].uy * startDir.y;
+        if (dot > bestDot) { bestDot = dot; initDir = d; }
+      }
+      let targetDir = 0; bestDot = -2;
+      for (let d = 0; d < 8; d++) {
+        const dot = DIRS[d].ux * endDir.x + DIRS[d].uy * endDir.y;
+        if (dot > bestDot) { bestDot = dot; targetDir = d; }
+      }
+
+      const heap = new MinHeap();
+      const hMinCost = 1.25; // 略保守启发式，确保快速收敛且保持走廊优美
+      const initState = sc.idx * 8 + initDir;
+      gScore[initState] = 0;
+      const h0 = Math.hypot(ec.gx - sc.gx, ec.gy - sc.gy) * hMinCost;
+      heap.push({ state: initState, f: h0 });
+
+      let bestGoalState = -1;
+      let expanded = 0;
+      const maxExpand = 95000;
+
+      while (heap.size > 0 && expanded < maxExpand) {
+        const cur = heap.pop();
+        const st = cur.state;
+        if (closed[st]) continue;
+        closed[st] = 1;
+        expanded++;
+
+        const cIdx = st >> 3;
+        const cDir = st & 7;
+        const cgx = cIdx % dim;
+        const cgy = (cIdx / dim) | 0;
+
+        if (cIdx === ec.idx) {
+          // 到达终点格时检查进站方向是否顺向（禁止 180° 倒插进站）
+          const dotEnd = DIRS[cDir].ux * endDir.x + DIRS[cDir].uy * endDir.y;
+          if (dotEnd >= -0.25 || bestGoalState === -1) {
+            bestGoalState = st;
+            if (dotEnd >= 0.35) break;
+          }
+          continue;
+        }
+
+        const curG = gScore[st];
+        const distToGoal = Math.hypot(ec.gx - cgx, ec.gy - cgy);
+
+        // 仅允许顺向（0°）与 ±45° 转向（严禁 90°/135°/180° 急折，符合铁路大半径物理常识）
+        for (let turn = -1; turn <= 1; turn++) {
+          const nDir = (cDir + turn + 8) & 7;
+          const dInfo = DIRS[nDir];
+          const ngx = cgx + dInfo.dx;
+          const ngy = cgy + dInfo.dy;
+          if (ngx < 1 || ngx >= dim - 1 || ngy < 1 || ngy >= dim - 1) continue;
+
+          const nIdx = ngy * dim + ngx;
+          const nState = nIdx * 8 + nDir;
+          if (closed[nState]) continue;
+
+          // 基础地形 + 拆迁代价
+          let cellC = baseCost[nIdx];
+          // 已有铁路共线复用折扣（自然合并为干线 + Y 型道岔）
+          if (this._railOcc[nIdx] > 0) {
+            cellC *= reuseDiscount;
+          }
+
+          // 弱张量场对齐折扣/惩罚（顺街区/等高线主次轴打折，45°斜切加罚）
+          const tx = this._tensorDirX[nIdx], ty = this._tensorDirY[nIdx];
+          const dotMaj = Math.abs(dInfo.ux * tx + dInfo.uy * ty);
+          const dotMin = Math.abs(dInfo.ux * -ty + dInfo.uy * tx);
+          const align = Math.max(dotMaj, dotMin); // [0.707, 1.0]
+          const misalign = (1.0 - align) / 0.2929; // [0, 1]
+          const tensorMul = 1.0 + tensorWeight * (misalign - 0.35);
+
+          // 铁路大半径转弯惩罚（鼓励长直段 + 舒缓大弯，杜绝锯齿抖动）
+          const turnPen = turn === 0 ? 0 : 0.62;
+
+          // 临近目标站时柔和引导对准进站咽喉切线
+          let approachPen = 0;
+          if (distToGoal < 3.5) {
+            const dotT = DIRS[nDir].ux * endDir.x + DIRS[nDir].uy * endDir.y;
+            if (dotT < 0.2) approachPen = 1.8 * (0.2 - dotT);
+          }
+
+          const stepCost = dInfo.len * cellC * tensorMul + turnPen + approachPen;
+          const ng = curG + stepCost;
+          if (ng < gScore[nState]) {
+            gScore[nState] = ng;
+            parentState[nState] = st;
+            const nh = Math.hypot(ec.gx - ngx, ec.gy - ngy) * hMinCost;
+            heap.push({ state: nState, f: ng + nh });
+          }
+        }
+      }
+
+      if (bestGoalState === -1) {
+        // 极端兜底：带中点法向偏移的温和弧线（绝不走死直线）
+        const mx = (startPt.x + endPt.x) * 0.5, my = (startPt.y + endPt.y) * 0.5;
+        const d = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y) || 1;
+        const nx = -(endPt.y - startPt.y) / d, ny = (endPt.x - startPt.x) / d;
+        return [startPt, sWorld, { x: mx + nx * d * 0.12, y: my + ny * d * 0.12 }, eWorld, endPt];
+      }
+
+      // 回溯 A* 网格路径并识别与已有干线的 Y 型共线交汇点
+      const chain = [];
+      let curS = bestGoalState;
+      let prevOnExisting = false;
+      while (curS !== -1) {
+        const cIdx = curS >> 3;
+        const gx = cIdx % dim, gy = (cIdx / dim) | 0;
+        const wp = this._cellToWorld(gx, gy);
+        const onEx = this._railOcc[cIdx] > 0;
+        if (onEx !== prevOnExisting && chain.length > 2) {
+          this._recordJunctionCandidate(wp.x, wp.y, DIRS[curS & 7]);
+        }
+        prevOnExisting = onEx;
+        chain.push(wp);
+        curS = parentState[curS];
+      }
+      chain.reverse();
+
+      // 拼接精确咽喉端点与引导点
+      const fullRaw = [startPt, sWorld];
+      for (let i = 1; i < chain.length - 1; i++) fullRaw.push(chain[i]);
+      fullRaw.push(eWorld, endPt);
+      return fullRaw;
+    }
+
+    _recordJunctionCandidate(x, y, dirInfo) {
+      for (const j of this.junctions) {
+        if (Math.hypot(j.x - x, j.y - y) < 260) return;
+      }
+      for (const st of this.stations) {
+        if (Math.hypot(st.x - x, st.y - y) < st.lengthM * 0.9 + 120) return;
+      }
+      this.junctions.push({
+        x, y,
+        angle: Math.atan2(dirInfo.uy, dirInfo.ux),
+        kind: 'y_turnout',
+      });
+    }
+
+    _markRailOccupancy(pts) {
+      for (let i = 0; i < pts.length; i++) {
+        const c = this._worldToCell(pts[i].x, pts[i].y);
+        this._railOcc[c.idx] = 1;
+      }
+    }
+
+    /**
+     * 为曲线点列标注高程属性（ground / bridge / tunnel）并核算最小实测曲率半径。
+     */
+    _annotateAndAudit(pts) {
+      const bf = this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active
+        ? this.field.terrain.bayField : null;
+      const feats = (this.field.terrain && this.field.terrain.features) || [];
+      let bridges = 0, tunnels = 0, minRadiusM = Infinity;
+
+      const out = pts.map((p) => {
+        let elev = 'ground';
+        if (bf && bf._toIdx) {
+          const bi = bf._toIdx(p.x, p.y);
+          if (bi >= 0) {
+            if (bf.waterMask && bf.waterMask[bi] >= 1) { elev = 'bridge'; bridges++; }
+            else if (bf.mountainMask && bf.mountainMask[bi] === 1) { elev = 'tunnel'; tunnels++; }
+          }
+        }
+        if (elev === 'ground') {
+          for (let f = 0; f < feats.length; f++) {
+            const ft = feats[f];
+            if ((ft.kind === 'lake' || ft.type === 'lake') && Math.hypot(p.x - ft.x, p.y - ft.y) < (ft.radius || ft.r || 100)) {
+              elev = 'bridge'; bridges++; break;
+            }
+          }
+        }
+        return { x: p.x, y: p.y, elev };
+      });
+
+      // 三点外接圆曲率半径校验（间隔 2 采样点消除离散抖动）
+      for (let i = 2; i < out.length - 2; i++) {
+        const a = out[i - 2], b = out[i], c = out[i + 2];
+        const ab = Math.hypot(b.x - a.x, b.y - a.y);
+        const bc = Math.hypot(c.x - b.x, c.y - b.y);
+        const ca = Math.hypot(a.x - c.x, a.y - c.y);
+        const area2 = Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+        if (area2 > 1e-2) {
+          const R = (ab * bc * ca) / (2 * area2);
+          if (R < minRadiusM) minRadiusM = R;
+        }
+      }
+      return { pts: out, bridges, tunnels, minRadiusM: Number.isFinite(minRadiusM) ? Math.round(minRadiusM) : 9999 };
+    }
+
+    /**
+     * 发展起来后再拆迁：清除站场（含两端咽喉区）与地面铁路红线（±22m）内冲突的次干/支路，
+     * 保留主干道（以立体跨线桥/下穿立交处理）。
+     */
+    _demolishForStation(st, sim) {
+      if (!sim || !sim.plannedSegments) return 0;
+      const cosA = Math.cos(st.angle), sinA = Math.sin(st.angle);
+      const hw = st.lengthM * 0.55 + st.throatLen * 0.85;
+      const hh = st.widthM * 0.65;
+      let cnt = 0;
+      for (let i = 0; i < sim.plannedSegments.length; i++) {
+        const seg = sim.plannedSegments[i];
+        if (seg.state !== 'built' && seg.state !== 'planned') continue;
+        if (seg.tier === 'major' && seg.road && seg.road.isIndustrialConnector) continue;
+        const mx = (seg.a.x + seg.b.x) * 0.5, my = (seg.a.y + seg.b.y) * 0.5;
+        const dx = mx - st.x, dy = my - st.y;
+        const lx = dx * cosA + dy * sinA;
+        const ly = -dx * sinA + dy * cosA;
+        if (Math.abs(lx) <= hw && Math.abs(ly) <= hh) {
+          seg.state = 'cancelled';
+          seg.demolishedByRail = true;
+          cnt++;
+        }
+      }
+      st.demolished = (st.demolished || 0) + cnt;
+      this.totalDemolished += cnt;
+      if (cnt > 0 && sim._graphDirty !== undefined) sim._graphDirty = true;
+      return cnt;
+    }
+
+    _demolishAlongLine(pts, sim) {
+      if (!sim || !sim.plannedSegments || !pts || pts.length < 2) return 0;
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+      for (const p of pts) {
+        if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+      }
+      const pad = 26;
+      let cnt = 0;
+      for (let i = 0; i < sim.plannedSegments.length; i++) {
+        const seg = sim.plannedSegments[i];
+        if (seg.state !== 'built' && seg.state !== 'planned') continue;
+        if (seg.tier === 'major') continue; // 主干道立体交叉
+        const mx = (seg.a.x + seg.b.x) * 0.5, my = (seg.a.y + seg.b.y) * 0.5;
+        if (mx < minX - pad || mx > maxX + pad || my < minY - pad || my > maxY + pad) continue;
+        for (let k = 0; k < pts.length - 1; k += 2) {
+          const pA = pts[k], pB = pts[Math.min(pts.length - 1, k + 2)];
+          if (pA.elev === 'tunnel' || pA.elev === 'bridge') continue;
+          if (distPtToSeg(mx, my, pA.x, pA.y, pB.x, pB.y) <= 22) {
+            seg.state = 'cancelled';
+            seg.demolishedByRail = true;
+            cnt++;
+            break;
+          }
+        }
+      }
+      this.totalDemolished += cnt;
+      if (cnt > 0 && sim._graphDirty !== undefined) sim._graphDirty = true;
+      return cnt;
+    }
+
+    /**
+     * 构建多股道站场及其两端 G1 扇形道岔咽喉区（借鉴 steam_train_port_airport_v2_1_web.zip 站台咽喉规范）。
+     */
+    _ensureStation(key, cfg, sim) {
+      if (this._destroyedStationKeys && this._destroyedStationKeys.has(key)) return null;
+      if (this._stationByKey.has(key)) return this._stationByKey.get(key);
+      // 车站朝向严格顺应当地张量主轴，彻底杜绝站台死瞄目的地导致直尺射线！
+      const angle = cfg.angle !== undefined ? cfg.angle : this._sampleLocalTensorAngle(cfg.x, cfg.y, 0);
+      const cosA = Math.cos(angle), sinA = Math.sin(angle);
+      const lengthM = cfg.lengthM || 165;
+      const widthM = cfg.widthM || 42;
+      const tracks = cfg.tracks || 2;
+      const throatLen = tracks >= 5 ? 96 : tracks >= 3 ? 78 : 58;
+      const halfL = lengthM * 0.5;
+
+      const toWorld = (lx, ly) => ({
+        x: cfg.x + lx * cosA - ly * sinA,
+        y: cfg.y + lx * sinA + ly * cosA,
+      });
+
+      const westThroat = toWorld(-(halfL + throatLen), 0);
+      const eastThroat = toWorld(halfL + throatLen, 0);
+
+      // 预生成两端扇形道岔咽喉曲线（每条股道端点经 G1 三次贝塞尔平滑收束至咽喉点）
+      const throatCurves = [];
+      for (let t = 0; t < tracks; t++) {
+        const ly = tracks === 1 ? 0 : (-widthM * 0.34 + (widthM * 0.68) * (t / (tracks - 1)));
+        // 西咽喉：westThroat -> (-halfL, ly)
+        const wP0 = westThroat;
+        const wP3 = toWorld(-halfL, ly);
+        const wP1 = toWorld(-(halfL + throatLen * 0.52), 0);
+        const wP2 = toWorld(-(halfL + throatLen * 0.42), ly);
+        // 东咽喉：(halfL, ly) -> eastThroat
+        const eP0 = toWorld(halfL, ly);
+        const eP3 = eastThroat;
+        const eP1 = toWorld(halfL + throatLen * 0.42, ly);
+        const eP2 = toWorld(halfL + throatLen * 0.52, 0);
+
+        const wPts = [], ePts = [];
+        for (let s = 0; s <= 10; s++) {
+          wPts.push(evalCubicBezier(wP0, wP1, wP2, wP3, s / 10));
+          ePts.push(evalCubicBezier(eP0, eP1, eP2, eP3, s / 10));
+        }
+        throatCurves.push(wPts, ePts);
+      }
+
+      const st = {
+        id: this._nextId++,
+        key,
+        kind: cfg.kind,
+        label: cfg.label,
+        x: cfg.x,
+        y: cfg.y,
+        angle,
+        dirX: cosA,
+        dirY: sinA,
+        tracks,
+        lengthM,
+        widthM,
+        throatLen,
+        westThroat,
+        eastThroat,
+        throatCurves,
+        accent: cfg.accent || '#38bdf8',
+        demolished: 0,
+      };
+      this.stations.push(st);
+      this._stationByKey.set(key, st);
+      this._demolishForStation(st, sim);
+      return st;
+    }
+
+    /**
+     * 自动选择两座车站最顺向的进出咽喉端，运行各向异性代价场 A* + 大半径平曲线平滑。
+     */
+    _ensureLine(stFrom, stTo, kind, cargo, sim) {
+      if (!stFrom || !stTo) return null;
+      const pairKey = `${stFrom.key}->${stTo.key}`;
+      if (this._lineByPair.has(pairKey)) return null;
+      this._lineByPair.add(pairKey);
+
+      const dx = stTo.x - stFrom.x, dy = stTo.y - stFrom.y;
+      const chordM = Math.hypot(dx, dy) || 1;
+      const ux = dx / chordM, uy = dy / chordM;
+
+      // 选择朝向目标最顺向的出发咽喉端与接入咽喉端
+      const fromEast = (stFrom.dirX * ux + stFrom.dirY * uy) >= 0;
+      const startPt = fromEast ? stFrom.eastThroat : stFrom.westThroat;
+      const startDir = fromEast ? { x: stFrom.dirX, y: stFrom.dirY } : { x: -stFrom.dirX, y: -stFrom.dirY };
+
+      const toWest = (stTo.dirX * ux + stTo.dirY * uy) >= 0;
+      const endPt = toWest ? stTo.westThroat : stTo.eastThroat;
+      const endDir = toWest ? { x: stTo.dirX, y: stTo.dirY } : { x: -stTo.dirX, y: -stTo.dirY };
+
+      // 1. 各向异性代价场 A* 寻路（含弱张量场引导 + 地形避让 + 共线复用 + 曲率约束）
+      const rawPath = this._findAnisotropicRailPath(startPt, startDir, endPt, endDir, kind, sim);
+
+      // 2. 铁路大半径平曲线与缓和曲线平滑拟合
+      const minRadius = kind === 'goods_dist' ? 420 : 340;
+      const smoothPts = smoothRailAlignment(rawPath, minRadius, 34);
+
+      // 2b. 若 A* 原始路径为纯陆地绕行，则消除平滑倒圆的「凹湾切弦入水」，并以高斯宽窗柔和推回干岸，
+      //     随后做硬性最小曲线半径 R_min >= 290m 保护（防止推岸产生报废急弯！）
+      const bfSafe = this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active ? this.field.terrain.bayField : null;
+      if (bfSafe && bfSafe._toIdx) {
+        let rawWaterCnt = 0;
+        for (const rp of rawPath) {
+          const bi = bfSafe._toIdx(rp.x, rp.y);
+          if (bi >= 0 && bfSafe.waterMask[bi] >= 1) rawWaterCnt++;
+        }
+        if (rawWaterCnt === 0) {
+          for (let pass = 0; pass < 6; pass++) {
+            let moved = false;
+            for (let i = 2; i < smoothPts.length - 2; i++) {
+              const p = smoothPts[i];
+              const bi = bfSafe._toIdx(p.x, p.y);
+              if (bi < 0 || bfSafe.waterMask[bi] === 0) continue;
+              // 朝 8 方向搜索最近干岸方向并施加高斯宽窗（±4点）柔顺平移，严防局部死折！
+              let bestDx = 0, bestDy = 0, foundDry = false;
+              for (let rad = 32; rad <= 260 && !foundDry; rad += 32) {
+                for (let a = 0; a < 8; a++) {
+                  const ang = (a * Math.PI) / 4;
+                  const tx = p.x + Math.cos(ang) * rad, ty = p.y + Math.sin(ang) * rad;
+                  const tbi = bfSafe._toIdx(tx, ty);
+                  if (tbi >= 0 && bfSafe.waterMask[tbi] === 0 && bfSafe.mountainMask[tbi] === 0) {
+                    bestDx = Math.cos(ang) * 38; bestDy = Math.sin(ang) * 38; foundDry = true; break;
+                  }
+                }
+              }
+              if (foundDry) {
+                for (let k = -4; k <= 4; k++) {
+                  const j = i + k;
+                  if (j <= 1 || j >= smoothPts.length - 2) continue;
+                  const w = Math.exp(-(k * k) / 6.0);
+                  smoothPts[j].x += bestDx * w;
+                  smoothPts[j].y += bestDy * w;
+                }
+                moved = true;
+              }
+            }
+            if (!moved) break;
+            // 硬性曲率保底平滑（防推岸折出 R < 290m 报废弯道，且严禁把点拉回水里）
+            for (let sp = 0; sp < 4; sp++) {
+              for (let i = 2; i < smoothPts.length - 2; i++) {
+                const nx = smoothPts[i].x * 0.50 + (smoothPts[i - 1].x + smoothPts[i + 1].x) * 0.25;
+                const ny = smoothPts[i].y * 0.50 + (smoothPts[i - 1].y + smoothPts[i + 1].y) * 0.25;
+                const nbi = bfSafe._toIdx(nx, ny);
+                if (nbi < 0 || bfSafe.waterMask[nbi] === 0) {
+                  smoothPts[i].x = nx; smoothPts[i].y = ny;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 3. 标注桥隧与曲率审计
+      const audited = this._annotateAndAudit(smoothPts);
+      const pts = audited.pts;
+
+      let lenM = 0;
+      for (let i = 1; i < pts.length; i++) lenM += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+
+      // 4. 登记已建走廊占用（供后续线路共线复用，涌现干支分叉）与发展后拆迁
+      this._markRailOccupancy(pts);
+      const dem = this._demolishAlongLine(pts, sim);
+
+      const line = {
+        id: this._nextId++,
+        kind,
+        fromId: stFrom.id,
+        toId: stTo.id,
+        fromLabel: stFrom.label,
+        toLabel: stTo.label,
+        cargo,
+        pts,
+        lengthKm: +(lenM / 1000).toFixed(2),
+        sinuosity: +(lenM / Math.max(1, chordM)).toFixed(3),
+        minRadiusM: audited.minRadiusM,
+        bridges: audited.bridges,
+        tunnels: audited.tunnels,
+        demolished: dem,
+        buildProgress: 0.08, // 铁路蓝图起步（后续逐月缓慢铺轨，工期慢于高速）
+        state: 'blueprint',
+      };
+      this.lines.push(line);
+      return line;
+    }
+
+    /**
+     * 核打击 / 战乱 / 框选拆除：彻底摧毁命中区域内的火车站枢纽、乡镇小站、道岔与铁轨路段，
+     * 对被截断的幸存铁路保留外侧残段（真实炸断缺口），并清除旧走廊占用与代价缓存。
+     */
+    destroyInArea(pred) {
+      let removedStations = 0;
+      let removedLineSegs = 0;
+      const destroyedIds = new Set();
+
+      // 1. 摧毁落入爆心/拆毁区的火车站（中心枢纽与乡镇小站）
+      const keptStations = [];
+      for (const st of this.stations) {
+        const hit = pred(st.x, st.y)
+          || (st.westThroat && pred(st.westThroat.x, st.westThroat.y))
+          || (st.eastThroat && pred(st.eastThroat.x, st.eastThroat.y));
+        if (hit) {
+          destroyedIds.add(st.id);
+          this._stationByKey.delete(st.key);
+          this._destroyedStationKeys.add(st.key);
+          removedStations++;
+        } else {
+          keptStations.push(st);
+        }
+      }
+      this.stations = keptStations;
+
+      // 2. 摧毁或炸断落入爆心/拆毁区的铁轨线路（按点裁剪形成真实断轨缺口！）
+      const nextLines = [];
+      for (const ln of this.lines) {
+        const endDestroyed = destroyedIds.has(ln.fromId) || destroyedIds.has(ln.toId);
+        const pts = ln.pts || [];
+        let anyHit = false;
+        const pieces = [];
+        let cur = [];
+        for (let i = 0; i < pts.length; i++) {
+          const pt = pts[i];
+          if (pred(pt.x, pt.y)) {
+            anyHit = true;
+            removedLineSegs++;
+            if (cur.length >= 2) pieces.push(cur);
+            cur = [];
+          } else {
+            cur.push(pt);
+          }
+        }
+        if (cur.length >= 2) pieces.push(cur);
+
+        if (!anyHit && !endDestroyed) {
+          nextLines.push(ln);
+        } else if (anyHit || endDestroyed) {
+          // 保留未被核爆抹平的外侧残段铁轨（若整条线全被抹平或两端全毁且极短则彻底清除）
+          for (let pIdx = 0; pIdx < pieces.length; pIdx++) {
+            const pc = pieces[pIdx];
+            if (pc.length < 4) continue;
+            nextLines.push(Object.assign({}, ln, {
+              id: this._nextId++,
+              pts: pc,
+              buildProgress: 1.0,
+              state: 'built',
+              isDamagedStub: true,
+            }));
+          }
+        }
+      }
+      this.lines = nextLines;
+
+      // 3. 清除被炸毁的 Y 型道岔并重建占用掩码
+      this.junctions = this.junctions.filter((j) => !pred(j.x, j.y));
+      if (removedStations > 0 || removedLineSegs > 0) {
+        this._railOcc.fill(0);
+        for (const ln of this.lines) this._markRailOccupancy(ln.pts);
+        this._costCacheMonth = -1;
+      }
+      return { removedStations, removedLineSegs };
+    }
+
+    /**
+     * 每月推进铁路施工蓝图（工期慢于高速：单月推进约 7.5%，约 13 个月通车一条干线）。
+     */
+    advanceBlueprints() {
+      for (let i = 0; i < this.lines.length; i++) {
+        const ln = this.lines[i];
+        if (ln.state === 'built') continue;
+        ln.buildProgress = Math.min(1.0, (ln.buildProgress || 0) + 0.075);
+        if (ln.buildProgress >= 0.995) {
+          ln.buildProgress = 1.0;
+          ln.state = 'built';
+        }
+      }
+    }
+
+    syncFromCityState(sim) {
+      if (!sim || sim.isMedieval) return;
+      // 每月平滑推进已立项的铁路蓝图施工进度
+      if (this.lines.length > 0) this.advanceBlueprints();
+
+      if (this._lastSyncMonth >= 0 && sim.totalMonths - this._lastSyncMonth < 10) return;
+
+      // 时序门控：必须进入 T10（综合交通枢纽修建）或 T11 才立项铁路与枢纽（绝不在 T09 高速建完前抢跑！）
+      const curStageId = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : null;
+      const stageReady = !curStageId || curStageId === 'T10' || curStageId === 'T11';
+      if (!stageReady) return;
+
+      this._lastSyncMonth = sim.totalMonths;
+      const indZones = (sim.industrialZones && sim.industrialZones.zones) || [];
+
+      const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const subs = sim.subcenters || [];
+      const primaries = subs.filter((s) => s.level === 1);
+
+      let cbdSc = primaries.find((s) => String(s.label || '').includes('高新')) || primaries[0] || null;
+      let assemblySc = primaries.find((s) => s !== cbdSc && (String(s.label || '').includes('天河') || String(s.label || '').includes('天府'))) || primaries[1] || null;
+
+      if (assemblySc && String(assemblySc.label || '').includes('天府')) {
+        assemblySc.label = '🏭 天河新区（二级组装工业中心）';
+      }
+      if (cbdSc && !String(cbdSc.label || '').includes('CBD')) {
+        cbdSc.label = '🏢 高新区（CBD）';
+      }
+
+      if (!assemblySc && indZones.length >= 2) {
+        const tm = this.field.terrain;
+        let bx = mainHub.x + 2650, by = mainHub.y + 1850;
+        const baseA = cbdSc ? (Math.atan2(cbdSc.y - mainHub.y, cbdSc.x - mainHub.x) + Math.PI * 0.72) : 0.72;
+        for (let step = 0; step < 12; step++) {
+          const a = baseA + step * 0.35;
+          const tx = mainHub.x + Math.cos(a) * 2850;
+          const ty = mainHub.y + Math.sin(a) * 2850;
+          if (!(tm && tm.isRoadBlocked && tm.isRoadBlocked(tx, ty, 80))) { bx = tx; by = ty; break; }
+        }
+        assemblySc = {
+          id: 'tianhe_assembly_center',
+          level: 1,
+          x: bx, y: by,
+          radius: 1350,
+          weight: 0.92,
+          label: '🏭 天河新区（二级组装工业中心）',
+          role: 'assembly_center',
+        };
+        sim.subcenters.push(assemblySc);
+        if (this.field.addGrid) {
+          this.field.addGrid(bx, by, 1250, 1.35, 12);
+          this.field.addHub(bx, by, 1200, 0.94, { role: 'industrial_zone', industrialKind: 'heavy', era: 'modern_far', label: '' });
+          if (this.field.invalidateFieldCache) this.field.invalidateFieldCache();
+        }
+        if (sim.gen && sim.gen.activateHubHorizon) {
+          sim.gen.activateHubHorizon({ x: bx, y: by, role: 'industrial_zone', industrialKind: 'heavy' });
+        }
+        if (sim.activeCorridors) {
+          sim.activeCorridors.push({ x: bx, y: by, weight: 1.0, hubIdx: this.field.hubs.length - 1, activatedHub: true });
+        }
+        if (sim.industrialZones && !sim.industrialZones.zones.some((z) => z.isAssemblyMega)) {
+          sim.industrialZones.zones.push({
+            id: this._nextId++,
+            kind: 'heavy',
+            isAssemblyMega: true,
+            label: '🏭 天河大型组装工业园',
+            fullLabel: '🏭 天河新区大型二级组装工业中心',
+            accent: '#f59e0b',
+            cx: bx, cy: by,
+            angle: 0.21, cosA: Math.cos(0.21), sinA: Math.sin(0.21),
+            radius: 1080,
+            parentHub: mainHub,
+          });
+        }
+      }
+
+      if (!assemblySc) return;
+      this._mainCenter = mainHub;
+      this._cbdCenter = cbdSc;
+      this._assemblyCenter = assemblySc;
+
+      // 1. 建设「天河铁路货运总枢纽」（朝向对齐天河新区当地张量主轴）
+      const stAssembly = this._ensureStation('tianhe_hub', {
+        kind: 'assembly_hub',
+        label: '🚆 天河铁路货运总枢纽',
+        x: assemblySc.x,
+        y: assemblySc.y,
+        tracks: 5,
+        lengthM: 310,
+        widthM: 78,
+        accent: '#f59e0b',
+      }, sim);
+
+      // 2. 建设「主城中央火车站」（位于主城核心偏缘约 240m 顺应街区肌理，发展后拆迁进城）
+      const mainAng = this._sampleLocalTensorAngle(mainHub.x, mainHub.y, 0);
+      const stMain = this._ensureStation('main_central', {
+        kind: 'main_central',
+        label: '🚉 主城中央火车站',
+        x: mainHub.x - Math.sin(mainAng) * 210,
+        y: mainHub.y + Math.cos(mainAng) * 210,
+        angle: mainAng,
+        tracks: 4,
+        lengthM: 250,
+        widthM: 64,
+        accent: '#38bdf8',
+      }, sim);
+      this._ensureLine(stAssembly, stMain, 'goods_dist', '组装成品 → 主城消费中心', sim);
+
+      // 3. 若高新区（CBD）已立项，建设「高新区中心站(CBD)」并连通成品干线与城际联络线
+      if (cbdSc) {
+        const stCbd = this._ensureStation('gaoxin_cbd', {
+          kind: 'cbd_central',
+          label: '🚉 高新区中心站(CBD)',
+          x: cbdSc.x,
+          y: cbdSc.y,
+          tracks: 3,
+          lengthM: 220,
+          widthM: 54,
+          accent: '#a855f7',
+        }, sim);
+        this._ensureLine(stAssembly, stCbd, 'goods_dist', '组装成品 → 高新CBD中心', sim);
+        this._ensureLine(stMain, stCbd, 'goods_dist', '主城 ↔ 高新CBD 干线', sim);
+      }
+
+      // 3b. 海港城市港铁联运：自动将深水集装箱主港（港内铁路装卸站）直连天河铁路货运总枢纽！
+      if (sim.maritimeNet && sim.maritimeNet.getIntermodalPortStation) {
+        const portStCfg = sim.maritimeNet.getIntermodalPortStation();
+        if (portStCfg) {
+          const stPort = this._ensureStation(portStCfg.key, Object.assign({ kind: 'raw_freight' }, portStCfg), sim);
+          this._ensureLine(stAssembly, stPort, 'goods_dist', '天河总枢纽 ↔ 深水集装箱主港(港铁联运)', sim);
+        }
+      }
+
+      if (!stAssembly) return;
+
+      // 4. 笼络【所有】远郊资源小镇与原料工业区 → 全部设为紧凑「小型乡镇火车站」（1~2 股道），仅中心城区才是大型交通枢纽！
+      const townTargets = [];
+      for (const z of indZones) {
+        if (z.isAssemblyMega) continue;
+        const cleanName = String(z.label || '资源').replace(/工业区.*/, '').replace(/^[⛏🌲🛢⚙🏭\s]+/, '').trim();
+        townTargets.push({
+          key: `town_ind_${z.id}`,
+          label: `🚂 ${cleanName}小镇小站`,
+          x: z.cx, y: z.cy,
+          angle: z.angle !== undefined ? z.angle : this._sampleLocalTensorAngle(z.cx, z.cy, 0),
+          accent: z.accent || '#0d9488',
+          cargo: z.kind === 'mining' ? '矿石原料' : z.kind === 'forestry' ? '原木原料' : z.kind === 'oil' ? '原油/石化' : '工业原料',
+        });
+      }
+      // 补全所有未被工业区覆盖的资源小镇（field.hubs[1..n]，如伐木林村、农贸集市村等），绝不漏掉任何资源小镇！
+      const allHubs = this.field.hubs || [];
+      for (let hIdx = 1; hIdx < allHubs.length; hIdx++) {
+        const h = allHubs[hIdx];
+        if (!h || h.role === 'cbd' || h.role === 'industrial_zone') continue;
+        if (Math.hypot(h.x - stAssembly.x, h.y - stAssembly.y) < 750) continue;
+        if (stMain && Math.hypot(h.x - stMain.x, h.y - stMain.y) < 750) continue;
+        if (townTargets.some((t) => Math.hypot(t.x - h.x, t.y - h.y) < 1150)) continue;
+        const nm = String(h.label || `卫星镇${hIdx}`).replace(/^[⛏🌲🛢⚙⚓🏘🏡\s]+/, '').trim();
+        townTargets.push({
+          key: `town_hub_${hIdx}`,
+          label: `🚂 ${nm}小站`,
+          x: h.x, y: h.y,
+          angle: this._sampleLocalTensorAngle(h.x, h.y, 0),
+          accent: '#14b8a6',
+          cargo: '乡镇资源/通勤',
+        });
+      }
+      // 按距天河总枢纽由远到近排序，使近站自然共线并入远站干线形成 Y 型道岔
+      townTargets.sort((a, b) => Math.hypot(b.x - stAssembly.x, b.y - stAssembly.y) - Math.hypot(a.x - stAssembly.x, a.y - stAssembly.y));
+
+      for (const tt of townTargets) {
+        const stSmall = this._ensureStation(tt.key, {
+          kind: 'small_town_station',
+          label: tt.label,
+          x: tt.x, y: tt.y,
+          angle: tt.angle,
+          tracks: 2,
+          lengthM: 108, // 紧凑乡镇小站（明显小于中心城区 220~310m 交通枢纽站！）
+          widthM: 28,
+          accent: tt.accent,
+        }, sim);
+        this._ensureLine(stSmall, stAssembly, 'raw_gather', `${tt.cargo} → 天河总枢纽`, sim);
+      }
+    }
+
+    /**
+     * 渲染二维铁路网：
+     * - 成品干线绘制「单向双复线并行钢轨」，原料集散线绘制重型货运单/双轨；
+     * - 跨水桥段绘制双侧护栏壳体，穿山隧道段绘制虚线透视；
+     * - 干支交汇处绘制 Y 型道岔节点标记；
+     * - 站场绘制完整多股道站台、岛台、货仓轮廓与两端 G1 扇形道岔咽喉区。
+     */
+    render(renderer) {
+      if (!this.showRail || (!this.lines.length && !this.stations.length)) return;
+      const ctx = renderer.ctx;
+      const z = renderer.cam.zoom;
+
+      // 1. 渲染铁路线路（支持规划蓝图虚线 → 逐月实景铺轨进度）
+      for (const line of this.lines) {
+        const fullPts = line.pts;
+        if (!fullPts || fullPts.length < 2) continue;
+        const isDist = line.kind === 'goods_dist';
+        const prog = line.buildProgress !== undefined ? line.buildProgress : 1.0;
+        const builtEndIdx = Math.max(1, Math.min(fullPts.length - 1, Math.floor((fullPts.length - 1) * prog)));
+
+        // 若仍在蓝图施工期，先绘制未建段的青/琥珀色规划蓝图虚线
+        if (prog < 0.995) {
+          ctx.save();
+          ctx.beginPath();
+          for (let i = builtEndIdx; i < fullPts.length; i++) {
+            const sp = renderer.worldToScreen(fullPts[i].x, fullPts[i].y);
+            if (i === builtEndIdx) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          }
+          ctx.setLineDash([7, 6]);
+          ctx.strokeStyle = isDist ? 'rgba(56, 189, 248, 0.72)' : 'rgba(251, 191, 36, 0.72)';
+          ctx.lineWidth = Math.max(2.0, 5.2 * z);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        const pts = prog >= 0.995 ? fullPts : fullPts.slice(0, builtEndIdx + 1);
+        if (pts.length < 2) continue;
+        const baseW = Math.max(2.8, (isDist ? 10.5 : 6.8) * z);
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // 1a. 碎石道砟底带（区分地面/桥/隧）
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const sp = renderer.worldToScreen(pts[i].x, pts[i].y);
+          if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = baseW + 2.6;
+        ctx.stroke();
+
+        // 1b. 枕木纹理
+        ctx.setLineDash([Math.max(1.8, 3.6 * z), Math.max(2.6, 5.4 * z)]);
+        ctx.strokeStyle = isDist ? '#0284c7' : '#d97706';
+        ctx.lineWidth = Math.max(1.6, baseW * 0.78);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 1c. 双复线并行钢轨（成品干线）或重型货运钢轨（原料线）
+        if (isDist && z >= 0.08) {
+          const offM = 3.4;
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            for (let i = 0; i < pts.length; i++) {
+              const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)];
+              const dx = next.x - prev.x, dy = next.y - prev.y;
+              const l = Math.hypot(dx, dy) || 1;
+              const nx = -dy / l, ny = dx / l;
+              const sp = renderer.worldToScreen(pts[i].x + nx * offM * side, pts[i].y + ny * offM * side);
+              if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+            }
+            ctx.strokeStyle = side > 0 ? '#7dd3fc' : '#e0f2fe';
+            ctx.lineWidth = Math.max(0.9, 1.8 * z);
+            ctx.stroke();
+          }
+        } else {
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const sp = renderer.worldToScreen(pts[i].x, pts[i].y);
+            if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          }
+          ctx.strokeStyle = isDist ? '#e0f2fe' : '#fde68a';
+          ctx.lineWidth = Math.max(1.0, baseW * 0.28);
+          ctx.stroke();
+        }
+
+        // 1d. 跨水桥梁护栏高亮与穿山隧道虚线标识
+        for (let i = 0; i < pts.length - 1; i++) {
+          const elev = pts[i].elev;
+          if (elev !== 'bridge' && elev !== 'tunnel') continue;
+          const a = renderer.worldToScreen(pts[i].x, pts[i].y);
+          const b = renderer.worldToScreen(pts[i + 1].x, pts[i + 1].y);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          if (elev === 'bridge') {
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+            ctx.lineWidth = baseW + 4.2;
+            ctx.stroke();
+          } else {
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.72)';
+            ctx.lineWidth = baseW;
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // 1e. 货运流向箭头（沿平滑曲线切向）
+        if (this.showCargoFlow && pts.length >= 8) {
+          const idxs = [Math.floor(pts.length * 0.32), Math.floor(pts.length * 0.66)];
+          for (const idx of idxs) {
+            const a = renderer.worldToScreen(pts[idx].x, pts[idx].y);
+            const b = renderer.worldToScreen(pts[Math.min(pts.length - 1, idx + 1)].x, pts[Math.min(pts.length - 1, idx + 1)].y);
+            const ang = Math.atan2(b.y - a.y, b.x - a.x);
+            const sz = Math.max(5.5, 11 * z);
+            ctx.save();
+            ctx.translate(a.x, a.y);
+            ctx.rotate(ang);
+            ctx.beginPath();
+            ctx.moveTo(sz, 0);
+            ctx.lineTo(-sz * 0.75, -sz * 0.56);
+            ctx.lineTo(-sz * 0.35, 0);
+            ctx.lineTo(-sz * 0.75, sz * 0.56);
+            ctx.closePath();
+            ctx.fillStyle = isDist ? '#38bdf8' : '#fbbf24';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 2. 渲染干支 Y 型道岔交汇点
+      for (const jc of this.junctions) {
+        const sp = renderer.worldToScreen(jc.x, jc.y);
+        const r = Math.max(3.2, 7.5 * z);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. 渲染多股道站场与两端 G1 扇形道岔咽喉区
+      for (const st of this.stations) {
+        // 3a. 先绘两端扇形咽喉道岔曲线
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (const curve of st.throatCurves) {
+          ctx.beginPath();
+          for (let i = 0; i < curve.length; i++) {
+            const sp = renderer.worldToScreen(curve[i].x, curve[i].y);
+            if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          }
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = Math.max(2.2, 4.4 * z);
+          ctx.stroke();
+          ctx.strokeStyle = st.accent;
+          ctx.lineWidth = Math.max(1.0, 1.8 * z);
+          ctx.stroke();
+        }
+        // 咽喉汇入节点小圆环
+        for (const th of [st.westThroat, st.eastThroat]) {
+          const tp = renderer.worldToScreen(th.x, th.y);
+          ctx.beginPath();
+          ctx.arc(tp.x, tp.y, Math.max(2.4, 5.2 * z), 0, Math.PI * 2);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 3b. 站场硬化地基、岛式站台与多股平行铁道
+        const cp = renderer.worldToScreen(st.x, st.y);
+        const wPx = Math.max(28, st.lengthM * z);
+        const hPx = Math.max(14, st.widthM * z);
+        ctx.save();
+        ctx.translate(cp.x, cp.y);
+        ctx.rotate(st.angle);
+
+        ctx.fillStyle = st.kind === 'assembly_hub' ? 'rgba(154, 52, 18, 0.90)' : st.kind === 'main_central' ? 'rgba(7, 89, 133, 0.90)' : 'rgba(30, 41, 59, 0.92)';
+        ctx.fillRect(-wPx * 0.5, -hPx * 0.5, wPx, hPx);
+        ctx.strokeStyle = st.accent;
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(-wPx * 0.5, -hPx * 0.5, wPx, hPx);
+
+        // 两侧站台/货仓雨棚条带
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.28)';
+        ctx.fillRect(-wPx * 0.44, -hPx * 0.46, wPx * 0.88, hPx * 0.14);
+        ctx.fillRect(-wPx * 0.44, hPx * 0.32, wPx * 0.88, hPx * 0.14);
+
+        // 内部多股铁道平行线
+        const trCnt = Math.max(2, st.tracks || 2);
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = Math.max(0.85, 1.45 * z);
+        for (let t = 0; t < trCnt; t++) {
+          const fy = -hPx * 0.28 + (hPx * 0.56) * (t / Math.max(1, trCnt - 1));
+          ctx.beginPath();
+          ctx.moveTo(-wPx * 0.5, fy);
+          ctx.lineTo(wPx * 0.5, fy);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 3c. 水平清晰站名标牌
+        ctx.save();
+        const tagW = Math.max(118, st.label.length * 10.5);
+        const tagH = 22;
+        const ty = cp.y - Math.max(18, hPx * 0.72) - 12;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(cp.x - tagW * 0.5, ty - tagH * 0.5, tagW, tagH);
+        ctx.strokeStyle = st.accent;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cp.x - tagW * 0.5, ty - tagH * 0.5, tagW, tagH);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(st.label, cp.x, ty);
+        ctx.restore();
+      }
+    }
+  }
+
+  window.RailNetworkManager = RailNetworkManager;
+})();
+
+</script>
+  <!-- 街道分类与一二三级道路疏密实验室（基于 v9.12 张量场与流线底座） -->
+  <div id="streetLabBar" style="display:none;position:fixed;top:10px;right:10px;z-index:45;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 125px);overflow-y:auto;background:rgba(15,23,42,0.95);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:8px 10px;box-shadow:0 10px 28px rgba(0,0,0,0.48);font-size:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <strong id="streetLabTitle" style="font-size:13px;color:#7dd3fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🔬 街道分类实验室</strong>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-mini" id="btnToggleStreetLabBody">收起</button>
+        <button class="btn btn-mini" id="btnCloseStreetLab">返回主城</button>
+      </div>
+    </div>
+    <div id="streetLabBody" style="margin-top:8px;">
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,0.25);">
+      <span style="color:#94a3b8;align-self:center;margin-right:2px;">地形张量场:</span>
+      <button class="btn active" data-stterrain="flat">🟩 无限平原</button>
+      <button class="btn" data-stterrain="inland_hills">🏔 湖泊山川</button>
+      <button class="btn" data-stterrain="bay">⚓ 海港半岛</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;" id="streetLabPresets">
+      <button class="btn active" data-stpreset="allCompare">🗺 主城6分区对比</button>
+      <button class="btn" data-stpreset="exurbanCompare">🌿 远郊4类对比</button>
+      <button class="btn accent" data-stpreset="industrialCompare">🏭 工业4类对比(矿/林/油/重)</button>
+      <button class="btn" data-stpreset="cbd">🏢 CBD区</button>
+      <button class="btn" data-stpreset="commercial">🛍 商业区</button>
+      <button class="btn" data-stpreset="pedestrian">🚶 大型步行街</button>
+      <button class="btn" data-stpreset="residential">🏘 居住区</button>
+      <button class="btn" data-stpreset="industrial">🏭 工业区</button>
+      <button class="btn" data-stpreset="town">🏡 小镇</button>
+      <button class="btn" data-stpreset="oldtown">🏰 历史老城</button>
+      <button class="btn" data-stpreset="campus">🎓 科技园/大学城</button>
+      <button class="btn" data-stpreset="farmland">🌾 农田机耕道</button>
+      <button class="btn" data-stpreset="village">🛖 村镇街道</button>
+      <button class="btn" data-stpreset="nimby">☢ 避邻隔离通道</button>
+      <button class="btn" data-stpreset="villa">🏔 山水别墅庄园</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;background:rgba(30,41,59,0.65);padding:8px;border-radius:8px;">
+      <label class="slider-row"><span>一级主干</span><input type="range" id="slMajorSep" min="110" max="460" step="10" value="170" /><span class="slider-val" id="valSlMajor">170m</span></label>
+      <label class="slider-row"><span>二级次干</span><input type="range" id="slArtSep" min="60" max="260" step="5" value="86" /><span class="slider-val" id="valSlArt">86m</span></label>
+      <label class="slider-row"><span>三级/步行</span><input type="range" id="slMinSep" min="32" max="130" step="2" value="46" /><span class="slider-val" id="valSlMin">46m</span></label>
+      <label class="slider-row"><span>方向熵噪声</span><input type="range" id="slNoise" min="0" max="0.50" step="0.01" value="0.03" /><span class="slider-val" id="valSlNoise">3%</span></label>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;">
+      <button class="btn" data-ststage="1">仅一级主干</button>
+      <button class="btn" data-ststage="2">一+二级</button>
+      <button class="btn active" data-ststage="3">全三级路网</button>
+      <button class="btn active" id="btnSlPed">🚶 步行层</button>
+      <button class="btn" id="btnSlCross">🧭 张量十字</button>
+      <button class="btn" id="btnSlSeed">🎲 换种子</button>
+    </div>
+    <div id="streetLabMetrics" style="background:rgba(2,6,23,0.7);padding:8px;border-radius:8px;line-height:1.55;color:#cbd5e1;"></div>
+    </div>
+  </div>
+
   <script>/* === planning/highway_lab.js === */
 /**
  * @file planning/highway_lab.js
@@ -6210,6 +9025,958 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
   }
 
   window.HighwayLabController = HighwayLabController;
+})();
+
+</script>
+  <script>/* === planning/street_typology_lab.js === */
+/**
+ * @file planning/street_typology_lab.js
+ * @description v9.12.2 街道分类与一二三级道路疏密实验室（StreetTypologyLabController · 12类街道 + 三地形张量场保留版）。
+ * 100% 复用 v9.12 底座的 TensorField、TerrainManager、BayTerrainField 与 StreamlineRoadGenerator 引擎（严守 @AI_RULE_1 / @AI_RULE_6）：
+ * - 支持 3 种真实地形切换并完整保留第一自然地形张量场：无限平原（flat）、湖泊山川平原（inland_hills）、海港半岛（bay）；
+ * - 内置 12 大功能区街道原型：主城 8 类（CBD、商业区、大型步行街 Superblock、现代居住区、工业物流园、远郊小镇、历史老城、科技园/大学城）+ 远郊 4 类（农田机耕道、村镇线性/十字街道、避邻设施隔离通道、山水别墅与庄园等高线街道）；
+ * - 支持主城 6 分区同屏对比（allCompare）与远郊 4 分区同屏对比（exurbanCompare），并实时计算深标路网密度与 Boeing (2019) 节点拓扑指标。
+ * @version 9.12.2
+ */
+(function () {
+  const TYPOLOGY_PRESETS = {
+    cbd: {
+      id: 'cbd',
+      name: '🏢 CBD 中央商务区',
+      shortName: 'CBD 核心区',
+      bgTint: 'rgba(59, 130, 246, 0.08)',
+      accent: '#2563eb',
+      majorSep: 170,
+      arterialSep: 86,
+      minorSep: 46,
+      noise: 0.03,
+      enableArterial: true,
+      enableMinor: true,
+      enablePedestrian: false,
+      pedestrianSep: 0,
+      culDeSacRatio: 0.0,
+      blockTarget: '55–95m 细密高连通格网',
+      densityTarget: '18–24 km/km²（超高密）',
+      note: '低方向熵正交高密网格、高四向路口占比、零断头路，遇海岸/山麓自动顺应地形张量场过渡。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 1.15, 1.0, { role: 'main', label: 'CBD 金融核心' });
+        field.addGrid(0, 0, 2200, 1.2, 6);
+        field.addGrid(480, -320, 1100, 1.8, 6);
+      },
+    },
+    commercial: {
+      id: 'commercial',
+      name: '🛍 现代商业区 / 商圈',
+      shortName: '现代商业区',
+      bgTint: 'rgba(245, 158, 11, 0.08)',
+      accent: '#d97706',
+      majorSep: 215,
+      arterialSep: 102,
+      minorSep: 54,
+      noise: 0.07,
+      enableArterial: true,
+      enableMinor: true,
+      enablePedestrian: true,
+      pedestrianSep: 62,
+      culDeSacRatio: 0.05,
+      blockTarget: '85–130m 商圈展示面街区',
+      densityTarget: '14–18 km/km²（高密可达）',
+      note: '主干道形成商业展示界面，次干与支路提供高可达微循环，核心嵌合局部步行商业连廊。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 1.1, 1.0, { role: 'main', label: '综合商业中心' });
+        field.addGrid(-300, -160, 1500, 1.5, 12);
+        field.addGrid(380, 180, 1400, 1.5, -10);
+      },
+    },
+    pedestrian: {
+      id: 'pedestrian',
+      name: '🚶 大型步行街 / 超级街区',
+      shortName: '大型步行街',
+      bgTint: 'rgba(234, 88, 12, 0.09)',
+      accent: '#ea580c',
+      majorSep: 360,
+      arterialSep: 180,
+      minorSep: 48,
+      noise: 0.04,
+      enableArterial: false,
+      enableMinor: false,
+      enablePedestrian: true,
+      pedestrianSep: 48,
+      culDeSacRatio: 0.0,
+      superblock: true,
+      blockTarget: '外围 360–400m 机动框 + 内部 45–75m 步行细街',
+      densityTarget: '机动 4–6 + 步行 14–18 km/km²',
+      note: '巴塞罗那 Superblock + 商业步行街范式：外围一级主干承接过境车流，内部禁车行穿行、100% 转为高密步行街与中心广场。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 1.15, 1.0, { role: 'main', label: '超级步行广场' });
+        field.addGrid(0, 0, 2200, 1.3, 0);
+      },
+    },
+    residential: {
+      id: 'residential',
+      name: '🏘 现代居住区',
+      shortName: '现代居住区',
+      bgTint: 'rgba(34, 197, 94, 0.08)',
+      accent: '#16a34a',
+      majorSep: 310,
+      arterialSep: 145,
+      minorSep: 68,
+      noise: 0.14,
+      enableArterial: true,
+      enableMinor: true,
+      enablePedestrian: false,
+      pedestrianSep: 0,
+      culDeSacRatio: 0.34,
+      blockTarget: '110–170m 社区静谧街区',
+      densityTarget: '10–14 km/km²（对标深标）',
+      note: '300m+ 主干框定居住片区，次干集散，内部支路以错位 T 字口和适度尽端路抑制过境穿行车流（Traffic Calming）。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 1.1, 1.0, { role: 'main', label: '居住社区中心' });
+        field.addGrid(-360, -200, 1450, 1.6, 18);
+        field.addGrid(380, 220, 1450, 1.6, -24);
+      },
+    },
+    industrial: {
+      id: 'industrial',
+      name: '🏭 工业区 / 物流园',
+      shortName: '工业物流园',
+      bgTint: 'rgba(100, 116, 139, 0.11)',
+      accent: '#475569',
+      majorSep: 280,
+      arterialSep: 155,
+      minorSep: 0,
+      noise: 0.02,
+      enableArterial: true,
+      enableMinor: false,
+      enablePedestrian: false,
+      pedestrianSep: 0,
+      culDeSacRatio: 0.0,
+      blockTarget: '155–380m 超大厂房/重卡街区',
+      densityTarget: '5–10 km/km²（大尺度低密）',
+      note: '极低曲率直线网格、关闭三级细支路，满足大型厂房落位与 18m 重卡转弯半径（NACTO 规范）。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 1.15, 1.0, { role: 'main', label: '工业物流枢纽' });
+        field.addGrid(0, 0, 2400, 1.1, 0);
+      },
+    },
+    town: {
+      id: 'town',
+      name: '🏡 远郊小镇 / 卫星镇',
+      shortName: '远郊小镇',
+      bgTint: 'rgba(132, 204, 22, 0.09)',
+      accent: '#65a30d',
+      majorSep: 250,
+      arterialSep: 132,
+      minorSep: 76,
+      noise: 0.20,
+      enableArterial: true,
+      enableMinor: true,
+      enablePedestrian: false,
+      pedestrianSep: 0,
+      culDeSacRatio: 0.28,
+      taperedTown: true,
+      blockTarget: '核心 85–140m → 外缘开放触手渐隐',
+      densityTarget: '5–9 km/km²（核心聚落+外缘稀疏）',
+      note: '双主干脊梁交汇成镇心，外围次干稀疏且向旷野自然张口渐隐，绝不摊成均质圆饼。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 0.65, 0.92, { role: 'main', label: '远郊卫星镇心' });
+        field.addGrid(0, 0, 1300, 1.6, 22);
+        field.addGrid(-300, 240, 950, 1.8, -16);
+      },
+    },
+    oldtown: {
+      id: 'oldtown',
+      name: '🏰 历史老城 / 中世纪古镇',
+      shortName: '历史老城',
+      bgTint: 'rgba(180, 83, 9, 0.09)',
+      accent: '#b45309',
+      majorSep: 140,
+      arterialSep: 76,
+      minorSep: 42,
+      noise: 0.42,
+      enableArterial: true,
+      enableMinor: true,
+      enablePedestrian: false,
+      pedestrianSep: 0,
+      culDeSacRatio: 0.18,
+      hasWall: true,
+      blockTarget: '40–85m 高方向熵有机弯曲街巷',
+      densityTarget: '15–22 km/km²（城墙内高密）',
+      note: '中心放射环 + 高曲率有机弯曲细巷（高方向熵、高迂曲度），石墙外陡降为稀疏乡道。',
+      setupField(field, bounds) {
+        field.isMedieval = true;
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 0.72, 1.0, { role: 'main', label: '古城广场' });
+        field.addRadial(48, 38, 620, 1.45);
+        field.addGrid(-260, -180, 780, 1.5, 28);
+        field.addGrid(280, 200, 780, 1.5, -31);
+      },
+    },
+    campus: {
+      id: 'campus',
+      name: '🎓 科技园区 / 大学城',
+      shortName: '科技园/大学城',
+      bgTint: 'rgba(14, 165, 233, 0.08)',
+      accent: '#0284c7',
+      majorSep: 330,
+      arterialSep: 185,
+      minorSep: 0,
+      noise: 0.09,
+      enableArterial: true,
+      enableMinor: false,
+      enablePedestrian: true,
+      pedestrianSep: 68,
+      culDeSacRatio: 0.12,
+      blockTarget: '180–320m 组团环路 + 内部慢行绿道',
+      densityTarget: '机动 6–9 + 慢行 8–12 km/km²',
+      note: '大尺度礼仪轴与环路分隔机动车，内部以慢行步行绿道串联研发楼/学院组团。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 1.05, 1.0, { role: 'main', label: '科创/大学主轴' });
+        field.addRadial(52, 42, 560, 1.7);
+        field.addGrid(0, 0, 1900, 1.4, 8);
+      },
+    },
+    // === 新增远郊 4 大特色街道原型 ===
+    farmland: {
+      id: 'farmland',
+      name: '🌾 远郊农田街道 / 机耕道网',
+      shortName: '远郊农田机耕道',
+      bgTint: 'rgba(163, 230, 53, 0.10)',
+      accent: '#65a30d',
+      majorSep: 420,
+      arterialSep: 195,
+      minorSep: 0,
+      noise: 0.10,
+      enableArterial: true,
+      enableMinor: false,
+      enablePedestrian: false,
+      pedestrianSep: 0,
+      culDeSacRatio: 0.12,
+      isFarmlandRoad: true,
+      terrainAffinity: 1.4,
+      blockTarget: '200–450m 完整大块耕地与平行机耕道',
+      densityTarget: '3–7 km/km²（超疏朗农垦）',
+      note: '依据 WSU 乡村地理规范：400m+ 稀疏乡道为骨，平行大尺度田间机耕道顺应水系/地形张量场展开，关闭细支路绝不切碎耕地。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 1.15, 0.9, { role: 'main', label: '农垦主干道' });
+        field.addGrid(-360, -240, 1800, 1.3, 14);
+        field.addGrid(420, 260, 1700, 1.3, -18);
+      },
+    },
+    village: {
+      id: 'village',
+      name: '🛖 村镇街道（线性/十字脊梁）',
+      shortName: '村镇街道',
+      bgTint: 'rgba(217, 119, 6, 0.08)',
+      accent: '#b45309',
+      majorSep: 280,
+      arterialSep: 135,
+      minorSep: 68,
+      noise: 0.28,
+      enableArterial: true,
+      enableMinor: true,
+      enablePedestrian: false,
+      pedestrianSep: 0,
+      culDeSacRatio: 0.56,
+      linearVillage: true,
+      blockTarget: '线性/十字乡道脊梁 + 高尽端率宅基地短巷',
+      densityTarget: '5–10 km/km²（聚落核心集中）',
+      note: '沿一条乡道或十字交叉口线性展开，两侧派生高 T 字口/短尽端宅基地巷道（尽端率 ~56%），向外迅速收束进入田野。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 0.58, 0.95, { role: 'main', label: '村镇十字街' });
+        field.addGrid(0, 0, 1200, 1.5, 16);
+      },
+    },
+    nimby: {
+      id: 'nimby',
+      name: '☢ 远郊避邻设施（垃圾填埋/回收）',
+      shortName: '避邻隔离通道',
+      bgTint: 'rgba(120, 113, 108, 0.12)',
+      accent: '#dc2626',
+      majorSep: 380,
+      arterialSep: 220,
+      minorSep: 0,
+      noise: 0.02,
+      enableArterial: false,
+      enableMinor: false,
+      enablePedestrian: false,
+      pedestrianSep: 0,
+      culDeSacRatio: 0.0,
+      isNimby: true,
+      bufferRadius: 290,
+      blockTarget: '专用重卡引道 + 场内环路 + 300m 缓冲禁建圈',
+      densityTarget: '2–5 km/km²（严格交通隔离）',
+      note: '依据 US EPA / NT EPA 2025 固废选址规范：单/双通道专用全天候重卡引道 + 场内回车环路，外围强制 300m 绿带缓冲隔离，严禁居住/商业支路接入。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 0.9, 0.85, { role: 'main', label: '固废/回收处理场' });
+        field.addGrid(0, 0, 1800, 1.2, 0);
+      },
+    },
+    villa: {
+      id: 'villa',
+      name: '🏔 远郊山水别墅区与庄园街道',
+      shortName: '山水别墅与庄园',
+      bgTint: 'rgba(16, 185, 129, 0.09)',
+      accent: '#059669',
+      majorSep: 290,
+      arterialSep: 155,
+      minorSep: 92,
+      noise: 0.28,
+      enableArterial: true,
+      enableMinor: true,
+      enablePedestrian: true,
+      pedestrianSep: 115,
+      culDeSacRatio: 0.68,
+      isVilla: true,
+      terrainAffinity: 1.85,
+      blockTarget: '140–280m 等高线弯道环线 + 私家尽端车道',
+      densityTarget: '6–11 km/km²（低密私密慢行）',
+      note: '依据 MIT Southworth & Ben-Joseph 与 Glendora 山地规范：强贴合地形张量场（沿海岸/湖岸/山麓等高线蜿蜒），高尽端率（68%）私家车道 + 景观绿道，零过境穿行。',
+      setupField(field, bounds) {
+        field.addHub(0, 0, Math.min(bounds.halfW, bounds.halfH) * 1.0, 0.92, { role: 'main', label: '山水庄园环线' });
+        field.addRadial(120, -90, 950, 1.4);
+        field.addGrid(-340, 260, 1300, 1.5, -26);
+      },
+    },
+  };
+
+  class StreetTypologyLabController {
+    constructor(mainField) {
+      this.mainField = mainField;
+      this.active = false;
+      this.seed = 2026;
+      this.presetKey = 'allCompare'; // single key | 'allCompare' | 'exurbanCompare'
+      this.terrainMode = 'flat'; // 'flat' | 'inland_hills' | 'bay'
+      this.stage = 3;
+      this.showPedestrian = true;
+      this.showCrossField = false;
+
+      this.bounds = { halfW: 960, halfH: 680 };
+      this.params = { majorSep: 170, arterialSep: 86, minorSep: 46, noise: 0.03 };
+
+      this._terrainCache = new Map();
+      this.panels = [];
+      this.metrics = {
+        majorLenKm: 0, arterialLenKm: 0, minorLenKm: 0, pedLenKm: 0,
+        totalDensity: 0, motorDensity: 0, avgBlockM: 0, fourWayPct: 0, tOrDeadPct: 0, segCount: 0,
+      };
+    }
+
+    getPresetMeta(key) {
+      return TYPOLOGY_PRESETS[key] || TYPOLOGY_PRESETS.cbd;
+    }
+
+    /**
+     * 获取或构建真实的 v9.12 地形管理器与 128² 拉普拉斯平滑地形张量场（带缓存，切换街道分类零重烘）。
+     * @param {'flat'|'inland_hills'|'bay'} mode
+     * @param {number} seed
+     * @returns {TerrainManager|null}
+     */
+    _getOrBuildTerrain(mode, seed) {
+      if (mode === 'flat' || !window.TerrainManager) return null;
+      const cacheKey = `${mode}_${seed}`;
+      if (this._terrainCache.has(cacheKey)) return this._terrainCache.get(cacheKey);
+
+      const tm = new window.TerrainManager();
+      tm.clear();
+      if (tm.bayField) {
+        const isBay = mode === 'bay';
+        tm.bayField.generate(isBay ? 'csl_peninsula' : 'inland_hills', seed, isBay ? 30 : 24, { centerOnMain: true });
+        if (tm.generateUrbanGreenFeatures) {
+          tm.generateUrbanGreenFeatures({ x: 0, y: 0 }, seed, tm.bayField, false, []);
+        }
+      }
+      this._terrainCache.set(cacheKey, tm);
+      return tm;
+    }
+
+    setTerrainMode(mode) {
+      this.terrainMode = mode || 'flat';
+      this.rebuild();
+    }
+
+    selectPreset(key, overrideParams = null) {
+      this.presetKey = key;
+      if (key !== 'allCompare' && key !== 'exurbanCompare' && key !== 'industrialCompare') {
+        const p = this.getPresetMeta(key);
+        this.params.majorSep = overrideParams && overrideParams.majorSep != null ? overrideParams.majorSep : p.majorSep;
+        this.params.arterialSep = overrideParams && overrideParams.arterialSep != null ? overrideParams.arterialSep : p.arterialSep;
+        this.params.minorSep = overrideParams && overrideParams.minorSep != null ? overrideParams.minorSep : (p.enablePedestrian && !p.enableMinor ? p.pedestrianSep : p.minorSep);
+        this.params.noise = overrideParams && overrideParams.noise != null ? overrideParams.noise : p.noise;
+      }
+      this.rebuild();
+    }
+
+    _generateSingleZone(preset, bounds, paramOverride, seedOffset = 0) {
+      const f = new window.TensorField(this.seed + seedOffset);
+      f.clear();
+      f.isMedieval = false;
+      preset.setupField(f, bounds);
+
+      // 关键：在 setupField 之后挂载真实 v9.12 TerrainManager + BayTerrainField，完整保留地形张量场与避水避山！
+      const tm = this._getOrBuildTerrain(this.terrainMode, this.seed);
+      if (tm) {
+        f.terrain = tm;
+        // 地形张量场保留：若当前功能区强调贴合等高线/岸线（山水别墅、农田），适当强化地形张量引导！
+        if (preset.terrainAffinity && preset.terrainAffinity > 1.0 && tm.bayField && tm.bayField.active) {
+          const origSample = f.sample.bind(f);
+          const aff = preset.terrainAffinity;
+          f.sample = (x, y) => {
+            const baseT = origSample(x, y);
+            const tt = tm.bayField.sampleTerrainTensor(x, y);
+            if (tt && tt.r > 0.05) {
+              baseT.add(tt, (aff - 1.0) * 1.45);
+            }
+            return baseT;
+          };
+        }
+        f.invalidateFieldCache();
+      }
+
+      // 确保主城/起点位于干陆可建点（避开海面与陡山）
+      let centerSpot = { x: 0, y: 0 };
+      if (tm && tm.isRoadBlocked(0, 0, 35)) {
+        outer: for (let r = 80; r <= 1200; r += 80) {
+          for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+            const tx = Math.cos(a) * r, ty = Math.sin(a) * r;
+            if (!tm.isRoadBlocked(tx, ty, 35)) { centerSpot = { x: tx, y: ty }; break outer; }
+          }
+        }
+        if (f.hubs.length) { f.hubs[0].x = centerSpot.x; f.hubs[0].y = centerSpot.y; }
+      }
+
+      const majorSep = Math.max(100, paramOverride ? paramOverride.majorSep : preset.majorSep);
+      const arterialSep = Math.max(55, paramOverride ? paramOverride.arterialSep : preset.arterialSep);
+      const minorSepVal = paramOverride ? paramOverride.minorSep : (preset.enableMinor ? preset.minorSep : preset.pedestrianSep);
+      const noiseVal = paramOverride ? paramOverride.noise : preset.noise;
+      f.noiseAmount = noiseVal;
+
+      const maxR = Math.min(bounds.halfW, bounds.halfH);
+      f.urbanDensity = (px, py) => {
+        if (tm && tm.isRoadBlocked(px, py, 16)) return 0;
+        const dx = px - centerSpot.x, dy = py - centerSpot.y;
+        const d = Math.hypot(dx, dy);
+        if (preset.linearVillage) {
+          // 线性/十字村镇包络：沿主干脊梁狭长展开，垂向快速衰减进农田
+          const rot = 0.28;
+          const u = dx * Math.cos(rot) + dy * Math.sin(rot);
+          const v = -dx * Math.sin(rot) + dy * Math.cos(rot);
+          const spine1 = Math.max(0, 1.05 - Math.abs(v) / (maxR * 0.34) - Math.abs(u) / (maxR * 1.05));
+          const spine2 = Math.max(0, 0.92 - Math.abs(u) / (maxR * 0.30) - Math.abs(v) / (maxR * 0.72));
+          return Math.max(0, Math.min(1, Math.max(spine1, spine2)));
+        }
+        if (preset.taperedTown) {
+          const ang = Math.atan2(dy, dx);
+          const lobe = 1.0 + 0.22 * Math.sin(ang * 3 + 0.7) + 0.14 * Math.cos(ang * 5 - 0.4);
+          const n = (window.TensorNoise.fbm2D((px + 4000) * 0.0022, (py + 4000) * 0.0022, f.seed + 19, 2) - 0.5) * 0.24;
+          return Math.max(0, Math.min(1, 1.08 - (d / (maxR * 0.92 * lobe)) + n));
+        }
+        if (preset.hasWall) {
+          const n = (window.TensorNoise.fbm2D((px + 4000) * 0.0025, (py + 4000) * 0.0025, f.seed + 31, 2) - 0.5) * 0.22;
+          return Math.max(0, Math.min(1, 1.10 - (d / (maxR * 0.98)) + n));
+        }
+        const edgeX = Math.abs(px) / Math.max(1, bounds.halfW);
+        const edgeY = Math.abs(py) / Math.max(1, bounds.halfH);
+        return Math.max(0, Math.min(1, 1.02 - Math.pow(Math.max(edgeX, edgeY), 4) * 0.75));
+      };
+
+      let majorRoads = [], arterialRoads = [], minorRoads = [], pedestrianRoads = [], plazas = [], bufferZone = null;
+
+      if (preset.isNimby) {
+        // 避邻设施专属拓扑：外围隔离缓冲圈 + 单/双专用重卡引道 + 场内环行回车道（严禁普通支路接入）
+        const bufR = preset.bufferRadius || 290;
+        const coreR = bufR * 0.42;
+        bufferZone = { x: centerSpot.x, y: centerSpot.y, outerR: bufR, innerR: coreR, label: '300m 避邻隔离缓冲带（禁居住/支路）' };
+
+        // 场内封闭装卸回车环路
+        const loopPts = [];
+        for (let i = 0; i <= 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          loopPts.push({ x: centerSpot.x + Math.cos(a) * coreR, y: centerSpot.y + Math.sin(a) * coreR * 0.76 });
+        }
+        arterialRoads.push({ id: 9001, tier: 'arterial', pts: loopPts });
+        // 内部装卸横通道
+        arterialRoads.push({
+          id: 9002, tier: 'arterial',
+          pts: [{ x: centerSpot.x - coreR, y: centerSpot.y }, { x: centerSpot.x + coreR, y: centerSpot.y }],
+        });
+
+        // 沿张量场或干陆引出 1 条主货运引道 + 1 条外部切线货运干道（在缓冲带之外！）
+        const spurPts = [];
+        for (let s = 0; s <= 18; s++) {
+          const t = s / 18;
+          const x = centerSpot.x - coreR - t * (bounds.halfW * 0.85 - coreR);
+          const y = centerSpot.y + Math.sin(t * Math.PI * 0.6) * 65;
+          if (tm && tm.isRoadBlocked(x, y, 16)) break;
+          spurPts.push({ x, y });
+        }
+        if (spurPts.length >= 2) majorRoads.push({ id: 9003, tier: 'major', pts: spurPts });
+
+        // 缓冲带外侧的过境货运主干道（保持 300m+ 安全退距）
+        const bypassY = centerSpot.y + bufR + 75;
+        const bypassPts = [];
+        for (let s = 0; s <= 24; s++) {
+          const x = -bounds.halfW * 0.92 + (s / 24) * (bounds.halfW * 1.84);
+          const y = bypassY + Math.sin(s * 0.35) * 18;
+          if (tm && tm.isRoadBlocked(x, y, 16)) continue;
+          bypassPts.push({ x, y });
+        }
+        if (bypassPts.length >= 2) majorRoads.push({ id: 9004, tier: 'major', pts: bypassPts });
+        // 南向连接引道（带磅房入口）
+        const connPts = [
+          { x: centerSpot.x, y: centerSpot.y + coreR * 0.76 },
+          { x: centerSpot.x, y: bypassY },
+        ];
+        majorRoads.push({ id: 9005, tier: 'major', pts: connPts });
+      } else {
+        const gen = new window.StreamlineRoadGenerator(f, bounds);
+        const effectiveMinor = (preset.enableMinor && minorSepVal > 20) ? minorSepVal : 9999;
+        gen.generateAll({
+          majorSep,
+          arterialSep: preset.enableArterial ? arterialSep : 9999,
+          minorSep: effectiveMinor,
+        });
+        majorRoads = gen.majorRoads || [];
+        arterialRoads = preset.enableArterial ? (gen.arterialRoads || []) : [];
+        minorRoads = (preset.enableMinor && minorSepVal > 20) ? (gen.minorRoads || []) : [];
+
+        // 居住区/村镇/山水别墅：按 culDeSacRatio 截断部分支路形成防穿行 T 字与尽端私家车道
+        if (preset.culDeSacRatio > 0.01 && minorRoads.length) {
+          minorRoads = minorRoads.map((r, idx) => {
+            const h = ((idx * 2654435761) >>> 0) / 4294967296;
+            if (h < preset.culDeSacRatio && r.pts.length >= 4) {
+              const cut = Math.max(2, Math.floor(r.pts.length * (0.36 + ((h * 3.1) % 0.30))));
+              return { ...r, pts: r.pts.slice(0, cut), isCulDeSac: true };
+            }
+            return r;
+          });
+        }
+
+        // 大型步行街 / 商业区 / 科技园 / 山水别墅步道
+        if (preset.enablePedestrian) {
+          const pedSep = Math.max(34, preset.superblock ? (minorSepVal > 20 ? minorSepVal : preset.pedestrianSep) : preset.pedestrianSep);
+          const pedBounds = preset.superblock
+            ? { halfW: bounds.halfW * 0.86, halfH: bounds.halfH * 0.86 }
+            : { halfW: bounds.halfW * 0.68, halfH: bounds.halfH * 0.68 };
+          const pedGen = new window.StreamlineRoadGenerator(f, pedBounds);
+          pedGen.generateAll({ majorSep: pedSep * 2.1, arterialSep: pedSep, minorSep: 9999 });
+          pedestrianRoads = (pedGen.majorRoads || []).concat(pedGen.arterialRoads || []).map((r) => ({ ...r, tier: 'pedestrian' }));
+          if (!preset.isVilla) {
+            plazas.push({ x: centerSpot.x, y: centerSpot.y, rx: preset.superblock ? 72 : 52, ry: preset.superblock ? 56 : 42 });
+            if (preset.superblock) {
+              plazas.push({ x: centerSpot.x - 240, y: centerSpot.y - 150, rx: 42, ry: 34 });
+              plazas.push({ x: centerSpot.x + 240, y: centerSpot.y + 150, rx: 42, ry: 34 });
+            }
+          }
+        }
+      }
+
+      let wallPts = null;
+      if (preset.hasWall) {
+        wallPts = [];
+        const wallR = maxR * 0.56;
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const r = wallR * (1 + 0.11 * Math.sin(a * 3 + 0.5) + 0.06 * Math.cos(a * 5 - 0.3));
+          wallPts.push({ x: centerSpot.x + Math.cos(a) * r, y: centerSpot.y + Math.sin(a) * r });
+        }
+      }
+
+      const metrics = this._computeMetrics(majorRoads, arterialRoads, minorRoads, pedestrianRoads, bounds, majorSep, arterialSep, minorSepVal, preset);
+      return {
+        preset, bounds, field: f, terrain: tm, centerSpot,
+        majorRoads, arterialRoads, minorRoads, pedestrianRoads,
+        plazas, wallPts, bufferZone, metrics,
+      };
+    }
+
+    _computeMetrics(majorRoads, arterialRoads, minorRoads, pedRoads, bounds, majorSep, arterialSep, minorSep, preset) {
+      const polyLen = (roads) => {
+        let sum = 0;
+        for (let i = 0; i < roads.length; i++) {
+          const pts = roads[i].pts;
+          for (let k = 1; k < pts.length; k++) sum += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+        }
+        return sum / 1000;
+      };
+      const majorLenKm = polyLen(majorRoads);
+      const arterialLenKm = polyLen(arterialRoads);
+      const minorLenKm = polyLen(minorRoads);
+      const pedLenKm = polyLen(pedRoads);
+      const areaKm2 = Math.max(0.1, ((bounds.halfW * 2) * (bounds.halfH * 2)) / 1e6);
+      const totalMotorKm = majorLenKm + arterialLenKm + minorLenKm;
+      const totalDensity = (totalMotorKm + (preset.enablePedestrian ? pedLenKm : 0)) / areaKm2;
+
+      const activeFinest = preset.isNimby
+        ? (preset.bufferRadius || 290)
+        : (preset.enableMinor && minorSep > 20)
+          ? minorSep
+          : (preset.enablePedestrian && preset.pedestrianSep > 0)
+            ? (preset.superblock ? (minorSep > 20 ? minorSep : preset.pedestrianSep) : preset.pedestrianSep)
+            : (preset.enableArterial ? arterialSep : majorSep);
+
+      const nodeMap = new Map();
+      const addNode = (x, y, inc) => {
+        const k = `${Math.round(x / 18)},${Math.round(y / 18)}`;
+        nodeMap.set(k, (nodeMap.get(k) || 0) + inc);
+      };
+      const all = majorRoads.concat(arterialRoads, minorRoads, pedRoads);
+      let segCount = 0;
+      for (const r of all) {
+        if (!r.pts || r.pts.length < 2) continue;
+        segCount += r.pts.length - 1;
+        addNode(r.pts[0].x, r.pts[0].y, 1);
+        addNode(r.pts[r.pts.length - 1].x, r.pts[r.pts.length - 1].y, 1);
+        for (let i = 2; i < r.pts.length - 2; i += 3) addNode(r.pts[i].x, r.pts[i].y, 2);
+      }
+      let nFour = 0, nThreeOrDead = 0;
+      for (const deg of nodeMap.values()) {
+        if (deg >= 4) nFour++;
+        else if (deg === 1 || deg === 3) nThreeOrDead++;
+      }
+      const totJct = Math.max(1, nFour + nThreeOrDead);
+
+      return {
+        majorLenKm: +majorLenKm.toFixed(2),
+        arterialLenKm: +arterialLenKm.toFixed(2),
+        minorLenKm: +minorLenKm.toFixed(2),
+        pedLenKm: +pedLenKm.toFixed(2),
+        totalDensity: +totalDensity.toFixed(1),
+        motorDensity: +(totalMotorKm / areaKm2).toFixed(1),
+        avgBlockM: Math.round(activeFinest),
+        fourWayPct: Math.round((nFour / totJct) * 100),
+        tOrDeadPct: Math.round((nThreeOrDead / totJct) * 100),
+        segCount,
+      };
+    }
+
+    rebuild() {
+      this.panels = [];
+      const isTerrain = this.terrainMode !== 'flat';
+      const singleB = isTerrain ? { halfW: 1650, halfH: 1150 } : { halfW: 960, halfH: 680 };
+
+      if (this.presetKey === 'allCompare') {
+        const keys = ['cbd', 'commercial', 'pedestrian', 'residential', 'industrial', 'town'];
+        const subB = isTerrain ? { halfW: 1100, halfH: 780 } : { halfW: 540, halfH: 380 };
+        for (let i = 0; i < keys.length; i++) {
+          this.panels.push(this._generateSingleZone(this.getPresetMeta(keys[i]), subB, null, i * 131));
+        }
+        this.metrics = this.panels[0].metrics;
+      } else if (this.presetKey === 'industrialCompare' && window.IndustrialZonePlanner) {
+        const kinds = ['mining', 'forestry', 'oil', 'heavy'];
+        const tm = this._getOrBuildTerrain(this.terrainMode, this.seed);
+        const planner = new window.IndustrialZonePlanner(this.mainField, null);
+        for (let i = 0; i < kinds.length; i++) {
+          const z = planner.buildLabPreviewZone(kinds[i], 1.0, this.seed + i * 73, tm);
+          const arch = window.INDUSTRIAL_ARCHETYPES[kinds[i]];
+          const bnd = z.bounds;
+          const majR = z.roads.filter((r) => r.tier === 'major');
+          const artR = z.roads.filter((r) => r.tier === 'arterial');
+          const minR = z.roads.filter((r) => r.tier === 'minor');
+          const metrics = this._computeMetrics(majR, artR, minR, [], bnd, Math.round(175 * arch.sepMul), Math.round(92 * arch.sepMul), arch.pcbDualScale ? 48 : 0, { enableMinor: Boolean(arch.pcbDualScale), enableArterial: true, enablePedestrian: false });
+          this.panels.push({
+            preset: { id: kinds[i], name: arch.label, shortName: arch.shortLabel, bgTint: 'rgba(100, 116, 139, 0.05)', accent: arch.accent, note: arch.note },
+            bounds: bnd, field: this.mainField, terrain: tm, centerSpot: { x: 0, y: 0 },
+            majorRoads: majR, arterialRoads: artR, minorRoads: minR, pedestrianRoads: [],
+            plazas: [], wallPts: null, bufferZone: null, metrics,
+          });
+        }
+        this.metrics = this.panels[0].metrics;
+      } else if (this.presetKey === 'exurbanCompare') {
+        const keys = ['farmland', 'village', 'nimby', 'villa'];
+        const subB = isTerrain ? { halfW: 1250, halfH: 880 } : { halfW: 720, halfH: 500 };
+        for (let i = 0; i < keys.length; i++) {
+          this.panels.push(this._generateSingleZone(this.getPresetMeta(keys[i]), subB, null, i * 197));
+        }
+        this.metrics = this.panels[0].metrics;
+      } else {
+        const p = this.getPresetMeta(this.presetKey);
+        const z = this._generateSingleZone(p, singleB, this.params, 0);
+        this.panels.push(z);
+        this.metrics = z.metrics;
+      }
+    }
+
+    /**
+     * 在实验室面板内绘制真实 v9.12 第一自然地形（海湾海面 / 湖泊 / 山脉等高线 / 绿地公园）。
+     * @private
+     */
+    _drawTerrainBackdrop(ctx, zone, toScreen, scale, rx, ry, rw, rh) {
+      const tm = zone.terrain;
+      if (!tm) return;
+
+      // 1) 若在浏览器环境中直接调用 v9.12 原生 TerrainManager.render，若在无 DOM Node 渲染器中则采样 BayTerrainField 栅格
+      if (typeof document !== 'undefined' && tm.render) {
+        const adapter = {
+          ctx,
+          canvas: { width: rx + rw, height: ry + rh },
+          worldToScreen: toScreen,
+          cam: { zoom: scale },
+        };
+        tm.render(adapter);
+        return;
+      }
+
+      // Node/Cairo 轻量栅格保真绘制（直接采样真实 BayTerrainField.heightGrid / waterMask / mountainMask）
+      const bf = tm.bayField;
+      if (bf && bf.active) {
+        const stepW = Math.max(36, Math.round((zone.bounds.halfW * 2) / 72));
+        for (let wx = -zone.bounds.halfW; wx <= zone.bounds.halfW; wx += stepW) {
+          for (let wy = -zone.bounds.halfH; wy <= zone.bounds.halfH; wy += stepW) {
+            const sp = toScreen(wx, wy);
+            const sp2 = toScreen(wx + stepW, wy + stepW);
+            const cw = Math.ceil(sp2.x - sp.x) + 1;
+            const ch = Math.ceil(sp2.y - sp.y) + 1;
+            const bIdx = bf._toIdx ? bf._toIdx(wx, wy) : -1;
+            const isWater = bIdx >= 0 && bf.waterMask && bf.waterMask[bIdx] >= 1;
+            const isMtn = !isWater && bIdx >= 0 && bf.mountainMask && bf.mountainMask[bIdx] === 1;
+            if (isWater) {
+              ctx.fillStyle = '#3b82a6';
+              ctx.fillRect(sp.x, sp.y, cw, ch);
+            } else if (isMtn) {
+              ctx.fillStyle = '#8b997a';
+              ctx.fillRect(sp.x, sp.y, cw, ch);
+            }
+          }
+        }
+      }
+      if (tm.features && tm.features.length) {
+        for (const ft of tm.features) {
+          if (!ft.pts || ft.pts.length < 3) continue;
+          ctx.beginPath();
+          ft.pts.forEach((pt, idx) => {
+            const sp = toScreen(pt.x, pt.y);
+            if (idx === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = (ft.type === 'lake' || ft.type === 'wetland') ? '#4fa3c7' : (ft.type === 'park' ? '#95c47a' : '#8d9b7e');
+          ctx.fill();
+        }
+      }
+    }
+
+    _drawRoadsList(ctx, roads, toScreen, widthPx, color, casingColor, dashed = false) {
+      if (!roads || !roads.length) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (casingColor && !dashed) {
+        ctx.strokeStyle = casingColor;
+        ctx.lineWidth = widthPx + 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < roads.length; i++) {
+          const pts = roads[i].pts;
+          if (!pts || pts.length < 2) continue;
+          const p0 = toScreen(pts[0].x, pts[0].y);
+          ctx.moveTo(p0.x, p0.y);
+          for (let k = 1; k < pts.length; k++) {
+            const pk = toScreen(pts[k].x, pts[k].y);
+            ctx.lineTo(pk.x, pk.y);
+          }
+        }
+        ctx.stroke();
+      }
+      if (dashed) ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = widthPx;
+      ctx.beginPath();
+      for (let i = 0; i < roads.length; i++) {
+        const pts = roads[i].pts;
+        if (!pts || pts.length < 2) continue;
+        const p0 = toScreen(pts[0].x, pts[0].y);
+        ctx.moveTo(p0.x, p0.y);
+        for (let k = 1; k < pts.length; k++) {
+          const pk = toScreen(pts[k].x, pts[k].y);
+          ctx.lineTo(pk.x, pk.y);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    _renderZoneInRect(ctx, zone, rx, ry, rw, rh, isGridCell) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx, ry, rw, rh);
+      ctx.clip();
+
+      ctx.fillStyle = '#ece9df';
+      ctx.fillRect(rx, ry, rw, rh);
+
+      const scale = Math.min((rw * 0.94) / (zone.bounds.halfW * 2), (rh * 0.88) / (zone.bounds.halfH * 2));
+      const cx = rx + rw * 0.5;
+      const cy = ry + rh * 0.52;
+      const toScreen = (wx, wy) => ({ x: cx + wx * scale, y: cy + wy * scale });
+
+      // 1. 先画真实地形底图（海港 / 湖泊山川 / 平原），再叠加柔和分区色调
+      this._drawTerrainBackdrop(ctx, zone, toScreen, scale, rx, ry, rw, rh);
+      ctx.fillStyle = zone.preset.bgTint;
+      ctx.fillRect(rx, ry, rw, rh);
+
+      // 2. 避邻设施缓冲隔离圈（Buffer Zone）
+      if (zone.bufferZone) {
+        const bz = zone.bufferZone;
+        const p = toScreen(bz.x, bz.y);
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 0; i <= 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          const sp = toScreen(bz.x + Math.cos(a) * bz.outerR, bz.y + Math.sin(a) * bz.outerR);
+          if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.12)';
+        ctx.fill();
+        ctx.setLineDash([7, 5]);
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const sp = toScreen(bz.x + Math.cos(a) * bz.innerR * 0.72, bz.y + Math.sin(a) * bz.innerR * 0.55);
+          if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(120, 113, 108, 0.42)';
+        ctx.fill();
+        ctx.strokeStyle = '#57534e';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. 张量十字场（包含第一自然地形张量场方向！）
+      if (this.showCrossField) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.18)';
+        ctx.lineWidth = 1;
+        const step = Math.round((zone.bounds.halfW * 2) / 16);
+        for (let x = -zone.bounds.halfW + step * 0.5; x <= zone.bounds.halfW - step * 0.5; x += step) {
+          for (let y = -zone.bounds.halfH + step * 0.5; y <= zone.bounds.halfH - step * 0.5; y += step) {
+            if (zone.terrain && zone.terrain.isRoadBlocked(x, y, 10)) continue;
+            const t = zone.field.sample(x, y);
+            const v = t.getMajor();
+            const p = toScreen(x, y);
+            const len = Math.max(7, step * 0.24 * scale);
+            ctx.beginPath();
+            ctx.moveTo(p.x - v.x * len, p.y - v.y * len);
+            ctx.lineTo(p.x + v.x * len, p.y + v.y * len);
+            ctx.moveTo(p.x + v.y * len * 0.65, p.y - v.x * len * 0.65);
+            ctx.lineTo(p.x - v.y * len * 0.65, p.y + v.x * len * 0.65);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 4. 步行广场
+      if (this.showPedestrian && zone.plazas && zone.plazas.length) {
+        for (const pl of zone.plazas) {
+          const p = toScreen(pl.x, pl.y);
+          ctx.save();
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.34)';
+          ctx.strokeStyle = '#ea580c';
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(p.x - pl.rx * scale, p.y - pl.ry * scale, pl.rx * 2 * scale, pl.ry * 2 * scale);
+          ctx.strokeRect(p.x - pl.rx * scale, p.y - pl.ry * scale, pl.rx * 2 * scale, pl.ry * 2 * scale);
+          ctx.restore();
+        }
+      }
+
+      // 5. 分级道路渲染
+      if (this.showPedestrian && zone.pedestrianRoads.length) {
+        const pedCol = zone.preset.isVilla ? '#10b981' : '#ea580c';
+        this._drawRoadsList(ctx, zone.pedestrianRoads, toScreen, Math.max(1.5, 4.2 * scale), pedCol, '#fed7aa', true);
+      }
+      if (this.stage >= 3) {
+        this._drawRoadsList(ctx, zone.minorRoads, toScreen, Math.max(1.2, 3.6 * scale), '#ffffff', '#94a3b8', false);
+      }
+      if (this.stage >= 2) {
+        const artCol = zone.preset.isFarmlandRoad ? '#bef264' : '#fde047';
+        this._drawRoadsList(ctx, zone.arterialRoads, toScreen, Math.max(2.0, 6.2 * scale), artCol, '#64748b', false);
+      }
+      const majCol = zone.preset.isNimby ? '#ef4444' : '#fb923c';
+      this._drawRoadsList(ctx, zone.majorRoads, toScreen, Math.max(3.0, 9.2 * scale), majCol, '#334155', false);
+
+      // 6. 历史老城石墙
+      if (zone.wallPts && zone.wallPts.length >= 3) {
+        ctx.save();
+        ctx.beginPath();
+        zone.wallPts.forEach((pt, idx) => {
+          const sp = toScreen(pt.x, pt.y);
+          if (idx === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+        });
+        ctx.closePath();
+        ctx.strokeStyle = '#57534e';
+        ctx.lineWidth = Math.max(3.5, 10 * scale);
+        ctx.stroke();
+        ctx.strokeStyle = '#d6d3d1';
+        ctx.lineWidth = Math.max(1.4, 3.6 * scale);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 7. 分区标题与定量指标条
+      const m = zone.metrics;
+      const tLabel = this.terrainMode === 'bay' ? '海港半岛' : this.terrainMode === 'inland_hills' ? '湖泊山川' : '无限平原';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+      const boxH = isGridCell ? 46 : 56;
+      const boxW = Math.min(rw - 16, isGridCell ? rw - 16 : 720);
+      ctx.fillRect(rx + 8, ry + 8, boxW, boxH);
+      ctx.strokeStyle = zone.preset.accent;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(rx + 8, ry + 8, boxW, boxH);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = `bold ${isGridCell ? 13 : 16}px "DejaVu Sans", "Droid Sans Fallback", sans-serif`;
+      ctx.fillText(`${zone.preset.name} [${tLabel}]`, rx + 16, ry + (isGridCell ? 25 : 29));
+      ctx.fillStyle = '#93c5fd';
+      ctx.font = `${isGridCell ? 11 : 12}px "DejaVu Sans", "Droid Sans Fallback", sans-serif`;
+      const statTxt = isGridCell
+        ? `密度 ${m.totalDensity} km/km2 | 街区 ${m.avgBlockM}m | 1/2/3级 ${m.majorLenKm}/${m.arterialLenKm}/${m.minorLenKm}km${m.pedLenKm > 0 ? ' 步' + m.pedLenKm : ''}`
+        : `总密度 ${m.totalDensity} km/km2 | 街区 ${m.avgBlockM}m | 一级:${m.majorLenKm}km 二级:${m.arterialLenKm}km 三级:${m.minorLenKm}km${m.pedLenKm > 0 ? ' 步行:' + m.pedLenKm + 'km' : ''} | T字/尽端:${m.tOrDeadPct}%`;
+      ctx.fillText(statTxt, rx + 16, ry + (isGridCell ? 43 : 51));
+
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(rx, ry, rw, rh);
+    }
+
+    render(renderer) {
+      const ctx = renderer.ctx;
+      const w = renderer.canvas.width;
+      const h = renderer.canvas.height;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+
+      if (!this.panels.length) this.rebuild();
+
+      if (this.presetKey === 'allCompare' && this.panels.length === 6) {
+        const cols = 3, rows = 2, pad = 10;
+        const cellW = (w - pad * (cols + 1)) / cols;
+        const cellH = (h - pad * (rows + 1)) / rows;
+        for (let i = 0; i < 6; i++) {
+          const c = i % cols, r = Math.floor(i / cols);
+          this._renderZoneInRect(ctx, this.panels[i], pad + c * (cellW + pad), pad + r * (cellH + pad), cellW, cellH, true);
+        }
+      } else if ((this.presetKey === 'exurbanCompare' || this.presetKey === 'industrialCompare') && this.panels.length === 4) {
+        const cols = 2, rows = 2, pad = 10;
+        const cellW = (w - pad * (cols + 1)) / cols;
+        const cellH = (h - pad * (rows + 1)) / rows;
+        for (let i = 0; i < 4; i++) {
+          const c = i % cols, r = Math.floor(i / cols);
+          this._renderZoneInRect(ctx, this.panels[i], pad + c * (cellW + pad), pad + r * (cellH + pad), cellW, cellH, true);
+        }
+      } else if (this.panels.length >= 1) {
+        this._renderZoneInRect(ctx, this.panels[0], 0, 0, w, h, false);
+      }
+    }
+  }
+
+  window.STREET_TYPOLOGY_PRESETS = TYPOLOGY_PRESETS;
+  window.StreetTypologyLabController = StreetTypologyLabController;
 })();
 
 </script>
@@ -8971,10 +12738,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
               const rcS = this.field.randConfig || {};
               const doStepJit = rcS.stepJitter !== false;
               const dInfo = (!this.field.isMedieval && this.field.getDistrictStyleAt) ? this.field.getDistrictStyleAt(finalPt.x, finalPt.y) : { style: 'grid', aspect: 1.0 };
-              const superMul = (rcS.districtStyle !== false && dInfo.style === 'superblock') ? 1.62 : 1.0;
-              const aspectMul = (rcS.aspectRatio !== false) ? (tip.isMajor ? (dInfo.aspect || 1.0) : (1.0 / Math.max(0.75, dInfo.aspect || 1.0))) : 1.0;
-              const jitterSep = doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0;
-              const dynSep = cfg.dSep * dynScale * jitterSep * superMul * aspectMul;
+              const indProf = (!this.field.isMedieval && this.field.industrialZonesRef && this.field.industrialZonesRef.getIndustrialProfileAt)
+                ? this.field.industrialZonesRef.getIndustrialProfileAt(finalPt.x, finalPt.y) : null;
+              const superMul = indProf ? indProf.sepMul : ((rcS.districtStyle !== false && dInfo.style === 'superblock') ? 1.62 : 1.0);
+              const aspectMul = indProf ? 1.0 : ((rcS.aspectRatio !== false) ? (tip.isMajor ? (dInfo.aspect || 1.0) : (1.0 / Math.max(0.75, dInfo.aspect || 1.0))) : 1.0);
+              const jitterSep = indProf ? 1.0 : (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0);
+              const dynSep = cfg.dSep * (indProf ? 1.0 : dynScale) * jitterSep * superMul * aspectMul;
               if (tip.distSinceSeed >= dynSep) {
                 tip.distSinceSeed = 0;
                 const p0 = tip.road.priority || 0.1;
@@ -8991,8 +12760,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
                 tip.distSinceArtSeed = 0;
                 this._hQueues.arterial.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.25 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });
               }
-              const allowMinorHere = !(rcS.districtStyle !== false && dInfo.style === 'superblock');
-              const minSepJit = this._hCfgs.minor.dSep * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0);
+              const allowMinorHere = indProf ? Boolean(indProf.allowMinor) : !(rcS.districtStyle !== false && dInfo.style === 'superblock');
+              const minSepJit = (indProf && indProf.forceMinorSep > 0)
+                ? indProf.forceMinorSep
+                : (this._hCfgs.minor.dSep * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0));
               if (allowMinorHere && (tier === 'major' || tier === 'arterial') && tip.distSinceMinorSeed >= minSepJit) {
                 tip.distSinceMinorSeed = 0;
                 this._hQueues.minor.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.45 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });
@@ -9795,7 +13566,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         desc: '立项高新一级中心，仅对直径 ≥1.0km 的成熟城镇/中心按需修建高速；待高新直径 ≥3.0km 且含 ≥2 座自有二级中心后进 T10',
         canAdvance(sim) {
           const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
-          return p1.exists && p1.diamM >= 3000 && p1.ownL2 >= 2;
+          const bay = isBayActive(sim);
+          if (!bay) return p1.exists && p1.diamM >= 3000 && p1.ownL2 >= 2;
+          // 海湾地形受大面积海峡水域挤压：高新达 2.2km+1副中心，或在 T09 稳健发育满 180 月且高速网成型后进入 T10（解锁海港船坞/铁路/第三核）
+          const t09Obj = sim.timeline && sim.timeline.stages.find((x) => x.id === 'T09');
+          const stay = sim.totalMonths - ((t09Obj && t09Obj.triggerMonth) || sim.totalMonths);
+          return (p1.exists && p1.diamM >= 2200 && p1.ownL2 >= 1) || (stay >= 180 && (sim.timedHighways || []).length >= 24);
         },
         getProgress(sim) {
           const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
@@ -9824,7 +13600,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         getProgress(sim) {
           const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
           const hw = sim.timedHighways ? sim.timedHighways.length : 0;
-          return `一级中心 ${p1Cnt + 1}/3（含主城）· 高速 ${hw} 段`;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `一级中心 ${p1Cnt + 1}/3 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
         },
       },
       {
@@ -9837,7 +13613,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         getProgress(sim) {
           const hw = sim.timedHighways ? sim.timedHighways.length : 0;
           const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
-          return `已建 ${sim.stats.builtSegs} 段 · ${p1Cnt + 1}一级中心 · 高速 ${hw} 段`;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `已建 ${sim.stats.builtSegs} 段 · ${p1Cnt + 1}一级中心 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
         },
       },
     ];
@@ -10062,6 +13838,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.historicQuarterAngle = 0;
       this.coreUpgradePct = 0;
       this.subcenters = [];
+      this.industrialZones = window.IndustrialZonePlanner ? new window.IndustrialZonePlanner(this.field, this.gen) : null;
+      this.field.industrialZonesRef = this.industrialZones;
+      this.maritimeNet = window.MaritimeNetworkManager ? new window.MaritimeNetworkManager(this.field) : null;
+      this.railNet = window.RailNetworkManager ? new window.RailNetworkManager(this.field) : null;
       this._corridorOrder = [];
 
       this._trackedRoadIds = new Set();
@@ -10183,6 +13963,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.coreUpgradePct = 0;
       this.subcenters = [];
       this.field.subcentersRef = this.subcenters;
+      if (this.industrialZones) this.industrialZones.clear();
+      if (this.maritimeNet) this.maritimeNet.clear();
+      if (this.railNet) this.railNet.clear();
+      this.field.industrialZonesRef = this.industrialZones;
       this._corridorOrder = [];
       this.field.medievalWallRef = null;
       this.field.medievalTradeRoadsRef = [];
@@ -10529,6 +14313,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       }
       if (this.recon) this.recon.tick(this);
       this.timeline.tick(this);
+      if (this.maritimeNet && !this.isMedieval) this.maritimeNet.syncFromCityState(this);
+      if (this.railNet && !this.isMedieval) this.railNet.syncFromCityState(this);
       this._updateStats();
     }
 
@@ -11268,6 +15054,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       else this.activeCorridors.push({ x: hub.x, y: hub.y, weight: 1.0, hubIdx, activatedHub: true });
       this._corridorsVersion = (this._corridorsVersion || 0) + 1;
       this.gen.activateHubHorizon(hub);
+      if (this.industrialZones && !this.isMedieval) this.industrialZones.spawnForHub(hub, this);
       // v9.24 100% 原生张量场由卫星镇边缘向主城方向自然相向延伸（附着于小镇端点、零悬空断线、零假折线！）
       if (hubIdx > 0 && hub.era !== 'medieval_near') {
         const mh = hubs[0] || { x: 0, y: 0 };
@@ -12330,6 +16117,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         this.hwLab.render(this);
         return;
       }
+      if (this.streetLab && this.streetLab.active) {
+        this.streetLab.render(this);
+        return;
+      }
       const ctx = this.ctx;
       const w = this.canvas.width;
       const h = this.canvas.height;
@@ -12344,6 +16135,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const hasBay = Boolean(this.field && this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active);
       if (this.showEnvelope && !hasBay) this._drawUrbanEnvelope(ctx, st, z);
       if (this.field && this.field.terrain) this.field.terrain.render(this);
+      if (this.sim && this.sim.industrialZones) this.sim.industrialZones.renderZones(this);
 
       // 2.5 v9.19 百度地图风格连续平滑「吸引度热力图」（基于 160² 第二自然吸引势场，零圆圈硬叠！）
       if (this.showHeatmap) this._drawAttractionHeatmap(ctx, z);
@@ -12413,6 +16205,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._drawSubcenterBadges(ctx, z);
       this._drawHubBadges(ctx);
       this._drawPlayerBuiltRoads(ctx, st, z);
+      if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
+      if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
       if (this.sim && this.sim.recon) this.sim.recon.render(this);
       this._drawDisasterPreview(ctx, z);
       if (this.showHandles) this._drawHandles(ctx);
@@ -13909,7 +17703,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
 
           // 3. 远郊 3 座现代卫星资源镇（直接采用 BFS 陆地连通域选出的内陆+滨水镇！）
           const satSpots = bf.satSpots || [];
-          const inlandNames = ['⛏ 内陆矿业镇', '⚙ 平原重工镇', '🌾 谷地农垦镇'];
+          const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];
           let inIdx = 0;
           const roles = ['mining', 'industry', 'forestry'];
           for (let i = 0; i < satSpots.length; i++) {
@@ -14253,7 +18047,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           { x: 2800, y: -1800, kind: 'coastal' },
         ];
         if (field.terrain && field.terrain.bayField) {
-          field.terrain.bayField.generate('csl_peninsula', field.seed, 30);
+          field.terrain.bayField.generate('san_francisco', field.seed, 28);
           mainSpot = field.terrain.bayField.mainCitySpot || mainSpot;
           if (field.terrain.bayField.satSpots && field.terrain.bayField.satSpots.length) {
             satSpots = field.terrain.bayField.satSpots;
@@ -14271,7 +18065,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           label: '⚓ 滨海主城核',
           startT: 0,
         });
-        const inlandNames = ['⛏ 内陆矿业镇', '⚙ 平原重工镇'];
+        const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];
         let inIdx = 0;
         const roles = ['mining', 'industry', 'forestry'];
         for (let i = 0; i < satSpots.length; i++) {
@@ -14315,6 +18109,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     const renderer = new window.PureRoadRenderer(canvas, field, sim);
     const hwLab = new window.HighwayLabController(field);
     renderer.hwLab = hwLab;
+    const streetLab = new window.StreetTypologyLabController(field);
+    renderer.streetLab = streetLab;
     const playerBuild = { active: false, tool: 'line', tier: 'major', angleDeg: 0, lineStart: null };
     renderer.playerBuild = playerBuild;
     const disasterMode = { active: false, tool: 'demolish', p1: null, p2: null };
@@ -14690,7 +18486,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const dt = Math.min(0.08, (now - last) / 1000);
       last = now;
       let logicMs = 0, renderMs = 0;
-      if (!paused && !hwLab.active) {
+      if (!paused && !hwLab.active && !streetLab.active) {
         const tL0 = performance.now();
         // v9.12 6ms 帧时间预算熔断，高倍速下手机端也不卡死主线程
         sim.stepDays(dt * speed * 18, 6);
@@ -15476,6 +19272,159 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         if (currentPreset === 'era_evolution') applyPreset('era_evolution');
       });
     });
+
+    // === 街道分类与一二三级道路疏密实验室交互绑定 ===
+    const btnMaritimeToggle = document.getElementById('btnMaritimeToggle');
+  if (btnMaritimeToggle) {
+    btnMaritimeToggle.addEventListener('click', () => {
+      if (!sim.maritimeNet) return;
+      sim.maritimeNet.showMaritime = !sim.maritimeNet.showMaritime;
+      btnMaritimeToggle.classList.toggle('active', sim.maritimeNet.showMaritime);
+      renderer.render();
+    });
+  }
+  const btnRailToggle = document.getElementById('btnRailToggle');
+    if (btnRailToggle) {
+      btnRailToggle.addEventListener('click', () => {
+        if (!sim.railNet) return;
+        sim.railNet.showRail = !sim.railNet.showRail;
+        btnRailToggle.classList.toggle('active', sim.railNet.showRail);
+        renderer.render();
+      });
+    }
+
+    const btnStreetLab = document.getElementById('btnStreetLab');
+    const streetLabBar = document.getElementById('streetLabBar');
+    const btnCloseStreetLab = document.getElementById('btnCloseStreetLab');
+    const slMajor = document.getElementById('slMajorSep');
+    const slArt = document.getElementById('slArtSep');
+    const slMin = document.getElementById('slMinSep');
+    const slNoise = document.getElementById('slNoise');
+    const elSlMetrics = document.getElementById('streetLabMetrics');
+
+    function syncStreetLabUI() {
+      if (!elSlMetrics) return;
+      if (streetLab.presetKey === 'allCompare' || streetLab.presetKey === 'exurbanCompare' || streetLab.presetKey === 'industrialCompare') {
+        elSlMetrics.innerHTML = '<strong>6大核心功能区同屏对比</strong>：CBD（超高密正交）、商业区（高密+步行连廊）、大型步行街（360m Superblock 外环+内部48m步行网）、居住区（310m框+T字防穿行）、工业园（380m超大街区无细支路）、小镇（开放渐隐触手）。点击上方单个分区按钮可实时调一二三级间距滑块！';
+      } else {
+        const meta = streetLab.getPresetMeta(streetLab.presetKey);
+        const m = streetLab.metrics;
+        if (slMajor) { slMajor.value = streetLab.params.majorSep; document.getElementById('valSlMajor').textContent = `${streetLab.params.majorSep}m`; }
+        if (slArt) { slArt.value = streetLab.params.arterialSep; document.getElementById('valSlArt').textContent = `${streetLab.params.arterialSep}m`; }
+        if (slMin) { slMin.value = streetLab.params.minorSep; document.getElementById('valSlMin').textContent = `${streetLab.params.minorSep}m`; }
+        if (slNoise) { slNoise.value = streetLab.params.noise; document.getElementById('valSlNoise').textContent = `${Math.round(streetLab.params.noise * 100)}%`; }
+        elSlMetrics.innerHTML =
+          `<div><strong style="color:#7dd3fc;">${meta.name}</strong> · 目标：${meta.densityTarget}</div>` +
+          `<div>实测总密度：<strong>${m.totalDensity} km/km²</strong>（机动 ${m.motorDensity}）· 等效街区 ≈ <strong>${m.avgBlockM}m</strong></div>` +
+          `<div>里程：一级 ${m.majorLenKm}km · 二级 ${m.arterialLenKm}km · 三级 ${m.minorLenKm}km${m.pedLenKm > 0 ? ' · 步行 ' + m.pedLenKm + 'km' : ''}</div>` +
+          `<div>拓扑（Boeing 2019）：四向路口 ${m.fourWayPct}% · T字/尽端 ${m.tOrDeadPct}%</div>` +
+          `<div style="color:#94a3b8;margin-top:4px;">${meta.note}</div>`;
+      }
+      renderer.render();
+    }
+
+    const streetLabBody = document.getElementById('streetLabBody');
+    const btnToggleStreetLabBody = document.getElementById('btnToggleStreetLabBody');
+    let streetLabCollapsed = false;
+    function setStreetLabCollapsed(col) {
+      streetLabCollapsed = Boolean(col);
+      if (streetLabBody) streetLabBody.style.display = streetLabCollapsed ? 'none' : 'block';
+      if (btnToggleStreetLabBody) btnToggleStreetLabBody.textContent = streetLabCollapsed ? '展开参数' : '收起';
+      if (streetLabBar) streetLabBar.style.width = streetLabCollapsed ? 'auto' : 'min(360px,calc(100vw - 20px))';
+    }
+    if (btnToggleStreetLabBody) {
+      btnToggleStreetLabBody.addEventListener('click', () => setStreetLabCollapsed(!streetLabCollapsed));
+    }
+
+    function openStreetLab(open) {
+      streetLab.active = open;
+      const mainInfoPanel = document.getElementById('infoPanel');
+      if (open) {
+        hwLab.active = false;
+        const hwB = document.getElementById('hwLabBar');
+        if (hwB) hwB.classList.remove('open');
+        paused = true;
+        if (mainInfoPanel) mainInfoPanel.style.display = 'none';
+        if (streetLabBar) streetLabBar.style.display = 'block';
+        if (btnStreetLab) btnStreetLab.classList.add('active');
+        streetLab.selectPreset(streetLab.presetKey || 'allCompare');
+        // 窄屏手机进入时默认收起面板，直接全屏看地图！
+        setStreetLabCollapsed(window.innerWidth < 680);
+        syncStreetLabUI();
+      } else {
+        if (mainInfoPanel) mainInfoPanel.style.display = '';
+        if (streetLabBar) streetLabBar.style.display = 'none';
+        if (btnStreetLab) btnStreetLab.classList.remove('active');
+        renderer.render();
+      }
+    }
+
+    if (btnStreetLab) btnStreetLab.addEventListener('click', () => openStreetLab(!streetLab.active));
+    if (btnCloseStreetLab) btnCloseStreetLab.addEventListener('click', () => openStreetLab(false));
+
+    document.querySelectorAll('[data-stterrain]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-stterrain]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.setTerrainMode(b.dataset.stterrain);
+        if (window.innerWidth < 680) setStreetLabCollapsed(true);
+        syncStreetLabUI();
+      });
+    });
+
+    document.querySelectorAll('[data-stpreset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-stpreset]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.selectPreset(b.dataset.stpreset);
+        if (window.innerWidth < 680) setStreetLabCollapsed(true);
+        syncStreetLabUI();
+      });
+    });
+
+    document.querySelectorAll('[data-ststage]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-ststage]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.stage = Number(b.dataset.ststage);
+        renderer.render();
+      });
+    });
+
+    const onSliderChange = () => {
+      if (streetLab.presetKey === 'allCompare' || streetLab.presetKey === 'exurbanCompare' || streetLab.presetKey === 'industrialCompare') {
+        streetLab.presetKey = 'cbd';
+        document.querySelectorAll('[data-stpreset]').forEach((x) => x.classList.toggle('active', x.dataset.stpreset === 'cbd'));
+      }
+      streetLab.params.majorSep = Number(slMajor.value);
+      streetLab.params.arterialSep = Number(slArt.value);
+      streetLab.params.minorSep = Number(slMin.value);
+      streetLab.params.noise = Number(slNoise.value);
+      streetLab.rebuild();
+      syncStreetLabUI();
+    };
+    [slMajor, slArt, slMin, slNoise].forEach((el) => el && el.addEventListener('input', onSliderChange));
+
+    const btnSlPed = document.getElementById('btnSlPed');
+    if (btnSlPed) btnSlPed.addEventListener('click', () => {
+      streetLab.showPedestrian = !streetLab.showPedestrian;
+      btnSlPed.classList.toggle('active', streetLab.showPedestrian);
+      renderer.render();
+    });
+    const btnSlCross = document.getElementById('btnSlCross');
+    if (btnSlCross) btnSlCross.addEventListener('click', () => {
+      streetLab.showCrossField = !streetLab.showCrossField;
+      btnSlCross.classList.toggle('active', streetLab.showCrossField);
+      renderer.render();
+    });
+    const btnSlSeed = document.getElementById('btnSlSeed');
+    if (btnSlSeed) btnSlSeed.addEventListener('click', () => {
+      streetLab.seed = Math.floor(1000 + Math.random() * 9000);
+      streetLab.rebuild();
+      syncStreetLabUI();
+    });
+
+
   }
 
   window.addEventListener('DOMContentLoaded', initApp);

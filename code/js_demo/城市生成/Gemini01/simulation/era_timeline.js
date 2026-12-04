@@ -193,7 +193,12 @@
         desc: '立项高新一级中心，仅对直径 ≥1.0km 的成熟城镇/中心按需修建高速；待高新直径 ≥3.0km 且含 ≥2 座自有二级中心后进 T10',
         canAdvance(sim) {
           const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
-          return p1.exists && p1.diamM >= 3000 && p1.ownL2 >= 2;
+          const bay = isBayActive(sim);
+          if (!bay) return p1.exists && p1.diamM >= 3000 && p1.ownL2 >= 2;
+          // 海湾地形受大面积海峡水域挤压：高新达 2.2km+1副中心，或在 T09 稳健发育满 180 月且高速网成型后进入 T10（解锁海港船坞/铁路/第三核）
+          const t09Obj = sim.timeline && sim.timeline.stages.find((x) => x.id === 'T09');
+          const stay = sim.totalMonths - ((t09Obj && t09Obj.triggerMonth) || sim.totalMonths);
+          return (p1.exists && p1.diamM >= 2200 && p1.ownL2 >= 1) || (stay >= 180 && (sim.timedHighways || []).length >= 24);
         },
         getProgress(sim) {
           const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
@@ -222,7 +227,7 @@
         getProgress(sim) {
           const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
           const hw = sim.timedHighways ? sim.timedHighways.length : 0;
-          return `一级中心 ${p1Cnt + 1}/3（含主城）· 高速 ${hw} 段`;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `一级中心 ${p1Cnt + 1}/3 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
         },
       },
       {
@@ -235,7 +240,7 @@
         getProgress(sim) {
           const hw = sim.timedHighways ? sim.timedHighways.length : 0;
           const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
-          return `已建 ${sim.stats.builtSegs} 段 · ${p1Cnt + 1}一级中心 · 高速 ${hw} 段`;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `已建 ${sim.stats.builtSegs} 段 · ${p1Cnt + 1}一级中心 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
         },
       },
     ];

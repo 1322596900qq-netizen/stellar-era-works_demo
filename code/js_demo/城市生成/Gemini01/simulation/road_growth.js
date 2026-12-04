@@ -117,6 +117,10 @@
       this.historicQuarterAngle = 0;
       this.coreUpgradePct = 0;
       this.subcenters = [];
+      this.industrialZones = window.IndustrialZonePlanner ? new window.IndustrialZonePlanner(this.field, this.gen) : null;
+      this.field.industrialZonesRef = this.industrialZones;
+      this.maritimeNet = window.MaritimeNetworkManager ? new window.MaritimeNetworkManager(this.field) : null;
+      this.railNet = window.RailNetworkManager ? new window.RailNetworkManager(this.field) : null;
       this._corridorOrder = [];
 
       this._trackedRoadIds = new Set();
@@ -238,6 +242,10 @@
       this.coreUpgradePct = 0;
       this.subcenters = [];
       this.field.subcentersRef = this.subcenters;
+      if (this.industrialZones) this.industrialZones.clear();
+      if (this.maritimeNet) this.maritimeNet.clear();
+      if (this.railNet) this.railNet.clear();
+      this.field.industrialZonesRef = this.industrialZones;
       this._corridorOrder = [];
       this.field.medievalWallRef = null;
       this.field.medievalTradeRoadsRef = [];
@@ -584,6 +592,8 @@
       }
       if (this.recon) this.recon.tick(this);
       this.timeline.tick(this);
+      if (this.maritimeNet && !this.isMedieval) this.maritimeNet.syncFromCityState(this);
+      if (this.railNet && !this.isMedieval) this.railNet.syncFromCityState(this);
       this._updateStats();
     }
 
@@ -1323,6 +1333,7 @@
       else this.activeCorridors.push({ x: hub.x, y: hub.y, weight: 1.0, hubIdx, activatedHub: true });
       this._corridorsVersion = (this._corridorsVersion || 0) + 1;
       this.gen.activateHubHorizon(hub);
+      if (this.industrialZones && !this.isMedieval) this.industrialZones.spawnForHub(hub, this);
       // v9.24 100% 原生张量场由卫星镇边缘向主城方向自然相向延伸（附着于小镇端点、零悬空断线、零假折线！）
       if (hubIdx > 0 && hub.era !== 'medieval_near') {
         const mh = hubs[0] || { x: 0, y: 0 };
