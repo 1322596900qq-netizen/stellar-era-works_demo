@@ -479,11 +479,11 @@
           updateHUD(); renderer.render();
           showToast(`⚔ 战乱损毁 ${res.removedSegs} 段道路（保留 ${res.stubCount} 个断头）：延迟 3 波蓝图后自动重建！`);
         } else if (disasterMode.tool === 'nuke') {
-          const cR = sim.isMedieval ? 95 : 140;
-          const bR = sim.isMedieval ? 220 : 340;
+          const cR = sim.isMedieval ? 143 : 210;
+          const bR = sim.isMedieval ? 330 : 510;
           const res = sim.recon.applyTacticalNuke(sim, wpt.x, wpt.y, cR, bR);
           updateHUD(); renderer.render();
-          showToast(`☢ 战术核打击！形成永久弹坑天堑(r=${cR}m)，抹平 ${res.removedSegs} 段路，3 波蓝图后自动绕坑重建！`);
+          showToast(`☢ 战术核打击！弹坑(r=${cR}m)/冲击波(r=${bR}m)抹平 ${res.removedSegs} 段路，当地吸引度降级，4 波后按新吸引度重建！`);
         }
         return;
       }

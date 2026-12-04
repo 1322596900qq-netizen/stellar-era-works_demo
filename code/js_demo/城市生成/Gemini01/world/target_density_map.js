@@ -28,7 +28,7 @@
 
     _evalCell(field, sim, wx, wy) {
       const tm = field.terrain;
-      if (field.inPlayerZone(wx, wy, 6) || field.inInterchangeExclusion(wx, wy, 0)) {
+      if ((field.playerPlan && field.playerPlan.inPlayerZone(wx, wy, 6)) || field.inInterchangeExclusion(wx, wy, 0)) {
         return 0;
       }
       if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 4)) {

@@ -234,11 +234,18 @@
     }
 
     /** 模式 3：战术核打击（中心永久核弹坑天堑地形 + 外环冲击波抹平街道，延迟 3 波蓝图后绕弹坑重建！） */
-    applyTacticalNuke(sim, cx, cy, craterR = 135, blastR = 340) {
+    applyTacticalNuke(sim, cx, cy, craterR = 210, blastR = 510) {
       // 1. 向独立地形管理器注册永久核弹坑地形（与湖泊同源：天堑阻挡 + 环坑切向张量场！）
       let craterFeat = null;
       if (sim.field && sim.field.terrain) {
         craterFeat = sim.field.terrain.addCrater(cx, cy, craterR, blastR, sim.field.seed + sim.totalMonths * 13);
+      }
+      // 1.5 v9.26 核打击导致当地发展吸引力真实降级（如 0级红→1级橙、1级橙→2级黄、2级黄→3级青），并立即同步热力图与疏密目标图！
+      if (sim.field && sim.field.addNukeDowngrade) {
+        sim.field.addNukeDowngrade(cx, cy, craterR, blastR, 0.21);
+      }
+      if (sim.targetDensityMap && sim.targetDensityMap.updateRegion) {
+        sim.targetDensityMap.updateRegion(sim.field, sim, cx, cy, blastR + 360);
       }
       // 2. 冲击波半径内抹平所有街路与蓝图，提取外环幸存断头
       const pred = (x, y) => Math.hypot(x - cx, y - cy) <= blastR;
@@ -349,6 +356,19 @@
 
       const tdMap = sim.targetDensityMap || null;
       const clampTierByMap = (x, y, reqTier) => {
+        // v9.26 核打击/灾损重建严格按「当前（含核降级后）发展吸引度五档疏密」决断道路等级，彻底告别盲修！
+        if (sim.field && !sim.field.isMedieval && sim.field.getSparsityProfile) {
+          const prof = sim.field.getSparsityProfile(x, y);
+          if (prof.level >= 5) return null;               // 无吸引区：禁建
+          if (prof.level >= 3) return 'major';            // 3级青/4级蓝：仅稀疏2级骨架/探索，严禁次干与3级小街
+          if (prof.level === 2) return reqTier === 'minor' ? 'arterial' : reqTier; // 2级黄：放大2级格子，严禁3级小街
+          if (prof.level === 1 && reqTier === 'minor') {
+            // 1级橙：仅允许少量 3 级小街道 (~28%)
+            const h = Math.abs(Math.sin(x * 0.0173 + y * 0.0231)) % 1;
+            return h <= prof.minorProb ? 'minor' : 'arterial';
+          }
+          return reqTier;                                 // 0级红：全三级填满
+        }
         if (!tdMap) return reqTier;
         const allow = tdMap.getTier(x, y);
         if (allow <= 0) return null;
@@ -441,6 +461,21 @@
       const reqRank = targetTier === 'minor' ? 3 : 2;
       const infillTips = [];
       const minR = (zone.craterR ? zone.craterR + 28 : 20);
+      const allowAtPoint = (px, py) => {
+        if (sim.field && !sim.field.isMedieval && sim.field.getSparsityProfile) {
+          const prof = sim.field.getSparsityProfile(px, py);
+          if (targetTier === 'arterial') return prof.allowArterial;
+          if (targetTier === 'minor') {
+            if (!prof.allowMinor) return false;
+            if (prof.level === 1) {
+              const h = Math.abs(Math.sin(px * 0.0197 + py * 0.0311 + waveNum * 1.7)) % 1;
+              return h <= prof.minorProb;
+            }
+            return true;
+          }
+        }
+        return !tdMap || tdMap.getTier(px, py) >= reqRank;
+      };
       const maxR = (zone.radius || 320) + 80;
 
       // v9.18 Wave 2（二级道路修复）：优先把核爆边缘所有被炸断的 arterial 断头定向缝合接回环坑大道，根治二级通路坏死！
@@ -484,7 +519,7 @@
           const side = ((i + k + waveNum) % 2 === 0) ? 1 : -1;
           const nx = (-dy / dl) * side, ny = (dx / dl) * side;
           const sx = p.x + nx * 18, sy = p.y + ny * 18;
-          if (tdMap && tdMap.getTier(sx, sy) < reqRank) continue;
+          if (!allowAtPoint(sx, sy)) continue;
           const created = sim.gen.spawnOutwardContinuation(p.x, p.y, nx, ny, targetTier, true);
           if (created && created._spawnedTip) infillTips.push(created._spawnedTip);
         }

@@ -43,6 +43,8 @@
       this.hubs = [];
       /** @type {Array<object>} */
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
+      this.nukeDowngrades = []; // v9.26 核打击发展吸引度降级区（一级降二级、二级降三级）
       if (this.terrain) this.terrain.clear();
       /** @type {number} */
       this.noiseAmount = 0.12;
@@ -371,6 +373,7 @@
       this.interchanges = [];
       this.hubs = [];
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
       if (this.terrain) this.terrain.clear();
       this.isMedieval = false;
       this.highwayPull = 0.68;
@@ -477,6 +480,7 @@
      */
     _initRepulsionZones() {
       this.repulsionZones = [];
+      this.nukeDowngrades = [];
       if (this.terrain) this.terrain.clear();
     }
 
@@ -609,10 +613,17 @@
      * @param {number} py - 查询点 Y 坐标
      * @returns {number} 归一化势场值 [-1.0, +1.0]
      */
+    /** v9.26 注册核打击发展吸引度降级区：冲击波内降低 1 个完整疏密等级（约 -0.21，如 0级红→1级橙、1级橙→2级黄、2级黄→3级青） */
+    addNukeDowngrade(cx, cy, craterR, blastR, drop = 0.21) {
+      if (!this.nukeDowngrades) this.nukeDowngrades = [];
+      this.nukeDowngrades.push({ x: cx, y: cy, craterR, blastR, drop });
+      this.invalidateFieldRegion(cx, cy, blastR + 360);
+    }
+
     getAttraction(px, py) {
       if (window.PerfStats) window.PerfStats.fieldLookups++;
       if (this.inInterchangeExclusion(px, py, 0)) return -1.0;
-      if (this.inPlayerZone(px, py, 4)) return -0.95;
+      if ((this.playerPlan && this.playerPlan.inPlayerZone(px, py, 4)) || (this.terrain && this.terrain.isRoadBlocked(px, py, 4))) return -0.95;
       this._ensureFieldLut();
       const dim = this._lutDim;
       const half = this._lutHalfSpan;
@@ -816,6 +827,24 @@
         const d = Math.hypot(px - rz.x, py - rz.y) / rz.r;
         const v = rz.strength * Math.exp(-1.5 * d * d);
         if (v > repulse) repulse = v;
+      }
+      // v9.26 核打击辐射降级惩罚：在冲击波半径内平稳降 1 档吸引力（外缘平滑过渡至 blastR * 1.28）
+      if (this.nukeDowngrades && this.nukeDowngrades.length > 0) {
+        let nukeDrop = 0;
+        for (let i = 0; i < this.nukeDowngrades.length; i++) {
+          const nk = this.nukeDowngrades[i];
+          const distN = Math.hypot(px - nk.x, py - nk.y);
+          const outerR = nk.blastR * 1.28;
+          if (distN < outerR) {
+            let f = 1.0;
+            if (distN > nk.blastR * 0.85) {
+              const u = (distN - nk.blastR * 0.85) / Math.max(1, outerR - nk.blastR * 0.85);
+              f = Math.max(0, 1 - u * u * (3 - 2 * u));
+            }
+            nukeDrop += (nk.drop || 0.21) * f;
+          }
+        }
+        repulse += Math.min(0.46, nukeDrop);
       }
 
       const stB = this._runStoch;

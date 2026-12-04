@@ -1038,9 +1038,16 @@
           if (tdMap && tdMap.getTier(next.x, next.y) < tRank) {
             tip.alive = false; break;
           }
-          const density = this.field.urbanDensity(next.x, next.y);
-          const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
-          if (density < localMinD) { tip.alive = false; break; }
+          if (!this.field.isMedieval && this.field.getSparsityProfile) {
+            const profE = this.field.getSparsityProfile(next.x, next.y);
+            if (profE.level >= 5) { tip.alive = false; break; }
+            if (tier === 'minor' && !profE.allowMinor) { tip.alive = false; break; }
+            if (tier === 'arterial' && !profE.allowArterial) { tip.alive = false; break; }
+          } else {
+            const density = this.field.urbanDensity(next.x, next.y);
+            const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
+            if (density < localMinD) { tip.alive = false; break; }
+          }
           if (this.field.farmlandRef && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
             tip.alive = false; break;
           }
