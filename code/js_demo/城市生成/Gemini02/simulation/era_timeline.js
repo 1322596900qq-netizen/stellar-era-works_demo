@@ -11,6 +11,12 @@
   /**
    * 统计位于主城半径 rMax 内的现代已建路段数（防止被 5km 远郊小镇欺骗主城规模判断）。
    */
+  function stageStayMonths(sim, id) {
+    const st = sim && sim.timeline && sim.timeline.stages && sim.timeline.stages.find((x) => x.id === id);
+    if (!st || st.triggerMonth == null) return 0;
+    return Math.max(0, (sim.totalMonths || 0) - st.triggerMonth);
+  }
+
   function isBayActive(sim) {
     return Boolean(sim && sim.field && sim.field.terrain && sim.field.terrain.bayField && sim.field.terrain.bayField.active);
   }
@@ -150,7 +156,7 @@
           const reqSegs = bay ? 650 : 1500;
           const reqMon = bay ? 12 : 18;
           const innerBuilt = countInnerModernBuilt(sim, 3200);
-          return mAge >= reqMon && innerBuilt >= reqSegs;
+          return (mAge >= reqMon && innerBuilt >= reqSegs) || stageStayMonths(sim, 'T07') >= 42;
         },
         getProgress(sim) {
           const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
@@ -176,7 +182,7 @@
           const farTotal = (sim._corridorOrder || []).length;
           const farActive = Math.max(0, sim._activatedHubIndices.size - 1);
           const innerBuilt = countInnerModernBuilt(sim, bay ? 4200 : 3600);
-          return farActive >= farTotal && innerBuilt >= reqSegs && sim.subcenters.length >= reqSubs && mAge >= reqMon;
+          return (farActive >= farTotal && innerBuilt >= reqSegs && sim.subcenters.length >= reqSubs && mAge >= reqMon) || stageStayMonths(sim, 'T08') >= 54;
         },
         getProgress(sim) {
           const bay = isBayActive(sim);
@@ -197,7 +203,9 @@
         canAdvance(sim) {
           const farTotal = (sim._corridorOrder || []).length;
           const builtC = (sim.field.highwayNet && sim.field.highwayNet._corridorSeq) || 0;
-          return builtC >= farTotal + 2 && (sim.field.highwayNet.plannedCorridors || []).length === 0;
+          const noBp = (sim.field.highwayNet.plannedCorridors || []).length === 0;
+          const stay = stageStayMonths(sim, 'T09');
+          return (builtC >= farTotal + 2 && noBp) || (builtC >= 2 && noBp && stay >= 36) || (noBp && stay >= 60);
         },
         getProgress(sim) {
           const farTotal = (sim._corridorOrder || []).length;
@@ -218,7 +226,7 @@
           const allDone = rn.lines.every((l) => l.state === 'built' || (l.buildProgress || 0) >= 0.99);
           const t10Obj = sim.timeline && sim.timeline.stages.find((st) => st.id === 'T10');
           const stay = sim.totalMonths - ((t10Obj && t10Obj.triggerMonth) || sim.totalMonths);
-          return allDone && stay >= 4;
+          return (allDone && stay >= 4) || stageStayMonths(sim, 'T10') >= 36;
         },
         getProgress(sim) {
           const rn = sim.railNet;

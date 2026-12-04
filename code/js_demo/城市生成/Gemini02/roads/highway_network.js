@@ -898,9 +898,10 @@
           }
 
           let tensorMul = 1.0;
-          if (sim && sim.field && sim.field.sample) {
+          const gField = grid && grid.field;
+          if (gField && gField.sample) {
             const wpN = toWorld(nx, ny);
-            const tSamp = sim.field.sample(wpN.x, wpN.y);
+            const tSamp = gField.sample(wpN.x, wpN.y);
             if (tSamp && tSamp.getMajor) {
               const maj = tSamp.getMajor();
               const dLen = dirs[d][2] || 1;
@@ -940,8 +941,9 @@
       const simplified = douglasPeucker(raw, 92);
       const filleted = filletPolyline(simplified, params.turnRadiusSmooth || 300);
       const resampled = resamplePolyline(filleted, 105);
-      if (sim && sim.field && sim.field.sample && resampled.length >= 6) {
-        const bf = sim.field.terrain && sim.field.terrain.bayField && sim.field.terrain.bayField.active ? sim.field.terrain.bayField : null;
+      const gField2 = grid && grid.field;
+      if (gField2 && gField2.sample && resampled.length >= 6) {
+        const bf = gField2.terrain && gField2.terrain.bayField && gField2.terrain.bayField.active ? gField2.terrain.bayField : null;
         for (let pass = 0; pass < 3; pass++) {
           const copy = resampled.map((pt) => ({ x: pt.x, y: pt.y }));
           for (let i = 2; i < resampled.length - 2; i++) {
@@ -949,7 +951,7 @@
             const vx = next.x - prev.x, vy = next.y - prev.y;
             const vl = Math.hypot(vx, vy) || 1;
             const ux = vx / vl, uy = vy / vl;
-            const tS = sim.field.sample(cur.x, cur.y);
+            const tS = gField2.sample(cur.x, cur.y);
             if (!tS || !tS.getMajor) continue;
             const maj = tS.getMajor();
             const cands = [maj, { x: -maj.x, y: -maj.y }, { x: -maj.y, y: maj.x }, { x: maj.y, y: -maj.x }];

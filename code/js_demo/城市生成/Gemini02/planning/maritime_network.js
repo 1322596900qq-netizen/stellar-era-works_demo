@@ -8,7 +8,7 @@
  * 4) 参考 steam_train_port_airport_v2_1_web.zip（js/port.js）二维平面布局：
  *    混凝土码头坪 + 护岸警示线 + 红色集装箱岸桥俯视轨 + 进出口彩色集装箱堆场 + 港内双股铁道 + 海侧回旋水域；
  * 5) 双层航线网络：对外远洋贸易航线（经海峡直通外海门户）+ 港际跨海/沿海航线（老城港 ↔ 对岸CBD港 ↔ 深水主港 / 资源港）。
- * @version 9.14.1
+ * @version 9.15.2
  */
 (function () {
   const CONTAINER_COLORS = ['#e8743b', '#2fa39c', '#ebb949', '#3b7bc4', '#5ca856', '#ebe6d8', '#c94747'];
@@ -633,11 +633,17 @@
       if (this._lastSyncMonth >= 0 && sim.totalMonths - this._lastSyncMonth < 10) return;
       this._lastSyncMonth = sim.totalMonths;
 
+      const curStageId = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : null;
+      // 仅在进入现代中后期（T08+）才锚定海峡三中心；船坞/港口与航线严格等到 T10（综合交通枢纽修建）才出现！
+      if (curStageId && ['T01','T02','T03','T04','T05','T06','T07'].includes(curStageId)) return;
+
       this._ensureWaterFields();
       // 1. 先确保海港城市「海峡双岸 + 内陆工业」三中心格局就位
       this._ensureStraitThreeCenters(sim);
 
-      if (sim.totalMonths < 36) return;
+      // 船坞/港口与航运航线严格在 T10（综合交通枢纽、铁路与港口蓝图修建）或 T11 才出现，前期绝对不抢跑！
+      const portStageReady = !curStageId || curStageId === 'T10' || curStageId === 'T11';
+      if (!portStageReady) return;
 
       const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
       const subs = sim.subcenters || [];
