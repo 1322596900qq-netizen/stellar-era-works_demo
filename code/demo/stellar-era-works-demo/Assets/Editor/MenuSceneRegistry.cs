@@ -34,6 +34,7 @@ public static class MenuSceneRegistry
         "Assets/Scenes/CityBuilderDemo.unity",
         "Assets/Scenes/CityEvolutionDemo.unity",
         "Assets/Scenes/SteamTrainDemo.unity",
+        "Assets/Scenes/TensorRoadsDemo.unity",
         // 未分类
         "Assets/Scenes/Demo5Entry.unity",
         "Assets/Scenes/Demo5SaveLoad.unity",

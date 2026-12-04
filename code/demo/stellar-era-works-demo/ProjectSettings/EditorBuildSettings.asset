@@ -71,6 +71,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Demo7IsometricCity.unity
     guid: fd564ca1eb8a85a448b391f1f4417a32
+  - enabled: 1
+    path: Assets/Scenes/TensorRoadsDemo.unity
+    guid: 885ab061a82652447bb9650c850ef55c
   m_BuildProfiles: []
   m_configObjects: {}
   m_SlimFeaturesWeixinMiniGame:

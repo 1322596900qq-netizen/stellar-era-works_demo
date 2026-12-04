@@ -30,6 +30,7 @@ public static class BuildPlayerTool
         // 自动补建、同步导入并登记新增 Demo 场景（防止打包时遗漏 CityEvolutionDemo.unity）
         SetupCityEvolutionDemo.CreateScene();
         SetupSteamTrainDemo.CreateScene();
+        SetupTensorRoadsDemo.CreateScene();
         MenuSceneRegistry.Ensure();
 
         List<string> scenes = new List<string>();

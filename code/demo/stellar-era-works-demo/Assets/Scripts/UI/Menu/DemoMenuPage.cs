@@ -131,6 +131,9 @@ public class DemoMenuPage : MonoBehaviour
         town.cases.Add(new DemoCase("isometric-city 一比一复刻（5 城）",
             "斯图加特 / 特拉维夫 / 萨格勒布 / 维利奇卡 / 克拉科夫 · 真实 OSM 街道与建筑脚印 · 等轴测正交相机 · 顶部切换城市 + 进度条",
             "Demo7IsometricCity"));
+        town.cases.Add(new DemoCase("张量场城市路网实验室 v9.12",
+            "4 大预设（中世纪 / 现代 / 海港城市 / 双时代演进）+ 高速实验室 · C1高速/JCT立交/IC上下口 · 区域视图/玩家修路/灾后重建/A*寻路 · 50× 200年后期 ≈460 FPS · 实时性能面板 · Esc 退出",
+            "TensorRoadsDemo"));
         _groups.Add(town);
 
         // 未分类
@@ -352,6 +355,11 @@ public class DemoMenuPage : MonoBehaviour
             LaunchCityEvolutionFallback();
             return;
         }
+        if (c.scene == "TensorRoadsDemo")
+        {
+            LaunchTensorRoadsFallback();
+            return;
+        }
 
         _statusMsg = "无法打开「" + c.title + "」：场景 " + c.scene + " 未加入 Build Settings，请先执行 Setup 或重新打包。";
         _statusUntil = Time.unscaledTime + 6f;
@@ -371,5 +379,20 @@ public class DemoMenuPage : MonoBehaviour
         var go = new GameObject("CityEvolutionDemo");
         go.AddComponent<CityEvolution.UnityView.CityEvolutionDirector>();
         Debug.Log("[DemoMenu] CityEvolutionDemo 未在 Build Settings 中，已启用运行时直启兜底。");
+    }
+
+    void LaunchTensorRoadsFallback()
+    {
+        _visible = false;
+        Scene active = SceneManager.GetActiveScene();
+        GameObject[] roots = active.GetRootGameObjects();
+        for (int i = 0; i < roots.Length; i++)
+        {
+            if (roots[i] != null && roots[i] != gameObject)
+                Destroy(roots[i]);
+        }
+        var go = new GameObject("TensorRoadsDemo");
+        go.AddComponent<TensorRoads.UnityView.TensorRoadsDirector>();
+        Debug.Log("[DemoMenu] TensorRoadsDemo 未在 Build Settings 中，已启用运行时直启兜底。");
     }
 }
