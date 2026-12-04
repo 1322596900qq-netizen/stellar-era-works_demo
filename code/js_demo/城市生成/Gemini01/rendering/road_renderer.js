@@ -87,6 +87,19 @@
       };
     }
 
+    /** v9.28 原子硬重置：切换地形/预设时彻底清空所有离屏道路、热力图与资源图层缓存，杜绝旧城浮海残留！ */
+    resetCaches() {
+      this._heatCacheSig = '';
+      this._funcHeatCacheSig = '';
+      if (this._builtCacheCtx && this._builtCacheCanvas) {
+        this._builtCacheCtx.clearRect(0, 0, this._builtCacheCanvas.width, this._builtCacheCanvas.height);
+      }
+      this._builtCacheEpoch = -1;
+      this._builtCacheStyle = '';
+      this._builtCacheIsMed = null;
+      if (this.field && this.field.resourceMap) this.field.resourceMap._cacheSig = '';
+    }
+
     getStyle() {
       return STYLES[this.styleKey] || STYLES.isometric;
     }
@@ -122,7 +135,7 @@
       if (this.showResourceView && this.field && this.field.resourceMap) {
         this.field.resourceMap.renderResourceOverlay(this, this.resourceViewLayers);
       }
-      if (this.field && this.field.resourceMap && this.sim && !this.sim.isMedieval) {
+      if (this.field && this.field.resourceMap) {
         this.field.resourceMap.renderAgriRoads(this);
       }
 

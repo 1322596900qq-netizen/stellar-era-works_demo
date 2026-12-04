@@ -175,6 +175,10 @@
       btnResViewEl.addEventListener('click', () => {
         renderer.showResourceView = !renderer.showResourceView;
         btnResViewEl.classList.toggle('active', renderer.showResourceView);
+        if (renderer.showResourceView) {
+          const etb = document.getElementById('eraTerrainBar'); if (etb) etb.classList.remove('open');
+          const fhb = document.getElementById('funcHeatBar'); if (fhb) fhb.classList.remove('open');
+        }
         if (resViewBarEl) resViewBarEl.classList.toggle('open', renderer.showResourceView);
         renderer.render();
       });
@@ -349,14 +353,26 @@
       }
       hwLab.active = false;
       if (hwLabBar) hwLabBar.classList.remove('open');
+      // v9.28 原子硬重置屏障（Atomic Hard Reset Barrier）：彻底清零全部子系统与离屏缓存，根治切换地形旧城浮海！
+      paused = true;
       const p = PRESETS[key];
       field.noiseAmount = p.noise;
       gen.bounds = p.bounds;
       roadParams = { ...p.roadParams };
       playerPlan.clear();
       planDirty = false;
+      if (field.nukeDowngrades) field.nukeDowngrades = [];
+      if (field.resourceMap) field.resourceMap.clear();
+      if (field.terrain && field.terrain.clear) field.terrain.clear();
+      if (sim.recon && sim.recon.clear) sim.recon.clear();
+      if (sim.railNet && sim.railNet.clear) sim.railNet.clear();
+      if (sim.maritimeNet && sim.maritimeNet.clear) sim.maritimeNet.clear();
+      if (sim.industrialZones && sim.industrialZones.clear) sim.industrialZones.clear();
+      sim.totalMonths = 0;
+      if (renderer.resetCaches) renderer.resetCaches();
       p.setup(field);
       sim.rebuildFromTensorField(roadParams);
+      if (renderer.resetCaches) renderer.resetCaches();
       paused = true;
       btnPause.textContent = '▶ 开始生长';
       btnPause.classList.add('active');

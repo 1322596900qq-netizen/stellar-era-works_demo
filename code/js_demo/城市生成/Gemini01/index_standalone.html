@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>张量场纯道路实验室 v9.27 · 资源分布视图·资源选址小镇·农田纯路网</title>
+  <title>张量场纯道路实验室 v9.28 · 全地形资源选址·大尺度农田纯路网·原子硬重置</title>
   <style>/* === styles.css === */
 * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
 html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #f3f4f6; }
@@ -170,7 +170,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div class="panel-title">张量场纯道路实验室 v9.27 · 资源分布视图·资源选址小镇·农田纯路网</div>
+        <div class="panel-title">张量场纯道路实验室 v9.28 · 全地形资源选址·大尺度农田纯路网·原子硬重置</div>
         <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
         <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
       </div>
@@ -302,7 +302,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     <button class="btn" id="btnWarToggle">⚔ 进入战时冻结</button>
   </div>
 
-  <div class="hw-lab-bar" id="resViewBar" style="flex-wrap:wrap;max-width:calc(100vw - 16px);padding:6px 10px;gap:8px;align-items:center;">
+  <div class="hw-lab-bar" id="resViewBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 10px;gap:8px;align-items:center;">
     <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">自然资源图层:</span>
     <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
       <input type="checkbox" id="chkResOre" checked style="accent-color:#a855f7;" />
@@ -3038,17 +3038,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
   <script>/* === world/resource_map.js === */
 /**
  * @file world/resource_map.js
- * @description v9.27 地图自然资源分布场（矿产/石油/森林/农业）+ 资源导向工业小镇选址 + 农田纯路网（乡镇小路与农田小路，零建筑、零地块涂色）。
+ * @description v9.28 地图自然资源分布场（矿产/石油/森林/农业）+ 全地形中世纪/现代资源导向选址 + 农田实验室大尺度纯路网（零建筑、零地块涂色）。
  *
  * 资源分布规律：
- * - ⛏ 矿产 (ore)    : 富集于山脉、丘陵山体及山麓边缘
+ * - ⛏ 矿产 (ore)    : 富集于山脉、丘陵山体及山麓边缘（纯平原为地质矿脉带）
  * - 🛢 石油 (oil)    : 富集于内陆平原沉积油田盆地或近海海底（海洋钻井）
  * - 🌲 森林 (forest) : 富集于缓坡丘陵、谷地与自然林带
  * - 🌾 农业 (agri)   : 富集于地势平整、坡度极缓的肥沃平原
  *
- * 农田道路参考 farmland_expansion_lab_v3.1：
- * - 仅绘制纯粹道路（乡镇小路 + 农田小路），严禁绘制任何建筑或农田色块。
- * @version 9.27.0
+ * 农田纯路网（忠实还原 farmland_expansion_lab_v3.1 大尺度肌理，严格零建筑、零农田色块）：
+ * - 覆盖中世纪（城外沃土）与现代（远郊农垦沃土区）；
+ * - 5~6 条 1.6~2.2km 弯曲乡镇小路 + 2~3 处沿路小村短交叉路 + 连片覆盖整片沃土区的交错田间机耕小道；
+ * - 独立图层渲染，不写入 SpatialGrid / plannedSegments，绝不干扰路网统计与 90 FPS 性能。
+ * @version 9.28.0
  */
 (function () {
   function mulberry32(a) {
@@ -3097,9 +3099,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.oil = new Float32Array(dim * dim);
       this.forest = new Float32Array(dim * dim);
       this.agri = new Float32Array(dim * dim);
-      this.hotspots = [];      // [{ type, x, y, label, isOffshore }]
-      this.agriTowns = [];     // [{ x, y, label }]
-      this.agriRoads = [];     // [{ kind: 'township'|'track', pts: [{x,y}] }]
+      this.hotspots = [];
+      this.agriTowns = [];
+      this.medievalAgriVillages = [];
+      this.agriRoads = [];     // [{ kind: 'township'|'hamlet'|'track', era: 'medieval'|'modern', pts: [{x,y}] }]
       this.version = 0;
       this._generated = false;
       this._cacheCanvas = null;
@@ -3114,9 +3117,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.agri.fill(0);
       this.hotspots = [];
       this.agriTowns = [];
+      this.medievalAgriVillages = [];
       this.agriRoads = [];
       this._generated = false;
       this._cacheSig = '';
+      if (this._cacheCtx && this._cacheCanvas) {
+        this._cacheCtx.clearRect(0, 0, this._cacheCanvas.width, this._cacheCanvas.height);
+      }
       this.version++;
     }
 
@@ -3133,10 +3140,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       return { ore: this.ore[idx], oil: this.oil[idx], forest: this.forest[idx], agri: this.agri[idx] };
     }
 
-    /** 基于当前真实地形（山脉/海湾/湖泊/平原）生成 4 类自然资源分布场 */
-    generate(field) {
+    /** 基于当前真实地形生成 4 类自然资源分布场（先资源场，后选址！） */
+    generate(field, mainSpotOverride = null) {
       if (!field) return;
-      const seed = (field.seed || 2026) + 927;
+      const seed = (field.seed || 2026) + 928;
       const rng = mulberry32(seed);
       const dim = this.dim;
       const half = this.halfSpan;
@@ -3144,7 +3151,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       const tm = field.terrain;
       const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
       const feats = (tm && tm.features) || [];
-      const mh = (field.hubs && field.hubs[0]) || { x: 0, y: 0 };
+      const mh = mainSpotOverride || (field.hubs && field.hubs[0]) || { x: 0, y: 0 };
 
       this.ore.fill(0);
       this.oil.fill(0);
@@ -3153,10 +3160,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.hotspots = [];
       this.agriRoads = [];
 
-      // 1. 预选 2~3 个石油盆地中心（海湾地图优先含 1~2 个近海海洋油田 + 1 个内陆平原油田；内陆/平原地图为 2~3 个内陆平原油田）
+      // 1. 石油盆地（海湾地图必含 1 个近海海洋油田 + 2 个内陆油盆；纯平原/内陆地图为 2~3 个远郊内陆油盆）
       const oilCenters = [];
       if (bf && bf.waterMask) {
-        // 搜索距离海岸 220m~780m 的近海海域作为海洋钻井油田
         const seaCands = [];
         for (let gy = 14; gy < dim - 14; gy += 3) {
           const wy = -half + gy * step;
@@ -3164,36 +3170,34 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             const wx = -half + gx * step;
             const bi = bf._toIdx ? bf._toIdx(wx, wy) : -1;
             if (bi < 0 || bf.waterMask[bi] < 1) continue;
-            // 检查周边 650m 内是否有陆地（近海而非死远海）
             let nearLand = false;
-            for (const [ox, oy] of [[380, 0], [-380, 0], [0, 380], [0, -380], [520, 380], [-520, -380]]) {
+            for (const [ox, oy] of [[360, 0], [-360, 0], [0, 360], [0, -360], [500, 360], [-500, -360]]) {
               const bj = bf._toIdx(wx + ox, wy + oy);
               if (bj >= 0 && bf.waterMask[bj] === 0 && bf.mountainMask[bj] === 0) { nearLand = true; break; }
             }
-            if (nearLand && Math.hypot(wx - mh.x, wy - mh.y) > 2000) {
+            const dM = Math.hypot(wx - mh.x, wy - mh.y);
+            if (nearLand && dM > 2200 && dM < 5600) {
               seaCands.push({ x: wx, y: wy, score: fbm(wx * 0.00055, wy * 0.00055, seed + 41, 2) });
             }
           }
         }
         seaCands.sort((a, b) => b.score - a.score);
         if (seaCands.length > 0) {
-          oilCenters.push({ x: seaCands[0].x, y: seaCands[0].y, r: 1050, isOffshore: true });
+          oilCenters.push({ x: seaCands[0].x, y: seaCands[0].y, r: 1080, isOffshore: true });
         }
       }
-      // 补充 2 个内陆平原油田盆地
-      for (let attempt = 0; attempt < 40 && oilCenters.length < 3; attempt++) {
+      for (let attempt = 0; attempt < 50 && oilCenters.length < 3; attempt++) {
         const ang = rng() * Math.PI * 2;
-        const dist = 3400 + rng() * 2100;
+        const dist = 3300 + rng() * 1900;
         const ox = mh.x + Math.cos(ang) * dist;
         const oy = mh.y + Math.sin(ang) * dist;
-        if (Math.abs(ox) > half - 900 || Math.abs(oy) > half - 900) continue;
-        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(ox, oy, 80)) continue;
-        if (oilCenters.some((c) => Math.hypot(c.x - ox, c.y - oy) < 2600)) continue;
-        oilCenters.push({ x: ox, y: oy, r: 980, isOffshore: false });
+        if (Math.abs(ox) > half - 1050 || Math.abs(oy) > half - 1050) continue;
+        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(ox, oy, 90)) continue;
+        if (oilCenters.some((c) => Math.hypot(c.x - ox, c.y - oy) < 2500)) continue;
+        oilCenters.push({ x: ox, y: oy, r: 1020, isOffshore: false });
       }
 
-      // 2. 预选 2~3 个无山脉纯平原地图的矿脉中心（有山脉时直接由真实山体/山麓驱动！）
-      const flatOreCenters = [];
+      // 2. 检测是否有真实山脉；无山纯平原生成远郊矿脉 + 1 处近郊采石丘陵矿脉
       let hasMountains = false;
       if (bf && bf.mountainMask) {
         for (let k = 0; k < bf.mountainMask.length; k += 16) {
@@ -3205,11 +3209,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           if (feats[i].type === 'mountain') { hasMountains = true; break; }
         }
       }
+      const flatOreCenters = [];
       if (!hasMountains) {
-        for (let k = 0; k < 3; k++) {
-          const ang = (k / 3) * Math.PI * 2 + rng() * 0.8;
-          const dist = 3600 + rng() * 1800;
-          flatOreCenters.push({ x: mh.x + Math.cos(ang) * dist, y: mh.y + Math.sin(ang) * dist, r: 1050 });
+        const baseA = rng() * Math.PI * 2;
+        // 1 处近郊矿脉供中世纪采石工坊小村依托
+        flatOreCenters.push({ x: mh.x + Math.cos(baseA) * 1280, y: mh.y + Math.sin(baseA) * 1280, r: 620 });
+        // 2 处远郊富矿脉供现代矿业小镇依托
+        for (let k = 0; k < 2; k++) {
+          const ang = baseA + 1.1 + k * 2.4 + (rng() - 0.5) * 0.4;
+          const dist = 3500 + rng() * 1600;
+          flatOreCenters.push({ x: mh.x + Math.cos(ang) * dist, y: mh.y + Math.sin(ang) * dist, r: 1100 });
         }
       }
 
@@ -3221,11 +3230,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           const wx = -half + gx * step;
           const idx = row + gx;
 
-          let isWater = false;
-          let isMtn = false;
-          let mtnProx = 0;
-          let waterProx = 0;
-
+          let isWater = false, isMtn = false, mtnProx = 0, waterProx = 0;
           if (bf && bf._toIdx) {
             const bi = bf._toIdx(wx, wy);
             if (bi >= 0) {
@@ -3234,11 +3239,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
               if (bf.mtnDist) {
                 const md = bf.mtnDist[bi];
                 if (isMtn) mtnProx = 1.0;
-                else if (md < 900) mtnProx = Math.exp(-(md * md) / (460 * 460));
+                else if (md < 950) mtnProx = Math.exp(-(md * md) / (480 * 480));
               }
               if (bf.coastDist && !isWater) {
                 const cd = bf.coastDist[bi];
-                if (cd < 1100) waterProx = Math.exp(-(cd * cd) / (580 * 580));
+                if (cd < 1150) waterProx = Math.exp(-(cd * cd) / (600 * 600));
               }
             }
           }
@@ -3247,73 +3252,67 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             const dFt = Math.hypot(wx - ft.cx, wy - ft.cy);
             if (ft.type === 'mountain') {
               if (dFt <= ft.radius) { isMtn = true; mtnProx = 1.0; }
-              else if (dFt < ft.radius + 720) {
-                mtnProx = Math.max(mtnProx, Math.exp(-Math.pow((dFt - ft.radius) / 380, 2)));
-              }
+              else if (dFt < ft.radius + 760) mtnProx = Math.max(mtnProx, Math.exp(-Math.pow((dFt - ft.radius) / 400, 2)));
             } else if (ft.type === 'lake') {
               if (dFt <= ft.radius) isWater = true;
-              else if (dFt < ft.radius + 900) {
-                waterProx = Math.max(waterProx, Math.exp(-Math.pow((dFt - ft.radius) / 480, 2)));
-              }
+              else if (dFt < ft.radius + 950) waterProx = Math.max(waterProx, Math.exp(-Math.pow((dFt - ft.radius) / 500, 2)));
             }
           }
 
-          // A. ⛏ 矿产：整座山体 + 山麓矿脉（无山纯平原走地质矿脉点）
+          // A. ⛏ 矿产：山体 + 山麓矿脉（无山纯平原则按矿脉点）
           let vOre = 0;
           if (!isWater) {
             const nOre = fbm(wx * 0.00052 + 3.1, wy * 0.00052 - 1.7, seed + 11, 3);
             if (hasMountains) {
-              vOre = mtnProx * (0.58 + 0.48 * nOre);
-              if (isMtn) vOre = Math.max(vOre, 0.72 + 0.28 * nOre);
+              vOre = mtnProx * (0.60 + 0.45 * nOre);
+              if (isMtn) vOre = Math.max(vOre, 0.74 + 0.26 * nOre);
             } else {
               for (const oc of flatOreCenters) {
                 const d2 = Math.hypot(wx - oc.x, wy - oc.y) / oc.r;
-                vOre = Math.max(vOre, Math.exp(-1.55 * d2 * d2) * (0.65 + 0.35 * nOre));
+                vOre = Math.max(vOre, Math.exp(-1.55 * d2 * d2) * (0.72 + 0.30 * nOre));
               }
             }
           }
           this.ore[idx] = Math.max(0, Math.min(1, vOre));
 
-          // B. 🛢 石油：内陆平原盆地 + 近海海洋钻井油田
+          // B. 🛢 石油：内陆盆地 + 近海海洋钻井油田
           let vOil = 0;
           if (!isMtn) {
-            const nOil = fbm(wx * 0.0006 - 2.3, wy * 0.0006 + 4.4, seed + 23, 3);
+            const nOil = fbm(wx * 0.00058 - 2.3, wy * 0.00058 + 4.4, seed + 23, 3);
             for (const oc of oilCenters) {
               const d2 = Math.hypot(wx - oc.x, wy - oc.y) / oc.r;
-              const raw = Math.exp(-1.65 * d2 * d2) * (0.68 + 0.36 * nOil);
+              const raw = Math.exp(-1.60 * d2 * d2) * (0.72 + 0.32 * nOil);
               if (raw > vOil) vOil = raw;
             }
           }
           this.oil[idx] = Math.max(0, Math.min(1, vOil));
 
-          // C. 🌲 森林：非水非陡峰的自然林带（丘陵缓坡与郊野连片林区）
+          // C. 🌲 森林：非水非陡峰的自然成片林带
           let vForest = 0;
           if (!isWater && !isMtn) {
-            const nFor = fbm(wx * 0.00038 + 7.2, wy * 0.00038 + 2.9, seed + 37, 3);
-            const rawF = Math.max(0, (nFor - 0.44) / 0.56);
-            const hillBonus = mtnProx > 0.15 && mtnProx < 0.85 ? 0.22 : 0;
-            vForest = Math.pow(rawF, 1.15) * 0.92 + hillBonus;
-            // 主城正中心压低原始林
+            const nFor = fbm(wx * 0.00036 + 7.2, wy * 0.00036 + 2.9, seed + 37, 3);
+            const rawF = Math.max(0, (nFor - 0.40) / 0.60);
+            const hillBonus = mtnProx > 0.12 && mtnProx < 0.85 ? 0.24 : 0;
+            vForest = Math.pow(rawF, 1.08) * 0.96 + hillBonus;
             const dMain = Math.hypot(wx - mh.x, wy - mh.y);
-            if (dMain < 1400) vForest *= (dMain / 1400) * 0.45;
+            if (dMain < 850) vForest *= (dMain / 850) * 0.35;
           }
           this.forest[idx] = Math.max(0, Math.min(1, vForest));
 
-          // D. 🌾 农业：地势平整（非水、非山、远离陡麓）、土壤肥沃（平原 + 近水微加成）
+          // D. 🌾 农业：地势平整、坡度极缓的肥沃大平原（中世纪近郊与现代远郊均有大片沃土）
           let vAgri = 0;
-          if (!isWater && !isMtn && mtnProx < 0.38) {
-            const nAgri = fbm(wx * 0.00034 - 5.1, wy * 0.00034 + 6.8, seed + 53, 3);
-            const flatFactor = 1.0 - mtnProx * 1.4;
-            const rawA = Math.max(0, (nAgri - 0.36) / 0.64);
-            vAgri = (Math.pow(rawA, 1.05) * 0.85 + waterProx * 0.18) * flatFactor;
-            // 与强林区、强矿区自然错开
-            vAgri *= (1.0 - vForest * 0.48) * (1.0 - vOre * 0.40);
+          if (!isWater && !isMtn && mtnProx < 0.42) {
+            const nAgri = fbm(wx * 0.00030 - 5.1, wy * 0.00030 + 6.8, seed + 53, 3);
+            const flatFactor = 1.0 - mtnProx * 1.25;
+            const rawA = Math.max(0, (nAgri - 0.30) / 0.70);
+            vAgri = (Math.pow(rawA, 0.98) * 0.90 + waterProx * 0.20) * flatFactor;
+            vAgri *= (1.0 - vForest * 0.42) * (1.0 - vOre * 0.35);
           }
           this.agri[idx] = Math.max(0, Math.min(1, vAgri));
         }
       }
 
-      // 4. 提取每类资源的代表性热点标签（供资源视图展示）
+      // 4. 提取资源热点标签
       const pickPeak = (arr, label, type, allowWater) => {
         let best = null;
         for (let gy = 10; gy < dim - 10; gy += 4) {
@@ -3321,7 +3320,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           for (let gx = 10; gx < dim - 10; gx += 4) {
             const wx = -half + gx * step;
             const v = arr[gy * dim + gx];
-            if (v < 0.52) continue;
+            if (v < 0.50) continue;
             if (!allowWater && bf && bf._toIdx) {
               const bi = bf._toIdx(wx, wy);
               if (bi >= 0 && bf.waterMask[bi] >= 1) continue;
@@ -3334,7 +3333,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       pickPeak(this.ore, '⛏ 富矿脉带', 'ore', false);
       for (const oc of oilCenters) {
         this.hotspots.push({
-          type: 'oil', x: Math.round(oc.x), y: Math.round(oc.y), v: 0.9,
+          type: 'oil', x: Math.round(oc.x), y: Math.round(oc.y), v: 0.92,
           label: oc.isOffshore ? '🛢 近海油田(海洋钻井)' : '🛢 内陆油田盆地',
           isOffshore: Boolean(oc.isOffshore),
         });
@@ -3348,28 +3347,86 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     }
 
     /**
-     * 根据真实资源分布场为 4 类工业/资源卫星小镇选址：
-     * - ⛏ 矿业小镇 → 富矿山边可建平地
-     * - 🛢 石油小镇 → 近海油田对岸海边（海洋钻井）或内陆油田平原边缘
-     * - 🌲 林业小镇 → 原始森林边缘可建平地
-     * - 🌾 农垦小镇 → 肥沃平整农业资源核心区
+     * v9.28 中世纪近郊 4 村按真实资源点选址（920m~1,720m，彻底告别圆周写死！）：
+     * - ⛏ 采石工坊小村 → 近郊矿产/丘陵最高点
+     * - 🌲 伐木林村     → 近郊森林最高点
+     * - 🌾 农贸集市小村 → 近郊沃土农业最高点
+     * - 🌾 河谷磨坊村   → 次优近郊沃土农业点（驱动中世纪大尺度农田路网）
      */
-    pickResourceTownSpots(field, mainSpot) {
-      if (!this._generated) this.generate(field);
+    pickMedievalVillageSpots(field, mainSpot) {
+      if (!this._generated) this.generate(field, mainSpot);
       const mh = mainSpot || (field.hubs && field.hubs[0]) || { x: 0, y: 0 };
       const tm = field.terrain;
       const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
       const dim = this.dim, half = this.halfSpan, step = (half * 2) / (dim - 1);
       const chosen = [];
+      this.medievalAgriVillages = [];
 
-      const isSpotBuildable = (wx, wy) => {
-        if (Math.abs(wx) > half - 1100 || Math.abs(wy) > half - 1100) return false;
+      const isNearBuildable = (wx, wy) => {
         const dMain = Math.hypot(wx - mh.x, wy - mh.y);
-        if (dMain < 2800 || dMain > 5900) return false;
-        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 130)) return false;
-        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(wx, wy, 130)) return false;
+        if (dMain < 880 || dMain > 1750) return false;
+        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 75)) return false;
+        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(wx, wy, 75)) return false;
         for (const ch of chosen) {
-          if (Math.hypot(wx - ch.x, wy - ch.y) < 1900) return false;
+          if (Math.hypot(wx - ch.x, wy - ch.y) < 760) return false;
+        }
+        return true;
+      };
+
+      const specs = [
+        { role: 'quarry', label: '⛏ 采石工坊小村', scoreFn: (wx, wy, idx) => this.ore[idx] * 1.5 + 0.1 },
+        { role: 'lumber', label: '🌲 伐木林村',     scoreFn: (wx, wy, idx) => this.forest[idx] * 1.5 + 0.1 },
+        { role: 'market', label: '🌾 农贸集市小村', scoreFn: (wx, wy, idx) => this.agri[idx] * 1.5 + 0.1, isAgri: true },
+        { role: 'mill',   label: '🌾 河谷磨坊村',   scoreFn: (wx, wy, idx) => this.agri[idx] * 1.45 + 0.1, isAgri: true },
+      ];
+
+      for (const sp of specs) {
+        let best = null;
+        for (let gy = 8; gy < dim - 8; gy += 2) {
+          const wy = -half + gy * step;
+          if (Math.abs(wy - mh.y) > 1800) continue;
+          for (let gx = 8; gx < dim - 8; gx += 2) {
+            const wx = -half + gx * step;
+            if (Math.abs(wx - mh.x) > 1800) continue;
+            if (!isNearBuildable(wx, wy)) continue;
+            const sc = sp.scoreFn(wx, wy, gy * dim + gx);
+            if (!best || sc > best.score) {
+              best = { x: Math.round(wx), y: Math.round(wy), role: sp.role, label: sp.label, score: sc, isAgri: Boolean(sp.isAgri) };
+            }
+          }
+        }
+        if (best) {
+          chosen.push(best);
+          if (best.isAgri) this.medievalAgriVillages.push({ x: best.x, y: best.y, label: best.label });
+        }
+      }
+      return chosen;
+    }
+
+    /**
+     * v9.28 现代远郊 4 座工业/资源小镇 100% 按真实资源点硬约束选址（彻底废除圆周写死！）：
+     * - ⛏ 矿业小镇 → 紧贴富矿脉/山边可建平地
+     * - 🛢 石油小镇 → 紧贴近海海洋油田岸边（钻井）或内陆油田盆地核心
+     * - 🌲 林业小镇 → 紧贴原始森林最富集区
+     * - 🌾 农垦小镇 → 落在肥沃平整农业资源核心区
+     */
+    pickResourceTownSpots(field, mainSpot) {
+      if (!this._generated) this.generate(field, mainSpot);
+      const mh = mainSpot || (field.hubs && field.hubs[0]) || { x: 0, y: 0 };
+      const tm = field.terrain;
+      const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
+      const dim = this.dim, half = this.halfSpan, step = (half * 2) / (dim - 1);
+      const chosen = [];
+      this.agriTowns = [];
+
+      const isFarBuildable = (wx, wy) => {
+        if (Math.abs(wx) > half - 1000 || Math.abs(wy) > half - 1000) return false;
+        const dMain = Math.hypot(wx - mh.x, wy - mh.y);
+        if (dMain < 2800 || dMain > 5800) return false;
+        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 125)) return false;
+        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(wx, wy, 125)) return false;
+        for (const ch of chosen) {
+          if (Math.hypot(wx - ch.x, wy - ch.y) < 1850) return false;
         }
         return true;
       };
@@ -3379,11 +3436,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         {
           role: 'mining', label: '⛏ 矿业小镇', resType: 'ore',
           scoreFn: (wx, wy, idx) => {
-            // 优先选在山边矿脉紧邻的可建平地（本身 ore 高，或周边 450m 山体 ore 极高）
-            let s = this.ore[idx] * 1.4;
-            for (const [ox, oy] of [[380, 0], [-380, 0], [0, 380], [0, -380]]) {
+            let s = this.ore[idx] * 1.5;
+            for (const [ox, oy] of [[360, 0], [-360, 0], [0, 360], [0, -360]]) {
               const j = this._toIdx(wx + ox, wy + oy);
-              if (j >= 0) s = Math.max(s, this.ore[j] * 1.15);
+              if (j >= 0) s = Math.max(s, this.ore[j] * 1.25);
             }
             return s;
           },
@@ -3391,32 +3447,31 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         {
           role: 'oil', label: offshoreOil ? '🛢 滨海石油镇(钻井)' : '🛢 石油开采镇', resType: 'oil',
           scoreFn: (wx, wy, idx) => {
-            let s = this.oil[idx] * 1.3;
+            let s = this.oil[idx] * 1.5;
             if (offshoreOil) {
               const dOff = Math.hypot(wx - offshoreOil.x, wy - offshoreOil.y);
-              if (dOff < 1500) s += 1.2 * Math.exp(-(dOff * dOff) / (850 * 850));
+              if (dOff < 1500) s += 1.35 * Math.exp(-(dOff * dOff) / (820 * 820));
             }
             return s;
           },
         },
         {
           role: 'forestry', label: '🌲 林业小镇', resType: 'forest',
-          scoreFn: (wx, wy, idx) => this.forest[idx] * 1.35,
+          scoreFn: (wx, wy, idx) => this.forest[idx] * 1.5,
         },
         {
           role: 'agri', label: '🌾 农垦小镇', resType: 'agri',
-          scoreFn: (wx, wy, idx) => this.agri[idx] * 1.35,
+          scoreFn: (wx, wy, idx) => this.agri[idx] * 1.5,
         },
       ];
 
-      this.agriTowns = [];
       for (const sp of specs) {
         let best = null;
         for (let gy = 10; gy < dim - 10; gy += 3) {
           const wy = -half + gy * step;
           for (let gx = 10; gx < dim - 10; gx += 3) {
             const wx = -half + gx * step;
-            if (!isSpotBuildable(wx, wy)) continue;
+            if (!isFarBuildable(wx, wy)) continue;
             const sc = sp.scoreFn(wx, wy, gy * dim + gx);
             if (!best || sc > best.score) {
               best = { x: Math.round(wx), y: Math.round(wy), role: sp.role, label: sp.label, resType: sp.resType, score: sc };
@@ -3432,38 +3487,37 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
     }
 
     /**
-     * 参考 farmland_expansion_lab_v3.1 生成农业资源区的「纯道路网」（零建筑、零农田色块）：
-     * 1. 乡镇小路 (township): 从农垦小镇沿张量场 RK4 弯曲辐射 4~5 条乡道 + 1~2 处沿路小村短交叉路；
-     * 2. 农田小路 (track)   : 沿乡镇小路两侧每隔 160~240m 按局部张量场垂直/平行伸出的细窄机耕小路。
+     * v9.28 忠实还原 farmland_expansion_lab_v3.1 大尺度「纯农田路网」（零建筑、零农田色块！）：
+     * - 中世纪：围绕城外近郊农业村（农贸/磨坊）展开 1.2~1.6km 弯曲乡道 + 交错田间小道；
+     * - 现代  ：围绕远郊 🌾 农垦小镇展开 1.6~2.2km 大尺度弯曲乡镇小路 + 2 处迷你小村交叉路 + 覆盖整片沃土平原的连片田间机耕小道！
      */
-    buildAgriRoadNetwork(field) {
+    buildAgriRoadNetwork(field, isMedieval = false) {
       if (!field) return;
       this.agriRoads = [];
-      const seed = (field.seed || 2026) + 441;
+      const seed = (field.seed || 2026) + (isMedieval ? 311 : 441);
       const rng = mulberry32(seed);
       const tm = field.terrain;
       const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
+      const mh = (field.hubs && field.hubs[0]) || { x: 0, y: 0 };
 
-      // 收集所有农垦小镇 + 农业资源热点作为农田道路中心
-      const centers = this.agriTowns.slice();
-      if (!centers.length) {
-        const hs = this.hotspots.find((h) => h.type === 'agri');
-        if (hs) centers.push({ x: hs.x, y: hs.y, label: '🌾 农垦区' });
-      }
+      const centers = isMedieval
+        ? (this.medievalAgriVillages.length ? this.medievalAgriVillages.slice() : [{ x: mh.x + 1050, y: mh.y + 420 }])
+        : (this.agriTowns.length ? this.agriTowns.slice() : (this.hotspots.filter((h) => h.type === 'agri').slice(0, 1)));
       if (!centers.length) return;
 
+      const coreExcludeR = isMedieval ? 560 : 1550;
+      const maxTownshipDist = isMedieval ? 1480 : 2150;
+
       const isDryFlat = (x, y) => {
-        if (Math.abs(x) > this.halfSpan - 350 || Math.abs(y) > this.halfSpan - 350) return false;
-        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(x, y, 24)) return false;
-        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(x, y, 24)) return false;
-        if (field.inPlayerZone && field.inPlayerZone(x, y, 16)) return false;
-        // 不闯入主城高密核心（距离主城核 < 1450m 留给城市街道；农垦小镇自身中心允许自然辐射出乡镇小路！）
-        const mhA = (field.hubs && field.hubs[0]) || { x: 0, y: 0 };
-        if (Math.hypot(x - mhA.x, y - mhA.y) < 1450) return false;
+        if (Math.abs(x) > this.halfSpan - 320 || Math.abs(y) > this.halfSpan - 320) return false;
+        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(x, y, 22)) return false;
+        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(x, y, 22)) return false;
+        if (field.playerPlan && field.playerPlan.inPlayerZone && field.playerPlan.inPlayerZone(x, y, 16)) return false;
+        if (Math.hypot(x - mh.x, y - mh.y) < coreExcludeR) return false;
         return true;
       };
 
-      const traceCountryRoad = (sx, sy, initAng, maxDist, stepLen, isMinor) => {
+      const traceCountryRoad = (sx, sy, initAng, maxDist, stepLen, isMinor, minAgriStop = 0.14) => {
         const pts = [{ x: sx, y: sy }];
         let x = sx, y = sy;
         let dir = { x: Math.cos(initAng), y: Math.sin(initAng) };
@@ -3489,9 +3543,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
           const nx = x + dir.x * stepLen;
           const ny = y + dir.y * stepLen;
           if (!isDryFlat(nx, ny)) break;
-          // 走出肥沃农业资源带太远后自然止步
           const s = this.sampleAt(nx, ny);
-          if (traveled > 360 && s.agri < 0.14) break;
+          if (traveled > 480 && s.agri < minAgriStop) break;
           x = nx; y = ny;
           traveled += stepLen;
           pts.push({ x, y });
@@ -3503,39 +3556,62 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const t0 = field.sample(c.x, c.y);
         const maj0 = t0.getMajor();
         const baseAng = Math.atan2(maj0.y, maj0.x);
+        // 1. 5~6 条大尺度弯曲乡镇小路（1.5~2.2km，贯穿整片肥沃平原！）
         const specs = [
           { ang: baseAng, minor: false },
           { ang: baseAng + Math.PI, minor: false },
           { ang: baseAng + Math.PI * 0.5, minor: true },
           { ang: baseAng - Math.PI * 0.5, minor: true },
-          { ang: baseAng + (rng() < 0.5 ? 0.78 : -0.78), minor: false },
+          { ang: baseAng + 0.72, minor: false },
+          { ang: baseAng - 2.38, minor: true },
         ];
         const townRoads = [];
         for (const sp of specs) {
-          const pts = traceCountryRoad(c.x, c.y, sp.ang, 1280, 48, sp.minor);
+          const pts = traceCountryRoad(c.x, c.y, sp.ang, maxTownshipDist, 52, sp.minor, 0.12);
           if (pts.length >= 4) {
             townRoads.push(pts);
-            this.agriRoads.push({ kind: 'township', pts });
+            this.agriRoads.push({ kind: 'township', era: isMedieval ? 'medieval' : 'modern', pts });
           }
         }
-        // 沿每条乡镇小路每隔 180~250m 向左右两侧伸出平行/正交的「农田机耕小路」（纯道路，无建筑、无田块！）
+
+        // 2. 沿主乡道 30%~55% 处衍生 2 处迷你村镇短交叉小路骨架（纯道路，零建筑！）
+        for (let vi = 0; vi < Math.min(2, townRoads.length); vi++) {
+          const pts = townRoads[vi];
+          const midIdx = Math.min(pts.length - 2, Math.max(3, Math.floor(pts.length * (0.32 + vi * 0.18))));
+          const vp = pts[midIdx], vn = pts[midIdx + 1];
+          const vang = Math.atan2(vn.y - vp.y, vn.x - vp.x);
+          for (const off of [-90, 0, 90]) {
+            const ox = vp.x + Math.cos(vang) * off, oy = vp.y + Math.sin(vang) * off;
+            for (const side of [-1, 1]) {
+              const hPts = traceCountryRoad(ox, oy, vang + side * Math.PI * 0.5, 160 + rng() * 90, 32, true, 0.05);
+              if (hPts.length >= 3) this.agriRoads.push({ kind: 'hamlet', era: isMedieval ? 'medieval' : 'modern', pts: hPts });
+            }
+          }
+        }
+
+        // 3. 连片大尺度田间机耕小道网（180~240m 间距向两侧延伸 320~560m，并在田埂处拐出正交连通路！）
         for (let ri = 0; ri < townRoads.length; ri++) {
           const pts = townRoads[ri];
-          for (let k = 3; k < pts.length - 2; k += 4) {
+          for (let k = 2; k < pts.length - 1; k += 3) {
             const p = pts[k], pNext = pts[k + 1];
             const ang = Math.atan2(pNext.y - p.y, pNext.x - p.x);
             for (const side of [-1, 1]) {
-              if (rng() < 0.25) continue;
+              if (rng() < 0.18) continue;
               const branchAng = ang + side * Math.PI * 0.5;
-              const len = 180 + rng() * 190;
-              const tPts = traceCountryRoad(p.x, p.y, branchAng, len, 36, ri % 2 === 0);
+              const len = 300 + rng() * 280;
+              const tPts = traceCountryRoad(p.x, p.y, branchAng, len, 40, ri % 2 === 0, 0.14);
               if (tPts.length >= 3) {
-                this.agriRoads.push({ kind: 'track', pts: tPts });
-                // 偶尔在机耕小路末端拐一道平行田埂小路，形成农田实验室的开敞条田路网肌理
-                if (rng() < 0.42 && tPts.length >= 4) {
+                this.agriRoads.push({ kind: 'track', era: isMedieval ? 'medieval' : 'modern', pts: tPts });
+                // 沿长田间道中段与末端再派生平行/正交田埂连通路，构成大尺度农田路网格局
+                if (tPts.length >= 5) {
+                  const midP = tPts[Math.floor(tPts.length * 0.55)];
                   const endP = tPts[tPts.length - 1];
-                  const parPts = traceCountryRoad(endP.x, endP.y, ang, 140 + rng() * 130, 36, ri % 2 !== 0);
-                  if (parPts.length >= 3) this.agriRoads.push({ kind: 'track', pts: parPts });
+                  const par1 = traceCountryRoad(midP.x, midP.y, ang, 180 + rng() * 160, 40, ri % 2 !== 0, 0.14);
+                  if (par1.length >= 3) this.agriRoads.push({ kind: 'track', era: isMedieval ? 'medieval' : 'modern', pts: par1 });
+                  if (rng() < 0.65) {
+                    const par2 = traceCountryRoad(endP.x, endP.y, ang + (rng() < 0.5 ? 0 : Math.PI), 160 + rng() * 180, 40, ri % 2 !== 0, 0.14);
+                    if (par2.length >= 3) this.agriRoads.push({ kind: 'track', era: isMedieval ? 'medieval' : 'modern', pts: par2 });
+                  }
                 }
               }
             }
@@ -3544,17 +3620,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       }
     }
 
-    /** 渲染「农田纯路网」（乡镇小路 + 农田小路，零建筑、零农田色块） */
+    /** 渲染「大尺度农田纯路网」（中世纪 + 现代全覆盖，零建筑、零农田色块；城市高密区自动退让！） */
     renderAgriRoads(renderer) {
       if (!this.agriRoads || !this.agriRoads.length) return;
       const ctx = renderer.ctx;
       const z = renderer.cam.zoom;
-      if (z < 0.045) return;
+      if (z < 0.035) return;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      // 1. 农田小路（细浅土黄虚实线，无建筑无地块）
-      ctx.strokeStyle = 'rgba(161, 128, 82, 0.72)';
+
+      // 1. 田间机耕小道（细窄土路感）
+      ctx.strokeStyle = 'rgba(154, 120, 74, 0.72)';
       ctx.lineWidth = Math.max(0.85, 2.2 * z);
       ctx.beginPath();
       for (let i = 0; i < this.agriRoads.length; i++) {
@@ -3569,13 +3646,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       }
       ctx.stroke();
 
-      // 2. 乡镇小路（略粗于农田小路的乡间柏油/砂石小道）
-      ctx.strokeStyle = 'rgba(120, 102, 78, 0.88)';
-      ctx.lineWidth = Math.max(1.3, 4.2 * z);
+      // 2. 沿路迷你小村短交叉路 + 乡镇小路（略粗的乡间砂石/柏油道）
+      ctx.strokeStyle = 'rgba(112, 95, 72, 0.90)';
+      ctx.lineWidth = Math.max(1.35, 4.4 * z);
       ctx.beginPath();
       for (let i = 0; i < this.agriRoads.length; i++) {
         const r = this.agriRoads[i];
-        if (r.kind !== 'township' || r.pts.length < 2) continue;
+        if ((r.kind !== 'township' && r.kind !== 'hamlet') || r.pts.length < 2) continue;
         const p0 = renderer.worldToScreen(r.pts[0].x, r.pts[0].y);
         ctx.moveTo(p0.x, p0.y);
         for (let k = 1; k < r.pts.length; k++) {
@@ -3587,7 +3664,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       ctx.restore();
     }
 
-    /** 渲染「💎 资源视图」连续热力覆盖层（矿产紫 / 石油深琥珀 / 森林深绿 / 农业暖金，可自由勾选叠加） */
+    /** 渲染「💎 资源视图」连续热力覆盖层（矿产紫 / 石油深琥珀 / 森林深绿 / 农业暖金） */
     renderResourceOverlay(renderer, layers) {
       if (!this._generated || typeof document === 'undefined') return;
       const cfg = layers || { ore: true, oil: true, forest: true, agri: true };
@@ -3621,10 +3698,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             rSum += rgb[0] * w; gSum += rgb[1] * w; bSum += rgb[2] * w;
             wSum += w; invA *= (1 - a);
           };
-          if (cfg.ore)    add(this.ore[i],    0.26, 216, 180, 254,  107, 33, 168); // 矿产：浅紫 → 深矿紫
-          if (cfg.oil)    add(this.oil[i],    0.26, 253, 230, 138,  120, 53, 15);  // 石油：浅琥珀 → 深焦油褐
-          if (cfg.forest) add(this.forest[i], 0.28, 134, 239, 172,  20, 83, 45);   // 森林：嫩绿 → 深林绿
-          if (cfg.agri)   add(this.agri[i],   0.30, 254, 240, 138,  202, 138, 4);  // 农业：浅麦黄 → 深金黄
+          if (cfg.ore)    add(this.ore[i],    0.26, 216, 180, 254,  107, 33, 168);
+          if (cfg.oil)    add(this.oil[i],    0.26, 253, 230, 138,  120, 53, 15);
+          if (cfg.forest) add(this.forest[i], 0.28, 134, 239, 172,  20, 83, 45);
+          if (cfg.agri)   add(this.agri[i],   0.30, 254, 240, 138,  202, 138, 4);
 
           if (wSum <= 0.001) {
             data[p4 + 3] = 0;
@@ -3647,7 +3724,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(this._cacheCanvas, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
 
-      // 绘制清晰资源热点标牌
       ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -15118,7 +15194,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this.gen.initHorizonOnline(params || { majorSep: 96, arterialSep: 54, minorSep: 28 });
       if (this.field.resourceMap) {
         if (!this.field.resourceMap._generated) this.field.resourceMap.generate(this.field);
-        if (!this.isMedieval) this.field.resourceMap.buildAgriRoadNetwork(this.field);
+        this.field.resourceMap.buildAgriRoadNetwork(this.field, Boolean(this.isMedieval));
       }
       if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
       this._syncLocalRegionModels();
@@ -15740,7 +15816,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
       if (this.field.resourceMap) {
         if (!this.field.resourceMap._generated) this.field.resourceMap.generate(this.field);
-        this.field.resourceMap.buildAgriRoadNetwork(this.field);
+        this.field.resourceMap.buildAgriRoadNetwork(this.field, false);
       }
       this._updateStats();
     }
@@ -16850,6 +16926,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       };
     }
 
+    /** v9.28 原子硬重置：切换地形/预设时彻底清空所有离屏道路、热力图与资源图层缓存，杜绝旧城浮海残留！ */
+    resetCaches() {
+      this._heatCacheSig = '';
+      this._funcHeatCacheSig = '';
+      if (this._builtCacheCtx && this._builtCacheCanvas) {
+        this._builtCacheCtx.clearRect(0, 0, this._builtCacheCanvas.width, this._builtCacheCanvas.height);
+      }
+      this._builtCacheEpoch = -1;
+      this._builtCacheStyle = '';
+      this._builtCacheIsMed = null;
+      if (this.field && this.field.resourceMap) this.field.resourceMap._cacheSig = '';
+    }
+
     getStyle() {
       return STYLES[this.styleKey] || STYLES.isometric;
     }
@@ -16885,7 +16974,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       if (this.showResourceView && this.field && this.field.resourceMap) {
         this.field.resourceMap.renderResourceOverlay(this, this.resourceViewLayers);
       }
-      if (this.field && this.field.resourceMap && this.sim && !this.sim.isMedieval) {
+      if (this.field && this.field.resourceMap) {
         this.field.resourceMap.renderAgriRoads(this);
       }
 
@@ -18428,32 +18517,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
             startT: 0,
           });
 
-          // 2. 近郊 3~4 座中世纪资源小村（严格落在可建平原上，绝不掉进海里/湖里/山顶！）
-          const medVillages = MEDIEVAL_POOL.slice();
-          let medPlaced = 0;
-          for (let attempt = 0; attempt < 48 && medPlaced < 4; attempt++) {
-            const a = (attempt / 12) * Math.PI * 2 + (rng() - 0.5) * 0.45;
-            const dist = 820 + rng() * 440;
-            const hx = Math.round(sp0.x + Math.cos(a) * dist);
-            const hy = Math.round(sp0.y + Math.sin(a) * dist);
-            if (bf.isRoadBlocked(hx, hy, 45)) continue;
-            let tooClose = false;
-            for (let k = 1; k < field.hubs.length; k++) {
-              if (Math.hypot(field.hubs[k].x - hx, field.hubs[k].y - hy) < 580) { tooClose = true; break; }
-            }
-            if (tooClose) continue;
-            const tpl = medVillages[medPlaced % medVillages.length];
-            field.addHub(hx, hy, 270 + Math.round(rng() * 50), 0.82, {
-              role: tpl.role, era: 'medieval_near', label: tpl.label, startT: 0.24 + medPlaced * 0.04,
+          // 2. v9.28 先生成资源分布场，再按真实近郊资源点（采石靠矿/伐木靠林/农贸磨坊靠沃土）选址中世纪村庄！
+          if (field.resourceMap) field.resourceMap.generate(field, sp0);
+          const medResSpots = field.resourceMap ? field.resourceMap.pickMedievalVillageSpots(field, sp0) : [];
+          for (let i = 0; i < medResSpots.length; i++) {
+            const ms = medResSpots[i];
+            field.addHub(ms.x, ms.y, 270 + Math.round(rng() * 50), 0.82, {
+              role: ms.role, era: 'medieval_near', label: ms.label, startT: 0.24 + i * 0.04,
             });
-            medPlaced++;
           }
 
           // 3. v9.27 按真实地图自然资源分布场（矿产山边 / 海洋或内陆石油 / 森林 / 肥沃平地农田）精准选址 4 座资源小镇！
           let resSpots = [];
           if (field.resourceMap) {
             field.resourceMap.generate(field);
-            resSpots = field.resourceMap.pickResourceTownSpots(field, mainSpot);
+            resSpots = field.resourceMap.pickResourceTownSpots(field, sp0);
           }
           if (resSpots.length >= 2) {
             for (let i = 0; i < resSpots.length; i++) {
@@ -18511,40 +18589,28 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
         const spF = field.customStartSpot || { x: 0, y: 0 };
         field.addHub(spF.x, spF.y, 760, 1.0, { role: 'main', era: 'main', label: '🏰 历史主城核', startT: 0 });
 
-        // 2. 近郊 4 个中世纪村庄资源点（1.28km ~ 1.62km，开局即存在，中世纪阶段率先连通）
-        const medAngles = pickNonUniformAngles(rng, 4, 0.92);
-        const medVillages = MEDIEVAL_POOL.slice();
-        for (let i = 0; i < 4; i++) {
-          const tpl = medVillages[i];
-          const dist = 920 + rng() * 320;
-          const hx = Math.round(spF.x + Math.cos(medAngles[i]) * dist);
-          const hy = Math.round(spF.y + Math.sin(medAngles[i]) * dist);
-          field.addHub(hx, hy, 280 + Math.round(rng() * 60), 0.82, {
-            role: tpl.role, era: 'medieval_near', label: tpl.label, startT: 0.24 + i * 0.04,
+        // 2. v9.28 纯平原彻底摒弃圆周写死！先生成自然资源分布场，再严格按资源点选址中世纪近郊村庄与现代远郊工业小镇！
+        if (field.resourceMap) field.resourceMap.generate(field, spF);
+        const medResFlat = field.resourceMap ? field.resourceMap.pickMedievalVillageSpots(field, spF) : [];
+        for (let i = 0; i < medResFlat.length; i++) {
+          const ms = medResFlat[i];
+          field.addHub(ms.x, ms.y, 280 + Math.round(rng() * 60), 0.82, {
+            role: ms.role, era: 'medieval_near', label: ms.label, startT: 0.24 + i * 0.04,
           });
-          field.addGrid(hx, hy, 310, 1.5, Math.round((rng() - 0.5) * 90));
+          field.addGrid(ms.x, ms.y, 310, 1.5, Math.round((rng() - 0.5) * 90));
         }
 
-        // 3. 远郊 4~6 个现代大型工业/能源资源点（4.2km ~ 5.5km，开局第 1 天即固定在同一张地图上！绝不凭空刷出！）
-        const ovCount = field.morphParams && field.morphParams.resourceCountOverride;
-        const resCount = (ovCount && ovCount >= 3 && ovCount <= 6) ? ovCount : (4 + Math.floor(rng() * 3));
-        const modAngles = pickNonUniformAngles(rng, resCount, 0.78);
-        const townList = MODERN_REQUIRED.slice();
-        const extraPool = MODERN_EXTRA_POOL.slice();
-        while (townList.length < resCount && extraPool.length) {
-          townList.push(extraPool.splice(Math.floor(rng() * extraPool.length), 1)[0]);
-        }
-        for (let i = 0; i < resCount; i++) {
-          const tpl = townList[i];
-          const dist = 4200 + rng() * 1400;
-          const hx = Math.round(Math.cos(modAngles[i]) * dist);
-          const hy = Math.round(Math.sin(modAngles[i]) * dist);
+        // 3. 现代远郊资源/工业小镇：100% 落位在对应真实富矿脉 / 油田盆地 / 森林带 / 沃土农区！
+        const modResFlat = field.resourceMap ? field.resourceMap.pickResourceTownSpots(field, spF) : [];
+        const resCount = modResFlat.length || 4;
+        for (let i = 0; i < modResFlat.length; i++) {
+          const rs = modResFlat[i];
           const satDeg = Math.round((rng() - 0.5) * 90);
-          field.addHub(hx, hy, 820 + Math.round(rng() * 140), 0.92, {
-            role: tpl.role, era: 'modern_far', label: tpl.label, startT: 0.34 + i * 0.05,
+          field.addHub(rs.x, rs.y, 820 + Math.round(rng() * 140), 0.92, {
+            role: rs.role, era: 'modern_far', label: rs.label, resType: rs.resType, startT: 0.34 + i * 0.05,
           });
-          field.addGrid(hx, hy, 780, 1.5, satDeg);
-          field.addGrid(hx + 160, hy - 140, 680, 1.55, satDeg + 28);
+          field.addGrid(rs.x, rs.y, 780, 1.5, satDeg);
+          field.addGrid(rs.x + 160, rs.y - 140, 680, 1.55, satDeg + 28);
         }
 
         // 4. 中世纪城心有机张量场
@@ -19040,6 +19106,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       btnResViewEl.addEventListener('click', () => {
         renderer.showResourceView = !renderer.showResourceView;
         btnResViewEl.classList.toggle('active', renderer.showResourceView);
+        if (renderer.showResourceView) {
+          const etb = document.getElementById('eraTerrainBar'); if (etb) etb.classList.remove('open');
+          const fhb = document.getElementById('funcHeatBar'); if (fhb) fhb.classList.remove('open');
+        }
         if (resViewBarEl) resViewBarEl.classList.toggle('open', renderer.showResourceView);
         renderer.render();
       });
@@ -19214,14 +19284,26 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #ece7dc; f
       }
       hwLab.active = false;
       if (hwLabBar) hwLabBar.classList.remove('open');
+      // v9.28 原子硬重置屏障（Atomic Hard Reset Barrier）：彻底清零全部子系统与离屏缓存，根治切换地形旧城浮海！
+      paused = true;
       const p = PRESETS[key];
       field.noiseAmount = p.noise;
       gen.bounds = p.bounds;
       roadParams = { ...p.roadParams };
       playerPlan.clear();
       planDirty = false;
+      if (field.nukeDowngrades) field.nukeDowngrades = [];
+      if (field.resourceMap) field.resourceMap.clear();
+      if (field.terrain && field.terrain.clear) field.terrain.clear();
+      if (sim.recon && sim.recon.clear) sim.recon.clear();
+      if (sim.railNet && sim.railNet.clear) sim.railNet.clear();
+      if (sim.maritimeNet && sim.maritimeNet.clear) sim.maritimeNet.clear();
+      if (sim.industrialZones && sim.industrialZones.clear) sim.industrialZones.clear();
+      sim.totalMonths = 0;
+      if (renderer.resetCaches) renderer.resetCaches();
       p.setup(field);
       sim.rebuildFromTensorField(roadParams);
+      if (renderer.resetCaches) renderer.resetCaches();
       paused = true;
       btnPause.textContent = '▶ 开始生长';
       btnPause.classList.add('active');
