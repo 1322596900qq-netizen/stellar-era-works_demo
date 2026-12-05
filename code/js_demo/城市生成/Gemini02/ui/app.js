@@ -1189,6 +1189,38 @@
       renderer.render();
     });
   }
+  const btnWarfareToggle = document.getElementById('btnWarfareToggle');
+  const warfareBar = document.getElementById('warfareMiniBar');
+  const warfareTxt = document.getElementById('warfareStatusTxt');
+  const refreshWarfareTxt = () => {
+    if (!warfareTxt || !sim.warfare) return;
+    if (!sim.warfare.active) { warfareTxt.textContent = '⚔ 城市攻防实验（未开战）'; return; }
+    const st = sim.warfare.stats || {};
+    warfareTxt.textContent = `⚔ 第${sim.warfare.tickCount}回合 · 守军${st.defSectors}区/攻军${st.atkSectors}区${st.encircledDef ? ` · ⚠断补${st.encircledDef}` : ''}`;
+  };
+  if (btnWarfareToggle && warfareBar) {
+    btnWarfareToggle.addEventListener('click', () => {
+      const show = warfareBar.style.display === 'none';
+      warfareBar.style.display = show ? 'flex' : 'none';
+      btnWarfareToggle.classList.toggle('active', show);
+      if (show && sim.warfare && !sim.warfare.active) {
+        sim.warfare.startSiegeExperiment(sim);
+      }
+      refreshWarfareTxt();
+      renderer.render();
+    });
+  }
+  const btnWarStart = document.getElementById('btnWarStart');
+  if (btnWarStart) btnWarStart.addEventListener('click', () => { if (sim.warfare) { sim.warfare.startSiegeExperiment(sim); refreshWarfareTxt(); renderer.render(); } });
+  const btnWarStep = document.getElementById('btnWarStep');
+  if (btnWarStep) btnWarStep.addEventListener('click', () => { if (sim.warfare && sim.warfare.active) { for (let k = 0; k < 5; k++) sim.warfare.stepCombatTick(sim); refreshWarfareTxt(); renderer.render(); } });
+  const btnWarReinfDef = document.getElementById('btnWarReinfDef');
+  if (btnWarReinfDef) btnWarReinfDef.addEventListener('click', () => { if (sim.warfare) { sim.warfare.reinforceSide('def'); refreshWarfareTxt(); renderer.render(); } });
+  const btnWarReinfAtk = document.getElementById('btnWarReinfAtk');
+  if (btnWarReinfAtk) btnWarReinfAtk.addEventListener('click', () => { if (sim.warfare) { sim.warfare.reinforceSide('atk'); refreshWarfareTxt(); renderer.render(); } });
+  const btnWarStop = document.getElementById('btnWarStop');
+  if (btnWarStop) btnWarStop.addEventListener('click', () => { if (sim.warfare) { sim.warfare.stopSiegeExperiment(); refreshWarfareTxt(); renderer.render(); } });
+
   const btnRailToggle = document.getElementById('btnRailToggle');
     if (btnRailToggle) {
       btnRailToggle.addEventListener('click', () => {

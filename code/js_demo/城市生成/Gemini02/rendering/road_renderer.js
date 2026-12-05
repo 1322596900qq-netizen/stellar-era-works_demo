@@ -184,6 +184,7 @@
       this._drawPlayerBuiltRoads(ctx, st, z);
       if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
       if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
+      if (this.sim && this.sim.warfare) this.sim.warfare.render(this);
       if (this.sim && this.sim.recon) this.sim.recon.render(this);
       this._drawDisasterPreview(ctx, z);
       if (this.showHandles) this._drawHandles(ctx);

@@ -121,6 +121,7 @@
       this.field.industrialZonesRef = this.industrialZones;
       this.maritimeNet = window.MaritimeNetworkManager ? new window.MaritimeNetworkManager(this.field) : null;
       this.railNet = window.RailNetworkManager ? new window.RailNetworkManager(this.field) : null;
+      this.warfare = window.UrbanWarfareManager ? new window.UrbanWarfareManager(this.field) : null;
       this._corridorOrder = [];
 
       this._trackedRoadIds = new Set();
@@ -245,6 +246,7 @@
       if (this.industrialZones) this.industrialZones.clear();
       if (this.maritimeNet) this.maritimeNet.clear();
       if (this.railNet) this.railNet.clear();
+      if (this.warfare) this.warfare.clear();
       this.field.industrialZonesRef = this.industrialZones;
       this._corridorOrder = [];
       this.field.medievalWallRef = null;
@@ -594,6 +596,7 @@
       this.timeline.tick(this);
       if (this.maritimeNet && !this.isMedieval) this.maritimeNet.syncFromCityState(this);
       if (this.railNet && !this.isMedieval) this.railNet.syncFromCityState(this);
+      if (this.warfare && this.warfare.active) this.warfare.stepCombatTick(this);
       this._updateStats();
     }
 
