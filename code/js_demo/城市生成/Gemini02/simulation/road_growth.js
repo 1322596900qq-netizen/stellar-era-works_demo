@@ -596,7 +596,11 @@
       this.timeline.tick(this);
       if (this.maritimeNet && !this.isMedieval) this.maritimeNet.syncFromCityState(this);
       if (this.railNet && !this.isMedieval) this.railNet.syncFromCityState(this);
-      if (this.warfare && this.warfare.active) this.warfare.stepCombatTick(this);
+      if (this.warfare && this.warfare.active) {
+        this.warfare.stepCombatTick(this);
+      } else if (this.warfare && this.warfare.showTerritoryView && (this.totalMonths % 3 === 0)) {
+        this.warfare.syncPeacetimeTerritory(this);
+      }
       this._updateStats();
     }
 

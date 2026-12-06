@@ -389,23 +389,30 @@
     // 主动画循环
     let last = performance.now();
     function loop(now) {
-      const dt = Math.min(0.08, (now - last) / 1000);
+      const dt = Math.min(0.06, Math.max(0, (now - last) / 1000));
       last = now;
       let logicMs = 0, renderMs = 0;
-      if (!paused && !hwLab.active && !streetLab.active) {
-        const tL0 = performance.now();
-        // v9.12 6ms 帧时间预算熔断，高倍速下手机端也不卡死主线程
-        sim.stepDays(dt * speed * 18, 6);
-        updateHUD();
-        logicMs = performance.now() - tL0;
-        const tR0 = performance.now();
-        renderer.render();
-        renderMs = performance.now() - tR0;
+      try {
+        if (!paused && !hwLab.active && !streetLab.active) {
+          const tL0 = performance.now();
+          // v9.34.1 手机端安全预算：攻防激活时单帧仅允许 1 步（5ms 预算），切倍速绝不卡死 UI 按钮！
+          const budgetMs = (sim.warfare && sim.warfare.active) ? 4 : 6;
+          sim.stepDays(dt * speed * 18, budgetMs);
+          updateHUD();
+          if (typeof refreshWarfareTxt === 'function') refreshWarfareTxt();
+          logicMs = performance.now() - tL0;
+          const tR0 = performance.now();
+          renderer.render();
+          renderMs = performance.now() - tR0;
+        }
+        if (window.PerfStats && window.PerfStats.recordFrame(now, logicMs, renderMs)) {
+          if (perfPanelOpen) renderPerfPanel();
+        }
+      } catch (err) {
+        console.error('[MainLoop] caught error, keeping rAF alive:', err);
+      } finally {
+        requestAnimationFrame(loop);
       }
-      if (window.PerfStats && window.PerfStats.recordFrame(now, logicMs, renderMs)) {
-        if (perfPanelOpen) renderPerfPanel();
-      }
-      requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
 
@@ -565,7 +572,7 @@
         const pts = Array.from(pointers.values());
         const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (pinchDist > 0) {
-          renderer.cam.zoom = Math.max(0.05, Math.min(2.8, renderer.cam.zoom * (d / pinchDist)));
+          renderer.cam.zoom = Math.max(0.05, Math.min(12.0, renderer.cam.zoom * (d / pinchDist)));
           renderer.render();
         }
         pinchDist = d;
@@ -612,7 +619,7 @@
     canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       const f = ev.deltaY < 0 ? 1.12 : 0.89;
-      renderer.cam.zoom = Math.max(0.05, Math.min(2.8, renderer.cam.zoom * f));
+      renderer.cam.zoom = Math.max(0.05, Math.min(12.0, renderer.cam.zoom * f));
       renderer.render();
     }, { passive: false });
 
@@ -664,7 +671,9 @@
       btn.addEventListener('click', () => {
         document.querySelectorAll('[data-speed]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        speed = Number(btn.dataset.speed);
+        speed = Number(btn.dataset.speed) || 1;
+        if (sim && typeof sim._dayAccum === 'number' && sim._dayAccum > 29) sim._dayAccum = 29;
+        last = performance.now();
       });
     });
 
@@ -1196,7 +1205,7 @@
     if (!warfareTxt || !sim.warfare) return;
     if (!sim.warfare.active) { warfareTxt.textContent = '⚔ 城市攻防实验（未开战）'; return; }
     const st = sim.warfare.stats || {};
-    warfareTxt.textContent = `⚔ 第${sim.warfare.tickCount}回合 · 守军${st.defSectors}区/攻军${st.atkSectors}区${st.encircledDef ? ` · ⚠断补${st.encircledDef}` : ''}`;
+    warfareTxt.textContent = `⚔ 第${sim.warfare.tickCount}回合 · 守${st.defSquads||0}班(${st.defMen||0}人) / 攻${st.atkSquads||0}班(${st.atkMen||0}人) · 🧊敌占冻结${st.frozenBlocks||0}街区${st.encircledDef ? ` · ⚠断补${st.encircledDef}` : ''}`;
   };
   if (btnWarfareToggle && warfareBar) {
     btnWarfareToggle.addEventListener('click', () => {
@@ -1215,11 +1224,39 @@
   const btnWarStep = document.getElementById('btnWarStep');
   if (btnWarStep) btnWarStep.addEventListener('click', () => { if (sim.warfare && sim.warfare.active) { for (let k = 0; k < 5; k++) sim.warfare.stepCombatTick(sim); refreshWarfareTxt(); renderer.render(); } });
   const btnWarReinfDef = document.getElementById('btnWarReinfDef');
+  const btnWarCounterDef = document.getElementById('btnWarCounterDef');
   if (btnWarReinfDef) btnWarReinfDef.addEventListener('click', () => { if (sim.warfare) { sim.warfare.reinforceSide('def'); refreshWarfareTxt(); renderer.render(); } });
+  if (btnWarCounterDef) btnWarCounterDef.addEventListener('click', () => { if (sim.warfare) { sim.warfare.counterAttackDef(sim); refreshWarfareTxt(); renderer.render(); } });
   const btnWarReinfAtk = document.getElementById('btnWarReinfAtk');
   if (btnWarReinfAtk) btnWarReinfAtk.addEventListener('click', () => { if (sim.warfare) { sim.warfare.reinforceSide('atk'); refreshWarfareTxt(); renderer.render(); } });
   const btnWarStop = document.getElementById('btnWarStop');
-  if (btnWarStop) btnWarStop.addEventListener('click', () => { if (sim.warfare) { sim.warfare.stopSiegeExperiment(); refreshWarfareTxt(); renderer.render(); } });
+  const btnDamageMap = document.getElementById('btnDamageMap');
+  const btnTerritoryView = document.getElementById('btnTerritoryView');
+  if (btnTerritoryView) {
+    btnTerritoryView.addEventListener('click', () => {
+      if (!sim.warfare) return;
+      sim.warfare.showTerritoryView = !sim.warfare.showTerritoryView;
+      btnTerritoryView.classList.toggle('active', sim.warfare.showTerritoryView);
+      if (sim.warfare.showTerritoryView && !sim.warfare.active) {
+        sim.warfare.syncPeacetimeTerritory(sim);
+        showToast(`🗺 已开启城市势力范围视图（共 ${sim.warfare.strongpoints.length} 座据点，平时默认隐藏、开战自动显示）`);
+      }
+      renderer.render();
+    });
+  }
+  if (btnDamageMap) {
+    btnDamageMap.addEventListener('click', () => {
+      if (!sim.recon) return;
+      sim.recon.showDamageMap = !sim.recon.showDamageMap;
+      btnDamageMap.classList.toggle('active', sim.recon.showDamageMap);
+      const st = sim.recon.getDamageStats ? sim.recon.getDamageStats(sim) : null;
+      if (sim.recon.showDamageMap && st) {
+        showToast(`🏚 已开启城市损毁地图：完好率 ${st.integrityPct.toFixed(1)}%（完好${st.intactSegs}段 / 损毁${st.damagedPendingSegs}段 / 重建中${st.rebuildingSegs}段）`);
+      }
+      renderer.render();
+    });
+  }
+  if (btnWarStop) btnWarStop.addEventListener('click', () => { if (sim.warfare) { sim.warfare.stopSiegeExperiment(sim); refreshWarfareTxt(); renderer.render(); } });
 
   const btnRailToggle = document.getElementById('btnRailToggle');
     if (btnRailToggle) {

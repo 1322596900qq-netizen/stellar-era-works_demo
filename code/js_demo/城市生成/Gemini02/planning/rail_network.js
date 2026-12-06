@@ -953,6 +953,12 @@
         if (!fast && sim && sim.treasury !== undefined) {
           sim.treasury = Math.max(0, sim.treasury - 65);
         }
+        // v9.29 敌占领地铁路冻结：施工前端落入敌占区时暂停铺轨，收复后自动复工
+        if (!fast && sim && sim.warfare && sim.warfare.isPointFrozenByOccupation && active.pts && active.pts.length) {
+          const pIdx = Math.min(active.pts.length - 1, Math.floor((active.buildProgress || 0) * (active.pts.length - 1)));
+          const hp = active.pts[pIdx];
+          if (hp && sim.warfare.isPointFrozenByOccupation(hp.x, hp.y)) return;
+        }
         const rate = fast ? 0.32 : 0.058; // 严格为高速 0.10/月 的 0.58× 速度比！
         active.buildProgress = Math.min(1.0, (active.buildProgress || 0) + rate);
         if (active.buildProgress >= 0.995) {

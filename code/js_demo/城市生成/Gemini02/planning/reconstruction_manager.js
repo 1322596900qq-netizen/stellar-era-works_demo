@@ -16,6 +16,7 @@
     constructor() {
       /** @type {Array<object>} */
       this.zones = [];
+      this.showDamageMap = false;
       this._seq = 1;
     }
 
@@ -27,8 +28,9 @@
      * 清理所有落入 pred(x, y) 区域内的道路与蓝图，并返回位于边缘的幸存断头（指向被毁区内部，供灾后重建无缝接回！）。
      * @private
      */
-    _destroyRoadsInArea(sim, pred, partialKeepProb = 0) {
+    _destroyRoadsInArea(sim, pred, partialKeepProb = 0, preserveMajorHubs = false) {
       const stubs = [];
+      const damagedSegs = [];
       let removedSegs = 0;
 
       // 1. 清理 plannedSegments（所有动态生长的已建路与未建蓝图）
@@ -47,6 +49,9 @@
           const outPt = aHit ? s.b : s.a;
           const inPt = aHit ? s.a : s.b;
           stubs.push({ x: outPt.x, y: outPt.y, dx: inPt.x - outPt.x, dy: inPt.y - outPt.y, tier: s.tier || 'major' });
+        }
+        if (s.state === 'built') {
+          damagedSegs.push({ segRef: s, ax: s.a.x, ay: s.a.y, bx: s.b.x, by: s.b.y, tier: s.tier || 'major', queued: false });
         }
         s.state = 'cancelled';
         s.a._pruned = true;
@@ -147,10 +152,10 @@
       }
 
       // 3.3b 合入 Gemini02 v9.15.3：铁路枢纽、乡镇小站、铁轨与海港船坞/航运码头同样会被核打击/战乱/拆除摧毁
-      if (sim.railNet && sim.railNet.destroyInArea) {
+      if (!preserveMajorHubs && sim.railNet && sim.railNet.destroyInArea) {
         sim.railNet.destroyInArea(pred);
       }
-      if (sim.maritimeNet && sim.maritimeNet.destroyInArea) {
+      if (!preserveMajorHubs && sim.maritimeNet && sim.maritimeNet.destroyInArea) {
         sim.maritimeNet.destroyInArea(pred);
       }
 
@@ -176,6 +181,7 @@
       return {
         removedSegs,
         stubs: dedupStubs,
+        damagedSegs,
         destroyedWalls,
         removedHwEdges: hwDestroyed.removedEdges,
         severedHighwayPairs: hwDestroyed.severedPairs,
@@ -187,7 +193,7 @@
       const minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
       const minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
       const pred = (x, y) => x >= minX && x <= maxX && y >= minY && y <= maxY;
-      const { removedSegs, stubs, destroyedWalls, removedHwEdges, severedHighwayPairs } = this._destroyRoadsInArea(sim, pred, 0);
+      const { removedSegs, stubs, damagedSegs, destroyedWalls, removedHwEdges, severedHighwayPairs } = this._destroyRoadsInArea(sim, pred, 0);
       const zone = {
         id: `recon_${this._seq++}`,
         type: 'demolish',
@@ -197,8 +203,10 @@
         cy: (minY + maxY) * 0.5,
         radius: Math.hypot(maxX - minX, maxY - minY) * 0.5,
         stubs,
+        damagedSegs: damagedSegs || [],
+        totalDamagedCount: (damagedSegs || []).length,
         severedHighwayPairs: severedHighwayPairs || [],
-        cooldownWaves: 4,
+        cooldownWaves: 3,
         lastSeenBatchId: (sim.scheduler && sim.scheduler.batchId) || 1,
         monthsSinceTick: 0,
         state: 'waiting', // waiting -> rebuilding -> done
@@ -211,17 +219,19 @@
     }
 
     /** 模式 2：战乱废墟（随机摧毁约 65% 街道留下残垣断壁，延迟 3 波蓝图自动重建） */
-    applyWarDamage(sim, cx, cy, radius = 260) {
+    applyWarDamage(sim, cx, cy, radius = 260, keepRatio = 0.34, preserveMajorHubs = false) {
       const pred = (x, y) => Math.hypot(x - cx, y - cy) <= radius;
-      const { removedSegs, stubs, destroyedWalls, removedHwEdges, severedHighwayPairs } = this._destroyRoadsInArea(sim, pred, 0.34);
+      const { removedSegs, stubs, damagedSegs, destroyedWalls, removedHwEdges, severedHighwayPairs } = this._destroyRoadsInArea(sim, pred, keepRatio, preserveMajorHubs);
       const zone = {
         id: `war_${this._seq++}`,
         type: 'war',
         shape: 'circle',
         cx, cy, radius,
         stubs,
+        damagedSegs: damagedSegs || [],
+        totalDamagedCount: (damagedSegs || []).length,
         severedHighwayPairs: severedHighwayPairs || [],
-        cooldownWaves: 4,
+        cooldownWaves: 3,
         lastSeenBatchId: (sim.scheduler && sim.scheduler.batchId) || 1,
         monthsSinceTick: 0,
         state: 'waiting',
@@ -268,7 +278,12 @@
       this.zones.push(zone);
       sim._graphDirty = true;
       sim._updateStats();
-      return { removedSegs, stubCount: stubs.length, zone, craterFeat };
+      // v9.38 战术核打击直接联动城市攻防：瞬间抹平冲击波内全部 1–10 级现代碉堡 + 立即重算道路/铁路补给断链！
+      let nukeWarRes = null;
+      if (sim.warfare && sim.warfare.active && sim.warfare.onTacticalNuke) {
+        nukeWarRes = sim.warfare.onTacticalNuke(sim, cx, cy, craterR, blastR);
+      }
+      return { removedSegs, stubCount: stubs.length, zone, craterFeat, nukeWarRes };
     }
 
     /** 检查某点是否仍处于“拆除/灾损 3 波冷却保护期”内（防止 AI 抢在玩家自己造路前立刻回填！） */
@@ -288,6 +303,44 @@
      * 每月推进冷却计数：每完成 1 波蓝图规划（或空闲满 4 个月）倒数 1 波（3 -> 2 -> 1 -> 0），
      * 归零后正式触发灾后自动重建（自然绕开核弹坑天堑，并与玩家中途自修的街道无缝衔接）！
      */
+    /** 停战后立刻唤醒所有等待中的战乱废墟重建 */
+    wakePostWarReconstruction(sim) {
+      if (!this.zones.length) return 0;
+      let woken = 0;
+      for (const z of this.zones) {
+        if (z.state === 'waiting') {
+          z.cooldownWaves = Math.max(2, Math.min(z.cooldownWaves || 3, 3));
+          z.monthsSinceTick = 0;
+          woken++;
+        }
+      }
+      if (sim && this.zones.length > 0) sim.worldState = 'RECONSTRUCTION';
+      return woken;
+    }
+
+    /** 将受损原路段分波次重新放回施工蓝图队列，100% 保证停战后所有破损道路被真实修回 */
+    _requeueDamagedBatch(sim, zone, waveNum, maxWaves = 4) {
+      const list = zone.damagedSegs || [];
+      if (!list.length) return 0;
+      const pending = list.filter((d) => !d.queued && d.segRef);
+      if (!pending.length) return 0;
+      const take = waveNum >= maxWaves ? pending.length : Math.max(1, Math.ceil(pending.length / Math.max(1, maxWaves - waveNum + 1)));
+      let added = 0;
+      for (let i = 0; i < take && i < pending.length; i++) {
+        const d = pending[i];
+        const s = d.segRef;
+        d.queued = true;
+        s.a._pruned = false;
+        s.b._pruned = false;
+        s.state = 'planned';
+        s.plannedMonth = sim.totalMonths;
+        if (sim.activePlannedSegments) sim.activePlannedSegments.push(s);
+        added++;
+      }
+      if (added > 0) sim._graphDirty = true;
+      return added;
+    }
+
     tick(sim) {
       if (!this.zones.length) return;
       // v9.13 @AI_RULE_3：战时（WARTIME）冻结一切民用重建倒计时与施工，等停战 WAR_END 后统一战后重建！
@@ -297,6 +350,8 @@
 
       for (const z of this.zones) {
         if (z.state === 'done') continue;
+        // v9.29 敌占领地重建冻结：易主后暂停重建，收复后恢复
+        if (sim && sim.warfare && sim.warfare.isPointFrozenByOccupation && sim.warfare.isPointFrozenByOccupation(z.cx !== undefined ? z.cx : z.x, z.cy !== undefined ? z.cy : z.y)) continue;
         if (z.state === 'waiting') {
           z.monthsSinceTick++;
           let wavePassed = false;
@@ -314,7 +369,7 @@
           }
           if (z.cooldownWaves <= 0) {
             z.rebuildWave = 1;
-            z.maxRebuildWaves = 4; // v9.14 分 4 波渐进修复：Wave 1 主干骨架 -> Wave 2 次干加密 -> Wave 3-4 核心三级细街补全
+            z.maxRebuildWaves = 6; // v9.14 分 4 波渐进修复：Wave 1 主干骨架 -> Wave 2 次干加密 -> Wave 3-4 核心三级细街补全
             z.lastWaveMonth = sim.totalMonths;
             this._triggerReconstruction(sim, z, 1);
           }
@@ -329,7 +384,7 @@
             if (s.state !== 'planned') continue;
             if (Math.abs(s.a.x - z.cx) <= padB && Math.abs(s.a.y - z.cy) <= padB) localPlanned++;
           }
-          const prevWaveReady = (sinceWave >= 2 && localPlanned <= 12) || sinceWave >= 8;
+          const prevWaveReady = (sinceWave >= 4 && localPlanned <= 8) || sinceWave >= 12;
           if ((z.rebuildWave || 1) < (z.maxRebuildWaves || 4) && prevWaveReady) {
             z.rebuildWave = (z.rebuildWave || 1) + 1;
             z.lastWaveMonth = sim.totalMonths;
@@ -414,8 +469,14 @@
       if (zone.severedHighwayPairs && zone.severedHighwayPairs.length && sim.field && sim.field.highwayNet && sim.field.highwayNet.tryRerouteSeveredHighway) {
         for (const pair of zone.severedHighwayPairs) {
           const rr = sim.field.highwayNet.tryRerouteSeveredHighway(sim, pair.a, pair.b);
-          if (rr && rr.ok) zone.hwRerouteOk++;
-          else zone.hwAbandoned++;
+          if (rr && rr.ok) {
+            zone.hwRerouteOk++;
+          } else if (zone.type === 'war' && pair.a && pair.b && sim.timedHighways) {
+            sim.timedHighways.push({ id: `hw_repair_${Date.now()}_${Math.floor(Math.random()*999)}`, kind: 'repair', pts: [{ x: pair.a.x, y: pair.a.y }, { x: pair.b.x, y: pair.b.y }], birthT: 0 });
+            zone.hwRerouteOk++;
+          } else {
+            zone.hwAbandoned++;
+          }
         }
         if (zone.hwRerouteOk > 0 && sim._syncHighwaysFromNet) sim._syncHighwaysFromNet();
       }
@@ -438,6 +499,7 @@
           denseInfill: false,
         }));
       }
+      this._requeueDamagedBatch(sim, zone, 1, zone.maxRebuildWaves || 4);
       sim._graphDirty = true;
     }
 
@@ -446,6 +508,7 @@
      * 严格读取 TargetDensityMap.getTier(x, y)——稀疏区自动跳过不补密，高密核心区按原密度分波次完整恢复！
      */
     _runDenseInfillWave(sim, zone, waveNum) {
+      this._requeueDamagedBatch(sim, zone, waveNum, zone.maxRebuildWaves || 4);
       if (!sim || !sim.gen || !sim.gen.spawnOutwardContinuation || !sim.gen.expandSpecificTips) return;
       const tdMap = sim.targetDensityMap || null;
       const pad = Math.max(280, (zone.radius || 220) + 260);
@@ -586,6 +649,121 @@
         ctx.fillText(tag, spC.x, spC.y);
         ctx.restore();
       }
+    }
+
+    getDamageStats(sim) {
+      let intactSegs = 0, rebuildingSegs = 0, damagedPendingSegs = 0;
+      const segs = (sim && sim.plannedSegments) ? sim.plannedSegments : [];
+      for (let i = 0; i < segs.length; i++) {
+        if (segs[i] && segs[i].state === 'built') intactSegs++;
+      }
+      for (const z of this.zones) {
+        if (z.state === 'done') continue;
+        for (const d of (z.damagedSegs || [])) {
+          if (!d.queued) damagedPendingSegs++;
+          else if (d.segRef && d.segRef.state === 'planned') rebuildingSegs++;
+        }
+      }
+      const total = intactSegs + damagedPendingSegs + rebuildingSegs;
+      return {
+        intactSegs, damagedPendingSegs, rebuildingSegs,
+        activeZones: this.zones.filter((z) => z.state !== 'done').length,
+        integrityPct: total > 0 ? (intactSegs / total) * 100 : 100,
+      };
+    }
+
+    renderDamageMap(renderer, sim) {
+      if (!this.showDamageMap || !renderer || !renderer.ctx) return;
+      const ctx = renderer.ctx;
+      const z = renderer.cam.zoom;
+      const W = renderer.canvas.width / (renderer.dpr || 1);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+      ctx.fillRect(0, 0, renderer.canvas.width, renderer.canvas.height);
+
+      // 1. 绿色：完好道路
+      const segs = (sim && sim.plannedSegments) ? sim.plannedSegments : [];
+      ctx.beginPath();
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (!s || s.state !== 'built' || !s.a || !s.b) continue;
+        const a = renderer.worldToScreen(s.a.x, s.a.y), b = renderer.worldToScreen(s.b.x, s.b.y);
+        ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      }
+      ctx.strokeStyle = 'rgba(34, 197, 94, 0.85)';
+      ctx.lineWidth = Math.max(1.4, 2.2 * Math.sqrt(z / 0.14));
+      ctx.stroke();
+
+      // 2. 青色：正在重建修复中
+      ctx.beginPath();
+      for (const zn of this.zones) {
+        for (const d of (zn.damagedSegs || [])) {
+          if (d.queued && d.segRef && d.segRef.state === 'planned') {
+            const a = renderer.worldToScreen(d.ax, d.ay), b = renderer.worldToScreen(d.bx, d.by);
+            ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          }
+        }
+      }
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = Math.max(2.2, 3.4 * Math.sqrt(z / 0.14));
+      ctx.stroke();
+
+      // 3. 鲜红虚线：损毁待修道路
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      for (const zn of this.zones) {
+        for (const d of (zn.damagedSegs || [])) {
+          if (!d.queued) {
+            const a = renderer.worldToScreen(d.ax, d.ay), b = renderer.worldToScreen(d.bx, d.by);
+            ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          }
+        }
+      }
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = Math.max(2.4, 3.6 * Math.sqrt(z / 0.14));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4. 损毁区圆环与修复进度
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const zn of this.zones) {
+        const p = renderer.worldToScreen(zn.cx, zn.cy);
+        const rr = Math.max(18, (zn.radius || 200) * z);
+        const total = Math.max(1, (zn.damagedSegs || []).length);
+        const builtBack = (zn.damagedSegs || []).filter((d) => d.segRef && d.segRef.state === 'built').length;
+        const pct = Math.round((builtBack / total) * 100);
+        const isReb = zn.state === 'rebuilding';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+        ctx.fillStyle = isReb ? 'rgba(56, 189, 248, 0.14)' : 'rgba(239, 68, 68, 0.18)';
+        ctx.fill();
+        ctx.strokeStyle = isReb ? '#38bdf8' : '#ef4444';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+
+        const lbl = isReb ? `🔧 重建中 ${pct}%` : `🏚 损毁待修 (${total}段)`;
+        ctx.font = '700 11px "Microsoft YaHei", sans-serif';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)'; ctx.lineWidth = 3.0;
+        ctx.strokeText(lbl, p.x, p.y);
+        ctx.fillStyle = isReb ? '#bae6fd' : '#fecaca';
+        ctx.fillText(lbl, p.x, p.y);
+      }
+
+      // 5. 完好率图例条
+      const st = this.getDamageStats(sim);
+      const barW = Math.min(440, W - 24);
+      const bx = (W - barW) * 0.5, by = 12;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(bx, by, barW, 30);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, barW, 30);
+      ctx.font = '700 12px "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`🏚 损毁地图 · 完好率 ${st.integrityPct.toFixed(1)}% · 🟢完好 ${st.intactSegs} · 🔴损毁 ${st.damagedPendingSegs} · 🔵重建 ${st.rebuildingSegs}`, bx + barW * 0.5, by + 15);
+      ctx.restore();
     }
   }
 
