@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+    .param-panel {
+      position: fixed; top: 82px; left: 12px; right: 12px; max-width: 370px;
+      max-height: 68vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: rgba(15, 23, 42, 0.93); backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 14px;
+      padding: 12px 14px; color: #e2e8f0; z-index: 25; display: none;
+    }
+    .param-group { font-size: 11px; font-weight: 700; color: #38bdf8; margin: 10px 0 4px; padding-top: 6px; border-top: 1px solid rgba(148,163,184,0.18); }
+    .param-group:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    .param-row span:first-child { min-width: 112px; font-size: 11.5px; color: #cbd5e1; }
+    .param-row span:last-child { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #93c5fd; font-size: 11.5px; }
+    .param-panel.open { display: block; }
+    .param-row { display: flex; align-items: center; justify-content: space-between; margin: 7px 0; font-size: 12px; gap: 10px; }
+    .param-row input[type="range"] { flex: 1; accent-color: #38bdf8; }
+    .param-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .toast {
+      position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); color: #f8fafc; padding: 7px 14px;
+      border-radius: 999px; font-size: 12px; z-index: 40; opacity: 0; pointer-events: none;
+      transition: opacity 0.22s; border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    .toast.show { opacity: 1; }
+    .path-bar {
+      position: fixed; bottom: 138px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(10px);
+      border: 1px solid rgba(16, 185, 129, 0.55); border-radius: 12px;
+      padding: 8px 12px; color: #f8fafc; font-size: 12px; z-index: 30;
+      display: none; align-items: center; gap: 8px; max-width: calc(100vw - 20px);
+      flex-wrap: wrap; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,0.42);
+    }
+        .path-bar.open { display: flex; }
+    .hw-lab-bar {
+      position: fixed; bottom: 138px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(10px);
+      border: 1px solid rgba(245, 158, 11, 0.62); border-radius: 12px;
+      padding: 7px 10px; color: #f8fafc; font-size: 12px; z-index: 31;
+      display: none; align-items: center; gap: 6px; max-width: calc(100vw - 16px);
+      flex-wrap: wrap; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,0.48);
+    }
+    .hw-lab-bar.open { display: flex; }
+    .player-build-bar {
+      position: fixed; bottom: 138px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px);
+      border: 1px solid rgba(16, 185, 129, 0.65); border-radius: 12px;
+      padding: 7px 10px; color: #f8fafc; font-size: 11.5px; z-index: 32;
+      display: none; align-items: center; gap: 5px; max-width: calc(100vw - 14px);
+      flex-wrap: wrap; justify-content: center; box-shadow: 0 8px 26px rgba(0,0,0,0.52);
+    }
+    .player-build-bar.open { display: flex; }
+    .disaster-bar {
+      position: fixed; bottom: 138px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px);
+      border: 1px solid rgba(239, 68, 68, 0.68); border-radius: 12px;
+      padding: 7px 10px; color: #f8fafc; font-size: 11.5px; z-index: 33;
+      display: none; align-items: center; gap: 6px; max-width: calc(100vw - 14px);
+      flex-wrap: wrap; justify-content: center; box-shadow: 0 8px 26px rgba(0,0,0,0.52);
+    }
+    .disaster-bar.open { display: flex; }
+    .player-build-bar select { background: #1e293b; color: #a7f3d0; border: 1px solid #10b981; border-radius: 6px; padding: 3px 6px; font-size: 11.5px; }
+    .btn-confirm { background: #10b981 !important; color: #052e16 !important; font-weight: 700; border-color: #34d399 !important; }
+    .btn-confirm:disabled { opacity: 0.42; cursor: not-allowed; }
+    .hw-legend {
+      position: fixed; top: 82px; right: 12px; background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 10px;
+      padding: 8px 10px; color: #f8fafc; font-size: 11px; z-index: 24; display: none;
+      line-height: 1.7; backdrop-filter: blur(8px);
+    }
+    .hw-legend.open { display: block; }
+    .hw-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+    .param-row select { flex: 1; background: #1e293b; color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 3px 6px; font-size: 11.5px; }
+    .timeline-panel {
+      position: fixed; top: 82px; right: 12px; width: 295px; max-width: calc(100vw - 24px);
+      max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.38); border-radius: 14px;
+      padding: 10px 12px; color: #e2e8f0; z-index: 26; display: none;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .timeline-panel.open { display: block; }
+    .tl-head { font-size: 12.5px; font-weight: 700; color: #38bdf8; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .tl-item {
+      padding: 6px 8px; margin: 4px 0; border-radius: 8px; font-size: 11px; line-height: 1.45;
+      border-left: 3px solid #475569; background: rgba(30, 41, 59, 0.55);
+    }
+    .tl-item.done { border-left-color: #10b981; background: rgba(6, 78, 59, 0.28); }
+    .tl-item.active { border-left-color: #f59e0b; background: rgba(120, 53, 15, 0.38); box-shadow: 0 0 0 1px rgba(251,191,36,0.35); }
+    .tl-title { font-weight: 700; color: #f8fafc; display: flex; justify-content: space-between; gap: 6px; }
+    .tl-badge { font-size: 10px; font-weight: 600; color: #94a3b8; white-space: nowrap; }
+    .tl-item.done .tl-badge { color: #34d399; }
+    .tl-item.active .tl-badge { color: #fbbf24; }
+    .tl-desc { color: #94a3b8; font-size: 10.5px; margin-top: 2px; }
+    .tl-prog { color: #38bdf8; font-size: 10.5px; margin-top: 3px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <canvas id="roadCanvas"></canvas>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</div>
+        <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
+        <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
+      </div>
+      <button class="btn" id="btnTogglePanel">展开参数</button>
+    </div>
+  </div>
+
+  <div class="param-panel" id="paramPanel">
+    <div class="param-group">🛣 一、基础路网间距与曲率</div>
+    <div class="param-row"><span>主干间距</span><input id="rngMajor" type="range" min="65" max="260" value="175" /><span id="valMajor">175m</span></div>
+    <div class="param-row"><span>次干间距</span><input id="rngArt" type="range" min="36" max="150" value="92" /><span id="valArt">92m</span></div>
+    <div class="param-row"><span>支路间距</span><input id="rngMinor" type="range" min="22" max="90" value="50" /><span id="valMinor">50m</span></div>
+    <div class="param-row"><span>张量噪声曲率</span><input id="rngNoise" type="range" min="0" max="65" value="12" /><span id="valNoise">12%</span></div>
+    <div class="param-row"><span>高速切线吸附</span><input id="rngHwPull" type="range" min="0" max="100" value="68" /><span id="valHwPull">68%</span></div>
+
+    <div class="param-group">🏙 二、主城与卫星镇形态（现代）</div>
+    <div class="param-row"><span>主城饱满半径</span><input id="rngMainRad" type="range" min="75" max="155" value="104" /><span id="valMainRad">1.04x</span></div>
+    <div class="param-row"><span>空白方向衰减</span><input id="rngMainFall" type="range" min="80" max="180" value="128" /><span id="valMainFall">1.28</span></div>
+    <div class="param-row"><span>卫星镇半径</span><input id="rngSatRad" type="range" min="55" max="130" value="85" /><span id="valSatRad">0.85x</span></div>
+    <div class="param-row"><span>卫星镇衰减</span><input id="rngSatFall" type="range" min="90" max="200" value="140" /><span id="valSatFall">1.40</span></div>
+    <div class="param-row"><span>资源点数量(0随机)</span><input id="rngResCount" type="range" min="0" max="6" value="0" /><span id="valResCount">自动</span></div>
+    <div class="param-row"><span>副中心最大数量</span><input id="rngSubMax" type="range" min="0" max="5" value="3" /><span id="valSubMax">3个</span></div>
+
+    <div class="param-group">📐 三、喇叭口稀疏笼络廊道</div>
+    <div class="param-row"><span>廊道稀疏势能</span><input id="rngFunnelStr" type="range" min="0" max="40" value="30" /><span id="valFunnelStr">0.30</span></div>
+    <div class="param-row"><span>靠主城喇叭口宽</span><input id="rngFunnelNear" type="range" min="260" max="950" step="20" value="640" /><span id="valFunnelNear">640m</span></div>
+    <div class="param-row"><span>靠小镇收口宽度</span><input id="rngFunnelFar" type="range" min="160" max="600" step="20" value="320" /><span id="valFunnelFar">320m</span></div>
+    <div class="param-row"><span>廊道扩张优先度</span><input id="rngFunnelBias" type="range" min="0" max="22" value="11" /><span id="valFunnelBias">0.11</span></div>
+    <div class="param-row"><span>空白方向抑制</span><input id="rngBarrenPen" type="range" min="0" max="22" value="10" /><span id="valBarrenPen">0.10</span></div>
+
+    <div class="param-group">🎚 四、四级稀疏门槛与波前节奏</div>
+    <div class="param-row"><span>主干密度下限</span><input id="rngMajMinD" type="range" min="14" max="34" value="22" /><span id="valMajMinD">0.22</span></div>
+    <div class="param-row"><span>次干密度下限</span><input id="rngArtMinD" type="range" min="30" max="60" value="45" /><span id="valArtMinD">0.45</span></div>
+    <div class="param-row"><span>支路密度下限</span><input id="rngMinMinD" type="range" min="50" max="82" value="66" /><span id="valMinMinD">0.66</span></div>
+    <div class="param-row"><span>3级近郊放大倍数</span><input id="rngSp3" type="range" min="15" max="40" value="26" /><span id="valSp3">2.6x</span></div>
+    <div class="param-row"><span>4级廊道放大倍数</span><input id="rngSp4" type="range" min="22" max="50" value="36" /><span id="valSp4">3.6x</span></div>
+    <div class="param-row"><span>次干波前滞后</span><input id="rngLagArt" type="range" min="0" max="20" value="10" /><span id="valLagArt">0.10</span></div>
+    <div class="param-row"><span>支路波前滞后</span><input id="rngLagMin" type="range" min="5" max="30" value="20" /><span id="valLagMin">0.20</span></div>
+
+        <div class="param-group">🛣 五、v5 真实交通高速与立交（现代）</div>
+    <div class="param-row"><span>主城拆迁阻力</span><input id="rngHwDemo" type="range" min="5" max="100" value="26" /><span id="valHwDemo">2.6</span></div>
+    <div class="param-row"><span>高速共线复用</span><input id="rngHwReuse" type="range" min="10" max="80" value="24" /><span id="valHwReuse">0.24</span></div>
+    <div class="param-row"><span>最大高速走廊</span><input id="rngHwMax" type="range" min="2" max="18" value="13" /><span id="valHwMax">13条</span></div>
+    <div class="param-row"><span>过境绕行权重</span><input id="rngHwBypass" type="range" min="20" max="300" step="5" value="145" /><span id="valHwBypass">1.45</span></div>
+    <div class="param-row"><span>出入口IC间距</span><input id="rngHwIcSp" type="range" min="450" max="1600" step="50" value="850" /><span id="valHwIcSp">850m</span></div>
+    <div class="param-row"><span>拐弯圆角半径</span><input id="rngHwTurnR" type="range" min="80" max="600" step="20" value="300" /><span id="valHwTurnR">300m</span></div>
+    <div class="param-row"><span>高架密度门槛</span><input id="rngHwViad" type="range" min="15" max="65" value="24" /><span id="valHwViad">0.24</span></div>
+    <div class="param-row"><span>隧道密度门槛</span><input id="rngHwTun" type="range" min="55" max="98" value="72" /><span id="valHwTun">0.72</span></div>
+    <div class="param-row"><span>环线合龙绕行比</span><input id="rngHwDetour" type="range" min="15" max="40" value="22" /><span id="valHwDetour">2.2x</span></div>
+
+        <div class="param-group">⏳ 六、v6 中世纪→现代演进配置</div>
+    <div class="param-row"><span>现代转型触发月</span><input id="rngEraTrans" type="range" min="18" max="60" step="2" value="30" /><span id="valEraTrans">第30月</span></div>
+    <div class="param-row"><span>古城核心保留率</span><input id="rngEraPres" type="range" min="20" max="100" step="5" value="65" /><span id="valEraPres">65%</span></div>
+    <div class="param-row"><span>古城墙保留比例</span><input id="rngEraWall" type="range" min="0" max="100" step="5" value="55" /><span id="valEraWall">55%</span></div>
+    <div class="param-row"><span>主城升级速率</span><input id="rngEraRate" type="range" min="2" max="20" value="10" /><span id="valEraRate">1.0x</span></div>
+    <div class="param-row"><span>城外旧郊处理</span><select id="selOuterMode"><option value="inherit_arterial" selected>旧郊升格为现代主干（默认）</option><option value="clear_regrid">城外拆平紧贴城墙重划</option></select></div>
+
+    <div class="param-group">🎲 七、v9.2 随机演化配置开关（默认全开）</div>
+    <div class="param-row"><span>宏观风口/热区(破空洞)</span><input id="chkRandDevBias" data-randkey="devBias" type="checkbox" checked /><span>开</span></div>
+    <div class="param-row"><span>片区蓝图多风格(5流派)</span><input id="chkRandDistrictStyle" data-randkey="districtStyle" type="checkbox" checked /><span>开</span></div>
+    <div class="param-row"><span>街区纵横比随机变化</span><input id="chkRandAspectRatio" data-randkey="aspectRatio" type="checkbox" checked /><span>开</span></div>
+    <div class="param-row"><span>步进航向/街距微扰</span><input id="chkRandStepJitter" data-randkey="stepJitter" type="checkbox" checked /><span>开</span></div>
+    <div class="param-row"><span>扇区繁荣波次先后</span><input id="chkRandSectorWave" data-randkey="sectorWave" type="checkbox" checked /><span>开</span></div>
+    <div class="param-row"><span>卫星镇激活顺序随机</span><input id="chkRandTownOrder" data-randkey="townOrder" type="checkbox" checked /><span>开</span></div>
+    <div class="param-row"><span>多中心数量性格随机</span><input id="chkRandSubcenterPersona" data-randkey="subcenterPersona" type="checkbox" checked /><span>开</span></div>
+    <div class="param-row"><span>高速形态倾向随机</span><input id="chkRandHighwayStyle" data-randkey="highwayStyle" type="checkbox" checked /><span>开</span></div>
+    <div class="param-row"><span>快捷切换</span><span style="display:flex;gap:6px;"><button class="btn" id="btnRandAllOn" style="padding:2px 8px;font-size:11px;">全开</button><button class="btn" id="btnRandAllOff" style="padding:2px 8px;font-size:11px;">全关</button></span><span></span></div>
+
+    <div class="param-actions">
+      <button class="btn" id="btnResetParams">↺ 恢复默认</button>
+      <button class="btn" id="btnCopyParams">📋 复制参数</button>
+      <button class="btn" id="btnTheme">🌙 深蓝工程风</button>
+      <button class="btn" id="btnOneShot">⚡ 一键全图</button>
+      <button class="btn" id="btnSeed">🎲 换种子</button>
+      <button class="btn" id="btnExport">📤 导出 JSON</button>
+    </div>
+  </div>
+
+  <div class="hw-legend" id="hwLegend">
+    <div style="font-weight:700;color:#fbbf24;margin-bottom:2px;">🛣 高速专项透视图例</div>
+    <div><span class="hw-dot" style="background:#38bdf8;border:1px dashed #fef08a;"></span>高速规划蓝图（可避禁建区）</div>
+    <div><span class="hw-dot" style="background:#d97706;"></span>已落地高速（永久锁定防抖）</div>
+    <div><span class="hw-dot" style="background:#fbbf24;box-shadow:0 0 0 2px #451a03;"></span>城市高架（立体跨街）</div>
+    <div><span class="hw-dot" style="background:#92400e;border:1px dashed #fcd34d;"></span>下穿隧道（极高密穿城）</div>
+    <div><span class="hw-dot" style="background:#ea580c;"></span>3向 / 4向 JCT（高速互通）</div>
+    <div><span class="hw-dot" style="background:#10b981;"></span>IC 菱形上下口（接主干道）</div>
+  </div>
+  <div class="timeline-panel" id="timelinePanel">
+    <div class="tl-head"><span>⏱ 城市演进时序节点（T01–T10）</span><button class="btn" id="btnCloseTimeline" style="padding:2px 7px;font-size:10px;">收起</button></div>
+    <div id="timelineList"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <div class="path-bar" id="pathBar">
+    <span id="pathHint">1️⃣ 点击地图选择【起点】</span>
+    <button class="btn btn-confirm" id="btnPathConfirm" disabled>✅ 确定寻路</button>
+    <button class="btn" id="btnPathReset">↺ 重选</button>
+  </div>
+
+  <div class="hw-lab-bar" id="hwLabBar">
+    <button class="btn" id="btnHwLabStep">➕ 规划1条蓝图</button>
+    <button class="btn btn-confirm" id="btnHwLabCommit">✅ 落地施工</button>
+    <button class="btn" id="btnHwLabFull">⚡ 一键全网</button>
+    <button class="btn" id="btnHwLabHeat">🔥 代价热力</button>
+    <button class="btn" id="btnHwLabClear">↺ 清空高速</button>
+  </div>
+
+  <div class="player-build-bar" id="playerBuildBar">
+    <button class="btn active" data-pbtool="line">✏ 拉线</button>
+    <button class="btn" data-pbtool="hash"># 井字</button>
+    <button class="btn" data-pbtool="grid_tian">⊞ 田字</button>
+    <button class="btn" data-pbtool="cross">✚ 十字</button>
+    <button class="btn" data-pbtool="roundabout">⭕ 环岛</button>
+    <select id="selPlayerRoadTier">
+      <option value="major" selected>主干道</option>
+      <option value="arterial">次干道</option>
+      <option value="minor">支路</option>
+    </select>
+    <button class="btn" id="btnPbRotate">🔄 0°</button>
+    <button class="btn" id="btnPbClear">🧹 清空自修</button>
+  </div>
+
+  <div class="disaster-bar" id="disasterBar">
+    <button class="btn active" data-distool="demolish">✂ 框选拆除</button>
+    <button class="btn" data-distool="war">⚔ 战乱废墟</button>
+    <button class="btn" data-distool="nuke">☢ 战术核打击</button>
+    <button class="btn btn-confirm" id="btnDemolishConfirm" disabled>✅ 确认拆除</button>
+    <button class="btn" id="btnDemolishReset">↺ 重选</button>
+    <button class="btn" id="btnWarToggle">⚔ 进入战时冻结</button>
+  </div>
+
+  <div class="hw-lab-bar" id="funcHeatBar" style="flex-wrap:wrap;max-width:calc(100vw - 16px);padding:6px 10px;gap:8px;align-items:center;">
+    <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">叠加图层(越深越热):</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatPop" checked style="accent-color:#16a34a;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#16a34a;"></span>人口(绿)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatInd" checked style="accent-color:#ea580c;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#ea580c;"></span>工业岗位(橙)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatCbd" checked style="accent-color:#0ea5e9;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#0ea5e9;"></span>CBD岗位(天蓝)
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkHeatComm" checked style="accent-color:#2563eb;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#2563eb;"></span>商业(蓝)
+    </label>
+  </div>
+
+  <div class="hw-lab-bar" id="eraTerrainBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
+    <span style="color:#94a3b8;font-size:12px;padding:0 4px;white-space:nowrap;">演进地形:</span>
+    <button class="btn active" data-eraterrain="flat">🌾 纯平原(原版)</button>
+    <button class="btn" data-eraterrain="bay">⚓ 海湾山脉</button>
+    <button class="btn" data-eraterrain="inland_hills">🏔 内陆山水(山+湖)</button>
+  </div>
+
+  <div class="hw-lab-bar" id="pickStartBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
+    <span style="color:#fde047;font-size:12px;white-space:nowrap;">📍 点击地图可建平地作为开局点</span>
+    <button class="btn" id="btnPickStartReset">↺ 默认开局</button>
+    <button class="btn" id="btnPickStartDone">✕ 退出</button>
+  </div>
+
+  <div id="perfPanel" style="display:none;position:fixed;top:64px;right:12px;z-index:42;width:270px;max-width:calc(100vw - 24px);background:rgba(15,23,42,0.92);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:10px 12px;color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.55;box-shadow:0 8px 24px rgba(0,0,0,0.45);backdrop-filter:blur(6px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-bottom:1px solid rgba(148,163,184,0.22);padding-bottom:4px;">
+      <span style="font-weight:700;color:#38bdf8;">📊 实时性能监控 (v9.11)</span>
+      <button id="btnPerfClose" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:13px;padding:0 4px;">✕</button>
+    </div>
+    <div id="perfBody">正在采集指标...</div>
+  </div>
+
+  <div class="dock">
+    <div class="row">
+      <button class="btn active" data-preset="era_evolution">⏳ 中世纪→现代演进</button>
+      <button class="btn" data-preset="medieval">🏰 纯中世纪古城</button>
+      <button class="btn" data-preset="modern">🏙 现代多中心路网</button>
+      <button class="btn" data-preset="harbor_city">⚓ 海港城市</button>
+      <button class="btn" id="btnEraTerrain">🌍 演进地形</button>
+      <button class="btn" id="btnPickStart">📍 选开局点</button>
+      <button class="btn" id="btnRandomizeDock">🎲 刷新随机城市</button>
+      <button class="btn" id="btnRefreshGreen">🌳 刷新绿化</button>
+      <button class="btn active" id="btnToggleGreen">🌿 绿化:开</button>
+      <button class="btn" id="btnPlayerBuild">🛠 玩家修路</button>
+      <button class="btn" id="btnDisaster">💥 拆除/灾损</button>
+      <button class="btn" id="btnZone">🚫 划禁建区</button>
+      <button class="btn" id="btnClearZone">🧹 清空禁建</button>
+      <button class="btn" id="btnPathTest">🧭 测试寻路通路</button>
+      <button class="btn" data-preset="highway_lab" id="btnHwLabMode">🛣 高速路实验室</button>
+    </div>
+    <div class="row">
+      <button class="btn active" id="btnPause">▶ 开始生长</button>
+      <button class="btn" id="btnReset">↺ 重演</button>
+      <button class="btn" id="btnStepMonth">+1月</button>
+      <button class="btn" id="btnStepYear">+1年</button>
+      <button class="btn" data-speed="1">×1</button>
+      <button class="btn active" data-speed="5">×5</button>
+      <button class="btn" data-speed="10">×10</button>
+      <button class="btn" data-speed="20">×20</button>
+      <button class="btn" data-speed="30">×30</button>
+      <button class="btn" data-speed="50">×50</button>
+      <button class="btn active" id="btnBlueprint">📐 规划蓝图</button>
+    </div>
+    <div class="row">
+      <button class="btn" data-stage="1">高速+主干</button>
+      <button class="btn" data-stage="2">+次干</button>
+      <button class="btn active" data-stage="3">全三级路网</button>
+      <button class="btn active" id="btnEnvelope">边缘包络</button>
+      <button class="btn active" id="btnZoneView">🗺 区域视图</button>
+      <button class="btn" id="btnHeatmap">🔥 发展吸引热力图</button>
+      <button class="btn" id="btnFuncHeatmap">🗺 功能叠加热力图</button>
+      <button class="btn" id="btnCross">张量十字</button>
+      <button class="btn" id="btnTimeline">⏱ 时序节点</button>
+      <button class="btn" id="btnPerf">📊 性能监控</button>
+      <button class="btn" id="btnHwFocus">🛣 高速透视</button>
+      <button class="btn accent" id="btnStreetLab">🔬 街道分类实验室</button>
+      <button class="btn active" id="btnMaritimeToggle" title="海港城市专属：开关港口、远洋与港际航运航线">🚢 航运港口</button>
+      <button class="btn" id="btnWarfareToggle" title="细粒度城市攻防、动态战线与区域据点实验">⚔ 城市攻防</button>
+        <button id="btnDamageMap" class="btn">🏚 损毁地图</button>
+        <button id="btnTerritoryView" class="btn">🗺 势力范围</button>
+      <button id="btnZoningMap" class="btn active" title="显示 DCEL 多边形功能区规划（住宅/CBD/商业/工业/农田）">🧩 区域规划</button>
+      <button id="btnTrafficToggle" class="btn active" title="M1 交通流：粉点行人 / 绿点小车 / 橙点工业车 / 橙条火车 / 黄矩轮船">🚦 交通流</button>
+      <button id="btnTrafficBlueprint" class="btn" title="深蓝底高对比度车辆与干线蓝图预览视图（复刻自测雷达图风格）">🛣 交通道路视图</button>
+      <button id="btnCongestionMap" class="btn" title="BPR 流体拥堵热力图（绿畅通→红拥堵）">🌡 拥堵热力</button>
+      <button id="btnTrafficFreeze" class="btn" title="冻结所有车辆与行人以便放大点选查看路线（类似天际线空格暂停）">🧊 冻结车流</button>
+      <button class="btn active" id="btnRailToggle">🚆 铁路货流</button>
+      <button class="btn active" id="btnHandles">场源手柄</button>
+    </div>
+  </div>
+
+  <script src="core/noise.js"></script>
+  <script src="core/city_event_bus.js"></script>
+  <script src="core/spatial_hash.js"></script>
+  <script src="core/poly_clip.js"></script>
+  <script src="field/tensor.js"></script>
+  <script src="world/bay_terrain_field.js"></script>
+  <script src="world/terrain_manager.js"></script>
+  <script src="world/target_density_map.js"></script>
+  <script src="planning/reconstruction_manager.js"></script>
+  <script src="roads/highway_network.js"></script>
+  <script src="planning/player_zone.js"></script>
+  <script src="planning/industrial_zones.js"></script>
+  <script src="planning/maritime_network.js"></script>
+  <script src="planning/rail_network.js"></script>
+  <script src="planning/urban_warfare_lab.js"></script>
+  <script src="planning/zoning_map.js"></script>
+  <script src="planning/urban_traffic_lab.js"></script>
+  <!-- v9.44.0 Cities: Skylines 风格车辆/行人实时路线与目的地检视卡 -->
+  <div id="agentInspectorCard" style="display:none;position:fixed;top:92px;right:10px;z-index:44;width:min(308px,calc(100vw - 20px));background:rgba(15,23,42,0.94);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:10px 12px;box-shadow:0 12px 28px rgba(0,0,0,0.52);font-size:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+        <span id="agInspTitle" style="font-weight:700;font-size:13px;color:#38bdf8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🟢 私家车 #1</span>
+        <span id="agInspState" style="font-size:11px;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.18);color:#bae6fd;white-space:nowrap;">▶ 去程途中</span>
+      </div>
+      <button id="btnAgInspClose" class="btn btn-mini" style="padding:2px 7px;min-width:24px;">✕</button>
+    </div>
+    <div style="background:rgba(30,41,59,0.78);border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:7px 9px;margin-bottom:7px;line-height:1.5;">
+      <div style="display:flex;justify-content:space-between;gap:6px;">
+        <span style="color:#6ee7b7;font-weight:600;flex-shrink:0;">🟢 出发地</span>
+        <span id="agInspOrigin" style="color:#f1f5f9;font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</span>
+      </div>
+      <div id="agInspOriginMeta" style="font-size:10.5px;color:#94a3b8;text-align:right;margin-bottom:3px;"></div>
+      <div style="display:flex;justify-content:space-between;gap:6px;">
+        <span style="color:#fda4af;font-weight:600;flex-shrink:0;">🎯 目的地</span>
+        <span id="agInspDest" style="color:#fff1f2;font-weight:700;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</span>
+      </div>
+      <div id="agInspDestMeta" style="font-size:10.5px;color:#94a3b8;text-align:right;"></div>
+    </div>
+    <div style="margin-bottom:7px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;margin-bottom:3px;">
+        <span id="agInspDist">剩余 — m / 总长 — m</span>
+        <span id="agInspPct" style="font-weight:700;color:#7dd3fc;">0%</span>
+      </div>
+      <div style="height:6px;background:rgba(51,65,85,0.9);border-radius:999px;overflow:hidden;">
+        <div id="agInspBar" style="height:100%;width:0%;background:#38bdf8;border-radius:999px;transition:width 0.15s linear;"></div>
+      </div>
+      <div id="agInspTelemetry" style="font-size:11px;color:#94a3b8;margin-top:4px;">路况：— · 车速：— km/h</div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;">
+      <div id="agInspNearbyGroup" style="display:none;align-items:center;gap:4px;">
+        <button id="btnAgPrev" class="btn btn-mini" style="padding:3px 7px;">◀</button>
+        <span id="agInspNearbyTxt" style="font-size:11px;color:#e2e8f0;min-width:52px;text-align:center;">附近 1/1</span>
+        <button id="btnAgNext" class="btn btn-mini" style="padding:3px 7px;">▶</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;margin-left:auto;">
+        <button id="btnAgFollow" class="btn btn-mini" style="padding:3px 8px;">📍 跟随</button>
+        <button id="btnAgFreeze" class="btn btn-mini" style="padding:3px 8px;">🧊 冻车</button>
+      </div>
+    </div>
+  </div>
+  <!-- 街道分类与一二三级道路疏密实验室（基于 v9.12 张量场与流线底座） -->
+  <div id="streetLabBar" style="display:none;position:fixed;top:10px;right:10px;z-index:45;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 125px);overflow-y:auto;background:rgba(15,23,42,0.95);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:8px 10px;box-shadow:0 10px 28px rgba(0,0,0,0.48);font-size:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <strong id="streetLabTitle" style="font-size:13px;color:#7dd3fc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🔬 街道分类实验室</strong>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-mini" id="btnToggleStreetLabBody">收起</button>
+        <button class="btn btn-mini" id="btnCloseStreetLab">返回主城</button>
+      </div>
+    </div>
+    <div id="streetLabBody" style="margin-top:8px;">
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,0.25);">
+      <span style="color:#94a3b8;align-self:center;margin-right:2px;">地形张量场:</span>
+      <button class="btn active" data-stterrain="flat">🟩 无限平原</button>
+      <button class="btn" data-stterrain="inland_hills">🏔 湖泊山川</button>
+      <button class="btn" data-stterrain="bay">⚓ 海港半岛</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;" id="streetLabPresets">
+      <button class="btn active" data-stpreset="allCompare">🗺 主城6分区对比</button>
+      <button class="btn" data-stpreset="exurbanCompare">🌿 远郊4类对比</button>
+      <button class="btn accent" data-stpreset="industrialCompare">🏭 工业4类对比(矿/林/油/重)</button>
+      <button class="btn" data-stpreset="cbd">🏢 CBD区</button>
+      <button class="btn" data-stpreset="commercial">🛍 商业区</button>
+      <button class="btn" data-stpreset="pedestrian">🚶 大型步行街</button>
+      <button class="btn" data-stpreset="residential">🏘 居住区</button>
+      <button class="btn" data-stpreset="industrial">🏭 工业区</button>
+      <button class="btn" data-stpreset="town">🏡 小镇</button>
+      <button class="btn" data-stpreset="oldtown">🏰 历史老城</button>
+      <button class="btn" data-stpreset="campus">🎓 科技园/大学城</button>
+      <button class="btn" data-stpreset="farmland">🌾 农田机耕道</button>
+      <button class="btn" data-stpreset="village">🛖 村镇街道</button>
+      <button class="btn" data-stpreset="nimby">☢ 避邻隔离通道</button>
+      <button class="btn" data-stpreset="villa">🏔 山水别墅庄园</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;background:rgba(30,41,59,0.65);padding:8px;border-radius:8px;">
+      <label class="slider-row"><span>一级主干</span><input type="range" id="slMajorSep" min="110" max="460" step="10" value="170" /><span class="slider-val" id="valSlMajor">170m</span></label>
+      <label class="slider-row"><span>二级次干</span><input type="range" id="slArtSep" min="60" max="260" step="5" value="86" /><span class="slider-val" id="valSlArt">86m</span></label>
+      <label class="slider-row"><span>三级/步行</span><input type="range" id="slMinSep" min="32" max="130" step="2" value="46" /><span class="slider-val" id="valSlMin">46m</span></label>
+      <label class="slider-row"><span>方向熵噪声</span><input type="range" id="slNoise" min="0" max="0.50" step="0.01" value="0.03" /><span class="slider-val" id="valSlNoise">3%</span></label>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px;">
+      <button class="btn" data-ststage="1">仅一级主干</button>
+      <button class="btn" data-ststage="2">一+二级</button>
+      <button class="btn active" data-ststage="3">全三级路网</button>
+      <button class="btn active" id="btnSlPed">🚶 步行层</button>
+      <button class="btn" id="btnSlCross">🧭 张量十字</button>
+      <button class="btn" id="btnSlSeed">🎲 换种子</button>
+    </div>
+    <div id="streetLabMetrics" style="background:rgba(2,6,23,0.7);padding:8px;border-radius:8px;line-height:1.55;color:#cbd5e1;"></div>
+    </div>
+  </div>
+
+  <script src="planning/highway_lab.js"></script>
+  <script src="planning/street_typology_lab.js"></script>
+  <script src="planning/blueprint_scheduler.js"></script>
+  <script src="field/tensor_field.js"></script>
+  <script src="roads/streamlines.js"></script>
+  <script src="roads/road_graph.js"></script>
+  <script src="simulation/era_timeline.js"></script>
+  <script src="simulation/road_growth.js"></script>
+  <script src="rendering/road_renderer.js"></script>
+  <script src="ui/presets.js"></script>
+  <script src="ui/app.js"></script>
+    <div id="trafficMiniBar" style="display:flex;position:fixed;top:86px;left:12px;z-index:26;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:5px 10px;gap:8px;align-items:center;flex-wrap:wrap;color:#e2e8f0;font-size:11px;backdrop-filter:blur(8px);max-width:calc(100vw - 24px);">
+    <span id="trafficStatusTxt" style="font-weight:600;color:#7dd3fc;">🚦 交通流 M1 · 初始化中…</span>
+  </div>
+  <div id="warfareMiniBar" style="display:none;position:fixed;bottom:98px;left:50%;transform:translateX(-50%);z-index:45;background:rgba(15,23,42,0.92);border:1px solid #ef4444;border-radius:10px;padding:6px 10px;gap:6px;align-items:center;flex-wrap:wrap;color:#f8fafc;font-size:12px;">
+    <span id="warfareStatusTxt" style="font-weight:700;color:#fca5a5;">⚔ 城市攻防实验</span>
+    <button class="btn" id="btnWarStart" style="padding:3px 8px;">🚀 开战演习</button>
+    <button class="btn" id="btnWarStep" style="padding:3px 8px;">▶ 推进5回合</button>
+    <button class="btn" id="btnWarReinfDef" style="padding:3px 8px;">🛡 增援守军</button>
+    <button class="btn" id="btnWarReinfAtk" style="padding:3px 8px;">🔥 增援攻军</button>
+    <button class="btn" id="btnWarStop" style="padding:3px 8px;">⏹ 停战</button>
+  </div>
+</body>
+</html>
