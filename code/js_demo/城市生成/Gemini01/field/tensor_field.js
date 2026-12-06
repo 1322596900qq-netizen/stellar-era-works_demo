@@ -161,7 +161,8 @@
       this._checkBaseStateDirty();
       if (!this._lutDirty && this._baseAttrLut && this._baseTensorLut) return;
       const dim = this._lutDim;
-      this._lutHalfSpan = this.isMedieval ? 2400 : 7000;
+      // v9.30 全时代统一 14km×14km 大世界尺度，彻底消除中世纪 4.8km 正方形吸引力切框！
+      this._lutHalfSpan = 7000;
       const half = this._lutHalfSpan;
       const step = (half * 2) / (dim - 1);
       if (!this._baseAttrLut) this._baseAttrLut = new Float32Array(dim * dim * 3);

@@ -64,8 +64,10 @@
       this.showFuncHeatmap = false;
       this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
       this.showResourceView = false;
+      this.showZoningMap = false;
+      this.zoningFilters = { cbd: true, comm_high: true, mixed: true, res_high: true, res_mid: true, res_low: true, industrial: true, farmland: true, corridor: true, civic: true };
       this.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
-      this.showHandles = true;
+      this.showHandles = false;
       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
       this.highwayFocusMode = false;
       this.selectedFieldId = null;
@@ -98,6 +100,7 @@
       this._builtCacheStyle = '';
       this._builtCacheIsMed = null;
       if (this.field && this.field.resourceMap) this.field.resourceMap._cacheSig = '';
+      if (this.sim && this.sim.zoningMap) this.sim.zoningMap._cacheSig = '';
     }
 
     getStyle() {
@@ -134,6 +137,9 @@
       if (this.showFuncHeatmap) this._drawFuncHeatmap(ctx, z);
       if (this.showResourceView && this.field && this.field.resourceMap) {
         this.field.resourceMap.renderResourceOverlay(this, this.resourceViewLayers);
+      }
+      if (this.showZoningMap && this.sim && this.sim.zoningMap) {
+        this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
       }
       if (this.field && this.field.resourceMap) {
         this.field.resourceMap.renderAgriRoads(this);
@@ -728,6 +734,7 @@
         if (s.state !== 'planned') continue;
         if (this.viewStage === 1 && s.tier !== 'major') continue;
         if (this.viewStage === 2 && s.tier === 'minor') continue;
+        if (s.tier === 'minor' && this.sim.zoningMap && !this.sim.zoningMap.canBuildMinorAt((s.a.x + s.b.x) * 0.5, (s.a.y + s.b.y) * 0.5, this.field)) continue;
         const p0 = this.worldToScreen(s.a.x, s.a.y);
         const p1 = this.worldToScreen(s.b.x, s.b.y);
         ctx.moveTo(p0.x, p0.y);

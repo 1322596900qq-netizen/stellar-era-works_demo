@@ -1,0 +1,485 @@
+diff --git "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/index.html" "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/index.html"
+index e905846..2542e15 100644
+--- "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/index.html"
++++ "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/index.html"
+@@ -3,7 +3,7 @@
+ <head>
+   <meta charset="UTF-8" />
+   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+-  <title>张量场纯道路实验室 v9.30 · 全地形资源选址·大尺度农田纯路网·原子硬重置</title>
++  <title>张量场纯道路实验室 v9.41·边缘非闭合双侧规划涂色修复版 · 全地形资源选址·大尺度农田纯路网·原子硬重置</title>
+   <link rel="stylesheet" href="styles.css" />
+   <style>
+     .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+@@ -99,6 +99,25 @@
+     .tl-item.active .tl-badge { color: #fbbf24; }
+     .tl-desc { color: #94a3b8; font-size: 10.5px; margin-top: 2px; }
+     .tl-prog { color: #38bdf8; font-size: 10.5px; margin-top: 3px; font-weight: 600; }
++
++    .sparsity-panel {
++      position: fixed; top: 126px; right: 12px; width: min(330px, calc(100vw - 24px));
++      max-height: 58vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
++      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(12px);
++      border: 1px solid rgba(56, 189, 248, 0.42); border-radius: 12px;
++      padding: 10px 12px; color: #e2e8f0; z-index: 28; display: none;
++      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
++    }
++    .sparsity-panel.open { display: block; }
++    .sp-item {
++      padding: 6px 8px; margin: 5px 0; border-radius: 8px;
++      background: rgba(30, 41, 59, 0.65); border-left: 3px solid #38bdf8;
++      font-size: 11px; line-height: 1.4;
++    }
++    .sp-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 700; color: #f8fafc; }
++    .sp-meta { display: flex; justify-content: space-between; color: #94a3b8; font-size: 10.5px; margin-top: 2px; }
++    .sp-bar-bg { height: 4px; background: rgba(148,163,184,0.22); border-radius: 99px; margin-top: 4px; overflow: hidden; }
++    .sp-bar-fill { height: 100%; border-radius: 99px; }
+   </style>
+ </head>
+ <body>
+@@ -107,14 +126,25 @@
+   <div class="panel">
+     <div class="panel-head">
+       <div>
+-        <div class="panel-title">张量场纯道路实验室 v9.30 · 全地形资源选址·大尺度农田纯路网·原子硬重置</div>
++        <div class="panel-title">张量场纯道路实验室 v9.41·边缘非闭合双侧规划涂色修复版 · 全地形资源选址·大尺度农田纯路网·原子硬重置</div>
+         <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
+         <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
+       </div>
+-      <button class="btn" id="btnTogglePanel">展开参数</button>
++      <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;">
++        <button class="btn" id="btnTogglePanel">展开参数</button>
++        <button class="btn" id="btnSparsityList" style="font-size:11px;padding:3px 8px;border-color:rgba(56,189,248,0.5);">📊 区域疏密: --% ▾</button>
++      </div>
+     </div>
+   </div>
+ 
++  <div class="sparsity-panel" id="sparsityListPanel">
++    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
++      <span style="font-size:12px;font-weight:700;color:#38bdf8;">📊 各区域疏密比与3级路门控</span>
++      <button class="btn" id="btnCloseSparsity" style="padding:3px 9px;font-size:11px;background:#dc2626;border-color:#f87171;color:#fff;">✕ 关闭</button>
++    </div>
++    <div id="sparsityListBody"></div>
++  </div>
++
+   <div class="param-panel" id="paramPanel">
+     <div class="param-group">🛣 一、基础路网间距与曲率</div>
+     <div class="param-row"><span>主干间距</span><input id="rngMajor" type="range" min="65" max="260" value="175" /><span id="valMajor">175m</span></div>
+@@ -239,6 +269,17 @@
+     <button class="btn" id="btnWarToggle">⚔ 进入战时冻结</button>
+   </div>
+ 
++  <div class="hw-lab-bar" id="zoningBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 10px;gap:8px;align-items:center;">
++    <span id="zoningSummaryTxt" style="white-space:nowrap;font-size:11px;color:#fde68a;font-weight:600;">🧩 区域划分 · 人口 0 · 岗位 0</span>
++    <label style="white-space:nowrap;font-size:11px;"><input type="checkbox" id="chkZoneCbd" checked /> <span style="color:#0ea5e9;">■</span>CBD</label>
++    <label style="white-space:nowrap;font-size:11px;"><input type="checkbox" id="chkZoneComm" checked /> <span style="color:#3b82f6;">■</span>商业</label>
++    <label style="white-space:nowrap;font-size:11px;"><input type="checkbox" id="chkZoneMixed" checked /> <span style="color:#14b8a6;">■</span>商住</label>
++    <label style="white-space:nowrap;font-size:11px;"><input type="checkbox" id="chkZoneRes" checked /> <span style="color:#4ade80;">■</span>住宅(高/中/低)</label>
++    <label style="white-space:nowrap;font-size:11px;"><input type="checkbox" id="chkZoneInd" checked /> <span style="color:#f97316;">■</span>工业</label>
++    <label style="white-space:nowrap;font-size:11px;"><input type="checkbox" id="chkZoneFarm" checked /> <span style="color:#eab308;">■</span>农田</label>
++    <label style="white-space:nowrap;font-size:11px;"><input type="checkbox" id="chkZoneCorr" checked /> <span style="color:#94a3b8;">■</span>廊道/留白</label>
++    <label style="white-space:nowrap;font-size:11px;"><input type="checkbox" id="chkZoneCivic" checked /> <span style="color:#ec4899;">■</span>广场/枢纽</label>
++  </div>
+   <div class="hw-lab-bar" id="resViewBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 10px;gap:8px;align-items:center;">
+     <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">自然资源图层:</span>
+     <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+@@ -281,9 +322,9 @@
+ 
+   <div class="hw-lab-bar" id="eraTerrainBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
+     <span style="color:#94a3b8;font-size:12px;padding:0 4px;white-space:nowrap;">演进地形:</span>
+-    <button class="btn active" data-eraterrain="flat">🌾 纯平原(原版)</button>
++    <button class="btn" data-eraterrain="flat">🌾 纯平原(原版)</button>
+     <button class="btn" data-eraterrain="bay">⚓ 海湾山脉</button>
+-    <button class="btn" data-eraterrain="inland_hills">🏔 内陆山水(山+湖)</button>
++    <button class="btn active" data-eraterrain="inland_hills">🏔 内陆山水(山+湖)</button>
+   </div>
+ 
+   <div class="hw-lab-bar" id="pickStartBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
+@@ -340,6 +381,7 @@
+       <button class="btn" id="btnHeatmap">🔥 发展吸引热力图</button>
+       <button class="btn" id="btnFuncHeatmap">🗺 功能叠加热力图</button>
+       <button class="btn" id="btnResourceView">💎 资源视图</button>
++      <button class="btn" id="btnZoningMap">🧩 区域划分图</button>
+       <button class="btn" id="btnCross">张量十字</button>
+       <button class="btn" id="btnTimeline">⏱ 时序节点</button>
+       <button class="btn" id="btnPerf">📊 性能监控</button>
+@@ -347,7 +389,7 @@
+       <button class="btn accent" id="btnStreetLab">🔬 街道分类实验室</button>
+       <button class="btn active" id="btnMaritimeToggle" title="海港城市专属：开关港口、远洋与港际航运航线">🚢 航运港口</button>
+       <button class="btn active" id="btnRailToggle">🚆 铁路货流</button>
+-      <button class="btn active" id="btnHandles">场源手柄</button>
++      <button class="btn" id="btnHandles">场源手柄</button>
+     </div>
+   </div>
+ 
+@@ -422,6 +464,7 @@
+   <script src="planning/highway_lab.js"></script>
+   <script src="planning/street_typology_lab.js"></script>
+   <script src="planning/blueprint_scheduler.js"></script>
++  <script src="planning/zoning_map.js"></script>
+   <script src="field/tensor_field.js"></script>
+   <script src="roads/streamlines.js"></script>
+   <script src="roads/road_graph.js"></script>
+diff --git "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/rendering/road_renderer.js" "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/rendering/road_renderer.js"
+index c0e94ca..2225836 100644
+--- "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/rendering/road_renderer.js"
++++ "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/rendering/road_renderer.js"
+@@ -64,8 +64,10 @@
+       this.showFuncHeatmap = false;
+       this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
+       this.showResourceView = false;
++      this.showZoningMap = false;
++      this.zoningFilters = { cbd: true, comm_high: true, mixed: true, res_high: true, res_mid: true, res_low: true, industrial: true, farmland: true, corridor: true, civic: true };
+       this.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
+-      this.showHandles = true;
++      this.showHandles = false;
+       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
+       this.highwayFocusMode = false;
+       this.selectedFieldId = null;
+@@ -98,6 +100,7 @@
+       this._builtCacheStyle = '';
+       this._builtCacheIsMed = null;
+       if (this.field && this.field.resourceMap) this.field.resourceMap._cacheSig = '';
++      if (this.sim && this.sim.zoningMap) this.sim.zoningMap._cacheSig = '';
+     }
+ 
+     getStyle() {
+@@ -135,6 +138,9 @@
+       if (this.showResourceView && this.field && this.field.resourceMap) {
+         this.field.resourceMap.renderResourceOverlay(this, this.resourceViewLayers);
+       }
++      if (this.showZoningMap && this.sim && this.sim.zoningMap) {
++        this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
++      }
+       if (this.field && this.field.resourceMap) {
+         this.field.resourceMap.renderAgriRoads(this);
+       }
+@@ -728,6 +734,7 @@
+         if (s.state !== 'planned') continue;
+         if (this.viewStage === 1 && s.tier !== 'major') continue;
+         if (this.viewStage === 2 && s.tier === 'minor') continue;
++        if (s.tier === 'minor' && this.sim.zoningMap && !this.sim.zoningMap.canBuildMinorAt((s.a.x + s.b.x) * 0.5, (s.a.y + s.b.y) * 0.5, this.field)) continue;
+         const p0 = this.worldToScreen(s.a.x, s.a.y);
+         const p1 = this.worldToScreen(s.b.x, s.b.y);
+         ctx.moveTo(p0.x, p0.y);
+diff --git "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/roads/streamlines.js" "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/roads/streamlines.js"
+index 18b8536..799719a 100644
+--- "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/roads/streamlines.js"
++++ "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/roads/streamlines.js"
+@@ -719,8 +719,14 @@
+           this._hAllGrid.addPoint(pt.x, pt.y, sid);
+           this._hGrids.major.major.addPoint(pt.x, pt.y, sid);
+           this._hGrids.major.minor.addPoint(pt.x, pt.y, sid);
+-          this._hGrids.arterial.major.addPoint(pt.x, pt.y, sid);
+-          this._hGrids.arterial.minor.addPoint(pt.x, pt.y, sid);
++          // v9.40 仅沿旧路切向轴注册 arterial 网格，不再封死正交轴，让现代二级次干道(arterial)能垂直穿插旧路形成完整二级路网格！
++          const _tPt = this.field.sample(pt.x, pt.y);
++          const _refN = r.pts[Math.min(r.pts.length - 1, i + 1)], _refP = r.pts[Math.max(0, i - 1)];
++          const _rdx = _refN.x - _refP.x, _rdy = _refN.y - _refP.y;
++          const _vM = _tPt.getMajor(), _vm = _tPt.getMinor();
++          const _alongMaj = Math.abs(_rdx * _vM.x + _rdy * _vM.y) >= Math.abs(_rdx * _vm.x + _rdy * _vm.y);
++          if (_alongMaj) this._hGrids.arterial.major.addPoint(pt.x, pt.y, sid);
++          else this._hGrids.arterial.minor.addPoint(pt.x, pt.y, sid);
+           // v7.3 城外沿用的旧路升格为二级道路后，绝不锁死 minor 网格！并沿两侧播撒密集现代三级道路（minor）与次干补密种子！
+           if (i < r.pts.length - 1) {
+             const nxt = r.pts[i + 1];
+@@ -734,8 +740,8 @@
+               this._hAllGrid.addPoint(ix, iy, sid);
+               this._hGrids.major.major.addPoint(ix, iy, sid);
+               this._hGrids.major.minor.addPoint(ix, iy, sid);
+-              this._hGrids.arterial.major.addPoint(ix, iy, sid);
+-              this._hGrids.arterial.minor.addPoint(ix, iy, sid);
++              if (_alongMaj) this._hGrids.arterial.major.addPoint(ix, iy, sid);
++              else this._hGrids.arterial.minor.addPoint(ix, iy, sid);
+             }
+             if (d > 6) {
+               const nx = -dy / d, ny = dx / d;
+@@ -752,7 +758,7 @@
+               }
+               accMinor += d;
+               accArt += d;
+-              if (distC < 1250 && !inWall(mx, my)) {
++              if (distC < 2100 && !inWall(mx, my)) {
+                 if (accMinor >= 62) {
+                   accMinor = 0;
+                   for (const side of [-1, 1]) {
+@@ -763,13 +769,14 @@
+                     }
+                   }
+                 }
+-                if (accArt >= 135) {
++                if (accArt >= 120) {
+                   accArt = 0;
+                   for (const side of [-1, 1]) {
+-                    const sx = mx + nx * 46 * side, sy = my + ny * 46 * side;
++                    // v9.40 偏移 96m 越过 92m arterialSep 自身排斥圈，确保现代二级次干道(arterial)真正落地成形！
++                    const sx = mx + nx * 96 * side, sy = my + ny * 96 * side;
+                     if (!inWall(sx, sy) && this._inBounds(sx, sy) && !this.field.inPlayerZone(sx, sy, 4)) {
+-                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: true, priority: 0.04 });
+-                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: false, priority: 0.04 });
++                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: !_alongMaj, priority: 0.02 });
++                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: _alongMaj, priority: 0.05 });
+                     }
+                   }
+                 }
+@@ -805,11 +812,10 @@
+       const isMajor = Math.abs(ux * vMaj.x + uy * vMaj.y) >= Math.abs(ux * vMin.x + uy * vMin.y);
+       const targetGrid = isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
+ 
+-      // v9.15 根治叠罗汉“成一坨”：播种前严格检测前方 dSep 间距，已有同向/密集路网时直接拒绝，绝不原地叠加！
+-      const probeD = Math.max(38, cfg.dTest * 0.9);
++      // v9.40 前向探测 >= 105m，不再被身后母路末端误拦截
++      const probeD = Math.max(105, cfg.dSep * 0.65);
+       const px2 = sx + ux * probeD, py2 = sy + uy * probeD;
+-      if (targetGrid.hasNear(px2, py2, cfg.dSep * 0.54)) return null;
+-      if (targetGrid.hasNear(ox, oy, cfg.dTest * 0.48)) return null;
++      if (targetGrid.hasNear(px2, py2, cfg.dSep * 0.48)) return null;
+ 
+       const sid = this.nextStreamId++;
+       // 首点紧贴旧路末端 (sx, sy)，保证 100% 无缝不断连！
+@@ -829,7 +835,8 @@
+         x: ox, y: oy, sx: ox, sy: oy,
+         dir: { x: ux, y: uy },
+         step: 1,
+-        graceSteps: 2, // v9.15 仅保留 2 步(~40m)脱离母路口保护，彻底杜绝 6 步(120m)盲穿已有路网叠成一坨！
++        isOutwardContinuation: true,
++        graceSteps: 2, // v9.40 保留 2 步脱离保护 + 前向点积防回吸母路末端
+         maxSteps: Math.max(8, Math.round(cfg.maxSteps * 1.15)),
+         personalBudget: 1.15,
+         alive: true,
+@@ -1065,7 +1072,10 @@
+           if (!inGrace) {
+             const snapR = cfg.dTest * 1.15;
+             const hit = targetGrid.findNearest(next.x, next.y, snapR, tip.sid);
+-            if (hit) {
++            const isBackwardOrigin = hit && tip.isOutwardContinuation
++              && Math.hypot(hit.x - tip.sx, hit.y - tip.sy) < snapR * 1.25
++              && ((hit.x - next.x) * tip.dir.x + (hit.y - next.y) * tip.dir.y) < 0;
++            if (hit && !isBackwardOrigin) {
+               const snapPt = { x: hit.x, y: hit.y, birthT: 99, state: 'planned' };
+               const prevPt = tip.road.pts[tip.road.pts.length - 1];
+               tip.road.pts.push(snapPt);
+@@ -1268,7 +1278,11 @@
+                 terminate = true;
+               }
+               if (!terminate && tip.step >= 2) {
+-                const hitOwn = (tip.graceSteps && tip.step <= tip.graceSteps) ? null : targetGrid.findNearest(tip.x, tip.y, cfg.dTest, tip.sid);
++                const rawHitOwn = (tip.graceSteps && tip.step <= tip.graceSteps) ? null : targetGrid.findNearest(tip.x, tip.y, cfg.dTest, tip.sid);
++                const isBackOrigin2 = rawHitOwn && tip.isOutwardContinuation
++                  && Math.hypot(rawHitOwn.x - tip.sx, rawHitOwn.y - tip.sy) < cfg.dTest * 1.35
++                  && ((rawHitOwn.x - tip.x) * tip.dir.x + (rawHitOwn.y - tip.y) * tip.dir.y) < 0;
++                const hitOwn = isBackOrigin2 ? null : rawHitOwn;
+                 if (hitOwn) {
+                   tip._hitCross = true;
+                   finalPt = { x: hitOwn.x, y: hitOwn.y, birthT: 99, state: 'planned' };
+diff --git "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/simulation/road_growth.js" "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/simulation/road_growth.js"
+index 1439c1b..a4850a9 100644
+--- "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/simulation/road_growth.js"
++++ "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/simulation/road_growth.js"
+@@ -83,6 +83,7 @@
+       this._incGridHalf = 6380;
+       this._incGridCell = 220;
+       if (!this._incRoadCount) this._incRoadCount = new Float32Array(59 * 59);
++      this.zoningMap = (typeof window !== 'undefined' && window.UrbanZoningMap) ? new window.UrbanZoningMap(160, 7000) : null;
+       if (!this._incMajorCount) this._incMajorCount = new Float32Array(59 * 59);
+       this._incRoadCount.fill(0);
+       this._incMajorCount.fill(0);
+@@ -2157,39 +2158,50 @@
+             outerTips.push({ x: pStart.x, y: pStart.y, dx: pStart.x - next.x, dy: pStart.y - next.y, r: rStart });
+           }
+         }
+-        // 按间距 >= 220m 去重挑选外缘开放末端，单向向外延续
++        // 按间距 >= 75m 去重挑选外缘开放末端，单向向外延续（仅统计真正播种成功的方位！）
+         outerTips.sort((a, b) => b.r - a.r);
+         const chosen = [];
++        this._succeededModernAngles = [];
+         for (const t of outerTips) {
+           if (chosen.length >= 64) break;
+           if (chosen.some((c) => Math.hypot(c.x - t.x, c.y - t.y) < 75)) continue;
+           chosen.push(t);
+-          this.gen.spawnOutwardContinuation(t.x, t.y, t.dx, t.dy, 'major');
++          if (this.gen.spawnOutwardContinuation(t.x, t.y, t.dx, t.dy, 'major')) {
++            this._succeededModernAngles.push(Math.atan2(t.y, t.x));
++          }
+         }
+       }
+       // 拆除重划模式（或城门处尚无旧路延续时）：从古城门外缘沿法线单向向外生长
+-      const seededAngles = outerTips.map((t) => Math.atan2(t.y, t.x));
++      const seededAngles = (this._succeededModernAngles || []).slice();
+       for (const g of (this.medievalGates || [])) {
+         const r = Math.hypot(g.x, g.y) || 1;
+         const gx = g.x + (g.x / r) * 24, gy = g.y + (g.y / r) * 24;
+         if (outerMode === 'clear_regrid' || !outerTips.some((t) => Math.hypot(t.x - gx, t.y - gy) < 260)) {
+-          this.gen.spawnOutwardContinuation(gx, gy, g.x / r, g.y / r, 'major');
+-          seededAngles.push(Math.atan2(gy, gx));
++          if (this.gen.spawnOutwardContinuation(gx, gy, g.x / r, g.y / r, 'major')) {
++            seededAngles.push(Math.atan2(gy, gx));
++          }
+         }
+       }
+-      // v7.1 全向防东侧空白补种：检查 8 个方位扇区，若某方向（如正东）缺乏外延尖端，从该方向城墙/环城大道外缘单向向外补 1 条延续干道！
++      // v9.40 八方位保底外延补种：统计真正成功的外延干道，若任一扇区(含西北/正北/正西)<2条，自动沿最外缘补种主干与次干确保四象限均衡扩张！
+       const baseWallR = Math.max(360, this.historicCoreRadius || 420);
+       for (let sIdx = 0; sIdx < 8; sIdx++) {
+         const ang = (sIdx / 8) * Math.PI * 2 - Math.PI;
+-        const covered = seededAngles.some((a) => {
++        const hitCount = seededAngles.filter((a) => {
+           let diff = Math.abs(a - ang);
+           if (diff > Math.PI) diff = Math.PI * 2 - diff;
+-          return diff < 0.42;
+-        });
+-        if (!covered) {
+-          const sx = Math.cos(ang) * (baseWallR + 40);
+-          const sy = Math.sin(ang) * (baseWallR + 40);
+-          this.gen.spawnOutwardContinuation(sx, sy, Math.cos(ang), Math.sin(ang), 'major');
++          return diff < 0.44;
++        }).length;
++        if (hitCount < 2) {
++          let bestTip = null;
++          for (const t of outerTips) {
++            let diff = Math.abs(Math.atan2(t.y, t.x) - ang);
++            if (diff > Math.PI) diff = Math.PI * 2 - diff;
++            if (diff < 0.44 && (!bestTip || t.r > bestTip.r)) bestTip = t;
++          }
++          const startR = bestTip ? (bestTip.r + 35) : (baseWallR + 55);
++          const sx = bestTip ? (bestTip.x + Math.cos(ang) * 30) : (Math.cos(ang) * startR);
++          const sy = bestTip ? (bestTip.y + Math.sin(ang) * 30) : (Math.sin(ang) * startR);
++          this.gen.spawnOutwardContinuation(sx, sy, Math.cos(ang), Math.sin(ang), 'major', true);
+         }
+       }
+       if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
+@@ -2229,6 +2241,7 @@
+ 
+     _updateStats() {
+       if (this.field && this.field.resourceMap && this.field.resourceMap.updateAgriRoadProgress) this.field.resourceMap.updateAgriRoadProgress(this);
++      if (this.zoningMap) this.zoningMap.updateFromSim(this);
+       this._graphDirty = true;
+       // v9.11 O(1) 增量统计，告别每月全量扫描 3 万条历史 plannedSegments 数组！
+       const builtSegs = this._builtSegCount || 0;
+diff --git "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/ui/app.js" "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/ui/app.js"
+index a8dc974..8148034 100644
+--- "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/ui/app.js"
++++ "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/ui/app.js"
+@@ -197,6 +197,92 @@
+     bindResChk('chkResOil', 'oil');
+     bindResChk('chkResForest', 'forest');
+     bindResChk('chkResAgri', 'agri');
++    const btnZoningMapEl = document.getElementById('btnZoningMap');
++    const zoningBarEl = document.getElementById('zoningBar');
++    const zoningSummaryEl = document.getElementById('zoningSummaryTxt');
++    function refreshZoningSummary() {
++      if (!zoningSummaryEl || !sim || !sim.zoningMap) return;
++      const st = sim.zoningMap.stats;
++      zoningSummaryEl.textContent = `🧩 区域划分 · 预估人口 ${(st.estPop || 0).toLocaleString()} · 预估岗位 ${(st.estJobs || 0).toLocaleString()}`;
++    }
++    if (btnZoningMapEl) {
++      btnZoningMapEl.addEventListener('click', () => {
++        renderer.showZoningMap = !renderer.showZoningMap;
++        btnZoningMapEl.classList.toggle('active', renderer.showZoningMap);
++        if (renderer.showZoningMap) {
++          const etb = document.getElementById('eraTerrainBar'); if (etb) etb.classList.remove('open');
++          const fhb = document.getElementById('funcHeatBar'); if (fhb) fhb.classList.remove('open');
++          const rvb = document.getElementById('resViewBar'); if (rvb) rvb.classList.remove('open');
++          if (sim.zoningMap) sim.zoningMap.updateFromSim(sim, true);
++          refreshZoningSummary();
++        }
++        if (zoningBarEl) zoningBarEl.classList.toggle('open', renderer.showZoningMap);
++        renderer.render();
++      });
++    }
++    const bindZoneChk = (id, keys) => {
++      const el = document.getElementById(id);
++      if (!el) return;
++      el.addEventListener('change', () => {
++        if (!renderer.zoningFilters) renderer.zoningFilters = {};
++        for (const k of keys) renderer.zoningFilters[k] = el.checked;
++        if (sim.zoningMap) sim.zoningMap._cacheSig = '';
++        renderer.render();
++      });
++    };
++    bindZoneChk('chkZoneCbd', ['cbd']);
++    bindZoneChk('chkZoneComm', ['comm_high']);
++    bindZoneChk('chkZoneMixed', ['mixed']);
++    bindZoneChk('chkZoneRes', ['res_high', 'res_mid', 'res_low']);
++    bindZoneChk('chkZoneInd', ['industrial']);
++    bindZoneChk('chkZoneFarm', ['farmland']);
++    bindZoneChk('chkZoneCorr', ['corridor']);
++    bindZoneChk('chkZoneCivic', ['civic']);
++    const btnSparsityListEl = document.getElementById('btnSparsityList');
++    const sparsityListPanelEl = document.getElementById('sparsityListPanel');
++    const sparsityListBodyEl = document.getElementById('sparsityListBody');
++    let sparsityPanelOpen = false;
++    function refreshSparsityUI() {
++      if (!sim || !sim.zoningMap) return;
++      const st = sim.zoningMap.stats;
++      const btnCloseSparsityEl = document.getElementById('btnCloseSparsity');
++    if (btnCloseSparsityEl) {
++      btnCloseSparsityEl.addEventListener('click', () => {
++        sparsityPanelOpen = false;
++        if (btnSparsityListEl) btnSparsityListEl.classList.remove('active');
++        if (sparsityListPanelEl) sparsityListPanelEl.classList.remove('open');
++        refreshSparsityUI();
++      });
++    }
++    if (btnSparsityListEl) {
++        const arrow = sparsityPanelOpen ? '▴' : '▾';
++        btnSparsityListEl.textContent = `📊 区域疏密: ${st.avgSparsityPct || 0}% ${arrow}`;
++      }
++      if (!sparsityPanelOpen || !sparsityListBodyEl) return;
++      const rows = sim.zoningMap.regionalSparsity || [];
++      if (!rows.length) {
++        sparsityListBodyEl.innerHTML = '<div style="font-size:11px;color:#94a3b8;">暂无区域数据</div>';
++        return;
++      }
++      sparsityListBodyEl.innerHTML = rows.map((r) => {
++        const gateTxt = r.allowsMinor ? '已规划·允3级路' : '过疏未规划·禁3级路';
++        const gateCol = r.allowsMinor ? '#34d399' : '#94a3b8';
++        return `<div class="sp-item" style="border-left-color:${r.tierColor};">` +
++          `<div class="sp-top"><span>${r.name}</span><span style="color:${r.tierColor};">${r.tierLabel} · ${r.densityPct}%</span></div>` +
++          `<div class="sp-meta"><span style="color:${gateCol};">${gateTxt}</span><span>建成 ${r.builtSegs}段 (3级占${r.minorPct}%) · 街区 ${r.zonedPolys}</span></div>` +
++          `<div class="sp-bar-bg"><div class="sp-bar-fill" style="width:${r.densityPct}%;background:${r.tierColor};"></div></div>` +
++        `</div>`;
++      }).join('');
++    }
++    if (btnSparsityListEl) {
++      btnSparsityListEl.addEventListener('click', () => {
++        sparsityPanelOpen = !sparsityPanelOpen;
++        btnSparsityListEl.classList.toggle('active', sparsityPanelOpen);
++        if (sparsityListPanelEl) sparsityListPanelEl.classList.toggle('open', sparsityPanelOpen);
++        if (sparsityPanelOpen && sim.zoningMap) sim.zoningMap.updateFromSim(sim, true);
++        refreshSparsityUI();
++      });
++    }
+ 
+     if (btnPerfCloseEl) {
+       btnPerfCloseEl.addEventListener('click', () => {
+@@ -207,6 +293,8 @@
+     }
+ 
+     function updateHUD(force = false) {
++      if (renderer.showZoningMap && typeof refreshZoningSummary === 'function') refreshZoningSummary();
++      if (typeof refreshSparsityUI === 'function') refreshSparsityUI();
+       if (hwLab.active) {
+         const a = hwLab.audit || {};
+         const sig = `hw|${field.seed}|${a.totalKm}|${a.edges}|${a.blueprints}|${a.jct3}|${a.jct4}|${a.ics}|${a.minDeg}|${a.sharpCount}`;
+@@ -363,6 +451,7 @@
+       planDirty = false;
+       if (field.nukeDowngrades) field.nukeDowngrades = [];
+       if (field.resourceMap) field.resourceMap.clear();
++      if (sim.zoningMap) sim.zoningMap.clear();
+       if (field.terrain && field.terrain.clear) field.terrain.clear();
+       if (sim.recon && sim.recon.clear) sim.recon.clear();
+       if (sim.railNet && sim.railNet.clear) sim.railNet.clear();
+diff --git "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/ui/presets.js" "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/ui/presets.js"
+index ce75a68..08fa901 100644
+--- "a/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/ui/presets.js"
++++ "b/code/js_demo/\345\237\216\345\270\202\347\224\237\346\210\220/Gemini01/ui/presets.js"
+@@ -74,7 +74,7 @@
+       defaultZoom: 0.20,
+       setup(field) {
+         const rng = mulberry32(field.seed * 251 + 89);
+-        const terrainMode = field.eraTerrainMode || 'flat';
++        const terrainMode = field.eraTerrainMode || 'inland_hills';
+         field.clear();
+         field.eraTerrainMode = terrainMode;
+         field.isMedieval = true;

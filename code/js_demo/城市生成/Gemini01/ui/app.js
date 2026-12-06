@@ -197,6 +197,92 @@
     bindResChk('chkResOil', 'oil');
     bindResChk('chkResForest', 'forest');
     bindResChk('chkResAgri', 'agri');
+    const btnZoningMapEl = document.getElementById('btnZoningMap');
+    const zoningBarEl = document.getElementById('zoningBar');
+    const zoningSummaryEl = document.getElementById('zoningSummaryTxt');
+    function refreshZoningSummary() {
+      if (!zoningSummaryEl || !sim || !sim.zoningMap) return;
+      const st = sim.zoningMap.stats;
+      zoningSummaryEl.textContent = `🧩 区域划分 · 预估人口 ${(st.estPop || 0).toLocaleString()} · 预估岗位 ${(st.estJobs || 0).toLocaleString()}`;
+    }
+    if (btnZoningMapEl) {
+      btnZoningMapEl.addEventListener('click', () => {
+        renderer.showZoningMap = !renderer.showZoningMap;
+        btnZoningMapEl.classList.toggle('active', renderer.showZoningMap);
+        if (renderer.showZoningMap) {
+          const etb = document.getElementById('eraTerrainBar'); if (etb) etb.classList.remove('open');
+          const fhb = document.getElementById('funcHeatBar'); if (fhb) fhb.classList.remove('open');
+          const rvb = document.getElementById('resViewBar'); if (rvb) rvb.classList.remove('open');
+          if (sim.zoningMap) sim.zoningMap.updateFromSim(sim, true);
+          refreshZoningSummary();
+        }
+        if (zoningBarEl) zoningBarEl.classList.toggle('open', renderer.showZoningMap);
+        renderer.render();
+      });
+    }
+    const bindZoneChk = (id, keys) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!renderer.zoningFilters) renderer.zoningFilters = {};
+        for (const k of keys) renderer.zoningFilters[k] = el.checked;
+        if (sim.zoningMap) sim.zoningMap._cacheSig = '';
+        renderer.render();
+      });
+    };
+    bindZoneChk('chkZoneCbd', ['cbd']);
+    bindZoneChk('chkZoneComm', ['comm_high']);
+    bindZoneChk('chkZoneMixed', ['mixed']);
+    bindZoneChk('chkZoneRes', ['res_high', 'res_mid', 'res_low']);
+    bindZoneChk('chkZoneInd', ['industrial']);
+    bindZoneChk('chkZoneFarm', ['farmland']);
+    bindZoneChk('chkZoneCorr', ['corridor']);
+    bindZoneChk('chkZoneCivic', ['civic']);
+    const btnSparsityListEl = document.getElementById('btnSparsityList');
+    const sparsityListPanelEl = document.getElementById('sparsityListPanel');
+    const sparsityListBodyEl = document.getElementById('sparsityListBody');
+    let sparsityPanelOpen = false;
+    function refreshSparsityUI() {
+      if (!sim || !sim.zoningMap) return;
+      const st = sim.zoningMap.stats;
+      const btnCloseSparsityEl = document.getElementById('btnCloseSparsity');
+    if (btnCloseSparsityEl) {
+      btnCloseSparsityEl.addEventListener('click', () => {
+        sparsityPanelOpen = false;
+        if (btnSparsityListEl) btnSparsityListEl.classList.remove('active');
+        if (sparsityListPanelEl) sparsityListPanelEl.classList.remove('open');
+        refreshSparsityUI();
+      });
+    }
+    if (btnSparsityListEl) {
+        const arrow = sparsityPanelOpen ? '▴' : '▾';
+        btnSparsityListEl.textContent = `📊 区域疏密: ${st.avgSparsityPct || 0}% ${arrow}`;
+      }
+      if (!sparsityPanelOpen || !sparsityListBodyEl) return;
+      const rows = sim.zoningMap.regionalSparsity || [];
+      if (!rows.length) {
+        sparsityListBodyEl.innerHTML = '<div style="font-size:11px;color:#94a3b8;">暂无区域数据</div>';
+        return;
+      }
+      sparsityListBodyEl.innerHTML = rows.map((r) => {
+        const gateTxt = r.allowsMinor ? '已规划·允3级路' : '过疏未规划·禁3级路';
+        const gateCol = r.allowsMinor ? '#34d399' : '#94a3b8';
+        return `<div class="sp-item" style="border-left-color:${r.tierColor};">` +
+          `<div class="sp-top"><span>${r.name}</span><span style="color:${r.tierColor};">${r.tierLabel} · ${r.densityPct}%</span></div>` +
+          `<div class="sp-meta"><span style="color:${gateCol};">${gateTxt}</span><span>建成 ${r.builtSegs}段 (3级占${r.minorPct}%) · 街区 ${r.zonedPolys}</span></div>` +
+          `<div class="sp-bar-bg"><div class="sp-bar-fill" style="width:${r.densityPct}%;background:${r.tierColor};"></div></div>` +
+        `</div>`;
+      }).join('');
+    }
+    if (btnSparsityListEl) {
+      btnSparsityListEl.addEventListener('click', () => {
+        sparsityPanelOpen = !sparsityPanelOpen;
+        btnSparsityListEl.classList.toggle('active', sparsityPanelOpen);
+        if (sparsityListPanelEl) sparsityListPanelEl.classList.toggle('open', sparsityPanelOpen);
+        if (sparsityPanelOpen && sim.zoningMap) sim.zoningMap.updateFromSim(sim, true);
+        refreshSparsityUI();
+      });
+    }
 
     if (btnPerfCloseEl) {
       btnPerfCloseEl.addEventListener('click', () => {
@@ -207,6 +293,8 @@
     }
 
     function updateHUD(force = false) {
+      if (renderer.showZoningMap && typeof refreshZoningSummary === 'function') refreshZoningSummary();
+      if (typeof refreshSparsityUI === 'function') refreshSparsityUI();
       if (hwLab.active) {
         const a = hwLab.audit || {};
         const sig = `hw|${field.seed}|${a.totalKm}|${a.edges}|${a.blueprints}|${a.jct3}|${a.jct4}|${a.ics}|${a.minDeg}|${a.sharpCount}`;
@@ -363,6 +451,7 @@
       planDirty = false;
       if (field.nukeDowngrades) field.nukeDowngrades = [];
       if (field.resourceMap) field.resourceMap.clear();
+      if (sim.zoningMap) sim.zoningMap.clear();
       if (field.terrain && field.terrain.clear) field.terrain.clear();
       if (sim.recon && sim.recon.clear) sim.recon.clear();
       if (sim.railNet && sim.railNet.clear) sim.railNet.clear();

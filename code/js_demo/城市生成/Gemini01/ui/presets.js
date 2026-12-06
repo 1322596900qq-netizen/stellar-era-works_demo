@@ -74,7 +74,7 @@
       defaultZoom: 0.20,
       setup(field) {
         const rng = mulberry32(field.seed * 251 + 89);
-        const terrainMode = field.eraTerrainMode || 'flat';
+        const terrainMode = field.eraTerrainMode || 'inland_hills';
         field.clear();
         field.eraTerrainMode = terrainMode;
         field.isMedieval = true;

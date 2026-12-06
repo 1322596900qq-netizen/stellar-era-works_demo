@@ -83,6 +83,7 @@
       this._incGridHalf = 6380;
       this._incGridCell = 220;
       if (!this._incRoadCount) this._incRoadCount = new Float32Array(59 * 59);
+      this.zoningMap = (typeof window !== 'undefined' && window.UrbanZoningMap) ? new window.UrbanZoningMap(160, 7000) : null;
       if (!this._incMajorCount) this._incMajorCount = new Float32Array(59 * 59);
       this._incRoadCount.fill(0);
       this._incMajorCount.fill(0);
@@ -2157,39 +2158,50 @@
             outerTips.push({ x: pStart.x, y: pStart.y, dx: pStart.x - next.x, dy: pStart.y - next.y, r: rStart });
           }
         }
-        // 按间距 >= 220m 去重挑选外缘开放末端，单向向外延续
+        // 按间距 >= 75m 去重挑选外缘开放末端，单向向外延续（仅统计真正播种成功的方位！）
         outerTips.sort((a, b) => b.r - a.r);
         const chosen = [];
+        this._succeededModernAngles = [];
         for (const t of outerTips) {
           if (chosen.length >= 64) break;
           if (chosen.some((c) => Math.hypot(c.x - t.x, c.y - t.y) < 75)) continue;
           chosen.push(t);
-          this.gen.spawnOutwardContinuation(t.x, t.y, t.dx, t.dy, 'major');
+          if (this.gen.spawnOutwardContinuation(t.x, t.y, t.dx, t.dy, 'major')) {
+            this._succeededModernAngles.push(Math.atan2(t.y, t.x));
+          }
         }
       }
       // 拆除重划模式（或城门处尚无旧路延续时）：从古城门外缘沿法线单向向外生长
-      const seededAngles = outerTips.map((t) => Math.atan2(t.y, t.x));
+      const seededAngles = (this._succeededModernAngles || []).slice();
       for (const g of (this.medievalGates || [])) {
         const r = Math.hypot(g.x, g.y) || 1;
         const gx = g.x + (g.x / r) * 24, gy = g.y + (g.y / r) * 24;
         if (outerMode === 'clear_regrid' || !outerTips.some((t) => Math.hypot(t.x - gx, t.y - gy) < 260)) {
-          this.gen.spawnOutwardContinuation(gx, gy, g.x / r, g.y / r, 'major');
-          seededAngles.push(Math.atan2(gy, gx));
+          if (this.gen.spawnOutwardContinuation(gx, gy, g.x / r, g.y / r, 'major')) {
+            seededAngles.push(Math.atan2(gy, gx));
+          }
         }
       }
-      // v7.1 全向防东侧空白补种：检查 8 个方位扇区，若某方向（如正东）缺乏外延尖端，从该方向城墙/环城大道外缘单向向外补 1 条延续干道！
+      // v9.40 八方位保底外延补种：统计真正成功的外延干道，若任一扇区(含西北/正北/正西)<2条，自动沿最外缘补种主干与次干确保四象限均衡扩张！
       const baseWallR = Math.max(360, this.historicCoreRadius || 420);
       for (let sIdx = 0; sIdx < 8; sIdx++) {
         const ang = (sIdx / 8) * Math.PI * 2 - Math.PI;
-        const covered = seededAngles.some((a) => {
+        const hitCount = seededAngles.filter((a) => {
           let diff = Math.abs(a - ang);
           if (diff > Math.PI) diff = Math.PI * 2 - diff;
-          return diff < 0.42;
-        });
-        if (!covered) {
-          const sx = Math.cos(ang) * (baseWallR + 40);
-          const sy = Math.sin(ang) * (baseWallR + 40);
-          this.gen.spawnOutwardContinuation(sx, sy, Math.cos(ang), Math.sin(ang), 'major');
+          return diff < 0.44;
+        }).length;
+        if (hitCount < 2) {
+          let bestTip = null;
+          for (const t of outerTips) {
+            let diff = Math.abs(Math.atan2(t.y, t.x) - ang);
+            if (diff > Math.PI) diff = Math.PI * 2 - diff;
+            if (diff < 0.44 && (!bestTip || t.r > bestTip.r)) bestTip = t;
+          }
+          const startR = bestTip ? (bestTip.r + 35) : (baseWallR + 55);
+          const sx = bestTip ? (bestTip.x + Math.cos(ang) * 30) : (Math.cos(ang) * startR);
+          const sy = bestTip ? (bestTip.y + Math.sin(ang) * 30) : (Math.sin(ang) * startR);
+          this.gen.spawnOutwardContinuation(sx, sy, Math.cos(ang), Math.sin(ang), 'major', true);
         }
       }
       if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
@@ -2228,6 +2240,8 @@
     }
 
     _updateStats() {
+      if (this.field && this.field.resourceMap && this.field.resourceMap.updateAgriRoadProgress) this.field.resourceMap.updateAgriRoadProgress(this);
+      if (this.zoningMap) this.zoningMap.updateFromSim(this);
       this._graphDirty = true;
       // v9.11 O(1) 增量统计，告别每月全量扫描 3 万条历史 plannedSegments 数组！
       const builtSegs = this._builtSegCount || 0;
