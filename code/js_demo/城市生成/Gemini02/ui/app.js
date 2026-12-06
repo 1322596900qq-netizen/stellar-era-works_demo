@@ -399,11 +399,26 @@
           const budgetMs = (sim.warfare && sim.warfare.active) ? 4 : 6;
           sim.stepDays(dt * speed * 18, budgetMs);
           updateHUD();
+          if (sim.traffic) sim.traffic.step(sim, dt, speed);
+          if (sim.traffic && sim.traffic.followSelected && sim.traffic.selectedAgent) {
+            const ag = sim.traffic.selectedAgent;
+            renderer.cam.x += (ag.x - renderer.cam.x) * Math.min(1, dt * 8);
+            renderer.cam.y += (ag.y - renderer.cam.y) * Math.min(1, dt * 8);
+          }
           if (typeof refreshWarfareTxt === 'function') refreshWarfareTxt();
+          if (typeof refreshTrafficTxt === 'function') refreshTrafficTxt();
+          if (typeof refreshAgentInspector === 'function') refreshAgentInspector();
           logicMs = performance.now() - tL0;
           const tR0 = performance.now();
           renderer.render();
           renderMs = performance.now() - tR0;
+        }
+        else if (paused && !hwLab.active && !streetLab.active && sim.traffic && sim.traffic.enabled) {
+          // v9.46.0 严格全局暂停：暂停状态下所有车辆、行人、火车、轮船 100% 定格（dtMove=0），仅允许冷启动建图与点选交互
+          sim.traffic.step(sim, dt, 0, true);
+          if (typeof refreshTrafficTxt === 'function') refreshTrafficTxt();
+          if (typeof refreshAgentInspector === 'function') refreshAgentInspector();
+          if (sim.traffic._shadow || sim.traffic.selectedAgent) renderer.render();
         }
         if (window.PerfStats && window.PerfStats.recordFrame(now, logicMs, renderMs)) {
           if (perfPanelOpen) renderPerfPanel();
@@ -419,6 +434,7 @@
     // 相机拖拽、缩放、场源拖拽与禁建区点绘
     let dragging = false, dragHandle = null, hwLabDragNode = null, lastX = 0, lastY = 0;
     let pointers = new Map(), pinchDist = 0;
+    let tapDownX = 0, tapDownY = 0, tapMaxMove = 0, tapWasMulti = false, tapCandidate = false;
 
     function getCanvasPos(ev) {
       const rect = canvas.getBoundingClientRect();
@@ -434,6 +450,7 @@
         const pts = Array.from(pointers.values());
         pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         dragging = false; dragHandle = null;
+        tapWasMulti = true; tapCandidate = false;
         return;
       }
 
@@ -563,6 +580,10 @@
       }
       dragging = true;
       lastX = pos.x; lastY = pos.y;
+      tapDownX = pos.x; tapDownY = pos.y;
+      tapMaxMove = 0;
+      tapWasMulti = false;
+      tapCandidate = true;
     });
 
     canvas.addEventListener('pointermove', (ev) => {
@@ -594,6 +615,12 @@
         return;
       }
       if (dragging) {
+        const moveD = Math.hypot(pos.x - tapDownX, pos.y - tapDownY);
+        if (moveD > tapMaxMove) tapMaxMove = moveD;
+        if (moveD > 12 && sim.traffic && sim.traffic.followSelected) {
+          sim.traffic.followSelected = false;
+          if (typeof refreshAgentInspector === 'function') refreshAgentInspector(true);
+        }
         renderer.cam.x -= (pos.x - lastX) / renderer.cam.zoom;
         renderer.cam.y -= (pos.y - lastY) / renderer.cam.zoom;
         lastX = pos.x; lastY = pos.y;
@@ -602,6 +629,10 @@
     });
 
     const endPtr = (ev) => {
+      const pos = getCanvasPos(ev);
+      const rect = canvas.getBoundingClientRect();
+      const dpr = rect.width > 0 ? (canvas.width / rect.width) : 1;
+      const isCleanTap = (ev.type === 'pointerup' && tapCandidate && !tapWasMulti && tapMaxMove <= 11 * dpr && !dragHandle && !hwLabDragNode);
       pointers.delete(ev.pointerId);
       if (pointers.size < 2) pinchDist = 0;
       if (hwLabDragNode) {
@@ -611,7 +642,21 @@
         renderer.render();
         showToast('节点已移动，高速连通网已按新拓扑实时重算');
       }
-      dragging = false; dragHandle = null;
+      dragging = false; dragHandle = null; tapCandidate = false;
+
+      if (isCleanTap && sim.traffic && sim.traffic.enabled && !hwLab.active && !streetLab.active && !pickStartMode.active && !disasterMode.active && !playerBuild.active && !renderer.pathTest.active && !renderer.zoneEditMode) {
+        const hadSel = Boolean(sim.traffic.selectedAgent);
+        const picked = sim.traffic.pickAgentAtScreen(renderer, pos.x, pos.y, 32);
+        if (picked && picked.lodTooFar) {
+          showToast('🔍 请先双指放大至中近景（LOD1/LOD2），再点击任意车辆或行人查看完整路线');
+        } else if (picked) {
+          if (typeof refreshAgentInspector === 'function') refreshAgentInspector(true);
+          renderer.render();
+        } else if (hadSel) {
+          if (typeof refreshAgentInspector === 'function') refreshAgentInspector(true);
+          renderer.render();
+        }
+      }
     };
     canvas.addEventListener('pointerup', endPtr);
     canvas.addEventListener('pointercancel', endPtr);
@@ -1199,6 +1244,222 @@
     });
   }
   const btnWarfareToggle = document.getElementById('btnWarfareToggle');
+
+
+  const btnZoningMap = document.getElementById('btnZoningMap');
+  if (btnZoningMap) {
+    btnZoningMap.addEventListener('click', () => {
+      renderer.showZoningMap = !renderer.showZoningMap;
+      btnZoningMap.classList.toggle('active', renderer.showZoningMap);
+      if (renderer.showZoningMap && sim.zoningMap && sim.zoningMap.updateFromSim) {
+        sim.zoningMap.updateFromSim(sim, true);
+        if (sim.traffic) sim.traffic.markDirty();
+      }
+      renderer.render();
+    });
+  }
+
+  const btnTrafficToggle = document.getElementById('btnTrafficToggle');
+
+  const btnTrafficBlueprint = document.getElementById('btnTrafficBlueprint');
+  if (btnTrafficBlueprint) {
+    btnTrafficBlueprint.addEventListener('click', () => {
+      renderer.trafficBlueprintMode = !renderer.trafficBlueprintMode;
+      btnTrafficBlueprint.classList.toggle('active', renderer.trafficBlueprintMode);
+      if (renderer.trafficBlueprintMode && sim.traffic && !sim.traffic.enabled) {
+        sim.traffic.enabled = true;
+        if (btnTrafficToggle) btnTrafficToggle.classList.add('active');
+        sim.traffic.markDirty();
+      }
+      showToast(renderer.trafficBlueprintMode ? '🛣 已切换【交通道路视图】：高对比度预览五类车流、铁海干线与拥堵热力' : '已恢复常规地形底图');
+      refreshTrafficTxt();
+      renderer.render();
+    });
+  }
+
+  const btnCongestionMap = document.getElementById('btnCongestionMap');
+  const trafficBar = document.getElementById('trafficMiniBar');
+  const trafficTxt = document.getElementById('trafficStatusTxt');
+  function refreshTrafficTxt() {
+    if (!trafficTxt || !sim.traffic) return;
+    if (!sim.traffic.enabled) { if (trafficBar) trafficBar.style.display = 'none'; return; }
+    if (trafficBar) trafficBar.style.display = 'flex';
+    const st = sim.traffic.stats || {};
+    const truckName = st.isMedieval ? '马车' : '工业车';
+    const rosterPop = st.rosterCount || st.population || 0;
+    const onRoadTot = (st.onRoadCount !== undefined) ? st.onRoadCount : ((st.activePeds||0)+(st.activeCars||0)+(st.activeTrucks||0));
+    trafficTxt.innerHTML = `<span style="color:#38bdf8;font-weight:700">[${st.lodLabel||"LOD1"}]</span> 👥 ${rosterPop.toLocaleString()}市民(🏠${(st.atHomeCount||0).toLocaleString()}·🏢${(st.atWorkCount||0).toLocaleString()}·🛣在途${onRoadTot}) · <span style="color:#f472b6">●行人${st.activePeds||0}</span> · <span style="color:#22c55e">●小车${st.activeCars||0}</span>${!st.hasHighways && !st.isMedieval ? '<span style="color:#94a3b8">(待高速)</span>' : ''} · <span style="color:#f97316">●${truckName}${st.activeTrucks||0}</span> · <span style="color:#f97316">▬火车${st.activeTrains||0}</span> · <span style="color:#facc15">■轮船${st.activeShips||0}</span> · V/C ${st.avgVC||0}`;
+  }
+  if (btnTrafficToggle) {
+    btnTrafficToggle.addEventListener('click', () => {
+      if (!sim.traffic) return;
+      sim.traffic.enabled = !sim.traffic.enabled;
+      btnTrafficToggle.classList.toggle('active', sim.traffic.enabled);
+      if (!sim.traffic.enabled) {
+        sim.traffic.showCongestionMap = false;
+        if (btnCongestionMap) btnCongestionMap.classList.remove('active');
+      } else {
+        sim.traffic.markDirty();
+      }
+      refreshTrafficTxt();
+      renderer.render();
+    });
+  }
+  if (btnCongestionMap) {
+    btnCongestionMap.addEventListener('click', () => {
+      if (!sim.traffic) return;
+      if (!sim.traffic.enabled) {
+        sim.traffic.enabled = true;
+        if (btnTrafficToggle) btnTrafficToggle.classList.add('active');
+      }
+      sim.traffic.showCongestionMap = !sim.traffic.showCongestionMap;
+      btnCongestionMap.classList.toggle('active', sim.traffic.showCongestionMap);
+      showToast(sim.traffic.showCongestionMap ? '🌡 已开启 BPR 流体拥堵热力图（绿畅通 → 红拥堵）' : '已关闭拥堵热力图');
+      renderer.render();
+    });
+  }
+
+  // v9.44.0 冻结车流按钮 + 天际线风格车辆/行人路线检视卡逻辑
+  const btnTrafficFreeze = document.getElementById('btnTrafficFreeze');
+  const agInspCard = document.getElementById('agentInspectorCard');
+  const agInspTitle = document.getElementById('agInspTitle');
+  const agInspState = document.getElementById('agInspState');
+  const agInspOrigin = document.getElementById('agInspOrigin');
+  const agInspOriginMeta = document.getElementById('agInspOriginMeta');
+  const agInspDest = document.getElementById('agInspDest');
+  const agInspDestMeta = document.getElementById('agInspDestMeta');
+  const agInspDist = document.getElementById('agInspDist');
+  const agInspPct = document.getElementById('agInspPct');
+  const agInspBar = document.getElementById('agInspBar');
+  const agInspTelemetry = document.getElementById('agInspTelemetry');
+  const agInspNearbyGroup = document.getElementById('agInspNearbyGroup');
+  const agInspNearbyTxt = document.getElementById('agInspNearbyTxt');
+  const btnAgPrev = document.getElementById('btnAgPrev');
+  const btnAgNext = document.getElementById('btnAgNext');
+  const btnAgFollow = document.getElementById('btnAgFollow');
+  const btnAgFreeze = document.getElementById('btnAgFreeze');
+  const btnAgInspClose = document.getElementById('btnAgInspClose');
+  let _lastInspTs = 0;
+
+  function syncFreezeUI() {
+    const fz = Boolean(sim.traffic && sim.traffic.frozen);
+    if (btnTrafficFreeze) {
+      btnTrafficFreeze.classList.toggle('active', fz);
+      btnTrafficFreeze.textContent = fz ? '▶ 恢复车流' : '🧊 冻结车流';
+    }
+    if (btnAgFreeze) {
+      btnAgFreeze.classList.toggle('active', fz);
+      btnAgFreeze.textContent = fz ? '▶ 恢复' : '🧊 冻车';
+    }
+  }
+
+  function refreshAgentInspector(force = false) {
+    if (!agInspCard || !sim.traffic) return;
+    const now = performance.now();
+    if (!force && now - _lastInspTs < 140) return;
+    _lastInspTs = now;
+    const info = sim.traffic.getSelectedAgentInfo();
+    if (!info) {
+      agInspCard.style.display = 'none';
+      return;
+    }
+    agInspCard.style.display = 'block';
+    agInspCard.style.borderColor = info.color;
+    if (agInspTitle) {
+      agInspTitle.textContent = `${info.modeIcon} ${info.modeLabel} #${info.id}`;
+      agInspTitle.style.color = info.color;
+    }
+    if (agInspState) agInspState.textContent = info.stateLabel;
+    if (agInspOrigin) agInspOrigin.textContent = info.originName;
+    if (agInspOriginMeta) agInspOriginMeta.textContent = info.originMeta;
+    if (agInspDest) agInspDest.textContent = info.destName;
+    if (agInspDestMeta) agInspDestMeta.textContent = info.destMeta;
+    if (agInspDist) {
+      if (info.state === 'at_work' || info.state === 'staying') {
+        agInspDist.textContent = `🏢 已进入 ${info.workName} 上班（已释放，待 O(1) 随机抽调下班）`;
+      } else if (info.state === 'at_home' || info.state === 'resting') {
+        agInspDist.textContent = `🏠 已回到 ${info.homeName} 休息（已释放，待 O(1) 随机抽调通勤）`;
+      } else {
+        agInspDist.textContent = `剩余 ${info.remainingM.toLocaleString()}m / 总长 ${info.totalM.toLocaleString()}m`;
+      }
+    }
+    if (agInspPct) agInspPct.textContent = `${info.progressPct}%`;
+    if (agInspBar) {
+      agInspBar.style.width = `${info.progressPct}%`;
+      agInspBar.style.background = info.color;
+    }
+    if (agInspTelemetry) {
+      agInspTelemetry.innerHTML = `路况：<span style="color:${info.congColor};font-weight:700">${info.congLabel}</span> (V/C ${info.curRoadVC}) · ${info.speedKmh} km/h · 余 ${info.remainingEdges} 段`;
+    }
+    if (agInspNearbyGroup && agInspNearbyTxt) {
+      if (info.nearbyCount > 1) {
+        agInspNearbyGroup.style.display = 'flex';
+        agInspNearbyTxt.textContent = `附近 ${info.nearbyIdx + 1}/${info.nearbyCount}`;
+      } else {
+        agInspNearbyGroup.style.display = 'none';
+      }
+    }
+    if (btnAgFollow) {
+      btnAgFollow.classList.toggle('active', Boolean(info.followSelected));
+      btnAgFollow.textContent = info.followSelected ? '🔒 跟随中' : '📍 跟随';
+    }
+    syncFreezeUI();
+  }
+
+  if (btnTrafficFreeze) {
+    btnTrafficFreeze.addEventListener('click', () => {
+      if (!sim.traffic) return;
+      sim.traffic.setFrozen(!sim.traffic.frozen);
+      syncFreezeUI();
+      showToast(sim.traffic.frozen ? '🧊 车流与行人已冻结，现在可放大轻松点选任意圆点查看目的地与完整路线' : '▶ 已恢复车辆与行人正常行驶');
+      renderer.render();
+    });
+  }
+  if (btnAgFreeze) {
+    btnAgFreeze.addEventListener('click', () => {
+      if (!sim.traffic) return;
+      sim.traffic.setFrozen(!sim.traffic.frozen);
+      refreshAgentInspector(true);
+      renderer.render();
+    });
+  }
+  if (btnAgFollow) {
+    btnAgFollow.addEventListener('click', () => {
+      if (!sim.traffic || !sim.traffic.selectedAgent) return;
+      sim.traffic.followSelected = !sim.traffic.followSelected;
+      if (sim.traffic.followSelected) {
+        renderer.cam.x = sim.traffic.selectedAgent.x;
+        renderer.cam.y = sim.traffic.selectedAgent.y;
+      }
+      refreshAgentInspector(true);
+      renderer.render();
+    });
+  }
+  if (btnAgPrev) {
+    btnAgPrev.addEventListener('click', () => {
+      if (!sim.traffic) return;
+      sim.traffic.cycleNearbyCandidate(-1);
+      refreshAgentInspector(true);
+      renderer.render();
+    });
+  }
+  if (btnAgNext) {
+    btnAgNext.addEventListener('click', () => {
+      if (!sim.traffic) return;
+      sim.traffic.cycleNearbyCandidate(1);
+      refreshAgentInspector(true);
+      renderer.render();
+    });
+  }
+  if (btnAgInspClose) {
+    btnAgInspClose.addEventListener('click', () => {
+      if (!sim.traffic) return;
+      sim.traffic.clearSelection();
+      refreshAgentInspector(true);
+      renderer.render();
+    });
+  }
+
   const warfareBar = document.getElementById('warfareMiniBar');
   const warfareTxt = document.getElementById('warfareStatusTxt');
   const refreshWarfareTxt = () => {

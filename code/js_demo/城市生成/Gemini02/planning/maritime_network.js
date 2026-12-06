@@ -814,7 +814,8 @@
         ctx.setLineDash([]);
 
         // 在航线中段绘制俯视货轮/渡轮图标（含尖船首、白色驾驶楼与集装箱甲板）
-        const shipIdxs = isExt ? [Math.floor(pts.length * 0.38), Math.floor(pts.length * 0.72)] : [Math.floor(pts.length * 0.5)];
+        const suppressStaticShips = Boolean(renderer && renderer.sim && renderer.sim.traffic && renderer.sim.traffic.enabled);
+        const shipIdxs = suppressStaticShips ? [] : (isExt ? [Math.floor(pts.length * 0.38), Math.floor(pts.length * 0.72)] : [Math.floor(pts.length * 0.5)]);
         for (const idx of shipIdxs) {
           if (idx <= 0 || idx >= pts.length - 1) continue;
           const a = renderer.worldToScreen(pts[idx].x, pts[idx].y);

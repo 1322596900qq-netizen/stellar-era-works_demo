@@ -64,6 +64,9 @@
       this.showFuncHeatmap = false;
       this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
       this.showHandles = true;
+      this.showZoningMap = true;
+      this.trafficBlueprintMode = false; // v9.41.2 深蓝交通蓝图预览视图
+      this.zoningFilters = { cbd: true, comm_high: true, mixed: true, res_high: true, res_mid: true, res_low: true, industrial: true, farmland: true, corridor: true, civic: true };
       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
       this.highwayFocusMode = false;
       this.selectedFieldId = null;
@@ -105,6 +108,99 @@
       const z = this.cam.zoom;
 
       // 1. 清爽草地/深蓝底板
+      if (this.trafficBlueprintMode) {
+        // v9.41.2 专属深蓝交通蓝图视图：深海蓝底 + 灰蓝路网骨架 + 轻透分区 + 高对比度五类车流与拥堵色带
+        ctx.fillStyle = '#0e1827';
+        ctx.fillRect(0, 0, w, h);
+        const pTLb = this.screenToWorld(-40, -40);
+        const pBRb = this.screenToWorld(w + 40, h + 40);
+        const bx0 = Math.min(pTLb.x, pBRb.x), bx1 = Math.max(pTLb.x, pBRb.x);
+        const by0 = Math.min(pTLb.y, pBRb.y), by1 = Math.max(pTLb.y, pBRb.y);
+        if (this.showZoningMap && this.sim && this.sim.zoningMap) {
+          ctx.save();
+          ctx.globalAlpha = 0.28;
+          this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
+          ctx.restore();
+        }
+        // Subtle steel-gray road skeleton
+        ctx.save();
+        ctx.beginPath();
+        const segsB = this.sim.plannedSegments || [];
+        for (let i = 0; i < segsB.length; i++) {
+          const seg = segsB[i];
+          if (!seg || seg.state !== 'built' || !seg.a || !seg.b) continue;
+          if (z < 0.16 && seg.tier === 'minor') continue;
+          if (Math.max(seg.a.x, seg.b.x) < bx0 || Math.min(seg.a.x, seg.b.x) > bx1 || Math.max(seg.a.y, seg.b.y) < by0 || Math.min(seg.a.y, seg.b.y) > by1) continue;
+          const s0 = this.worldToScreen(seg.a.x, seg.a.y);
+          const s1 = this.worldToScreen(seg.b.x, seg.b.y);
+          ctx.moveTo(s0.x, s0.y);
+          ctx.lineTo(s1.x, s1.y);
+        }
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.56)';
+        ctx.lineWidth = Math.max(1.0, 2.2 * z);
+        ctx.stroke();
+
+        // Highways in crisp subtle steel-amber
+        if (this.sim.timedHighways && this.sim.timedHighways.length) {
+          ctx.beginPath();
+          for (const hw of this.sim.timedHighways) {
+            if (!hw || !hw.pts || hw.pts.length < 2) continue;
+            const p0 = this.worldToScreen(hw.pts[0].x, hw.pts[0].y);
+            ctx.moveTo(p0.x, p0.y);
+            for (let k = 1; k < hw.pts.length; k++) {
+              const pk = this.worldToScreen(hw.pts[k].x, hw.pts[k].y);
+              ctx.lineTo(pk.x, pk.y);
+            }
+          }
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.72)';
+          ctx.lineWidth = Math.max(1.6, 3.8 * z);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Clean silver-gray rail lines & cyan maritime sea lanes
+        if (this.sim.maritimeNet && this.sim.maritimeNet.showMaritime !== false && this.sim.maritimeNet.lanes) {
+          ctx.save();
+          ctx.beginPath();
+          for (const ln of this.sim.maritimeNet.lanes) {
+            if (!ln || !ln.pts || ln.pts.length < 2) continue;
+            const p0 = this.worldToScreen(ln.pts[0].x, ln.pts[0].y);
+            ctx.moveTo(p0.x, p0.y);
+            for (let k = 1; k < ln.pts.length; k++) {
+              const pk = this.worldToScreen(ln.pts[k].x, ln.pts[k].y);
+              ctx.lineTo(pk.x, pk.y);
+            }
+          }
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+          ctx.lineWidth = Math.max(1.4, 2.4 * z);
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (this.sim.railNet && this.sim.railNet.showRail !== false && this.sim.railNet.lines) {
+          ctx.save();
+          ctx.beginPath();
+          for (const rl of this.sim.railNet.lines) {
+            if (!rl || !rl.pts || rl.pts.length < 2) continue;
+            const p0 = this.worldToScreen(rl.pts[0].x, rl.pts[0].y);
+            ctx.moveTo(p0.x, p0.y);
+            for (let k = 1; k < rl.pts.length; k++) {
+              const pk = this.worldToScreen(rl.pts[k].x, rl.pts[k].y);
+              ctx.lineTo(pk.x, pk.y);
+            }
+          }
+          ctx.strokeStyle = 'rgba(203, 213, 225, 0.72)';
+          ctx.lineWidth = Math.max(1.4, 2.6 * z);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // High-contrast 5-mode traffic & BPR congestion overlay on top!
+        if (this.sim && this.sim.traffic) this.sim.traffic.render(this);
+        this._drawHubBadges(ctx);
+        this._drawSubcenterBadges(ctx, z);
+        return;
+      }
+
       ctx.fillStyle = st.bg;
       ctx.fillRect(0, 0, w, h);
 
@@ -182,8 +278,10 @@
       this._drawSubcenterBadges(ctx, z);
       this._drawHubBadges(ctx);
       this._drawPlayerBuiltRoads(ctx, st, z);
+      if (this.showZoningMap && this.sim && this.sim.zoningMap) this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
       if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
       if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
+      if (this.sim && this.sim.traffic) this.sim.traffic.render(this);
       if (this.sim && this.sim.warfare) this.sim.warfare.render(this);
       if (this.sim && this.sim.recon && this.sim.recon.showDamageMap) this.sim.recon.renderDamageMap(this, this.sim);
       if (this.sim && this.sim.recon) this.sim.recon.render(this);

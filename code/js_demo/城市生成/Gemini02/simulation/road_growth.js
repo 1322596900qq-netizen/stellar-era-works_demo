@@ -74,6 +74,7 @@
       this.activePlannedSegments = [];
       this._builtRoadIds = new Set();
       this._builtSegCount = 0;
+      this._archivedBuiltSegCount = 0;
       this._maxBuiltR = 140;
       this._newlyBuiltSegs = [];
       this._builtCacheDirty = true;
@@ -122,6 +123,8 @@
       this.maritimeNet = window.MaritimeNetworkManager ? new window.MaritimeNetworkManager(this.field) : null;
       this.railNet = window.RailNetworkManager ? new window.RailNetworkManager(this.field) : null;
       this.warfare = window.UrbanWarfareManager ? new window.UrbanWarfareManager(this.field) : null;
+      this.zoningMap = window.UrbanZoningMap ? new window.UrbanZoningMap() : null;
+      this.traffic = window.UrbanTrafficLab ? new window.UrbanTrafficLab() : null;
       this._corridorOrder = [];
 
       this._trackedRoadIds = new Set();
@@ -201,6 +204,7 @@
       this.activePlannedSegments = [];
       this._builtRoadIds = new Set();
       this._builtSegCount = 0;
+      this._archivedBuiltSegCount = 0;
       this._maxBuiltR = 140;
       this._newlyBuiltSegs = [];
       this._builtCacheDirty = true;
@@ -247,6 +251,8 @@
       if (this.maritimeNet) this.maritimeNet.clear();
       if (this.railNet) this.railNet.clear();
       if (this.warfare) this.warfare.clear();
+      if (this.zoningMap && this.zoningMap.clear) this.zoningMap.clear();
+      if (this.traffic) this.traffic.clear();
       this.field.industrialZonesRef = this.industrialZones;
       this._corridorOrder = [];
       this.field.medievalWallRef = null;
@@ -596,6 +602,7 @@
       this.timeline.tick(this);
       if (this.maritimeNet && !this.isMedieval) this.maritimeNet.syncFromCityState(this);
       if (this.railNet && !this.isMedieval) this.railNet.syncFromCityState(this);
+      if (this.zoningMap && this.zoningMap.updateFromSim && (this.totalMonths % 12 === 0)) this.zoningMap.updateFromSim(this, false);
       if (this.warfare && this.warfare.active) {
         this.warfare.stepCombatTick(this);
       } else if (this.warfare && this.warfare.showTerritoryView && (this.totalMonths % 3 === 0)) {
@@ -2080,8 +2087,9 @@
       this.plannedSegments = [];
       this.activePlannedSegments = [];
       this._builtRoadIds = new Set();
+      this._archivedBuiltSegCount = (this._archivedBuiltSegCount || 0) + (this._builtSegCount || 0);
       this._builtSegCount = 0;
-      this._maxBuiltR = 140;
+      this._maxBuiltR = Math.max(140, this._maxBuiltR || 140);
       this._newlyBuiltSegs = [];
       this._builtCacheDirty = true;
       this._cacheEpoch = 0;
@@ -2229,7 +2237,7 @@
     _updateStats() {
       this._graphDirty = true;
       // v9.11 O(1) 增量统计，告别每月全量扫描 3 万条历史 plannedSegments 数组！
-      const builtSegs = this._builtSegCount || 0;
+      const builtSegs = (this._archivedBuiltSegCount || 0) + (this._builtSegCount || 0);
       const plannedSegs = this.activePlannedSegments ? this.activePlannedSegments.length : 0;
       const maxR = this._maxBuiltR || 140;
       const diamM = Math.round(maxR * 2);

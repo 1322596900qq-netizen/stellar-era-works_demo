@@ -328,6 +328,11 @@
       <button class="btn" id="btnWarfareToggle" title="细粒度城市攻防、动态战线与区域据点实验">⚔ 城市攻防</button>
         <button id="btnDamageMap" class="btn">🏚 损毁地图</button>
         <button id="btnTerritoryView" class="btn">🗺 势力范围</button>
+      <button id="btnZoningMap" class="btn active" title="显示 DCEL 多边形功能区规划（住宅/CBD/商业/工业/农田）">🧩 区域规划</button>
+      <button id="btnTrafficToggle" class="btn active" title="M1 交通流：粉点行人 / 绿点小车 / 橙点工业车 / 橙条火车 / 黄矩轮船">🚦 交通流</button>
+      <button id="btnTrafficBlueprint" class="btn" title="深蓝底高对比度车辆与干线蓝图预览视图（复刻自测雷达图风格）">🛣 交通道路视图</button>
+      <button id="btnCongestionMap" class="btn" title="BPR 流体拥堵热力图（绿畅通→红拥堵）">🌡 拥堵热力</button>
+      <button id="btnTrafficFreeze" class="btn" title="冻结所有车辆与行人以便放大点选查看路线（类似天际线空格暂停）">🧊 冻结车流</button>
       <button class="btn active" id="btnRailToggle">🚆 铁路货流</button>
       <button class="btn active" id="btnHandles">场源手柄</button>
     </div>
@@ -348,6 +353,51 @@
   <script src="planning/maritime_network.js"></script>
   <script src="planning/rail_network.js"></script>
   <script src="planning/urban_warfare_lab.js"></script>
+  <script src="planning/zoning_map.js"></script>
+  <script src="planning/urban_traffic_lab.js"></script>
+  <!-- v9.44.0 Cities: Skylines 风格车辆/行人实时路线与目的地检视卡 -->
+  <div id="agentInspectorCard" style="display:none;position:fixed;top:92px;right:10px;z-index:44;width:min(308px,calc(100vw - 20px));background:rgba(15,23,42,0.94);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:10px 12px;box-shadow:0 12px 28px rgba(0,0,0,0.52);font-size:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+      <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+        <span id="agInspTitle" style="font-weight:700;font-size:13px;color:#38bdf8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🟢 私家车 #1</span>
+        <span id="agInspState" style="font-size:11px;padding:1px 6px;border-radius:999px;background:rgba(56,189,248,0.18);color:#bae6fd;white-space:nowrap;">▶ 去程途中</span>
+      </div>
+      <button id="btnAgInspClose" class="btn btn-mini" style="padding:2px 7px;min-width:24px;">✕</button>
+    </div>
+    <div style="background:rgba(30,41,59,0.78);border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:7px 9px;margin-bottom:7px;line-height:1.5;">
+      <div style="display:flex;justify-content:space-between;gap:6px;">
+        <span style="color:#6ee7b7;font-weight:600;flex-shrink:0;">🟢 出发地</span>
+        <span id="agInspOrigin" style="color:#f1f5f9;font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</span>
+      </div>
+      <div id="agInspOriginMeta" style="font-size:10.5px;color:#94a3b8;text-align:right;margin-bottom:3px;"></div>
+      <div style="display:flex;justify-content:space-between;gap:6px;">
+        <span style="color:#fda4af;font-weight:600;flex-shrink:0;">🎯 目的地</span>
+        <span id="agInspDest" style="color:#fff1f2;font-weight:700;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</span>
+      </div>
+      <div id="agInspDestMeta" style="font-size:10.5px;color:#94a3b8;text-align:right;"></div>
+    </div>
+    <div style="margin-bottom:7px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;margin-bottom:3px;">
+        <span id="agInspDist">剩余 — m / 总长 — m</span>
+        <span id="agInspPct" style="font-weight:700;color:#7dd3fc;">0%</span>
+      </div>
+      <div style="height:6px;background:rgba(51,65,85,0.9);border-radius:999px;overflow:hidden;">
+        <div id="agInspBar" style="height:100%;width:0%;background:#38bdf8;border-radius:999px;transition:width 0.15s linear;"></div>
+      </div>
+      <div id="agInspTelemetry" style="font-size:11px;color:#94a3b8;margin-top:4px;">路况：— · 车速：— km/h</div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;">
+      <div id="agInspNearbyGroup" style="display:none;align-items:center;gap:4px;">
+        <button id="btnAgPrev" class="btn btn-mini" style="padding:3px 7px;">◀</button>
+        <span id="agInspNearbyTxt" style="font-size:11px;color:#e2e8f0;min-width:52px;text-align:center;">附近 1/1</span>
+        <button id="btnAgNext" class="btn btn-mini" style="padding:3px 7px;">▶</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px;margin-left:auto;">
+        <button id="btnAgFollow" class="btn btn-mini" style="padding:3px 8px;">📍 跟随</button>
+        <button id="btnAgFreeze" class="btn btn-mini" style="padding:3px 8px;">🧊 冻车</button>
+      </div>
+    </div>
+  </div>
   <!-- 街道分类与一二三级道路疏密实验室（基于 v9.12 张量场与流线底座） -->
   <div id="streetLabBar" style="display:none;position:fixed;top:10px;right:10px;z-index:45;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 125px);overflow-y:auto;background:rgba(15,23,42,0.95);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:8px 10px;box-shadow:0 10px 28px rgba(0,0,0,0.48);font-size:12px;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -410,6 +460,9 @@
   <script src="rendering/road_renderer.js"></script>
   <script src="ui/presets.js"></script>
   <script src="ui/app.js"></script>
+    <div id="trafficMiniBar" style="display:flex;position:fixed;top:86px;left:12px;z-index:26;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:5px 10px;gap:8px;align-items:center;flex-wrap:wrap;color:#e2e8f0;font-size:11px;backdrop-filter:blur(8px);max-width:calc(100vw - 24px);">
+    <span id="trafficStatusTxt" style="font-weight:600;color:#7dd3fc;">🚦 交通流 M1 · 初始化中…</span>
+  </div>
   <div id="warfareMiniBar" style="display:none;position:fixed;bottom:98px;left:50%;transform:translateX(-50%);z-index:45;background:rgba(15,23,42,0.92);border:1px solid #ef4444;border-radius:10px;padding:6px 10px;gap:6px;align-items:center;flex-wrap:wrap;color:#f8fafc;font-size:12px;">
     <span id="warfareStatusTxt" style="font-weight:700;color:#fca5a5;">⚔ 城市攻防实验</span>
     <button class="btn" id="btnWarStart" style="padding:3px 8px;">🚀 开战演习</button>
