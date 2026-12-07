@@ -1,0 +1,35 @@
+[chrome] 
+DevTools listening on ws://127.0.0.1:9351/devtools/browser/6b6e4b5c-49f7-42fe-a502-010e5984cd8d
+[2026-12-07T13:32:06.476Z] CDP version: {"Browser":"Chrome/158.0.8127.108","File-Path-Style":"windows","Protocol-Version":"1.3","User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36","V8-Version":"15.8.62.84","WebKit-Version":"537.36 (@5ff9b21a37fbc784561076fb23670ae4694bb605)","webSocketDebuggerUrl":"ws://127.0.0.1:9351/devtools/browser/6b6e4b5c-49f7-42fe-a502-010e5984cd8d"}
+[2026-12-07T13:32:06.507Z] page target: file:///D:/gitcode/stellar-era-works_demo/code/js_demo/%E5%9F%8E%E5%B8%82%E7%94%9F%E6%88%90/Deepseek01/index.html?seed=2026
+[2026-12-07T13:32:07.881Z] ready=true
+[2026-12-07T13:32:07.884Z] started at 50x
+[2026-12-07T13:32:22.946Z] SAMPLE T02 37y11m built=197 plan=1602 sites=16 mat=348 haulers=5/8 peds=0 cars=0 trucks=0 onRoad=100 pop=388 | prog="疏密路网 197/105 段 · 待修蓝图 12 街"
+[2026-12-07T13:32:38.038Z] SAMPLE T02 75y7m built=450 plan=1349 sites=14 mat=302 haulers=5/8 peds=0 cars=0 trucks=0 onRoad=100 pop=528 | prog="疏密路网 450/105 段 · 待修蓝图 5 街"
+[2026-12-07T13:32:53.111Z] SAMPLE T02 113y3m built=834 plan=965 sites=15 mat=267 haulers=5/8 peds=0 cars=0 trucks=0 onRoad=100 pop=739 | prog="疏密路网 834/105 段 · 待修蓝图 10 街"
+[2026-12-07T13:33:08.212Z] SAMPLE T02 150y12m built=1215 plan=584 sites=14 mat=112 haulers=5/8 peds=0 cars=0 trucks=0 onRoad=100 pop=948 | prog="疏密路网 1215/105 段 · 待修蓝图 38 街"
+[chrome] Created TensorFlow Lite XNNPACK delegate for CPU.
+[2026-12-07T13:33:23.299Z] SAMPLE T02 188y9m built=1505 plan=294 sites=16 mat=8 haulers=5/8 peds=0 cars=0 trucks=0 onRoad=100 pop=1108 | prog="疏密路网 1505/105 段 · 待修蓝图 6 街"
+[2026-12-07T13:33:38.449Z] SAMPLE T02 226y7m built=1735 plan=276 sites=16 mat=33 haulers=5/7 peds=0 cars=0 trucks=0 onRoad=101 pop=1234 | prog="疏密路网 1735/105 段 · 待修蓝图 49 街"
+[2026-12-07T13:33:53.574Z] SAMPLE T02 264y5m built=1969 plan=42 sites=1 mat=205 haulers=5/0 peds=0 cars=0 trucks=0 onRoad=111 pop=1363 | prog="疏密路网 1969/105 段 · 待修蓝图 1 街"
+[2026-12-07T13:34:08.740Z] SAMPLE T07 300y8m built=2130 plan=1772 sites=28 mat=348 haulers=8/13 peds=0 cars=0 trucks=0 onRoad=493 pop=5289 | prog="主城外扩 0/650 段 · 现代第 153/12 月"
+[2026-12-07T13:34:23.843Z] SAMPLE T07 338y2m built=2272 plan=2622 sites=28 mat=347 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=497 pop=5494 | prog="主城外扩 53/650 段 · 现代第 603/12 月"
+[2026-12-07T13:34:38.905Z] SAMPLE T07 375y5m built=2336 plan=2558 sites=28 mat=360 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=497 pop=5587 | prog="主城外扩 95/650 段 · 现代第 1050/12 月"
+[2026-12-07T13:34:51.024Z] SAMPLE T07 405y2m built=2378 plan=2706 sites=28 mat=360 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=532 pop=5648 | prog="主城外扩 137/650 段 · 现代第 1407/12 月"
+[2026-12-07T13:35:06.238Z] SAMPLE T07 442y8m built=2448 plan=3056 sites=28 mat=354 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=532 pop=5750 | prog="主城外扩 190/650 段 · 现代第 1857/12 月"
+[2026-12-07T13:35:21.357Z] SAMPLE T07 480y2m built=2554 plan=3413 sites=28 mat=339 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=532 pop=5903 | prog="主城外扩 288/650 段 · 现代第 2307/12 月"
+[2026-12-07T13:35:36.416Z] SAMPLE T07 517y10m built=2711 plan=3850 sites=28 mat=360 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=571 pop=6131 | prog="主城外扩 354/650 段 · 现代第 2759/12 月"
+[2026-12-07T13:35:51.504Z] SAMPLE T07 555y7m built=2841 plan=4454 sites=20 mat=350 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=571 pop=6319 | prog="主城外扩 428/650 段 · 现代第 3212/12 月"
+[2026-12-07T13:36:06.601Z] SAMPLE T07 593y4m built=2928 plan=4649 sites=28 mat=360 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=571 pop=6446 | prog="主城外扩 501/650 段 · 现代第 3665/12 月"
+[2026-12-07T13:36:21.668Z] SAMPLE T07 630y12m built=3002 plan=4788 sites=28 mat=357 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=615 pop=6553 | prog="主城外扩 575/650 段 · 现代第 4117/12 月"
+[2026-12-07T13:36:36.746Z] SAMPLE T08 667y1m built=3087 plan=8856 sites=28 mat=351 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=615 pop=13976 | prog="达标小镇(≥500m) 8/2 · 双通道走廊 0/2 · 主城 764/1100 · 兜底 50/120 月"
+[2026-12-07T13:36:51.832Z] SAMPLE T08 704y9m built=3189 plan=9629 sites=28 mat=351 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=615 pop=14124 | prog="达标小镇(≥500m) 8/2 · 双通道走廊 1/2 · 主城 844/1100 · 兜底 120/120 月"
+[2026-12-07T13:37:06.914Z] SAMPLE T08 742y5m built=3317 plan=11142 sites=26 mat=350 haulers=8/14 peds=0 cars=0 trucks=0 onRoad=615 pop=14310 | prog="达标小镇(≥500m) 8/2 · 双通道走廊 1/2 · 主城 967/1100 · 兜底 120/120 月"
+[2026-12-07T13:37:22.034Z] SAMPLE T09 779y3m built=3506 plan=11665 sites=27 mat=330 haulers=10/16 peds=0 cars=32 trucks=0 onRoad=1067 pop=15596 | prog="高新直径 4.50/3.00km · 归属二级中心 0/2 · 高速 46 段 · 兜底 47/600 月"
+[2026-12-07T13:37:37.158Z] SAMPLE T09 816y9m built=3642 plan=12609 sites=28 mat=360 haulers=10/16 peds=0 cars=246 trucks=0 onRoad=1213 pop=16409 | prog="高新直径 4.50/3.00km · 归属二级中心 0/2 · 高速 74 段 · 兜底 497/600 月"
+[2026-12-07T13:37:52.277Z] SAMPLE T11 853y8m built=3807 plan=12662 sites=27 mat=356 haulers=10/16 peds=0 cars=286 trucks=0 onRoad=1215 pop=16648 | prog="已建 3807 段 · 3一级中心 · 高速 74 段 · 铁路 11 线 · 港口 4 座"
+[2026-12-07T13:38:07.443Z] SAMPLE T11 891y2m built=4051 plan=13892 sites=28 mat=339 haulers=10/16 peds=0 cars=157 trucks=0 onRoad=832 pop=16928 | prog="已建 4051 段 · 3一级中心 · 高速 74 段 · 铁路 11 线 · 港口 4 座"
+[2026-12-07T13:38:22.611Z] SAMPLE T11 923y1m built=4274 plan=14623 sites=27 mat=313 haulers=10/16 peds=0 cars=143 trucks=0 onRoad=657 pop=16928 | prog="已建 4274 段 · 3一级中心 · 高速 74 段 · 铁路 11 线 · 港口 4 座"
+[2026-12-07T13:38:37.747Z] SAMPLE T11 959y12m built=4618 plan=15189 sites=26 mat=323 haulers=10/15 peds=0 cars=201 trucks=0 onRoad=962 pop=16928 | prog="已建 4618 段 · 3一级中心 · 高速 74 段 · 铁路 11 线 · 港口 4 座"
+[2026-12-07T13:38:52.864Z] SAMPLE T11 996y11m built=4879 plan=14928 sites=28 mat=346 haulers=10/16 peds=0 cars=174 trucks=0 onRoad=869 pop=16928 | prog="已建 4879 段 · 3一级中心 · 高速 74 段 · 铁路 11 线 · 港口 4 座"
+[2026-12-07T13:39:08.016Z] SAMPLE T11 1034y1m built=5050 plan=14757 sites=27 mat=352 haulers=10/16 peds=0 cars=271 trucks=0 onRoad=1188 pop=16928 | prog="已建 5050 段 · 3一级中心 · 高速 74 段 · 铁路 11 线 · 港口 4 座"
