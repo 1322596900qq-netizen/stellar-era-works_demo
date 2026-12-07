@@ -1,0 +1,107 @@
+{
+  "startedAt": "2026-12-07T12:18:22.237Z",
+  "endedAt": "2026-12-07T12:28:25.219Z",
+  "durationMin": "10.0",
+  "final": {
+    "ready": true,
+    "ts": 1796646502211,
+    "stage": {
+      "id": "T08",
+      "name": "卫星小镇发育与双通道走廊贯通",
+      "status": "active",
+      "idx": 7,
+      "prog": "达标小镇(≥500m) 8/2 · 双通道走廊 1/2 · 主城 2322/1100"
+    },
+    "year": 1465,
+    "month": 5,
+    "totalMonths": 17573,
+    "totalDays": 533235.9699997036,
+    "stats": {
+      "builtSegs": 4983,
+      "plannedSegs": 3113,
+      "diameterM": 12811,
+      "highways": 0,
+      "stageLabel": "🏙 [T08] 卫星小镇发育与双通道走廊贯通 (12.8km)"
+    },
+    "segStates": {
+      "planned": 3113,
+      "cancelled": 105,
+      "built": 2917
+    },
+    "segTotal": 6135,
+    "sched": {
+      "buildable": 8,
+      "inProgress": 28,
+      "batchPct": 0,
+      "stallMonths": 0,
+      "batchDone": false,
+      "buildingNow": 4,
+      "microBatch": 93,
+      "batchId": 4
+    },
+    "factory": {
+      "active": true,
+      "phase": 3,
+      "matStock": 345,
+      "delivered": 5,
+      "sites": 28,
+      "workers": 21,
+      "raw": 8,
+      "build": 14,
+      "goods": 5,
+      "connected": false,
+      "totalMat": 19184,
+      "blockedMat": 11032
+    },
+    "traffic": {
+      "enabled": true,
+      "pop": 15300,
+      "roster": 13158,
+      "home": 6036,
+      "work": 5772,
+      "onRoad": 1350,
+      "peds": 0,
+      "cars": 0,
+      "trucks": 0,
+      "trains": 0,
+      "ships": 0,
+      "routes": 39,
+      "edges": 5122,
+      "taz": 10,
+      "msaDone": true,
+      "lod": 1
+    },
+    "agentModes": {
+      "ped": 1350
+    },
+    "agentStates": {
+      "going": 739,
+      "returning": 611
+    },
+    "movingAgents": 1350,
+    "innerBuilt": 2055,
+    "cam": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.2
+    },
+    "trade": {
+      "count": 0,
+      "built": 0
+    },
+    "wall": {
+      "built": 8,
+      "total": 8
+    },
+    "lanes": {
+      "planned": true,
+      "total": 0,
+      "built": 0
+    },
+    "treasury": 374491323,
+    "oneShot": false,
+    "throttled": false
+  },
+  "stalls": [],
+  "consoleErrors": 0
+}

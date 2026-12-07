@@ -1,0 +1,82 @@
+{
+  "testMeta": {
+    "build": "v9.70.0 (蓝图描边逐段升级与行人存活修复)",
+    "mode": "era_evolution / 默认地形(海湾)",
+    "speed": "50x",
+    "browser": "Chrome headless + CDP 采样(3s/次)",
+    "stallRule": "当前阶段 progress 文本 >=180s 无变化，或 totalMonths >=30s 不推进",
+    "skip": "window.__roadLab.jumpToEra(nextStage)",
+    "runs": [
+      { "id": "A", "seed": 2026, "duration": "11:28:21 - 11:44:25", "reached": "T11" },
+      { "id": "B", "seed": 777, "duration": "11:28:22 - 11:46:06", "reached": "T11" }
+    ]
+  },
+  "P0_1_T11_build_site_deadlock": {
+    "runA_seed2026": {
+      "stage": "T11",
+      "frozenWindow": "11:42:20 - 11:44:25 (124s+, 结束时仍冻结)",
+      "builtSegs": 7205,
+      "plannedSegs": 14264,
+      "activeBuildSites": 28,
+      "buildHaulers": 0,
+      "rawHaulers": 10,
+      "matStock": 360,
+      "rawStock": 0,
+      "goodsStock": 240,
+      "goodsTrucks": 0,
+      "connected": false,
+      "workers": { "idle": 12, "total": 12 },
+      "pathCheck_first12Sites": { "bypassBudget": true, "ok": 6, "fail": 6 },
+      "pathCheck_note": "无法到达的 6 个工地位于队列头部，每帧先消耗 2 次寻路预算后返回 null；可达的 6 个工地位于队列尾部，永远拿不到预算。",
+      "trafficBarText": "[LOD1 中景·真实车流] 👥 15,841市民(🏠7,110·🏢7,895·🛣在途836) · ●行人0 · ●小车175 · ●工业车0 · ▬火车8 · ■轮船4 · V/C 1.2"
+    },
+    "runB_seed777": {
+      "stage": "T11",
+      "frozenWindow": "11:36:20 - 11:44:50 (510s)；中途仅补建 4 段后又冻结 72s+",
+      "builtSegs": 4213,
+      "plannedSegs": 7092,
+      "activeBuildSites": 28,
+      "buildHaulers": 0,
+      "rawHaulers": 10,
+      "matStock": 360,
+      "goodsStock": 240,
+      "goodsTrucks": 0,
+      "connected": false,
+      "workers": { "idle": 24, "total": 24 },
+      "pathCheck_first12Sites": { "bypassBudget": true, "ok": 3, "fail": 9 },
+      "trafficBarText": "[LOD1 中景·真实车流] 👥 14,369市民(🏠6,196·🏢6,823·🛣在途1350) · ●行人0 · ●小车270 · ●工业车0 · ▬火车9 · ■轮船5 · V/C 0.83"
+    }
+  },
+  "P0_2_T08_blueprint_release_deadlock": {
+    "run": "A seed 2026",
+    "stage": "T08",
+    "stallDetectedAt": "11:41:40（181s 无阶段进度变化）",
+    "stageProgress": "达标小镇(≥500m) 8/2 · 双通道走廊 1/2 · 主城 2117/1100",
+    "builtSegs": 4929,
+    "plannedSegments": 2771,
+    "activeBuildSites": 0,
+    "buildHaulers": 0,
+    "scheduler": { "buildableRoadCount": 4, "inProgressSiteCount": 0, "stallMonths": 0, "batchCompletionPct": 100 },
+    "urban": { "builtR": 0.278, "horizonR": 0.314 },
+    "skippedTo": "T09",
+    "skipResult": true,
+    "screenshot": "screenshot_T08_stall_seed2026.png"
+  },
+  "P1_1_traffic_stats_lod": {
+    "observation": "LOD1 下在途 836/1350 人，但面板显示 行人0/工业车0；tripAgents 中实际有 ped going/returning 493/660 个。",
+    "cause": "activePeds/activeCars/activeTrucks 只在 render() 末尾按当前 LOD 实际绘制的点统计（urban_traffic_lab.js:1931-1934），LOD1 不绘制行人，LOD0 全部不绘制。"
+  },
+  "P1_2_factory_disconnected": {
+    "observation": "整段现代时期 isConnectedToCityRoadNet=false；goodsStock 长期 240(满)，goodsDistHaulers=0，商品配送从未启动。",
+    "cause": "isConnectedToCityRoadNet 要求工厂 roadPins 在 160m 内接到主城 hub 所在连通分量（player_factory_zone.js:256-281）；不满足时 goods 派车被 1642 行直接跳过。"
+  },
+  "P2_stage_requirement_gaps": [
+    "T03 全程 tradeRoads=0，进度文案却写 商道完工 0/4；实际由 playerFactory 资源小镇满足判定（era_timeline.js:69-89）。",
+    "T09 海湾兜底: 归属二级中心 0/2 时，只要 stay>=180 且 timedHighways>=24 即可进 T10（era_timeline.js:197-205）。",
+    "T10 兜底: age>=24 无条件进 T11（era_timeline.js:224-229）。",
+    "T07 countInnerModernBuilt 只统计 plannedSegments 中 state=built 且距 hub0<=3.2km 的段；B 在 T07 前 ~13 分钟 inner=0/650，随后才增长（zones/queue 顺序依赖）。",
+    "T02/T03 getProgress 文案固定 /180、/260，未按海湾 105/180 变化（era_timeline.js:58-61,82-89）。",
+    "T04 canAdvance 对空 farmlandLanes 使用 every()，空数组会退化为 true（era_timeline.js:97-100）。",
+    "工地被取消时 activeBuildSites.splice 未清 s._buildSiteQueued（player_factory_zone.js:1867-1869），存在残留标记风险（本次未观测到 stale>0）。"
+  ]
+}
