@@ -1,0 +1,22 @@
+[B] 
+DevTools listening on ws://127.0.0.1:9367/devtools/browser/d6a0f772-8d5b-4e92-bc8d-8a2b7043ae6a
+[A] 
+DevTools listening on ws://127.0.0.1:9366/devtools/browser/79fbd4fd-84b3-4a2f-b4bd-8e33908c10d9
+[2026-12-07T14:12:07.511Z] ready A=true B=true
+[2026-12-07T14:12:09.023Z] B jumping to T11
+[2026-12-07T14:12:13.061Z] B jump result: true
+[2026-12-07T14:12:13.089Z] A T02 14y built=112 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=17875 builtR=0.894 subs=6(P1=2/P2=4) hubs=4/12
+[2026-12-07T14:12:28.392Z] A T02 52y built=391 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=22396 builtR=0.945 subs=8(P1=2/P2=6) hubs=4/12
+[2026-12-07T14:12:43.564Z] A T02 90y built=787 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=22578 builtR=0.945 subs=8(P1=2/P2=6) hubs=4/12
+[2026-12-07T14:12:58.698Z] A T02 128y built=1154 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=22578 builtR=0.945 subs=8(P1=2/P2=6) hubs=4/12
+[2026-12-07T14:13:14.016Z] A T02 166y built=1425 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=22578 builtR=0.945 subs=8(P1=2/P2=6) hubs=4/12
+[A] Created TensorFlow Lite XNNPACK delegate for CPU.
+[B] Created TensorFlow Lite XNNPACK delegate for CPU.
+[2026-12-07T14:13:29.286Z] A T02 203y built=1657 builtR=0.264 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=22578 builtR=0.945 subs=8(P1=2/P2=6) hubs=4/12
+[2026-12-07T14:13:44.516Z] A T02 241y built=1864 builtR=0.264 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=22578 builtR=0.945 subs=8(P1=2/P2=6) hubs=4/12
+[2026-12-07T14:13:59.713Z] A T02 278y built=2028 builtR=0.308 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=22578 builtR=0.945 subs=8(P1=2/P2=6) hubs=4/12
+[2026-12-07T14:14:15.016Z] A T08 306y built=3206 builtR=0.298 subs=8(P1=2/P2=6) hubs=4/13 | B T11 built=22578 builtR=0.945 subs=8(P1=2/P2=6) hubs=4/12
+[2026-12-07T14:14:24.127Z] capture condition: A_T11=true B_ready=true
+[2026-12-07T14:14:54.244Z] A T11: {"stage":"T11","built":20390,"builtR":0.945,"subs":11,"p1":2,"p2":9,"hubs":"4/13","inner3200":7869,"inner4200":11449}
+[2026-12-07T14:14:54.245Z] B T11: {"stage":"T11","built":22578,"builtR":0.945,"subs":8,"p1":2,"p2":6,"hubs":"4/12","inner3200":7011,"inner4200":11858}
+[2026-12-07T14:14:55.624Z] screenshots saved

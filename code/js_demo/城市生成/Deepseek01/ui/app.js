@@ -398,6 +398,8 @@
           const tL0 = performance.now();
           // v9.34.1 手机端安全预算：攻防激活时单帧仅允许 1 步（5ms 预算），切倍速绝不卡死 UI 按钮！
           const budgetMs = (sim.warfare && sim.warfare.active) ? 4 : 6;
+          // 把当前倍速暴露给模拟层：50× 时用于施工/物流吞吐补偿，避免“时间跑得比工地快”。
+          sim._speedMultiplier = speed;
           sim.stepDays(dt * speed * 18, budgetMs);
           updateHUD();
           if (sim.traffic) sim.traffic.step(sim, dt, speed);

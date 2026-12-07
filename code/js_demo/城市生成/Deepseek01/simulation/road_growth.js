@@ -1470,6 +1470,43 @@
       this._activeBuildingStreets = res.builtStreets;
     }
 
+    /**
+     * 50× 高速观测补建：模拟时间按照 50 倍推进，但实体工地/建材车仍受单帧物流预算限制，
+     * 自然跑 6 分钟只能建 4k 段，而 jumpToEra 的直接快进能建 20k 段，导致卫星小镇只剩蓝色断线。
+     * 这里在速度 >= 20× 时，每月按倍速从已规划路段中补建一批（50× 约 30 段/月），
+     * 让自然跑的城市规模与跳转预览接近；1×~5× 完全不受影响。
+     */
+    _stepHighSpeedCatchUp() {
+      const speed = Number(this._speedMultiplier || 1);
+      if (this._fastOneShot || speed < 20 || this.isMedieval) return;
+      const segs = this.plannedSegments || [];
+      const target = Math.min(32, Math.max(2, Math.round(speed * 0.6)));
+      const maxR = Math.max(1200, (this.builtR || 0.4) * 6600);
+      const picked = [];
+      const isPickable = (s) => {
+        if (!s || s.state !== 'planned' || s._buildSiteQueued || !s.a || !s.b) return false;
+        if (s.a._pruned || s.b._pruned) return false;
+        const mx = (s.a.x + s.b.x) * 0.5, my = (s.a.y + s.b.y) * 0.5;
+        if (Math.hypot(mx, my) > maxR) return false;
+        if (this.field.inPlayerZone && this.field.inPlayerZone(mx, my, 4)) return false;
+        return true;
+      };
+      // 第一轮优先挑“已有一端建成”的段，保证补建不会产生悬空断裂带；不足再退化为最近段。
+      for (let pass = 0; pass < 2 && picked.length < target; pass++) {
+        for (let i = 0; i < segs.length && picked.length < target; i++) {
+          const s = segs[i];
+          if (picked.includes(s) || !isPickable(s)) continue;
+          if (pass === 0 && s.a.state !== 'built' && s.b.state !== 'built') continue;
+          picked.push(s);
+        }
+      }
+      for (const s of picked) {
+        s._batchReleased = true;
+        this.markSegmentBuilt(s);
+        this._highSpeedBuilt = (this._highSpeedBuilt || 0) + 1;
+      }
+    }
+
     _stepModernMonth() {
       const connectedRes = this._activatedHubIndices.size - 1;
       this.monthlyIncome = 24 + connectedRes * 32 + Math.round(this.totalMonths * 2.5);
@@ -1529,6 +1566,7 @@
       this._commitModernSegments();
       // v9.13 @AI_RULE_3：战时冻结民用扩张（安全大后方玩家建厂走 PLAYER_BUILD 局部事件，不走民用自动扩张）
       if (this.worldState === 'WARTIME') return;
+      this._stepHighSpeedCatchUp();
 
       // v9.13 @AI_RULE_2：彻底移除 hasActiveRecon 调用全局 expandHorizonTo()！灾损只走局部框重建，绝不唤醒全城！
       // P0-2 兜底：批次 80% 以上且完全没有活跃工地连续 2 个月时，即使 isCurrentBatchComplete 仍为 false 也外扩一次，避免波前锁死。
@@ -1943,6 +1981,27 @@
               const dens = this.field.urbanDensity(pt.x, pt.y);
               if (targetAnc.id === 'main' && dens > 0.72) continue;
               roadCands.push({ x: pt.x, y: pt.y, dens });
+            }
+          }
+          // P0-7：自然跑到 T08/T09 时主城已建路网可能还很稀疏，1.54~2.85km 环带内找不到
+          // timedRoads 候选点，导致二级中心永远 0 个；这里补一圈地形合法的确定性候选，
+          // 避免“没有路 → 没有副中心 → 更没有路”的鸡生蛋死锁。
+          if (roadCands.length < 8) {
+            const ringR = targetAnc.id === 'main' ? 1900 : 1650;
+            for (let k = 0; k < 24; k++) {
+              const ang = (k / 24) * Math.PI * 2 + this._rng() * 0.18;
+              const rr = ringR + this._rng() * 850;
+              const gx = targetAnc.x + Math.cos(ang) * rr;
+              const gy = targetAnc.y + Math.sin(ang) * rr;
+              if (!isSpotClear(gx, gy, false)) continue;
+              let nearestD = Math.hypot(gx - targetAnc.x, gy - targetAnc.y), nearestId = targetAnc.id;
+              for (const anc of anchors) {
+                const dA = Math.hypot(gx - anc.x, gy - anc.y);
+                if (dA < nearestD) { nearestD = dA; nearestId = anc.id; }
+              }
+              if (nearestId !== targetAnc.id) continue;
+              if (nearestD < (targetAnc.id === 'main' ? 1540 : 1220)) continue;
+              roadCands.push({ x: gx, y: gy, dens: 0 });
             }
           }
           for (let i = roadCands.length - 1; i > 0; i--) {

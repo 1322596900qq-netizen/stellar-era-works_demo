@@ -1,0 +1,38 @@
+[A] 
+DevTools listening on ws://127.0.0.1:9360/devtools/browser/46ac6681-8b46-4d89-9f2c-3015dbb13fd0
+[B] 
+DevTools listening on ws://127.0.0.1:9361/devtools/browser/773f98ca-2cd5-4428-82b9-7c2eb378ca4a
+[2026-12-07T13:53:29.512Z] ready A=true B=true
+[2026-12-07T13:53:31.028Z] B jumping to T11
+[2026-12-07T13:53:34.699Z] B jump result: true
+[2026-12-07T13:53:34.708Z] A T02 12y built=73 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=16721 builtR=0.838 subs=4(P1=2/P2=2) hubs=4/12
+[2026-12-07T13:53:49.841Z] A T02 50y built=380 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=16829 builtR=0.886 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:54:04.970Z] A T02 88y built=780 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=16943 builtR=0.91 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:54:20.287Z] A T02 126y built=1142 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=17061 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:54:35.598Z] A T02 164y built=1398 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=17206 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[B] Created TensorFlow Lite XNNPACK delegate for CPU.
+[A] Created TensorFlow Lite XNNPACK delegate for CPU.
+[2026-12-07T13:54:50.877Z] A T02 201y built=1629 builtR=0.22 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=17307 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:55:06.126Z] A T02 237y built=1855 builtR=0.264 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=17416 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:55:21.363Z] A T02 273y built=2031 builtR=0.308 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=17534 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:55:36.567Z] A T04 308y built=2176 builtR=0.476 subs=0(P1=0/P2=0) hubs=5/8 | B T11 built=17674 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:55:51.872Z] A T07 341y built=2323 builtR=0.298 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=17863 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:56:07.043Z] A T07 376y built=2387 builtR=0.298 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=17982 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:56:22.223Z] A T07 413y built=2451 builtR=0.322 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=18141 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:56:37.393Z] A T07 448y built=2510 builtR=0.346 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=18276 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:56:52.543Z] A T07 486y built=2593 builtR=0.37 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=18397 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:57:07.717Z] A T07 524y built=2740 builtR=0.418 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=18603 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:57:22.912Z] A T07 562y built=2864 builtR=0.442 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=18724 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:57:38.077Z] A T07 600y built=2984 builtR=0.49 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=18837 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:57:53.250Z] A T07 637y built=3059 builtR=0.514 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=18936 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:58:08.595Z] A T07 675y built=3137 builtR=0.538 subs=0(P1=0/P2=0) hubs=1/8 | B T11 built=19069 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:58:23.701Z] A T08 712y built=3222 builtR=0.562 subs=2(P1=2/P2=0) hubs=4/13 | B T11 built=19239 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:58:38.799Z] A T08 750y built=3355 builtR=0.586 subs=2(P1=2/P2=0) hubs=4/13 | B T11 built=19379 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:58:53.961Z] A T08 788y built=3426 builtR=0.61 subs=2(P1=2/P2=0) hubs=4/13 | B T11 built=19521 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:59:09.095Z] A T08 826y built=3510 builtR=0.634 subs=2(P1=2/P2=0) hubs=4/13 | B T11 built=19652 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:59:24.251Z] A T08 864y built=3652 builtR=0.682 subs=2(P1=2/P2=0) hubs=4/13 | B T11 built=19777 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:59:39.392Z] A T09 901y built=3851 builtR=0.754 subs=2(P1=2/P2=0) hubs=4/13 | B T11 built=19900 builtR=0.945 subs=5(P1=2/P2=3) hubs=4/12
+[2026-12-07T13:59:48.509Z] capture condition: A_T11=true B_ready=true
+[2026-12-07T13:59:56.536Z] A T11: {"stage":"T11","built":4062,"builtR":0.802,"subs":2,"p1":2,"p2":0,"hubs":"4/13","inner3200":844,"inner4200":1180}
+[2026-12-07T13:59:56.536Z] B T11: {"stage":"T11","built":20021,"builtR":0.945,"subs":5,"p1":2,"p2":3,"hubs":"4/12","inner3200":6688,"inner4200":11502}
+[2026-12-07T13:59:57.702Z] screenshots saved

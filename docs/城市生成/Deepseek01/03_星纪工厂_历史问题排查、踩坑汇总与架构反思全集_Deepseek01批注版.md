@@ -284,6 +284,8 @@
 | P0-4 | 致命 | 中世纪转现代后除交通外城市不长大；T11 交通/铁路/港口都有，建成区仍是核心一小块 | `isCurrentBatchComplete()` 在 `inProgressSiteCount>0` 时恒 false；v9.70 工地常驻导致 `builtR/horizonR` 永久冻结在 T08 半径 | 已修复 |
 | P0-5 | 致命 | 50× 下 T07 没建几段就进 T08，T09/T10 也被瞬间跳过 | 时代兜底按“月”计：T07 180、T09 180、T10 24，50× 下只有几秒；T07 兜底还是本轮新加的 | 已修复 |
 | P0-6 | 致命 | T07 434/650 冻结 60s+，只剩 4 个非道路工地、建材车跑 13km 跨海 | 非道路工地被计入 activeSiteCnt，把 _stallMonths 和 isCurrentBatchComplete 永久清零/阻塞 | 已修复 |
+| P0-7 | 致命 | 自然 T08/T11 一个二级中心都没有，卫星小镇只有规划轮廓 | 二级中心候选只从已建 timedRoads 的 1.54~2.85km 环带取；自然路网稀疏时恒为空 | 已修复 |
+| P0-8 | 致命 | 自然 T11 只有 4,062 段建成、蓝图断成断裂带；跳转 T11 有 20,021 段 | 50× 只加速时间轴，实体施工仍受工地/建材车/原料上限限制；T08/T09/T10 不等待蓝图消化 | 已修复 |
 
 ### 4.2 对 BUG-25 的延伸：同类“调度饥饿”在 T11 复发
 
@@ -311,7 +313,9 @@ BUG-25 记录的是“资源小镇长土路占满 16 个工地槽位饿死主城
   - `builtR` 增加“批次 ≥80% + 无活跃工地 + 连续 2 月”兜底外扩；
   - **P0-4 现代外扩节拍**：`isCurrentBatchComplete()` 在实体工地常驻时恒 false，`builtR/horizonR` 会冻结；新增 `pacedExpand`，现代期按“建成段增量 ≥80 + 6 个月未外扩”推进 `builtR`（步长 0.024），跳时代快进仍走 0.028 快速外扩；
   - **P0-5 时代兜底按 50× 重标定**：T07 删除 180 月兜底，T09/T10 兜底改为 600 月，避免几秒内跨过现代城建阶段；
-  - **P0-6 区分道路/非道路工地**：新增 `activeRoadSiteCnt`/`inProgressRoadSiteCount`，非道路工地不再清零 stall、不再阻塞 `isCurrentBatchComplete()` 和现代外扩。
+  - **P0-6 区分道路/非道路工地**：新增 `activeRoadSiteCnt`/`inProgressRoadSiteCount`，非道路工地不再清零 stall、不再阻塞 `isCurrentBatchComplete()` 和现代外扩；
+  - **P0-7 二级中心候选兜底**：`roadCands` 不足 8 个时，围绕 anchor 补一圈 1.65~2.75km 的地形合法候选，打破“没路→没副中心”死锁；
+  - **P0-8 50× 高速补建**：`app.js` 暴露 `sim._speedMultiplier`；`speed>=20` 时每月从已规划段中补建 `round(speed*0.6)` 段（50×→30 段/月），优先补一端已建成的段，把 20k 蓝图积压消化到 3.5k，断裂带基本消失。
   - `addPlayerRoads()/clearPlayerRoads()` 触发交通影子图 `markDirty()`。
 - `planning/urban_traffic_lab.js`
   - `_startShadowBuild()` 纳入 `sim.playerRoads`，修复“地图上有路、系统说没路”。
@@ -321,7 +325,7 @@ BUG-25 记录的是“资源小镇长土路占满 16 个工地槽位饿死主城
 - `simulation/era_timeline.js`
   - T02/T03 分母按地形动态；
   - T04 增加 `farmlandLanes.length>0`；
-  - T07 增加 180 月兜底；T08 增加 120 月走廊兜底；T09/T10 显示兜底计时；T03 改为“资源小镇 X/N”新口径。
+  - T07 删除 180 月兜底；T08 增加 120 月走廊兜底；T09/T10 显示 600 月兜底计时；T03 改为“资源小镇 X/N”新口径。
 
 ### 4.4 责任归属与回归
 

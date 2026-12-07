@@ -1,0 +1,188 @@
+{
+  "ready": true,
+  "tag": "",
+  "stage": "T11",
+  "stageName": "三核稳态与全网高速走廊合龙",
+  "prog": "已建 20021 段 · 3一级中心 · 高速 88 段 · 铁路 12 线 · 港口 4 座",
+  "year": 910,
+  "month": 12,
+  "totalMonths": 10920,
+  "stats": {
+    "builtSegs": 20021,
+    "plannedSegs": 3475,
+    "diameterM": 13601,
+    "stageLabel": "🏙 [T11] 三核稳态与全网高速走廊合龙 (13.6km)"
+  },
+  "builtR": 0.945,
+  "horizonR": 0.975,
+  "stateCnt": {
+    "built": 15462,
+    "cancelled": 1415,
+    "planned": 3475
+  },
+  "segTotal": 20352,
+  "inner3200": 6688,
+  "inner4200": 11502,
+  "subcenters": [
+    {
+      "level": 1,
+      "label": "🏢 高新区（CBD）",
+      "x": 2535,
+      "y": 2142,
+      "parentId": ""
+    },
+    {
+      "level": 2,
+      "label": "✦ 商业副中心",
+      "x": 2354,
+      "y": -128,
+      "parentId": "p1_0"
+    },
+    {
+      "level": 1,
+      "label": "🏭 天河新区（二级组装工业中心）",
+      "x": -974,
+      "y": -2678,
+      "parentId": ""
+    },
+    {
+      "level": 2,
+      "label": "✦ 科技副中心",
+      "x": 1560,
+      "y": 703,
+      "parentId": "main"
+    },
+    {
+      "level": 2,
+      "label": "✦ 枢纽副中心",
+      "x": 4179,
+      "y": 2964,
+      "parentId": "p1_0"
+    }
+  ],
+  "subCount": 5,
+  "p1Count": 2,
+  "p2Count": 3,
+  "hubs": [
+    {
+      "i": 0,
+      "x": 0,
+      "y": 0,
+      "era": "main",
+      "activated": true
+    },
+    {
+      "i": 1,
+      "x": 903,
+      "y": 437,
+      "era": "medieval_near",
+      "activated": false
+    },
+    {
+      "i": 2,
+      "x": 538,
+      "y": 1063,
+      "era": "medieval_near",
+      "activated": false
+    },
+    {
+      "i": 3,
+      "x": -385,
+      "y": 769,
+      "era": "medieval_near",
+      "activated": false
+    },
+    {
+      "i": 4,
+      "x": -830,
+      "y": 397,
+      "era": "medieval_near",
+      "activated": false
+    },
+    {
+      "i": 5,
+      "x": 4189,
+      "y": 1544,
+      "era": "modern_far",
+      "activated": true
+    },
+    {
+      "i": 6,
+      "x": 1213,
+      "y": -4740,
+      "era": "modern_far",
+      "activated": true
+    },
+    {
+      "i": 7,
+      "x": -5070,
+      "y": -2094,
+      "era": "modern_far",
+      "activated": true
+    },
+    {
+      "i": 8,
+      "x": 5052,
+      "y": 1862,
+      "era": "modern_far",
+      "activated": false
+    },
+    {
+      "i": 9,
+      "x": 1441,
+      "y": -5631,
+      "era": "modern_far",
+      "activated": false
+    },
+    {
+      "i": 10,
+      "x": -974,
+      "y": -2678,
+      "era": "modern_far",
+      "activated": false
+    },
+    {
+      "i": 11,
+      "x": -5920,
+      "y": -2445,
+      "era": "modern_far",
+      "activated": false
+    }
+  ],
+  "hubCount": 12,
+  "activatedHubCount": 4,
+  "corridorOrder": 3,
+  "tradeRoads": 0,
+  "timedRoads": 1293,
+  "highways": 88,
+  "treasury": 150356582,
+  "subcenterTargets": {
+    "primary": 1,
+    "secondary": 6
+  },
+  "nextSubcenterTryMonth": 10923,
+  "h0": {
+    "x": 0,
+    "y": 0
+  },
+  "bounds": {
+    "halfW": 6600,
+    "halfH": 6600
+  },
+  "timeline": [
+    "T01 [done] ",
+    "T02 [done] ",
+    "T03 [done] ",
+    "T04 [done] ",
+    "T05 [done] ",
+    "T06 [done] ",
+    "T07 [done] ",
+    "T08 [done] ",
+    "T09 [done] ",
+    "T10 [done] ",
+    "T11 [active] 已建 20021 段 · 3一级中心 · 高速 88 段 · 铁路 12 线 · 港口 4 座"
+  ],
+  "sites": 28,
+  "roadSites": 28,
+  "pop": 19396
+}

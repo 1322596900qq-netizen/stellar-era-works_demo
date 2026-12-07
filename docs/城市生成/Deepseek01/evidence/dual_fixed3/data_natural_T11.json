@@ -1,0 +1,237 @@
+{
+  "ready": true,
+  "tag": "",
+  "stage": "T11",
+  "stageName": "三核稳态与全网高速走廊合龙",
+  "prog": "已建 20390 段 · 3一级中心 · 高速 116 段 · 铁路 11 线 · 港口 4 座",
+  "year": 353,
+  "month": 11,
+  "totalMonths": 4235,
+  "stats": {
+    "builtSegs": 20390,
+    "plannedSegs": 3531,
+    "diameterM": 12811,
+    "stageLabel": "🏙 [T11] 三核稳态与全网高速走廊合龙 (12.8km)"
+  },
+  "builtR": 0.945,
+  "horizonR": 0.975,
+  "stateCnt": {
+    "built": 18111,
+    "cancelled": 3312,
+    "planned": 3501
+  },
+  "segTotal": 24924,
+  "inner3200": 7869,
+  "inner4200": 11449,
+  "subcenters": [
+    {
+      "level": 2,
+      "label": "✦ 商业副中心",
+      "x": 2229,
+      "y": 34,
+      "parentId": "main"
+    },
+    {
+      "level": 2,
+      "label": "✦ 科技副中心",
+      "x": 1898,
+      "y": 1959,
+      "parentId": "main"
+    },
+    {
+      "level": 1,
+      "label": "🏢 高新区（对岸CBD）",
+      "x": -2739,
+      "y": -3111,
+      "parentId": ""
+    },
+    {
+      "level": 1,
+      "label": "🏭 天河新区（内陆二级组装工业中心）",
+      "x": 604,
+      "y": -3296,
+      "parentId": ""
+    },
+    {
+      "level": 2,
+      "label": "✦ 枢纽副中心",
+      "x": -1600,
+      "y": -5003,
+      "parentId": "p1_0"
+    },
+    {
+      "level": 2,
+      "label": "✦ 文创副中心",
+      "x": -3884,
+      "y": -5199,
+      "parentId": "p1_0"
+    },
+    {
+      "level": 2,
+      "label": "✦ 金融副中心",
+      "x": -1223,
+      "y": -2033,
+      "parentId": "p1_0"
+    },
+    {
+      "level": 2,
+      "label": "✦ 生态副中心",
+      "x": -4489,
+      "y": -3728,
+      "parentId": "p1_0"
+    },
+    {
+      "level": 2,
+      "label": "✦ 科教副中心",
+      "x": -336,
+      "y": 2016,
+      "parentId": "main"
+    },
+    {
+      "level": 2,
+      "label": "✦ 智造副中心",
+      "x": 2184,
+      "y": -1165,
+      "parentId": "main"
+    },
+    {
+      "level": 2,
+      "label": "✦ 会展副中心",
+      "x": 2754,
+      "y": -2435,
+      "parentId": "p1_1"
+    }
+  ],
+  "subCount": 11,
+  "p1Count": 2,
+  "p2Count": 9,
+  "hubs": [
+    {
+      "i": 0,
+      "x": 0,
+      "y": 0,
+      "era": "main",
+      "activated": true
+    },
+    {
+      "i": 1,
+      "x": 903,
+      "y": 437,
+      "era": "medieval_near",
+      "activated": false
+    },
+    {
+      "i": 2,
+      "x": 538,
+      "y": 1063,
+      "era": "medieval_near",
+      "activated": false
+    },
+    {
+      "i": 3,
+      "x": -385,
+      "y": 769,
+      "era": "medieval_near",
+      "activated": false
+    },
+    {
+      "i": 4,
+      "x": -830,
+      "y": 397,
+      "era": "medieval_near",
+      "activated": false
+    },
+    {
+      "i": 5,
+      "x": 4189,
+      "y": 1544,
+      "era": "modern_far",
+      "activated": true
+    },
+    {
+      "i": 6,
+      "x": 1213,
+      "y": -4740,
+      "era": "modern_far",
+      "activated": true
+    },
+    {
+      "i": 7,
+      "x": -5070,
+      "y": -2094,
+      "era": "modern_far",
+      "activated": true
+    },
+    {
+      "i": 8,
+      "x": 5052,
+      "y": 1862,
+      "era": "modern_far",
+      "activated": false
+    },
+    {
+      "i": 9,
+      "x": 1441,
+      "y": -5631,
+      "era": "modern_far",
+      "activated": false
+    },
+    {
+      "i": 10,
+      "x": -5920,
+      "y": -2445,
+      "era": "modern_far",
+      "activated": false
+    },
+    {
+      "i": 11,
+      "x": -2739,
+      "y": -3111,
+      "era": "modern_far",
+      "activated": false
+    },
+    {
+      "i": 12,
+      "x": 604,
+      "y": -3296,
+      "era": "modern_far",
+      "activated": false
+    }
+  ],
+  "hubCount": 13,
+  "activatedHubCount": 4,
+  "corridorOrder": 3,
+  "tradeRoads": 0,
+  "timedRoads": 1367,
+  "highways": 116,
+  "treasury": 5981853,
+  "subcenterTargets": {
+    "primary": 2,
+    "secondary": 9
+  },
+  "nextSubcenterTryMonth": 3766,
+  "h0": {
+    "x": 0,
+    "y": 0
+  },
+  "bounds": {
+    "halfW": 6600,
+    "halfH": 6600
+  },
+  "timeline": [
+    "T01 [done] ",
+    "T02 [done] ",
+    "T03 [done] ",
+    "T04 [done] ",
+    "T05 [done] ",
+    "T06 [done] ",
+    "T07 [done] ",
+    "T08 [done] ",
+    "T09 [done] ",
+    "T10 [done] ",
+    "T11 [active] 已建 20390 段 · 3一级中心 · 高速 116 段 · 铁路 11 线 · 港口 4 座"
+  ],
+  "sites": 28,
+  "roadSites": 24,
+  "pop": 24000
+}
