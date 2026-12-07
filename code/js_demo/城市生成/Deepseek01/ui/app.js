@@ -13,7 +13,8 @@
     const gen = new window.StreamlineRoadGenerator(field, { halfW: 2150, halfH: 1800 });
     const sim = new window.PureRoadGrowthSim(field, gen);
     const renderer = new window.PureRoadRenderer(canvas, field, sim);
-    window.__roadLab = { field, sim, renderer };
+    const cityStatsPanel = window.CityStatsPanel ? new window.CityStatsPanel() : null;
+    window.__roadLab = { field, sim, renderer, cityStats: cityStatsPanel };
     const hwLab = new window.HighwayLabController(field);
     renderer.hwLab = hwLab;
     const streetLab = new window.StreetTypologyLabController(field);
@@ -334,6 +335,7 @@
       planDirty = false;
       p.setup(field);
       sim.rebuildFromTensorField(roadParams);
+      if (cityStatsPanel) cityStatsPanel.reset();
       paused = true;
       btnPause.textContent = '▶ 开始生长';
       btnPause.classList.add('active');
@@ -403,6 +405,7 @@
           sim.stepDays(dt * speed * 18, budgetMs);
           updateHUD();
           if (sim.traffic) sim.traffic.step(sim, dt, speed);
+          if (cityStatsPanel) cityStatsPanel.sample(sim);
           if (sim.traffic && sim.traffic.followSelected && sim.traffic.selectedAgent) {
             const ag = sim.traffic.selectedAgent;
             renderer.cam.x += (ag.x - renderer.cam.x) * Math.min(1, dt * 8);
@@ -614,6 +617,7 @@
         dragHandle.x = wpt.x;
         dragHandle.y = wpt.y;
         sim.rebuildFromTensorField(roadParams);
+        if (cityStatsPanel) cityStatsPanel.reset();
         updateHUD(); renderer.render();
         return;
       }
@@ -967,6 +971,7 @@
       const curIdx0 = stages.findIndex((s) => s.id === (sim.timeline.current && sim.timeline.current.id));
       if (curIdx0 > targetIdx || (sim.timeline.hasReached && sim.timeline.hasReached(targetEraId) && curIdx0 === targetIdx)) {
         sim.rebuildFromTensorField(roadParams);
+        if (cityStatsPanel) cityStatsPanel.reset();
       }
 
       sim._fastOneShot = true;
@@ -1020,6 +1025,7 @@
                   }
                   sim._trafficWarmTimedOut = !(tl.tripAgents && tl.tripAgents.length > 0);
                 }
+                if (cityStatsPanel) cityStatsPanel.sample(sim, true);
                 updateHUD();
                 renderer.render();
                 const pop = (tl && tl.stats) ? tl.stats.population : 0;
@@ -1044,6 +1050,7 @@
           for (let k = 0; k < sliceSize; k++) {
             if (sim.timeline.hasReached(targetEraId) || stepCount >= maxMonths) break;
             sim.stepMonth();
+            if (cityStatsPanel) cityStatsPanel.sample(sim, true);
             stepCount++;
           }
           const curId = (sim.timeline.current && sim.timeline.current.id) || 'T01';
@@ -1120,6 +1127,7 @@
           applyPreset(currentPreset);
         } else {
           sim.rebuildFromTensorField(roadParams);
+          if (cityStatsPanel) cityStatsPanel.reset();
           updateHUD(); renderer.render();
         }
       }, 90);
