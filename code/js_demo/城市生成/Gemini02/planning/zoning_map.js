@@ -197,13 +197,9 @@
       return null;
     };
 
-    const snappedA = new Array(segs.length);
-    const snappedB = new Array(segs.length);
-    for (let i = 0; i < segs.length; i++) {
-      const s = segs[i];
-      snappedA[i] = snapEndpoint(i, s.ax, s.ay);
-      snappedB[i] = snapEndpoint(i, s.bx, s.by);
-    }
+    // v9.64.0 彻底禁止把度=1悬空末端横拉吸附成虚假斜向三角形（图1尖刺根源）！仅保留真实交点切分！
+    const snappedA = new Array(segs.length).fill(null);
+    const snappedB = new Array(segs.length).fill(null);
     // Materialize Phase 1A T-junction splits into a clean segment list BEFORE Phase 1B crossings!
     const tSplitSegs = [];
     for (let i = 0; i < segs.length; i++) {
@@ -270,7 +266,7 @@
     }
 
     // Build planarized vertex graph (tight 14m snap preserves small medieval blocks!)
-    const SNAP = 14;
+    const SNAP = 5;
     const vMap = new Map();
     const verts = [];
     const getVert = (x, y) => {
@@ -318,6 +314,24 @@
         }
         addRawEdge(getVert(px, py), getVert(s.bx, s.by));
       }
+    }
+
+    // v9.64.0 剥离全部度=1的悬空断头尾段：仅保留由一/二级道路真实交汇节点围成的闭合骨架！
+    const prunedVert = new Uint8Array(verts.length);
+    const pruneQ = [];
+    for (let u = 0; u < verts.length; u++) {
+      if (verts[u].adj.length === 1) pruneQ.push(u);
+    }
+    for (let qi = 0; qi < pruneQ.length; qi++) {
+      const u = pruneQ[qi];
+      if (prunedVert[u] || verts[u].adj.length > 1) continue;
+      prunedVert[u] = 1;
+      for (const v of verts[u].adj) {
+        const idx = verts[v].adj.indexOf(u);
+        if (idx >= 0) verts[v].adj.splice(idx, 1);
+        if (!prunedVert[v] && verts[v].adj.length === 1) pruneQ.push(v);
+      }
+      verts[u].adj.length = 0;
     }
 
     // Step 2: Degree-2 Chain Contraction -> Curved Super-Edges between real nodes (deg !== 2)
@@ -433,7 +447,7 @@
       }
       if (!closed || poly.length < 3) continue;
       const sa = signedArea(poly);
-      if (sa >= 350 && sa <= 3500000) {
+      if (sa >= 30 && sa <= 3500000) {
         const fIdx = faces.length;
         for (const he of cycleHEs) he.faceId = fIdx;
         faces.push({ id: fIdx, poly, area: sa, halfEdges: cycleHEs });
@@ -562,10 +576,11 @@
       const upTrCnt = sim.upgradedTradeRoads ? sim.upgradedTradeRoads.length : 0;
       const monthBucket = Math.floor((sim.totalMonths || 0) / 24);
       const _nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-      if (!force && this._lastPerfMs && (_nowMs - this._lastPerfMs) < 2200) return;
+      if (!force && this._lastPerfMs && (_nowMs - this._lastPerfMs) < 600) return;
       this._lastPerfMs = _nowMs;
       // v9.45.0 无缝演进：不再因时代标志翻转触发全图重切，改为按真实新增路段增量刷新，既有街区锁定不动
-      const sig = `dcel945|${field.seed}|${monthBucket}|${Math.floor(builtCnt / 90)}|${scCnt}|${indCnt}`;
+      const mbIdx = (sim.scheduler && sim.scheduler.microBatchIndex) || 0;
+      const sig = `dcel960|${field.seed}|${monthBucket}|${Math.floor(builtCnt / 18)}|mb${mbIdx}|${scCnt}|${indCnt}`;
       if (!force && this._lastSig === sig) return;
       this._lastSig = sig;
 
@@ -582,7 +597,9 @@
         const s = planned[i];
         if (!s || !s.a || !s.b) continue;
         if (s.tier !== 'major' && s.tier !== 'arterial') continue;
-        if (s.state !== 'built' && s.state !== 'planned' && s.state !== 'building') continue;
+        // v9.60.0 严格仅对「已建道路 + 当前已释放微批次蓝图」做区域规划，严禁把未释放的隐藏蓝图提前划成 47 块封闭街区！
+        const isReleasedBp = (s.state === 'planned' && Boolean(s._batchReleased || sim._fastOneShot));
+        if (s.state !== 'built' && s.state !== 'building' && !isReleasedBp) continue;
         skeletonSegs.push({ ax: s.a.x, ay: s.a.y, bx: s.b.x, by: s.b.y });
       }
       if (sim.medievalRoadsArchive) {
@@ -612,7 +629,7 @@
       }
       if (sim.tradeRoads) {
         for (const tr of sim.tradeRoads) {
-          if (!tr.pts || tr.pts.length < 2) continue;
+          if (!tr || tr.kind === 'farm' || !tr.pts || tr.pts.length < 2) continue;
           for (let k = 0; k < tr.pts.length - 1; k++) {
             skeletonSegs.push({ ax: tr.pts[k].x, ay: tr.pts[k].y, bx: tr.pts[k + 1].x, by: tr.pts[k + 1].y });
           }
@@ -706,6 +723,7 @@
       this._spatialIdx.clear();
 
       const addPolyRecord = (rec) => {
+        if (sim && sim.playerFactory && sim.playerFactory.active && rec && sim.playerFactory.containsPoint(rec.cx, rec.cy, 12)) return;
         let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
         for (const v of rec.poly) {
           if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
@@ -818,9 +836,25 @@
       const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
       const unite = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
 
+      // v9.61.0 消除夹角碎三角空洞：将面积 < 550 m² 的极小碎面自动吸收并入相邻主导区域！
       for (let i = 0; i < halfEdges.length; i++) {
         const he = halfEdges[i];
         const twin = halfEdges[he.twin];
+        if (he.faceId >= 0 && twin.faceId >= 0 && validFace[he.faceId] && validFace[twin.faceId]) {
+          if (dcelFaces[he.faceId].area < 550 && dcelFaces[twin.faceId].area >= 550 && faceZones[twin.faceId] !== Z.NONE) {
+            faceZones[he.faceId] = faceZones[twin.faceId];
+          }
+        }
+      }
+
+      for (let i = 0; i < halfEdges.length; i++) {
+        const he = halfEdges[i];
+        const twin = halfEdges[he.twin];
+        // 同一闭合区内的断头支路（he.faceId === twin.faceId）同样属于内部边，禁止画出碎裂内框！
+        if (he.faceId >= 0 && he.faceId === twin.faceId) {
+          he.isInternalMerged = true;
+          continue;
+        }
         if (he.faceId >= 0 && twin.faceId >= 0 && validFace[he.faceId] && validFace[twin.faceId]) {
           if (faceZones[he.faceId] === faceZones[twin.faceId] && faceZones[he.faceId] !== Z.NONE) {
             he.isInternalMerged = true;
@@ -857,9 +891,7 @@
           allowsMinor: meta.allowsMinor,
           isRoadQuarter: true,
         };
-        if (zoneId !== Z.CORRIDOR) {
-          this._persistedQuarters.set(lockKey, { ...qRec, isMed });
-        }
+        // v9.62.0 不再缓存旧多边形几何叠画（仅靠 _lockedZones 锁语义色号），彻底根除历史旧拓扑外框线叠罗汉！
         addPolyRecord(qRec);
 
         const root = find(i);
@@ -874,22 +906,7 @@
         acc.faceCount++;
       }
 
-      // Re-emit any previously persisted quarter not re-extracted this tick (never vanishes!)
-      for (const [pk, pq] of this._persistedQuarters.entries()) {
-        if (seenQuarterKeys.has(pk) || pq.isMed !== isMed) continue;
-        zonedQ++;
-        addPolyRecord({
-          id: pq.id,
-          zoneId: pq.zoneId,
-          poly: pq.poly,
-          outerEdges: pq.outerEdges,
-          cx: pq.cx,
-          cy: pq.cy,
-          area: pq.area,
-          allowsMinor: pq.allowsMinor,
-          isRoadQuarter: true,
-        });
-      }
+      // v9.62.0 已移除 _persistedQuarters 旧几何重绘：每帧仅渲染当前唯一最新 DCEL 闭合拓扑，零残影、零重框！
 
       this.mergedDistricts = [];
       for (const acc of districtAcc.values()) {
@@ -907,7 +924,7 @@
       //     - If a road side is CLOSED (he.faceId >= 0): ZERO strip (already uses Closed Quarter Zoning!).
       //     - Downsample each Super-Edge into clean ~105m chords & spatial-dedup so strips NEVER stack/smear!
       const stripSeen = new Set();
-      const depth = 165;
+      const depth = isMed ? 74 : 112;
       for (let i = 0; i < halfEdges.length; i++) {
         const he = halfEdges[i];
         if (he.faceId >= 0) continue; // CLOSED SIDE -> NEVER draw strip!

@@ -70,7 +70,10 @@
           const nearCount = (sim._corridorOrder || []).length || 4;
           const skipped = (sim._skippedTradeHubIdx && sim._skippedTradeHubIdx.size) || 0;
           const effNear = Math.max(1, nearCount - skipped);
-          const allTradeBuilt = (sim.tradeRoads || []).filter((t) => t.kind === 'resource').length >= effNear
+          const pfTownCnt = (sim.playerFactory && sim.playerFactory.enabled)
+            ? ((sim._unlockedTradeHubIdx && sim._unlockedTradeHubIdx.size) || 0) : 0;
+          const resTrades = (sim.tradeRoads || []).filter((t) => t.kind === 'resource');
+          const allTradeBuilt = (Math.max(resTrades.length, pfTownCnt) >= effNear)
             && (sim.tradeRoads || []).every((t) => t.state === 'built');
           const allVillagesAct = sim._activatedHubIndices.size >= effNear + 1;
           const req = isBayActive(sim) ? 180 : 260;

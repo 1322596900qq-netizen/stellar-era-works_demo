@@ -74,7 +74,7 @@
       defaultZoom: 0.20,
       setup(field) {
         const rng = mulberry32(field.seed * 251 + 89);
-        const terrainMode = field.eraTerrainMode || 'flat';
+        const terrainMode = field.eraTerrainMode || 'bay'; // 默认开局：中世纪海湾（海湾山脉）
         field.clear();
         field.eraTerrainMode = terrainMode;
         field.isMedieval = true;

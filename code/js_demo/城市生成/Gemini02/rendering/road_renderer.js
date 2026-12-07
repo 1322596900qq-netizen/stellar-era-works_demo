@@ -63,7 +63,7 @@
       this.showHeatmap = false;
       this.showFuncHeatmap = false;
       this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
-      this.showHandles = true;
+      this.showHandles = false; // 默认关闭张量场手柄，防止误触拖拽重置城市
       this.showZoningMap = true;
       this.trafficBlueprintMode = false; // v9.41.2 深蓝交通蓝图预览视图
       this.zoningFilters = { cbd: true, comm_high: true, mixed: true, res_high: true, res_mid: true, res_low: true, industrial: true, farmland: true, corridor: true, civic: true };
@@ -176,6 +176,7 @@
           ctx.stroke();
           ctx.restore();
         }
+        if (this.sim.playerFactory && this.sim.playerFactory.active) this.sim.playerFactory.render(this);
         if (this.sim.railNet && this.sim.railNet.showRail !== false && this.sim.railNet.lines) {
           ctx.save();
           ctx.beginPath();
@@ -280,6 +281,7 @@
       this._drawPlayerBuiltRoads(ctx, st, z);
       if (this.showZoningMap && this.sim && this.sim.zoningMap) this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
       if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
+      if (this.sim && this.sim.playerFactory) this.sim.playerFactory.render(this);
       if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
       if (this.sim && this.sim.traffic) this.sim.traffic.render(this);
       if (this.sim && this.sim.warfare) this.sim.warfare.render(this);
@@ -804,7 +806,7 @@
       ctx.beginPath();
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i];
-        if (s.state !== 'planned') continue;
+        if (s.state !== 'planned' || (!s._batchReleased && !this.sim._fastOneShot)) continue;
         if (this.viewStage === 1 && s.tier !== 'major') continue;
         if (this.viewStage === 2 && s.tier === 'minor') continue;
         const p0 = this.worldToScreen(s.a.x, s.a.y);
@@ -857,11 +859,12 @@
         ctx.stroke();
       }
 
-      // 3. 保留的中世纪石板老街（暖米石色）与渐进现代化改造主干道（拓宽深灰沥青）
+      // 3. 保留的中世纪石板老街（暖米石色）与 v9.70.0 逐段沥青升级蓝图描边 → 深灰沥青路面
       const drawGroup = (isUpgraded, tier, widthPx, color, casing) => {
         ctx.beginPath();
         let has = false;
         for (const r of arch) {
+          if (r.needsAsphaltUpgrade && r.asphaltUpgraded) continue; // 逐段升级中的道路由下方蓝图描边分层绘制
           if (Boolean(r.upgraded) !== isUpgraded || r.tier !== tier || r.pts.length < 2) continue;
           has = true;
           for (let i = 0; i < r.pts.length; i++) {
@@ -873,6 +876,38 @@
         ctx.strokeStyle = casing; ctx.lineWidth = widthPx + 1.8; ctx.stroke();
         ctx.strokeStyle = color; ctx.lineWidth = widthPx; ctx.stroke();
       };
+
+      // 3b. v9.70.0 正在逐段升级为沥青路的中世纪道路：未升级段 = 原中世纪土路/石路 + 醒目蓝色虚线蓝图描边；已升级段 = 深灰现代沥青路！
+      for (const r of arch) {
+        if (!r.needsAsphaltUpgrade || !r.asphaltUpgraded || r.pts.length < 2) continue;
+        const wPx = r.tier === 'major' ? Math.max(2.0, 6.4 * z) : Math.max(1.6, 5.2 * z);
+        const arr = r.asphaltUpgraded;
+        for (let i = 0; i < r.pts.length - 1; i++) {
+          const p0 = this.worldToScreen(r.pts[i].x, r.pts[i].y);
+          const p1 = this.worldToScreen(r.pts[i + 1].x, r.pts[i + 1].y);
+          if (arr[i] === 1) {
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+            ctx.strokeStyle = st.casing; ctx.lineWidth = wPx + 1.8; ctx.stroke();
+            ctx.strokeStyle = st.arterial; ctx.lineWidth = wPx; ctx.stroke();
+          } else {
+            // 蓝色虚线蓝图描边（外圈青蓝光晕 + 虚线蓝图边框），内部保留原中世纪土/石路面！
+            ctx.save();
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+            ctx.setLineDash([6, 4]);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
+            ctx.lineWidth = wPx + Math.max(3.4, 4.6 * z);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.strokeStyle = '#7c6a51';
+            ctx.lineWidth = wPx + 1.0;
+            ctx.stroke();
+            ctx.strokeStyle = '#efe6d0';
+            ctx.lineWidth = Math.max(1.2, wPx - 0.6);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
 
       if (this.viewStage >= 3) drawGroup(false, 'minor', Math.max(0.9, 2.8 * z), '#efe6d0', '#7c6a51');
       if (this.viewStage >= 2) drawGroup(false, 'arterial', Math.max(1.4, 4.6 * z), '#f2e8cf', '#6b5a42');
@@ -1155,25 +1190,68 @@
         ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
         ctx.strokeRect(p.x - r, p.y - r, r * 2, r * 2);
       };
+      const drawBlueprintWallSeg = (a, b) => {
+        const p0 = this.worldToScreen(a.x, a.y), p1 = this.worldToScreen(b.x, b.y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([8, 6]);
+        ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+        ctx.lineWidth = Math.max(6.5, 13.5 * z);
+        ctx.stroke();
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = Math.max(2.6, 5.4 * z);
+        ctx.stroke();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = Math.max(1.0, 1.8 * z);
+        ctx.stroke();
+        ctx.restore();
+      };
+      const drawBlueprintBastion = (x, y, size) => {
+        const p = this.worldToScreen(x, y);
+        const r = Math.max(4.2, size * z);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+        ctx.strokeRect(p.x - r, p.y - r, r * 2, r * 2);
+        ctx.restore();
+      };
 
       ctx.save();
       ctx.lineCap = 'butt';
       const presMask = w.preservedSides;
+      const sideProg = w.sideProgress;
       for (let i = 0; i < verts.length; i++) {
         if (presMask && !presMask[i]) continue;
         if (w.destroyedSides && w.destroyedSides[i]) continue; // v8.0 已被核打击/拆除摧毁的城墙段！
         const a = verts[i], b = verts[(i + 1) % verts.length];
-        if (i >= builtSides) {
-          const p0 = this.worldToScreen(a.x, a.y), p1 = this.worldToScreen(b.x, b.y);
-          ctx.save();
-          ctx.beginPath(); ctx.setLineDash([6, 5]);
-          ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
-          ctx.strokeStyle = 'rgba(110, 96, 78, 0.7)'; ctx.lineWidth = Math.max(2.0, 3.6 * z);
-          ctx.stroke();
-          ctx.restore();
+        const prog = sideProg && sideProg[i] !== undefined ? sideProg[i] : (i < builtSides ? 1 : 0);
+        const g = gateByEdge.get(i);
+        if (prog < 1) {
+          // v9.66.0 未建成城墙边：先绘制醒目蓝色虚线围墙蓝图 + 城门/角楼蓝图框
+          if (g) {
+            const halfG = (g.gateWidth || 42) * 0.5;
+            const g1 = { x: g.x - g.tx * halfG, y: g.y - g.ty * halfG };
+            const g2 = { x: g.x + g.tx * halfG, y: g.y + g.ty * halfG };
+            drawBlueprintWallSeg(a, g1);
+            drawBlueprintWallSeg(g2, b);
+            drawBlueprintBastion(g1.x, g1.y, 10);
+            drawBlueprintBastion(g2.x, g2.y, 10);
+          } else {
+            drawBlueprintWallSeg(a, b);
+          }
+          drawBlueprintBastion(a.x, a.y, 8.5);
+          // 正在砌筑中的城墙边：沿蓝图从 A→B 实时生长石砌实线墙体！
+          if (prog > 0.01) {
+            const cur = { x: a.x + (b.x - a.x) * prog, y: a.y + (b.y - a.y) * prog };
+            drawWallSeg(a, cur);
+            drawBastion(a.x, a.y, 9, '#8f523b');
+          }
           continue;
         }
-        const g = gateByEdge.get(i);
         if (g) {
           const halfG = (g.gateWidth || 42) * 0.5;
           const g1 = { x: g.x - g.tx * halfG, y: g.y - g.ty * halfG };

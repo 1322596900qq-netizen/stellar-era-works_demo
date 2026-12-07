@@ -500,6 +500,8 @@
      */
     inPlayerZone(x, y, pad = 0) {
       if (this.playerPlan && this.playerPlan.inPlayerZone(x, y, pad)) return true;
+      // v9.57.0 双权限隔离（CITY_AI vs PLAYER_AGENT）：工业区为玩家/文明专属权限区，CITY_AI 道路与规划严禁进入其内部或底层！
+      if (this.playerFactoryRef && this.playerFactoryRef.active && this.playerFactoryRef.containsPoint(x, y, pad + 14)) return true;
       if (this.terrain && this.terrain.isRoadBlocked(x, y, pad)) return true;
       if (this.recon && this.recon.isInCooldownProtection(x, y)) return true;
       return false;

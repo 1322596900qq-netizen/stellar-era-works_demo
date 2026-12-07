@@ -119,6 +119,8 @@
       this.coreUpgradePct = 0;
       this.subcenters = [];
       this.industrialZones = window.IndustrialZonePlanner ? new window.IndustrialZonePlanner(this.field, this.gen) : null;
+      this.playerFactory = window.PlayerFactoryZoneManager ? new window.PlayerFactoryZoneManager(this.field) : null;
+      this.field.playerFactoryRef = this.playerFactory;
       this.field.industrialZonesRef = this.industrialZones;
       this.maritimeNet = window.MaritimeNetworkManager ? new window.MaritimeNetworkManager(this.field) : null;
       this.railNet = window.RailNetworkManager ? new window.RailNetworkManager(this.field) : null;
@@ -248,6 +250,7 @@
       this.subcenters = [];
       this.field.subcentersRef = this.subcenters;
       if (this.industrialZones) this.industrialZones.clear();
+      if (this.playerFactory) this.playerFactory.clear();
       if (this.maritimeNet) this.maritimeNet.clear();
       if (this.railNet) this.railNet.clear();
       if (this.warfare) this.warfare.clear();
@@ -602,6 +605,7 @@
       this.timeline.tick(this);
       if (this.maritimeNet && !this.isMedieval) this.maritimeNet.syncFromCityState(this);
       if (this.railNet && !this.isMedieval) this.railNet.syncFromCityState(this);
+      if (this.playerFactory) this.playerFactory.syncFromSim(this);
       if (this.zoningMap && this.zoningMap.updateFromSim && (this.totalMonths % 12 === 0)) this.zoningMap.updateFromSim(this, false);
       if (this.warfare && this.warfare.active) {
         this.warfare.stepCombatTick(this);
@@ -613,6 +617,16 @@
 
     /** 当前阶段的活跃蓝图批次是否已全部修建完毕（供 EraTimelineManager 严格时序门控调用） */
     isCurrentStageBlueprintsDone() {
+      // v9.67.0 修复 T01 永久活锁：只要当前微批次已建成 >= 80% 且非城墙在建期，不再因连续新派出的普通道路工地永久卡死时代跃迁！
+      if (!this._fastOneShot && this.playerFactory && this.playerFactory.active && this.playerFactory.activeBuildSites) {
+        const hasWallSite = this.playerFactory.activeBuildSites.some((st) => st.isWallSite);
+        if (hasWallSite) return false;
+        const pct = this.scheduler ? (this.scheduler.lastBatchCompletionPct || 0) : 100;
+        const hasCitySites = this.playerFactory.activeBuildSites.some((st) => st.seg && !st.seg.isTownCoreCross && !st.seg.isTownAccessRoad);
+        const justDone = Boolean(this.scheduler && this.scheduler._batchCompletedThisMonth);
+        if (hasCitySites && pct < 80 && !justDone) return false;
+      }
+      if (this.scheduler && this.scheduler._batchCompletedThisMonth) return true;
       return !this.scheduler || this.scheduler.isCurrentBatchComplete();
     }
 
@@ -687,6 +701,8 @@
     _commitMedievalSegments() {
       const mw = this.field.medievalWallRef;
       const res = this.scheduler.stepBuildStreets(this, true, (s, mx, my) => {
+        // v9.62.0 资源小镇核心十字路与小镇↔工业区/主城联络土路享有最高优先级，豁免 T01 波前与支路拦截！
+        if (s.isTownCoreCross || s.isTownAccessRoad) return 'buildable';
         const ws = this.gen.getWaveScore(mx, my, s.tier, this.activeCorridors);
         if (this.timeline && this.timeline.isAt('T01') && s.tier === 'minor') return 'skip';
         let nearActVillage = false;
@@ -694,7 +710,8 @@
           const vh = this.field.hubs[hIdx];
           if (vh && Math.hypot(mx - vh.x, my - vh.y) < 290) { nearActVillage = true; break; }
         }
-        if (!nearActVillage && ws > this.builtR) return 'skip';
+        const mhC0 = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+        if (!nearActVillage && Math.hypot(mx - mhC0.x, my - mhC0.y) > 180 && ws > this.builtR) return 'skip';
 
         const mhC = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
         const dCore = Math.hypot(mx - mhC.x, my - mhC.y);
@@ -793,6 +810,15 @@
       const oh = this.field.hubs[hubIdx];
       if (!oh) return;
       this._unlockedTradeHubIdx.add(hubIdx);
+      // v9.70.0 废弃旧版突兀出现的土路商道：直接使用新版蓝图规划连接资源小镇的弯曲土路，并激活村庄生长！
+      const pf = this.playerFactory;
+      if (pf && pf.enabled) {
+        if (this._activatedHubIndices) this._activatedHubIndices.add(hubIdx);
+        if (this.gen && this.gen.activateHubHorizon) {
+          this.gen.activateHubHorizon({ x: oh.x, y: oh.y, role: 'village' });
+        }
+        return;
+      }
 
       const mh = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
       const dirLen = Math.hypot(oh.x - mh.x, oh.y - mh.y) || 1;
@@ -854,6 +880,8 @@
     _buildMedievalFarmAccessRoads() {
       if (this._farmRoadsBuilt) return;
       this._farmRoadsBuilt = true;
+      // v9.70.0 玩家工业区蓝图土路体系启用时，不再突兀刷出旧版随机农田土路！
+      if (this.playerFactory && this.playerFactory.active) return;
       // 自动寻找当前随机资源小村之间的 2 个最大空旷角度扇区，绝不与任意资源干道并行重叠！
       const hubAngles = [];
       for (let i = 1; i < (this.field.hubs || []).length; i++) {
@@ -1032,7 +1060,16 @@
 
       const innerPoly = window.PolyClip.insetConvexPoly(wallVerts, 14);
       const outerPoly = window.PolyClip.insetConvexPoly(wallVerts, -14);
-      this.medievalWall = { birthT: 0, verts: wallVerts, avgRadius, gates: this.medievalGates, builtSides: 1 };
+      // v9.66.0 围墙全段必须先出蓝图（builtSides: 0），由橙色马车运建材 + 粉色工人逐段砌筑！
+      const initBuiltSides = this._fastOneShot ? wallVerts.length : 0;
+      this.medievalWall = {
+        birthT: 0,
+        verts: wallVerts,
+        avgRadius,
+        gates: this.medievalGates,
+        builtSides: initBuiltSides,
+        sideProgress: new Array(wallVerts.length).fill(initBuiltSides > 0 ? 1 : 0),
+      };
       this.field.medievalWallRef = { verts: wallVerts, innerPoly, outerPoly, gates: this.medievalGates };
 
       this._clipMedievalRoadsByWall(innerPoly, outerPoly);
@@ -1253,8 +1290,21 @@
       if (hasT04) {
         if (!this.medievalWall) {
           this._buildDynamicNonCircularMedievalWall();
+          const pfz0 = this.field && this.field.playerFactory;
+          if (!this._fastOneShot && pfz0 && pfz0.active && pfz0.resourceGateEnabled && pfz0.enqueueMedievalWallSites) {
+            pfz0.enqueueMedievalWallSites(this);
+          }
         } else if (this.medievalWall.builtSides < this.medievalWall.verts.length) {
-          this.medievalWall.builtSides = Math.min(this.medievalWall.verts.length, this.medievalWall.builtSides + 2);
+          const pfz = this.field && this.field.playerFactory;
+          if (this._fastOneShot || !pfz || !pfz.active || !pfz.resourceGateEnabled || !pfz.enqueueMedievalWallSites) {
+            this.medievalWall.builtSides = Math.min(this.medievalWall.verts.length, this.medievalWall.builtSides + 2);
+            if (this.medievalWall.sideProgress) {
+              for (let wi = 0; wi < this.medievalWall.builtSides; wi++) this.medievalWall.sideProgress[wi] = 1;
+            }
+          } else {
+            // v9.66.0 正常演进下由玩家工业区按蓝图逐段派发马车运石料 + 粉色工人砌筑，绝不凭空跳过蓝图！
+            pfz.enqueueMedievalWallSites(this);
+          }
         }
         if (this.medievalWall && this.medievalWall.builtSides >= 4 && !this._farmlandLanesPlanned) {
           this._planMedievalFarmlandEnclosures();
@@ -1385,6 +1435,7 @@
       const eVer = (this.field.highwayNet && this.field.highwayNet.edgesVersion) || 0;
       const curWaveVer = (((this._corridorsVersion || 0) * 1009) ^ (fVer * 37) ^ (this.activeCorridors.length << 12) ^ (Math.round((this.field._matureOuterBoost || 0) * 1000) << 4) ^ (eVer * 13));
       const res = this.scheduler.stepBuildStreets(this, false, (s, mx, my) => {
+        if (s.isTownCoreCross || s.isTownAccessRoad) return 'buildable';
         let ws;
         if (s._wsVer === curWaveVer) {
           ws = s._wsVal;
@@ -1948,6 +1999,7 @@
       if (!this.medievalWall) this._buildDynamicNonCircularMedievalWall();
       if (this.medievalWall) {
         this.medievalWall.builtSides = this.medievalWall.verts.length;
+        if (this.medievalWall.sideProgress) this.medievalWall.sideProgress.fill(1);
         let sumR = 0;
         const mhH = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
         for (const v of this.medievalWall.verts) sumR += Math.hypot(v.x - mhH.x, v.y - mhH.y);
@@ -1982,6 +2034,8 @@
             const insideWall = wallVerts ? pointInPoly(mid.x, mid.y, wallVerts) : (Math.hypot(mid.x, mid.y) <= this.historicCoreRadius);
             if (insideWall) {
               const preserved = inPreservedSector(mid.x, mid.y);
+              const wantAsphaltIn = Boolean(!preserved && (r.tier === 'major' || r.tier === 'arterial'));
+              const segCntIn = Math.max(1, cur.length - 1);
               this.medievalRoadsArchive.push({
                 id: `med_arch_${this.medievalRoadsArchive.length}`,
                 tier: r.tier,
@@ -1989,11 +2043,14 @@
                 eraTag: 'medieval',
                 insideWall: true,
                 preservedHistoric: preserved,
-                upgraded: false,
+                upgraded: Boolean(wantAsphaltIn && this._fastOneShot),
+                needsAsphaltUpgrade: Boolean(wantAsphaltIn && !this._fastOneShot),
+                asphaltUpgraded: wantAsphaltIn ? new Uint8Array(segCntIn).fill(this._fastOneShot ? 1 : 0) : null,
                 upgradePriority: (r.tier === 'major' ? 3 : r.tier === 'arterial' ? 2 : 1) + (preserved ? -5 : 0),
               });
             } else if (outerMode === 'inherit_arterial' && (r.tier === 'major' || r.tier === 'arterial')) {
               // 城外旧郊主干/次干直接升格为现代城市主干道（无缝沿用，零隔离带！）
+              const segCntOut = Math.max(1, cur.length - 1);
               this.medievalRoadsArchive.push({
                 id: `med_outer_up_${this.medievalRoadsArchive.length}`,
                 tier: 'major',
@@ -2001,8 +2058,10 @@
                 eraTag: 'inherited_outer',
                 insideWall: false,
                 preservedHistoric: false,
-                upgraded: true,
-                upgradePriority: 0,
+                upgraded: Boolean(this._fastOneShot),
+                needsAsphaltUpgrade: !this._fastOneShot,
+                asphaltUpgraded: new Uint8Array(segCntOut).fill(this._fastOneShot ? 1 : 0),
+                upgradePriority: 2,
               });
               inheritedOuterSeeds.push({ x: mid.x, y: mid.y });
             }

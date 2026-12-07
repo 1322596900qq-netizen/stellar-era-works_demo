@@ -604,6 +604,7 @@
           addBiEdge(tr.pts[k].x, tr.pts[k].y, tr.pts[k + 1].x, tr.pts[k + 1].y, isMed ? 'medieval' : 'arterial');
         }
       }
+      // v9.52.0 工厂区引脚、铁路站与高速联络线已 100% 原生并入 sim.plannedSegments / sim.railNet / sim.timedHighways
       for (const hw of (sim.timedHighways || [])) {
         if (!hw || !hw.pts || hw.pts.length < 2) continue;
         let last = hw.pts[0];
@@ -645,7 +646,18 @@
                 for (let eIdx = 0; eIdx < nd.out.length; eIdx++) {
                   if (edges[nd.out[eIdx]].v === j) { conn = true; break; }
                 }
-                if (!conn) { bestD2 = d2; bestJ = j; }
+                if (!conn) {
+                  // BUG-22 修复：断头缝合严禁跨河/跨海造隐形水桥！检测 25%/50%/75% 是否触水
+                  let wet = false;
+                  if (field && field.terrain && field.terrain.isRoadBlocked) {
+                    for (const frac of [0.25, 0.5, 0.75]) {
+                      const sx = nd.x + (o.x - nd.x) * frac;
+                      const sy = nd.y + (o.y - nd.y) * frac;
+                      if (field.terrain.isRoadBlocked(sx, sy, 6)) { wet = true; break; }
+                    }
+                  }
+                  if (!wet) { bestD2 = d2; bestJ = j; }
+                }
               }
             }
           }
@@ -1027,7 +1039,7 @@
       }
     }
 
-    _syncContinuousTripAgents(tripRoutes, hasHw, isMed) {
+    _syncContinuousTripAgents(tripRoutes, hasHw, isMed, sim = null) {
       if (!tripRoutes.length) return;
 
       // v9.47.0 64组分片加持下单城直接支持 1.5 万～3 万人全量实名市民建档！
@@ -1057,9 +1069,35 @@
       };
       const flowKey = { car: 'carFlow', truck: 'truckFlow', ped: 'pedFlow' };
       const isColdStart = roster.length === 0;
+      // v9.70.0 根治跨阶段/跳转时代行人清零：只要已有真实可通勤走廊(tripRoutes>0)且城市已建 >=16 段，绝不因工业区外迁/暂未连通将全城行人清零！
+      const pf = sim && sim.playerFactory;
+      const builtSegsNow = (sim && sim.stats) ? (sim.stats.builtSegs || 0) : 0;
+      const isTrueEmptyColdStart = Boolean(isMed && builtSegsNow < 16 && roster.length === 0);
+      const factoryConnected = (!isTrueEmptyColdStart || !pf || !pf.active)
+        ? true
+        : (pf.isConnectedToCityRoadNet ? pf.isConnectedToCityRoadNet(sim) : true);
+      if (!factoryConnected) {
+        targets.car = 0;
+        targets.truck = 0;
+        targets.ped = 0;
+      } else {
+        targets.truck = 0; // 货运统一由 playerFactory 物流/多点配货车队负责
+      }
 
-      for (const mode of ['car', 'truck', 'ped']) {
-        const diff = targets[mode] - curCounts[mode];
+      // BUG-19 修复：市民名册严禁分配 'truck'（货车/马车归属独立物流车队，绝不会开回住宅区！）
+      for (const mode of ['car', 'ped']) {
+        let diff = targets[mode] - curCounts[mode];
+        // 若此前有因临时降额被标为 retireOnArrival 的市民，优先撤销退休标签，杜绝跨时代后被误清零！
+        if (diff > 0) {
+          for (let i = 0; i < roster.length && diff > 0; i++) {
+            const ag = roster[i];
+            if (ag.mode === mode && ag.retireOnArrival) {
+              ag.retireOnArrival = false;
+              curCounts[mode]++;
+              diff--;
+            }
+          }
+        }
         if (diff > 0) {
           const fk = flowKey[mode];
           const cands = tripRoutes.filter((r) => r[fk] > 0.2 && r.goEdges.length >= 2 && r.backEdges.length >= 2);
@@ -1335,6 +1373,7 @@
       this._dtTraffic = isHalted ? 0 : (dt * effMult);
       this._simClock += this._dtTraffic;
       if (!isHalted) this._realClock += dt;
+      if (sim.playerFactory && sim.playerFactory.stepLogistics) sim.playerFactory.stepLogistics(sim, this._dtTraffic, isHalted);
 
       // Speed-adaptive diurnal wave
       const targetAmp = sp <= 5 ? 0.25 : 0.0;
@@ -1643,7 +1682,7 @@
             this.stats.tazMatrixBytes = sh.tazTimeMatrix.byteLength;
             this.stats.msaDone = true;
 
-            this._syncContinuousTripAgents(tripRoutes, this.stats.hasHighways, isMedNow);
+            this._syncContinuousTripAgents(tripRoutes, this.stats.hasHighways, isMedNow, sim);
             this._shadow = null;
           } else {
             sh.accumCar.fill(0);
@@ -1796,13 +1835,18 @@
         ctx.stroke();
       }
 
-      // 4. 火车：橙色矩形条（全 LOD 保留）
+      // 4. 火车：橙色矩形条（全 LOD 保留，含城市铁路网 + 玩家工厂内部货运站多向输出货轨！）
+      const allRailLines = [];
+      if (sim && !sim.isMedieval && sim.railNet && sim.railNet.showRail !== false && sim.railNet.lines) {
+        for (const rl of sim.railNet.lines) allRailLines.push(rl);
+      }
+
       let trainCount = 0;
-      if (sim && sim.railNet && sim.railNet.showRail !== false && sim.railNet.lines && sim.railNet.lines.length) {
+      if (allRailLines.length) {
         const tLenPx = Math.max(15, Math.min(44, 64 * z));
         const tWidPx = Math.max(3.5, Math.min(8.5, 9.5 * z));
-        for (let li = 0; li < sim.railNet.lines.length; li++) {
-          const line = sim.railNet.lines[li];
+        for (let li = 0; li < allRailLines.length; li++) {
+          const line = allRailLines[li];
           const pts = line.pts;
           if (!pts || pts.length < 3) continue;
           const totalLen = line.lengthM || this._polyLen(pts);
@@ -1830,7 +1874,7 @@
 
       // 5. 轮船/轮渡：黄色厚矩形（全 LOD 保留）
       let shipCount = 0;
-      if (sim && sim.maritimeNet && sim.maritimeNet.showMaritime !== false && sim.maritimeNet.lanes && sim.maritimeNet.lanes.length) {
+      if (sim && !sim.isMedieval && sim.maritimeNet && sim.maritimeNet.showMaritime !== false && sim.maritimeNet.lanes && sim.maritimeNet.lanes.length) {
         const sLenPx = Math.max(11, Math.min(26, 36 * z));
         const sWidPx = Math.max(6.8, Math.min(16, 21 * z));
         for (let li = 0; li < sim.maritimeNet.lanes.length; li++) {

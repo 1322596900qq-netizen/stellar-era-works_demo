@@ -261,8 +261,8 @@
 
   <div class="hw-lab-bar" id="eraTerrainBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
     <span style="color:#94a3b8;font-size:12px;padding:0 4px;white-space:nowrap;">演进地形:</span>
-    <button class="btn active" data-eraterrain="flat">🌾 纯平原(原版)</button>
-    <button class="btn" data-eraterrain="bay">⚓ 海湾山脉</button>
+    <button class="btn" data-eraterrain="flat">🌾 纯平原(原版)</button>
+    <button class="btn active" data-eraterrain="bay">⚓ 海湾山脉</button>
     <button class="btn" data-eraterrain="inland_hills">🏔 内陆山水(山+湖)</button>
   </div>
 
@@ -278,6 +278,43 @@
       <button id="btnPerfClose" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:13px;padding:0 4px;">✕</button>
     </div>
     <div id="perfBody">正在采集指标...</div>
+  </div>
+
+  <div id="cityStatsPanel" style="display:none;position:fixed;top:64px;right:12px;z-index:43;width:410px;max-width:calc(100vw - 24px);background:rgba(15,23,42,0.94);border:1px solid rgba(56,189,248,0.48);border-radius:12px;padding:12px 14px;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;font-size:12px;box-shadow:0 12px 32px rgba(0,0,0,0.52);backdrop-filter:blur(8px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;border-bottom:1px solid rgba(148,163,184,0.22);padding-bottom:6px;">
+      <span style="font-weight:700;color:#38bdf8;font-size:13px;">📈 城市统计面板</span>
+      <button id="btnCityStatsClose" style="background:rgba(239,68,68,0.2);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;border-radius:6px;cursor:pointer;font-size:12px;padding:1px 7px;">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+      <div style="background:rgba(30,41,59,0.75);border:1px solid rgba(56,189,248,0.24);border-radius:8px;padding:7px 9px;">
+        <div style="color:#94a3b8;font-size:10.5px;">城市总人口</div>
+        <div id="csKpiPop" style="font-size:16px;font-weight:700;color:#38bdf8;margin-top:2px;">0 人</div>
+        <div id="csKpiPopDelta" style="font-size:10.5px;color:#94a3b8;margin-top:2px;">+0 · 峰值 0</div>
+      </div>
+      <div style="background:rgba(30,41,59,0.75);border:1px solid rgba(245,158,11,0.24);border-radius:8px;padding:7px 9px;">
+        <div style="color:#94a3b8;font-size:10.5px;">在途车辆总数</div>
+        <div id="csKpiVeh" style="font-size:16px;font-weight:700;color:#fbbf24;margin-top:2px;">0 辆</div>
+        <div id="csKpiVehBreak" style="font-size:10.5px;color:#cbd5e1;margin-top:2px;">马车 0 · 小轿车 0 · 卡车 0</div>
+      </div>
+    </div>
+    <div style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <span style="font-weight:600;color:#7dd3fc;font-size:11.5px;">👥 人口变化趋势</span>
+        <span style="font-size:10px;color:#94a3b8;">蓝线=总人口 · 黄虚线=时代节点</span>
+      </div>
+      <canvas id="csPopCanvas" style="width:100%;height:112px;display:block;border-radius:6px;"></canvas>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:4px;">
+        <span style="font-weight:600;color:#fcd34d;font-size:11.5px;">🚗 车辆变化趋势（点击图例显隐）</span>
+        <div style="display:flex;gap:6px;font-size:10.5px;">
+          <span data-cs-series="carriages" style="cursor:pointer;color:#f59e0b;font-weight:600;">● 马车</span>
+          <span data-cs-series="cars" style="cursor:pointer;color:#22c55e;font-weight:600;">● 小轿车</span>
+          <span data-cs-series="trucks" style="cursor:pointer;color:#f97316;font-weight:600;">● 卡车</span>
+        </div>
+      </div>
+      <canvas id="csVehCanvas" style="width:100%;height:118px;display:block;border-radius:6px;"></canvas>
+    </div>
   </div>
 
   <div class="dock">
@@ -310,6 +347,19 @@
       <button class="btn" data-speed="30">×30</button>
       <button class="btn" data-speed="50">×50</button>
       <button class="btn active" id="btnBlueprint">📐 规划蓝图</button>
+      <select id="selJumpEra" class="btn" style="padding:4px 6px;background:rgba(15,23,42,0.92);color:#fde047;border-color:rgba(251,191,36,0.55);font-size:11.5px;">
+        <option value="T02">⏩ T02 内部加密</option>
+        <option value="T03">⏩ T03 商道与资源村</option>
+        <option value="T04">⏩ T04 闭合古城墙</option>
+        <option value="T05">⏩ T05 中世纪成熟</option>
+        <option value="T06" selected>⏩ T06 现代·工业外迁</option>
+        <option value="T07">⏩ T07 现代工业港口</option>
+        <option value="T08">⏩ T08 城际货运铁路</option>
+        <option value="T09">⏩ T09 高速与私家车</option>
+        <option value="T10">⏩ T10 二级多中心</option>
+        <option value="T11">⏩ T11 超级大都市</option>
+      </select>
+      <button class="btn accent" id="btnJumpEra">🚀 跳转时期</button>
     </div>
     <div class="row">
       <button class="btn" data-stage="1">高速+主干</button>
@@ -322,6 +372,7 @@
       <button class="btn" id="btnCross">张量十字</button>
       <button class="btn" id="btnTimeline">⏱ 时序节点</button>
       <button class="btn" id="btnPerf">📊 性能监控</button>
+      <button class="btn" id="btnCityStats" title="查看人口变化与马车/小轿车/卡车三类车辆变化折线图">📈 城市统计</button>
       <button class="btn" id="btnHwFocus">🛣 高速透视</button>
       <button class="btn accent" id="btnStreetLab">🔬 街道分类实验室</button>
       <button class="btn active" id="btnMaritimeToggle" title="海港城市专属：开关港口、远洋与港际航运航线">🚢 航运港口</button>
@@ -334,7 +385,7 @@
       <button id="btnCongestionMap" class="btn" title="BPR 流体拥堵热力图（绿畅通→红拥堵）">🌡 拥堵热力</button>
       <button id="btnTrafficFreeze" class="btn" title="冻结所有车辆与行人以便放大点选查看路线（类似天际线空格暂停）">🧊 冻结车流</button>
       <button class="btn active" id="btnRailToggle">🚆 铁路货流</button>
-      <button class="btn active" id="btnHandles">场源手柄</button>
+      <button class="btn" id="btnHandles">场源手柄</button>
     </div>
   </div>
 
@@ -354,6 +405,7 @@
   <script src="planning/rail_network.js"></script>
   <script src="planning/urban_warfare_lab.js"></script>
   <script src="planning/zoning_map.js"></script>
+  <script src="planning/player_factory_zone.js"></script>
   <script src="planning/urban_traffic_lab.js"></script>
   <!-- v9.44.0 Cities: Skylines 风格车辆/行人实时路线与目的地检视卡 -->
   <div id="agentInspectorCard" style="display:none;position:fixed;top:92px;right:10px;z-index:44;width:min(308px,calc(100vw - 20px));background:rgba(15,23,42,0.94);color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:10px 12px;box-shadow:0 12px 28px rgba(0,0,0,0.52);font-size:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);">
@@ -459,6 +511,7 @@
   <script src="simulation/road_growth.js"></script>
   <script src="rendering/road_renderer.js"></script>
   <script src="ui/presets.js"></script>
+  <script src="ui/city_stats_panel.js"></script>
   <script src="ui/app.js"></script>
     <div id="trafficMiniBar" style="display:flex;position:fixed;top:86px;left:12px;z-index:26;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:5px 10px;gap:8px;align-items:center;flex-wrap:wrap;color:#e2e8f0;font-size:11px;backdrop-filter:blur(8px);max-width:calc(100vw - 24px);">
     <span id="trafficStatusTxt" style="font-weight:600;color:#7dd3fc;">🚦 交通流 M1 · 初始化中…</span>
@@ -470,6 +523,19 @@
     <button class="btn" id="btnWarReinfDef" style="padding:3px 8px;">🛡 增援守军</button>
     <button class="btn" id="btnWarReinfAtk" style="padding:3px 8px;">🔥 增援攻军</button>
     <button class="btn" id="btnWarStop" style="padding:3px 8px;">⏹ 停战</button>
+  </div>
+  <div id="eraJumpModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.80);backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:16px;">
+    <div style="width:360px;max-width:92vw;background:rgba(15,23,42,0.96);border:1.5px solid rgba(56,189,248,0.65);border-radius:14px;padding:18px 20px;color:#f8fafc;box-shadow:0 18px 48px rgba(0,0,0,0.6);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <div id="eraJumpTitle" style="font-size:14.5px;font-weight:700;color:#38bdf8;">🚀 正在快速逐步推演...</div>
+        <div id="eraJumpPct" style="font-size:18px;font-weight:800;color:#fde047;font-variant-numeric:tabular-nums;">0%</div>
+      </div>
+      <div style="width:100%;height:12px;background:rgba(51,65,85,0.85);border-radius:999px;overflow:hidden;border:1px solid rgba(148,163,184,0.3);">
+        <div id="eraJumpBar" style="width:0%;height:100%;background:linear-gradient(90deg,#38bdf8,#f59e0b,#22c55e);transition:width 0.12s ease;"></div>
+      </div>
+      <div id="eraJumpStatus" style="margin-top:10px;font-size:12px;color:#cbd5e1;line-height:1.5;">正在初始化推演环境...</div>
+      <div style="margin-top:8px;font-size:11px;color:#94a3b8;">真实张量场道路 + 功能区划 + 工业外迁 + 人口车辆全量落地计算中，请稍候</div>
+    </div>
   </div>
 </body>
 </html>

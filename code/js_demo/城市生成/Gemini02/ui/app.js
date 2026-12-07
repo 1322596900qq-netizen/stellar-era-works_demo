@@ -13,6 +13,8 @@
     const gen = new window.StreamlineRoadGenerator(field, { halfW: 2150, halfH: 1800 });
     const sim = new window.PureRoadGrowthSim(field, gen);
     const renderer = new window.PureRoadRenderer(canvas, field, sim);
+    const cityStatsPanel = window.CityStatsPanel ? new window.CityStatsPanel() : null;
+    window.__roadLab = { field, sim, renderer };
     const hwLab = new window.HighwayLabController(field);
     renderer.hwLab = hwLab;
     const streetLab = new window.StreetTypologyLabController(field);
@@ -330,6 +332,7 @@
       gen.bounds = p.bounds;
       roadParams = { ...p.roadParams };
       playerPlan.clear();
+      if (cityStatsPanel) cityStatsPanel.reset();
       planDirty = false;
       p.setup(field);
       sim.rebuildFromTensorField(roadParams);
@@ -408,6 +411,7 @@
           if (typeof refreshWarfareTxt === 'function') refreshWarfareTxt();
           if (typeof refreshTrafficTxt === 'function') refreshTrafficTxt();
           if (typeof refreshAgentInspector === 'function') refreshAgentInspector();
+          if (cityStatsPanel) cityStatsPanel.sample(sim);
           logicMs = performance.now() - tL0;
           const tR0 = performance.now();
           renderer.render();
@@ -611,6 +615,7 @@
         dragHandle.x = wpt.x;
         dragHandle.y = wpt.y;
         sim.rebuildFromTensorField(roadParams);
+        if (cityStatsPanel) cityStatsPanel.reset();
         updateHUD(); renderer.render();
         return;
       }
@@ -930,6 +935,136 @@
     bindToggle('btnEnvelope', 'showEnvelope');
     bindToggle('btnCross', 'showCrossField');
     bindToggle('btnHandles', 'showHandles');
+
+    // v9.59.0 一键快速逐步推演跳转任意时期（阻塞进度条弹窗 0%→100%，真实计算道路+划区+工业区+人口车辆全量落地）
+    let eraJumping = false;
+    function runFastForwardToEra(targetEraId) {
+      if (eraJumping || !sim || !sim.timeline) return Promise.resolve(false);
+      eraJumping = true;
+      paused = true;
+      if (btnPause) { btnPause.textContent = '▶ 开始生长'; btnPause.classList.add('active'); }
+
+      const modal = document.getElementById('eraJumpModal');
+      const titleEl = document.getElementById('eraJumpTitle');
+      const pctEl = document.getElementById('eraJumpPct');
+      const barEl = document.getElementById('eraJumpBar');
+      const statusEl = document.getElementById('eraJumpStatus');
+
+      const stages = sim.timeline.stages || [];
+      const targetIdx = Math.max(1, stages.findIndex((s) => s.id === targetEraId));
+      const targetStage = stages[targetIdx] || { id: targetEraId, name: targetEraId };
+
+      const setProgress = (pct, msg) => {
+        const p = Math.max(0, Math.min(100, Math.round(pct)));
+        if (pctEl) pctEl.textContent = `${p}%`;
+        if (barEl) barEl.style.width = `${p}%`;
+        if (statusEl && msg) statusEl.textContent = msg;
+      };
+
+      if (modal) modal.style.display = 'flex';
+      if (titleEl) titleEl.textContent = `🚀 正在逐步推演至 ${targetStage.id} ${targetStage.name || ''}`;
+      setProgress(2, '正在准备快速推演状态...');
+
+      // 若当前已超过目标时期，先重置重演以保证从头真实逐步推演到目标时期
+      const curIdx0 = stages.findIndex((s) => s.id === (sim.timeline.current && sim.timeline.current.id));
+      if (curIdx0 > targetIdx || (sim.timeline.hasReached && sim.timeline.hasReached(targetEraId) && curIdx0 === targetIdx)) {
+        sim.rebuildFromTensorField(roadParams);
+      }
+
+      sim._fastOneShot = true;
+      if (sim.playerFactory && sim.playerFactory.activeBuildSites) sim.playerFactory.activeBuildSites.length = 0;
+      let stepCount = 0;
+      const maxMonths = targetIdx >= 9 ? 360 : (targetIdx >= 6 ? 260 : 140);
+
+      return new Promise((resolve) => {
+        const finalizeLanding = () => {
+          sim._fastOneShot = false;
+          setProgress(92, '正在落地 DCEL 城市功能区划...');
+          setTimeout(() => {
+            if (sim.zoningMap && sim.zoningMap.updateFromSim) sim.zoningMap.updateFromSim(sim, true);
+            setProgress(95, '正在落地工业区外迁、资源小镇与物流车队...');
+            setTimeout(() => {
+              if (sim.playerFactory && sim.playerFactory.syncFromSim) {
+                sim.playerFactory.syncFromSim(sim);
+                for (let k = 0; k < 10; k++) sim.playerFactory.stepLogistics(sim, 0.2, false);
+              }
+              setProgress(98, '正在构建路网拓扑并落地人口与车辆...');
+              setTimeout(() => {
+                const tl = sim.traffic || sim.trafficLab;
+                if (tl) {
+                  // v9.70.0 若精准跳转至 T06，保留中世纪旧路处于「沥青升级蓝图描边态」以便现场观察逐段翻修！
+                  if (targetEraId === 'T06' && sim.medievalRoadsArchive && sim.medievalRoadsArchive.length) {
+                    for (const r of sim.medievalRoadsArchive) {
+                      if (r && r.asphaltUpgraded && !r.preservedHistoric) {
+                        r.upgraded = false;
+                        r.needsAsphaltUpgrade = true;
+                        r.asphaltUpgraded.fill(0);
+                      }
+                    }
+                  }
+                  if (sim.playerFactory) sim.playerFactory._connectedCacheTick = -1;
+                  // 强制完整跑完影子拓扑建图与市民池落地（最多 90 切片），杜绝跳时代后 0 行人！
+                  for (let f = 0; f < 90; f++) {
+                    if (tl.step) tl.step(sim, 0.10, 1);
+                    if (!tl._shadow && tl.citizens && tl.citizens.length > 0 && tl.tripAgents && tl.tripAgents.length > 0 && f >= 18) break;
+                  }
+                }
+                if (cityStatsPanel) cityStatsPanel.sample(sim, true);
+                updateHUD();
+                renderer.render();
+                const pop = (tl && tl.stats) ? tl.stats.population : 0;
+                const built = (sim.stats && sim.stats.builtSegs) || 0;
+                setProgress(100, `推演完成！已落地 ${sim.timeline.current.id} · 已建道路 ${built} 段 · 人口 ${pop} 人`);
+                setTimeout(() => {
+                  if (modal) modal.style.display = 'none';
+                  eraJumping = false;
+                  // v9.68.0 跳转落地后自动恢复演进运行（杜绝跳转 T06 等时期后停在暂停态看起来像逻辑卡死！）
+                  paused = false;
+                  if (btnPause) { btnPause.textContent = '⏸ 暂停'; btnPause.classList.remove('active'); }
+                  showToast(`✅ 已跳转并落地至 ${sim.timeline.current.id}（道路 ${built} 段 · 人口 ${pop} 人）`);
+                  resolve(true);
+                }, 160);
+              }, 20);
+            }, 20);
+          }, 20);
+        };
+
+        const runSlice = () => {
+          const sliceSize = 3;
+          for (let k = 0; k < sliceSize; k++) {
+            if (sim.timeline.hasReached(targetEraId) || stepCount >= maxMonths) break;
+            sim.stepMonth();
+            if (cityStatsPanel) cityStatsPanel.sample(sim, true);
+            stepCount++;
+          }
+          const curId = (sim.timeline.current && sim.timeline.current.id) || 'T01';
+          const curIdx = Math.max(0, stages.findIndex((s) => s.id === curId));
+          const stageFrac = Math.min(1, curIdx / Math.max(1, targetIdx));
+          const monthFrac = Math.min(0.95, stepCount / Math.max(12, maxMonths * 0.65));
+          const pct = Math.min(90, Math.max(5, Math.round((stageFrac * 0.72 + monthFrac * 0.28) * 90)));
+          const built = (sim.stats && sim.stats.builtSegs) || 0;
+          setProgress(pct, `当前阶段 ${curId} · 第 ${sim.totalMonths} 月 · 已建道路 ${built} 段`);
+
+          if (sim.timeline.hasReached(targetEraId) || stepCount >= maxMonths) {
+            finalizeLanding();
+          } else {
+            setTimeout(runSlice, 12);
+          }
+        };
+        setTimeout(runSlice, 20);
+      });
+    }
+
+    const btnJumpEraEl = document.getElementById('btnJumpEra');
+    const selJumpEraEl = document.getElementById('selJumpEra');
+    if (btnJumpEraEl) {
+      btnJumpEraEl.addEventListener('click', () => {
+        const targetId = selJumpEraEl ? selJumpEraEl.value : 'T06';
+        runFastForwardToEra(targetId);
+      });
+    }
+    if (window.__roadLab) { window.__roadLab.jumpToEra = runFastForwardToEra; window.__roadLab.cityStats = cityStatsPanel; }
+
     const btnTimeline = document.getElementById('btnTimeline');
     const tlPanel = document.getElementById('timelinePanel');
     const btnCloseTl = document.getElementById('btnCloseTimeline');
