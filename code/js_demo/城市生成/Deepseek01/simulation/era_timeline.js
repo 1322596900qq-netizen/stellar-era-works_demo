@@ -162,7 +162,7 @@
           const reqSegs = bay ? 650 : 1500;
           const reqMon = bay ? 12 : 18;
           const innerBuilt = countInnerModernBuilt(sim, 3200);
-          return (mAge >= reqMon && innerBuilt >= reqSegs) || mAge >= 180;
+          return mAge >= reqMon && innerBuilt >= reqSegs;
         },
         getProgress(sim) {
           const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
@@ -170,7 +170,7 @@
           const reqSegs = bay ? 650 : 1500;
           const reqMon = bay ? 12 : 18;
           const innerBuilt = countInnerModernBuilt(sim, 3200);
-          return `主城外扩 ${innerBuilt}/${reqSegs} 段 · 现代第 ${mAge}/${reqMon} 月 · 兜底 ${Math.min(180, mAge)}/180 月`;
+          return `主城外扩 ${innerBuilt}/${reqSegs} 段 · 现代第 ${mAge}/${reqMon} 月`;
         },
       },
       {
@@ -216,7 +216,8 @@
           // 海湾地形受大面积海峡水域挤压：高新达 2.2km+1副中心，或在 T09 稳健发育满 180 月且高速网成型后进入 T10（解锁海港船坞/铁路/第三核）
           const t09Obj = sim.timeline && sim.timeline.stages.find((x) => x.id === 'T09');
           const stay = sim.totalMonths - ((t09Obj && t09Obj.triggerMonth) || sim.totalMonths);
-          return (p1.exists && p1.diamM >= 2200 && p1.ownL2 >= 1) || (stay >= 180 && (sim.timedHighways || []).length >= 24);
+          // 兜底必须按“50× 下的真实建设时间”给足：180 月在空中只有几秒，会直接跳过 T09。
+          return (p1.exists && p1.diamM >= 2200 && p1.ownL2 >= 1) || (stay >= 600 && (sim.timedHighways || []).length >= 24);
         },
         getProgress(sim) {
           const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
@@ -224,7 +225,7 @@
           const bay = isBayActive(sim);
           const t09Obj = sim.timeline && sim.timeline.stages.find((x) => x.id === 'T09');
           const stay = sim.totalMonths - ((t09Obj && t09Obj.triggerMonth) || sim.totalMonths);
-          const fb = bay ? ` · 兜底 ${Math.min(180, stay)}/180 月` : '';
+          const fb = bay ? ` · 兜底 ${Math.min(600, stay)}/600 月` : '';
           return p1.exists
             ? `高新直径 ${km}/3.00km · 归属二级中心 ${p1.ownL2}/2 · 高速 ${(sim.timedHighways || []).length} 段${fb}`
             : `等待立项第二一级中心 · 资金 ${Math.round(sim.treasury || 0)}${fb}`;
@@ -244,13 +245,13 @@
           const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
           const age = sim.totalMonths - (sim._t10EnterMonth || sim.totalMonths);
           const hw = sim.timedHighways ? sim.timedHighways.length : 0;
-          return (p1Cnt >= 2 && age >= 6 && hw >= 6) || age >= 24;
+          return (p1Cnt >= 2 && age >= 6 && hw >= 6) || age >= 600;
         },
         getProgress(sim) {
           const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
           const age = sim.totalMonths - (sim._t10EnterMonth || sim.totalMonths);
           const hw = sim.timedHighways ? sim.timedHighways.length : 0;
-          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `一级中心 ${p1Cnt + 1}/3 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''} · 兜底 ${Math.min(24, age)}/24 月`;
+          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `一级中心 ${p1Cnt + 1}/3 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''} · 兜底 ${Math.min(600, age)}/600 月`;
         },
       },
       {

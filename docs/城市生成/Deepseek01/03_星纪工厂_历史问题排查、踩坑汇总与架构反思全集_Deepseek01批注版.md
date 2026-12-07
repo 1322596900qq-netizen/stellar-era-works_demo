@@ -281,6 +281,9 @@
 | P1-3 | 高 | 商品满仓但一辆商品车都不发 | 连通图漏 `sim.playerRoads`；商品派车被 `connected` 硬门控；无商业区静默拒发 | 已修复 |
 | P2-1～5 | 中 | T02/T03/T04/T07/T09/T10 进度文案与判定不一致 | 分母硬编码、空数组 `every()`、兜底不显示 | 已修复 |
 | P2-6 | 中 | T08 主城已 1800+/1100，但“双通道走廊”长期 1/2 | 海湾/天险几何上第二条地面走廊可能永远无法形成，`canAdvance` 没有兜底 | 已修复 |
+| P0-4 | 致命 | 中世纪转现代后除交通外城市不长大；T11 交通/铁路/港口都有，建成区仍是核心一小块 | `isCurrentBatchComplete()` 在 `inProgressSiteCount>0` 时恒 false；v9.70 工地常驻导致 `builtR/horizonR` 永久冻结在 T08 半径 | 已修复 |
+| P0-5 | 致命 | 50× 下 T07 没建几段就进 T08，T09/T10 也被瞬间跳过 | 时代兜底按“月”计：T07 180、T09 180、T10 24，50× 下只有几秒；T07 兜底还是本轮新加的 | 已修复 |
+| P0-6 | 致命 | T07 434/650 冻结 60s+，只剩 4 个非道路工地、建材车跑 13km 跨海 | 非道路工地被计入 activeSiteCnt，把 _stallMonths 和 isCurrentBatchComplete 永久清零/阻塞 | 已修复 |
 
 ### 4.2 对 BUG-25 的延伸：同类“调度饥饿”在 T11 复发
 
@@ -306,6 +309,9 @@ BUG-25 记录的是“资源小镇长土路占满 16 个工地槽位饿死主城
   - `_stallMonths`：只有真有工地/在途段才清零，`ringLocked` 不再清零。
 - `simulation/road_growth.js`
   - `builtR` 增加“批次 ≥80% + 无活跃工地 + 连续 2 月”兜底外扩；
+  - **P0-4 现代外扩节拍**：`isCurrentBatchComplete()` 在实体工地常驻时恒 false，`builtR/horizonR` 会冻结；新增 `pacedExpand`，现代期按“建成段增量 ≥80 + 6 个月未外扩”推进 `builtR`（步长 0.024），跳时代快进仍走 0.028 快速外扩；
+  - **P0-5 时代兜底按 50× 重标定**：T07 删除 180 月兜底，T09/T10 兜底改为 600 月，避免几秒内跨过现代城建阶段；
+  - **P0-6 区分道路/非道路工地**：新增 `activeRoadSiteCnt`/`inProgressRoadSiteCount`，非道路工地不再清零 stall、不再阻塞 `isCurrentBatchComplete()` 和现代外扩。
   - `addPlayerRoads()/clearPlayerRoads()` 触发交通影子图 `markDirty()`。
 - `planning/urban_traffic_lab.js`
   - `_startShadowBuild()` 纳入 `sim.playerRoads`，修复“地图上有路、系统说没路”。

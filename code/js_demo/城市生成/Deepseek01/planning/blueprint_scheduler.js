@@ -114,8 +114,9 @@
     }
 
     isCurrentBatchComplete() {
-      // BUG-21 修复：只要仍有在建施工工地（inProgressSiteCount > 0），严禁提前放行新蓝图或跨时代！
-      if (this.inProgressSiteCount > 0) return false;
+      // BUG-21 修复：只要仍有“道路类”在建施工工地（inProgressRoadSiteCount > 0），严禁提前放行新蓝图或跨时代！
+      // 非道路工地（城墙/沥青/小镇附属）不参与路网批次完成判定，否则跨海运输一跑就是几十秒，会把现代外扩永久钉死。
+      if (this.inProgressRoadSiteCount > 0) return false;
       return this.buildableRoadCount === 0 || this._stallMonths >= 4;
     }
 
@@ -374,7 +375,11 @@
       // 80% 完工门控 + v9.67.0 防死锁自愈：若已释放可建段为 0 且当前在建工地为 0（如旧批次残段被波前过滤），立即放行下一微批次！
       const curActiveSites = (!sim._fastOneShot && sim.playerFactory && sim.playerFactory.active && sim.playerFactory.activeBuildSites)
         ? sim.playerFactory.activeBuildSites.length : 0;
-      const needEmergencyRelease = (releasedActiveSegs.length === 0 && curActiveSites === 0);
+      const curActiveRoadSites = curActiveSites
+        ? sim.playerFactory.activeBuildSites.filter((st) => !!st.seg).length : 0;
+      // 非道路工地（跨海运输的城墙/沥青/小镇附属）不能阻止紧急微批次释放；
+      // 否则会出现“道路工地 0、当前批次全部被波前过滤、只剩 4 个非道路工地”时永久空转。
+      const needEmergencyRelease = (releasedActiveSegs.length === 0 && curActiveRoadSites === 0);
       if (!sim._fastOneShot && (batchRatio >= 0.80 || needEmergencyRelease) && unreleasedByRoad.size > 0) {
         const releasedNow = this._releaseNextMicroBatch(sim, isMedieval, Array.from(unreleasedByRoad.values()), hub0);
         if (releasedNow > 0) {
@@ -438,22 +443,27 @@
 
       const activeSiteCnt = (!sim._fastOneShot && sim.playerFactory && sim.playerFactory.active && sim.playerFactory.activeBuildSites)
         ? sim.playerFactory.activeBuildSites.length : 0;
+      // 非道路工地（城墙/沥青/小镇附属）不能代表“路网还在推进”；它们可能正在跑 10km+ 跨海运输，却把 stall 永久清零。
+      const activeRoadSiteCnt = activeSiteCnt
+        ? sim.playerFactory.activeBuildSites.filter((st) => !!st.seg).length : 0;
       this.inProgressSiteCount = activeSiteCnt;
+      this.inProgressRoadSiteCount = activeRoadSiteCnt;
       this.buildableRoadCount = byRoad.size + inProgressRoadIds.size;
       if (byRoad.size === 0) {
-        this.buildingNowCount = activeSiteCnt > 0 ? Math.max(1, inProgressRoadIds.size) : 0;
+        this.buildingNowCount = activeRoadSiteCnt > 0 ? Math.max(1, inProgressRoadIds.size) : 0;
         if (ringLockedCount > 0) {
           this.buildableRoadCount = Math.max(1, ringLockedCount + inProgressRoadIds.size);
         }
-        // P0-2：只有“真的还有工地在建”才清零 stall；仅仅有 ringLocked 未释放段时也要累计，4 个月后触发 builtR 自愈。
-        this._stallMonths = (activeSiteCnt > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
+        // P0-2：只有“真的还有道路工地在建”才清零 stall；非道路工地不算。
+        this._stallMonths = (activeRoadSiteCnt > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
         return { builtStreets: 0, remainingRoads: this.buildableRoadCount };
       }
 
       const matureGroups = Array.from(byRoad.values()).filter((g) => g.matureSegs.length > 0);
       if (!matureGroups.length) {
         this.buildingNowCount = 0;
-        this._stallMonths = 0;
+        // 同理：没有成熟道路组时，非道路工地不能阻止 stall 累加，否则会像本轮 T07 一样冻结 60s+。
+        this._stallMonths = (activeRoadSiteCnt > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
         return { builtStreets: 0, remainingRoads: byRoad.size };
       }
 
@@ -568,11 +578,14 @@
       }
       const postActiveSites = (!sim._fastOneShot && sim.playerFactory && sim.playerFactory.active && sim.playerFactory.activeBuildSites)
         ? sim.playerFactory.activeBuildSites.length : 0;
+      const postRoadSites = postActiveSites
+        ? sim.playerFactory.activeBuildSites.filter((st) => !!st.seg).length : 0;
       this.inProgressSiteCount = postActiveSites;
+      this.inProgressRoadSiteCount = postRoadSites;
       const totalRem = rem + inProgressRoadIds.size + (ringLockedCount > 0 ? 1 : 0);
       this.buildableRoadCount = totalRem;
-      this.buildingNowCount = builtStreets + (postActiveSites > 0 ? 1 : 0);
-      this._stallMonths = (builtAny || postActiveSites > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
+      this.buildingNowCount = builtStreets + (postRoadSites > 0 ? 1 : 0);
+      this._stallMonths = (builtAny || postRoadSites > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
       return { builtStreets, remainingRoads: totalRem };
     }
 

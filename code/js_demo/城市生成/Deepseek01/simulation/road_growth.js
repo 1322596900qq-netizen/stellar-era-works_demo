@@ -1535,10 +1535,25 @@
       const noActiveSite = !(this.playerFactory && this.playerFactory.activeBuildSites && this.playerFactory.activeBuildSites.length);
       const expandFallback = noActiveSite && this.scheduler && this.scheduler.lastBatchCompletionPct >= 80
         && (this.totalMonths - (this._lastBuiltRExpandMonth || 0) >= 2);
-      if (this._fastOneShot || this.scheduler.isCurrentBatchComplete() || expandFallback) {
+      // P0-4 现代空间外扩节拍：v9.70 实体工地常驻后 isCurrentBatchComplete() 因 inProgressSiteCount>0 永远为 false，
+      // builtR/horizonR 会被永久锁死在 T08 半径（实测 T11 240 秒恒为 0.586/0.622）。
+      // 这里按“实际建成段增量”给受控外扩节拍：每多建 80 段就外扩 0.024，保证 50× 下城市随建设可见长大。
+      const builtNow = (this.stats && this.stats.builtSegs) || 0;
+      const builtSinceExpand = builtNow - (this._builtAtLastExpand || 0);
+      const modernAge = this.totalMonths - (this._eraModernStartMonth || 0);
+      const pacedExpand = !this.isMedieval
+        && this.builtR < 0.945
+        && modernAge > 24
+        && (this.totalMonths - (this._lastBuiltRExpandMonth || 0) >= 6)
+        && builtSinceExpand >= 80;
+      if (this._fastOneShot || this.scheduler.isCurrentBatchComplete() || expandFallback || pacedExpand) {
         this._lastBuiltRExpandMonth = this.totalMonths;
+        this._builtAtLastExpand = builtNow;
+        const usePaced = pacedExpand && !this._fastOneShot;
+        if (usePaced) this._pacedExpandCount = (this._pacedExpandCount || 0) + 1;
         if (this.builtR < 0.945) {
-          this.builtR = Math.min(0.945, this.builtR + Math.max(delta, 0.028));
+          const step = usePaced ? 0.024 : Math.max(delta, 0.028);
+          this.builtR = Math.min(0.945, this.builtR + step);
           this.horizonR = Math.min(0.975, this.builtR + 0.036);
           this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
         } else if (!this._fastOneShot) {
