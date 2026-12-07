@@ -1473,12 +1473,12 @@
     /**
      * 50× 高速观测补建：模拟时间按照 50 倍推进，但实体工地/建材车仍受单帧物流预算限制，
      * 自然跑 6 分钟只能建 4k 段，而 jumpToEra 的直接快进能建 20k 段，导致卫星小镇只剩蓝色断线。
-     * 这里在速度 >= 20× 时，每月按倍速从已规划路段中补建一批（50× 约 30 段/月），
+     * 这里在速度 >= 10× 时，每月按倍速从已规划路段中补建一批（50× 约 30 段/月），
      * 让自然跑的城市规模与跳转预览接近；1×~5× 完全不受影响。
      */
     _stepHighSpeedCatchUp() {
       const speed = Number(this._speedMultiplier || 1);
-      if (this._fastOneShot || speed < 20 || this.isMedieval) return;
+      if (this._fastOneShot || speed < 10 || this.isMedieval) return;
       const segs = this.plannedSegments || [];
       const target = Math.min(32, Math.max(2, Math.round(speed * 0.6)));
       const maxR = Math.max(1200, (this.builtR || 0.4) * 6600);

@@ -315,7 +315,7 @@ BUG-25 记录的是“资源小镇长土路占满 16 个工地槽位饿死主城
   - **P0-5 时代兜底按 50× 重标定**：T07 删除 180 月兜底，T09/T10 兜底改为 600 月，避免几秒内跨过现代城建阶段；
   - **P0-6 区分道路/非道路工地**：新增 `activeRoadSiteCnt`/`inProgressRoadSiteCount`，非道路工地不再清零 stall、不再阻塞 `isCurrentBatchComplete()` 和现代外扩；
   - **P0-7 二级中心候选兜底**：`roadCands` 不足 8 个时，围绕 anchor 补一圈 1.65~2.75km 的地形合法候选，打破“没路→没副中心”死锁；
-  - **P0-8 50× 高速补建**：`app.js` 暴露 `sim._speedMultiplier`；`speed>=20` 时每月从已规划段中补建 `round(speed*0.6)` 段（50×→30 段/月），优先补一端已建成的段，把 20k 蓝图积压消化到 3.5k，断裂带基本消失。
+  - **P0-8 50× 高速补建**：`app.js` 暴露 `sim._speedMultiplier`；`speed>=10` 时每月从已规划段中补建 `round(speed*0.6)` 段（50×→30 段/月），优先补一端已建成的段，把 20k 蓝图积压消化到 3.5k，断裂带基本消失。
   - `addPlayerRoads()/clearPlayerRoads()` 触发交通影子图 `markDirty()`。
 - `planning/urban_traffic_lab.js`
   - `_startShadowBuild()` 纳入 `sim.playerRoads`，修复“地图上有路、系统说没路”。
