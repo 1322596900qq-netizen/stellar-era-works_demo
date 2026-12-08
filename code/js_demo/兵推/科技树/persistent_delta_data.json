@@ -1,0 +1,28 @@
+{
+  "fileName": "persistent_delta_data.json",
+  "version": "v21",
+  "updatedAt": "2026-11-29T14:23:00.815Z",
+  "eraNotes": {},
+  "regimeGlobalNote": "",
+  "techNotes": {
+    "e1_wood": {
+      "status": "keep",
+      "note": "补充配方/资源：伐木营地，锯木厂，胡林人小屋"
+    },
+    "e1_cloth": {
+      "status": "keep",
+      "note": "需要拆分为两个科技：手工业；马车与驿站\n"
+    },
+    "e2_storage2": {
+      "status": "keep",
+      "note": "需要拆分为两个科技：液体及气体存储，液体及气体管道"
+    },
+    "e3_crack": {
+      "status": "keep",
+      "note": "需要确定产物有哪些"
+    }
+  },
+  "regimeNotes": {},
+  "resNotes": {},
+  "customResources": []
+}

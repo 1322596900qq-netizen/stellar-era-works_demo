@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 · 时代一/二/三全量31条 3D 工业流水线 (PC 模块化版)</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+  <canvas id="overlayCanvas"></canvas>
+
+  <!-- Top Era Switcher + Finished Product Selector -->
+  <div class="top-bars">
+    <div class="era-bar" id="eraBar">
+      <span class="bar-label">⏳ 工业时代：</span>
+      <button class="era-tab active" data-era="1">① 时代一·中世纪(全量9条)</button>
+      <button class="era-tab" data-era="2">② 时代二·蒸汽与灯泡(全量10条)</button>
+      <button class="era-tab" data-era="3">③ 时代三·原油/传送带/飞机/火箭(全量12条)</button>
+    </div>
+    <div class="product-bar" id="productBar"></div>
+  </div>
+
+  <!-- Left Collapsible Recipe Tree Panel -->
+  <div class="panel" id="hudPanel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title" id="panelTitle">🧱 石砖 / 红砖 · 3D 产线</div>
+        <div class="panel-sub" id="panelSub">加载中...</div>
+      </div>
+      <button class="btn btn-mini" id="btnTogglePanel">收起</button>
+    </div>
+    <div class="stats-row" id="statsRow"></div>
+
+    <div class="panel-body">
+      <div class="section-title">
+        <span>从左到右 · 树状工序 (点击聚焦)</span>
+        <span style="color:#fcd34d;font-weight:400;" id="eraLogisticsBadge">无传送带</span>
+      </div>
+      <div class="step-list" id="stepList"></div>
+
+      <div class="hint">
+        时代一：🚶搬运工/🛒推车/🐂牛车 · 时代二：🚂窄轨蒸汽矿车/🚛蒸汽货车<br />
+        时代三：🛢️原油流体管道 + ⚙️3D高架/地面橡胶传送带连续流<br />
+        PC：中键旋转 · 右键平移 · 滚轮缩放 | 手机：单指平移 · 双指缩放旋转
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Camera Pad -->
+  <div class="cam-hud">
+    <div class="cam-pad">
+      <div class="cam-row">
+        <button class="btn btn-mini active" id="btnCam3D">📐 3D斜视</button>
+        <button class="btn btn-mini" id="btnCamTopDown">🗺 电路俯视</button>
+      </div>
+      <div class="cam-row">
+        <button class="btn btn-mini" id="btnCamRotL">↺</button>
+        <button class="btn btn-mini" id="btnCamRotR">↻</button>
+        <button class="btn btn-mini" id="btnCamZoomIn">＋</button>
+        <button class="btn btn-mini" id="btnCamZoomOut">－</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inspector -->
+  <div class="inspector" id="inspector">
+    <div class="insp-head">
+      <div class="insp-title" id="inspTitle">节点名称</div>
+      <button class="btn btn-mini" id="btnCloseInsp">✕</button>
+    </div>
+    <div class="insp-desc" id="inspDesc"></div>
+    <div class="insp-kv"><span>工序层级</span><span id="inspStage" style="color:#fcd34d;"></span></div>
+    <div class="insp-kv"><span>当前状态</span><span id="inspStatus" style="color:#38bdf8;"></span></div>
+    <div class="insp-kv"><span>输入缓冲</span><span id="inspInputs"></span></div>
+    <div class="insp-kv"><span>输出库存</span><span id="inspOutputs"></span></div>
+    <div class="insp-kv"><span>人力周期</span><span id="inspWorkers"></span></div>
+    <div class="insp-actions">
+      <button class="btn btn-mini accent" id="btnBoostNode">📦 补充中转原料</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Bottom Control Dock -->
+  <div class="dock">
+    <button class="btn active" id="btnPause">⏸ 暂停</button>
+    <button class="btn" id="btnReset">↺ 重播</button>
+    <button class="btn" data-speed="1">×1</button>
+    <button class="btn active" data-speed="2">×2</button>
+    <button class="btn" data-speed="5">×5</button>
+    <button class="btn" data-speed="10">×10</button>
+    <button class="btn accent" id="btnTheme">🔌 切电路蓝图</button>
+    <button class="btn active" id="btnGrid">⊞ 规整网格</button>
+    <button class="btn active" id="btnArrows">➔ 流向脉冲</button>
+    <button class="btn active" id="btnLabels">🏷 节点标签</button>
+  </div>
+
+  <script src="core/math3d.js"></script>
+  <script src="core/era_recipes.js"></script>
+  <script src="simulation/pcb_layout.js"></script>
+  <script src="simulation/pipeline_sim.js"></script>
+  <script src="rendering/webgl_engine.js"></script>
+  <script src="rendering/mesh_library.js"></script>
+  <script src="rendering/scene_renderer.js"></script>
+  <script src="ui/app.js"></script>
+</body>
+</html>
