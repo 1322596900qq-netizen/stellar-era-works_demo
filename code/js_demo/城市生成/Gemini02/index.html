@@ -3,13 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</title>
+  <title>星纪工厂 Gemini02 · 科技树与二级工业区探索版</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
     .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+    .te-panel {
+      position: fixed; top: 136px; left: 12px; width: 410px; max-width: calc(100vw - 24px);
+      max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.48); border-radius: 14px;
+      padding: 10px 12px; color: #e2e8f0; z-index: 28; display: none;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); font-size: 11.5px;
+    }
+    .te-panel.open { display: block; }
+    .te-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .te-tabs { display: flex; gap: 4px; margin: 6px 0 8px; }
+    .te-tab { flex: 1; padding: 5px 6px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.28); background: rgba(30,41,59,0.7); color: #cbd5e1; cursor: pointer; font-size: 11px; font-weight: 600; }
+    .te-tab.active { background: rgba(14,116,144,0.65); color: #f0f9ff; border-color: #38bdf8; }
+    .te-kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+    .te-kpi { background: rgba(30,41,59,0.72); border: 1px solid rgba(148,163,184,0.2); border-radius: 8px; padding: 5px 7px; }
+    .te-kpi-lbl { font-size: 10px; color: #94a3b8; }
+    .te-kpi-val { font-size: 12.5px; font-weight: 700; color: #38bdf8; margin-top: 1px; font-variant-numeric: tabular-nums; }
+    .te-era-hdr { font-size: 11px; font-weight: 700; color: #fde047; margin: 8px 0 4px; padding-top: 6px; border-top: 1px solid rgba(148,163,184,0.18); }
+    .te-era-hdr:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    .te-tech-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .te-tech-card {
+      padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.22);
+      background: rgba(30,41,59,0.58); transition: border-color 0.15s, background 0.15s;
+    }
+    .te-tech-card.done { border-color: rgba(16,185,129,0.6); background: rgba(6,78,59,0.32); }
+    .te-tech-card.active { border-color: #fbbf24; background: rgba(120,53,15,0.42); box-shadow: 0 0 0 1px rgba(251,191,36,0.35); }
+    .te-tech-card.avail { border-color: rgba(56,189,248,0.65); background: rgba(12,74,110,0.35); cursor: pointer; }
+    .te-tech-card.avail:hover { border-color: #7dd3fc; background: rgba(14,116,144,0.52); }
+    .te-tech-card.locked { opacity: 0.56; }
+    .te-res-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 0; border-bottom: 1px dashed rgba(148,163,184,0.12); }
+    .te-bar-bg { width: 76px; height: 5px; background: rgba(51,65,85,0.9); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
+    .te-bar-fill { height: 100%; background: #38bdf8; border-radius: 999px; }
+    .te-card { background: rgba(30,41,59,0.62); border: 1px solid rgba(148,163,184,0.2); border-radius: 8px; padding: 6px 8px; margin-bottom: 5px; }
     .param-panel {
-      position: fixed; top: 82px; left: 12px; right: 12px; max-width: 370px;
-      max-height: 68vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      position: fixed; top: 136px; left: 12px; right: 12px; max-width: 370px;
+      max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
       background: rgba(15, 23, 42, 0.93); backdrop-filter: blur(12px);
       border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 14px;
       padding: 12px 14px; color: #e2e8f0; z-index: 25; display: none;
@@ -99,19 +132,60 @@
     .tl-item.active .tl-badge { color: #fbbf24; }
     .tl-desc { color: #94a3b8; font-size: 10.5px; margin-top: 2px; }
     .tl-prog { color: #38bdf8; font-size: 10.5px; margin-top: 3px; font-weight: 600; }
+  
+    .panel.ui-collapsed .panel-sub,
+    .panel.ui-collapsed .hud-stats,
+    .panel.ui-collapsed #btnTogglePanel { display: none !important; }
+    .panel.ui-collapsed { padding: 6px 10px !important; width: auto !important; }
+    .dock.ui-collapsed .row { display: none !important; }
+    .dock.ui-collapsed { padding: 4px 10px !important; width: auto !important; }
+    body.zen-ui-hidden .panel,
+    body.zen-ui-hidden .param-panel,
+    body.zen-ui-hidden .dock,
+    body.zen-ui-hidden #trafficMiniBar,
+    body.zen-ui-hidden #activeTechStrip,
+    body.zen-ui-hidden #techEconomyPanel,
+    body.zen-ui-hidden #timelinePanel,
+    body.zen-ui-hidden #perfPanel,
+    body.zen-ui-hidden #cityStatsPanel { display: none !important; }
+    #btnZenUI {
+      position: fixed; top: 10px; right: 10px; z-index: 60;
+      background: rgba(15, 23, 42, 0.90); border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #e0f2fe; border-radius: 999px; padding: 5px 11px; font-size: 11.5px;
+      font-weight: 700; cursor: pointer; backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.42);
+    }
+    #btnZenUI.active { background: rgba(14, 116, 144, 0.94); border-color: #fde047; color: #fef08a; }
+    .mini-collapse-btn {
+      background: rgba(51, 65, 85, 0.82); border: 1px solid rgba(148, 163, 184, 0.45);
+      color: #cbd5e1; border-radius: 5px; padding: 2px 7px; font-size: 10.5px;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .mini-collapse-btn:hover { background: rgba(71, 85, 105, 0.96); color: #fff; }
   </style>
 </head>
 <body>
+  <div id="bpDebugLegend" style="display:none;position:fixed;top:48px;right:10px;z-index:55;background:rgba(15,23,42,0.93);border:1px solid #38bdf8;border-radius:10px;padding:8px 11px;color:#e2e8f0;font-size:11.5px;line-height:1.6;box-shadow:0 8px 24px rgba(0,0,0,0.45);backdrop-filter:blur(8px);min-width:220px;">
+    <div style="font-weight:700;color:#38bdf8;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;">
+      <span>🔬 蓝图算法 Debug 视图</span>
+      <button id="btnCloseBpDebug" style="background:none;border:none;color:#fca5a5;cursor:pointer;font-size:12px;">✕</button>
+    </div>
+    <div><span style="display:inline-block;width:12px;height:3px;background:#0ea5e9;vertical-align:middle;margin-right:5px;"></span><b>蓝色虚线</b>：已规划蓝图 (<span id="dbgBpReleased">0</span> 段)</div>
+    <div><span style="display:inline-block;width:12px;height:3px;background:#a855f7;vertical-align:middle;margin-right:5px;"></span><b>紫色实线</b>：未规划潜路 (<span id="dbgBpUnrel">0</span> 段)</div>
+    <div id="dbgBpMeta" style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.25);color:#cbd5e1;font-size:10.5px;">波前 builtR: 0.00 / horizonR: 0.00</div>
+    <canvas id="bpTrendChart" width="264" height="82" style="display:block;margin-top:6px;border-radius:6px;background:rgba(2,6,23,0.78);border:1px solid rgba(148,163,184,0.28);"></canvas>
+  </div>
+  <button id="btnZenUI" title="一键隐藏/显示全部UI面板，查看100%纯净地图">👁 隐藏UI</button>
   <canvas id="roadCanvas"></canvas>
 
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div class="panel-title">张量场纯道路实验室 v9.26 · 核打击+50%半径与吸引度降级按需重建</div>
-        <div class="panel-sub" id="hudPreset">🏰 阶段 I · 稀疏非对称起步 + 探索干道</div>
+        <div class="panel-title">星纪工厂 Gemini02 · 科技树与二级工业区</div>
+        <div class="panel-sub" id="hudPreset">🏰 科技驱动 · 初始拓荒（人力搬运 · 0马车）</div>
         <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
       </div>
-      <button class="btn" id="btnTogglePanel">展开参数</button>
+      <div style="display:flex;gap:4px;align-items:center;"><button class="btn" id="btnTogglePanel">展开参数</button><button class="mini-collapse-btn" id="btnCollapseMainPanel" title="收起/展开顶部状态栏">▾ 收起</button></div>
     </div>
   </div>
 
@@ -196,8 +270,37 @@
     <div><span class="hw-dot" style="background:#10b981;"></span>IC 菱形上下口（接主干道）</div>
   </div>
   <div class="timeline-panel" id="timelinePanel">
-    <div class="tl-head"><span>⏱ 城市演进时序节点（T01–T10）</span><button class="btn" id="btnCloseTimeline" style="padding:2px 7px;font-size:10px;">收起</button></div>
+    <div class="tl-head"><span>⏱ 时代观测节点（T01–T11 · 仅上层观看）</span><button class="btn" id="btnCloseTimeline" style="padding:2px 7px;font-size:10px;">收起</button></div>
     <div id="timelineList"></div>
+  </div>
+  <div class="te-panel" id="techEconomyPanel">
+    <div class="te-head">
+      <span style="font-weight:700;color:#38bdf8;font-size:12.5px;">🔬 科技树与资源经济中枢</span>
+      <div style="display:flex;gap:4px;">
+        <button class="btn active" id="btnAutoResearch" style="padding:2px 7px;font-size:10.5px;">🤖 自动研发:开</button>
+        <button class="btn" id="btnCloseTechEconomy" style="padding:2px 7px;font-size:10.5px;">收起</button>
+      </div>
+    </div>
+    <div style="background:rgba(30,41,59,0.72);border:1px solid rgba(56,189,248,0.28);border-radius:8px;padding:6px 8px;margin-bottom:6px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;">
+        <span id="teActiveTechTxt" style="color:#fde047;font-weight:700;">正在初始化科研...</span>
+        <span id="teRpRateTxt" style="color:#7dd3fc;">0 RP/月</span>
+      </div>
+      <div style="height:6px;background:rgba(51,65,85,0.9);border-radius:999px;overflow:hidden;">
+        <div id="teResearchBar" style="height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#fbbf24);transition:width 0.15s;"></div>
+      </div>
+    </div>
+    <div class="te-kpi-grid">
+      <div class="te-kpi"><div class="te-kpi-lbl">人口 / 供粮上限</div><div class="te-kpi-val" id="teKpiPop">0 / 0</div></div>
+      <div class="te-kpi"><div class="te-kpi-lbl">手搓载具 / 物流</div><div class="te-kpi-val" id="teKpiFleet">人力搬运</div></div>
+      <div class="te-kpi"><div class="te-kpi-lbl">手工工坊岗位</div><div class="te-kpi-val" id="teKpiJobs">0 岗</div></div>
+    </div>
+    <div class="te-tabs">
+      <button class="te-tab active" data-tetab="tech">🔬 科技树</button>
+      <button class="te-tab" data-tetab="stock">📦 仓储与载具</button>
+      <button class="te-tab" data-tetab="towns">⚒ 工坊与小镇</button>
+    </div>
+    <div id="teBody"></div>
   </div>
   <div class="toast" id="toast"></div>
 
@@ -317,7 +420,7 @@
     </div>
   </div>
 
-  <div class="dock">
+  <div class="dock" id="mainDock"><div style="display:flex;justify-content:center;margin-bottom:4px;"><button class="mini-collapse-btn" id="btnCollapseDock" style="padding:2px 12px;font-size:11px;color:#7dd3fc;border-color:rgba(56,189,248,0.5);">🔽 收起工具栏</button></div>
     <div class="row">
       <button class="btn active" data-preset="era_evolution">⏳ 中世纪→现代演进</button>
       <button class="btn" data-preset="medieval">🏰 纯中世纪古城</button>
@@ -347,6 +450,9 @@
       <button class="btn" data-speed="30">×30</button>
       <button class="btn" data-speed="50">×50</button>
       <button class="btn active" id="btnBlueprint">📐 规划蓝图</button>
+      <button class="btn" id="btnDiagLogger" title="解耦诊断日志开关（默认关闭，零性能开销；开启后自动审计紫蓝图不可变性、二级连通与主城65%门控）">📋 诊断日志: 关</button>
+      <button class="btn" id="btnBlueprintDebug" title="蓝图算法Debug视图：紫色=未规划潜路，蓝色虚线=已规划蓝图，真实路面=已建道路">🔬 蓝图Debug</button>
+      <button class="btn" id="btnBlueprintFocus" title="去饱和蓝图聚焦视图：底图与已建道路灰色去饱和，高亮当前新增蓝图(蓝)与未规划潜路(紫)">🔍 蓝图聚焦</button>
       <select id="selJumpEra" class="btn" style="padding:4px 6px;background:rgba(15,23,42,0.92);color:#fde047;border-color:rgba(251,191,36,0.55);font-size:11.5px;">
         <option value="T02">⏩ T02 内部加密</option>
         <option value="T03">⏩ T03 商道与资源村</option>
@@ -362,15 +468,16 @@
       <button class="btn accent" id="btnJumpEra">🚀 跳转时期</button>
     </div>
     <div class="row">
-      <button class="btn" data-stage="1">高速+主干</button>
-      <button class="btn" data-stage="2">+次干</button>
+      <button class="btn" data-stage="1">高速</button>
+      <button class="btn" data-stage="2">一+二级</button>
       <button class="btn active" data-stage="3">全三级路网</button>
       <button class="btn active" id="btnEnvelope">边缘包络</button>
       <button class="btn active" id="btnZoneView">🗺 区域视图</button>
       <button class="btn" id="btnHeatmap">🔥 发展吸引热力图</button>
       <button class="btn" id="btnFuncHeatmap">🗺 功能叠加热力图</button>
       <button class="btn" id="btnCross">张量十字</button>
-      <button class="btn" id="btnTimeline">⏱ 时序节点</button>
+      <button class="btn accent" id="btnTechEconomy" title="打开科技树、仓库粮仓、手搓载具与资源小镇面板">🔬 科技与资源</button>
+      <button class="btn" id="btnTimeline">⏱ 时代观测</button>
       <button class="btn" id="btnPerf">📊 性能监控</button>
       <button class="btn" id="btnCityStats" title="查看人口变化与马车/小轿车/卡车三类车辆变化折线图">📈 城市统计</button>
       <button class="btn" id="btnHwFocus">🛣 高速透视</button>
@@ -389,6 +496,7 @@
     </div>
   </div>
 
+  <script src="config/economy_config.js"></script>
   <script src="core/noise.js"></script>
   <script src="core/city_event_bus.js"></script>
   <script src="core/spatial_hash.js"></script>
@@ -507,14 +615,22 @@
   <script src="field/tensor_field.js"></script>
   <script src="roads/streamlines.js"></script>
   <script src="roads/road_graph.js"></script>
+  <script src="simulation/tech_tree_engine.js"></script>
+  <script src="simulation/resource_economy.js"></script>
   <script src="simulation/era_timeline.js"></script>
+  <script src="planning/skeleton_coverage_field.js"></script>
+  <script src="simulation/diagnostic_logger.js"></script>
   <script src="simulation/road_growth.js"></script>
   <script src="rendering/road_renderer.js"></script>
   <script src="ui/presets.js"></script>
   <script src="ui/city_stats_panel.js"></script>
   <script src="ui/app.js"></script>
-    <div id="trafficMiniBar" style="display:flex;position:fixed;top:86px;left:12px;z-index:26;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:5px 10px;gap:8px;align-items:center;flex-wrap:wrap;color:#e2e8f0;font-size:11px;backdrop-filter:blur(8px);max-width:calc(100vw - 24px);">
-    <span id="trafficStatusTxt" style="font-weight:600;color:#7dd3fc;">🚦 交通流 M1 · 初始化中…</span>
+    <div id="trafficMiniBar" style="display:flex;position:fixed;top:138px;left:12px;z-index:26;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:5px 10px;gap:8px;align-items:center;flex-wrap:wrap;color:#e2e8f0;font-size:11px;backdrop-filter:blur(8px);max-width:calc(100vw - 24px);">
+    <button class="mini-collapse-btn" id="btnCollapseTrafficBar" title="收起/展开交通状态条">▾</button><span id="trafficStatusTxt" style="font-weight:600;color:#7dd3fc;">🚦 交通流 M1 · 初始化中…</span>
+  </div>
+  <div id="activeTechStrip" style="display:flex;position:fixed;top:172px;left:12px;z-index:26;background:rgba(15,23,42,0.88);border:1px solid rgba(16,185,129,0.45);border-radius:10px;padding:4px 8px;gap:6px;align-items:center;max-width:calc(100vw - 24px);overflow-x:auto;white-space:nowrap;color:#e2e8f0;font-size:11px;backdrop-filter:blur(8px);scrollbar-width:none;">
+    <button class="mini-collapse-btn" id="btnCollapseTechStrip" title="收起/展开已点科技条">▾</button><button id="btnQuickBpDebug" style="background:rgba(71,85,105,0.75);border:1px solid #94a3b8;color:#f1f5f9;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;" title="一键切换蓝图算法Debug视图（灰=未规划，蓝=蓝图）">🔬 蓝图Debug</button><button id="btnQuickTechTree" style="background:rgba(14,116,144,0.65);border:1px solid #38bdf8;color:#e0f2fe;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">🌳 科技树</button>
+    <span id="activeTechStripList" style="display:inline-flex;gap:4px;align-items:center;">正在读取已点亮科技…</span>
   </div>
   <div id="warfareMiniBar" style="display:none;position:fixed;bottom:98px;left:50%;transform:translateX(-50%);z-index:45;background:rgba(15,23,42,0.92);border:1px solid #ef4444;border-radius:10px;padding:6px 10px;gap:6px;align-items:center;flex-wrap:wrap;color:#f8fafc;font-size:12px;">
     <span id="warfareStatusTxt" style="font-weight:700;color:#fca5a5;">⚔ 城市攻防实验</span>

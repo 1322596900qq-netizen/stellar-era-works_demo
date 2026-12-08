@@ -1,252 +1,50 @@
 /**
  * @file simulation/era_timeline.js
- * @description v7.0 城市演进独立时序管理类（EraTimelineManager）。
- * 核心职责：
- * - 以声明式 10 阶段节点（T01 ~ T10）严格管理中世纪→现代演进的先后次序，彻底消除“先修商道再修城”、“从外往里修”、“未建城先修高速”等时序错乱；
- * - 每个阶段独立封装 { id, code, name, era, desc, canAdvance, getProgress, onEnter }，方便后续随时插入/扩展新时序节点；
- * - 实时记录每个节点的触发年月、状态（pending / active / done）与下一阶段量化进度，供网页「⏱ 时序节点」面板实时可视化审计。
- * @version 7.0.0
+ * @description 《星纪工厂 Gemini02》防死锁 T 时代驱动科技点亮状态机（EraTimelineManager · v10.2.0）。
+ *
+ * 核心设计：
+ * 1. 恢复由真实城市建设进度（T01–T11 时代里程碑）按节奏点亮对应科技树节点，彻底解决“科技跑太快导致城市还没建成就跨时代”的问题；
+ * 2. 严格内置防死锁护栏（永不因 activeBuildSites > 0 卡死、永不因旧 tradeRoads 数量卡死、提供停滞兜底防极端地形卡死）；
+ * 3. 兼容手动 Debug 点亮科技与时代快捷跳转（检测到手动超前点亮科技时自动同步时代指针）。
+ * @version 10.2.0
  */
-(function () {
-  /**
-   * 统计位于主城半径 rMax 内的现代已建路段数（防止被 5km 远郊小镇欺骗主城规模判断）。
-   */
-  function isBayActive(sim) {
-    return Boolean(sim && sim.field && sim.field.terrain && sim.field.terrain.bayField && sim.field.terrain.bayField.active);
-  }
+(function (global) {
+  'use strict';
 
-  function countInnerModernBuilt(sim, rMax = 3000) {
-    let cx = 0, cy = 0;
-    if (sim && sim.field && sim.field.hubs && sim.field.hubs[0]) {
-      cx = sim.field.hubs[0].x;
-      cy = sim.field.hubs[0].y;
-    }
-    let cnt = 0;
-    for (const s of (sim.plannedSegments || [])) {
-      if (s.state !== 'built') continue;
-      if (Math.hypot(s.b.x - cx, s.b.y - cy) <= rMax) cnt++;
-    }
-    return cnt;
-  }
+  // 各阶段推进门槛（已建路段 + 防死锁停滞兜底）
+  // v10.2.2 对齐 Gemini02 原版真实城建规模（自然运行 vs 快捷跳转 1:1 规模校准）
+  // 中世纪必须先完成 T01 十字起步 → T02 疏密分化(builtR>=0.42) → T03 村镇路网(>=2200段) → T04 沿疏密轮廓砌城墙合龙 → T05 稳态(>=3200段) 再进现代 T06！
+  // v10.3.0 防死锁严格三时代门槛：确保每个阶段在当前 maxHorizon 内 100% 可达成，绝不出现波前锁死！
+  const STAGE_GOALS = {
+    T01: { built: 95,    minR: 0.24, stallBuilt: 60,   stallLim: 8,  needWall: false, techEra: 'era1' },
+    T02: { built: 420,   minR: 0.42, stallBuilt: 300,  stallLim: 10, needWall: false, techEra: 'era1' },
+    T03: { built: 880,   minR: 0.53, stallBuilt: 660,  stallLim: 10, needWall: false, techEra: 'era1' },
+    T04: { built: 1350,  minR: 0.65, stallBuilt: 1000, stallLim: 12, needWall: true,  techEra: 'era1' },
+    T05: { built: 1750,  minR: 0.70, stallBuilt: 1350, stallLim: 10, needWall: false, techEra: 'era1' },
+    T06: { built: 2400,  minR: 0.32, minMainPct: 0.48, stallBuilt: 2000, stallLim: 18, needWall: false, needModern: true, techEra: 'era2' },
+    T07: { built: 3400,  minR: 0.45, minMainPct: 0.65, stallBuilt: 2900, stallLim: 20, needWall: false, needModern: true, techEra: 'era2' },
+    T08: { built: 5600,  minR: 0.60, minMainPct: 0.72, minGlobalPct: 0.50, stallBuilt: 4600, stallLim: 20, needWall: false, needModern: true, techEra: 'era2' },
+    T09: { built: 8200,  minR: 0.74, minMainPct: 0.78, minGlobalPct: 0.62, stallBuilt: 6800, stallLim: 20, needWall: false, needModern: true, techEra: 'era3' },
+    T10: { built: 11200, minR: 0.84, minMainPct: 0.85, minGlobalPct: 0.75, stallBuilt: 9200, stallLim: 24, needWall: false, needModern: true, techEra: 'era3' },
+    T11: { built: 999999, minR: 1.0, stallBuilt: 999999, stallLim: 999, needWall: false, needModern: true, techEra: 'era3' },
+  };
 
-  function createStageDefinitions() {
-    return [
-      {
-        id: 'T01',
-        code: '01',
-        name: '简单道路交会起步',
-        era: 'medieval',
-        desc: '中心十字道路起步，零商道、零外村、零城墙（建完本批蓝图再进 T02）',
-        canAdvance(sim) {
-          return sim.stats.builtSegs >= 28 && sim.isCurrentStageBlueprintsDone();
-        },
-        getProgress(sim) {
-          const rem = (sim.scheduler && sim.scheduler.buildableRoadCount) || 0;
-          return `城心已建 ${sim.stats.builtSegs}/28 段 · 待修蓝图 ${rem} 街`;
-        },
-      },
-      {
-        id: 'T02',
-        code: '02',
-        name: '中世纪疏密分化探索',
-        era: 'medieval',
-        desc: '内部密集微巷与城外二级疏密发育完毕（零蓝图残留后才进 T03）',
-        canAdvance(sim) {
-          const req = isBayActive(sim) ? 105 : 180;
-          return sim.stats.builtSegs >= req && sim.builtR >= 0.43 && sim.isCurrentStageBlueprintsDone();
-        },
-        getProgress(sim) {
-          const rem = (sim.scheduler && sim.scheduler.buildableRoadCount) || 0;
-          return `疏密路网 ${sim.stats.builtSegs}/180 段 · 待修蓝图 ${rem} 街`;
-        },
-      },
-      {
-        id: 'T03',
-        code: '03',
-        name: '一级商道连通近郊资源点',
-        era: 'medieval',
-        desc: '4 条一级商道全部铺通且 4 个近郊资源村路网建完后，才进 T04 砌城墙',
-        canAdvance(sim) {
-          const nearCount = (sim._corridorOrder || []).length || 4;
-          const skipped = (sim._skippedTradeHubIdx && sim._skippedTradeHubIdx.size) || 0;
-          const effNear = Math.max(1, nearCount - skipped);
-          const pfTownCnt = (sim.playerFactory && sim.playerFactory.enabled)
-            ? ((sim._unlockedTradeHubIdx && sim._unlockedTradeHubIdx.size) || 0) : 0;
-          const resTrades = (sim.tradeRoads || []).filter((t) => t.kind === 'resource');
-          const allTradeBuilt = (Math.max(resTrades.length, pfTownCnt) >= effNear)
-            && (sim.tradeRoads || []).every((t) => t.state === 'built');
-          const allVillagesAct = sim._activatedHubIndices.size >= effNear + 1;
-          const req = isBayActive(sim) ? 180 : 260;
-          return allTradeBuilt && allVillagesAct && sim.stats.builtSegs >= req && sim.isCurrentStageBlueprintsDone();
-        },
-        getProgress(sim) {
-          const nearCount = (sim._corridorOrder || []).length || 4;
-          const skipped = (sim._skippedTradeHubIdx && sim._skippedTradeHubIdx.size) || 0;
-          const effNear = Math.max(1, nearCount - skipped);
-          const builtTr = (sim.tradeRoads || []).filter((t) => t.kind === 'resource' && t.state === 'built').length;
-          const rem = (sim.scheduler && sim.scheduler.buildableRoadCount) || 0;
-          return `商道完工 ${builtTr}/${effNear} · 村落路网 ${sim.stats.builtSegs}/260 · 蓝图 ${rem} 街`;
-        },
-      },
-      {
-        id: 'T04',
-        code: '04',
-        name: '沿三级路网轮廓砌筑非圆城墙',
-        era: 'medieval',
-        desc: '城墙全部闭合且最外层三级稀疏农田笼络细路铺完后，才进入 T05 稳态',
-        canAdvance(sim) {
-          const wallDone = Boolean(sim.medievalWall && sim.medievalWall.builtSides >= sim.medievalWall.verts.length);
-          const lanesDone = Boolean(sim._farmlandLanesPlanned) && (sim.farmlandLanes || []).every((f) => f.state === 'built');
-          return wallDone && lanesDone && sim.isCurrentStageBlueprintsDone();
-        },
-        getProgress(sim) {
-          if (!sim.medievalWall) return '测绘密集区非圆城墙边界中…';
-          const fl = sim.farmlandLanes || [];
-          const flDone = fl.filter((f) => f.state === 'built').length;
-          return `城墙 ${sim.medievalWall.builtSides}/${sim.medievalWall.verts.length} · 农田细路 ${flDone}/${fl.length}`;
-        },
-      },
-      {
-        id: 'T05',
-        code: '05',
-        name: '中世纪古城趋于稳定',
-        era: 'medieval',
-        desc: '城墙合龙、农田笼络细路完工、零未建蓝图，中世纪稳态停留后转入现代',
-        canAdvance(sim) {
-          if (!sim.isEraEvolution) return false;
-          const t05Obj = sim.timeline.stages.find((s) => s.id === 'T05');
-          const stay = sim.totalMonths - ((t05Obj && t05Obj.triggerMonth) || sim.totalMonths);
-          return stay >= 4 && sim.isCurrentStageBlueprintsDone();
-        },
-        getProgress(sim) {
-          if (!sim.isEraEvolution) return '纯中世纪古城稳态运行中';
-          const t05Obj = sim.timeline.stages.find((s) => s.id === 'T05');
-          const stay = sim.totalMonths - ((t05Obj && t05Obj.triggerMonth) || sim.totalMonths);
-          return `中世纪稳态展示 ${Math.min(4, stay)}/4 月`;
-        },
-      },
-      {
-        id: 'T06',
-        code: '06',
-        name: '现代转型（城外升格/拆除）',
-        era: 'modern',
-        desc: '延续方案：城外旧路升格现代二级路并从全末端外延；拆除方案：拆城外旧路仅留城门大道外延',
-        onEnter(sim) {
-          if (sim.isEraEvolution && sim.eraPhase === 'medieval') {
-            sim._transitionMedievalToModern();
-          }
-        },
-        canAdvance(sim) {
-          const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
-          return mAge >= 2;
-        },
-        getProgress(sim) {
-          const mode = (sim.field.eraParams && sim.field.eraParams.outerSuburbMode) === 'clear_regrid' ? '拆除重划' : '延续升格';
-          return `已执行【${mode}】转型，开启外延`;
-        },
-      },
-      {
-        id: 'T07',
-        code: '07',
-        name: '现代主城由内向外疏密扩张',
-        era: 'modern',
-        desc: '严格从古城外缘由内向外铺开现代主城，建够规模后才连通远郊（零高速）',
-        canAdvance(sim) {
-          const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
-          const bay = isBayActive(sim);
-          const reqSegs = bay ? 650 : 1500;
-          const reqMon = bay ? 12 : 18;
-          const innerBuilt = countInnerModernBuilt(sim, 3200);
-          return mAge >= reqMon && innerBuilt >= reqSegs;
-        },
-        getProgress(sim) {
-          const mAge = sim.totalMonths - (sim._eraModernStartMonth || 0);
-          const bay = isBayActive(sim);
-          const reqSegs = bay ? 650 : 1500;
-          const reqMon = bay ? 12 : 18;
-          const innerBuilt = countInnerModernBuilt(sim, 3200);
-          return `主城外扩 ${innerBuilt}/${reqSegs} 段 · 现代第 ${mAge}/${reqMon} 月`;
-        },
-      },
-      {
-        id: 'T08',
-        code: '08',
-        name: '卫星小镇发育与双通道走廊贯通',
-        era: 'modern',
-        desc: '至少 2 座远郊卫星镇沿张量场发育至直径 ≥500m 且与主城连通 ≥2 条地面走廊后，才解锁高速与第二一级中心',
-        canAdvance(sim) {
-          const cp = sim.getT08CorridorProgress ? sim.getT08CorridorProgress() : { totalFar: 0, readyTowns: 2, corridorTowns: 2, needTowns: 2 };
-          const bay = isBayActive(sim);
-          const minSegs = bay ? 1100 : 2100;
-          const townsOk = cp.totalFar === 0 || (cp.readyTowns >= cp.needTowns && cp.corridorTowns >= cp.needTowns);
-          return townsOk && countInnerModernBuilt(sim, bay ? 4200 : 3600) >= minSegs;
-        },
-        getProgress(sim) {
-          const cp = sim.getT08CorridorProgress ? sim.getT08CorridorProgress() : { totalFar: 0, readyTowns: 0, corridorTowns: 0, needTowns: 2 };
-          const bay = isBayActive(sim);
-          const minSegs = bay ? 1100 : 2100;
-          return `达标小镇(≥500m) ${cp.readyTowns}/${cp.needTowns} · 双通道走廊 ${cp.corridorTowns}/${cp.needTowns} · 主城 ${countInnerModernBuilt(sim, bay ? 4200 : 3600)}/${minSegs}`;
-        },
-      },
-      {
-        id: 'T09',
-        code: '09',
-        name: '第二一级中心立项与规模门槛高速',
-        era: 'modern',
-        desc: '立项高新一级中心，仅对直径 ≥1.0km 的成熟城镇/中心按需修建高速；待高新直径 ≥3.0km 且含 ≥2 座自有二级中心后进 T10',
-        canAdvance(sim) {
-          const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
-          const bay = isBayActive(sim);
-          if (!bay) return p1.exists && p1.diamM >= 3000 && p1.ownL2 >= 2;
-          // 海湾地形受大面积海峡水域挤压：高新达 2.2km+1副中心，或在 T09 稳健发育满 180 月且高速网成型后进入 T10（解锁海港船坞/铁路/第三核）
-          const t09Obj = sim.timeline && sim.timeline.stages.find((x) => x.id === 'T09');
-          const stay = sim.totalMonths - ((t09Obj && t09Obj.triggerMonth) || sim.totalMonths);
-          return (p1.exists && p1.diamM >= 2200 && p1.ownL2 >= 1) || (stay >= 180 && (sim.timedHighways || []).length >= 24);
-        },
-        getProgress(sim) {
-          const p1 = sim.getPrimaryCenterProgress ? sim.getPrimaryCenterProgress(0) : { exists: false, diamM: 0, ownL2: 0 };
-          const km = (p1.diamM / 1000).toFixed(2);
-          return p1.exists
-            ? `高新直径 ${km}/3.00km · 归属二级中心 ${p1.ownL2}/2 · 高速 ${(sim.timedHighways || []).length} 段`
-            : `等待立项第二一级中心 · 资金 ${Math.round(sim.treasury || 0)}`;
-        },
-      },
-      {
-        id: 'T10',
-        code: '10',
-        name: '第三一级中心选址与三核联动规划',
-        era: 'modern',
-        desc: '第二一级中心直径达 3km 并带 2 座自有副中心后，正式触发第三一级中心（天府）选址规划与全网高速合龙',
-        onEnter(sim) {
-          sim._t10EnterMonth = sim.totalMonths;
-          sim._nextSubcenterTryMonth = sim.totalMonths;
-        },
-        canAdvance(sim) {
-          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
-          const age = sim.totalMonths - (sim._t10EnterMonth || sim.totalMonths);
-          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
-          return (p1Cnt >= 2 && age >= 6 && hw >= 6) || age >= 24;
-        },
-        getProgress(sim) {
-          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
-          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
-          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `一级中心 ${p1Cnt + 1}/3 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
-        },
-      },
-      {
-        id: 'T11',
-        code: '11',
-        name: '三核稳态与全网高速走廊合龙',
-        era: 'modern',
-        desc: '全图进入三核稳态：局部去时间化模型持续补齐未饱和辐射带，事件驱动局部灾损维护',
-        canAdvance() { return false; },
-        getProgress(sim) {
-          const hw = sim.timedHighways ? sim.timedHighways.length : 0;
-          const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
-          const rn = sim.railNet; const rCnt = (rn && rn.lines) ? rn.lines.length : 0; const ptCnt = (sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0; return `已建 ${sim.stats.builtSegs} 段 · ${p1Cnt + 1}一级中心 · 高速 ${hw} 段 · 铁路 ${rCnt} 线${ptCnt ? ` · 港口 ${ptCnt} 座` : ''}`;
-        },
-      },
-    ];
+  function buildStages() {
+    const cfg = global.STELLAR_ECONOMY_CONFIG || {};
+    const list = cfg.ERA_OBSERVER_MILESTONES || [];
+    return list.map((m) => ({
+      id: m.id,
+      code: m.code,
+      name: m.name,
+      era: m.era,
+      desc: m.desc,
+      requiredTechs: (m.requiredTechs || []).slice(),
+      goal: STAGE_GOALS[m.id] || { built: 999999, stallBuilt: 999999, stallLim: 999 },
+      status: 'pending',
+      triggerMonth: null,
+      triggerYear: null,
+      triggerMonthOfYear: null,
+    }));
   }
 
   class EraTimelineManager {
@@ -254,22 +52,18 @@
       this.stages = [];
       this.currentIndex = 0;
       this.mode = 'era_evolution';
+      this.isObserverOnly = false;
+      this._stageStayMonths = 0;
       this.reset('era_evolution');
     }
 
-    /**
-     * 按当前模式初始化时序节点列表：
-     * - era_evolution: T01 ~ T10 完整双时代 10 节点
-     * - medieval: T01 ~ T05 纯中世纪 5 节点
-     * - modern: T07 ~ T10 纯现代 4 节点
-     */
     reset(mode = 'era_evolution') {
-      this.mode = mode;
-      const all = createStageDefinitions();
-      if (mode === 'medieval') {
+      this.mode = mode || 'era_evolution';
+      const all = buildStages();
+      if (this.mode === 'medieval') {
         this.stages = all.slice(0, 5);
-      } else if (mode === 'modern') {
-        this.stages = all.slice(6);
+      } else if (this.mode === 'modern') {
+        this.stages = all.slice(5);
       } else {
         this.stages = all;
       }
@@ -280,6 +74,7 @@
         this.stages[i].triggerMonthOfYear = i === 0 ? 1 : null;
       }
       this.currentIndex = 0;
+      this._stageStayMonths = 0;
     }
 
     get current() {
@@ -290,45 +85,130 @@
       return this.current ? this.current.id : 'T01';
     }
 
-    /**
-     * 判断当前演进是否已达到或越过指定节点 ID（例如 hasReached('T09')）。
-     */
     hasReached(stageId) {
       const idx = this.stages.findIndex((st) => st.id === stageId);
       if (idx < 0) return false;
       return this.currentIndex >= idx;
     }
 
-    /**
-     * 是否正处于某个指定节点。
-     */
     isAt(stageId) {
-      return this.current && this.current.id === stageId;
+      return Boolean(this.current && this.current.id === stageId);
     }
 
-    /**
-     * 每月推进检查：当当前节点满足 canAdvance(sim) 时，标记完成并严格按序进入下一节点。
-     */
-    tick(sim) {
-      const cur = this.current;
-      if (!cur) return false;
-      if (this.currentIndex < this.stages.length - 1 && cur.canAdvance && cur.canAdvance(sim)) {
-        cur.status = 'done';
-        this.currentIndex++;
-        const next = this.stages[this.currentIndex];
-        next.status = 'active';
-        next.triggerMonth = sim.totalMonths;
-        next.triggerYear = sim.year;
-        next.triggerMonthOfYear = sim.month;
-        if (next.onEnter) next.onEnter(sim);
-        return true;
+    _syncStatuses() {
+      for (let i = 0; i < this.stages.length; i++) {
+        if (i < this.currentIndex) this.stages[i].status = 'done';
+        else if (i === this.currentIndex) this.stages[i].status = 'active';
+        else this.stages[i].status = 'pending';
       }
+    }
+
+    /** 仅根据已解锁科技向前同步指针（兼容快捷跳转与手动 Debug 点亮科技） */
+    observe(sim) {
+      if (!sim || !sim.tech || !this.stages.length) return false;
+      let highestTechReached = this.currentIndex;
+      for (let i = this.currentIndex + 1; i < this.stages.length; i++) {
+        const st = this.stages[i];
+        if (st.requiredTechs && st.requiredTechs.length && sim.tech.hasAll(st.requiredTechs)) {
+          highestTechReached = i;
+          if (st.triggerMonth === null) {
+            st.triggerMonth = sim.totalMonths || 1;
+            st.triggerYear = sim.year || 1;
+            st.triggerMonthOfYear = sim.month || 1;
+          }
+        }
+      }
+      const changed = highestTechReached !== this.currentIndex;
+      if (changed) {
+        this.currentIndex = highestTechReached;
+        this._stageStayMonths = 0;
+      }
+      this._syncStatuses();
+      return changed;
+    }
+
+    _canAdvanceStage(st, sim) {
+      if (!st || !sim || this.currentIndex >= this.stages.length - 1) return false;
+      const g = st.goal || {};
+      // 防止快跳落地或单次跨阈值后在几帧内连续连跳多个时代（每个时代至少驻留 12 月供城建消化）
+      if (this._stageStayMonths < 12) return false;
+      const built = (sim.stats && sim.stats.builtSegs) || 0;
+      const stall = (sim.scheduler && sim.scheduler._stallMonths) || 0;
+      if (g.needModern && sim.isMedieval) return false;
+
+      if (g.needWall && sim.medievalWall && sim.medievalWall.verts && sim.medievalWall.verts.length >= 3) {
+        const wallDone = (sim.medievalWall.builtSides || 0) >= sim.medievalWall.verts.length;
+        // 防死锁：城墙未合龙时等待施工；若极端情况停滞超 18 月则放行防止永久卡死
+        if (!wallDone && stall < 18 && this._stageStayMonths < 48) return false;
+      }
+
+      // v10.6.0 严格校验真实主城建成率与全图建成率：绝不准主城光秃秃草地冲进 T08~T11！
+      const mat = (!sim.isMedieval && typeof sim.getMainCityMaturity === 'function') ? sim.getMainCityMaturity() : null;
+      const glob = (!sim.isMedieval && typeof sim.getGlobalBuiltRatio === 'function') ? sim.getGlobalBuiltRatio() : null;
+      const mainPctOk = !g.minMainPct || !mat || mat.pct >= g.minMainPct;
+      const globPctOk = !g.minGlobalPct || !glob || glob.ratio >= g.minGlobalPct;
+      const rOk = !g.minR || (sim.builtR || 0) >= g.minR || stall >= 10;
+      if (built >= g.built && rOk && mainPctOk && globPctOk) return true;
+      // 仅当真正无路可修（停滞超限且剩余未建蓝图极少）时才触发防死锁兜底，绝不绕过主城真实建成率！
+      const noWorkLeft = glob ? (glob.blue + glob.purple < 120) : false;
+      if ((noWorkLeft || (stall >= (g.stallLim || 18) && mainPctOk)) && built >= (g.stallBuilt || Math.floor(g.built * 0.72))) return true;
       return false;
     }
 
-    /**
-     * 导出供网页「⏱ 时序节点」面板渲染的完整状态快照。
-     */
+    /** 每月按真实城建进度推进 T 时代，并同步点亮该时代对应的科技树节点 */
+    tick(sim) {
+      if (!sim || !this.stages.length) return false;
+      // 快进切时代模式下由 jumpToEra 精准控制目标时代，避免单帧瞬间冲过目标 T 节点！
+      if (sim._fastOneShot) return this.observe(sim);
+      this._stageStayMonths++;
+
+      // 1. 先兼容手动 Debug 解锁或快进跳转带来的科技领先
+      let changed = this.observe(sim);
+
+      // 2. 按真实城建门槛推进下一 T 时代并点亮对应科技树
+      const cur = this.stages[this.currentIndex];
+      if (cur && this._canAdvanceStage(cur, sim)) {
+        this.currentIndex++;
+        this._stageStayMonths = 0;
+        const nextSt = this.stages[this.currentIndex];
+        if (nextSt) {
+          nextSt.triggerMonth = sim.totalMonths || 1;
+          nextSt.triggerYear = sim.year || 1;
+          nextSt.triggerMonthOfYear = sim.month || 1;
+          if (sim.tech && typeof sim.tech.unlockForMilestone === 'function') {
+            sim.tech.unlockForMilestone(nextSt.id, sim);
+          }
+        }
+        changed = true;
+      }
+
+      this._syncStatuses();
+      return changed;
+    }
+
+    getStageProgressPct(sim) {
+      const cur = this.current;
+      if (!cur || this.currentIndex >= this.stages.length - 1) return 100;
+      const g = cur.goal || {};
+      const built = (sim && sim.stats && sim.stats.builtSegs) || 0;
+      const prevGoal = this.currentIndex > 0 ? ((this.stages[this.currentIndex - 1].goal || {}).built || 0) : 0;
+      const span = Math.max(1, (g.built || 1) - prevGoal);
+      return Math.max(0, Math.min(99, Math.round(((built - prevGoal) / span) * 100)));
+    }
+
+    _formatStageProgress(st, nextSt, sim) {
+      const built = (sim && sim.stats && sim.stats.builtSegs) || 0;
+      if (!nextSt) {
+        const p1 = (sim && sim.subcenters ? sim.subcenters.filter((s) => s.level === 1).length : 0);
+        return `终局稳态 · 已建 ${built} 段 · ${p1 + 1}一级中心`;
+      }
+      const g = st.goal || {};
+      const wallTxt = (g.needWall && sim && sim.medievalWall && sim.medievalWall.verts)
+        ? ` · 城墙 ${sim.medievalWall.builtSides || 0}/${sim.medievalWall.verts.length}`
+        : '';
+      return `城建进度 ${built}/${g.built} 段${wallTxt} → 达成点亮 [${nextSt.id}] 科技`;
+    }
+
     getSnapshot(sim) {
       return this.stages.map((st, idx) => ({
         id: st.id,
@@ -339,10 +219,12 @@
         status: st.status,
         isCurrent: idx === this.currentIndex,
         triggerLabel: st.triggerMonth ? `第${st.triggerYear}年${st.triggerMonthOfYear}月` : '',
-        progress: idx === this.currentIndex && st.getProgress ? st.getProgress(sim) : '',
+        progress: idx === this.currentIndex
+          ? this._formatStageProgress(st, this.stages[idx + 1] || null, sim)
+          : '',
       }));
     }
   }
 
-  window.EraTimelineManager = EraTimelineManager;
-})();
+  global.EraTimelineManager = EraTimelineManager;
+})(typeof window !== 'undefined' ? window : globalThis);

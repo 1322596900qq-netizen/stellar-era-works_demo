@@ -948,10 +948,10 @@
       const fast = Boolean(sim && sim._fastOneShot);
       const active = this.lines.find((l) => l.state === 'blueprint');
       if (active) {
-        const canAfford = fast || !sim || sim.treasury === undefined || sim.treasury >= 65;
-        if (!canAfford) return;
-        if (!fast && sim && sim.treasury !== undefined) {
-          sim.treasury = Math.max(0, sim.treasury - 65);
+        // [Antigravity01] 铁路铺轨必须消耗真实钢材/木板/石料，彻底告别仅靠扣虚拟钱铺轨！
+        if (!fast && sim && sim.economy) {
+          const res = sim.economy.reserveConstructionCost('rail_seg');
+          if (!res.ok) return;
         }
         // v9.29 敌占领地铁路冻结：施工前端落入敌占区时暂停铺轨，收复后自动复工
         if (!fast && sim && sim.warfare && sim.warfare.isPointFrozenByOccupation && active.pts && active.pts.length) {
@@ -959,7 +959,7 @@
           const hp = active.pts[pIdx];
           if (hp && sim.warfare.isPointFrozenByOccupation(hp.x, hp.y)) return;
         }
-        const rate = fast ? 0.32 : 0.058; // 严格为高速 0.10/月 的 0.58× 速度比！
+        const rate = fast ? 0.32 : 0.085;
         active.buildProgress = Math.min(1.0, (active.buildProgress || 0) + rate);
         if (active.buildProgress >= 0.995) {
           active.buildProgress = 1.0;
@@ -990,10 +990,9 @@
 
       if (this._lastSyncMonth >= 0 && sim.totalMonths - this._lastSyncMonth < 10) return;
 
-      // 时序门控：必须进入 T10（综合交通枢纽修建）或 T11 才立项铁路与枢纽（绝不在 T09 高速建完前抢跑！）
-      const curStageId = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : null;
-      const stageReady = !curStageId || curStageId === 'T10' || curStageId === 'T11';
-      if (!stageReady) return;
+      // [Antigravity01] 铁路门控彻底改为科技树驱动（解锁 e2_train 蒸汽火车与铁路网即可立项，绝不卡 T10/T11！）
+      const railTechReady = Boolean(!sim.tech || sim.tech.hasUnlocked('e2_train'));
+      if (!railTechReady) return;
 
       this._lastSyncMonth = sim.totalMonths;
       const indZones = (sim.industrialZones && sim.industrialZones.zones) || [];
@@ -1013,14 +1012,24 @@
       }
 
       if (!assemblySc && indZones.length >= 2) {
-        const tm = this.field.terrain;
+        // v10.7.0 彻底根除海上虚空工业镇：同时校验 terrain + bayField 海域 + 四向干地！
         let bx = mainHub.x + 2650, by = mainHub.y + 1850;
         const baseA = cbdSc ? (Math.atan2(cbdSc.y - mainHub.y, cbdSc.x - mainHub.x) + Math.PI * 0.72) : 0.72;
-        for (let step = 0; step < 12; step++) {
-          const a = baseA + step * 0.35;
-          const tx = mainHub.x + Math.cos(a) * 2850;
-          const ty = mainHub.y + Math.sin(a) * 2850;
-          if (!(tm && tm.isRoadBlocked && tm.isRoadBlocked(tx, ty, 80))) { bx = tx; by = ty; break; }
+        let foundDry = false;
+        for (const distR of [2850, 3400, 2300, 4000]) {
+          for (let step = 0; step < 24; step++) {
+            const a = baseA + step * (Math.PI * 2 / 24);
+            const tx = mainHub.x + Math.cos(a) * distR;
+            const ty = mainHub.y + Math.sin(a) * distR;
+            if (this.field.isDryLandSpot ? this.field.isDryLandSpot(tx, ty, 120) : true) {
+              bx = Math.round(tx); by = Math.round(ty); foundDry = true; break;
+            }
+          }
+          if (foundDry) break;
+        }
+        if (!foundDry && this.field.findSafeDryLand) {
+          const safe = this.field.findSafeDryLand(mainHub.x + 1800, mainHub.y + 1200, 100);
+          bx = safe.x; by = safe.y;
         }
         assemblySc = {
           id: 'tianhe_assembly_center',
@@ -1031,7 +1040,7 @@
           label: '🏭 天河新区（二级组装工业中心）',
           role: 'assembly_center',
         };
-        sim.subcenters.push(assemblySc);
+        if (!sim.getMainCityMaturity || sim._fastOneShot || sim.getMainCityMaturity().readyForSubcenters) sim.subcenters.push(assemblySc);
         if (this.field.addGrid) {
           this.field.addGrid(bx, by, 1250, 1.35, 12);
           this.field.addHub(bx, by, 1200, 0.94, { role: 'industrial_zone', industrialKind: 'heavy', era: 'modern_far', label: '' });

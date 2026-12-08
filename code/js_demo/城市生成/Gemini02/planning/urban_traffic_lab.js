@@ -456,28 +456,36 @@
       const hwCnt = (sim.timedHighways && sim.timedHighways.length) || 0;
       const p1Cnt = (sim.subcenters || []).filter((s) => s.level === 1).length;
       const p2Cnt = (sim.subcenters || []).filter((s) => s.level === 2).length;
-      const stId = (sim.timeline && sim.timeline.stages && sim.timeline.stages[sim.timeline.currentIndex])
-        ? sim.timeline.stages[sim.timeline.currentIndex].id : '';
+      const tech = sim.tech;
+      const econ = sim.economy;
 
-      let pop = 0;
+      let housingPop = 0;
       let carRate = 0;
       if (isMed) {
         const wallBonus = (sim.medievalWall && sim.medievalWall.builtSides >= (sim.medievalWall.verts || []).length) ? 320 : 0;
-        pop = Math.round(280 + Math.min(1450, built * 0.55) + wallBonus);
+        housingPop = Math.round(180 + Math.min(2200, built * 1.15) + wallBonus);
         carRate = 0;
       } else {
-        const baseUrban = 2200 + Math.min(5800, built * 1.45);
-        const centerPop = p1Cnt * 3650 + p2Cnt * 720;
+        const baseUrban = 2200 + Math.min(7200, built * 1.45);
+        const centerPop = p1Cnt * 3800 + p2Cnt * 780;
         const hwPop = Math.min(2400, hwCnt * 22);
-        pop = Math.round(Math.min(24000, baseUrban + centerPop + hwPop));
-        const hasHw = hwCnt > 0 || stId === 'T09' || stId === 'T10' || stId === 'T11';
-        if (hasHw) {
-          const hwFactor = Math.min(1, hwCnt / 75);
-          const popFactor = Math.min(1, Math.max(0, (pop - 5000) / 11000));
-          carRate = 0.06 + 0.24 * hwFactor + 0.14 * popFactor;
+        housingPop = Math.round(Math.min(28000, baseUrban + centerPop + hwPop));
+        // [Antigravity01] 私家车严格受科技「内燃机与现代汽车重卡 (e3_mine2)」+ 装配厂实造私家车库存门控，绝不凭空刷车！
+        const hasCarTech = Boolean(tech && tech.hasUnlocked('e3_mine2'));
+        const craftedCars = (econ && econ.craftedFleet) ? Math.floor(econ.craftedFleet.car || 0) : 0;
+        if (hasCarTech && craftedCars > 0) {
+          const maxRate = Math.min(0.44, craftedCars / Math.max(400, housingPop * 0.25));
+          carRate = Math.max(0.02, maxRate);
         }
       }
+      // [Antigravity01] 人口 ↔ 农田/粮仓真实耦合：城市实际人口受农田与粮仓供粮上限 `foodCapPop` 约束！
+      const foodCap = (econ && econ.foodCapPop) ? econ.foodCapPop : housingPop;
+      const pop = Math.max(140, Math.min(housingPop, foodCap));
+      if (econ) econ.population = pop;
+
       this.stats.population = pop;
+      this.stats.housingCap = housingPop;
+      this.stats.foodCap = foodCap;
       this.stats.carOwnershipPct = Math.round(carRate * 100);
       this.stats.hasHighways = hwCnt > 0;
       this.stats.isMedieval = isMed;
@@ -577,6 +585,14 @@
         if (!s || s.state !== 'built' || !s.a || !s.b) continue;
         if (s.tier === 'minor' && !includeMinor) continue;
         addBiEdge(s.a.x, s.a.y, s.b.x, s.b.y, isMed ? 'medieval' : (s.tier || 'minor'));
+      }
+      // P1-3：玩家修建的短桩/接入路（sim.playerRoads）此前没有进入交通影子图，导致工厂明明有路却 connected=false、商品车发不出。
+      for (const pr of (sim.playerRoads || [])) {
+        if (!pr || !pr.pts || pr.pts.length < 2) continue;
+        const rTier = pr.tier || (isMed ? 'medieval' : 'minor');
+        for (let k = 0; k < pr.pts.length - 1; k++) {
+          addBiEdge(pr.pts[k].x, pr.pts[k].y, pr.pts[k + 1].x, pr.pts[k + 1].y, rTier);
+        }
       }
       // v9.45.2 补齐中世纪古城归档道路 + 环城林荫大道 + 升级商道：跨入 T06 现代后古城核心路网 100% 保留，绝不让车辆悬空跑在黑底上！
       for (const r of (sim.medievalRoadsArchive || [])) {
@@ -1044,12 +1060,19 @@
 
       // v9.47.0 64组分片加持下单城直接支持 1.5 万～3 万人全量实名市民建档！
       const rosterTarget = Math.min(30000, Math.max(300, Math.round(this.stats.population || 500)));
-      const carShare = hasHw ? Math.min(0.42, Math.max(0.18, (this.stats.carOwnershipPct || 22) / 100)) : 0;
+      const econ = sim && sim.economy;
+      const tech = sim && sim.tech;
+      const craftedCars = (econ && econ.craftedFleet) ? Math.floor(econ.craftedFleet.car || 0) : 0;
+      const hasCarTech = Boolean(tech && tech.hasUnlocked('e3_mine2'));
+      const ownPct = Number(this.stats.carOwnershipPct) || 0;
+      const carShare = (hasCarTech && craftedCars > 0 && ownPct > 0)
+        ? Math.min(0.42, ownPct / 100)
+        : 0;
       const truckShare = isMed ? 0.22 : 0.14;
       const pedShare = Math.max(0.35, 1.0 - carShare - truckShare);
 
       const targets = {
-        car: Math.round(rosterTarget * carShare),
+        car: carShare > 0 ? Math.min(craftedCars * 4, Math.round(rosterTarget * carShare)) : 0,
         truck: Math.round(rosterTarget * truckShare),
         ped: Math.round(rosterTarget * pedShare),
       };
@@ -1368,12 +1391,14 @@
       const dt = Math.min(0.08, Math.max(0.008, dtRealSec || 0.016));
       const isHalted = Boolean(isGlobalPaused || this.frozen || Number(speedMult) <= 0);
       const sp = isHalted ? 0 : Math.max(1, Number(speedMult) || 1);
-      const effMult = isHalted ? 0 : (Math.pow(sp, 0.88) * 1.60);
+      const effMult = isHalted ? 0 : (Math.pow(sp, 0.92) * 1.65);
       this._speedMult = sp;
       this._dtTraffic = isHalted ? 0 : (dt * effMult);
       this._simClock += this._dtTraffic;
       if (!isHalted) this._realClock += dt;
-      if (sim.playerFactory && sim.playerFactory.stepLogistics) sim.playerFactory.stepLogistics(sim, this._dtTraffic, isHalted);
+      // 施工与仓储物流时钟随倍速线性同步推进（绝不跳过建材，只是让真实运料车与工人同步加速！）
+      const dtLogistics = isHalted ? 0 : (dt * Math.max(1, sp) * 1.15);
+      if (sim.playerFactory && sim.playerFactory.stepLogistics) sim.playerFactory.stepLogistics(sim, dtLogistics, isHalted);
 
       // Speed-adaptive diurnal wave
       const targetAmp = sp <= 5 ? 0.25 : 0.0;
@@ -1525,9 +1550,11 @@
       }
       const needInitial = (this.edges.length === 0 && built >= 6);
       const segDelta = Math.abs(built - this._lastBuiltSegs);
-      if (needInitial || this._lastBuiltSegs < 0 || isMed !== this._lastEraFlag || hwCnt !== this._lastHwCount || segDelta >= Math.max(180, this._lastBuiltSegs * 0.12)) {
+      const rebuildSegTh = built > 2500 ? Math.max(240, this._lastBuiltSegs * 0.14) : Math.max(180, this._lastBuiltSegs * 0.12);
+      const rebuildCooldownMs = built > 2500 ? 6000 : 4000;
+      if (needInitial || this._lastBuiltSegs < 0 || isMed !== this._lastEraFlag || hwCnt !== this._lastHwCount || segDelta >= rebuildSegTh) {
         const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-        if (!this._shadow && (needInitial || now - this._lastRebuildTime > 4000 || this._lastBuiltSegs < 0)) {
+        if (!this._shadow && (needInitial || now - this._lastRebuildTime > rebuildCooldownMs || this._lastBuiltSegs < 0)) {
           this._lastBuiltSegs = built;
           this._lastHwCount = hwCnt;
           this._lastEraFlag = isMed;
@@ -1779,6 +1806,10 @@
           const ag = this.tripAgents[i];
           if (ag.state === 'at_work' || ag.state === 'at_home' || ag.state === 'staying' || ag.state === 'resting') continue; // 正在室内上班/购物/卸货！
           if (ag.mode === 'ped' && !showPeds) continue;
+          // v10.8.0 严禁在被当前视图层级隐藏的道路上绘制行人/车辆（彻底根除空地虚空走人！）
+          const vStage = (renderer && typeof renderer.viewStage === 'number') ? renderer.viewStage : 3;
+          if (vStage < 3 && ag.curTier === 'minor') continue;
+          if (vStage < 2 && ag.curTier === 'arterial') continue;
           if (ag.x < vx0 || ag.x > vx1 || ag.y < vy0 || ag.y > vy1) continue;
           const sp = renderer.worldToScreen(ag.x, ag.y);
           if (ag.mode === 'ped') pedPts.push(sp.x, sp.y);
@@ -1787,39 +1818,94 @@
         }
       }
 
+      // Antigravity01 性能优化：预烘焙 24x24 离屏 Sprite，将 LOD2 每帧数百次矢量 arc()+fill()+stroke() 降为纯 GPU drawImage 贴图
+      if (!this._trafficSprites && typeof document !== 'undefined') {
+        const mkDot = (fill, stroke) => {
+          const c = document.createElement('canvas');
+          c.width = 24; c.height = 24;
+          const g = c.getContext('2d');
+          g.beginPath();
+          g.arc(12, 12, 8.8, 0, Math.PI * 2);
+          g.fillStyle = fill;
+          g.fill();
+          if (stroke) {
+            g.strokeStyle = stroke;
+            g.lineWidth = 2.6;
+            g.stroke();
+          }
+          return c;
+        };
+        this._trafficSprites = {
+          ped: mkDot('#f472b6', null),
+          pedC: mkDot('#f472b6', '#0f172a'),
+          car: mkDot('#22c55e', null),
+          carC: mkDot('#4ade80', '#0f172a'),
+          truck: mkDot('#f97316', null),
+          truckC: mkDot('#fb923c', '#0f172a'),
+        };
+      }
+      const spBank = this._trafficSprites;
+
       ctx.save();
       if (pedPts.length) {
         const rPed = Math.max(1.8, Math.min(3.8, 2.4 * z));
-        ctx.beginPath();
-        for (let i = 0; i < pedPts.length; i += 2) {
-          ctx.moveTo(pedPts[i] + rPed, pedPts[i + 1]);
-          ctx.arc(pedPts[i], pedPts[i + 1], rPed, 0, Math.PI * 2);
+        if (spBank) {
+          const spr = drawCong ? spBank.pedC : spBank.ped;
+          const half = rPed * (12 / 8.8);
+          const sz = half * 2;
+          for (let i = 0; i < pedPts.length; i += 2) {
+            ctx.drawImage(spr, pedPts[i] - half, pedPts[i + 1] - half, sz, sz);
+          }
+        } else {
+          ctx.beginPath();
+          for (let i = 0; i < pedPts.length; i += 2) {
+            ctx.moveTo(pedPts[i] + rPed, pedPts[i + 1]);
+            ctx.arc(pedPts[i], pedPts[i + 1], rPed, 0, Math.PI * 2);
+          }
+          ctx.fillStyle = '#f472b6';
+          ctx.fill();
+          if (drawCong) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 0.8; ctx.stroke(); }
         }
-        ctx.fillStyle = '#f472b6';
-        ctx.fill();
-        if (drawCong) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 0.8; ctx.stroke(); }
       }
       if (carPts.length) {
         const rCar = Math.max(2.2, Math.min(5.0, 3.5 * z));
-        ctx.beginPath();
-        for (let i = 0; i < carPts.length; i += 2) {
-          ctx.moveTo(carPts[i] + rCar, carPts[i + 1]);
-          ctx.arc(carPts[i], carPts[i + 1], rCar, 0, Math.PI * 2);
+        if (spBank) {
+          const spr = drawCong ? spBank.carC : spBank.car;
+          const half = rCar * (12 / 8.8);
+          const sz = half * 2;
+          for (let i = 0; i < carPts.length; i += 2) {
+            ctx.drawImage(spr, carPts[i] - half, carPts[i + 1] - half, sz, sz);
+          }
+        } else {
+          ctx.beginPath();
+          for (let i = 0; i < carPts.length; i += 2) {
+            ctx.moveTo(carPts[i] + rCar, carPts[i + 1]);
+            ctx.arc(carPts[i], carPts[i + 1], rCar, 0, Math.PI * 2);
+          }
+          ctx.fillStyle = drawCong ? '#4ade80' : '#22c55e';
+          ctx.fill();
+          if (drawCong) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.0; ctx.stroke(); }
         }
-        ctx.fillStyle = drawCong ? '#4ade80' : '#22c55e';
-        ctx.fill();
-        if (drawCong) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.0; ctx.stroke(); }
       }
       if (truckPts.length) {
         const rTruck = Math.max(2.5, Math.min(5.8, 4.1 * z));
-        ctx.beginPath();
-        for (let i = 0; i < truckPts.length; i += 2) {
-          ctx.moveTo(truckPts[i] + rTruck, truckPts[i + 1]);
-          ctx.arc(truckPts[i], truckPts[i + 1], rTruck, 0, Math.PI * 2);
+        if (spBank) {
+          const spr = drawCong ? spBank.truckC : spBank.truck;
+          const half = rTruck * (12 / 8.8);
+          const sz = half * 2;
+          for (let i = 0; i < truckPts.length; i += 2) {
+            ctx.drawImage(spr, truckPts[i] - half, truckPts[i + 1] - half, sz, sz);
+          }
+        } else {
+          ctx.beginPath();
+          for (let i = 0; i < truckPts.length; i += 2) {
+            ctx.moveTo(truckPts[i] + rTruck, truckPts[i + 1]);
+            ctx.arc(truckPts[i], truckPts[i + 1], rTruck, 0, Math.PI * 2);
+          }
+          ctx.fillStyle = drawCong ? '#fb923c' : '#f97316';
+          ctx.fill();
+          if (drawCong) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.1; ctx.stroke(); }
         }
-        ctx.fillStyle = drawCong ? '#fb923c' : '#f97316';
-        ctx.fill();
-        if (drawCong) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.1; ctx.stroke(); }
       }
 
       // 3. Pinned Agent Pool
@@ -1835,23 +1921,27 @@
         ctx.stroke();
       }
 
-      // 4. 火车：橙色矩形条（全 LOD 保留，含城市铁路网 + 玩家工厂内部货运站多向输出货轨！）
+      // 4. 火车：橙色矩形条（严格要求铁路已建成且机车厂已造出至少 1 台机车！）
       const allRailLines = [];
-      if (sim && !sim.isMedieval && sim.railNet && sim.railNet.showRail !== false && sim.railNet.lines) {
-        for (const rl of sim.railNet.lines) allRailLines.push(rl);
+      const craftedLocos = (sim && sim.economy && sim.economy.craftedFleet) ? Math.floor(sim.economy.craftedFleet.locomotive || 0) : 0;
+      const hasTrainTech = Boolean(!sim || !sim.tech || sim.tech.hasUnlocked('e2_train'));
+      if (sim && !sim.isMedieval && hasTrainTech && craftedLocos > 0 && sim.railNet && sim.railNet.showRail !== false && sim.railNet.lines) {
+        for (const rl of sim.railNet.lines) {
+          if (rl && rl.state === 'built') allRailLines.push(rl);
+        }
       }
 
       let trainCount = 0;
       if (allRailLines.length) {
         const tLenPx = Math.max(15, Math.min(44, 64 * z));
         const tWidPx = Math.max(3.5, Math.min(8.5, 9.5 * z));
-        for (let li = 0; li < allRailLines.length; li++) {
+        for (let li = 0; li < allRailLines.length && trainCount < craftedLocos; li++) {
           const line = allRailLines[li];
           const pts = line.pts;
           if (!pts || pts.length < 3) continue;
           const totalLen = line.lengthM || this._polyLen(pts);
           if (totalLen < 200) continue;
-          const nTrains = Math.max(1, Math.min(3, Math.round(totalLen / 2400)));
+          const nTrains = Math.min(craftedLocos - trainCount, Math.max(1, Math.min(3, Math.round(totalLen / 2400))));
           for (let ti = 0; ti < nTrains; ti++) {
             const rawDist = (this._simClock * 68 + (ti / nTrains) * totalLen + li * 370) % (totalLen * 2);
             const dist = rawDist <= totalLen ? rawDist : (2 * totalLen - rawDist);
@@ -1872,18 +1962,20 @@
         }
       }
 
-      // 5. 轮船/轮渡：黄色厚矩形（全 LOD 保留）
+      // 5. 轮船/轮渡：黄色厚矩形（严格要求港口解锁且造船坞已建造出至少 1 艘船只！）
       let shipCount = 0;
-      if (sim && !sim.isMedieval && sim.maritimeNet && sim.maritimeNet.showMaritime !== false && sim.maritimeNet.lanes && sim.maritimeNet.lanes.length) {
+      const craftedShips = (sim && sim.economy && sim.economy.craftedFleet) ? Math.floor(sim.economy.craftedFleet.ship || 0) : 0;
+      const hasSteelShipTech = Boolean(!sim || !sim.tech || sim.tech.hasUnlocked('e2_steelship'));
+      if (sim && hasSteelShipTech && craftedShips > 0 && sim.maritimeNet && sim.maritimeNet.showMaritime !== false && sim.maritimeNet.lanes && sim.maritimeNet.lanes.length) {
         const sLenPx = Math.max(11, Math.min(26, 36 * z));
         const sWidPx = Math.max(6.8, Math.min(16, 21 * z));
-        for (let li = 0; li < sim.maritimeNet.lanes.length; li++) {
+        for (let li = 0; li < sim.maritimeNet.lanes.length && shipCount < craftedShips; li++) {
           const lane = sim.maritimeNet.lanes[li];
           const pts = lane.pts;
           if (!pts || pts.length < 3) continue;
           const totalLen = this._polyLen(pts);
           if (totalLen < 200) continue;
-          const nShips = lane.kind === 'external' ? 2 : 1;
+          const nShips = Math.min(craftedShips - shipCount, lane.kind === 'external' ? 2 : 1);
           for (let si = 0; si < nShips; si++) {
             const rawDist = (this._simClock * 32 + (si / nShips) * totalLen + li * 420) % (totalLen * 2);
             const dist = rawDist <= totalLen ? rawDist : (2 * totalLen - rawDist);

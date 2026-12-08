@@ -94,7 +94,9 @@
           for (let i = 0; i < list.length; i++) {
             const h = list[i];
             if (!h) continue;
-            if (h.isMedieval) carriages++;
+            // 早期徒步搬运工（porter）不是马车也不是卡车，严格等手搓马车后才计入马车！
+            if (h.vehicleMode === 'porter') continue;
+            if (h.vehicleMode === 'horse_cart' || (!h.vehicleMode && h.isMedieval)) carriages++;
             else trucks++;
           }
         };

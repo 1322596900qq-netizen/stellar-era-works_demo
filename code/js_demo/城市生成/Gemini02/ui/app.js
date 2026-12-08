@@ -14,7 +14,11 @@
     const sim = new window.PureRoadGrowthSim(field, gen);
     const renderer = new window.PureRoadRenderer(canvas, field, sim);
     const cityStatsPanel = window.CityStatsPanel ? new window.CityStatsPanel() : null;
-    window.__roadLab = { field, sim, renderer };
+    window.__roadLab = {
+      field, sim, renderer, cityStats: cityStatsPanel,
+      tech: sim.tech || null,
+      economy: sim.economy || null,
+    };
     const hwLab = new window.HighwayLabController(field);
     renderer.hwLab = hwLab;
     const streetLab = new window.StreetTypologyLabController(field);
@@ -100,7 +104,12 @@
       const memInfo = (performance && performance.memory && performance.memory.usedJSHeapSize)
         ? `${(performance.memory.usedJSHeapSize / 1048576).toFixed(1)} / ${(performance.memory.jsHeapSizeLimit / 1048576).toFixed(0)} MB`
         : '浏览器未开放';
-      const cacheMode = renderer.cam.zoom <= 0.42 ? `离屏贴图命中(${ps.builtCacheHits})` : '近景视口裁剪直绘';
+      const cacheMode = renderer.cam.zoom <= 0.42
+        ? `全局增量离屏缓存(${ps.builtCacheHits})`
+        : `LOD2视口高清快照(${renderer._vpRoadCacheHits || 0})`;
+      const zmInfo = sim.zoningMap
+        ? `DCEL ${(sim.zoningMap.polygons ? sim.zoningMap.polygons.length : 0)}面 · 重算 ${(sim.zoningMap._lastBuildMs || 0).toFixed(1)}ms`
+        : '';
       perfBodyEl.innerHTML =
         `<div>帧率 FPS: <b style="color:${fpsColor};">${ps.fps.toFixed(1)}</b> <span style="color:#94a3b8;">(${ps.lastFrameMs.toFixed(1)} ms/帧)</span></div>` +
         `<div>每秒计算量: <b style="color:#38bdf8;">${ps.formatSci(ps.opsPerSec)} ops/s</b></div>` +
@@ -113,6 +122,7 @@
         `<div>活跃蓝图: <b>${actLen}</b> <span style="color:#94a3b8;">/ 历史总段 ${totLen} (已建 ${builtSegs})</span></div>` +
         `<div>场 LUT(256²): <b>${hitRate}%</b> <span style="color:#94a3b8;">(烘焙 ${ps.lutBakes} 次)</span></div>` +
         `<div>道路缓存: <span style="color:#a7f3d0;">${cacheMode}</span> <span style="color:#94a3b8;">(增量+${ps.builtCacheIncDraws})</span></div>` +
+        (zmInfo ? `<div>区划缓存: <span style="color:#c4b5fd;">${zmInfo}</span></div>` : '') +
         `<div>运行态/事件: <b style="color:${sim.worldState === 'WARTIME' ? '#f87171' : (sim.worldState === 'RECONSTRUCTION' ? '#fbbf24' : '#4ade80')};">${sim.worldState || 'PEACE'}</b> <span style="color:#94a3b8;">(事件 ${sim.eventBus ? sim.eventBus.eventCount : 0} · 疏密图v${sim.targetDensityMap ? sim.targetDensityMap.version : 0})</span></div>` +
         `<div>局部饱和度: <span style="color:#93c5fd;">${(sim.regionModels || []).slice(0, 3).map(r => `${r.id}:${Math.round((r.ui || 0) * 100)}%`).join(' · ') || '初始化'}</span></div>` +
         `<div>JS 堆内存: <span style="color:#cbd5e1;">${memInfo}</span></div>`;
@@ -192,20 +202,216 @@
         return;
       }
       const s = sim.stats;
-      const hudSig = `${field.seed}|${sim.year}|${sim.month}|${s.stageLabel}|${s.diameterM}|${s.highways}|${sim._activeBuildingStreets}|${field.archetypeName || ''}`;
+      const tSnap = sim.tech ? sim.tech.getSnapshot() : null;
+      const techSig = tSnap ? `${tSnap.unlockedCount}|${tSnap.activeTechId}|${tSnap.activePct}` : '';
+      const hudSig = `${field.seed}|${sim.year}|${sim.month}|${s.stageLabel}|${s.diameterM}|${s.highways}|${sim._activeBuildingStreets}|${field.archetypeName || ''}|${techSig}`;
       if (force || hudSig !== _lastHudSig) {
         _lastHudSig = hudSig;
         const km = s.diameterM >= 1000 ? `${(s.diameterM / 1000).toFixed(2)}km` : `${s.diameterM}m`;
-        document.getElementById('hudPreset').textContent = s.stageLabel;
+        const techBadge = tSnap
+          ? ` · 🔬科技 ${tSnap.unlockedCount}/${tSnap.totalCount}${tSnap.activeTechId ? `（研发:${tSnap.activeTitle} ${tSnap.activePct}%）` : '（已全满）'}`
+          : '';
+        document.getElementById('hudPreset').textContent = `${s.stageLabel}${techBadge}`;
         const arch = field.archetypeName ? ` · ${field.archetypeName}` : '';
         const hwInfo = (!sim.isMedieval && s.highways > 0)
           ? ` · 高速${s.highways}段(3向${s.jct3Way}/4向${s.jct4Way} · IC${s.serviceICs} · 高架${s.elevatedPct}%${s.tunnelPct > 0 ? '/隧道' + s.tunnelPct + '%' : ''})`
           : '';
         const bInfo = sim._activeBuildingStreets > 0 ? ` · 施工${sim._activeBuildingStreets}街` : '';
+        const pfMode = (sim.playerFactory && sim.playerFactory.getTransportModeInfo) ? sim.playerFactory.getTransportModeInfo(sim) : null;
+        const modeInfo = pfMode ? ` · 物流:${pfMode.label}` : '';
         document.getElementById('hudStats').textContent =
-          `#${field.seed}${arch} · ${field.resourceCount || 0}资源点 · 第${sim.year}年${sim.month}月 · 直径${km}${bInfo}${hwInfo}`;
+          `#${field.seed}${arch} · ${field.resourceCount || 0}资源点 · 第${sim.year}年${sim.month}月 · 直径${km}${modeInfo}${bInfo}${hwInfo}`;
       }
       renderTimelinePanel(force);
+      renderActiveTechStrip();
+      if (typeof updateBpDebugLegend === 'function') updateBpDebugLegend();
+      renderTechEconomyPanel(force);
+    }
+
+    let _teActiveTab = 'tech';
+    let _teTechFilter = 'all'; // 'all' | 'unlocked' | 'available' | 'locked'
+    let _lastStripSig = '';
+
+    function renderActiveTechStrip() {
+      const strip = document.getElementById('activeTechStripList');
+      if (!strip || !sim || !sim.tech) return;
+      const tSnap = sim.tech.getSnapshot();
+      const sig = `${tSnap.unlockedCount}|${tSnap.activeTechId}|${tSnap.activePct}`;
+      if (sig === _lastStripSig) return;
+      _lastStripSig = sig;
+
+      const unlockedNodes = tSnap.nodes.filter((n) => n.unlocked);
+      const chips = [];
+      chips.push(`<span style="color:#34d399;font-weight:700;">已点 ${tSnap.unlockedCount}/${tSnap.totalCount}：</span>`);
+      for (const nd of unlockedNodes) {
+        chips.push(`<span style="background:rgba(6,78,59,0.75);border:1px solid rgba(16,185,129,0.6);color:#a7f3d0;border-radius:5px;padding:1px 6px;font-size:10.5px;">✅ ${nd.title}</span>`);
+      }
+      if (tSnap.activeTechId) {
+        chips.push(`<span style="background:rgba(120,53,15,0.8);border:1px solid #fbbf24;color:#fde68a;border-radius:5px;padding:1px 6px;font-size:10.5px;font-weight:700;">⚡ 研发中: ${tSnap.activeTitle} ${tSnap.activePct}%</span>`);
+      }
+      strip.innerHTML = chips.join('');
+    }
+    let _lastTeTs = 0;
+    function renderTechEconomyPanel(force = false) {
+      const panelEl = document.getElementById('techEconomyPanel');
+      if (!panelEl || !panelEl.classList.contains('open')) return;
+      const now = performance.now();
+      if (!force && now - _lastTeTs < 360) return;
+      _lastTeTs = now;
+      const tSnap = sim.tech ? sim.tech.getSnapshot() : null;
+      const eco = sim.economy ? sim.economy.getSummary() : null;
+      const cfg = window.STELLAR_ECONOMY_CONFIG || {};
+      if (!tSnap || !eco) return;
+
+      const actTxt = document.getElementById('teActiveTechTxt');
+      const rpTxt = document.getElementById('teRpRateTxt');
+      const rBar = document.getElementById('teResearchBar');
+      const btnAuto = document.getElementById('btnAutoResearch');
+      if (actTxt) {
+        actTxt.textContent = tSnap.activeTechId
+          ? `⚡ 研发中：${tSnap.activeTitle} (${tSnap.progressRP}/${tSnap.costRP} RP · ${tSnap.activePct}%)`
+          : (tSnap.unlockedCount >= tSnap.totalCount ? '✅ 全部 26 项科技已研发完成' : '⏸ 请在下方点击一项【可研发】科技');
+      }
+      if (rpTxt) rpTxt.textContent = `+${tSnap.rpPerMonth} RP/月 · ${tSnap.unlockedCount}/${tSnap.totalCount}`;
+      if (rBar) rBar.style.width = `${tSnap.activePct}%`;
+      if (btnAuto) {
+        btnAuto.classList.toggle('active', tSnap.autoResearch);
+        btnAuto.textContent = tSnap.autoResearch ? '🤖 自动研发:开' : '🖐 手动点选';
+      }
+
+      const kPop = document.getElementById('teKpiPop');
+      const kFleet = document.getElementById('teKpiFleet');
+      const kJobs = document.getElementById('teKpiJobs');
+      if (kPop) {
+        const cap = Math.round(eco.foodCapPop || 0);
+        const pop = Math.round(eco.population || 0);
+        kPop.textContent = `${pop.toLocaleString()} / ${cap.toLocaleString()}`;
+        kPop.style.color = eco.needsMoreFarmland ? '#fbbf24' : '#4ade80';
+      }
+      if (kFleet) {
+        const mode = (sim.playerFactory && sim.playerFactory.getTransportModeInfo) ? sim.playerFactory.getTransportModeInfo(sim) : { label: '徒步搬运工' };
+        kFleet.textContent = `${mode.label} (马${Math.floor(eco.fleet.horse_cart || 0)}·卡${Math.floor(eco.fleet.truck || 0)})`;
+      }
+      if (kJobs) {
+        kJobs.textContent = `${eco.stats.workshopJobs || 0} 岗 (${eco.stats.builtWorkshops || 0}/${eco.stats.totalWorkshops || 0}坊)`;
+      }
+
+      const body = document.getElementById('teBody');
+      if (!body) return;
+
+      if (_teActiveTab === 'tech') {
+        const eraTitles = { era1: '🌱 第一时代 · 农耕、基础加工与手工工坊', era2: '⚙ 第二时代 · 蒸汽钢铁、铁路与电气化', era3: '🏙 第三时代 · 石油化工、高速路与大都市' };
+        const cntAll = tSnap.nodes.length;
+        const cntUnl = tSnap.nodes.filter((n) => n.unlocked).length;
+        const cntAvail = tSnap.nodes.filter((n) => n.available || n.isActive).length;
+        const cntLock = cntAll - cntUnl - cntAvail;
+        let html = `<div style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap;">` +
+          `<button class="btn ${_teTechFilter === 'all' ? 'active' : ''}" data-techfilter="all" style="padding:2px 7px;font-size:10.5px;">全部 (${cntAll})</button>` +
+          `<button class="btn ${_teTechFilter === 'unlocked' ? 'active' : ''}" data-techfilter="unlocked" style="padding:2px 7px;font-size:10.5px;">✅ 已点亮 (${cntUnl})</button>` +
+          `<button class="btn ${_teTechFilter === 'available' ? 'active' : ''}" data-techfilter="available" style="padding:2px 7px;font-size:10.5px;">🟢 可研发 (${cntAvail})</button>` +
+          `<button class="btn ${_teTechFilter === 'locked' ? 'active' : ''}" data-techfilter="locked" style="padding:2px 7px;font-size:10.5px;">🔒 未解锁 (${cntLock})</button>` +
+        `</div>`;
+        for (const eraKey of ['era1', 'era2', 'era3']) {
+          const list = tSnap.nodes.filter((n) => {
+            if (n.era !== eraKey) return false;
+            if (_teTechFilter === 'unlocked') return n.unlocked;
+            if (_teTechFilter === 'available') return n.available || n.isActive;
+            if (_teTechFilter === 'locked') return !n.unlocked && !n.available && !n.isActive;
+            return true;
+          });
+          if (!list.length) continue;
+          html += `<div class="te-era-hdr">${eraTitles[eraKey]}</div><div class="te-tech-grid">`;
+          for (const nd of list) {
+            const cls = nd.unlocked ? 'done' : (nd.isActive ? 'active' : (nd.available ? 'avail' : 'locked'));
+            const badge = nd.unlocked ? '✅ 已点亮' : (nd.isActive ? `⚡ ${tSnap.activePct}%` : (nd.available ? '🟢 点击研发' : '🔒 未解锁'));
+            const preHtml = (nd.prereqTitles && nd.prereqTitles.length)
+              ? `<div style="font-size:9.5px;margin-top:2px;color:#94a3b8;">前置：${nd.prereqTitles.map((p) => `<span style="color:${p.done ? '#34d399' : '#f87171'};">${p.done ? '✓' : '✗'}${p.title}</span>`).join(' · ')}</div>`
+              : '';
+            const fastBtn = (nd.available || nd.isActive)
+              ? `<button data-techinstant="${nd.id}" title="Debug立即点亮该科技" style="margin-top:3px;background:rgba(251,191,36,0.2);border:1px solid rgba(251,191,36,0.55);color:#fde68a;border-radius:4px;font-size:9.5px;padding:1px 5px;cursor:pointer;">⚡ 立即点亮</button>`
+              : '';
+            html += `<div class="te-tech-card ${cls}" data-techid="${nd.id}">` +
+              `<div style="display:flex;justify-content:space-between;gap:4px;font-weight:700;color:#f8fafc;"><span>${nd.title}</span><span style="font-size:10px;color:${nd.unlocked ? '#34d399' : (nd.isActive ? '#fbbf24' : '#7dd3fc')};">${badge}</span></div>` +
+              `<div style="font-size:10px;color:#cbd5e1;margin-top:2px;">需 ${nd.costRP} RP · ${nd.desc || ''}</div>` +
+              `${preHtml}${fastBtn}` +
+            `</div>`;
+          }
+          html += '</div>';
+        }
+        body.innerHTML = html;
+      } else if (_teActiveTab === 'stock') {
+        const resDefs = cfg.RESOURCES || {};
+        const fleet = eco.fleet || {};
+        let html = `<div class="te-card">` +
+          `<div style="font-weight:700;color:#fde047;margin-bottom:4px;">🌾 粮仓与人口供粮耦合</div>` +
+          `<div style="color:#cbd5e1;line-height:1.5;">农田单元：<b>${(eco.farmUnits || 0).toFixed(1)}</b> · 粮仓上限：<b>${Math.round(eco.stats.granaryCap || 0)}</b> · 存粮可支撑 <b>${(eco.foodReserveMonths || 0).toFixed(1)}</b> 月` +
+          `${eco.needsMoreFarmland ? ' <span style="color:#fbbf24;font-weight:700;">⚠ 接近供粮上限，需扩农田/粮仓</span>' : ' <span style="color:#4ade80;">✓ 供粮充裕</span>'}</div>` +
+        `</div>`;
+        html += `<div class="te-card">` +
+          `<div style="font-weight:700;color:#fb923c;margin-bottom:4px;">🛞 手搓载具存量（零凭空刷出 · 必须先点科技再建工坊手搓）</div>` +
+          `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:11px;color:#e2e8f0;">` +
+            `<div>🚶 搬运工: <b>初始可用</b></div>` +
+            `<div>🐎 马车: <b>${Math.floor(fleet.horse_cart || 0)}</b></div>` +
+            `<div>🚚 卡车: <b>${Math.floor(fleet.truck || 0)}</b></div>` +
+            `<div>🚗 私家车: <b>${Math.floor(fleet.car || 0)}</b></div>` +
+            `<div>🚂 机车: <b>${Math.floor(fleet.locomotive || 0)}</b></div>` +
+            `<div>🚢 货轮: <b>${Math.floor(fleet.ship || 0)}</b></div>` +
+          `</div>` +
+        `</div>`;
+        const renderGroup = (title, tierFilter) => {
+          let g = `<div class="te-era-hdr">${title}</div>`;
+          for (const [rid, def] of Object.entries(resDefs)) {
+            if (def.tier !== tierFilter) continue;
+            const cur = eco.stock[rid] || 0;
+            const cap = (sim.economy && sim.economy.getStockCap) ? sim.economy.getStockCap(rid, sim.tech) : 500;
+            const pct = Math.min(100, Math.round((cur / Math.max(1, cap)) * 100));
+            const net = (eco.monthlyProd[rid] || 0) - (eco.monthlyCons[rid] || 0);
+            const netStr = net >= 0 ? `<span style="color:#4ade80;">+${net.toFixed(0)}</span>` : `<span style="color:#f87171;">${net.toFixed(0)}</span>`;
+            g += `<div class="te-res-row">` +
+              `<span style="min-width:86px;color:#f1f5f9;">${def.icon || ''} ${def.name}</span>` +
+              `<span style="font-variant-numeric:tabular-nums;color:#cbd5e1;">${Math.round(cur)}/${Math.round(cap)} (${netStr}/月)</span>` +
+              `<div class="te-bar-bg"><div class="te-bar-fill" style="width:${pct}%;background:${pct > 85 ? '#f59e0b' : '#38bdf8'};"></div></div>` +
+            `</div>`;
+          }
+          return g;
+        };
+        html += renderGroup('📦 一级资源（市级二级仓库存量 · 靠小镇采集与物流车运入）', 1);
+        html += renderGroup('🧱 二级加工品与建材（由实体工坊消耗原料生产）', 2);
+        body.innerHTML = html;
+      } else {
+        let html = `<div class="te-era-hdr">🏘 一级资源小镇（发展规模提升采集倍率 + 本地一级仓库）</div>`;
+        for (const t of (eco.towns || [])) {
+          const pct = Math.min(100, Math.round((t.warehouseStored / Math.max(1, t.warehouseCap)) * 100));
+          const stBadge = t.unlocked
+            ? `<span style="color:#4ade80;font-weight:700;">${t.levelName} (×${t.rateMult.toFixed(2)})</span>`
+            : `<span style="color:#94a3b8;">🔒 待对应科技解锁</span>`;
+          html += `<div class="te-card">` +
+            `<div style="display:flex;justify-content:space-between;"><b>${t.label}</b>${stBadge}</div>` +
+            `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:3px;font-size:10.5px;color:#94a3b8;">` +
+              `<span>镇路 ${t.builtRoadSegs}段 · 工人 ${t.workersAssigned} · 紧缺权重 ${(t.demandWeight * 100).toFixed(0)}%</span>` +
+              `<span>仓 ${t.warehouseStored}/${t.warehouseCap}</span>` +
+            `</div>` +
+            `<div class="te-bar-bg" style="width:100%;margin-top:3px;"><div class="te-bar-fill" style="width:${pct}%;background:${pct > 85 ? '#f59e0b' : '#22c55e'};"></div></div>` +
+          `</div>`;
+        }
+        html += `<div class="te-era-hdr">⚒ 城内实体工坊、手工产线、粮仓与二级仓库</div>`;
+        if (!eco.workshops || !eco.workshops.length) {
+          html += `<div style="color:#94a3b8;padding:4px;">暂无已解锁工坊（研发科技后自动出施工蓝图，由施工队到场建造）</div>`;
+        } else {
+          for (const w of eco.workshops) {
+            const badge = w.state === 'built'
+              ? `<span style="color:#4ade80;">✅ 已建成 (${w.activeEfficiency}%)</span>`
+              : (w.state === 'constructing'
+                ? `<span style="color:#fbbf24;">🚧 施工中 ${w.progress}%</span>`
+                : `<span style="color:#38bdf8;">📐 待开工蓝图</span>`);
+            html += `<div class="te-card">` +
+              `<div style="display:flex;justify-content:space-between;"><b>${w.icon || '⚒'} ${w.name}</b>${badge}</div>` +
+              `<div style="font-size:10.5px;color:#94a3b8;margin-top:2px;">提供就业：<b>${w.jobs}</b> 岗位${w.isManual ? '（手工产线）' : ''} · 累计产出：${w.totalProduced}</div>` +
+            `</div>`;
+          }
+        }
+        body.innerHTML = html;
+      }
     }
 
     function renderTimelinePanel(force = false) {
@@ -332,10 +538,10 @@
       gen.bounds = p.bounds;
       roadParams = { ...p.roadParams };
       playerPlan.clear();
-      if (cityStatsPanel) cityStatsPanel.reset();
       planDirty = false;
       p.setup(field);
       sim.rebuildFromTensorField(roadParams);
+      if (cityStatsPanel) cityStatsPanel.reset();
       paused = true;
       btnPause.textContent = '▶ 开始生长';
       btnPause.classList.add('active');
@@ -400,9 +606,12 @@
           const tL0 = performance.now();
           // v9.34.1 手机端安全预算：攻防激活时单帧仅允许 1 步（5ms 预算），切倍速绝不卡死 UI 按钮！
           const budgetMs = (sim.warfare && sim.warfare.active) ? 4 : 6;
+          // 把当前倍速暴露给模拟层：50× 时用于施工/物流吞吐补偿，避免“时间跑得比工地快”。
+          sim._speedMultiplier = speed;
           sim.stepDays(dt * speed * 18, budgetMs);
           updateHUD();
           if (sim.traffic) sim.traffic.step(sim, dt, speed);
+          if (cityStatsPanel) cityStatsPanel.sample(sim);
           if (sim.traffic && sim.traffic.followSelected && sim.traffic.selectedAgent) {
             const ag = sim.traffic.selectedAgent;
             renderer.cam.x += (ag.x - renderer.cam.x) * Math.min(1, dt * 8);
@@ -411,7 +620,6 @@
           if (typeof refreshWarfareTxt === 'function') refreshWarfareTxt();
           if (typeof refreshTrafficTxt === 'function') refreshTrafficTxt();
           if (typeof refreshAgentInspector === 'function') refreshAgentInspector();
-          if (cityStatsPanel) cityStatsPanel.sample(sim);
           logicMs = performance.now() - tL0;
           const tR0 = performance.now();
           renderer.render();
@@ -969,20 +1177,48 @@
       const curIdx0 = stages.findIndex((s) => s.id === (sim.timeline.current && sim.timeline.current.id));
       if (curIdx0 > targetIdx || (sim.timeline.hasReached && sim.timeline.hasReached(targetEraId) && curIdx0 === targetIdx)) {
         sim.rebuildFromTensorField(roadParams);
+        if (cityStatsPanel) cityStatsPanel.reset();
       }
 
       sim._fastOneShot = true;
-      if (sim.playerFactory && sim.playerFactory.activeBuildSites) sim.playerFactory.activeBuildSites.length = 0;
+      if (sim.playerFactory && sim.playerFactory.activeBuildSites) {
+        if (sim.playerFactory.cancelAllBuildSites) {
+          sim.playerFactory.cancelAllBuildSites('era-jump', sim);
+        } else {
+          for (const st of sim.playerFactory.activeBuildSites) if (st.seg) st.seg._buildSiteQueued = false;
+          sim.playerFactory.activeBuildSites.length = 0;
+        }
+      }
+
+      // Antigravity01 科技驱动快捷跳转：按 T01→targetEraId 逐个里程碑解锁对应科技并推演真实建城月数，
+      // 确保中世纪城墙/商道 → 现代转型 → 卫星镇 → 一二级副中心 → 铁路/海港/高速 → 手搓载具全量真实落地！
+      const monthsPerStage = {
+        T01: 4, T02: 7, T03: 8, T04: 8, T05: 8,
+        T06: 16, T07: 18, T08: 22, T09: 26, T10: 32, T11: 42,
+      };
+      const curIdxStart = Math.max(0, stages.findIndex((s) => s.id === (sim.timeline.current && sim.timeline.current.id)));
+      const milestoneQueue = [];
+      for (let i = curIdxStart; i <= targetIdx; i++) {
+        const sid = stages[i] ? stages[i].id : targetEraId;
+        milestoneQueue.push({ id: sid, monthsLeft: monthsPerStage[sid] || 10, unlocked: false });
+      }
+      if (!milestoneQueue.length) {
+        milestoneQueue.push({ id: targetEraId, monthsLeft: 6, unlocked: false });
+      }
+      const totalPlannedMonths = milestoneQueue.reduce((acc, m) => acc + m.monthsLeft, 0);
       let stepCount = 0;
-      const maxMonths = targetIdx >= 9 ? 360 : (targetIdx >= 6 ? 260 : 140);
+      let qIdx = 0;
 
       return new Promise((resolve) => {
         const finalizeLanding = () => {
           sim._fastOneShot = false;
+          if (sim.tech) sim.tech.unlockForMilestone(targetEraId, sim);
+          if (sim.economy && sim.economy.bootstrapForFastJump) sim.economy.bootstrapForFastJump(sim);
+          if (sim.timeline && sim.timeline.observe) sim.timeline.observe(sim);
           setProgress(92, '正在落地 DCEL 城市功能区划...');
           setTimeout(() => {
             if (sim.zoningMap && sim.zoningMap.updateFromSim) sim.zoningMap.updateFromSim(sim, true);
-            setProgress(95, '正在落地工业区外迁、资源小镇与物流车队...');
+            setProgress(95, '正在落地资源小镇、粮仓工坊与手搓物流车队...');
             setTimeout(() => {
               if (sim.playerFactory && sim.playerFactory.syncFromSim) {
                 sim.playerFactory.syncFromSim(sim);
@@ -992,36 +1228,40 @@
               setTimeout(() => {
                 const tl = sim.traffic || sim.trafficLab;
                 if (tl) {
-                  // v9.70.0 若精准跳转至 T06，保留中世纪旧路处于「沥青升级蓝图描边态」以便现场观察逐段翻修！
+                  // 若精准跳转至 T06，保留中世纪旧路处于待沥青升级态（待解锁 e3_asphalt 后真施工翻修）
                   if (targetEraId === 'T06' && sim.medievalRoadsArchive && sim.medievalRoadsArchive.length) {
                     for (const r of sim.medievalRoadsArchive) {
                       if (r && r.asphaltUpgraded && !r.preservedHistoric) {
                         r.upgraded = false;
-                        r.needsAsphaltUpgrade = true;
                         r.asphaltUpgraded.fill(0);
                       }
                     }
                   }
                   if (sim.playerFactory) sim.playerFactory._connectedCacheTick = -1;
-                  // 强制完整跑完影子拓扑建图与市民池落地（最多 90 切片），杜绝跳时代后 0 行人！
-                  for (let f = 0; f < 90; f++) {
+                  for (let f = 0; f < 240; f++) {
                     if (tl.step) tl.step(sim, 0.10, 1);
                     if (!tl._shadow && tl.citizens && tl.citizens.length > 0 && tl.tripAgents && tl.tripAgents.length > 0 && f >= 18) break;
                   }
+                  if (tl._syncContinuousTripAgents && tl.tripRoutes && tl.tripRoutes.length) {
+                    try {
+                      tl._syncContinuousTripAgents(tl.tripRoutes, !!(tl.stats && tl.stats.hasHighways), !!sim.isMedieval, sim);
+                    } catch (e) { /* 暖启动兜底失败不阻断落地 */ }
+                  }
+                  sim._trafficWarmTimedOut = !(tl.tripAgents && tl.tripAgents.length > 0);
                 }
                 if (cityStatsPanel) cityStatsPanel.sample(sim, true);
-                updateHUD();
+                updateHUD(true);
                 renderer.render();
                 const pop = (tl && tl.stats) ? tl.stats.population : 0;
                 const built = (sim.stats && sim.stats.builtSegs) || 0;
-                setProgress(100, `推演完成！已落地 ${sim.timeline.current.id} · 已建道路 ${built} 段 · 人口 ${pop} 人`);
+                const techCnt = sim.tech ? sim.tech.unlocked.size : 0;
+                setProgress(100, `推演完成！已落地 ${sim.timeline.current.id} · 科技 ${techCnt} 项 · 已建道路 ${built} 段 · 人口 ${pop} 人`);
                 setTimeout(() => {
                   if (modal) modal.style.display = 'none';
                   eraJumping = false;
-                  // v9.68.0 跳转落地后自动恢复演进运行（杜绝跳转 T06 等时期后停在暂停态看起来像逻辑卡死！）
                   paused = false;
                   if (btnPause) { btnPause.textContent = '⏸ 暂停'; btnPause.classList.remove('active'); }
-                  showToast(`✅ 已跳转并落地至 ${sim.timeline.current.id}（道路 ${built} 段 · 人口 ${pop} 人）`);
+                  showToast(`✅ 已跳转并落地至 ${sim.timeline.current.id}（科技 ${techCnt}项 · 道路 ${built}段 · 人口 ${pop}人）`);
                   resolve(true);
                 }, 160);
               }, 20);
@@ -1032,20 +1272,26 @@
         const runSlice = () => {
           const sliceSize = 3;
           for (let k = 0; k < sliceSize; k++) {
-            if (sim.timeline.hasReached(targetEraId) || stepCount >= maxMonths) break;
+            if (qIdx >= milestoneQueue.length) break;
+            const curM = milestoneQueue[qIdx];
+            if (!curM.unlocked) {
+              curM.unlocked = true;
+              if (sim.tech) sim.tech.unlockForMilestone(curM.id, sim);
+              if (sim.economy && sim.economy.bootstrapForFastJump) sim.economy.bootstrapForFastJump(sim);
+            }
             sim.stepMonth();
             if (cityStatsPanel) cityStatsPanel.sample(sim, true);
             stepCount++;
+            curM.monthsLeft--;
+            if (curM.monthsLeft <= 0) qIdx++;
           }
           const curId = (sim.timeline.current && sim.timeline.current.id) || 'T01';
-          const curIdx = Math.max(0, stages.findIndex((s) => s.id === curId));
-          const stageFrac = Math.min(1, curIdx / Math.max(1, targetIdx));
-          const monthFrac = Math.min(0.95, stepCount / Math.max(12, maxMonths * 0.65));
-          const pct = Math.min(90, Math.max(5, Math.round((stageFrac * 0.72 + monthFrac * 0.28) * 90)));
+          const pct = Math.min(90, Math.max(5, Math.round((stepCount / Math.max(1, totalPlannedMonths)) * 90)));
           const built = (sim.stats && sim.stats.builtSegs) || 0;
-          setProgress(pct, `当前阶段 ${curId} · 第 ${sim.totalMonths} 月 · 已建道路 ${built} 段`);
+          const techCnt = sim.tech ? sim.tech.unlocked.size : 0;
+          setProgress(pct, `观测阶段 ${curId} · 科技 ${techCnt}项 · 第 ${sim.totalMonths} 月 · 已建道路 ${built} 段`);
 
-          if (sim.timeline.hasReached(targetEraId) || stepCount >= maxMonths) {
+          if (qIdx >= milestoneQueue.length) {
             finalizeLanding();
           } else {
             setTimeout(runSlice, 12);
@@ -1063,7 +1309,224 @@
         runFastForwardToEra(targetId);
       });
     }
-    if (window.__roadLab) { window.__roadLab.jumpToEra = runFastForwardToEra; window.__roadLab.cityStats = cityStatsPanel; }
+    if (window.__roadLab) { window.__roadLab.jumpToEra = runFastForwardToEra; window.__roadLab.updateHUD = updateHUD; }
+
+    const btnTechEco = document.getElementById('btnTechEconomy');
+    const tePanel = document.getElementById('techEconomyPanel');
+    const btnCloseTe = document.getElementById('btnCloseTechEconomy');
+    const btnAutoRes = document.getElementById('btnAutoResearch');
+    const teBodyEl = document.getElementById('teBody');
+    const toggleTe = (forceState) => {
+      if (!tePanel) return;
+      const open = forceState !== undefined ? forceState : !tePanel.classList.contains('open');
+      tePanel.classList.toggle('open', open);
+      if (btnTechEco) btnTechEco.classList.toggle('active', open);
+      if (open) renderTechEconomyPanel(true);
+    };
+    if (btnTechEco) btnTechEco.addEventListener('click', () => toggleTe());
+    const btnQuickTechTree = document.getElementById('btnQuickTechTree');
+    if (btnQuickTechTree) btnQuickTechTree.addEventListener('click', () => toggleTe());
+    // v10.3.0 蓝图算法 Debug 视图（灰色=未规划潜路，蓝色=已规划蓝图，直接透视算法全量生成情况）
+    const btnDiagLogger = document.getElementById('btnDiagLogger');
+    if (btnDiagLogger) {
+      btnDiagLogger.addEventListener('click', () => {
+        if (!sim.diagLogger) return;
+        const on = sim.diagLogger.setEnabled(!sim.diagLogger.enabled);
+        btnDiagLogger.classList.toggle('active', on);
+        btnDiagLogger.textContent = on ? '📋 诊断日志: 开' : '📋 诊断日志: 关';
+        if (on) sim.diagLogger.audit(sim, 'manual-enable');
+        showToast(on ? '📋 诊断日志已开启（控制台 window.__roadLab.sim.diagLogger.exportJSON() 可导出）' : '📋 诊断日志已关闭（零性能开销）');
+      });
+    }
+    const btnBpDbg = document.getElementById('btnBlueprintDebug');
+    const btnQuickBpDbg = document.getElementById('btnQuickBpDebug');
+    const bpDbgLegend = document.getElementById('bpDebugLegend');
+    const btnCloseBpDbg = document.getElementById('btnCloseBpDebug');
+    function updateBpDebugLegend() {
+      if (!renderer.blueprintDebugMode || !bpDbgLegend) return;
+      const segs = sim.plannedSegments || [];
+      let rel = 0, unrel = 0, built = 0;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (s.state === 'built') built++;
+        else if (s.state === 'planned') { if (s._batchReleased) rel++; else unrel++; }
+      }
+      const elR = document.getElementById('dbgBpReleased');
+      const elU = document.getElementById('dbgBpUnrel');
+      const elM = document.getElementById('dbgBpMeta');
+      if (elR) elR.textContent = String(rel);
+      if (elU) elU.textContent = String(unrel);
+      if (elM) {
+        const eraId = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : 'T01';
+        const stall = (sim.scheduler && sim.scheduler._stallMonths) || 0;
+        elM.textContent = `时代 ${eraId} · 已建 ${built} · 波前 ${(sim.builtR || 0).toFixed(2)}/${(sim.horizonR || 0).toFixed(2)} · 停滞 ${stall}月`;
+      }
+      // v10.9.0 绘制已建(绿) / 蓝色待建蓝图(蓝) / 紫色未规划潜路(紫) 趋势统计折线图
+      const cv = document.getElementById('bpTrendChart');
+      const hist = (sim && sim._bpTrendHistory) ? sim._bpTrendHistory : [];
+      if (cv && cv.getContext) {
+        const c2 = cv.getContext('2d');
+        const cw = cv.width, ch = cv.height;
+        c2.clearRect(0, 0, cw, ch);
+        c2.fillStyle = 'rgba(2,6,23,0.85)';
+        c2.fillRect(0, 0, cw, ch);
+        const padL = 6, padR = 6, padT = 14, padB = 12;
+        const pw = cw - padL - padR, ph = ch - padT - padB;
+        let maxV = 100;
+        for (let i = 0; i < hist.length; i++) {
+          if (hist[i].built > maxV) maxV = hist[i].built;
+          if (hist[i].purple > maxV) maxV = hist[i].purple;
+          if (hist[i].blue > maxV) maxV = hist[i].blue;
+        }
+        // Grid lines
+        c2.strokeStyle = 'rgba(148,163,184,0.16)';
+        c2.lineWidth = 1;
+        for (let g = 0; g <= 2; g++) {
+          const gy = padT + (ph * g) / 2;
+          c2.beginPath(); c2.moveTo(padL, gy); c2.lineTo(cw - padR, gy); c2.stroke();
+        }
+        const drawLine = (key, color) => {
+          if (hist.length < 2) return;
+          c2.beginPath();
+          for (let i = 0; i < hist.length; i++) {
+            const x = padL + (pw * i) / (hist.length - 1);
+            const y = padT + ph - (ph * (hist[i][key] || 0)) / maxV;
+            if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+          }
+          c2.strokeStyle = color;
+          c2.lineWidth = 1.6;
+          c2.stroke();
+        };
+        drawLine('purple', '#c084fc');
+        drawLine('built', '#34d399');
+        drawLine('blue', '#38bdf8');
+        c2.font = '9.5px sans-serif';
+        c2.fillStyle = '#34d399'; c2.fillText('●已建', 6, 10);
+        c2.fillStyle = '#38bdf8'; c2.fillText('●蓝图', 46, 10);
+        c2.fillStyle = '#c084fc'; c2.fillText('●紫图', 86, 10);
+        c2.fillStyle = '#94a3b8'; c2.fillText(`峰值:${maxV}`, cw - 66, 10);
+        c2.fillText(`月:${sim.totalMonths || 0}`, cw - 50, ch - 2);
+      }
+    }
+    function toggleBpDebug(forceState) {
+      renderer.blueprintDebugMode = forceState !== undefined ? Boolean(forceState) : !renderer.blueprintDebugMode;
+      if (renderer.blueprintDebugMode) renderer.showBlueprint = true;
+      if (btnBpDbg) btnBpDbg.classList.toggle('active', renderer.blueprintDebugMode);
+      if (btnQuickBpDbg) btnQuickBpDbg.style.borderColor = renderer.blueprintDebugMode ? '#38bdf8' : '#94a3b8';
+      if (bpDbgLegend) bpDbgLegend.style.display = renderer.blueprintDebugMode ? 'block' : 'none';
+      updateBpDebugLegend();
+      renderer.render();
+      showToast(renderer.blueprintDebugMode ? '🔬 已开启【蓝图算法Debug视图】：紫=未规划潜路，蓝=已规划蓝图' : '已关闭蓝图Debug视图');
+    }
+    if (btnBpDbg) btnBpDbg.addEventListener('click', () => toggleBpDebug());
+    if (btnQuickBpDbg) btnQuickBpDbg.addEventListener('click', () => toggleBpDebug());
+    if (btnCloseBpDbg) btnCloseBpDbg.addEventListener('click', () => toggleBpDebug(false));
+    const btnBpFocus = document.getElementById('btnBlueprintFocus');
+    function toggleBpFocus(forceState) {
+      renderer.blueprintFocusMode = forceState !== undefined ? Boolean(forceState) : !renderer.blueprintFocusMode;
+      if (renderer.blueprintFocusMode) renderer.showBlueprint = true;
+      if (btnBpFocus) btnBpFocus.classList.toggle('active', renderer.blueprintFocusMode);
+      renderer.render();
+      showToast(renderer.blueprintFocusMode ? '🔍 已开启【去饱和蓝图聚焦视图】：灰阶底图，高亮蓝图与紫图' : '已关闭蓝图聚焦视图');
+    }
+    if (btnBpFocus) btnBpFocus.addEventListener('click', () => toggleBpFocus());
+
+    // v10.1.2 全UI面板独立收起/展开 + 一键隐藏全部UI纯净视野
+    const btnZenUI = document.getElementById('btnZenUI');
+    if (btnZenUI) {
+      btnZenUI.addEventListener('click', () => {
+        const hidden = document.body.classList.toggle('zen-ui-hidden');
+        btnZenUI.classList.toggle('active', hidden);
+        btnZenUI.textContent = hidden ? '👁 显示UI' : '👁 隐藏UI';
+      });
+    }
+    const btnCollapseMainPanel = document.getElementById('btnCollapseMainPanel');
+    const mainHudEl = document.querySelector('.panel');
+    if (btnCollapseMainPanel && mainHudEl) {
+      btnCollapseMainPanel.addEventListener('click', () => {
+        const col = mainHudEl.classList.toggle('ui-collapsed');
+        btnCollapseMainPanel.textContent = col ? '▸ 展开' : '▾ 收起';
+      });
+    }
+    const btnCollapseDock = document.getElementById('btnCollapseDock');
+    const mainDockEl = document.getElementById('mainDock');
+    if (btnCollapseDock && mainDockEl) {
+      btnCollapseDock.addEventListener('click', () => {
+        const col = mainDockEl.classList.toggle('ui-collapsed');
+        btnCollapseDock.textContent = col ? '🔼 展开工具栏' : '🔽 收起工具栏';
+      });
+    }
+    const btnCollapseTrafficBar = document.getElementById('btnCollapseTrafficBar');
+    const trafficTxtEl = document.getElementById('trafficStatusTxt');
+    if (btnCollapseTrafficBar && trafficTxtEl) {
+      let tbCol = false;
+      btnCollapseTrafficBar.addEventListener('click', () => {
+        tbCol = !tbCol;
+        trafficTxtEl.style.display = tbCol ? 'none' : '';
+        btnCollapseTrafficBar.textContent = tbCol ? '🚦 展开' : '▾';
+      });
+    }
+    const btnCollapseTechStrip = document.getElementById('btnCollapseTechStrip');
+    const activeTechStripListEl = document.getElementById('activeTechStripList');
+    if (btnCollapseTechStrip && activeTechStripListEl) {
+      let tsCol = false;
+      btnCollapseTechStrip.addEventListener('click', () => {
+        tsCol = !tsCol;
+        activeTechStripListEl.style.display = tsCol ? 'none' : 'inline-flex';
+        btnCollapseTechStrip.textContent = tsCol ? '▸' : '▾';
+      });
+    }
+
+    const teBodyFilterEl = document.getElementById('teBody');
+    if (teBodyFilterEl) {
+      teBodyFilterEl.addEventListener('click', (ev) => {
+        const fBtn = ev.target.closest('[data-techfilter]');
+        if (fBtn) {
+          _teTechFilter = fBtn.getAttribute('data-techfilter') || 'all';
+          renderTechEconomyPanel(true);
+          return;
+        }
+        const iBtn = ev.target.closest('[data-techinstant]');
+        if (iBtn && sim && sim.tech) {
+          ev.stopPropagation();
+          const tid = iBtn.getAttribute('data-techinstant');
+          sim.tech.unlockWithPrereqs(tid, sim);
+          renderActiveTechStrip();
+          renderTechEconomyPanel(true);
+          updateHUD(true);
+          showToast(`⚡ 已立即点亮科技：${tid}`);
+        }
+      });
+    }
+    if (btnCloseTe) btnCloseTe.addEventListener('click', () => toggleTe(false));
+    if (btnAutoRes) {
+      btnAutoRes.addEventListener('click', () => {
+        if (!sim.tech) return;
+        sim.tech.setAutoResearch(!sim.tech.autoResearch);
+        renderTechEconomyPanel(true);
+        showToast(sim.tech.autoResearch ? '🤖 已开启科技自动研发（按拓荒顺序推进）' : '🖐 已切为手动点选科研（点击科技卡片自由选择研发）');
+      });
+    }
+    document.querySelectorAll('[data-tetab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        _teActiveTab = btn.dataset.tetab || 'tech';
+        document.querySelectorAll('[data-tetab]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderTechEconomyPanel(true);
+      });
+    });
+    if (teBodyEl) {
+      teBodyEl.addEventListener('click', (ev) => {
+        const card = ev.target && ev.target.closest ? ev.target.closest('[data-techid]') : null;
+        if (!card || !sim.tech) return;
+        const tid = card.dataset.techid;
+        if (!tid) return;
+        if (sim.tech.selectResearch(tid)) {
+          const nd = sim.tech.nodeMap.get(tid);
+          showToast(`🔬 已选定研发：${nd ? nd.title : tid}`);
+          updateHUD(true);
+        }
+      });
+    }
 
     const btnTimeline = document.getElementById('btnTimeline');
     const tlPanel = document.getElementById('timelinePanel');
@@ -1111,6 +1574,7 @@
           applyPreset(currentPreset);
         } else {
           sim.rebuildFromTensorField(roadParams);
+          if (cityStatsPanel) cityStatsPanel.reset();
           updateHUD(); renderer.render();
         }
       }, 90);
@@ -1415,6 +1879,7 @@
   const btnCongestionMap = document.getElementById('btnCongestionMap');
   const trafficBar = document.getElementById('trafficMiniBar');
   const trafficTxt = document.getElementById('trafficStatusTxt');
+  let _logicalCache = null, _logicalCacheTs = 0;
   function refreshTrafficTxt() {
     if (!trafficTxt || !sim.traffic) return;
     if (!sim.traffic.enabled) { if (trafficBar) trafficBar.style.display = 'none'; return; }
@@ -1423,7 +1888,29 @@
     const truckName = st.isMedieval ? '马车' : '工业车';
     const rosterPop = st.rosterCount || st.population || 0;
     const onRoadTot = (st.onRoadCount !== undefined) ? st.onRoadCount : ((st.activePeds||0)+(st.activeCars||0)+(st.activeTrucks||0));
-    trafficTxt.innerHTML = `<span style="color:#38bdf8;font-weight:700">[${st.lodLabel||"LOD1"}]</span> 👥 ${rosterPop.toLocaleString()}市民(🏠${(st.atHomeCount||0).toLocaleString()}·🏢${(st.atWorkCount||0).toLocaleString()}·🛣在途${onRoadTot}) · <span style="color:#f472b6">●行人${st.activePeds||0}</span> · <span style="color:#22c55e">●小车${st.activeCars||0}</span>${!st.hasHighways && !st.isMedieval ? '<span style="color:#94a3b8">(待高速)</span>' : ''} · <span style="color:#f97316">●${truckName}${st.activeTrucks||0}</span> · <span style="color:#f97316">▬火车${st.activeTrains||0}</span> · <span style="color:#facc15">■轮船${st.activeShips||0}</span> · V/C ${st.avgVC||0}`;
+    // P1-2：逻辑统计与渲染抽稀分离（LOD1 不画行人也不会把真实在途人数显示成 0）。
+    const now = performance.now();
+    if (!_logicalCache || now - _logicalCacheTs > 500) {
+      let lp = 0, lc = 0, lt = 0;
+      const ags = sim.traffic.tripAgents || [];
+      for (let i = 0; i < ags.length; i++) {
+        const a = ags[i];
+        if (!a || (a.state !== 'going' && a.state !== 'returning')) continue;
+        if (a.mode === 'ped') lp++;
+        else if (a.mode === 'car') lc++;
+        else lt++;
+      }
+      _logicalCache = { lp, lc, lt };
+      const pf = sim.playerFactory;
+      const eco = sim.economy;
+      const modeLbl = (pf && pf.getTransportModeInfo) ? pf.getTransportModeInfo(sim).label : '徒步搬运工';
+      const capStr = eco ? ` · 🌾供粮上限 ${Math.round(eco.foodCapPop || 0).toLocaleString()}` : '';
+      const flStr = eco ? ` · 🐎手搓马车${Math.floor(eco.craftedFleet.horse_cart || 0)} 🚚卡车${Math.floor(eco.craftedFleet.truck || 0)} 🚗私家车${Math.floor(eco.craftedFleet.car || 0)}` : '';
+      _logicalCache.pInfo = ` · 🚚${modeLbl}${flStr}${capStr} · 🟧玩家工业区(空地预留)`;
+      _logicalCacheTs = now;
+    }
+    const L = _logicalCache;
+    trafficTxt.innerHTML = `<span style="color:#38bdf8;font-weight:700">[${st.lodLabel||"LOD1"}]</span> 👥 ${rosterPop.toLocaleString()}市民(🏠${(st.atHomeCount||0).toLocaleString()}·🏢${(st.atWorkCount||0).toLocaleString()}·🛣在途${onRoadTot}) · <span style="color:#f472b6">●行人${st.activePeds||0}</span> · <span style="color:#22c55e">●小车${st.activeCars||0}</span>${!(sim.tech && sim.tech.hasUnlocked('e3_mine2')) ? '<span style="color:#94a3b8">(待解锁手搓)</span>' : ''} · <span style="color:#f97316">●${truckName}${st.activeTrucks||0}</span> · <span style="color:#f97316">▬火车${st.activeTrains||0}</span> · <span style="color:#facc15">■轮船${st.activeShips||0}</span> · V/C ${st.avgVC||0}<span style="display:block;margin-top:2px;color:#cbd5e1">🧮 总人口 ${(st.population||0).toLocaleString()} · 在途行人 ${L.lp} · 在途小车 ${L.lc} · 在途工业车 ${L.lt} · 在途合计 ${L.lp+L.lc+L.lt}${L.pInfo}</span>`;
   }
   if (btnTrafficToggle) {
     btnTrafficToggle.addEventListener('click', () => {
