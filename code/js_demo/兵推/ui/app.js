@@ -1,0 +1,1611 @@
+/**
+ * @file ui/app.js
+ * @description 纯道路张量地图实验室 v3 主控制器：双时代切换、真按月渐进播放、蓝图模式、禁建区绘制、场源拖拽与参数实时调节。
+ */
+(function () {
+  const PRESETS = window.ROAD_LAB_PRESETS;
+
+  function initApp() {
+    const canvas = document.getElementById('roadCanvas');
+    const field = new window.TensorField(2026);
+    const playerPlan = new window.PlayerZoneManager();
+    field.playerPlan = playerPlan;
+    const gen = new window.StreamlineRoadGenerator(field, { halfW: 2150, halfH: 1800 });
+    const sim = new window.PureRoadGrowthSim(field, gen);
+    const renderer = new window.PureRoadRenderer(canvas, field, sim);
+    const hwLab = new window.HighwayLabController(field);
+    renderer.hwLab = hwLab;
+    const streetLab = new window.StreetTypologyLabController(field);
+    renderer.streetLab = streetLab;
+    const playerBuild = { active: false, tool: 'line', tier: 'major', angleDeg: 0, lineStart: null };
+    renderer.playerBuild = playerBuild;
+    const disasterMode = { active: false, tool: 'demolish', p1: null, p2: null };
+    renderer.disasterMode = disasterMode;
+    const pickStartMode = { active: false };
+    renderer.pickStartMode = pickStartMode;
+
+    /**
+     * v9.3 全局互斥浮窗管理器：手机端任意时刻最多只显示 1 个浮窗，点击哪个工具按钮就隐藏其他全部浮窗与交互模式，彻底杜绝遮挡！
+     */
+    const ALL_OVERLAY_BARS = ['eraTerrainBar', 'pathBar', 'hwLabBar', 'playerBuildBar', 'disasterBar', 'pickStartBar'];
+    function setActiveOverlayBar(barId) {
+      for (const id of ALL_OVERLAY_BARS) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('open', id === barId);
+      }
+      if (barId !== 'playerBuildBar') {
+        playerBuild.active = false; playerBuild.lineStart = null;
+        const b = document.getElementById('btnPlayerBuild'); if (b) b.classList.remove('active');
+      }
+      if (barId !== 'disasterBar') {
+        disasterMode.active = false; disasterMode.p1 = null; disasterMode.p2 = null;
+        const b = document.getElementById('btnDisaster'); if (b) b.classList.remove('active');
+      }
+      if (barId !== 'pathBar') {
+        if (renderer.pathTest) renderer.pathTest.active = false;
+        const b = document.getElementById('btnPathTest');
+        if (b) { b.classList.remove('active'); b.textContent = '🧭 测试寻路通路'; }
+      }
+      if (barId !== 'pickStartBar') {
+        pickStartMode.active = false;
+        const b = document.getElementById('btnPickStart'); if (b) b.classList.remove('active');
+      }
+      if (barId !== 'eraTerrainBar') {
+        const b = document.getElementById('btnEraTerrain'); if (b) b.classList.remove('active');
+      }
+      if (barId) {
+        renderer.zoneEditMode = false;
+        const bz = document.getElementById('btnZone'); if (bz) bz.classList.remove('active');
+      }
+    }
+
+    let currentPreset = 'era_evolution';
+    let roadParams = { majorSep: 96, arterialSep: 54, minorSep: 28 };
+    let paused = true;
+    let speed = 5;
+    let planDirty = false;
+
+    const btnPause = document.getElementById('btnPause');
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    let _lastHudSig = '';
+    let _lastTlSig = '';
+    let perfPanelOpen = false;
+    const perfPanelEl = document.getElementById('perfPanel');
+    const perfBodyEl = document.getElementById('perfBody');
+    const btnPerfEl = document.getElementById('btnPerf');
+    const btnPerfCloseEl = document.getElementById('btnPerfClose');
+
+    function renderPerfPanel() {
+      if (!perfPanelOpen || !perfBodyEl || !window.PerfStats) return;
+      const ps = window.PerfStats;
+      const fpsColor = ps.fps >= 45 ? '#4ade80' : (ps.fps >= 25 ? '#facc15' : '#f87171');
+      const clampBadge = ps.clampsPerSec > 0.1
+        ? `<span style="color:#fbbf24;">⚡8ms熔断保护(${ps.clampsPerSec.toFixed(1)}/s)</span>`
+        : `<span style="color:#4ade80;">✓ 充裕(&lt;8ms)</span>`;
+      const hitRate = ps.fieldLookups > 0 ? ((ps.lutHits / ps.fieldLookups) * 100).toFixed(1) : '100.0';
+      const actLen = sim.activePlannedSegments ? sim.activePlannedSegments.length : 0;
+      const totLen = sim.plannedSegments ? sim.plannedSegments.length : 0;
+      const builtSegs = (sim.stats && sim.stats.builtSegs) || sim._builtSegCount || 0;
+      const memInfo = (performance && performance.memory && performance.memory.usedJSHeapSize)
+        ? `${(performance.memory.usedJSHeapSize / 1048576).toFixed(1)} / ${(performance.memory.jsHeapSizeLimit / 1048576).toFixed(0)} MB`
+        : '浏览器未开放';
+      const cacheMode = renderer.cam.zoom <= 0.42 ? `离屏贴图命中(${ps.builtCacheHits})` : '近景视口裁剪直绘';
+      perfBodyEl.innerHTML =
+        `<div>帧率 FPS: <b style="color:${fpsColor};">${ps.fps.toFixed(1)}</b> <span style="color:#94a3b8;">(${ps.lastFrameMs.toFixed(1)} ms/帧)</span></div>` +
+        `<div>每秒计算量: <b style="color:#38bdf8;">${ps.formatSci(ps.opsPerSec)} ops/s</b></div>` +
+        `<div style="color:#94a3b8;font-size:10.5px;padding-left:6px;">` +
+          `场查表 ${ps.formatSci(ps.fieldOpsPerSec)} · 流线 ${ps.formatSci(ps.streamOpsPerSec)}<br/>` +
+          `调度 ${ps.formatSci(ps.schedOpsPerSec)} · 高速A* ${ps.formatSci(ps.astarOpsPerSec)}` +
+        `</div>` +
+        `<div>逻辑/渲染: <b>${ps.lastLogicMs.toFixed(2)}ms</b> / <b>${ps.lastRenderMs.toFixed(2)}ms</b></div>` +
+        `<div>帧预算状态: ${clampBadge}</div>` +
+        `<div>活跃蓝图: <b>${actLen}</b> <span style="color:#94a3b8;">/ 历史总段 ${totLen} (已建 ${builtSegs})</span></div>` +
+        `<div>场 LUT(256²): <b>${hitRate}%</b> <span style="color:#94a3b8;">(烘焙 ${ps.lutBakes} 次)</span></div>` +
+        `<div>道路缓存: <span style="color:#a7f3d0;">${cacheMode}</span> <span style="color:#94a3b8;">(增量+${ps.builtCacheIncDraws})</span></div>` +
+        `<div>运行态/事件: <b style="color:${sim.worldState === 'WARTIME' ? '#f87171' : (sim.worldState === 'RECONSTRUCTION' ? '#fbbf24' : '#4ade80')};">${sim.worldState || 'PEACE'}</b> <span style="color:#94a3b8;">(事件 ${sim.eventBus ? sim.eventBus.eventCount : 0} · 疏密图v${sim.targetDensityMap ? sim.targetDensityMap.version : 0})</span></div>` +
+        `<div>局部饱和度: <span style="color:#93c5fd;">${(sim.regionModels || []).slice(0, 3).map(r => `${r.id}:${Math.round((r.ui || 0) * 100)}%`).join(' · ') || '初始化'}</span></div>` +
+        `<div>JS 堆内存: <span style="color:#cbd5e1;">${memInfo}</span></div>`;
+    }
+
+    if (btnPerfEl) {
+      btnPerfEl.addEventListener('click', () => {
+        perfPanelOpen = !perfPanelOpen;
+        btnPerfEl.classList.toggle('active', perfPanelOpen);
+        if (perfPanelEl) perfPanelEl.style.display = perfPanelOpen ? 'block' : 'none';
+        if (perfPanelOpen) renderPerfPanel();
+      });
+    }
+    const btnWarToggleEl = document.getElementById('btnWarToggle');
+    if (btnWarToggleEl) {
+      btnWarToggleEl.addEventListener('click', () => {
+        const nextWar = sim.worldState !== 'WARTIME';
+        if (sim.setWartime) sim.setWartime(nextWar);
+        btnWarToggleEl.classList.toggle('active', nextWar);
+        btnWarToggleEl.textContent = nextWar ? '🕊 停战并启动重建' : '⚔ 进入战时冻结';
+        updateHUD(true);
+        if (perfPanelOpen) renderPerfPanel();
+        renderer.render();
+      });
+    }
+
+    const btnHeatmapEl = document.getElementById('btnHeatmap');
+    const btnFuncHeatEl = document.getElementById('btnFuncHeatmap');
+    const funcHeatBarEl = document.getElementById('funcHeatBar');
+    if (btnHeatmapEl) {
+      btnHeatmapEl.addEventListener('click', () => {
+        renderer.showHeatmap = !renderer.showHeatmap;
+        btnHeatmapEl.classList.toggle('active', renderer.showHeatmap);
+        renderer.render();
+      });
+    }
+    if (btnFuncHeatEl) {
+      btnFuncHeatEl.addEventListener('click', () => {
+        renderer.showFuncHeatmap = !renderer.showFuncHeatmap;
+        btnFuncHeatEl.classList.toggle('active', renderer.showFuncHeatmap);
+        if (funcHeatBarEl) funcHeatBarEl.classList.toggle('open', renderer.showFuncHeatmap);
+        renderer.render();
+      });
+    }
+    const bindFuncChk = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!renderer.funcHeatLayers) renderer.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
+        renderer.funcHeatLayers[key] = el.checked;
+        renderer._funcHeatCacheSig = '';
+        renderer.render();
+      });
+    };
+    bindFuncChk('chkHeatPop', 'pop');
+    bindFuncChk('chkHeatInd', 'ind');
+    bindFuncChk('chkHeatCbd', 'cbd');
+    bindFuncChk('chkHeatComm', 'comm');
+
+    if (btnPerfCloseEl) {
+      btnPerfCloseEl.addEventListener('click', () => {
+        perfPanelOpen = false;
+        if (btnPerfEl) btnPerfEl.classList.remove('active');
+        if (perfPanelEl) perfPanelEl.style.display = 'none';
+      });
+    }
+
+    function updateHUD(force = false) {
+      if (hwLab.active) {
+        const a = hwLab.audit || {};
+        const sig = `hw|${field.seed}|${a.totalKm}|${a.edges}|${a.blueprints}|${a.jct3}|${a.jct4}|${a.ics}|${a.minDeg}|${a.sharpCount}`;
+        if (!force && sig === _lastHudSig) return;
+        _lastHudSig = sig;
+        document.getElementById('hudPreset').textContent = '🛣 高速路实验室 · 独立解耦沙盒（拖动副中心/小镇或调第5组参数实时重算）';
+        document.getElementById('hudStats').textContent =
+          `#${field.seed} · 总长${a.totalKm || 0}km · 已建${a.edges || 0}段/蓝图${a.blueprints || 0} · 3向${a.jct3 || 0}/4向${a.jct4 || 0} · IC${a.ics || 0} · 最小弯角${a.minDeg ?? 180}° · 锐角${a.sharpCount || 0}`;
+        return;
+      }
+      const s = sim.stats;
+      const hudSig = `${field.seed}|${sim.year}|${sim.month}|${s.stageLabel}|${s.diameterM}|${s.highways}|${sim._activeBuildingStreets}|${field.archetypeName || ''}`;
+      if (force || hudSig !== _lastHudSig) {
+        _lastHudSig = hudSig;
+        const km = s.diameterM >= 1000 ? `${(s.diameterM / 1000).toFixed(2)}km` : `${s.diameterM}m`;
+        document.getElementById('hudPreset').textContent = s.stageLabel;
+        const arch = field.archetypeName ? ` · ${field.archetypeName}` : '';
+        const hwInfo = (!sim.isMedieval && s.highways > 0)
+          ? ` · 高速${s.highways}段(3向${s.jct3Way}/4向${s.jct4Way} · IC${s.serviceICs} · 高架${s.elevatedPct}%${s.tunnelPct > 0 ? '/隧道' + s.tunnelPct + '%' : ''})`
+          : '';
+        const bInfo = sim._activeBuildingStreets > 0 ? ` · 施工${sim._activeBuildingStreets}街` : '';
+        document.getElementById('hudStats').textContent =
+          `#${field.seed}${arch} · ${field.resourceCount || 0}资源点 · 第${sim.year}年${sim.month}月 · 直径${km}${bInfo}${hwInfo}`;
+      }
+      renderTimelinePanel(force);
+    }
+
+    function renderTimelinePanel(force = false) {
+      // v9.11 面板收起或阶段/月份未变时彻底跳过 innerHTML 重建，杜绝 60Hz DOM 抖动与 GC！
+      const tlPanel = document.getElementById('timelinePanel');
+      if (!tlPanel || !tlPanel.classList.contains('open')) return;
+      const listEl = document.getElementById('timelineList');
+      if (!listEl || !sim.timeline) return;
+      const curId = sim.timeline.current ? sim.timeline.current.id : '';
+      const tlSig = `${sim.totalMonths}|${curId}|${sim.stats.builtSegs}|${sim.subcenters.length}|${sim.timedHighways.length}`;
+      if (!force && tlSig === _lastTlSig) return;
+      _lastTlSig = tlSig;
+      const snap = sim.timeline.getSnapshot(sim);
+      listEl.innerHTML = snap.map((st) => {
+        const cls = st.status === 'done' ? 'done' : st.isCurrent ? 'active' : 'pending';
+        const badge = st.status === 'done' ? `✅ ${st.triggerLabel}` : st.isCurrent ? `▶ 进行中 (${st.triggerLabel})` : '⏳ 待触发';
+        const prog = st.progress ? `<div class="tl-prog">▸ ${st.progress}</div>` : '';
+        return `<div class="tl-item ${cls}"><div class="tl-title"><span>${st.id} · ${st.name}</span><span class="tl-badge">${badge}</span></div><div class="tl-desc">${st.desc}</div>${prog}</div>`;
+      }).join('');
+    }
+
+    const DEFAULT_MORPH = {
+      mainRadiusScale: 1.04,
+      mainFalloff: 1.28,
+      satRadiusScale: 0.85,
+      satFalloff: 1.40,
+      funnelStrength: 0.30,
+      funnelNearW: 640,
+      funnelFarW: 320,
+      funnelDirBias: 0.11,
+      barrenPenalty: 0.10,
+      majorMinD: 0.22,
+      arterialMinD: 0.45,
+      minorMinD: 0.66,
+      sparse3xScale: 2.6,
+      sparse4xScale: 3.6,
+      tierLagArt: 0.095,
+      tierLagMinor: 0.195,
+      subcenterMax: 3,
+      resourceCountOverride: 0,
+    };
+
+    function syncSliders() {
+      const mp = field.morphParams;
+      const setS = (id, vid, val, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+        const vel = document.getElementById(vid);
+        if (vel) vel.textContent = txt;
+      };
+      setS('rngMajor', 'valMajor', roadParams.majorSep, `${roadParams.majorSep}m`);
+      setS('rngArt', 'valArt', roadParams.arterialSep, `${roadParams.arterialSep}m`);
+      setS('rngMinor', 'valMinor', roadParams.minorSep, `${roadParams.minorSep}m`);
+      setS('rngNoise', 'valNoise', Math.round(field.noiseAmount * 100), `${Math.round(field.noiseAmount * 100)}%`);
+      setS('rngHwPull', 'valHwPull', Math.round((field.highwayPull || 0) * 100), `${Math.round((field.highwayPull || 0) * 100)}%`);
+
+      setS('rngMainRad', 'valMainRad', Math.round(mp.mainRadiusScale * 100), `${mp.mainRadiusScale.toFixed(2)}x`);
+      setS('rngMainFall', 'valMainFall', Math.round(mp.mainFalloff * 100), `${mp.mainFalloff.toFixed(2)}`);
+      setS('rngSatRad', 'valSatRad', Math.round(mp.satRadiusScale * 100), `${mp.satRadiusScale.toFixed(2)}x`);
+      setS('rngSatFall', 'valSatFall', Math.round(mp.satFalloff * 100), `${mp.satFalloff.toFixed(2)}`);
+      setS('rngResCount', 'valResCount', mp.resourceCountOverride, mp.resourceCountOverride >= 3 ? `${mp.resourceCountOverride}个` : '自动');
+      setS('rngSubMax', 'valSubMax', mp.subcenterMax, `${mp.subcenterMax}个`);
+
+      setS('rngFunnelStr', 'valFunnelStr', Math.round(mp.funnelStrength * 100), `${mp.funnelStrength.toFixed(2)}`);
+      setS('rngFunnelNear', 'valFunnelNear', mp.funnelNearW, `${mp.funnelNearW}m`);
+      setS('rngFunnelFar', 'valFunnelFar', mp.funnelFarW, `${mp.funnelFarW}m`);
+      setS('rngFunnelBias', 'valFunnelBias', Math.round(mp.funnelDirBias * 100), `${mp.funnelDirBias.toFixed(2)}`);
+      setS('rngBarrenPen', 'valBarrenPen', Math.round(mp.barrenPenalty * 100), `${mp.barrenPenalty.toFixed(2)}`);
+
+      setS('rngMajMinD', 'valMajMinD', Math.round(mp.majorMinD * 100), `${mp.majorMinD.toFixed(2)}`);
+      setS('rngArtMinD', 'valArtMinD', Math.round(mp.arterialMinD * 100), `${mp.arterialMinD.toFixed(2)}`);
+      setS('rngMinMinD', 'valMinMinD', Math.round(mp.minorMinD * 100), `${mp.minorMinD.toFixed(2)}`);
+      setS('rngSp3', 'valSp3', Math.round(mp.sparse3xScale * 10), `${mp.sparse3xScale.toFixed(1)}x`);
+      setS('rngSp4', 'valSp4', Math.round(mp.sparse4xScale * 10), `${mp.sparse4xScale.toFixed(1)}x`);
+      setS('rngLagArt', 'valLagArt', Math.round(mp.tierLagArt * 100), `${mp.tierLagArt.toFixed(2)}`);
+      setS('rngLagMin', 'valLagMin', Math.round(mp.tierLagMinor * 100), `${mp.tierLagMinor.toFixed(2)}`);
+
+      const hp = field.highwayNet.hwParams;
+      setS('rngHwDemo', 'valHwDemo', Math.round(hp.coreDemolitionCost * 10), `${hp.coreDemolitionCost.toFixed(1)}`);
+      setS('rngHwReuse', 'valHwReuse', Math.round(hp.corridorReuseDiscount * 100), `${hp.corridorReuseDiscount.toFixed(2)}`);
+      setS('rngHwMax', 'valHwMax', hp.maxCorridors, `${hp.maxCorridors}条`);
+      setS('rngHwBypass', 'valHwBypass', Math.round(hp.bypassReliefWeight * 100), `${hp.bypassReliefWeight.toFixed(2)}`);
+      setS('rngHwIcSp', 'valHwIcSp', hp.icMinSpacing, `${hp.icMinSpacing}m`);
+      setS('rngHwTurnR', 'valHwTurnR', hp.turnRadiusSmooth, `${hp.turnRadiusSmooth}m`);
+      setS('rngHwViad', 'valHwViad', Math.round(hp.viaductDensityTh * 100), `${hp.viaductDensityTh.toFixed(2)}`);
+      setS('rngHwTun', 'valHwTun', Math.round(hp.tunnelDensityTh * 100), `${hp.tunnelDensityTh.toFixed(2)}`);
+      setS('rngHwDetour', 'valHwDetour', Math.round(hp.ringDetourThreshold * 10), `${hp.ringDetourThreshold.toFixed(1)}x`);
+      const ep = field.eraParams || { eraTransitionMonth: 30, historicPreserveRatio: 0.65, wallRetention: 0.55, coreUpgradeRate: 1.0 };
+      setS('rngEraTrans', 'valEraTrans', ep.eraTransitionMonth, `第${ep.eraTransitionMonth}月`);
+      setS('rngEraPres', 'valEraPres', Math.round(ep.historicPreserveRatio * 100), `${Math.round(ep.historicPreserveRatio * 100)}%`);
+      setS('rngEraWall', 'valEraWall', Math.round(ep.wallRetention * 100), `${Math.round(ep.wallRetention * 100)}%`);
+      setS('rngEraRate', 'valEraRate', Math.round(ep.coreUpgradeRate * 10), `${ep.coreUpgradeRate.toFixed(1)}x`);
+      const selO = document.getElementById('selOuterMode'); if (selO) selO.value = ep.outerSuburbMode || 'inherit_arterial';
+    }
+
+    function applyPreset(key) {
+      currentPreset = key;
+      const hwLabBar = document.getElementById('hwLabBar');
+      if (key === 'highway_lab') {
+        hwLab.active = true;
+        paused = true;
+        btnPause.textContent = '▶ 开始生长';
+        btnPause.classList.add('active');
+        renderer.zoneEditMode = false;
+        if (renderer.pathTest) renderer.pathTest.active = false;
+        const pb = document.getElementById('pathBar'); if (pb) pb.classList.remove('open');
+        if (hwLabBar) hwLabBar.classList.add('open');
+        const etb = document.getElementById('eraTerrainBar'); if (etb) etb.classList.remove('open');
+        hwLab.initScenario(field.seed);
+        hwLab.runFullHighwayNetwork();
+        renderer.cam.x = 0;
+        renderer.cam.y = 0;
+        renderer.cam.zoom = window.innerWidth < 680 ? 0.082 : 0.115;
+        syncSliders();
+        updateHUD();
+        renderer.render();
+        showToast('已进入【高速路实验室】：可拖拽节点、单步规划蓝图或开启代价热力图');
+        return;
+      }
+      hwLab.active = false;
+      if (hwLabBar) hwLabBar.classList.remove('open');
+      const p = PRESETS[key];
+      field.noiseAmount = p.noise;
+      gen.bounds = p.bounds;
+      roadParams = { ...p.roadParams };
+      playerPlan.clear();
+      planDirty = false;
+      p.setup(field);
+      sim.rebuildFromTensorField(roadParams);
+      paused = true;
+      btnPause.textContent = '▶ 开始生长';
+      btnPause.classList.add('active');
+      const btnET = document.getElementById('btnEraTerrain');
+      if (btnET) btnET.style.display = (key === 'era_evolution') ? '' : 'none';
+      if (key !== 'era_evolution') {
+        const etb0 = document.getElementById('eraTerrainBar'); if (etb0) etb0.classList.remove('open');
+        if (btnET) btnET.classList.remove('active');
+      }
+      const isHarbor = (key === 'harbor_city');
+      const hasTerrainField = Boolean(field.terrain && field.terrain.bayField && field.terrain.bayField.active);
+      const mainBay = isHarbor && hasTerrainField && field.terrain.bayField.mainCitySpot;
+      const hbStart = (field.hubs && field.hubs[0]) || (mainBay || { x: 0, y: 0 });
+      renderer.cam.x = hbStart.x;
+      renderer.cam.y = hbStart.y;
+      renderer.cam.zoom = window.innerWidth < 680 ? p.defaultZoom * 0.72 : p.defaultZoom;
+      renderer.showCrossField = hasTerrainField;
+      const btnCrossEl = document.getElementById('btnCross');
+      if (btnCrossEl) btnCrossEl.classList.toggle('active', hasTerrainField);
+      if (hasTerrainField) {
+        const isInland = field.terrain.bayField.archetype === 'inland_hills';
+        showToast(isInland
+          ? '已进入【内陆山水演进】：蓝=滨湖切向 / 橙=山麓等高线，可点击「张量十字」开关'
+          : '已开启【地形张量场】（蓝=顺海岸 / 橙=顺山麓 / 灰蓝=平缓内陆），可点击「张量十字」开关');
+      }
+      if (renderer.pathTest) { renderer.pathTest.start = null; renderer.pathTest.end = null; renderer.pathTest.result = null; }
+      if (document.getElementById('pathHint')) { document.getElementById('pathHint').textContent = '1️⃣ 点击地图选择【起点】'; document.getElementById('btnPathConfirm').disabled = true; }
+      syncSliders();
+      updateHUD();
+      renderer.render();
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = `${window.innerWidth}px`;
+      canvas.style.height = `${window.innerHeight}px`;
+      renderer.render();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('seed')) field.seed = Number(qp.get('seed')) || 2026;
+    const qpPreset = qp.get('preset');
+    const initPreset = (qpPreset === 'highway_lab' || (qpPreset && PRESETS[qpPreset])) ? qpPreset : 'era_evolution';
+    applyPreset(initPreset);
+    if (qp.get('oneshot') === '1') {
+      sim.runOneShotFullMap();
+      updateHUD();
+      renderer.render();
+    }
+
+    // 主动画循环
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.06, Math.max(0, (now - last) / 1000));
+      last = now;
+      let logicMs = 0, renderMs = 0;
+      try {
+        if (!paused && !hwLab.active && !streetLab.active) {
+          const tL0 = performance.now();
+          // v9.34.1 手机端安全预算：攻防激活时单帧仅允许 1 步（5ms 预算），切倍速绝不卡死 UI 按钮！
+          const budgetMs = (sim.warfare && sim.warfare.active) ? 4 : 6;
+          sim.stepDays(dt * speed * 18, budgetMs);
+          updateHUD();
+          if (typeof refreshWarfareTxt === 'function') refreshWarfareTxt();
+          logicMs = performance.now() - tL0;
+          const tR0 = performance.now();
+          renderer.render();
+          renderMs = performance.now() - tR0;
+        }
+        if (window.PerfStats && window.PerfStats.recordFrame(now, logicMs, renderMs)) {
+          if (perfPanelOpen) renderPerfPanel();
+        }
+      } catch (err) {
+        console.error('[MainLoop] caught error, keeping rAF alive:', err);
+      } finally {
+        requestAnimationFrame(loop);
+      }
+    }
+    requestAnimationFrame(loop);
+
+    // 相机拖拽、缩放、场源拖拽与禁建区点绘
+    let dragging = false, dragHandle = null, hwLabDragNode = null, lastX = 0, lastY = 0;
+    let pointers = new Map(), pinchDist = 0;
+
+    function getCanvasPos(ev) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = canvas.width / rect.width;
+      return { x: (ev.clientX - rect.left) * dpr, y: (ev.clientY - rect.top) * dpr };
+    }
+
+    canvas.addEventListener('pointerdown', (ev) => {
+      canvas.setPointerCapture(ev.pointerId);
+      const pos = getCanvasPos(ev);
+      pointers.set(ev.pointerId, pos);
+      if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        dragging = false; dragHandle = null;
+        return;
+      }
+
+      if (hwLab.active) {
+        const wpt = renderer.screenToWorld(pos.x, pos.y);
+        const hit = hwLab.pickDraggableNode(wpt.x, wpt.y, Math.max(280, 32 / Math.max(0.05, renderer.cam.zoom)));
+        if (hit) {
+          hwLabDragNode = hit;
+          renderer.render();
+          return;
+        }
+        dragging = true;
+        lastX = pos.x; lastY = pos.y;
+        return;
+      }
+
+      if (pickStartMode.active) {
+        const wpt = renderer.screenToWorld(pos.x, pos.y);
+        if (field.terrain && field.terrain.isRoadBlocked(wpt.x, wpt.y, 90)) {
+          showToast('⚠ 该处为水域、高山或沼泽湖泊，请点击干净的绿色可建平地作为开局点！');
+          return;
+        }
+        // v9.4 地图、资源镇、沼泽湖泊 100% 固定不动，仅把玩家主城开局点落在此处！
+        field.customStartSpot = { x: Math.round(wpt.x), y: Math.round(wpt.y) };
+        setActiveOverlayBar(null);
+        applyPreset(currentPreset);
+        renderer.cam.x = field.customStartSpot.x;
+        renderer.cam.y = field.customStartSpot.y;
+        renderer.render();
+        showToast('📍 开局点已锚定！地图、资源点与沼泽湖泊完全固定不动，点击「▶ 开始生长」开始建城');
+        return;
+      }
+
+      if (disasterMode.active) {
+        const wpt = renderer.screenToWorld(pos.x, pos.y);
+        if (disasterMode.tool === 'demolish') {
+          if (!disasterMode.p1 || (disasterMode.p1 && disasterMode.p2)) {
+            disasterMode.p1 = wpt;
+            disasterMode.p2 = null;
+            const bc = document.getElementById('btnDemolishConfirm'); if (bc) bc.disabled = true;
+            showToast('已定拆除框【左上/第一角】，请再点一次地图定【对角】');
+          } else {
+            disasterMode.p2 = wpt;
+            const bc = document.getElementById('btnDemolishConfirm'); if (bc) bc.disabled = false;
+            showToast('拆除区域已框选好，点击【✅ 确认拆除】执行（3波蓝图后自动重建）');
+          }
+          renderer.render();
+        } else if (disasterMode.tool === 'war') {
+          const res = sim.recon.applyWarDamage(sim, wpt.x, wpt.y, sim.isMedieval ? 180 : 270);
+          updateHUD(); renderer.render();
+          showToast(`⚔ 战乱损毁 ${res.removedSegs} 段道路（保留 ${res.stubCount} 个断头）：延迟 3 波蓝图后自动重建！`);
+        } else if (disasterMode.tool === 'nuke') {
+          const cR = sim.isMedieval ? 143 : 210;
+          const bR = sim.isMedieval ? 330 : 510;
+          const res = sim.recon.applyTacticalNuke(sim, wpt.x, wpt.y, cR, bR);
+          updateHUD(); renderer.render();
+          showToast(`☢ 战术核打击！弹坑(r=${cR}m)/冲击波(r=${bR}m)抹平 ${res.removedSegs} 段路，当地吸引度降级，4 波后按新吸引度重建！`);
+        }
+        return;
+      }
+
+      if (playerBuild.active) {
+        const wpt = renderer.screenToWorld(pos.x, pos.y);
+        const S = window.BlueprintSectorScheduler;
+        const tierNames = { major: '主干道', arterial: '次干道', minor: '支路' };
+        const toolNames = { line: '自由拉线', hash: '# 井字路网', grid_tian: '⊞ 田字路网', cross: '✚ 十字干道', roundabout: '⭕ 环岛放射' };
+        if (playerBuild.tool === 'line') {
+          if (!playerBuild.lineStart) {
+            playerBuild.lineStart = wpt;
+            showToast('已定起点，请点击地图选择【终点】完成修路');
+            renderer.render();
+          } else {
+            const dist = Math.hypot(wpt.x - playerBuild.lineStart.x, wpt.y - playerBuild.lineStart.y);
+            if (dist < 25) { showToast('道路太短，请点远一点作为终点'); return; }
+            const roads = S.buildLineRoad(playerBuild.lineStart.x, playerBuild.lineStart.y, wpt.x, wpt.y, playerBuild.tier);
+            playerBuild.lineStart = null;
+            const res = sim.addPlayerRoads(roads);
+            updateHUD(); renderer.render();
+            showToast(`已修建【${tierNames[playerBuild.tier]}】：局部清理 ${res.cancelledCount} 段冲突蓝图，从 ${res.portalCount} 个端点重算 ${res.newBlueprintSegs} 段新蓝图！`);
+          }
+        } else {
+          const scale = sim.isMedieval ? 170 : 280;
+          const roads = S.buildStampTemplate(playerBuild.tool, wpt.x, wpt.y, playerBuild.angleDeg, scale, playerBuild.tier);
+          const res = sim.addPlayerRoads(roads);
+          updateHUD(); renderer.render();
+          showToast(`已一键放置【${toolNames[playerBuild.tool]}·${tierNames[playerBuild.tier]}】：局部清理 ${res.cancelledCount} 段冲突蓝图，重算 ${res.newBlueprintSegs} 段新蓝图！`);
+        }
+        return;
+      }
+
+      if (renderer.pathTest.active) {
+        const wpt = renderer.screenToWorld(pos.x, pos.y);
+        if (!renderer.pathTest.start || (renderer.pathTest.start && renderer.pathTest.end && renderer.pathTest.result)) {
+          renderer.pathTest.start = wpt;
+          renderer.pathTest.end = null;
+          renderer.pathTest.result = null;
+          document.getElementById('pathHint').textContent = '2️⃣ 已选起点，请点击地图选择【终点】';
+          document.getElementById('btnPathConfirm').disabled = true;
+        } else {
+          renderer.pathTest.end = wpt;
+          renderer.pathTest.result = null;
+          document.getElementById('pathHint').textContent = '✅ 起终点已选好，点击【确定寻路】开始连通测试';
+          document.getElementById('btnPathConfirm').disabled = false;
+        }
+        renderer.render();
+        return;
+      }
+
+      if (renderer.zoneEditMode) {
+        const wpt = renderer.screenToWorld(pos.x, pos.y);
+        playerPlan.addZoneVertex(wpt.x, wpt.y);
+        planDirty = true;
+        const c = sim.onPlayerPlanChanged();
+        updateHUD(); renderer.render();
+        if (c > 0) showToast(`禁建区已取消 ${c} 段重叠蓝图并实时绕开`);
+        return;
+      }
+
+      if (renderer.showHandles) {
+        const hit = renderer.hitTestHandle(pos.x, pos.y);
+        if (hit) {
+          dragHandle = hit;
+          renderer.selectedFieldId = hit.id;
+          renderer.render();
+          return;
+        }
+      }
+      dragging = true;
+      lastX = pos.x; lastY = pos.y;
+    });
+
+    canvas.addEventListener('pointermove', (ev) => {
+      const pos = getCanvasPos(ev);
+      if (pointers.has(ev.pointerId)) pointers.set(ev.pointerId, pos);
+      if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (pinchDist > 0) {
+          renderer.cam.zoom = Math.max(0.025, Math.min(12.0, renderer.cam.zoom * (d / pinchDist)));
+          renderer.render();
+        }
+        pinchDist = d;
+        return;
+      }
+      if (hwLabDragNode) {
+        const wpt = renderer.screenToWorld(pos.x, pos.y);
+        hwLabDragNode.x = Math.round(wpt.x);
+        hwLabDragNode.y = Math.round(wpt.y);
+        renderer.render();
+        return;
+      }
+      if (dragHandle) {
+        const wpt = renderer.screenToWorld(pos.x, pos.y);
+        dragHandle.x = wpt.x;
+        dragHandle.y = wpt.y;
+        sim.rebuildFromTensorField(roadParams);
+        updateHUD(); renderer.render();
+        return;
+      }
+      if (dragging) {
+        renderer.cam.x -= (pos.x - lastX) / renderer.cam.zoom;
+        renderer.cam.y -= (pos.y - lastY) / renderer.cam.zoom;
+        lastX = pos.x; lastY = pos.y;
+        renderer.render();
+      }
+    });
+
+    const endPtr = (ev) => {
+      pointers.delete(ev.pointerId);
+      if (pointers.size < 2) pinchDist = 0;
+      if (hwLabDragNode) {
+        hwLabDragNode = null;
+        hwLab.runFullHighwayNetwork();
+        updateHUD();
+        renderer.render();
+        showToast('节点已移动，高速连通网已按新拓扑实时重算');
+      }
+      dragging = false; dragHandle = null;
+    };
+    canvas.addEventListener('pointerup', endPtr);
+    canvas.addEventListener('pointercancel', endPtr);
+
+    canvas.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      const f = ev.deltaY < 0 ? 1.12 : 0.89;
+      renderer.cam.zoom = Math.max(0.025, Math.min(12.0, renderer.cam.zoom * f));
+      renderer.render();
+    }, { passive: false });
+
+    // 时代切换
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyPreset(btn.dataset.preset);
+      });
+    });
+
+    // 播放 / 重演 / 步进 / 变速
+    btnPause.addEventListener('click', () => {
+      if (paused && planDirty) {
+        sim.onPlayerPlanChanged();
+        planDirty = false;
+      }
+      paused = !paused;
+      btnPause.textContent = paused ? '▶ 继续' : '⏸ 暂停';
+      btnPause.classList.toggle('active', paused);
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      if (hwLab.active) {
+        hwLab.initScenario(field.seed);
+        hwLab.runFullHighwayNetwork();
+        updateHUD(); renderer.render();
+        showToast('已重置高速路实验室场景');
+        return;
+      }
+      // v6.2 修复重演跳过中世纪阶段 Bug：同一种子重新执行当前预设的完整 setup
+      PRESETS[currentPreset].setup(field);
+      sim.resetTime();
+      paused = false;
+      btnPause.textContent = '⏸ 暂停';
+      btnPause.classList.remove('active');
+      updateHUD(); renderer.render();
+    });
+
+    document.getElementById('btnStepMonth').addEventListener('click', () => {
+      sim.stepMonth(); updateHUD(); renderer.render();
+    });
+    document.getElementById('btnStepYear').addEventListener('click', () => {
+      sim.stepMonths(12); updateHUD(); renderer.render();
+    });
+
+    document.querySelectorAll('[data-speed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-speed]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        speed = Number(btn.dataset.speed) || 1;
+        if (sim && typeof sim._dayAccum === 'number' && sim._dayAccum > 29) sim._dayAccum = 29;
+        last = performance.now();
+      });
+    });
+
+    // 蓝图与禁建区
+    const btnBlueprint = document.getElementById('btnBlueprint');
+    btnBlueprint.addEventListener('click', () => {
+      renderer.showBlueprint = !renderer.showBlueprint;
+      btnBlueprint.classList.toggle('active', renderer.showBlueprint);
+      renderer.render();
+    });
+
+    // v7.8 玩家暂停自修道路 & 井字/田字/十字/环岛一键放置工具栏
+    const btnPlayerBuild = document.getElementById('btnPlayerBuild');
+    const playerBuildBar = document.getElementById('playerBuildBar');
+    if (btnPlayerBuild && playerBuildBar) {
+      btnPlayerBuild.addEventListener('click', () => {
+        if (hwLab.active) { showToast('请先切回主城演进模式再使用玩家修路'); return; }
+        playerBuild.active = !playerBuild.active;
+        playerBuild.lineStart = null;
+        btnPlayerBuild.classList.toggle('active', playerBuild.active);
+        playerBuildBar.classList.toggle('open', playerBuild.active);
+        if (playerBuild.active) {
+          renderer.zoneEditMode = false;
+          const bz = document.getElementById('btnZone'); if (bz) bz.classList.remove('active');
+          if (renderer.pathTest) renderer.pathTest.active = false;
+          const pb = document.getElementById('pathBar'); if (pb) pb.classList.remove('open');
+          paused = true;
+          btnPause.textContent = '▶ 继续';
+          btnPause.classList.add('active');
+          showToast('已暂停并开启【玩家修路】：可直接拉线或一键放置井/田/十字/环岛，观察局部蓝图重算！');
+        }
+        renderer.render();
+      });
+      document.querySelectorAll('[data-pbtool]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-pbtool]').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          playerBuild.tool = b.dataset.pbtool;
+          playerBuild.lineStart = null;
+          renderer.render();
+        });
+      });
+      const selTier = document.getElementById('selPlayerRoadTier');
+      if (selTier) selTier.addEventListener('change', () => { playerBuild.tier = selTier.value; });
+      const btnRot = document.getElementById('btnPbRotate');
+      if (btnRot) btnRot.addEventListener('click', () => {
+        playerBuild.angleDeg = (playerBuild.angleDeg + 15) % 90;
+        btnRot.textContent = `🔄 ${playerBuild.angleDeg}°`;
+      });
+      const btnClrPb = document.getElementById('btnPbClear');
+      if (btnClrPb) btnClrPb.addEventListener('click', () => {
+        sim.clearPlayerRoads();
+        playerBuild.lineStart = null;
+        updateHUD(); renderer.render();
+        showToast('已清空玩家自修道路');
+      });
+    }
+
+    // v7.9 拆除/战乱/战术核打击工具栏绑定
+    const btnDisaster = document.getElementById('btnDisaster');
+    const disasterBar = document.getElementById('disasterBar');
+    const btnDemolishConfirm = document.getElementById('btnDemolishConfirm');
+    const btnDemolishReset = document.getElementById('btnDemolishReset');
+    if (btnDisaster && disasterBar) {
+      btnDisaster.addEventListener('click', () => {
+        if (hwLab.active) { showToast('请先切回主城演进模式再使用拆除/灾损工具'); return; }
+        disasterMode.active = !disasterMode.active;
+        disasterMode.p1 = null; disasterMode.p2 = null;
+        if (btnDemolishConfirm) btnDemolishConfirm.disabled = true;
+        btnDisaster.classList.toggle('active', disasterMode.active);
+        disasterBar.classList.toggle('open', disasterMode.active);
+        if (disasterMode.active) {
+          playerBuild.active = false;
+          const bpb = document.getElementById('btnPlayerBuild'); if (bpb) bpb.classList.remove('active');
+          const pbb = document.getElementById('playerBuildBar'); if (pbb) pbb.classList.remove('open');
+          renderer.zoneEditMode = false;
+          paused = true;
+          btnPause.textContent = '▶ 继续';
+          btnPause.classList.add('active');
+          showToast('已暂停并开启【拆除/灾损】：支持框选拆除、战乱废墟与战术核打击（均延迟3波蓝图重建）');
+        }
+        renderer.render();
+      });
+      document.querySelectorAll('[data-distool]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-distool]').forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          disasterMode.tool = b.dataset.distool;
+          disasterMode.p1 = null; disasterMode.p2 = null;
+          if (btnDemolishConfirm) btnDemolishConfirm.disabled = true;
+          renderer.render();
+        });
+      });
+      if (btnDemolishConfirm) btnDemolishConfirm.addEventListener('click', () => {
+        if (!disasterMode.p1 || !disasterMode.p2) return;
+        const res = sim.recon.demolishRect(sim, disasterMode.p1.x, disasterMode.p1.y, disasterMode.p2.x, disasterMode.p2.y);
+        disasterMode.p1 = null; disasterMode.p2 = null;
+        btnDemolishConfirm.disabled = true;
+        updateHUD(); renderer.render();
+        showToast(`✅ 已拆除 ${res.removedSegs} 段路（记录 ${res.stubCount} 个接驳断头）：冷却 3 波蓝图期间你可自由自修新路，到期后自动缝合重建！`);
+      });
+      if (btnDemolishReset) btnDemolishReset.addEventListener('click', () => {
+        disasterMode.p1 = null; disasterMode.p2 = null;
+        if (btnDemolishConfirm) btnDemolishConfirm.disabled = true;
+        renderer.render();
+      });
+    }
+
+    const btnZone = document.getElementById('btnZone');
+    btnZone.addEventListener('click', () => {
+      renderer.zoneEditMode = !renderer.zoneEditMode;
+      btnZone.classList.toggle('active', renderer.zoneEditMode);
+      if (renderer.zoneEditMode) {
+        paused = true;
+        btnPause.textContent = '▶ 继续';
+        btnPause.classList.add('active');
+        showToast('点绘禁建区顶点：重叠的蓝色规划蓝图将实时取消并绕开');
+      }
+    });
+
+    document.getElementById('btnClearZone').addEventListener('click', () => {
+      playerPlan.clear();
+      renderer.zoneEditMode = false;
+      btnZone.classList.remove('active');
+      sim.onPlayerPlanChanged();
+      updateHUD(); renderer.render();
+      showToast('已清空禁建区');
+    });
+
+    // 测试寻路通路按钮（点击开启 -> 变为关闭，再次点击关闭）
+    const btnPathTest = document.getElementById('btnPathTest');
+    const pathBar = document.getElementById('pathBar');
+    const pathHint = document.getElementById('pathHint');
+    const btnPathConfirm = document.getElementById('btnPathConfirm');
+    const btnPathReset = document.getElementById('btnPathReset');
+
+    function resetPathSelection() {
+      renderer.pathTest.start = null;
+      renderer.pathTest.end = null;
+      renderer.pathTest.result = null;
+      pathHint.textContent = '1️⃣ 点击地图选择【起点】';
+      btnPathConfirm.disabled = true;
+    }
+
+    btnPathTest.addEventListener('click', () => {
+      const next = !renderer.pathTest.active;
+      setActiveOverlayBar(next ? 'pathBar' : null);
+      renderer.pathTest.active = next;
+      btnPathTest.classList.toggle('active', next);
+      btnPathTest.textContent = next ? '✖ 关闭寻路通路' : '🧭 测试寻路通路';
+      pathBar.classList.toggle('open', next);
+      if (next) {
+        renderer.zoneEditMode = false;
+        btnZone.classList.remove('active');
+        paused = true;
+        btnPause.textContent = '▶ 继续';
+        btnPause.classList.add('active');
+        resetPathSelection();
+        showToast('寻路测试已开启：先点起点，再点终点，最后点【确定寻路】');
+      } else {
+        resetPathSelection();
+      }
+      renderer.render();
+    });
+
+    btnPathReset.addEventListener('click', () => {
+      resetPathSelection();
+      renderer.render();
+    });
+
+    btnPathConfirm.addEventListener('click', () => {
+      if (!renderer.pathTest.start || !renderer.pathTest.end) return;
+      const res = sim.findPath(renderer.pathTest.start, renderer.pathTest.end);
+      renderer.pathTest.result = res;
+      const tierNames = { highway: '高速', ramp: '匝道', trade: '商道', major: '主干', arterial: '次干', minor: '支路' };
+      if (res.found) {
+        const km = res.totalDist >= 1000 ? `${(res.totalDist / 1000).toFixed(2)}km` : `${Math.round(res.totalDist)}m`;
+        const parts = Object.entries(res.tierDist)
+          .filter(([, d]) => d > 1)
+          .map(([k, d]) => `${tierNames[k] || k}${d >= 1000 ? (d / 1000).toFixed(1) + 'km' : Math.round(d) + 'm'}`);
+        pathHint.textContent = `✅ 寻路连通！总长 ${km}（${parts.join(' + ')}）`;
+        showToast(`通路验证成功：${km} · 跨 ${parts.length} 类道路`);
+      } else {
+        pathHint.textContent = `❌ 无法连通：${res.reason || '两点未接入同一路网'}`;
+        showToast(res.reason || '未找到连通路径');
+      }
+      renderer.render();
+    });
+
+    // 道路层级过滤（高速+主干 / +次干 / 全三级路网）
+    document.querySelectorAll('[data-stage]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-stage]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderer.viewStage = Number(btn.dataset.stage);
+        renderer.render();
+      });
+    });
+
+    // 辅助视图开关
+    const bindToggle = (id, prop) => {
+      const el = document.getElementById(id);
+      el.addEventListener('click', () => {
+        renderer[prop] = !renderer[prop];
+        el.classList.toggle('active', renderer[prop]);
+        renderer.render();
+      });
+    };
+    bindToggle('btnEnvelope', 'showEnvelope');
+    bindToggle('btnCross', 'showCrossField');
+    bindToggle('btnHandles', 'showHandles');
+    const btnTimeline = document.getElementById('btnTimeline');
+    const tlPanel = document.getElementById('timelinePanel');
+    const btnCloseTl = document.getElementById('btnCloseTimeline');
+    const toggleTl = (forceState) => {
+      if (!tlPanel) return;
+      const open = forceState !== undefined ? forceState : !tlPanel.classList.contains('open');
+      tlPanel.classList.toggle('open', open);
+      if (btnTimeline) btnTimeline.classList.toggle('active', open);
+      if (open) renderTimelinePanel();
+    };
+    if (btnTimeline) btnTimeline.addEventListener('click', () => toggleTl());
+    if (btnCloseTl) btnCloseTl.addEventListener('click', () => toggleTl(false));
+
+    const btnHwFocus = document.getElementById('btnHwFocus');
+    const hwLegend = document.getElementById('hwLegend');
+    if (btnHwFocus) {
+      btnHwFocus.addEventListener('click', () => {
+        renderer.highwayFocusMode = !renderer.highwayFocusMode;
+        btnHwFocus.classList.toggle('active', renderer.highwayFocusMode);
+        if (hwLegend) hwLegend.classList.toggle('open', renderer.highwayFocusMode);
+        showToast(renderer.highwayFocusMode ? '已开启【高速专项透视】：聚焦高速线形、JCT立交与IC上下口' : '已恢复全路网视图');
+        renderer.render();
+      });
+    }
+
+    // 参数面板展开/折叠 & 实时调参
+    const btnPanel = document.getElementById('btnTogglePanel');
+    const panel = document.getElementById('paramPanel');
+    btnPanel.addEventListener('click', () => {
+      const open = panel.classList.toggle('open');
+      btnPanel.textContent = open ? '收起参数' : '展开参数';
+    });
+
+    let rebuildTimer = null;
+    const scheduleRebuild = (reSetupPreset = false) => {
+      clearTimeout(rebuildTimer);
+      rebuildTimer = setTimeout(() => {
+        if (hwLab.active) {
+          hwLab.runFullHighwayNetwork();
+          updateHUD(); renderer.render();
+          return;
+        }
+        if (reSetupPreset) {
+          applyPreset(currentPreset);
+        } else {
+          sim.rebuildFromTensorField(roadParams);
+          updateHUD(); renderer.render();
+        }
+      }, 90);
+    };
+    const bindSlider = (id, valId, fmt, onChange, reSetup = false) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const v = Number(el.value);
+        document.getElementById(valId).textContent = fmt(v);
+        onChange(v);
+        scheduleRebuild(reSetup);
+      });
+    };
+    bindSlider('rngMajor', 'valMajor', (v) => `${v}m`, (v) => { roadParams.majorSep = v; });
+    bindSlider('rngArt', 'valArt', (v) => `${v}m`, (v) => { roadParams.arterialSep = v; });
+    bindSlider('rngMinor', 'valMinor', (v) => `${v}m`, (v) => { roadParams.minorSep = v; });
+    bindSlider('rngNoise', 'valNoise', (v) => `${v}%`, (v) => { field.noiseAmount = v / 100; });
+    bindSlider('rngHwPull', 'valHwPull', (v) => `${v}%`, (v) => { field.highwayPull = v / 100; });
+
+    bindSlider('rngMainRad', 'valMainRad', (v) => `${(v / 100).toFixed(2)}x`, (v) => { field.morphParams.mainRadiusScale = v / 100; });
+    bindSlider('rngMainFall', 'valMainFall', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.mainFalloff = v / 100; });
+    bindSlider('rngSatRad', 'valSatRad', (v) => `${(v / 100).toFixed(2)}x`, (v) => { field.morphParams.satRadiusScale = v / 100; });
+    bindSlider('rngSatFall', 'valSatFall', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.satFalloff = v / 100; });
+    bindSlider('rngResCount', 'valResCount', (v) => v >= 3 ? `${v}个` : '自动', (v) => { field.morphParams.resourceCountOverride = v >= 3 ? v : 0; }, true);
+    bindSlider('rngSubMax', 'valSubMax', (v) => `${v}个`, (v) => { field.morphParams.subcenterMax = v; });
+
+    bindSlider('rngFunnelStr', 'valFunnelStr', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.funnelStrength = v / 100; });
+    bindSlider('rngFunnelNear', 'valFunnelNear', (v) => `${v}m`, (v) => { field.morphParams.funnelNearW = v; });
+    bindSlider('rngFunnelFar', 'valFunnelFar', (v) => `${v}m`, (v) => { field.morphParams.funnelFarW = v; });
+    bindSlider('rngFunnelBias', 'valFunnelBias', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.funnelDirBias = v / 100; });
+    bindSlider('rngBarrenPen', 'valBarrenPen', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.barrenPenalty = v / 100; });
+
+    bindSlider('rngMajMinD', 'valMajMinD', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.majorMinD = v / 100; });
+    bindSlider('rngArtMinD', 'valArtMinD', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.arterialMinD = v / 100; });
+    bindSlider('rngMinMinD', 'valMinMinD', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.minorMinD = v / 100; });
+    bindSlider('rngSp3', 'valSp3', (v) => `${(v / 10).toFixed(1)}x`, (v) => { field.morphParams.sparse3xScale = v / 10; });
+    bindSlider('rngSp4', 'valSp4', (v) => `${(v / 10).toFixed(1)}x`, (v) => { field.morphParams.sparse4xScale = v / 10; });
+    bindSlider('rngLagArt', 'valLagArt', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.tierLagArt = v / 100; });
+    bindSlider('rngLagMin', 'valLagMin', (v) => `${(v / 100).toFixed(2)}`, (v) => { field.morphParams.tierLagMinor = v / 100; });
+
+    const hp = field.highwayNet.hwParams;
+    bindSlider('rngHwDemo', 'valHwDemo', (v) => `${(v / 10).toFixed(1)}`, (v) => { hp.coreDemolitionCost = v / 10; });
+    bindSlider('rngHwReuse', 'valHwReuse', (v) => `${(v / 100).toFixed(2)}`, (v) => { hp.corridorReuseDiscount = v / 100; });
+    bindSlider('rngHwMax', 'valHwMax', (v) => `${v}条`, (v) => { hp.maxCorridors = v; });
+    bindSlider('rngHwBypass', 'valHwBypass', (v) => `${(v / 100).toFixed(2)}`, (v) => { hp.bypassReliefWeight = v / 100; });
+    bindSlider('rngHwIcSp', 'valHwIcSp', (v) => `${v}m`, (v) => { hp.icMinSpacing = v; });
+    bindSlider('rngHwTurnR', 'valHwTurnR', (v) => `${v}m`, (v) => { hp.turnRadiusSmooth = v; });
+    bindSlider('rngHwViad', 'valHwViad', (v) => `${(v / 100).toFixed(2)}`, (v) => { hp.viaductDensityTh = v / 100; });
+    bindSlider('rngHwTun', 'valHwTun', (v) => `${(v / 100).toFixed(2)}`, (v) => { hp.tunnelDensityTh = v / 100; });
+    bindSlider('rngHwDetour', 'valHwDetour', (v) => `${(v / 10).toFixed(1)}x`, (v) => { hp.ringDetourThreshold = v / 10; });
+    if (!field.eraParams) field.eraParams = { eraTransitionMonth: 30, historicPreserveRatio: 0.65, wallRetention: 0.55, coreUpgradeRate: 1.0 };
+    bindSlider('rngEraTrans', 'valEraTrans', (v) => `第${v}月`, (v) => { field.eraParams.eraTransitionMonth = v; });
+    bindSlider('rngEraPres', 'valEraPres', (v) => `${v}%`, (v) => { field.eraParams.historicPreserveRatio = v / 100; });
+    bindSlider('rngEraWall', 'valEraWall', (v) => `${v}%`, (v) => { field.eraParams.wallRetention = v / 100; });
+    bindSlider('rngEraRate', 'valEraRate', (v) => `${(v / 10).toFixed(1)}x`, (v) => { field.eraParams.coreUpgradeRate = v / 10; });
+    const selOuter = document.getElementById('selOuterMode');
+    if (selOuter) {
+      selOuter.addEventListener('change', () => {
+        field.eraParams.outerSuburbMode = selOuter.value;
+        scheduleRebuild(false);
+      });
+    }
+
+    document.getElementById('btnResetParams').addEventListener('click', () => {
+      Object.assign(field.morphParams, DEFAULT_MORPH);
+      Object.assign(field.highwayNet.hwParams, window.HighwayNetwork.DEFAULT_PARAMS);
+      applyPreset(currentPreset);
+      showToast('已恢复全部默认形态、稀疏与高速立交参数');
+    });
+
+    document.getElementById('btnCopyParams').addEventListener('click', () => {
+      const payload = JSON.stringify({
+        preset: currentPreset, seed: field.seed, roadParams,
+        noiseAmount: field.noiseAmount, highwayPull: field.highwayPull,
+        morphParams: field.morphParams, hwParams: field.highwayNet.hwParams,
+      }, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(payload).then(() => showToast('已复制全部参数 JSON，可直接粘贴发给我')).catch(() => showToast('参数已输出到控制台'));
+      } else {
+        showToast('参数已准备，可点「导出 JSON」保存');
+      }
+    });
+
+    document.getElementById('btnTheme').addEventListener('click', (ev) => {
+      renderer.styleKey = renderer.styleKey === 'isometric' ? 'blueprint' : 'isometric';
+      ev.target.textContent = renderer.styleKey === 'isometric' ? '🌙 深蓝工程风' : '🌿 草地俯视风';
+      renderer.render();
+    });
+
+    document.getElementById('btnOneShot').addEventListener('click', () => {
+      if (hwLab.active) {
+        hwLab.runFullHighwayNetwork();
+        updateHUD(); renderer.render();
+        showToast('已一键推演完整高速连通网');
+        return;
+      }
+      sim.runOneShotFullMap();
+      paused = true;
+      btnPause.textContent = '▶ 继续';
+      btnPause.classList.add('active');
+      updateHUD(); renderer.render();
+      showToast('已快速推演完成完整路网骨架');
+    });
+
+    const doRandomize = () => {
+      field.seed = Math.floor(Math.random() * 90000) + 1000;
+      applyPreset(currentPreset);
+      if (hwLab.active) {
+        showToast(`已刷新高速路实验室随机场景 #${field.seed}`);
+      } else {
+        showToast(`已刷新随机城市 #${field.seed}（${field.resourceCount}个资源点 · ${field.archetypeName}）`);
+      }
+    };
+    document.getElementById('btnSeed').addEventListener('click', doRandomize);
+    const btnRandDock = document.getElementById('btnRandomizeDock');
+    if (btnRandDock) btnRandDock.addEventListener('click', doRandomize);
+
+    // 高速路实验室专用工具栏绑定
+    const btnHwLabStep = document.getElementById('btnHwLabStep');
+    if (btnHwLabStep) btnHwLabStep.addEventListener('click', () => {
+      const ok = hwLab.stepPlanOne();
+      updateHUD(); renderer.render();
+      showToast(ok ? '已规划 1 条新高速蓝图（青蓝虚线），点击【落地施工】锁定' : '当前拓扑全部高速走廊已规划完毕');
+    });
+    const btnHwLabCommit = document.getElementById('btnHwLabCommit');
+    if (btnHwLabCommit) btnHwLabCommit.addEventListener('click', () => {
+      const ok = hwLab.commitBlueprints();
+      updateHUD(); renderer.render();
+      showToast(ok ? '高速蓝图已落地施工并永久锁定' : '当前无待落地蓝图，请先点【规划1条蓝图】');
+    });
+    const btnHwLabFull = document.getElementById('btnHwLabFull');
+    if (btnHwLabFull) btnHwLabFull.addEventListener('click', () => {
+      hwLab.runFullHighwayNetwork();
+      updateHUD(); renderer.render();
+      showToast('已一键推演完整高速连通网');
+    });
+    const btnHwLabHeat = document.getElementById('btnHwLabHeat');
+    if (btnHwLabHeat) btnHwLabHeat.addEventListener('click', () => {
+      hwLab.showCostHeatmap = !hwLab.showCostHeatmap;
+      btnHwLabHeat.classList.toggle('active', hwLab.showCostHeatmap);
+      renderer.render();
+      showToast(hwLab.showCostHeatmap ? '已开启 2D 拆迁代价场热力透视（红=古城禁穿 / 橙=高密拆迁 / 绿=共线复用）' : '已关闭代价热力图');
+    });
+    const btnHwLabClear = document.getElementById('btnHwLabClear');
+    if (btnHwLabClear) btnHwLabClear.addEventListener('click', () => {
+      hwLab.clearHighways();
+      updateHUD(); renderer.render();
+      showToast('已清空高速网，可点【规划1条蓝图】单步观察');
+    });
+
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(sim.exportRoadJSON(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tensor_roads_${currentPreset}_v7.json`;
+      a.click();
+    });
+    const btnZoneView = document.getElementById('btnZoneView');
+    if (btnZoneView) {
+      btnZoneView.addEventListener('click', () => {
+        renderer.showZoneView = !renderer.showZoneView;
+        btnZoneView.classList.toggle('active', renderer.showZoneView);
+        renderer.render();
+        showToast(renderer.showZoneView ? '🗺 已开启【区域视图】（蓝=主城区 / 金=一级中心 / 青=二级郊区及归属线）' : '已关闭【区域视图】');
+      });
+    }
+    const btnRefreshGreen = document.getElementById('btnRefreshGreen');
+    if (btnRefreshGreen) {
+      btnRefreshGreen.addEventListener('click', () => {
+        if (!field.terrain) return;
+        field.terrain.urbanGreenEnabled = true;
+        field.terrain.urbanGreenSeedOffset = (field.terrain.urbanGreenSeedOffset || 0) + 1;
+        const bt = document.getElementById('btnToggleGreen');
+        if (bt) { bt.classList.add('active'); bt.textContent = '🌿 绿化:开'; }
+        applyPreset(currentPreset);
+        const cnt = field.terrain.features.filter((f) => f.urbanGreen).length;
+        showToast(`🌳 已随机刷新 ${cnt} 处城市沼泽/小湖/小山（随城市包围自动升级为公园！）`);
+      });
+    }
+    const btnToggleGreen = document.getElementById('btnToggleGreen');
+    if (btnToggleGreen) {
+      btnToggleGreen.addEventListener('click', () => {
+        if (!field.terrain) return;
+        field.terrain.urbanGreenEnabled = !field.terrain.urbanGreenEnabled;
+        btnToggleGreen.classList.toggle('active', field.terrain.urbanGreenEnabled);
+        btnToggleGreen.textContent = field.terrain.urbanGreenEnabled ? '🌿 绿化:开' : '🌿 绿化:关';
+        applyPreset(currentPreset);
+        showToast(field.terrain.urbanGreenEnabled ? '🌿 已开启城市绿化微地形与公园演进' : '已关闭城市绿化微地形（纯原版地形）');
+      });
+    }
+    document.querySelectorAll('[data-randkey]').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const key = chk.getAttribute('data-randkey');
+        if (field.randConfig && key) {
+          field.randConfig[key] = chk.checked;
+          const lbl = chk.nextElementSibling;
+          if (lbl) lbl.textContent = chk.checked ? '开' : '关';
+          showToast(`🎲 已${chk.checked ? '开启' : '关闭'}该随机项，点击「↺ 重演」立即生效`);
+        }
+      });
+    });
+    const setAllRand = (val) => {
+      document.querySelectorAll('[data-randkey]').forEach((chk) => {
+        chk.checked = val;
+        const key = chk.getAttribute('data-randkey');
+        if (field.randConfig && key) field.randConfig[key] = val;
+        const lbl = chk.nextElementSibling;
+        if (lbl) lbl.textContent = val ? '开' : '关';
+      });
+      showToast(val ? '🎲 已全开 8 项随机演化（点击「↺ 重演」体验一图千城）' : '已全关随机项（恢复 100% 确定性复现）');
+    };
+    const btnRandAllOn = document.getElementById('btnRandAllOn');
+    if (btnRandAllOn) btnRandAllOn.addEventListener('click', () => setAllRand(true));
+    const btnRandAllOff = document.getElementById('btnRandAllOff');
+    if (btnRandAllOff) btnRandAllOff.addEventListener('click', () => setAllRand(false));
+    const btnEraTerrain = document.getElementById('btnEraTerrain');
+    if (btnEraTerrain) {
+      btnEraTerrain.addEventListener('click', () => {
+        const etb = document.getElementById('eraTerrainBar');
+        const next = !(etb && etb.classList.contains('open'));
+        setActiveOverlayBar(next ? 'eraTerrainBar' : null);
+        btnEraTerrain.classList.toggle('active', next);
+      });
+    }
+    const btnPickStart = document.getElementById('btnPickStart');
+    if (btnPickStart) {
+      btnPickStart.addEventListener('click', () => {
+        const next = !pickStartMode.active;
+        setActiveOverlayBar(next ? 'pickStartBar' : null);
+        pickStartMode.active = next;
+        btnPickStart.classList.toggle('active', next);
+        if (next) showToast('📍 请在地图上点击任意绿色可建平地作为主城开局点');
+      });
+    }
+    const btnPickStartReset = document.getElementById('btnPickStartReset');
+    if (btnPickStartReset) {
+      btnPickStartReset.addEventListener('click', () => {
+        field.customStartSpot = null;
+        setActiveOverlayBar(null);
+        applyPreset(currentPreset);
+        showToast('↺ 已恢复默认推荐开局点');
+      });
+    }
+    const btnPickStartDone = document.getElementById('btnPickStartDone');
+    if (btnPickStartDone) {
+      btnPickStartDone.addEventListener('click', () => setActiveOverlayBar(null));
+    }
+    document.querySelectorAll('[data-eraterrain]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-eraterrain') || 'flat';
+        field.eraTerrainMode = mode;
+        document.querySelectorAll('[data-eraterrain]').forEach((b) => b.classList.toggle('active', b === btn));
+        if (currentPreset === 'era_evolution') applyPreset('era_evolution');
+      });
+    });
+
+    // === 街道分类与一二三级道路疏密实验室交互绑定 ===
+    const btnMaritimeToggle = document.getElementById('btnMaritimeToggle');
+  if (btnMaritimeToggle) {
+    btnMaritimeToggle.addEventListener('click', () => {
+      if (!sim.maritimeNet) return;
+      sim.maritimeNet.showMaritime = !sim.maritimeNet.showMaritime;
+      btnMaritimeToggle.classList.toggle('active', sim.maritimeNet.showMaritime);
+      renderer.render();
+    });
+  }
+  const btnWarfareToggle = document.getElementById('btnWarfareToggle');
+  const warfareBar = document.getElementById('warfareMiniBar');
+  const warfareTxt = document.getElementById('warfareStatusTxt');
+  const warfareChartPanel = document.getElementById('warfareChartPanel');
+  const btnWarMirror = document.getElementById('btnWarMirror');
+  if (btnWarMirror) {
+    btnWarMirror.addEventListener('click', () => {
+      if (!sim.warfare) return;
+      sim.warfare.mirrorMode = !sim.warfare.mirrorMode;
+      btnWarMirror.classList.toggle('active', sim.warfare.mirrorMode);
+      sim.warfare.startSiegeExperiment(sim);
+      setWarChartsOpen(true);
+      if (sim.warfare.mirrorMode) {
+        renderer.cam.x = 0;
+        renderer.cam.y = 0;
+        renderer.cam.zoom = window.innerWidth < 680 ? 0.035 : 0.052;
+        showToast('🪞 已开启「镜像对战模式」：双城隔海相望，蓝红双方对等出兵渡海征战！');
+      } else {
+        renderer.cam.x = 0;
+        renderer.cam.y = 0;
+        renderer.cam.zoom = window.innerWidth < 680 ? 0.082 : 0.115;
+        showToast('已切回单城攻防模式');
+      }
+      refreshWarfareTxt();
+      renderer.render();
+    });
+  }
+  const btnWarTechMode = document.getElementById('btnWarTechMode');
+  const TECH_MODE_LABELS = {
+    def_armor_vs_atk_wagon: '⚡ 蓝装甲vs红马车',
+    atk_armor_vs_def_wagon: '⚡ 红装甲vs蓝马车',
+    balanced: '⚖ 双方现代均衡',
+  };
+  if (btnWarTechMode) {
+    btnWarTechMode.addEventListener('click', () => {
+      if (!sim.warfare) return;
+      const order = ['def_armor_vs_atk_wagon', 'atk_armor_vs_def_wagon', 'balanced'];
+      const cur = order.indexOf(sim.warfare.techAsymmetry);
+      const next = order[(cur + 1) % order.length];
+      sim.warfare.techAsymmetry = next;
+      btnWarTechMode.textContent = TECH_MODE_LABELS[next];
+      if (sim.warfare.active) {
+        sim.warfare.startSiegeExperiment(sim);
+        refreshWarfareTxt();
+        renderer.render();
+      }
+      showToast(`已切换兵推代差：${TECH_MODE_LABELS[next]}`);
+    });
+  }
+  const btnWarCharts = document.getElementById('btnWarCharts');
+  const btnCloseWarCharts = document.getElementById('btnCloseWarCharts');
+  const btnWarFastFinalCity = document.getElementById('btnWarFastFinalCity');
+  const warChartMeta = document.getElementById('warChartMeta');
+  const warRatioBadge = document.getElementById('warRatioBadge');
+  const warRemainBadge = document.getElementById('warRemainBadge');
+  const cvWarLossRatio = document.getElementById('cvWarLossRatio');
+  const cvWarStrengthPct = document.getElementById('cvWarStrengthPct');
+  let warChartsOpen = false;
+  let fastFinalCityRunning = false;
+
+  const setWarChartsOpen = (open) => {
+    warChartsOpen = Boolean(open);
+    if (warfareChartPanel) warfareChartPanel.style.display = warChartsOpen ? 'block' : 'none';
+    if (btnWarCharts) btnWarCharts.classList.toggle('active', warChartsOpen);
+  };
+
+  const renderWarfareCharts = () => {
+    if (!warChartsOpen || !sim.warfare) return;
+    const hist = sim.warfare.telemetryHistory || [];
+    const st = sim.warfare.stats || {};
+    if (warChartMeta) {
+      const navalTxt = (st.defNaval || st.atkNaval || st.amphibInTransit)
+        ? ` · ⚓海战(守${st.defNaval||0}/攻${st.atkNaval||0}/抢滩${st.amphibInTransit||0})`
+        : '';
+      warChartMeta.textContent = `攻损 ${st.atkLosses||0}人 / 守损 ${st.defLosses||0}人${navalTxt}`;
+    }
+    if (warRatioBadge) warRatioBadge.textContent = `${(st.lossRatio || 1).toFixed(2)} : 1`;
+    if (warRemainBadge) warRemainBadge.textContent = `${(st.defRemainPct ?? 100).toFixed(0)}% / ${(st.atkRemainPct ?? 100).toFixed(0)}%`;
+
+    const drawChart = (cv, seriesList, yMin, yMax, refLineY, yFmt) => {
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      const padL = 32, padR = 8, padT = 8, padB = 16;
+      const cw = W - padL - padR, ch = H - padT - padB;
+      ctx.clearRect(0, 0, W, H);
+      // 网格与刻度
+      ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px monospace';
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let g = 0; g <= 2; g++) {
+        const frac = g / 2;
+        const y = padT + ch * (1 - frac);
+        const val = yMin + (yMax - yMin) * frac;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillText(yFmt(val), padL - 4, y);
+      }
+      if (refLineY !== null && refLineY >= yMin && refLineY <= yMax) {
+        const ry = padT + ch * (1 - (refLineY - yMin) / Math.max(1e-6, yMax - yMin));
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = 'rgba(250,204,21,0.45)';
+        ctx.beginPath(); ctx.moveTo(padL, ry); ctx.lineTo(W - padR, ry); ctx.stroke();
+        ctx.restore();
+      }
+      if (hist.length < 1) return;
+      const maxIdx = Math.max(1, hist.length - 1);
+      for (const s of seriesList) {
+        ctx.beginPath();
+        for (let i = 0; i < hist.length; i++) {
+          const x = padL + (i / maxIdx) * cw;
+          const v = Math.max(yMin, Math.min(yMax, s.get(hist[i])));
+          const y = padT + ch * (1 - (v - yMin) / Math.max(1e-6, yMax - yMin));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`T${hist[hist.length - 1].tick}`, W - padR, H - 2);
+    };
+
+    const maxRatio = Math.max(2.0, ...hist.map((h) => h.lossRatio || 1)) * 1.15;
+    drawChart(
+      cvWarLossRatio,
+      [{ color: '#fbbf24', get: (h) => h.lossRatio || 1 }],
+      0, Math.min(10, Math.ceil(maxRatio * 2) / 2), 1.0,
+      (v) => v.toFixed(1)
+    );
+    drawChart(
+      cvWarStrengthPct,
+      [
+        { color: '#60a5fa', get: (h) => h.defRemainPct },
+        { color: '#f87171', get: (h) => h.atkRemainPct },
+      ],
+      0, 100, 50,
+      (v) => `${Math.round(v)}%`
+    );
+  };
+
+  if (btnWarCharts) btnWarCharts.addEventListener('click', () => { setWarChartsOpen(!warChartsOpen); renderWarfareCharts(); });
+  if (btnCloseWarCharts) btnCloseWarCharts.addEventListener('click', () => setWarChartsOpen(false));
+
+  if (btnWarFastFinalCity) {
+    btnWarFastFinalCity.addEventListener('click', () => {
+      if (fastFinalCityRunning) return;
+      fastFinalCityRunning = true;
+      const origLabel = '⚡ 一键生成最终城';
+      if (sim.warfare && sim.warfare.active) sim.warfare.stopSiegeExperiment(sim);
+      const prevPaused = paused;
+      paused = true;
+      let steps = 0;
+      let matureExtra = 0;
+      const maxSteps = 520;
+      sim._fastOneShot = true;
+      const runBatch = () => {
+        const t0 = performance.now();
+        while (steps < maxSteps && (performance.now() - t0) < 42) {
+          if (typeof sim.treasury === 'number' && sim.treasury < 5000) sim.treasury = 5000;
+          sim.stepMonth();
+          steps++;
+          const reachedFinal = sim.timeline && (sim.timeline.hasReached('T10') || sim.timeline.hasReached('T11'));
+          const bigEnough = (sim.stats && sim.stats.builtSegs >= 4200 && (sim.timedHighways || []).length >= 12);
+          if (reachedFinal || bigEnough) {
+            matureExtra++;
+            if (matureExtra >= 16) break;
+          }
+        }
+        const curCode = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : 'T10';
+        btnWarFastFinalCity.textContent = `⏳ 生成中 ${curCode} (${steps}月)`;
+        if (steps < maxSteps && matureExtra < 16) {
+          requestAnimationFrame(runBatch);
+        } else {
+          sim._fastOneShot = false;
+          fastFinalCityRunning = false;
+          btnWarFastFinalCity.textContent = origLabel;
+          paused = prevPaused;
+          if (sim.warfare) sim.warfare.syncPeacetimeTerritory(sim);
+          updateHUD();
+          refreshWarfareTxt();
+          renderer.render();
+          const st = sim.stats || {};
+          showToast(`⚡ 已一键生成最终城市（${curCode} · 建成 ${st.builtSegs || 0} 段路 / ${(sim.timedHighways || []).length} 条高速 / ${(sim.warfare && sim.warfare.strongpoints.length) || 0} 座据点），可直接开战！`);
+        }
+      };
+      requestAnimationFrame(runBatch);
+    });
+  }
+
+  const refreshWarfareTxt = () => {
+    if (!warfareTxt || !sim.warfare) return;
+    if (!sim.warfare.active) { warfareTxt.textContent = '⚔ 城市攻防实验（未开战）'; renderWarfareCharts(); return; }
+    const st = sim.warfare.stats || {};
+    const navalInfo = (st.defNaval || st.atkNaval || st.amphibInTransit) ? ` · ⚓舰${st.defNaval||0}/${st.atkNaval||0} 艇${st.amphibInTransit||0}` : '';
+    const mopTag = (st.doctrineAtk === 'mop_up' || st.doctrineDef === 'mop_up') ? ' · ⚡清剿破僵' : '';
+    const consTotal = (st.conscriptedDef || 0) + (st.conscriptedAtk || 0);
+    const consTag = consTotal > 0 ? ` · 征召+${consTotal}` : '';
+    const oosTot = (st.outOfSupplyDef || 0) + (st.outOfSupplyAtk || 0);
+    const armorTag = (st.armorDef || st.armorAtk) ? ` · 🛡甲${st.armorDef||0}/${st.armorAtk||0}` : '';
+    const oosTag = oosTot > 0 ? ` · 🍞断粮${oosTot}` : '';
+    const supAir = st.airCount ? ` · ✈空${st.airSupDef??50}%` : '';
+    const supSea = (st.defNaval || st.atkNaval) ? ` · ⚓海${st.navalSupDef??50}%` : '';
+    warfareTxt.textContent = `⚔ T${sim.warfare.tickCount} · 蓝${st.defSquads||0}班(${st.defMen||0}人)/红${st.atkSquads||0}班(${st.atkMen||0}人) · 填线${st.lineSquads||0}/穿插${st.spearheadSquads||0}${armorTag}${supSea}${supAir}${consTag}${oosTag}${mopTag} · 战损比 ${(st.lossRatio||1).toFixed(2)}:1`;
+    renderWarfareCharts();
+  };
+  if (btnWarfareToggle && warfareBar) {
+    btnWarfareToggle.addEventListener('click', () => {
+      const show = warfareBar.style.display === 'none';
+      warfareBar.style.display = show ? 'flex' : 'none';
+      btnWarfareToggle.classList.toggle('active', show);
+      if (show && sim.warfare && !sim.warfare.active) {
+        sim.warfare.startSiegeExperiment(sim);
+        setWarChartsOpen(true);
+      } else if (!show) {
+        setWarChartsOpen(false);
+      }
+      refreshWarfareTxt();
+      renderer.render();
+    });
+  }
+  const btnWarStart = document.getElementById('btnWarStart');
+  if (btnWarStart) btnWarStart.addEventListener('click', () => { if (sim.warfare) { sim.warfare.startSiegeExperiment(sim); setWarChartsOpen(true); refreshWarfareTxt(); renderer.render(); } });
+  const btnWarStep = document.getElementById('btnWarStep');
+  if (btnWarStep) btnWarStep.addEventListener('click', () => { if (sim.warfare && sim.warfare.active) { for (let k = 0; k < 5; k++) sim.warfare.stepCombatTick(sim); refreshWarfareTxt(); renderer.render(); } });
+  const btnWarReinfDef = document.getElementById('btnWarReinfDef');
+  const btnWarCounterDef = document.getElementById('btnWarCounterDef');
+  if (btnWarReinfDef) btnWarReinfDef.addEventListener('click', () => { if (sim.warfare) { sim.warfare.reinforceSide('def'); refreshWarfareTxt(); renderer.render(); } });
+  if (btnWarCounterDef) btnWarCounterDef.addEventListener('click', () => { if (sim.warfare) { sim.warfare.counterAttackDef(sim); refreshWarfareTxt(); renderer.render(); } });
+  const btnWarReinfAtk = document.getElementById('btnWarReinfAtk');
+  if (btnWarReinfAtk) btnWarReinfAtk.addEventListener('click', () => { if (sim.warfare) { sim.warfare.reinforceSide('atk'); refreshWarfareTxt(); renderer.render(); } });
+  const btnWarStop = document.getElementById('btnWarStop');
+  const btnDamageMap = document.getElementById('btnDamageMap');
+  const btnTerritoryView = document.getElementById('btnTerritoryView');
+  if (btnTerritoryView) {
+    btnTerritoryView.addEventListener('click', () => {
+      if (!sim.warfare) return;
+      sim.warfare.showTerritoryView = !sim.warfare.showTerritoryView;
+      btnTerritoryView.classList.toggle('active', sim.warfare.showTerritoryView);
+      if (sim.warfare.showTerritoryView && !sim.warfare.active) {
+        sim.warfare.syncPeacetimeTerritory(sim);
+        showToast(`🗺 已开启城市势力范围视图（共 ${sim.warfare.strongpoints.length} 座据点，平时默认隐藏、开战自动显示）`);
+      }
+      renderer.render();
+    });
+  }
+  if (btnDamageMap) {
+    btnDamageMap.addEventListener('click', () => {
+      if (!sim.recon) return;
+      sim.recon.showDamageMap = !sim.recon.showDamageMap;
+      btnDamageMap.classList.toggle('active', sim.recon.showDamageMap);
+      const st = sim.recon.getDamageStats ? sim.recon.getDamageStats(sim) : null;
+      if (sim.recon.showDamageMap && st) {
+        showToast(`🏚 已开启城市损毁地图：完好率 ${st.integrityPct.toFixed(1)}%（完好${st.intactSegs}段 / 损毁${st.damagedPendingSegs}段 / 重建中${st.rebuildingSegs}段）`);
+      }
+      renderer.render();
+    });
+  }
+  if (btnWarStop) btnWarStop.addEventListener('click', () => { if (sim.warfare) { sim.warfare.stopSiegeExperiment(sim); refreshWarfareTxt(); renderer.render(); } });
+
+  const btnRailToggle = document.getElementById('btnRailToggle');
+    if (btnRailToggle) {
+      btnRailToggle.addEventListener('click', () => {
+        if (!sim.railNet) return;
+        sim.railNet.showRail = !sim.railNet.showRail;
+        btnRailToggle.classList.toggle('active', sim.railNet.showRail);
+        renderer.render();
+      });
+    }
+
+    const btnStreetLab = document.getElementById('btnStreetLab');
+    const streetLabBar = document.getElementById('streetLabBar');
+    const btnCloseStreetLab = document.getElementById('btnCloseStreetLab');
+    const slMajor = document.getElementById('slMajorSep');
+    const slArt = document.getElementById('slArtSep');
+    const slMin = document.getElementById('slMinSep');
+    const slNoise = document.getElementById('slNoise');
+    const elSlMetrics = document.getElementById('streetLabMetrics');
+
+    function syncStreetLabUI() {
+      if (!elSlMetrics) return;
+      if (streetLab.presetKey === 'allCompare' || streetLab.presetKey === 'exurbanCompare' || streetLab.presetKey === 'industrialCompare') {
+        elSlMetrics.innerHTML = '<strong>6大核心功能区同屏对比</strong>：CBD（超高密正交）、商业区（高密+步行连廊）、大型步行街（360m Superblock 外环+内部48m步行网）、居住区（310m框+T字防穿行）、工业园（380m超大街区无细支路）、小镇（开放渐隐触手）。点击上方单个分区按钮可实时调一二三级间距滑块！';
+      } else {
+        const meta = streetLab.getPresetMeta(streetLab.presetKey);
+        const m = streetLab.metrics;
+        if (slMajor) { slMajor.value = streetLab.params.majorSep; document.getElementById('valSlMajor').textContent = `${streetLab.params.majorSep}m`; }
+        if (slArt) { slArt.value = streetLab.params.arterialSep; document.getElementById('valSlArt').textContent = `${streetLab.params.arterialSep}m`; }
+        if (slMin) { slMin.value = streetLab.params.minorSep; document.getElementById('valSlMin').textContent = `${streetLab.params.minorSep}m`; }
+        if (slNoise) { slNoise.value = streetLab.params.noise; document.getElementById('valSlNoise').textContent = `${Math.round(streetLab.params.noise * 100)}%`; }
+        elSlMetrics.innerHTML =
+          `<div><strong style="color:#7dd3fc;">${meta.name}</strong> · 目标：${meta.densityTarget}</div>` +
+          `<div>实测总密度：<strong>${m.totalDensity} km/km²</strong>（机动 ${m.motorDensity}）· 等效街区 ≈ <strong>${m.avgBlockM}m</strong></div>` +
+          `<div>里程：一级 ${m.majorLenKm}km · 二级 ${m.arterialLenKm}km · 三级 ${m.minorLenKm}km${m.pedLenKm > 0 ? ' · 步行 ' + m.pedLenKm + 'km' : ''}</div>` +
+          `<div>拓扑（Boeing 2019）：四向路口 ${m.fourWayPct}% · T字/尽端 ${m.tOrDeadPct}%</div>` +
+          `<div style="color:#94a3b8;margin-top:4px;">${meta.note}</div>`;
+      }
+      renderer.render();
+    }
+
+    const streetLabBody = document.getElementById('streetLabBody');
+    const btnToggleStreetLabBody = document.getElementById('btnToggleStreetLabBody');
+    let streetLabCollapsed = false;
+    function setStreetLabCollapsed(col) {
+      streetLabCollapsed = Boolean(col);
+      if (streetLabBody) streetLabBody.style.display = streetLabCollapsed ? 'none' : 'block';
+      if (btnToggleStreetLabBody) btnToggleStreetLabBody.textContent = streetLabCollapsed ? '展开参数' : '收起';
+      if (streetLabBar) streetLabBar.style.width = streetLabCollapsed ? 'auto' : 'min(360px,calc(100vw - 20px))';
+    }
+    if (btnToggleStreetLabBody) {
+      btnToggleStreetLabBody.addEventListener('click', () => setStreetLabCollapsed(!streetLabCollapsed));
+    }
+
+    function openStreetLab(open) {
+      streetLab.active = open;
+      const mainInfoPanel = document.getElementById('infoPanel');
+      if (open) {
+        hwLab.active = false;
+        const hwB = document.getElementById('hwLabBar');
+        if (hwB) hwB.classList.remove('open');
+        paused = true;
+        if (mainInfoPanel) mainInfoPanel.style.display = 'none';
+        if (streetLabBar) streetLabBar.style.display = 'block';
+        if (btnStreetLab) btnStreetLab.classList.add('active');
+        streetLab.selectPreset(streetLab.presetKey || 'allCompare');
+        // 窄屏手机进入时默认收起面板，直接全屏看地图！
+        setStreetLabCollapsed(window.innerWidth < 680);
+        syncStreetLabUI();
+      } else {
+        if (mainInfoPanel) mainInfoPanel.style.display = '';
+        if (streetLabBar) streetLabBar.style.display = 'none';
+        if (btnStreetLab) btnStreetLab.classList.remove('active');
+        renderer.render();
+      }
+    }
+
+    if (btnStreetLab) btnStreetLab.addEventListener('click', () => openStreetLab(!streetLab.active));
+    if (btnCloseStreetLab) btnCloseStreetLab.addEventListener('click', () => openStreetLab(false));
+
+    document.querySelectorAll('[data-stterrain]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-stterrain]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.setTerrainMode(b.dataset.stterrain);
+        if (window.innerWidth < 680) setStreetLabCollapsed(true);
+        syncStreetLabUI();
+      });
+    });
+
+    document.querySelectorAll('[data-stpreset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-stpreset]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.selectPreset(b.dataset.stpreset);
+        if (window.innerWidth < 680) setStreetLabCollapsed(true);
+        syncStreetLabUI();
+      });
+    });
+
+    document.querySelectorAll('[data-ststage]').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-ststage]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        streetLab.stage = Number(b.dataset.ststage);
+        renderer.render();
+      });
+    });
+
+    const onSliderChange = () => {
+      if (streetLab.presetKey === 'allCompare' || streetLab.presetKey === 'exurbanCompare' || streetLab.presetKey === 'industrialCompare') {
+        streetLab.presetKey = 'cbd';
+        document.querySelectorAll('[data-stpreset]').forEach((x) => x.classList.toggle('active', x.dataset.stpreset === 'cbd'));
+      }
+      streetLab.params.majorSep = Number(slMajor.value);
+      streetLab.params.arterialSep = Number(slArt.value);
+      streetLab.params.minorSep = Number(slMin.value);
+      streetLab.params.noise = Number(slNoise.value);
+      streetLab.rebuild();
+      syncStreetLabUI();
+    };
+    [slMajor, slArt, slMin, slNoise].forEach((el) => el && el.addEventListener('input', onSliderChange));
+
+    const btnSlPed = document.getElementById('btnSlPed');
+    if (btnSlPed) btnSlPed.addEventListener('click', () => {
+      streetLab.showPedestrian = !streetLab.showPedestrian;
+      btnSlPed.classList.toggle('active', streetLab.showPedestrian);
+      renderer.render();
+    });
+    const btnSlCross = document.getElementById('btnSlCross');
+    if (btnSlCross) btnSlCross.addEventListener('click', () => {
+      streetLab.showCrossField = !streetLab.showCrossField;
+      btnSlCross.classList.toggle('active', streetLab.showCrossField);
+      renderer.render();
+    });
+    const btnSlSeed = document.getElementById('btnSlSeed');
+    if (btnSlSeed) btnSlSeed.addEventListener('click', () => {
+      streetLab.seed = Math.floor(1000 + Math.random() * 9000);
+      streetLab.rebuild();
+      syncStreetLabUI();
+    });
+
+
+  }
+
+  window.addEventListener('DOMContentLoaded', initApp);
+})();
