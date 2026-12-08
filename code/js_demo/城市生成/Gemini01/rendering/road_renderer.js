@@ -63,11 +63,7 @@
       this.showHeatmap = false;
       this.showFuncHeatmap = false;
       this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
-      this.showResourceView = false;
-      this.showZoningMap = false;
-      this.zoningFilters = { cbd: true, comm_high: true, mixed: true, res_high: true, res_mid: true, res_low: true, industrial: true, farmland: true, corridor: true, civic: true };
-      this.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
-      this.showHandles = false;
+      this.showHandles = true;
       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
       this.highwayFocusMode = false;
       this.selectedFieldId = null;
@@ -87,20 +83,6 @@
         x: (sx - this.canvas.width * 0.5) / this.cam.zoom + this.cam.x,
         y: (sy - this.canvas.height * 0.5) / this.cam.zoom + this.cam.y,
       };
-    }
-
-    /** v9.28 原子硬重置：切换地形/预设时彻底清空所有离屏道路、热力图与资源图层缓存，杜绝旧城浮海残留！ */
-    resetCaches() {
-      this._heatCacheSig = '';
-      this._funcHeatCacheSig = '';
-      if (this._builtCacheCtx && this._builtCacheCanvas) {
-        this._builtCacheCtx.clearRect(0, 0, this._builtCacheCanvas.width, this._builtCacheCanvas.height);
-      }
-      this._builtCacheEpoch = -1;
-      this._builtCacheStyle = '';
-      this._builtCacheIsMed = null;
-      if (this.field && this.field.resourceMap) this.field.resourceMap._cacheSig = '';
-      if (this.sim && this.sim.zoningMap) this.sim.zoningMap._cacheSig = '';
     }
 
     getStyle() {
@@ -126,6 +108,65 @@
       ctx.fillStyle = st.bg;
       ctx.fillRect(0, 0, w, h);
 
+      if (this.sim && this.sim.warfare && this.sim.warfare.mirrorMode) {
+        const wf = this.sim.warfare;
+        const origCamX = this.cam.x;
+        const straitL = this.worldToScreen(-wf.straitHalfM, 0).x;
+        const straitR = this.worldToScreen(wf.straitHalfM, 0).x;
+        // 绘出左半城(西岸)：自动根据 mirrorFlipWest 决定是否水平翻转，保证永远海对海相望！
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, Math.max(0, straitL + 2), h); ctx.clip();
+        if (wf.mirrorFlipWest) {
+          ctx.translate(w * 0.5, 0); ctx.scale(-1, 1); ctx.translate(-w * 0.5, 0);
+          this.cam.x = -wf.mirrorShiftX - origCamX;
+        } else {
+          this.cam.x = origCamX + wf.mirrorShiftX;
+        }
+        this._renderCityLayersOnly(ctx, st, z);
+        ctx.restore();
+        // 绘出右半城(东岸)
+        ctx.save();
+        ctx.beginPath(); ctx.rect(Math.min(w, straitR - 2), 0, Math.max(0, w - straitR + 2), h); ctx.clip();
+        if (wf.mirrorFlipWest) {
+          this.cam.x = origCamX - wf.mirrorShiftX;
+        } else {
+          ctx.translate(w * 0.5, 0); ctx.scale(-1, 1); ctx.translate(-w * 0.5, 0);
+          this.cam.x = wf.mirrorShiftX - origCamX;
+        }
+        this._renderCityLayersOnly(ctx, st, z);
+        ctx.restore();
+        this.cam.x = origCamX;
+        // 中央隔海海峡水体渲染
+        ctx.save();
+        const grad = ctx.createLinearGradient(straitL, 0, straitR, 0);
+        grad.addColorStop(0, '#1e3a5f');
+        grad.addColorStop(0.5, '#0f2942');
+        grad.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = grad;
+        ctx.fillRect(straitL, 0, Math.max(2, straitR - straitL), h);
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(straitL, 0); ctx.lineTo(straitL, h); ctx.moveTo(straitR, 0); ctx.lineTo(straitR, h); ctx.stroke();
+        ctx.restore();
+        if (this.sim && this.sim.warfare) this.sim.warfare.render(this);
+        return;
+      }
+      this._renderCityLayersOnly(ctx, st, z);
+      if (this.pathTest && this.pathTest.active) this._drawPathTestOverlay(ctx, z);
+      this._drawSubcenterBadges(ctx, z);
+      this._drawHubBadges(ctx);
+      this._drawPlayerBuiltRoads(ctx, st, z);
+      if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
+      if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
+      if (this.sim && this.sim.warfare) this.sim.warfare.render(this);
+      if (this.sim && this.sim.recon && this.sim.recon.showDamageMap) this.sim.recon.renderDamageMap(this, this.sim);
+      if (this.sim && this.sim.recon) this.sim.recon.render(this);
+      this._drawDisasterPreview(ctx, z);
+      if (this.showHandles) this._drawHandles(ctx);
+    }
+
+    _renderCityLayersOnly(ctx, st, z) {
+
       // 2. 城市边缘包络底色
       const hasBay = Boolean(this.field && this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active);
       if (this.showEnvelope && !hasBay) this._drawUrbanEnvelope(ctx, st, z);
@@ -135,15 +176,6 @@
       // 2.5 v9.19 百度地图风格连续平滑「吸引度热力图」（基于 160² 第二自然吸引势场，零圆圈硬叠！）
       if (this.showHeatmap) this._drawAttractionHeatmap(ctx, z);
       if (this.showFuncHeatmap) this._drawFuncHeatmap(ctx, z);
-      if (this.showResourceView && this.field && this.field.resourceMap) {
-        this.field.resourceMap.renderResourceOverlay(this, this.resourceViewLayers);
-      }
-      if (this.showZoningMap && this.sim && this.sim.zoningMap) {
-        this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
-      }
-      if (this.field && this.field.resourceMap) {
-        this.field.resourceMap.renderAgriRoads(this);
-      }
 
       // 3. 可选张量十字场
       if (this.showCrossField) this._drawCrossField(ctx, st, z);
@@ -202,18 +234,6 @@
         }
       }
 
-      // 8.5 寻路通路高亮路线与起终点标针
-      if (this.pathTest && this.pathTest.active) this._drawPathTestOverlay(ctx, z);
-
-      // 9. 城镇标签与可拖拽张量场源手柄
-      this._drawSubcenterBadges(ctx, z);
-      this._drawHubBadges(ctx);
-      this._drawPlayerBuiltRoads(ctx, st, z);
-      if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
-      if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
-      if (this.sim && this.sim.recon) this.sim.recon.render(this);
-      this._drawDisasterPreview(ctx, z);
-      if (this.showHandles) this._drawHandles(ctx);
     }
 
     _drawUrbanEnvelope(ctx, st, z) {
@@ -734,7 +754,6 @@
         if (s.state !== 'planned') continue;
         if (this.viewStage === 1 && s.tier !== 'major') continue;
         if (this.viewStage === 2 && s.tier === 'minor') continue;
-        if (s.tier === 'minor' && this.sim.zoningMap && !this.sim.zoningMap.canBuildMinorAt((s.a.x + s.b.x) * 0.5, (s.a.y + s.b.y) * 0.5, this.field)) continue;
         const p0 = this.worldToScreen(s.a.x, s.a.y);
         const p1 = this.worldToScreen(s.b.x, s.b.y);
         ctx.moveTo(p0.x, p0.y);

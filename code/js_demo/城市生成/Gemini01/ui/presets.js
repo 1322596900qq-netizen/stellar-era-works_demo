@@ -74,7 +74,7 @@
       defaultZoom: 0.20,
       setup(field) {
         const rng = mulberry32(field.seed * 251 + 89);
-        const terrainMode = field.eraTerrainMode || 'inland_hills';
+        const terrainMode = field.eraTerrainMode || 'flat';
         field.clear();
         field.eraTerrainMode = terrainMode;
         field.isMedieval = true;
@@ -102,41 +102,40 @@
             startT: 0,
           });
 
-          // 2. v9.28 先生成资源分布场，再按真实近郊资源点（采石靠矿/伐木靠林/农贸磨坊靠沃土）选址中世纪村庄！
-          if (field.resourceMap) field.resourceMap.generate(field, sp0);
-          const medResSpots = field.resourceMap ? field.resourceMap.pickMedievalVillageSpots(field, sp0) : [];
-          for (let i = 0; i < medResSpots.length; i++) {
-            const ms = medResSpots[i];
-            field.addHub(ms.x, ms.y, 270 + Math.round(rng() * 50), 0.82, {
-              role: ms.role, era: 'medieval_near', label: ms.label, startT: 0.24 + i * 0.04,
+          // 2. 近郊 3~4 座中世纪资源小村（严格落在可建平原上，绝不掉进海里/湖里/山顶！）
+          const medVillages = MEDIEVAL_POOL.slice();
+          let medPlaced = 0;
+          for (let attempt = 0; attempt < 48 && medPlaced < 4; attempt++) {
+            const a = (attempt / 12) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+            const dist = 820 + rng() * 440;
+            const hx = Math.round(sp0.x + Math.cos(a) * dist);
+            const hy = Math.round(sp0.y + Math.sin(a) * dist);
+            if (bf.isRoadBlocked(hx, hy, 45)) continue;
+            let tooClose = false;
+            for (let k = 1; k < field.hubs.length; k++) {
+              if (Math.hypot(field.hubs[k].x - hx, field.hubs[k].y - hy) < 580) { tooClose = true; break; }
+            }
+            if (tooClose) continue;
+            const tpl = medVillages[medPlaced % medVillages.length];
+            field.addHub(hx, hy, 270 + Math.round(rng() * 50), 0.82, {
+              role: tpl.role, era: 'medieval_near', label: tpl.label, startT: 0.24 + medPlaced * 0.04,
             });
+            medPlaced++;
           }
 
-          // 3. v9.27 按真实地图自然资源分布场（矿产山边 / 海洋或内陆石油 / 森林 / 肥沃平地农田）精准选址 4 座资源小镇！
-          let resSpots = [];
-          if (field.resourceMap) {
-            field.resourceMap.generate(field);
-            resSpots = field.resourceMap.pickResourceTownSpots(field, sp0);
+          // 3. 远郊 3 座现代卫星资源镇（直接采用 BFS 陆地连通域选出的内陆+滨水镇！）
+          const satSpots = bf.satSpots || [];
+          const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];
+          let inIdx = 0;
+          const roles = ['mining', 'industry', 'forestry'];
+          for (let i = 0; i < satSpots.length; i++) {
+            const isWater = satSpots[i].kind === 'coastal';
+            const lbl = isWater ? (isBay ? '🌲 滨海林木镇' : '🌲 滨湖林木镇') : inlandNames[inIdx++ % inlandNames.length];
+            field.addHub(satSpots[i].x, satSpots[i].y, 960, 0.92, {
+              role: roles[i % 3], era: 'modern_far', label: lbl, startT: 0.30 + i * 0.05,
+            });
           }
-          if (resSpots.length >= 2) {
-            for (let i = 0; i < resSpots.length; i++) {
-              const rs = resSpots[i];
-              field.addHub(rs.x, rs.y, 960, 0.92, {
-                role: rs.role, era: 'modern_far', label: rs.label, resType: rs.resType, startT: 0.30 + i * 0.05,
-              });
-            }
-            field.resourceCount = resSpots.length;
-          } else {
-            const satSpots = bf.satSpots || [];
-            const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '🌲 林业小镇', '🌾 农垦小镇'];
-            const roles = ['mining', 'oil', 'forestry', 'agri'];
-            for (let i = 0; i < satSpots.length; i++) {
-              field.addHub(satSpots[i].x, satSpots[i].y, 960, 0.92, {
-                role: roles[i % roles.length], era: 'modern_far', label: inlandNames[i % inlandNames.length], startT: 0.30 + i * 0.05,
-              });
-            }
-            field.resourceCount = satSpots.length;
-          }
+          field.resourceCount = satSpots.length;
           field._eraBaseElementCount = field.basisFields.length;
           field._modernExpansionPlan = {
             historicQuarterAngle: rng() * Math.PI * 2,
@@ -174,28 +173,40 @@
         const spF = field.customStartSpot || { x: 0, y: 0 };
         field.addHub(spF.x, spF.y, 760, 1.0, { role: 'main', era: 'main', label: '🏰 历史主城核', startT: 0 });
 
-        // 2. v9.28 纯平原彻底摒弃圆周写死！先生成自然资源分布场，再严格按资源点选址中世纪近郊村庄与现代远郊工业小镇！
-        if (field.resourceMap) field.resourceMap.generate(field, spF);
-        const medResFlat = field.resourceMap ? field.resourceMap.pickMedievalVillageSpots(field, spF) : [];
-        for (let i = 0; i < medResFlat.length; i++) {
-          const ms = medResFlat[i];
-          field.addHub(ms.x, ms.y, 280 + Math.round(rng() * 60), 0.82, {
-            role: ms.role, era: 'medieval_near', label: ms.label, startT: 0.24 + i * 0.04,
+        // 2. 近郊 4 个中世纪村庄资源点（1.28km ~ 1.62km，开局即存在，中世纪阶段率先连通）
+        const medAngles = pickNonUniformAngles(rng, 4, 0.92);
+        const medVillages = MEDIEVAL_POOL.slice();
+        for (let i = 0; i < 4; i++) {
+          const tpl = medVillages[i];
+          const dist = 920 + rng() * 320;
+          const hx = Math.round(spF.x + Math.cos(medAngles[i]) * dist);
+          const hy = Math.round(spF.y + Math.sin(medAngles[i]) * dist);
+          field.addHub(hx, hy, 280 + Math.round(rng() * 60), 0.82, {
+            role: tpl.role, era: 'medieval_near', label: tpl.label, startT: 0.24 + i * 0.04,
           });
-          field.addGrid(ms.x, ms.y, 310, 1.5, Math.round((rng() - 0.5) * 90));
+          field.addGrid(hx, hy, 310, 1.5, Math.round((rng() - 0.5) * 90));
         }
 
-        // 3. 现代远郊资源/工业小镇：100% 落位在对应真实富矿脉 / 油田盆地 / 森林带 / 沃土农区！
-        const modResFlat = field.resourceMap ? field.resourceMap.pickResourceTownSpots(field, spF) : [];
-        const resCount = modResFlat.length || 4;
-        for (let i = 0; i < modResFlat.length; i++) {
-          const rs = modResFlat[i];
+        // 3. 远郊 4~6 个现代大型工业/能源资源点（4.2km ~ 5.5km，开局第 1 天即固定在同一张地图上！绝不凭空刷出！）
+        const ovCount = field.morphParams && field.morphParams.resourceCountOverride;
+        const resCount = (ovCount && ovCount >= 3 && ovCount <= 6) ? ovCount : (4 + Math.floor(rng() * 3));
+        const modAngles = pickNonUniformAngles(rng, resCount, 0.78);
+        const townList = MODERN_REQUIRED.slice();
+        const extraPool = MODERN_EXTRA_POOL.slice();
+        while (townList.length < resCount && extraPool.length) {
+          townList.push(extraPool.splice(Math.floor(rng() * extraPool.length), 1)[0]);
+        }
+        for (let i = 0; i < resCount; i++) {
+          const tpl = townList[i];
+          const dist = 4200 + rng() * 1400;
+          const hx = Math.round(Math.cos(modAngles[i]) * dist);
+          const hy = Math.round(Math.sin(modAngles[i]) * dist);
           const satDeg = Math.round((rng() - 0.5) * 90);
-          field.addHub(rs.x, rs.y, 820 + Math.round(rng() * 140), 0.92, {
-            role: rs.role, era: 'modern_far', label: rs.label, resType: rs.resType, startT: 0.34 + i * 0.05,
+          field.addHub(hx, hy, 820 + Math.round(rng() * 140), 0.92, {
+            role: tpl.role, era: 'modern_far', label: tpl.label, startT: 0.34 + i * 0.05,
           });
-          field.addGrid(rs.x, rs.y, 780, 1.5, satDeg);
-          field.addGrid(rs.x + 160, rs.y - 140, 680, 1.55, satDeg + 28);
+          field.addGrid(hx, hy, 780, 1.5, satDeg);
+          field.addGrid(hx + 160, hy - 140, 680, 1.55, satDeg + 28);
         }
 
         // 4. 中世纪城心有机张量场
@@ -476,30 +487,19 @@
           label: '⚓ 滨海主城核',
           startT: 0,
         });
-        // v9.27 海港城市同样按真实资源分布选址（近海油田→滨海石油钻井镇、山边→矿业镇、林区→林业镇、沃土→农垦镇）
-        let resSpotsH = [];
-        if (field.resourceMap) {
-          field.resourceMap.generate(field);
-          resSpotsH = field.resourceMap.pickResourceTownSpots(field, spH);
+        const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];
+        let inIdx = 0;
+        const roles = ['mining', 'industry', 'forestry'];
+        for (let i = 0; i < satSpots.length; i++) {
+          const isCoastal = satSpots[i].kind === 'coastal';
+          const lbl = isCoastal ? '🌲 滨海林木镇' : inlandNames[inIdx++ % inlandNames.length];
+          field.addHub(satSpots[i].x, satSpots[i].y, 980, 0.92, {
+            role: roles[i % 3],
+            label: lbl,
+            startT: 0.28 + i * 0.05,
+          });
         }
-        if (resSpotsH.length >= 2) {
-          for (let i = 0; i < resSpotsH.length; i++) {
-            const rs = resSpotsH[i];
-            field.addHub(rs.x, rs.y, 980, 0.92, {
-              role: rs.role, label: rs.label, resType: rs.resType, startT: 0.28 + i * 0.05,
-            });
-          }
-          field.resourceCount = resSpotsH.length;
-        } else {
-          const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '🌲 滨海林木镇', '🌾 农垦小镇'];
-          const roles = ['mining', 'oil', 'forestry', 'agri'];
-          for (let i = 0; i < satSpots.length; i++) {
-            field.addHub(satSpots[i].x, satSpots[i].y, 980, 0.92, {
-              role: roles[i % roles.length], label: inlandNames[i % inlandNames.length], startT: 0.28 + i * 0.05,
-            });
-          }
-          field.resourceCount = satSpots.length;
-        }
+        field.resourceCount = satSpots.length;
         if (field.terrain && field.terrain.generateUrbanGreenFeatures) {
           field.terrain.generateUrbanGreenFeatures(mainSpot, field.seed, field.terrain.bayField, false, field.hubs.slice(1));
         }

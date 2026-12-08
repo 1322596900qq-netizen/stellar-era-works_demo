@@ -10,7 +10,7 @@
  *    - 强转弯惩罚 + 大最小曲线半径（R >= 340–420m）平曲线松弛与缓和过渡平滑。
  * 2) 站场朝向对齐当地张量主轴，借鉴二维单向双复线与多股道站场规范，在两端绘制真实 G1 扇形道岔咽喉区（Station Throat）。
  * 3) 严格遵循 @AI_RULE_1（阶段事件触发，零每帧/每月全图轮询）与 @AI_RULE_6（零性能退化）。
- * @version 9.15.3
+ * @version 9.27.0
  */
 (function () {
   function distPtToSeg(px, py, ax, ay, bx, by) {
@@ -227,6 +227,7 @@
       this._cbdCenter = null;
       this._mainCenter = null;
       this._lastSyncMonth = -1;
+      this._lastRailDoneMonth = -999;
 
       // 120×120 各向异性铁路代价场网格（按需构建，仅在新增线路时更新占用掩码）
       this._gridDim = 120;
@@ -252,6 +253,7 @@
       this._cbdCenter = null;
       this._mainCenter = null;
       this._lastSyncMonth = -1;
+      this._lastRailDoneMonth = -999;
       this._railOcc.fill(0);
       this._costCacheMonth = -1;
       this._baseCostRaw = null;
@@ -853,8 +855,8 @@
         bridges: audited.bridges,
         tunnels: audited.tunnels,
         demolished: dem,
-        buildProgress: 0.08, // 铁路蓝图起步（后续逐月缓慢铺轨，工期慢于高速）
-        state: 'blueprint',
+        buildProgress: 0.0, // 排期规划蓝图（串行逐条开工，单条铺轨+验收工期约为高速的 1.7 倍）
+        state: 'queued',
       };
       this.lines.push(line);
       return line;
@@ -937,24 +939,54 @@
     }
 
     /**
-     * 每月推进铁路施工蓝图（工期慢于高速：单月推进约 7.5%，约 13 个月通车一条干线）。
+     * 按真实基建速度比推进铁路蓝图（依据国铁集团/世行数据：铁路单项目工期 4-5 年 vs 高速 2.5-3.5 年，速度比 ≈ 0.58×）：
+     * - 与高速一致采用【串行逐条施工】（每次最多 1 条在线施工，杜绝 10 条并发瞬间铺完！）；
+     * - 推进速率 0.058/月（约 17-18 个月铺轨+电气化+联调联试），完工后冷却 7 个月再开工下一条（单条总周期 ~24-25 月 ≈ 高速 15 月的 1.65×）；
+     * - 消耗国库资金（每推进 1 月耗 65，高于高速的 48）。
      */
-    advanceBlueprints() {
-      for (let i = 0; i < this.lines.length; i++) {
-        const ln = this.lines[i];
-        if (ln.state === 'built') continue;
-        ln.buildProgress = Math.min(1.0, (ln.buildProgress || 0) + 0.075);
-        if (ln.buildProgress >= 0.995) {
-          ln.buildProgress = 1.0;
-          ln.state = 'built';
+    advanceBlueprints(sim) {
+      const fast = Boolean(sim && sim._fastOneShot);
+      const active = this.lines.find((l) => l.state === 'blueprint');
+      if (active) {
+        const canAfford = fast || !sim || sim.treasury === undefined || sim.treasury >= 65;
+        if (!canAfford) return;
+        if (!fast && sim && sim.treasury !== undefined) {
+          sim.treasury = Math.max(0, sim.treasury - 65);
         }
+        // v9.29 敌占领地铁路冻结：施工前端落入敌占区时暂停铺轨，收复后自动复工
+        if (!fast && sim && sim.warfare && sim.warfare.isPointFrozenByOccupation && active.pts && active.pts.length) {
+          const pIdx = Math.min(active.pts.length - 1, Math.floor((active.buildProgress || 0) * (active.pts.length - 1)));
+          const hp = active.pts[pIdx];
+          if (hp && sim.warfare.isPointFrozenByOccupation(hp.x, hp.y)) return;
+        }
+        const rate = fast ? 0.32 : 0.058; // 严格为高速 0.10/月 的 0.58× 速度比！
+        active.buildProgress = Math.min(1.0, (active.buildProgress || 0) + rate);
+        if (active.buildProgress >= 0.995) {
+          active.buildProgress = 1.0;
+          active.state = 'built';
+          this._lastRailDoneMonth = (sim && sim.totalMonths) || 0;
+        }
+        return;
+      }
+      // 无在建线路时，校验 7 个月联调验收冷却与资金门槛（高于高速的 5 月/140 资金），再启动下一条排期蓝图
+      const cool = fast ? 1 : 7;
+      const nowM = (sim && sim.totalMonths) || 0;
+      const since = nowM - (this._lastRailDoneMonth || -999);
+      const canStart = fast || (since >= cool && (!sim || sim.treasury === undefined || sim.treasury >= 180));
+      if (!canStart) return;
+      // 优先开工成品主干线（goods_dist），再开工乡镇原料支线（raw_gather）
+      const nextLine = this.lines.find((l) => l.state === 'queued' && l.kind === 'goods_dist')
+        || this.lines.find((l) => l.state === 'queued');
+      if (nextLine) {
+        nextLine.state = 'blueprint';
+        nextLine.buildProgress = 0.04;
       }
     }
 
     syncFromCityState(sim) {
       if (!sim || sim.isMedieval) return;
       // 每月平滑推进已立项的铁路蓝图施工进度
-      if (this.lines.length > 0) this.advanceBlueprints();
+      if (this.lines.length > 0) this.advanceBlueprints(sim);
 
       if (this._lastSyncMonth >= 0 && sim.totalMonths - this._lastSyncMonth < 10) return;
 
@@ -1156,20 +1188,25 @@
         const prog = line.buildProgress !== undefined ? line.buildProgress : 1.0;
         const builtEndIdx = Math.max(1, Math.min(fullPts.length - 1, Math.floor((fullPts.length - 1) * prog)));
 
-        // 若仍在蓝图施工期，先绘制未建段的青/琥珀色规划蓝图虚线
+        // 排期蓝图（queued）画极淡细虚线，在建蓝图（blueprint）画高亮施工虚线
         if (prog < 0.995) {
+          const isQueued = line.state === 'queued';
           ctx.save();
           ctx.beginPath();
-          for (let i = builtEndIdx; i < fullPts.length; i++) {
+          const startI = isQueued ? 0 : builtEndIdx;
+          for (let i = startI; i < fullPts.length; i++) {
             const sp = renderer.worldToScreen(fullPts[i].x, fullPts[i].y);
-            if (i === builtEndIdx) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+            if (i === startI) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
           }
-          ctx.setLineDash([7, 6]);
-          ctx.strokeStyle = isDist ? 'rgba(56, 189, 248, 0.72)' : 'rgba(251, 191, 36, 0.72)';
-          ctx.lineWidth = Math.max(2.0, 5.2 * z);
+          ctx.setLineDash(isQueued ? [4, 9] : [8, 5]);
+          ctx.strokeStyle = isQueued
+            ? (isDist ? 'rgba(56, 189, 248, 0.28)' : 'rgba(251, 191, 36, 0.26)')
+            : (isDist ? 'rgba(56, 189, 248, 0.82)' : 'rgba(251, 191, 36, 0.82)');
+          ctx.lineWidth = Math.max(1.4, (isQueued ? 3.0 : 5.4) * z);
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.restore();
+          if (isQueued) continue;
         }
 
         const pts = prog >= 0.995 ? fullPts : fullPts.slice(0, builtEndIdx + 1);

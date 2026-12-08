@@ -719,14 +719,8 @@
           this._hAllGrid.addPoint(pt.x, pt.y, sid);
           this._hGrids.major.major.addPoint(pt.x, pt.y, sid);
           this._hGrids.major.minor.addPoint(pt.x, pt.y, sid);
-          // v9.40 仅沿旧路切向轴注册 arterial 网格，不再封死正交轴，让现代二级次干道(arterial)能垂直穿插旧路形成完整二级路网格！
-          const _tPt = this.field.sample(pt.x, pt.y);
-          const _refN = r.pts[Math.min(r.pts.length - 1, i + 1)], _refP = r.pts[Math.max(0, i - 1)];
-          const _rdx = _refN.x - _refP.x, _rdy = _refN.y - _refP.y;
-          const _vM = _tPt.getMajor(), _vm = _tPt.getMinor();
-          const _alongMaj = Math.abs(_rdx * _vM.x + _rdy * _vM.y) >= Math.abs(_rdx * _vm.x + _rdy * _vm.y);
-          if (_alongMaj) this._hGrids.arterial.major.addPoint(pt.x, pt.y, sid);
-          else this._hGrids.arterial.minor.addPoint(pt.x, pt.y, sid);
+          this._hGrids.arterial.major.addPoint(pt.x, pt.y, sid);
+          this._hGrids.arterial.minor.addPoint(pt.x, pt.y, sid);
           // v7.3 城外沿用的旧路升格为二级道路后，绝不锁死 minor 网格！并沿两侧播撒密集现代三级道路（minor）与次干补密种子！
           if (i < r.pts.length - 1) {
             const nxt = r.pts[i + 1];
@@ -740,8 +734,8 @@
               this._hAllGrid.addPoint(ix, iy, sid);
               this._hGrids.major.major.addPoint(ix, iy, sid);
               this._hGrids.major.minor.addPoint(ix, iy, sid);
-              if (_alongMaj) this._hGrids.arterial.major.addPoint(ix, iy, sid);
-              else this._hGrids.arterial.minor.addPoint(ix, iy, sid);
+              this._hGrids.arterial.major.addPoint(ix, iy, sid);
+              this._hGrids.arterial.minor.addPoint(ix, iy, sid);
             }
             if (d > 6) {
               const nx = -dy / d, ny = dx / d;
@@ -758,7 +752,7 @@
               }
               accMinor += d;
               accArt += d;
-              if (distC < 2100 && !inWall(mx, my)) {
+              if (distC < 1250 && !inWall(mx, my)) {
                 if (accMinor >= 62) {
                   accMinor = 0;
                   for (const side of [-1, 1]) {
@@ -769,14 +763,13 @@
                     }
                   }
                 }
-                if (accArt >= 120) {
+                if (accArt >= 135) {
                   accArt = 0;
                   for (const side of [-1, 1]) {
-                    // v9.40 偏移 96m 越过 92m arterialSep 自身排斥圈，确保现代二级次干道(arterial)真正落地成形！
-                    const sx = mx + nx * 96 * side, sy = my + ny * 96 * side;
+                    const sx = mx + nx * 46 * side, sy = my + ny * 46 * side;
                     if (!inWall(sx, sy) && this._inBounds(sx, sy) && !this.field.inPlayerZone(sx, sy, 4)) {
-                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: !_alongMaj, priority: 0.02 });
-                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: _alongMaj, priority: 0.05 });
+                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: true, priority: 0.04 });
+                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: false, priority: 0.04 });
                     }
                   }
                 }
@@ -812,10 +805,11 @@
       const isMajor = Math.abs(ux * vMaj.x + uy * vMaj.y) >= Math.abs(ux * vMin.x + uy * vMin.y);
       const targetGrid = isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
 
-      // v9.40 前向探测 >= 105m，不再被身后母路末端误拦截
-      const probeD = Math.max(105, cfg.dSep * 0.65);
+      // v9.15 根治叠罗汉“成一坨”：播种前严格检测前方 dSep 间距，已有同向/密集路网时直接拒绝，绝不原地叠加！
+      const probeD = Math.max(38, cfg.dTest * 0.9);
       const px2 = sx + ux * probeD, py2 = sy + uy * probeD;
-      if (targetGrid.hasNear(px2, py2, cfg.dSep * 0.48)) return null;
+      if (targetGrid.hasNear(px2, py2, cfg.dSep * 0.54)) return null;
+      if (targetGrid.hasNear(ox, oy, cfg.dTest * 0.48)) return null;
 
       const sid = this.nextStreamId++;
       // 首点紧贴旧路末端 (sx, sy)，保证 100% 无缝不断连！
@@ -835,8 +829,7 @@
         x: ox, y: oy, sx: ox, sy: oy,
         dir: { x: ux, y: uy },
         step: 1,
-        isOutwardContinuation: true,
-        graceSteps: 2, // v9.40 保留 2 步脱离保护 + 前向点积防回吸母路末端
+        graceSteps: 2, // v9.15 仅保留 2 步(~40m)脱离母路口保护，彻底杜绝 6 步(120m)盲穿已有路网叠成一坨！
         maxSteps: Math.max(8, Math.round(cfg.maxSteps * 1.15)),
         personalBudget: 1.15,
         alive: true,
@@ -1072,10 +1065,7 @@
           if (!inGrace) {
             const snapR = cfg.dTest * 1.15;
             const hit = targetGrid.findNearest(next.x, next.y, snapR, tip.sid);
-            const isBackwardOrigin = hit && tip.isOutwardContinuation
-              && Math.hypot(hit.x - tip.sx, hit.y - tip.sy) < snapR * 1.25
-              && ((hit.x - next.x) * tip.dir.x + (hit.y - next.y) * tip.dir.y) < 0;
-            if (hit && !isBackwardOrigin) {
+            if (hit) {
               const snapPt = { x: hit.x, y: hit.y, birthT: 99, state: 'planned' };
               const prevPt = tip.road.pts[tip.road.pts.length - 1];
               tip.road.pts.push(snapPt);
@@ -1278,11 +1268,7 @@
                 terminate = true;
               }
               if (!terminate && tip.step >= 2) {
-                const rawHitOwn = (tip.graceSteps && tip.step <= tip.graceSteps) ? null : targetGrid.findNearest(tip.x, tip.y, cfg.dTest, tip.sid);
-                const isBackOrigin2 = rawHitOwn && tip.isOutwardContinuation
-                  && Math.hypot(rawHitOwn.x - tip.sx, rawHitOwn.y - tip.sy) < cfg.dTest * 1.35
-                  && ((rawHitOwn.x - tip.x) * tip.dir.x + (rawHitOwn.y - tip.y) * tip.dir.y) < 0;
-                const hitOwn = isBackOrigin2 ? null : rawHitOwn;
+                const hitOwn = (tip.graceSteps && tip.step <= tip.graceSteps) ? null : targetGrid.findNearest(tip.x, tip.y, cfg.dTest, tip.sid);
                 if (hitOwn) {
                   tip._hitCross = true;
                   finalPt = { x: hitOwn.x, y: hitOwn.y, birthT: 99, state: 'planned' };
