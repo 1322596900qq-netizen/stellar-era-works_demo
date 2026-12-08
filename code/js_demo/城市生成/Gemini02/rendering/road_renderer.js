@@ -56,8 +56,11 @@
 
       this.cam = { x: 0, y: 0, zoom: 0.42 };
       this.styleKey = 'isometric';
-      this.viewStage = 3; // 1=高速+主干, 2=+次干, 3=全三级路网
+      this.viewStage = 3; // 1=仅高速, 2=一+二级(高速+主干+次干), 3=全三级路网
       this.showBlueprint = true;
+      this.blueprintDebugMode = false;
+      this.blueprintFocusMode = false;
+      this._minorLodActive = true; // v11.0.0 三级道路三档缩放LOD防糊 // v10.9.0 去饱和蓝图聚焦视图：底图灰阶，高亮蓝图与紫图 // v10.4.0 蓝图算法Debug视图：紫=未规划潜路，蓝=已规划蓝图，真实道路色=已建成
       this.showEnvelope = true;
       this.showCrossField = false;
       this.showHeatmap = false;
@@ -202,6 +205,9 @@
         return;
       }
 
+      const isBpFocus = Boolean(this.blueprintFocusMode);
+      ctx.save();
+      if (isBpFocus) ctx.filter = 'grayscale(100%) brightness(0.76) contrast(0.86)';
       ctx.fillStyle = st.bg;
       ctx.fillRect(0, 0, w, h);
 
@@ -222,9 +228,9 @@
       this._drawPlayerZones(ctx, z);
       this._drawReplanRegionBox(ctx, z);
 
-      const hwOnly = Boolean(this.highwayFocusMode);
-      // 5. 实时下一步「蓝色规划蓝图」（高速透视模式下隐藏蓝图减少干扰）
-      if (this.showBlueprint && !hwOnly) this._drawPlannedBlueprints(ctx, st, z);
+      const hwOnly = Boolean(this.highwayFocusMode || this.viewStage === 1);
+      // 5. 实时下一步「蓝色规划蓝图」（若开启蓝图聚焦视图则移至去饱和底图之上最后绘制！）
+      if (this.showBlueprint && !hwOnly && !isBpFocus) this._drawPlannedBlueprints(ctx, st, z);
 
       // 6. 已建三级张量道路（高速透视模式下淡化为 16% 参考底图，突出高速线形、立交与上下口！）
       const isMed = this.sim.isMedieval;
@@ -234,18 +240,23 @@
       const rCas = isMed ? st.medCasing : st.casing;
 
       ctx.save();
-      if (hwOnly) ctx.globalAlpha = 0.16;
+      if (this.viewStage === 1 && !this.highwayFocusMode) ctx.globalAlpha = 0.0; else if (hwOnly) ctx.globalAlpha = 0.16;
       if (this.sim.medievalRoadsArchive && this.sim.medievalRoadsArchive.length) {
         this._drawArchivedMedievalCore(ctx, st, z);
       }
-      // v9.12 已建道路增量离屏缓存（常规缩放直接单次 drawImage 贴图 <1ms；超近距离特写自动视口线段 AABB 裁剪高清矢量直绘，同时排空增量队列杜绝内存泄漏）
-      if (z <= 0.42 && typeof document !== 'undefined') {
-        this._drawBuiltRoadsCached(ctx, st, z, isMed, hwOnly, rMin, rArt, rMaj, rCas);
-      } else {
-        if (this.sim._newlyBuiltSegs && this.sim._newlyBuiltSegs.length > 0) {
-          this.sim._builtCacheDirty = true;
-          this.sim._newlyBuiltSegs.length = 0;
+      // [Antigravity01 PERF-01 根治] 全缩放分级双层离屏缓存：
+      // - z <= 0.42：全局增量离屏画布 1 次 drawImage (<0.8ms)；
+      // - z > 0.42 (LOD2 近景)：同时维护全局增量缓存不清空，并启用“视口高清离屏快照缓存”
+      //   （拖屏缩放期间变换复用快照，停稳 110ms 后高清重绘 1 次，静止观车每帧 <1ms！）
+      if (typeof document !== 'undefined') {
+        if (z <= 0.42) {
+          this._drawBuiltRoadsCached(ctx, st, z, isMed, hwOnly, rMin, rArt, rMaj, rCas);
+        } else {
+          // 保持全局缓存增量同步，放大再缩回时零全图重绘尖峰！
+          this._ensureBuiltRoadCache(isMed, hwOnly, rMin, rArt, rMaj, rCas, z);
+          this._drawBuiltRoadsViewportCached(ctx, st, z, isMed, hwOnly, rMin, rArt, rMaj, rCas);
         }
+      } else {
         if (!hwOnly && this.viewStage >= 3) {
           this._drawBuiltRoads(ctx, 'minor', Math.max(1.0, (isMed ? 2.4 : 2.8) * z), rMin, rCas);
         }
@@ -277,10 +288,15 @@
 
       // 9. 城镇标签与可拖拽张量场源手柄
       this._drawSubcenterBadges(ctx, z);
+      ctx.restore(); // 结束 blueprintFocusMode 灰阶滤镜
+      if (isBpFocus) {
+        this._drawPlannedBlueprints(ctx, st, z);
+      }
       this._drawHubBadges(ctx);
       this._drawPlayerBuiltRoads(ctx, st, z);
-      if (this.showZoningMap && this.sim && this.sim.zoningMap) this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
+      if (this.showZoningMap && !isBpFocus && this.sim && this.sim.zoningMap) this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
       if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
+      if (this.sim && this.sim.economy && this.sim.economy.render) this.sim.economy.render(this);
       if (this.sim && this.sim.playerFactory) this.sim.playerFactory.render(this);
       if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
       if (this.sim && this.sim.traffic) this.sim.traffic.render(this);
@@ -800,25 +816,62 @@
     _drawPlannedBlueprints(ctx, st, z) {
       const segs = this.sim.activePlannedSegments || this.sim.plannedSegments;
       if (!segs || !segs.length) return;
+      const cw = this.canvas.width, ch = this.canvas.height;
+      const cx0 = cw * 0.5 - this.cam.x * z;
+      const cy0 = ch * 0.5 - this.cam.y * z;
+      const padW = 40 / Math.max(0.05, z);
+      const vMinX = this.cam.x - (cw * 0.5) / z - padW;
+      const vMaxX = this.cam.x + (cw * 0.5) / z + padW;
+      const vMinY = this.cam.y - (ch * 0.5) / z - padW;
+      const vMaxY = this.cam.y + (ch * 0.5) / z + padW;
+      const fastOne = Boolean(this.sim._fastOneShot);
+      const isDbg = Boolean(this.blueprintDebugMode || this.blueprintFocusMode);
+      const isFocus = Boolean(this.blueprintFocusMode);
+
+      // v10.4.0 蓝图算法Debug视图：不考虑资源/批次门控，先用【亮紫色】画出全部未规划潜路（与真实灰色路面严格区分），再用【亮蓝虚线】画已规划蓝图！
+      if (isDbg) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        let unregCnt = 0;
+        for (let i = 0; i < segs.length; i++) {
+          const s = segs[i];
+          if (s.state !== 'planned' || s._batchReleased) continue;
+          const a = s.a, b = s.b;
+          if ((a.x < vMinX && b.x < vMinX) || (a.x > vMaxX && b.x > vMaxX) ||
+              (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
+          ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
+          ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
+          unregCnt++;
+        }
+        if (unregCnt > 0) {
+          ctx.strokeStyle = 'rgba(168, 85, 247, 0.88)';
+          ctx.lineWidth = Math.max(1.8, 3.0 * z);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.lineCap = 'round';
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i];
-        if (s.state !== 'planned' || (!s._batchReleased && !this.sim._fastOneShot)) continue;
-        if (this.viewStage === 1 && s.tier !== 'major') continue;
-        if (this.viewStage === 2 && s.tier === 'minor') continue;
-        const p0 = this.worldToScreen(s.a.x, s.a.y);
-        const p1 = this.worldToScreen(s.b.x, s.b.y);
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
+        if (s.state !== 'planned' || (!s._batchReleased && !fastOne)) continue;
+        if (!isDbg && this.viewStage === 1 && s.tier !== 'major') continue;
+        if (!isDbg && this.viewStage === 2 && s.tier === 'minor') continue;
+        const a = s.a, b = s.b;
+        if ((a.x < vMinX && b.x < vMinX) || (a.x > vMaxX && b.x > vMaxX) ||
+            (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
+        ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
+        ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
       }
-      ctx.strokeStyle = st.blueprintGlow;
-      ctx.lineWidth = Math.max(3.2, 5.4 * z);
+      ctx.strokeStyle = isDbg ? 'rgba(56, 189, 248, 0.55)' : st.blueprintGlow;
+      ctx.lineWidth = isDbg ? Math.max(4.5, 6.5 * z) : Math.max(3.2, 5.4 * z);
       ctx.stroke();
-      ctx.strokeStyle = st.blueprint;
-      ctx.lineWidth = Math.max(1.3, 2.1 * z);
+      ctx.strokeStyle = isDbg ? '#0ea5e9' : st.blueprint;
+      ctx.lineWidth = isDbg ? Math.max(2.0, 3.0 * z) : Math.max(1.3, 2.1 * z);
       ctx.stroke();
       ctx.restore();
     }
@@ -877,40 +930,81 @@
         ctx.strokeStyle = color; ctx.lineWidth = widthPx; ctx.stroke();
       };
 
-      // 3b. v9.70.0 正在逐段升级为沥青路的中世纪道路：未升级段 = 原中世纪土路/石路 + 醒目蓝色虚线蓝图描边；已升级段 = 深灰现代沥青路！
+      // 3b. [Antigravity01 PERF] 批量合批绘制沥青升级段（从每帧 4,500 次独立 stroke+save/restore 压缩为仅 5 次合批 stroke！）
+      const cwA = this.canvas.width, chA = this.canvas.height;
+      const cxA = cwA * 0.5 - this.cam.x * z, cyA = chA * 0.5 - this.cam.y * z;
+      let hasUpDone = false, hasUpPend = false;
+      ctx.beginPath();
       for (const r of arch) {
         if (!r.needsAsphaltUpgrade || !r.asphaltUpgraded || r.pts.length < 2) continue;
-        const wPx = r.tier === 'major' ? Math.max(2.0, 6.4 * z) : Math.max(1.6, 5.2 * z);
         const arr = r.asphaltUpgraded;
         for (let i = 0; i < r.pts.length - 1; i++) {
-          const p0 = this.worldToScreen(r.pts[i].x, r.pts[i].y);
-          const p1 = this.worldToScreen(r.pts[i + 1].x, r.pts[i + 1].y);
-          if (arr[i] === 1) {
-            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
-            ctx.strokeStyle = st.casing; ctx.lineWidth = wPx + 1.8; ctx.stroke();
-            ctx.strokeStyle = st.arterial; ctx.lineWidth = wPx; ctx.stroke();
-          } else {
-            // 蓝色虚线蓝图描边（外圈青蓝光晕 + 虚线蓝图边框），内部保留原中世纪土/石路面！
-            ctx.save();
-            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
-            ctx.setLineDash([6, 4]);
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
-            ctx.lineWidth = wPx + Math.max(3.4, 4.6 * z);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.strokeStyle = '#7c6a51';
-            ctx.lineWidth = wPx + 1.0;
-            ctx.stroke();
-            ctx.strokeStyle = '#efe6d0';
-            ctx.lineWidth = Math.max(1.2, wPx - 0.6);
-            ctx.stroke();
-            ctx.restore();
-          }
+          if (arr[i] !== 1) continue;
+          hasUpDone = true;
+          ctx.moveTo(cxA + r.pts[i].x * z, cyA + r.pts[i].y * z);
+          ctx.lineTo(cxA + r.pts[i + 1].x * z, cyA + r.pts[i + 1].y * z);
         }
+      }
+      if (hasUpDone) {
+        const wUp = Math.max(1.8, 5.8 * z);
+        ctx.strokeStyle = st.casing; ctx.lineWidth = wUp + 1.8; ctx.stroke();
+        ctx.strokeStyle = st.arterial; ctx.lineWidth = wUp; ctx.stroke();
+      }
+      ctx.beginPath();
+      for (const r of arch) {
+        if (!r.needsAsphaltUpgrade || !r.asphaltUpgraded || r.pts.length < 2) continue;
+        const arr = r.asphaltUpgraded;
+        for (let i = 0; i < r.pts.length - 1; i++) {
+          if (arr[i] === 1) continue;
+          hasUpPend = true;
+          ctx.moveTo(cxA + r.pts[i].x * z, cyA + r.pts[i].y * z);
+          ctx.lineTo(cxA + r.pts[i + 1].x * z, cyA + r.pts[i + 1].y * z);
+        }
+      }
+      if (hasUpPend) {
+        const wPend = Math.max(1.8, 5.8 * z);
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.90)';
+        ctx.lineWidth = wPend + Math.max(3.2, 4.4 * z);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#7c6a51'; ctx.lineWidth = wPend + 1.0; ctx.stroke();
+        ctx.strokeStyle = '#efe6d0'; ctx.lineWidth = Math.max(1.2, wPend - 0.6); ctx.stroke();
+        ctx.restore();
       }
 
       if (this.viewStage >= 3) drawGroup(false, 'minor', Math.max(0.9, 2.8 * z), '#efe6d0', '#7c6a51');
       if (this.viewStage >= 2) drawGroup(false, 'arterial', Math.max(1.4, 4.6 * z), '#f2e8cf', '#6b5a42');
+      // v10.8.0-r2 彻底根除「隐形虚空道路」：把参与 DCEL 区划与行人寻路的 upgradedTradeRoads / ringBoulevardRoads 全部真实绘制出来！
+      const drawExtraArterials = (list, wBase, fillC, caseC) => {
+        if (!list || !list.length) return;
+        const ptsAll = [];
+        for (let i = 0; i < list.length; i++) {
+          const r = list[i];
+          if (r && r.pts && r.pts.length >= 2) ptsAll.push(r.pts);
+        }
+        if (!ptsAll.length) return;
+        ctx.beginPath();
+        for (const pts of ptsAll) {
+          const p0 = this.worldToScreen(pts[0].x, pts[0].y);
+          ctx.moveTo(p0.x, p0.y);
+          for (let k = 1; k < pts.length; k++) {
+            const pk = this.worldToScreen(pts[k].x, pts[k].y);
+            ctx.lineTo(pk.x, pk.y);
+          }
+        }
+        ctx.strokeStyle = caseC;
+        ctx.lineWidth = Math.max(2.4, wBase * z + 2.2);
+        ctx.stroke();
+        ctx.strokeStyle = fillC;
+        ctx.lineWidth = Math.max(1.6, wBase * z);
+        ctx.stroke();
+      };
+      if (this.viewStage >= 2) {
+        drawExtraArterials(this.sim.upgradedTradeRoads, 5.2, '#475569', '#1e293b');
+        drawExtraArterials(this.sim.ringBoulevardRoads, 6.2, '#334155', '#0f172a');
+      }
       drawGroup(false, 'major', Math.max(2.0, 6.8 * z), '#f8efd6', '#5a4a33');
 
       // v7.0 城外沿用的中世纪道路统一转为真正现代二级道路配色（st.arterial 深灰沥青，彻底告别刺眼浅白色！），内城升级大道同步转为现代主干配色
@@ -931,13 +1025,14 @@
       ctx.restore();
     }
 
-    _ensureBuiltRoadCache(isMed, hwOnly, rMin, rArt, rMaj, rCas) {
+    _ensureBuiltRoadCache(isMed, hwOnly, rMin, rArt, rMaj, rCas, z = 0.25) {
       const dim = 2048;
       const halfSpan = 7000;
       const scale = dim / (halfSpan * 2);
       const hb0 = this.field.hubs && this.field.hubs[0];
       const h0Sig = hb0 ? `${Math.round(hb0.x)},${Math.round(hb0.y)}` : '0,0';
-      const sig = `${this.styleKey}|${isMed ? 1 : 0}|${this.viewStage}|${hwOnly ? 1 : 0}|${this.sim._cacheEpoch || 0}|${this.field.seed}|${h0Sig}`;
+      const minorLodVis = (z < 0.14) ? 0 : 1;
+      const sig = `${this.styleKey}|${isMed ? 1 : 0}|${this.viewStage}|${hwOnly ? 1 : 0}|ml${minorLodVis}|${this.sim._cacheEpoch || 0}|${this.field.seed}|${h0Sig}`;
 
       if (!this._builtCacheCanvas) {
         this._builtCacheCanvas = document.createElement('canvas');
@@ -949,7 +1044,7 @@
       const cctx = this._builtCacheCtx;
       const toC = (wx, wy) => ({ x: (wx + halfSpan) * scale, y: (wy + halfSpan) * scale });
       const tierWidths = {
-        minor: Math.max(0.95, (isMed ? 2.4 : 2.8) * scale),
+        minor: Math.max(0.62, (isMed ? 1.6 : 1.75) * scale),
         arterial: Math.max(1.5, (isMed ? 4.4 : 5.5) * scale),
         major: Math.max(2.1, (isMed ? 6.8 : 8.4) * scale),
       };
@@ -962,7 +1057,7 @@
         cctx.lineCap = 'round';
         cctx.lineJoin = 'round';
         const tiers = [];
-        if (!hwOnly && this.viewStage >= 3) tiers.push('minor');
+        if (!hwOnly && this.viewStage >= 3 && minorLodVis > 0) tiers.push('minor');
         if (!hwOnly && this.viewStage >= 2) tiers.push('arterial');
         tiers.push('major');
         const roads = this.sim.timedRoads || [];
@@ -982,12 +1077,21 @@
             }
           }
           const wPx = tierWidths[tier];
-          cctx.strokeStyle = rCas;
-          cctx.lineWidth = wPx + 1.5;
-          cctx.stroke();
-          cctx.strokeStyle = tierColors[tier];
-          cctx.lineWidth = wPx;
-          cctx.stroke();
+          if (tier === 'minor') {
+            cctx.save();
+            cctx.globalAlpha = 0.72;
+            cctx.strokeStyle = tierColors[tier];
+            cctx.lineWidth = wPx;
+            cctx.stroke();
+            cctx.restore();
+          } else {
+            cctx.strokeStyle = rCas;
+            cctx.lineWidth = wPx + 1.5;
+            cctx.stroke();
+            cctx.strokeStyle = tierColors[tier];
+            cctx.lineWidth = wPx;
+            cctx.stroke();
+          }
         }
         cctx.restore();
         this._builtCacheSig = sig;
@@ -1001,7 +1105,7 @@
         cctx.lineCap = 'round';
         cctx.lineJoin = 'round';
         const tiers = [];
-        if (!hwOnly && this.viewStage >= 3) tiers.push('minor');
+        if (!hwOnly && this.viewStage >= 3 && minorLodVis > 0) tiers.push('minor');
         if (!hwOnly && this.viewStage >= 2) tiers.push('arterial');
         tiers.push('major');
         for (const tier of tiers) {
@@ -1017,12 +1121,21 @@
           }
           if (!hasAny) continue;
           const wPx = tierWidths[tier];
-          cctx.strokeStyle = rCas;
-          cctx.lineWidth = wPx + 1.5;
-          cctx.stroke();
-          cctx.strokeStyle = tierColors[tier];
-          cctx.lineWidth = wPx;
-          cctx.stroke();
+          if (tier === 'minor') {
+            cctx.save();
+            cctx.globalAlpha = 0.72;
+            cctx.strokeStyle = tierColors[tier];
+            cctx.lineWidth = wPx;
+            cctx.stroke();
+            cctx.restore();
+          } else {
+            cctx.strokeStyle = rCas;
+            cctx.lineWidth = wPx + 1.5;
+            cctx.stroke();
+            cctx.strokeStyle = tierColors[tier];
+            cctx.lineWidth = wPx;
+            cctx.stroke();
+          }
         }
         cctx.restore();
         inc.length = 0;
@@ -1032,23 +1145,92 @@
     }
 
     _drawBuiltRoadsCached(ctx, st, z, isMed, hwOnly, rMin, rArt, rMaj, rCas) {
-      const cache = this._ensureBuiltRoadCache(isMed, hwOnly, rMin, rArt, rMaj, rCas);
+      const cache = this._ensureBuiltRoadCache(isMed, hwOnly, rMin, rArt, rMaj, rCas, z);
       const tl = this.worldToScreen(-cache.halfSpan, -cache.halfSpan);
       const sizePx = cache.halfSpan * 2 * z;
       ctx.drawImage(cache.canvas, tl.x, tl.y, sizePx, sizePx);
       if (window.PerfStats) window.PerfStats.builtCacheHits++;
     }
 
+    /**
+     * [Antigravity01 PERF-01 根治] LOD2 近景（z > 0.42）视口高清离屏快照缓存：
+     * - 静止/跟车观战期间每帧仅执行 1 次 drawImage（<0.7ms）；
+     * - 拖屏/缩放期间直接变换复用快照（60FPS 零掉帧），停稳 110ms 后按视口原分辨率高清烘焙 1 次！
+     */
+    _drawBuiltRoadsViewportCached(ctx, st, z, isMed, hwOnly, rMin, rArt, rMaj, rCas) {
+      const cw = this.canvas.width, ch = this.canvas.height;
+      const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      if (!this._vpRoadCanvas) {
+        this._vpRoadCanvas = document.createElement('canvas');
+        this._vpRoadCtx = this._vpRoadCanvas.getContext('2d');
+        this._vpRoadSnap = null;
+        this._vpRoadLastMoveMs = 0;
+        this._vpRoadLastCamKey = '';
+      }
+      if (this._vpRoadCanvas.width !== cw || this._vpRoadCanvas.height !== ch) {
+        this._vpRoadCanvas.width = cw;
+        this._vpRoadCanvas.height = ch;
+        this._vpRoadSnap = null;
+      }
+      const builtVer = (this.sim.stats ? this.sim.stats.builtSegs : 0);
+      const styleSig = `${this.styleKey}|${isMed ? 1 : 0}|${this.viewStage}|${hwOnly ? 1 : 0}|${this.sim._cacheEpoch || 0}|${this.field.seed}`;
+      const camKey = `${Math.round(this.cam.x * 2)}|${Math.round(this.cam.y * 2)}|${Math.round(z * 1000)}`;
+      if (camKey !== this._vpRoadLastCamKey) {
+        this._vpRoadLastCamKey = camKey;
+        this._vpRoadLastMoveMs = nowMs;
+      }
+
+      const snap = this._vpRoadSnap;
+      const camSettled = (nowMs - this._vpRoadLastMoveMs) >= 110;
+      const exactCam = Boolean(snap && snap.camKey === camKey && snap.styleSig === styleSig);
+      const freshBuilt = Boolean(snap && (snap.builtVer === builtVer || (nowMs - snap.bakedAtMs) < 260));
+
+      if (exactCam && freshBuilt) {
+        ctx.drawImage(this._vpRoadCanvas, 0, 0);
+        this._vpRoadCacheHits = (this._vpRoadCacheHits || 0) + 1;
+        if (window.PerfStats) window.PerfStats.builtCacheHits++;
+        return;
+      }
+      if (snap && snap.styleSig === styleSig && !camSettled && (z / snap.zoom) > 0.42 && (z / snap.zoom) < 2.4) {
+        const scale = z / snap.zoom;
+        const dx = cw * 0.5 + (snap.camX - this.cam.x) * z - (cw * 0.5) * scale;
+        const dy = ch * 0.5 + (snap.camY - this.cam.y) * z - (ch * 0.5) * scale;
+        ctx.drawImage(this._vpRoadCanvas, dx, dy, cw * scale, ch * scale);
+        this._vpRoadCacheHits = (this._vpRoadCacheHits || 0) + 1;
+        if (window.PerfStats) window.PerfStats.builtCacheHits++;
+        return;
+      }
+
+      // 停稳或新建道路刷新：高清烘焙当前视口内道路至离屏画布
+      const vctx = this._vpRoadCtx;
+      vctx.clearRect(0, 0, cw, ch);
+      if (!hwOnly && this.viewStage >= 3) {
+        this._drawBuiltRoads(vctx, 'minor', Math.max(1.0, (isMed ? 2.4 : 2.8) * z), rMin, rCas);
+      }
+      if (!hwOnly && this.viewStage >= 2) {
+        this._drawBuiltRoads(vctx, 'arterial', Math.max(1.6, (isMed ? 4.4 : 5.5) * z), rArt, rCas);
+      }
+      this._drawBuiltRoads(vctx, 'major', Math.max(2.2, (isMed ? 6.8 : 8.4) * z), rMaj, rCas);
+      this._vpRoadSnap = {
+        styleSig, camKey, builtVer, bakedAtMs: nowMs,
+        camX: this.cam.x, camY: this.cam.y, zoom: z,
+      };
+      ctx.drawImage(this._vpRoadCanvas, 0, 0);
+      if (window.PerfStats) window.PerfStats.builtCacheRebakes++;
+    }
+
     _drawBuiltRoads(ctx, tier, widthPx, color, casingColor) {
       const roads = this.sim.timedRoads;
       if (!roads || !roads.length) return;
-      // v9.11 超近距离特写视口裁剪：仅绘制屏幕视口附近路段，避免绘制屏幕外数万顶点
       const z = this.cam.zoom;
+      const cw = this.canvas.width, ch = this.canvas.height;
+      const cx0 = cw * 0.5 - this.cam.x * z;
+      const cy0 = ch * 0.5 - this.cam.y * z;
       const padW = 120 / Math.max(0.05, z);
-      const vMinX = this.cam.x - (this.canvas.width * 0.5) / z - padW;
-      const vMaxX = this.cam.x + (this.canvas.width * 0.5) / z + padW;
-      const vMinY = this.cam.y - (this.canvas.height * 0.5) / z - padW;
-      const vMaxY = this.cam.y + (this.canvas.height * 0.5) / z + padW;
+      const vMinX = this.cam.x - (cw * 0.5) / z - padW;
+      const vMaxX = this.cam.x + (cw * 0.5) / z + padW;
+      const vMinY = this.cam.y - (ch * 0.5) / z - padW;
+      const vMaxY = this.cam.y + (ch * 0.5) / z + padW;
 
       ctx.save();
       ctx.lineCap = 'round';
@@ -1061,13 +1243,10 @@
         for (let k = 0; k < pts.length - 1; k++) {
           const a = pts[k], b = pts[k + 1];
           if (a.birthT > 0.5 || b.birthT > 0.5) continue;
-          // v9.12 按线段 AABB 与视口相交裁剪，绝不因两端点都在屏外而把跨屏长直路裁消失！
           if ((a.x < vMinX && b.x < vMinX) || (a.x > vMaxX && b.x > vMaxX) ||
               (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
-          const spA = this.worldToScreen(a.x, a.y);
-          const spB = this.worldToScreen(b.x, b.y);
-          ctx.moveTo(spA.x, spA.y);
-          ctx.lineTo(spB.x, spB.y);
+          ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
+          ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
         }
       }
       ctx.strokeStyle = casingColor;

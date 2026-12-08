@@ -646,9 +646,10 @@
       this.nextStreamId = 1;
 
       const isMed = Boolean(this.field.isMedieval);
-      const majorSep = isMed ? Math.max(72, (params && params.majorSep) || 96) : Math.max(175, (params && params.majorSep) || 175);
-      const arterialSep = isMed ? Math.max(42, (params && params.arterialSep) || 54) : Math.max(92, (params && params.arterialSep) || 92);
-      const minorSep = isMed ? Math.max(24, (params && params.minorSep) || 28) : Math.max(50, (params && params.minorSep) || 50);
+      // v11.0.0 对齐真实规划 4:2:1 级配与兵推 v9.45.0 海港城市黄金间距 (158 / 86 / 46)，根除主次干过稀与三级 18m 糊面条！
+      const majorSep = isMed ? Math.max(72, (params && params.majorSep) || 96) : Math.max(158, ((params && params.majorSep) || 158) * 0.92);
+      const arterialSep = isMed ? Math.max(42, (params && params.arterialSep) || 54) : Math.max(86, ((params && params.arterialSep) || 86) * 0.94);
+      const minorSep = isMed ? Math.max(24, (params && params.minorSep) || 28) : Math.max(44, (params && params.minorSep) || 44);
 
       this._hCfgs = isMed ? {
         major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 14, maxSteps: 28, maxRoads: 200, minDensity: 0.28, fringeSteps: 0, snapToHigher: false },
@@ -657,9 +658,11 @@
       } : (() => {
         const mp = this.field.morphParams || {};
         return {
-          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 22, maxSteps: 175, maxRoads: 780, minDensity: 0.10, fringeSteps: 0, snapToHigher: false },
-          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 16, maxSteps: 80, maxRoads: 1150, minDensity: 0.38, fringeSteps: 0, snapToHigher: false },
-          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.58, stepLen: 14, maxSteps: 38, maxRoads: 2400, minDensity: 0.58, fringeSteps: 0, snapToHigher: true },
+          // v10.7.0 对齐 v9.26 清晰二级网格骨架：放开 major/arterial 外延步数与配额、降低 arterial 密度门槛，收紧 minor 防止三级野蛮生长！
+          // v10.8.0 均衡层级配比：一/二级形成密区密、疏区疏的闭合网格，三级充实填满每个闭合大格（目标骨架 35%~55%、三级 45%~65%）！
+          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 28, maxSteps: 125, maxRoads: 340, minDensity: 0.10, fringeSteps: 0, snapToHigher: false },
+          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 24, maxSteps: 56, maxRoads: 560, minDensity: 0.22, fringeSteps: 0, snapToHigher: false },
+          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.54, stepLen: 12, maxSteps: 46, maxRoads: 6800, minDensity: 0.14, fringeSteps: 0, snapToHigher: true },
         };
       })();
 
@@ -717,10 +720,15 @@
         for (let i = 0; i < r.pts.length; i++) {
           const pt = r.pts[i];
           this._hAllGrid.addPoint(pt.x, pt.y, sid);
-          this._hGrids.major.major.addPoint(pt.x, pt.y, sid);
-          this._hGrids.major.minor.addPoint(pt.x, pt.y, sid);
-          this._hGrids.arterial.major.addPoint(pt.x, pt.y, sid);
-          this._hGrids.arterial.minor.addPoint(pt.x, pt.y, sid);
+          // v10.7.0 仅将中世纪一/二级骨架路注册进现代二级排斥网，绝不让中世纪三级小巷堵死现代二级干道外延！
+          if (r.tier !== 'minor') {
+            if (r.tier === 'major') {
+              this._hGrids.major.major.addPoint(pt.x, pt.y, sid);
+              this._hGrids.major.minor.addPoint(pt.x, pt.y, sid);
+            }
+            this._hGrids.arterial.major.addPoint(pt.x, pt.y, sid);
+            this._hGrids.arterial.minor.addPoint(pt.x, pt.y, sid);
+          }
           // v7.3 城外沿用的旧路升格为二级道路后，绝不锁死 minor 网格！并沿两侧播撒密集现代三级道路（minor）与次干补密种子！
           if (i < r.pts.length - 1) {
             const nxt = r.pts[i + 1];
@@ -732,10 +740,14 @@
               const ix = pt.x + dx * t;
               const iy = pt.y + dy * t;
               this._hAllGrid.addPoint(ix, iy, sid);
-              this._hGrids.major.major.addPoint(ix, iy, sid);
-              this._hGrids.major.minor.addPoint(ix, iy, sid);
-              this._hGrids.arterial.major.addPoint(ix, iy, sid);
-              this._hGrids.arterial.minor.addPoint(ix, iy, sid);
+              if (r.tier !== 'minor') {
+                if (r.tier === 'major') {
+                  this._hGrids.major.major.addPoint(ix, iy, sid);
+                  this._hGrids.major.minor.addPoint(ix, iy, sid);
+                }
+                this._hGrids.arterial.major.addPoint(ix, iy, sid);
+                this._hGrids.arterial.minor.addPoint(ix, iy, sid);
+              }
             }
             if (d > 6) {
               const nx = -dy / d, ny = dx / d;
@@ -753,13 +765,23 @@
               accMinor += d;
               accArt += d;
               if (distC < 1250 && !inWall(mx, my)) {
-                if (accMinor >= 62) {
+                if (accArt >= 95) {
+                  accArt = 0;
+                  for (const side of [-1, 1]) {
+                    const sx = mx + nx * 64 * side, sy = my + ny * 64 * side;
+                    if (!inWall(sx, sy) && this._inBounds(sx, sy) && !this.field.inPlayerZone(sx, sy, 8)) {
+                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: true, priority: 0.01 });
+                      this._hQueues.arterial.push({ x: sx, y: sy, isMajor: false, priority: 0.01 });
+                      this._hQueues.major.push({ x: sx, y: sy, isMajor: side > 0, priority: 0.01 });
+                    }
+                  }
+                }
+                if (accMinor >= 88) {
                   accMinor = 0;
                   for (const side of [-1, 1]) {
-                    const sx = mx + nx * 28 * side, sy = my + ny * 28 * side;
+                    const sx = mx + nx * 32 * side, sy = my + ny * 32 * side;
                     if (!inWall(sx, sy) && this._inBounds(sx, sy) && !this.field.inPlayerZone(sx, sy, 4)) {
-                      this._hQueues.minor.push({ x: sx, y: sy, isMajor: true, priority: 0.03 });
-                      this._hQueues.minor.push({ x: sx, y: sy, isMajor: false, priority: 0.03 });
+                      this._hQueues.minor.push({ x: sx, y: sy, isMajor: true, priority: 0.08 });
                     }
                   }
                 }
@@ -890,6 +912,7 @@
       if (!cfg || this._hCounts[tier] >= (isStarter ? cfg.maxRoads + 32 : cfg.maxRoads)) return null;
       if (!this._inBounds(sx, sy)) return null;
       if (this.field.inInterchangeExclusion(sx, sy, -4) || this.field.inPlayerZone(sx, sy, 4)) return null;
+      if (!this.field.isMedieval && this.field.medievalWallRef && Math.hypot(sx - this.field.medievalWallRef.cx, sy - this.field.medievalWallRef.cy) < (this.field.medievalWallRef.radius || 380) + 18) return null;
       const d0 = this.field.urbanDensity(sx, sy);
       if (!isStarter && d0 < cfg.minDensity) return null;
 
@@ -1316,8 +1339,18 @@
               const superMul = indProf ? indProf.sepMul : ((rcS.districtStyle !== false && dInfo.style === 'superblock') ? 1.62 : 1.0);
               const aspectMul = indProf ? 1.0 : ((rcS.aspectRatio !== false) ? (tip.isMajor ? (dInfo.aspect || 1.0) : (1.0 / Math.max(0.75, dInfo.aspect || 1.0))) : 1.0);
               const jitterSep = indProf ? 1.0 : (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0);
-              const dynSep = cfg.dSep * (indProf ? 1.0 : dynScale) * jitterSep * superMul * aspectMul;
-              if (tip.distSinceSeed >= dynSep) {
+              let _p1SelfMul = 1.0;
+              if (!this.field.isMedieval && tier === 'minor' && this.field.subcentersRef) {
+                for (let _pi = 0; _pi < this.field.subcentersRef.length; _pi++) {
+                  const _psc = this.field.subcentersRef[_pi];
+                  if (_psc && _psc.level === 1 && Math.hypot(finalPt.x - _psc.x, finalPt.y - _psc.y) <= 1850) {
+                    _p1SelfMul = 1.65; break;
+                  }
+                }
+              }
+              const dynSep = cfg.dSep * _p1SelfMul * (indProf ? 1.0 : dynScale) * jitterSep * superMul * aspectMul;
+              const seedTrigger = (tier === 'minor' && !this.field.isMedieval) ? (dynSep * 0.68) : dynSep;
+              if (tip.distSinceSeed >= seedTrigger) {
                 tip.distSinceSeed = 0;
                 const p0 = tip.road.priority || 0.1;
                 const pNoise = () => doStepJit ? (this._pRand() - 0.5) * 0.14 : 0;
@@ -1333,10 +1366,19 @@
                 tip.distSinceArtSeed = 0;
                 this._hQueues.arterial.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.25 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });
               }
-              const allowMinorHere = indProf ? Boolean(indProf.allowMinor) : !(rcS.districtStyle !== false && dInfo.style === 'superblock');
+              const allowMinorHere = indProf ? Boolean(indProf.allowMinor) : true;
+              let _p1MinorMul = 1.0;
+              if (!this.field.isMedieval && this.field.subcentersRef) {
+                for (let _pi = 0; _pi < this.field.subcentersRef.length; _pi++) {
+                  const _psc = this.field.subcentersRef[_pi];
+                  if (_psc && _psc.level === 1 && Math.hypot(finalPt.x - _psc.x, finalPt.y - _psc.y) <= 1850) {
+                    _p1MinorMul = 1.65; break;
+                  }
+                }
+              }
               const minSepJit = (indProf && indProf.forceMinorSep > 0)
-                ? indProf.forceMinorSep
-                : (this._hCfgs.minor.dSep * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0));
+                ? indProf.forceMinorSep * _p1MinorMul
+                : (this._hCfgs.minor.dSep * _p1MinorMul * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0));
               if (allowMinorHere && (tier === 'major' || tier === 'arterial') && tip.distSinceMinorSeed >= minSepJit) {
                 tip.distSinceMinorSeed = 0;
                 this._hQueues.minor.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.45 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });
@@ -1349,9 +1391,9 @@
         }
       };
 
-      runTierInsideHorizon('major', 260);
+      runTierInsideHorizon('major', 210);
       runTierInsideHorizon('arterial', 280);
-      runTierInsideHorizon('minor', 360);
+      runTierInsideHorizon('minor', 920);
       return newlyPlanned;
     }
 
