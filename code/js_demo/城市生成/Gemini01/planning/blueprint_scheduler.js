@@ -124,8 +124,6 @@
           continue;
         }
         const mx = (s.a.x + s.b.x) * 0.5, my = (s.a.y + s.b.y) * 0.5;
-        // v9.29 敌占领地施工冻结：敌军占领区内暂缓修路（保留蓝图），收复后自动恢复修建
-        if (sim && sim.warfare && sim.warfare.isPointFrozenByOccupation && sim.warfare.isPointFrozenByOccupation(mx, my)) continue;
         if (this.field.inPlayerZone(mx, my, 4)) {
           s.state = 'cancelled';
           active[i] = active[active.length - 1]; active.pop();

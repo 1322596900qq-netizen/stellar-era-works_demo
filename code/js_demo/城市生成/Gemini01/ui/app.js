@@ -169,6 +169,120 @@
     bindFuncChk('chkHeatInd', 'ind');
     bindFuncChk('chkHeatCbd', 'cbd');
     bindFuncChk('chkHeatComm', 'comm');
+    const btnResViewEl = document.getElementById('btnResourceView');
+    const resViewBarEl = document.getElementById('resViewBar');
+    if (btnResViewEl) {
+      btnResViewEl.addEventListener('click', () => {
+        renderer.showResourceView = !renderer.showResourceView;
+        btnResViewEl.classList.toggle('active', renderer.showResourceView);
+        if (renderer.showResourceView) {
+          const etb = document.getElementById('eraTerrainBar'); if (etb) etb.classList.remove('open');
+          const fhb = document.getElementById('funcHeatBar'); if (fhb) fhb.classList.remove('open');
+        }
+        if (resViewBarEl) resViewBarEl.classList.toggle('open', renderer.showResourceView);
+        renderer.render();
+      });
+    }
+    const bindResChk = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!renderer.resourceViewLayers) renderer.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
+        renderer.resourceViewLayers[key] = el.checked;
+        if (field.resourceMap) field.resourceMap._cacheSig = '';
+        renderer.render();
+      });
+    };
+    bindResChk('chkResOre', 'ore');
+    bindResChk('chkResOil', 'oil');
+    bindResChk('chkResForest', 'forest');
+    bindResChk('chkResAgri', 'agri');
+    const btnZoningMapEl = document.getElementById('btnZoningMap');
+    const zoningBarEl = document.getElementById('zoningBar');
+    const zoningSummaryEl = document.getElementById('zoningSummaryTxt');
+    function refreshZoningSummary() {
+      if (!zoningSummaryEl || !sim || !sim.zoningMap) return;
+      const st = sim.zoningMap.stats;
+      zoningSummaryEl.textContent = `🧩 区域划分 · 预估人口 ${(st.estPop || 0).toLocaleString()} · 预估岗位 ${(st.estJobs || 0).toLocaleString()}`;
+    }
+    if (btnZoningMapEl) {
+      btnZoningMapEl.addEventListener('click', () => {
+        renderer.showZoningMap = !renderer.showZoningMap;
+        btnZoningMapEl.classList.toggle('active', renderer.showZoningMap);
+        if (renderer.showZoningMap) {
+          const etb = document.getElementById('eraTerrainBar'); if (etb) etb.classList.remove('open');
+          const fhb = document.getElementById('funcHeatBar'); if (fhb) fhb.classList.remove('open');
+          const rvb = document.getElementById('resViewBar'); if (rvb) rvb.classList.remove('open');
+          if (sim.zoningMap) sim.zoningMap.updateFromSim(sim, true);
+          refreshZoningSummary();
+        }
+        if (zoningBarEl) zoningBarEl.classList.toggle('open', renderer.showZoningMap);
+        renderer.render();
+      });
+    }
+    const bindZoneChk = (id, keys) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!renderer.zoningFilters) renderer.zoningFilters = {};
+        for (const k of keys) renderer.zoningFilters[k] = el.checked;
+        if (sim.zoningMap) sim.zoningMap._cacheSig = '';
+        renderer.render();
+      });
+    };
+    bindZoneChk('chkZoneCbd', ['cbd']);
+    bindZoneChk('chkZoneComm', ['comm_high']);
+    bindZoneChk('chkZoneMixed', ['mixed']);
+    bindZoneChk('chkZoneRes', ['res_high', 'res_mid', 'res_low']);
+    bindZoneChk('chkZoneInd', ['industrial']);
+    bindZoneChk('chkZoneFarm', ['farmland']);
+    bindZoneChk('chkZoneCorr', ['corridor']);
+    bindZoneChk('chkZoneCivic', ['civic']);
+    const btnSparsityListEl = document.getElementById('btnSparsityList');
+    const sparsityListPanelEl = document.getElementById('sparsityListPanel');
+    const sparsityListBodyEl = document.getElementById('sparsityListBody');
+    let sparsityPanelOpen = false;
+    function refreshSparsityUI() {
+      if (!sim || !sim.zoningMap) return;
+      const st = sim.zoningMap.stats;
+      const btnCloseSparsityEl = document.getElementById('btnCloseSparsity');
+    if (btnCloseSparsityEl) {
+      btnCloseSparsityEl.addEventListener('click', () => {
+        sparsityPanelOpen = false;
+        if (btnSparsityListEl) btnSparsityListEl.classList.remove('active');
+        if (sparsityListPanelEl) sparsityListPanelEl.classList.remove('open');
+        refreshSparsityUI();
+      });
+    }
+    if (btnSparsityListEl) {
+        const arrow = sparsityPanelOpen ? '▴' : '▾';
+        btnSparsityListEl.textContent = `📊 区域疏密: ${st.avgSparsityPct || 0}% ${arrow}`;
+      }
+      if (!sparsityPanelOpen || !sparsityListBodyEl) return;
+      const rows = sim.zoningMap.regionalSparsity || [];
+      if (!rows.length) {
+        sparsityListBodyEl.innerHTML = '<div style="font-size:11px;color:#94a3b8;">暂无区域数据</div>';
+        return;
+      }
+      sparsityListBodyEl.innerHTML = rows.map((r) => {
+        const gateTxt = r.allowsMinor ? '已规划·允3级路' : '过疏未规划·禁3级路';
+        const gateCol = r.allowsMinor ? '#34d399' : '#94a3b8';
+        return `<div class="sp-item" style="border-left-color:${r.tierColor};">` +
+          `<div class="sp-top"><span>${r.name}</span><span style="color:${r.tierColor};">${r.tierLabel} · ${r.densityPct}%</span></div>` +
+          `<div class="sp-meta"><span style="color:${gateCol};">${gateTxt}</span><span>建成 ${r.builtSegs}段 (3级占${r.minorPct}%) · 街区 ${r.zonedPolys}</span></div>` +
+          `<div class="sp-bar-bg"><div class="sp-bar-fill" style="width:${r.densityPct}%;background:${r.tierColor};"></div></div>` +
+        `</div>`;
+      }).join('');
+    }
+    if (btnSparsityListEl) {
+      btnSparsityListEl.addEventListener('click', () => {
+        sparsityPanelOpen = !sparsityPanelOpen;
+        btnSparsityListEl.classList.toggle('active', sparsityPanelOpen);
+        if (sparsityListPanelEl) sparsityListPanelEl.classList.toggle('open', sparsityPanelOpen);
+        if (sparsityPanelOpen && sim.zoningMap) sim.zoningMap.updateFromSim(sim, true);
+        refreshSparsityUI();
+      });
+    }
 
     if (btnPerfCloseEl) {
       btnPerfCloseEl.addEventListener('click', () => {
@@ -179,6 +293,8 @@
     }
 
     function updateHUD(force = false) {
+      if (renderer.showZoningMap && typeof refreshZoningSummary === 'function') refreshZoningSummary();
+      if (typeof refreshSparsityUI === 'function') refreshSparsityUI();
       if (hwLab.active) {
         const a = hwLab.audit || {};
         const sig = `hw|${field.seed}|${a.totalKm}|${a.edges}|${a.blueprints}|${a.jct3}|${a.jct4}|${a.ics}|${a.minDeg}|${a.sharpCount}`;
@@ -325,14 +441,27 @@
       }
       hwLab.active = false;
       if (hwLabBar) hwLabBar.classList.remove('open');
+      // v9.28 原子硬重置屏障（Atomic Hard Reset Barrier）：彻底清零全部子系统与离屏缓存，根治切换地形旧城浮海！
+      paused = true;
       const p = PRESETS[key];
       field.noiseAmount = p.noise;
       gen.bounds = p.bounds;
       roadParams = { ...p.roadParams };
       playerPlan.clear();
       planDirty = false;
+      if (field.nukeDowngrades) field.nukeDowngrades = [];
+      if (field.resourceMap) field.resourceMap.clear();
+      if (sim.zoningMap) sim.zoningMap.clear();
+      if (field.terrain && field.terrain.clear) field.terrain.clear();
+      if (sim.recon && sim.recon.clear) sim.recon.clear();
+      if (sim.railNet && sim.railNet.clear) sim.railNet.clear();
+      if (sim.maritimeNet && sim.maritimeNet.clear) sim.maritimeNet.clear();
+      if (sim.industrialZones && sim.industrialZones.clear) sim.industrialZones.clear();
+      sim.totalMonths = 0;
+      if (renderer.resetCaches) renderer.resetCaches();
       p.setup(field);
       sim.rebuildFromTensorField(roadParams);
+      if (renderer.resetCaches) renderer.resetCaches();
       paused = true;
       btnPause.textContent = '▶ 开始生长';
       btnPause.classList.add('active');
@@ -389,30 +518,23 @@
     // 主动画循环
     let last = performance.now();
     function loop(now) {
-      const dt = Math.min(0.06, Math.max(0, (now - last) / 1000));
+      const dt = Math.min(0.08, (now - last) / 1000);
       last = now;
       let logicMs = 0, renderMs = 0;
-      try {
-        if (!paused && !hwLab.active && !streetLab.active) {
-          const tL0 = performance.now();
-          // v9.34.1 手机端安全预算：攻防激活时单帧仅允许 1 步（5ms 预算），切倍速绝不卡死 UI 按钮！
-          const budgetMs = (sim.warfare && sim.warfare.active) ? 4 : 6;
-          sim.stepDays(dt * speed * 18, budgetMs);
-          updateHUD();
-          if (typeof refreshWarfareTxt === 'function') refreshWarfareTxt();
-          logicMs = performance.now() - tL0;
-          const tR0 = performance.now();
-          renderer.render();
-          renderMs = performance.now() - tR0;
-        }
-        if (window.PerfStats && window.PerfStats.recordFrame(now, logicMs, renderMs)) {
-          if (perfPanelOpen) renderPerfPanel();
-        }
-      } catch (err) {
-        console.error('[MainLoop] caught error, keeping rAF alive:', err);
-      } finally {
-        requestAnimationFrame(loop);
+      if (!paused && !hwLab.active && !streetLab.active) {
+        const tL0 = performance.now();
+        // v9.12 6ms 帧时间预算熔断，高倍速下手机端也不卡死主线程
+        sim.stepDays(dt * speed * 18, 6);
+        updateHUD();
+        logicMs = performance.now() - tL0;
+        const tR0 = performance.now();
+        renderer.render();
+        renderMs = performance.now() - tR0;
       }
+      if (window.PerfStats && window.PerfStats.recordFrame(now, logicMs, renderMs)) {
+        if (perfPanelOpen) renderPerfPanel();
+      }
+      requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
 
@@ -572,7 +694,7 @@
         const pts = Array.from(pointers.values());
         const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (pinchDist > 0) {
-          renderer.cam.zoom = Math.max(0.025, Math.min(12.0, renderer.cam.zoom * (d / pinchDist)));
+          renderer.cam.zoom = Math.max(0.05, Math.min(2.8, renderer.cam.zoom * (d / pinchDist)));
           renderer.render();
         }
         pinchDist = d;
@@ -619,7 +741,7 @@
     canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       const f = ev.deltaY < 0 ? 1.12 : 0.89;
-      renderer.cam.zoom = Math.max(0.025, Math.min(12.0, renderer.cam.zoom * f));
+      renderer.cam.zoom = Math.max(0.05, Math.min(2.8, renderer.cam.zoom * f));
       renderer.render();
     }, { passive: false });
 
@@ -671,9 +793,7 @@
       btn.addEventListener('click', () => {
         document.querySelectorAll('[data-speed]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        speed = Number(btn.dataset.speed) || 1;
-        if (sim && typeof sim._dayAccum === 'number' && sim._dayAccum > 29) sim._dayAccum = 29;
-        last = performance.now();
+        speed = Number(btn.dataset.speed);
       });
     });
 
@@ -1198,271 +1318,6 @@
       renderer.render();
     });
   }
-  const btnWarfareToggle = document.getElementById('btnWarfareToggle');
-  const warfareBar = document.getElementById('warfareMiniBar');
-  const warfareTxt = document.getElementById('warfareStatusTxt');
-  const warfareChartPanel = document.getElementById('warfareChartPanel');
-  const btnWarMirror = document.getElementById('btnWarMirror');
-  if (btnWarMirror) {
-    btnWarMirror.addEventListener('click', () => {
-      if (!sim.warfare) return;
-      sim.warfare.mirrorMode = !sim.warfare.mirrorMode;
-      btnWarMirror.classList.toggle('active', sim.warfare.mirrorMode);
-      sim.warfare.startSiegeExperiment(sim);
-      setWarChartsOpen(true);
-      if (sim.warfare.mirrorMode) {
-        renderer.cam.x = 0;
-        renderer.cam.y = 0;
-        renderer.cam.zoom = window.innerWidth < 680 ? 0.035 : 0.052;
-        showToast('🪞 已开启「镜像对战模式」：双城隔海相望，蓝红双方对等出兵渡海征战！');
-      } else {
-        renderer.cam.x = 0;
-        renderer.cam.y = 0;
-        renderer.cam.zoom = window.innerWidth < 680 ? 0.082 : 0.115;
-        showToast('已切回单城攻防模式');
-      }
-      refreshWarfareTxt();
-      renderer.render();
-    });
-  }
-  const btnWarTechMode = document.getElementById('btnWarTechMode');
-  const TECH_MODE_LABELS = {
-    def_armor_vs_atk_wagon: '⚡ 蓝装甲vs红马车',
-    atk_armor_vs_def_wagon: '⚡ 红装甲vs蓝马车',
-    balanced: '⚖ 双方现代均衡',
-  };
-  if (btnWarTechMode) {
-    btnWarTechMode.addEventListener('click', () => {
-      if (!sim.warfare) return;
-      const order = ['def_armor_vs_atk_wagon', 'atk_armor_vs_def_wagon', 'balanced'];
-      const cur = order.indexOf(sim.warfare.techAsymmetry);
-      const next = order[(cur + 1) % order.length];
-      sim.warfare.techAsymmetry = next;
-      btnWarTechMode.textContent = TECH_MODE_LABELS[next];
-      if (sim.warfare.active) {
-        sim.warfare.startSiegeExperiment(sim);
-        refreshWarfareTxt();
-        renderer.render();
-      }
-      showToast(`已切换兵推代差：${TECH_MODE_LABELS[next]}`);
-    });
-  }
-  const btnWarCharts = document.getElementById('btnWarCharts');
-  const btnCloseWarCharts = document.getElementById('btnCloseWarCharts');
-  const btnWarFastFinalCity = document.getElementById('btnWarFastFinalCity');
-  const warChartMeta = document.getElementById('warChartMeta');
-  const warRatioBadge = document.getElementById('warRatioBadge');
-  const warRemainBadge = document.getElementById('warRemainBadge');
-  const cvWarLossRatio = document.getElementById('cvWarLossRatio');
-  const cvWarStrengthPct = document.getElementById('cvWarStrengthPct');
-  let warChartsOpen = false;
-  let fastFinalCityRunning = false;
-
-  const setWarChartsOpen = (open) => {
-    warChartsOpen = Boolean(open);
-    if (warfareChartPanel) warfareChartPanel.style.display = warChartsOpen ? 'block' : 'none';
-    if (btnWarCharts) btnWarCharts.classList.toggle('active', warChartsOpen);
-  };
-
-  const renderWarfareCharts = () => {
-    if (!warChartsOpen || !sim.warfare) return;
-    const hist = sim.warfare.telemetryHistory || [];
-    const st = sim.warfare.stats || {};
-    if (warChartMeta) {
-      const navalTxt = (st.defNaval || st.atkNaval || st.amphibInTransit)
-        ? ` · ⚓海战(守${st.defNaval||0}/攻${st.atkNaval||0}/抢滩${st.amphibInTransit||0})`
-        : '';
-      warChartMeta.textContent = `攻损 ${st.atkLosses||0}人 / 守损 ${st.defLosses||0}人${navalTxt}`;
-    }
-    if (warRatioBadge) warRatioBadge.textContent = `${(st.lossRatio || 1).toFixed(2)} : 1`;
-    if (warRemainBadge) warRemainBadge.textContent = `${(st.defRemainPct ?? 100).toFixed(0)}% / ${(st.atkRemainPct ?? 100).toFixed(0)}%`;
-
-    const drawChart = (cv, seriesList, yMin, yMax, refLineY, yFmt) => {
-      if (!cv) return;
-      const ctx = cv.getContext('2d');
-      const W = cv.width, H = cv.height;
-      const padL = 32, padR = 8, padT = 8, padB = 16;
-      const cw = W - padL - padR, ch = H - padT - padB;
-      ctx.clearRect(0, 0, W, H);
-      // 网格与刻度
-      ctx.strokeStyle = 'rgba(148,163,184,0.18)';
-      ctx.lineWidth = 1;
-      ctx.font = '10px monospace';
-      ctx.fillStyle = '#94a3b8';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      for (let g = 0; g <= 2; g++) {
-        const frac = g / 2;
-        const y = padT + ch * (1 - frac);
-        const val = yMin + (yMax - yMin) * frac;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-        ctx.fillText(yFmt(val), padL - 4, y);
-      }
-      if (refLineY !== null && refLineY >= yMin && refLineY <= yMax) {
-        const ry = padT + ch * (1 - (refLineY - yMin) / Math.max(1e-6, yMax - yMin));
-        ctx.save();
-        ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = 'rgba(250,204,21,0.45)';
-        ctx.beginPath(); ctx.moveTo(padL, ry); ctx.lineTo(W - padR, ry); ctx.stroke();
-        ctx.restore();
-      }
-      if (hist.length < 1) return;
-      const maxIdx = Math.max(1, hist.length - 1);
-      for (const s of seriesList) {
-        ctx.beginPath();
-        for (let i = 0; i < hist.length; i++) {
-          const x = padL + (i / maxIdx) * cw;
-          const v = Math.max(yMin, Math.min(yMax, s.get(hist[i])));
-          const y = padT + ch * (1 - (v - yMin) / Math.max(1e-6, yMax - yMin));
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#64748b';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(`T${hist[hist.length - 1].tick}`, W - padR, H - 2);
-    };
-
-    const maxRatio = Math.max(2.0, ...hist.map((h) => h.lossRatio || 1)) * 1.15;
-    drawChart(
-      cvWarLossRatio,
-      [{ color: '#fbbf24', get: (h) => h.lossRatio || 1 }],
-      0, Math.min(10, Math.ceil(maxRatio * 2) / 2), 1.0,
-      (v) => v.toFixed(1)
-    );
-    drawChart(
-      cvWarStrengthPct,
-      [
-        { color: '#60a5fa', get: (h) => h.defRemainPct },
-        { color: '#f87171', get: (h) => h.atkRemainPct },
-      ],
-      0, 100, 50,
-      (v) => `${Math.round(v)}%`
-    );
-  };
-
-  if (btnWarCharts) btnWarCharts.addEventListener('click', () => { setWarChartsOpen(!warChartsOpen); renderWarfareCharts(); });
-  if (btnCloseWarCharts) btnCloseWarCharts.addEventListener('click', () => setWarChartsOpen(false));
-
-  if (btnWarFastFinalCity) {
-    btnWarFastFinalCity.addEventListener('click', () => {
-      if (fastFinalCityRunning) return;
-      fastFinalCityRunning = true;
-      const origLabel = '⚡ 一键生成最终城';
-      if (sim.warfare && sim.warfare.active) sim.warfare.stopSiegeExperiment(sim);
-      const prevPaused = paused;
-      paused = true;
-      let steps = 0;
-      let matureExtra = 0;
-      const maxSteps = 520;
-      sim._fastOneShot = true;
-      const runBatch = () => {
-        const t0 = performance.now();
-        while (steps < maxSteps && (performance.now() - t0) < 42) {
-          if (typeof sim.treasury === 'number' && sim.treasury < 5000) sim.treasury = 5000;
-          sim.stepMonth();
-          steps++;
-          const reachedFinal = sim.timeline && (sim.timeline.hasReached('T10') || sim.timeline.hasReached('T11'));
-          const bigEnough = (sim.stats && sim.stats.builtSegs >= 4200 && (sim.timedHighways || []).length >= 12);
-          if (reachedFinal || bigEnough) {
-            matureExtra++;
-            if (matureExtra >= 16) break;
-          }
-        }
-        const curCode = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : 'T10';
-        btnWarFastFinalCity.textContent = `⏳ 生成中 ${curCode} (${steps}月)`;
-        if (steps < maxSteps && matureExtra < 16) {
-          requestAnimationFrame(runBatch);
-        } else {
-          sim._fastOneShot = false;
-          fastFinalCityRunning = false;
-          btnWarFastFinalCity.textContent = origLabel;
-          paused = prevPaused;
-          if (sim.warfare) sim.warfare.syncPeacetimeTerritory(sim);
-          updateHUD();
-          refreshWarfareTxt();
-          renderer.render();
-          const st = sim.stats || {};
-          showToast(`⚡ 已一键生成最终城市（${curCode} · 建成 ${st.builtSegs || 0} 段路 / ${(sim.timedHighways || []).length} 条高速 / ${(sim.warfare && sim.warfare.strongpoints.length) || 0} 座据点），可直接开战！`);
-        }
-      };
-      requestAnimationFrame(runBatch);
-    });
-  }
-
-  const refreshWarfareTxt = () => {
-    if (!warfareTxt || !sim.warfare) return;
-    if (!sim.warfare.active) { warfareTxt.textContent = '⚔ 城市攻防实验（未开战）'; renderWarfareCharts(); return; }
-    const st = sim.warfare.stats || {};
-    const navalInfo = (st.defNaval || st.atkNaval || st.amphibInTransit) ? ` · ⚓舰${st.defNaval||0}/${st.atkNaval||0} 艇${st.amphibInTransit||0}` : '';
-    const mopTag = (st.doctrineAtk === 'mop_up' || st.doctrineDef === 'mop_up') ? ' · ⚡清剿破僵' : '';
-    const consTotal = (st.conscriptedDef || 0) + (st.conscriptedAtk || 0);
-    const consTag = consTotal > 0 ? ` · 征召+${consTotal}` : '';
-    const oosTot = (st.outOfSupplyDef || 0) + (st.outOfSupplyAtk || 0);
-    const armorTag = (st.armorDef || st.armorAtk) ? ` · 🛡甲${st.armorDef||0}/${st.armorAtk||0}` : '';
-    const oosTag = oosTot > 0 ? ` · 🍞断粮${oosTot}` : '';
-    const supAir = st.airCount ? ` · ✈空${st.airSupDef??50}%` : '';
-    const supSea = (st.defNaval || st.atkNaval) ? ` · ⚓海${st.navalSupDef??50}%` : '';
-    warfareTxt.textContent = `⚔ T${sim.warfare.tickCount} · 蓝${st.defSquads||0}班(${st.defMen||0}人)/红${st.atkSquads||0}班(${st.atkMen||0}人) · 填线${st.lineSquads||0}/穿插${st.spearheadSquads||0}${armorTag}${supSea}${supAir}${consTag}${oosTag}${mopTag} · 战损比 ${(st.lossRatio||1).toFixed(2)}:1`;
-    renderWarfareCharts();
-  };
-  if (btnWarfareToggle && warfareBar) {
-    btnWarfareToggle.addEventListener('click', () => {
-      const show = warfareBar.style.display === 'none';
-      warfareBar.style.display = show ? 'flex' : 'none';
-      btnWarfareToggle.classList.toggle('active', show);
-      if (show && sim.warfare && !sim.warfare.active) {
-        sim.warfare.startSiegeExperiment(sim);
-        setWarChartsOpen(true);
-      } else if (!show) {
-        setWarChartsOpen(false);
-      }
-      refreshWarfareTxt();
-      renderer.render();
-    });
-  }
-  const btnWarStart = document.getElementById('btnWarStart');
-  if (btnWarStart) btnWarStart.addEventListener('click', () => { if (sim.warfare) { sim.warfare.startSiegeExperiment(sim); setWarChartsOpen(true); refreshWarfareTxt(); renderer.render(); } });
-  const btnWarStep = document.getElementById('btnWarStep');
-  if (btnWarStep) btnWarStep.addEventListener('click', () => { if (sim.warfare && sim.warfare.active) { for (let k = 0; k < 5; k++) sim.warfare.stepCombatTick(sim); refreshWarfareTxt(); renderer.render(); } });
-  const btnWarReinfDef = document.getElementById('btnWarReinfDef');
-  const btnWarCounterDef = document.getElementById('btnWarCounterDef');
-  if (btnWarReinfDef) btnWarReinfDef.addEventListener('click', () => { if (sim.warfare) { sim.warfare.reinforceSide('def'); refreshWarfareTxt(); renderer.render(); } });
-  if (btnWarCounterDef) btnWarCounterDef.addEventListener('click', () => { if (sim.warfare) { sim.warfare.counterAttackDef(sim); refreshWarfareTxt(); renderer.render(); } });
-  const btnWarReinfAtk = document.getElementById('btnWarReinfAtk');
-  if (btnWarReinfAtk) btnWarReinfAtk.addEventListener('click', () => { if (sim.warfare) { sim.warfare.reinforceSide('atk'); refreshWarfareTxt(); renderer.render(); } });
-  const btnWarStop = document.getElementById('btnWarStop');
-  const btnDamageMap = document.getElementById('btnDamageMap');
-  const btnTerritoryView = document.getElementById('btnTerritoryView');
-  if (btnTerritoryView) {
-    btnTerritoryView.addEventListener('click', () => {
-      if (!sim.warfare) return;
-      sim.warfare.showTerritoryView = !sim.warfare.showTerritoryView;
-      btnTerritoryView.classList.toggle('active', sim.warfare.showTerritoryView);
-      if (sim.warfare.showTerritoryView && !sim.warfare.active) {
-        sim.warfare.syncPeacetimeTerritory(sim);
-        showToast(`🗺 已开启城市势力范围视图（共 ${sim.warfare.strongpoints.length} 座据点，平时默认隐藏、开战自动显示）`);
-      }
-      renderer.render();
-    });
-  }
-  if (btnDamageMap) {
-    btnDamageMap.addEventListener('click', () => {
-      if (!sim.recon) return;
-      sim.recon.showDamageMap = !sim.recon.showDamageMap;
-      btnDamageMap.classList.toggle('active', sim.recon.showDamageMap);
-      const st = sim.recon.getDamageStats ? sim.recon.getDamageStats(sim) : null;
-      if (sim.recon.showDamageMap && st) {
-        showToast(`🏚 已开启城市损毁地图：完好率 ${st.integrityPct.toFixed(1)}%（完好${st.intactSegs}段 / 损毁${st.damagedPendingSegs}段 / 重建中${st.rebuildingSegs}段）`);
-      }
-      renderer.render();
-    });
-  }
-  if (btnWarStop) btnWarStop.addEventListener('click', () => { if (sim.warfare) { sim.warfare.stopSiegeExperiment(sim); refreshWarfareTxt(); renderer.render(); } });
-
   const btnRailToggle = document.getElementById('btnRailToggle');
     if (btnRailToggle) {
       btnRailToggle.addEventListener('click', () => {
