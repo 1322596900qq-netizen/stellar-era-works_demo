@@ -106,7 +106,7 @@
       const nx = x + dir.x * stepLen;
       const ny = y + dir.y * stepLen;
 
-      if (ctx.isDryFlat && !ctx.isDryFlat(nx, ny)) break;
+      if (ctx.isDryFlat && (!ctx.isDryFlat(nx, ny) || !ctx.isDryFlat((x + nx) * 0.5, (y + ny) * 0.5))) break;
       if (ctx.isInsideInitialCity && ctx.isInsideInitialCity(nx, ny, 24)) break;
       if (ctx.inArableZone && !ctx.inArableZone(nx, ny, ctx.centerX, ctx.centerY, ctx.maxArableR * 0.94)) {
         if (traveled > 180) break;
@@ -245,7 +245,28 @@
      * its tertiary collectors + deduplicated polygon-boundary tracks to this network.
      * Supports multiple agricultural towns/villages on the same city map!
      */
+    retireInZone(exclusionFn) {
+      super.retireInZone(exclusionFn);
+      if (!exclusionFn || !this.polygons || !this.polygons.length) return;
+      for (let i = 0; i < this.polygons.length; i++) {
+        const fp = this.polygons[i];
+        if (!fp) continue;
+        let ex = Boolean(exclusionFn(fp.cx, fp.cy));
+        if (!ex && fp.poly) {
+          for (let k = 0; k < fp.poly.length; k++) {
+            if (exclusionFn(fp.poly[k].x, fp.poly[k].y)) { ex = true; break; }
+          }
+        }
+        fp.retired = ex;
+      }
+    }
+
     generateZone(ctx) {
+      const zoneIdx = ctx.zoneIdx ?? (this._zoneCount || 0);
+      this._zoneCount = Math.max((this._zoneCount || 0) + 1, zoneIdx + 1);
+      const segStartIdx = this.segments.length;
+      const polyStartIdx = this.polygons.length;
+      const colStartIdx = this.collectors.length;
       const noiseApi = window.FarmNoise || window.TensorNoise;
       const {
         seed, rng, farmField, centerX, centerY,
@@ -469,6 +490,14 @@
         if (!bestCol) { unserved++; continue; }
         const radialLag = (bestDist / R_srv) * 0.10;
         const nPatch = (noiseApi.fbm2D((fp.cx + 3000) * 0.0022, (fp.cy + 3000) * 0.0022, seed + 211, 2) - 0.5) * 0.035;
+        if (isDryFlat) {
+          if (!isDryFlat(fp.cx, fp.cy)) continue;
+          let polyDry = true;
+          for (let vi = 0; vi < fp.poly.length; vi++) {
+            if (!isDryFlat(fp.poly[vi].x, fp.poly[vi].y)) { polyDry = false; break; }
+          }
+          if (!polyDry) continue;
+        }
         fp.birthT = Math.max(bestLocalDoneT + 0.012, Math.min(0.86, bestLocalDoneT + 0.018 + radialLag + nPatch));
         fp.distToCollector = bestDist;
         servedPolys.push(fp);
@@ -538,8 +567,10 @@
         uniqueEdges++;
         const dx = nB.x - nA.x, dy = nB.y - nA.y;
         const nx = -dy / len, ny = dx / len;
-        const bend = (noiseApi.fbm2D((midX + 1400) * 0.0042, (midY + 1400) * 0.0042, seed + 503, 2) - 0.5) * Math.min(18, len * 0.11);
-        const pts = len > 90
+        let bend = (noiseApi.fbm2D((midX + 1400) * 0.0042, (midY + 1400) * 0.0042, seed + 503, 2) - 0.5) * Math.min(18, len * 0.11);
+        const bx = midX + nx * bend, by = midY + ny * bend;
+        if (isDryFlat && !isDryFlat(bx, by)) bend = 0;
+        const pts = (len > 90 && Math.abs(bend) > 0.5)
           ? [{ x: nA.x, y: nA.y }, { x: midX + nx * bend, y: midY + ny * bend }, { x: nB.x, y: nB.y }]
           : [{ x: nA.x, y: nA.y }, { x: nB.x, y: nB.y }];
 
@@ -558,6 +589,48 @@
           midY: midY + ny * bend * 0.5,
           meta: { era },
         });
+      }
+
+      for (let ci = colStartIdx; ci < this.collectors.length; ci++) {
+        this.collectors[ci].zoneIdx = zoneIdx;
+      }
+      const remapP = (ctx.remapToProgress !== undefined && ctx.remapToProgress !== null) ? ctx.remapToProgress : null;
+      for (let pi = polyStartIdx; pi < this.polygons.length; pi++) {
+        const fp = this.polygons[pi];
+        fp.zoneIdx = zoneIdx;
+        fp.retired = false;
+        if (remapP !== null) {
+          fp.birthT = Math.max(0.01, Math.min(remapP, remapP - 0.04 + (fp.birthT || 0) * 0.04));
+        }
+      }
+      // RL28 铁闸：对本片区新增的每一条农田路网线段做全点+中点干地校验，任何落水点直接退役/剔除！
+      if (isDryFlat) {
+        const drySegs = [];
+        for (let si = segStartIdx; si < this.segments.length; si++) {
+          const seg = this.segments[si];
+          if (!seg || !seg.pts || seg.pts.length < 2) continue;
+          let ok = true;
+          for (let k = 0; k < seg.pts.length; k++) {
+            const pt = seg.pts[k];
+            if (!isDryFlat(pt.x, pt.y)) { ok = false; break; }
+            if (k > 0) {
+              const prev = seg.pts[k - 1];
+              if (!isDryFlat((prev.x + pt.x) * 0.5, (prev.y + pt.y) * 0.5)) { ok = false; break; }
+            }
+          }
+          if (ok) drySegs.push(seg);
+        }
+        this.segments.splice(segStartIdx, this.segments.length - segStartIdx, ...drySegs);
+      }
+      for (let si = segStartIdx; si < this.segments.length; si++) {
+        const seg = this.segments[si];
+        seg.zoneIdx = zoneIdx;
+        if (remapP !== null) {
+          const span = Math.max(0.015, Math.min(0.08, 1.0 - remapP));
+          seg.blueprintT = Math.max(0.01, remapP - 0.06 + (seg.blueprintT || 0) * 0.05);
+          seg.buildStartT = Math.max(seg.blueprintT, remapP - 0.04 + (seg.buildStartT || 0) * 0.04);
+          seg.buildEndT = Math.min(0.995, Math.max(seg.buildStartT + 0.01, remapP + (seg.buildEndT || 0) * span * 0.5));
+        }
       }
 
       this.graphStats = {

@@ -2607,6 +2607,209 @@
     });
 
 
+
+    // === [OPEN-19 / RL31] 区域规划三层 Debug 面板、统计图（对齐道路蓝图）与全悬浮 UI 自由拖拽引擎 ===
+    const btnZoningDebug = document.getElementById('btnZoningDebug');
+    const btnQuickZoningDebug = document.getElementById('btnQuickZoningDebug');
+    const zoningDebugPanel = document.getElementById('zoningDebugPanel');
+    const btnZoningDebugClose = document.getElementById('btnZoningDebugClose');
+    const btnZDModeBuilt = document.getElementById('btnZDModeBuilt');
+    const btnZDModePlanned = document.getElementById('btnZDModePlanned');
+    const btnZDModeTotal = document.getElementById('btnZDModeTotal');
+    let zdRefreshTimer = null;
+
+    function drawZDTrendChart(history) {
+      const cvs = document.getElementById('zdTrendCanvas');
+      if (!cvs || !cvs.getContext) return;
+      const c2 = cvs.getContext('2d');
+      const cw = cvs.width, ch = cvs.height;
+      c2.clearRect(0, 0, cw, ch);
+      c2.fillStyle = 'rgba(2,6,23,0.88)';
+      c2.fillRect(0, 0, cw, ch);
+
+      const hist = (history && history.length) ? history : [];
+      const padL = 6, padR = 6, padT = 15, padB = 13;
+      const pw = cw - padL - padR, ph = ch - padT - padB;
+      let maxV = 20;
+      for (let i = 0; i < hist.length; i++) {
+        maxV = Math.max(maxV, hist[i].built || 0, hist[i].planned || 0, hist[i].total || 0);
+      }
+      // 水平参考网格线（对齐道路蓝图统计图）
+      c2.strokeStyle = 'rgba(148,163,184,0.18)';
+      c2.lineWidth = 1;
+      for (let g = 0; g <= 2; g++) {
+        const gy = padT + (ph * g) / 2;
+        c2.beginPath(); c2.moveTo(padL, gy); c2.lineTo(cw - padR, gy); c2.stroke();
+      }
+      const plotLine = (key, color, dash) => {
+        if (!hist.length) return;
+        c2.save();
+        c2.beginPath();
+        c2.setLineDash(dash || []);
+        if (hist.length === 1) {
+          const y = padT + ph - (ph * (hist[0][key] || 0)) / maxV;
+          c2.moveTo(padL, y); c2.lineTo(cw - padR, y);
+        } else {
+          for (let i = 0; i < hist.length; i++) {
+            const x = padL + (pw * i) / (hist.length - 1);
+            const y = padT + ph - (ph * (hist[i][key] || 0)) / maxV;
+            if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+          }
+        }
+        c2.strokeStyle = color;
+        c2.lineWidth = 1.8;
+        c2.stroke();
+        c2.restore();
+      };
+      plotLine('total', '#c084fc', []);
+      plotLine('planned', '#38bdf8', [4, 2]);
+      plotLine('built', '#4ade80', []);
+
+      c2.font = '10px system-ui, sans-serif';
+      c2.fillStyle = '#4ade80'; c2.fillText('●已规划', 6, 11);
+      c2.fillStyle = '#38bdf8'; c2.fillText('●计划规划', 56, 11);
+      c2.fillStyle = '#c084fc'; c2.fillText('●总规划', 116, 11);
+      c2.fillStyle = '#94a3b8';
+      c2.fillText(`峰值:${maxV}`, cw - 68, 11);
+      c2.fillText(`月:${sim ? (sim.totalMonths || 0) : 0}`, cw - 52, ch - 2);
+    }
+
+    function refreshZoningDebugUI() {
+      if (!zoningDebugPanel || zoningDebugPanel.style.display === 'none') return;
+      if (!sim || !sim.zoningMap || !sim.zoningMap.getZoningDebugStats) return;
+      const st = sim.zoningMap.getZoningDebugStats(sim, true);
+      const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setTxt('zdBuiltCnt', `${st.built.quarters} / ${st.built.strips}`);
+      setTxt('zdBuiltArea', `${st.built.areaKm2.toFixed(2)} km²`);
+      const fs = st.farmStats;
+      setTxt('zdBuiltMeta', fs ? `农田 ${fs.arableAreaKm2.toFixed(1)}km²(${fs.farmToUrbanRatio}x)` : '-');
+
+      setTxt('zdPlannedCnt', `${st.planned.quarters} (+${st.planned.newQuarters})`);
+      setTxt('zdPlannedArea', `${st.planned.areaKm2.toFixed(2)} km²`);
+      setTxt('zdPlannedMeta', `蓝骨 ${st.blueSkelCount}段`);
+
+      setTxt('zdTotalCnt', `${st.total.quarters} (+${st.total.newQuarters})`);
+      setTxt('zdTotalArea', `${st.total.areaKm2.toFixed(2)} km²`);
+      setTxt('zdTotalMeta', `紫骨 ${st.purpleSkelCount}段`);
+
+      // 将最新真实 DCEL 数据同步回历史末点，确保曲线实时紧贴真实值
+      if (sim._zoningTrendHistory && sim._zoningTrendHistory.length) {
+        const tail = sim._zoningTrendHistory[sim._zoningTrendHistory.length - 1];
+        tail.built = st.built.quarters;
+        tail.planned = st.planned.quarters;
+        tail.total = st.total.quarters;
+      }
+      drawZDTrendChart(st.history);
+    }
+
+    function setZoningDebugMode(mode) {
+      const m = (mode === 'built' || mode === 'planned' || mode === 'total') ? mode : 'off';
+      renderer.zoningDebugMode = m;
+      const open = m !== 'off';
+      if (zoningDebugPanel) zoningDebugPanel.style.display = open ? 'block' : 'none';
+      if (btnZoningDebug) btnZoningDebug.classList.toggle('active', open);
+      if (btnQuickZoningDebug) {
+        btnQuickZoningDebug.style.background = open ? 'rgba(168,85,247,0.92)' : 'rgba(88,28,135,0.72)';
+        btnQuickZoningDebug.style.borderColor = open ? '#f3e8ff' : '#c084fc';
+      }
+      if (btnZDModeBuilt) btnZDModeBuilt.classList.toggle('active', m === 'built');
+      if (btnZDModePlanned) btnZDModePlanned.classList.toggle('active', m === 'planned');
+      if (btnZDModeTotal) btnZDModeTotal.classList.toggle('active', m === 'total');
+      if (open) {
+        refreshZoningDebugUI();
+        if (!zdRefreshTimer) zdRefreshTimer = setInterval(refreshZoningDebugUI, 600);
+      } else if (zdRefreshTimer) {
+        clearInterval(zdRefreshTimer);
+        zdRefreshTimer = null;
+      }
+      renderer.render();
+    }
+
+    const toggleZD = () => setZoningDebugMode(renderer.zoningDebugMode === 'off' ? 'total' : 'off');
+    if (btnZoningDebug) btnZoningDebug.addEventListener('click', toggleZD);
+    if (btnQuickZoningDebug) btnQuickZoningDebug.addEventListener('click', toggleZD);
+    if (btnZoningDebugClose) btnZoningDebugClose.addEventListener('click', () => setZoningDebugMode('off'));
+    if (btnZDModeBuilt) btnZDModeBuilt.addEventListener('click', () => setZoningDebugMode('built'));
+    if (btnZDModePlanned) btnZDModePlanned.addEventListener('click', () => setZoningDebugMode('planned'));
+    if (btnZDModeTotal) btnZDModeTotal.addEventListener('click', () => setZoningDebugMode('total'));
+
+    // === 全悬浮 UI 自由拖拽引擎（PC 鼠标 + 手机触控通用）+ 顶部 HUD 动态防重叠排布 ===
+    let _topDragZ = 60;
+    function makePanelDraggable(el) {
+      if (!el || el.dataset.dragBound === '1') return;
+      el.dataset.dragBound = '1';
+      el.style.touchAction = 'none';
+      let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0, pid = null;
+
+      el.addEventListener('pointerdown', (e) => {
+        // 允许点击内部按钮、输入框、滑块、链接正常交互，不抢事件
+        if (e.target && e.target.closest('button, input, select, textarea, a, label')) return;
+        dragging = true;
+        pid = e.pointerId;
+        const rect = el.getBoundingClientRect();
+        origLeft = rect.left;
+        origTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        // 切换为 left/top 绝对坐标，清除 right/bottom 冲突
+        el.style.left = `${origLeft}px`;
+        el.style.top = `${origTop}px`;
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.zIndex = String(++_topDragZ);
+        el.dataset.userDragged = '1';
+        try { el.setPointerCapture(pid); } catch (_) {}
+        e.stopPropagation();
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!dragging || e.pointerId !== pid) return;
+        const nx = Math.max(4, Math.min(window.innerWidth - 48, origLeft + (e.clientX - startX)));
+        const ny = Math.max(4, Math.min(window.innerHeight - 36, origTop + (e.clientY - startY)));
+        el.style.left = `${Math.round(nx)}px`;
+        el.style.top = `${Math.round(ny)}px`;
+        e.stopPropagation();
+      });
+
+      const endDrag = (e) => {
+        if (!dragging || e.pointerId !== pid) return;
+        dragging = false;
+        try { el.releasePointerCapture(pid); } catch (_) {}
+        pid = null;
+      };
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
+    }
+
+    function reflowTopHudStack() {
+      const ids = ['.panel', '#trafficMiniBar', '#activeTechStrip', '#warfareMiniBar'];
+      let curY = 10;
+      for (const sel of ids) {
+        const el = document.querySelector(sel);
+        if (!el) continue;
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none') continue;
+        if (el.dataset.userDragged === '1') continue; // 用户手动拖走后完全尊重用户位置
+        el.style.top = `${Math.round(curY)}px`;
+        const h = el.getBoundingClientRect().height || el.offsetHeight || 0;
+        curY += h + 6;
+      }
+    }
+
+    // 绑定全部主要悬浮 UI 卡片可自由拖拽
+    for (const sel of ['.panel', '#trafficMiniBar', '#activeTechStrip', '#warfareMiniBar', '#bpDebugLegend', '#zoningDebugPanel', '#perfPanel', '#cityStatsPanel', '#warfareChartPanel']) {
+      const el = document.querySelector(sel);
+      if (el) makePanelDraggable(el);
+    }
+    reflowTopHudStack();
+    window.addEventListener('resize', reflowTopHudStack);
+    setInterval(reflowTopHudStack, 800);
+
+    if (window.__roadLab) {
+      window.__roadLab.setZoningDebugMode = setZoningDebugMode;
+      window.__roadLab.refreshZoningDebugUI = refreshZoningDebugUI;
+      window.__roadLab.reflowTopHudStack = reflowTopHudStack;
+    }
   }
 
   window.addEventListener('DOMContentLoaded', initApp);

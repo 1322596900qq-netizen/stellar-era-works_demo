@@ -70,6 +70,7 @@
       this.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
       this.showHandles = false; // 默认关闭张量场手柄，防止误触拖拽重置城市
       this.showZoningMap = true;
+      this.zoningDebugMode = 'off'; // 'off' | 'built' | 'planned' | 'total'
       this.trafficBlueprintMode = false; // v9.41.2 深蓝交通蓝图预览视图
       this.zoningFilters = { cbd: true, comm_high: true, mixed: true, res_high: true, res_mid: true, res_low: true, industrial: true, farmland: true, corridor: true, civic: true };
       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
@@ -387,7 +388,11 @@
       }
       if (!isMirrorPass) this._drawHubBadges(ctx);
       this._drawPlayerBuiltRoads(ctx, st, z);
-      if (!isMirrorPass && this.showZoningMap && !isBpFocus && this.sim && this.sim.zoningMap) this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
+      if (!isMirrorPass && this.zoningDebugMode && this.zoningDebugMode !== 'off' && this.sim && this.sim.zoningMap && this.sim.zoningMap.renderZoningDebugOverlay) {
+        this.sim.zoningMap.renderZoningDebugOverlay(this, this.zoningDebugMode, this.sim);
+      } else if (!isMirrorPass && this.showZoningMap && !isBpFocus && this.sim && this.sim.zoningMap) {
+        this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
+      }
       if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
       if (!isMirrorPass && this.sim && this.sim.economy && this.sim.economy.render) this.sim.economy.render(this);
       if (!isMirrorPass && this.sim && this.sim.playerFactory) this.sim.playerFactory.render(this);

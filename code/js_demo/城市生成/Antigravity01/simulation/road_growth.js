@@ -261,6 +261,7 @@
       this.coreUpgradePct = 0;
       this.subcenters = [];
       this._bpTrendHistory = [];
+      this._zoningTrendHistory = [];
       this.field.subcentersRef = this.subcenters;
       if (this.industrialZones) this.industrialZones.clear();
       if (this.playerFactory) this.playerFactory.clear();
@@ -2031,6 +2032,38 @@
       });
       if (this._bpTrendHistory.length > 260) {
         this._bpTrendHistory = this._bpTrendHistory.filter((_, idx) => idx % 2 === 0 || idx === this._bpTrendHistory.length - 1);
+      }
+      // [OPEN-19 / RL31] 后台与道路蓝图同频持续采样区域规划三线历史（已规划 / 计划规划 / 总规划）
+      if (!this._zoningTrendHistory) this._zoningTrendHistory = [];
+      const zLast = this._zoningTrendHistory[this._zoningTrendHistory.length - 1];
+      if (!zLast || m - zLast.month >= 4 || m === 0) {
+        let builtQ = 0;
+        if (this.zoningMap && this.zoningMap.polygons) {
+          const zp = this.zoningMap.polygons;
+          for (let i = 0; i < zp.length; i++) {
+            if (zp[i] && zp[i].isRoadQuarter && zp[i].zoneId !== 9) builtQ++;
+          }
+        }
+        // 统计当前蓝/紫一二级骨架数用于 O(1) 平滑估算，并在打开面板或每 24 月用真实 DCEL 校准
+        let blueSkel = 0, purpSkel = 0;
+        const ps = this.plannedSegments || [];
+        for (let i = 0; i < ps.length; i++) {
+          const s = ps[i];
+          if (!s || s.state !== 'planned' || (s.tier !== 'major' && s.tier !== 'arterial')) continue;
+          if (s._batchReleased) blueSkel++; else purpSkel++;
+        }
+        let plannedQ = builtQ + Math.round(blueSkel * 0.14);
+        let totalQ = plannedQ + Math.round(purpSkel * 0.14);
+        if (this.zoningMap && this.zoningMap._dbgPlannedCache && this.zoningMap._dbgPlannedCache.quarterCount > 0) {
+          plannedQ = Math.max(builtQ, this.zoningMap._dbgPlannedCache.quarterCount);
+        }
+        if (this.zoningMap && this.zoningMap._dbgTotalCache && this.zoningMap._dbgTotalCache.quarterCount > 0) {
+          totalQ = Math.max(plannedQ, this.zoningMap._dbgTotalCache.quarterCount);
+        }
+        this._zoningTrendHistory.push({ month: m, built: builtQ, planned: plannedQ, total: totalQ });
+        if (this._zoningTrendHistory.length > 260) {
+          this._zoningTrendHistory = this._zoningTrendHistory.filter((_, idx) => idx % 2 === 0 || idx === this._zoningTrendHistory.length - 1);
+        }
       }
     }
 

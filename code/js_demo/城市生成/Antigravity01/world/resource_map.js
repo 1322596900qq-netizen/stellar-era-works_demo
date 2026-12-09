@@ -538,6 +538,37 @@
      * - 采用「三级乡村集散道路（R_service 负荷约束 + 横向联络桥接填满凸域）+ Voronoi/OBB 多边形共享边」纯路网；
      * - 全层级农田道路支持「蓝图虚线 → 逐段施工 → 正式建成」渐进演进，并在城市街道扩张时实时退耕清除（零重叠）！
      */
+    /** 严格干地平地校验（RL28 零入水红线）：显式检查 bf.waterMask 五点采样 + 湖河 + 坡度 + 玩家工业区 */
+    _makeStrictIsDryFlat(field) {
+      const tm = field && field.terrain;
+      const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
+      const halfSpan = this.halfSpan;
+      const waterMaskAt = (wx, wy) => {
+        if (!bf || !bf.waterMask) return 0;
+        const idx = typeof bf._toIdx === 'function' ? bf._toIdx(wx, wy) : -1;
+        if (idx < 0) return 1;
+        return bf.waterMask[idx] || 0;
+      };
+      const features = (tm && tm.features) || [];
+      return (x, y) => {
+        if (Math.abs(x) > halfSpan - 320 || Math.abs(y) > halfSpan - 320) return false;
+        if (bf && bf.waterMask) {
+          if (waterMaskAt(x, y) >= 1) return false;
+          if (waterMaskAt(x + 24, y) >= 1 || waterMaskAt(x - 24, y) >= 1 ||
+              waterMaskAt(x, y + 24) >= 1 || waterMaskAt(x, y - 24) >= 1) return false;
+        }
+        for (let fi = 0; fi < features.length; fi++) {
+          const ft = features[fi];
+          if (!ft || (ft.type !== 'lake' && ft.type !== 'river' && ft.type !== 'water')) continue;
+          if (Math.hypot(x - ft.x, y - ft.y) <= (ft.radius || 0) + 26) return false;
+        }
+        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(x, y, 24)) return false;
+        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(x, y, 24)) return false;
+        if (field.playerPlan && field.playerPlan.inPlayerZone && field.playerPlan.inPlayerZone(x, y, 22)) return false;
+        return true;
+      };
+    }
+
     buildAgriRoadNetwork(field, isMedieval = false) {
       if (!field) return;
       if (!this.farmlandNet && typeof window !== 'undefined' && window.FarmlandPolygonRoadNetwork) {
@@ -546,28 +577,23 @@
       if (!this.farmlandNet) return;
 
       this.farmlandNet.clear();
+      this.farmlandNet._zoneCount = 0;
       this._urbanOccGrid.clear();
       this._urbanOccBuiltLen = -1;
       this._agriProgress = 0.04;
+      this._lastAgriExpandMonth = -999;
+      this._lastUrbanAreaKm2 = 0.8;
+      this._lastTargetFarmKm2 = isMedieval ? 2.0 : 4.5;
 
       const seed = (field.seed || 2026) + (isMedieval ? 311 : 441);
       const rng = mulberry32(seed);
-      const tm = field.terrain;
-      const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
       const mh = (field.hubs && field.hubs[0]) || { x: 0, y: 0 };
 
       const coreExcludeR = isMedieval ? 580 : 1450;
       const serviceRadius = isMedieval ? 460 : 720;
-      const maxArableR = isMedieval ? 1150 : 1520;
+      const maxArableR = isMedieval ? 1150 : 1480;
 
-      const isDryFlat = (x, y) => {
-        if (Math.abs(x) > this.halfSpan - 320 || Math.abs(y) > this.halfSpan - 320) return false;
-        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(x, y, 22)) return false;
-        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(x, y, 22)) return false;
-        if (field.playerPlan && field.playerPlan.inPlayerZone && field.playerPlan.inPlayerZone(x, y, 18)) return false;
-        return true;
-      };
-
+      const isDryFlat = this._makeStrictIsDryFlat(field);
       const isInsideInitialCity = (x, y, margin = 20) => {
         if (Math.hypot(x - mh.x, y - mh.y) < coreExcludeR + margin) return true;
         if (field.medievalWallRef) {
@@ -576,40 +602,6 @@
         }
         return false;
       };
-
-      const isValidCenter = (c) => c && isDryFlat(c.x, c.y) && !isInsideInitialCity(c.x, c.y, 120);
-      const rawCands = isMedieval
-        ? this.medievalAgriVillages.concat((field.hubs || []).slice(1).filter((h) => h && (h.role === 'farm' || h.role === 'agri' || h.era === 'medieval_near')))
-        : this.agriTowns.concat((field.hubs || []).slice(1).filter((h) => h && (h.role === 'agri' || h.role === 'farm'))).concat(this.hotspots.filter((h) => h.type === 'agri'));
-      let centers = rawCands.filter(isValidCenter).slice(0, 1);
-      if (!centers.length) {
-        // 多种子干地肥沃度兜底：在安全环带内选最高 agri 肥沃度的平地，确保任何海湾/山地种子均稳定长出城市农田！
-        const dim = this.dim, half = this.halfSpan, step = (half * 2) / (dim - 1);
-        const minR = coreExcludeR + 240, maxR = isMedieval ? 2250 : 4800;
-        let best = null, bestScore = -1;
-        for (let gy = 8; gy < dim - 8; gy += 2) {
-          const wy = -half + gy * step;
-          for (let gx = 8; gx < dim - 8; gx += 2) {
-            const wx = -half + gx * step;
-            const dM = Math.hypot(wx - mh.x, wy - mh.y);
-            if (dM < minR || dM > maxR) continue;
-            if (!isDryFlat(wx, wy) || isInsideInitialCity(wx, wy, 120)) continue;
-            // 确保周围 4 个方向至少 3 个方向有可耕干地，防止贴着悬崖/海岸长不出农路
-            let openCnt = 0;
-            for (const [ox, oy] of [[240, 0], [-240, 0], [0, 240], [0, -240]]) {
-              if (isDryFlat(wx + ox, wy + oy) && !isInsideInitialCity(wx + ox, wy + oy, 40)) openCnt++;
-            }
-            if (openCnt < 3) continue;
-            const sc = (this.agri[gy * dim + gx] || 0) + openCnt * 0.15 - (dM / maxR) * 0.2;
-            if (sc > bestScore) { bestScore = sc; best = { x: Math.round(wx), y: Math.round(wy) }; }
-          }
-        }
-        if (best) centers = [best];
-      }
-      if (!centers.length) {
-        this.agriRoads = [];
-        return;
-      }
 
       const inArableZone = (x, y, cx, cy, maxR) => {
         const dx = x - cx, dy = y - cy;
@@ -623,9 +615,46 @@
         return ellipD < maxR + gentle;
       };
 
-      for (const c of centers) {
+      this._agriCtx = {
+        field,
+        isMedieval,
+        seed,
+        mh,
+        coreExcludeR,
+        serviceRadius,
+        maxArableR,
+        isDryFlat,
+        inArableZone,
+        isInsideInitialCity,
+      };
+      this._agriCenters = [];
+
+      const isValidCenter = (c) => {
+        if (!c || !isDryFlat(c.x, c.y) || isInsideInitialCity(c.x, c.y, 120)) return false;
+        let openCnt = 0;
+        for (const [ox, oy] of [[240, 0], [-240, 0], [0, 240], [0, -240]]) {
+          if (isDryFlat(c.x + ox, c.y + oy) && !isInsideInitialCity(c.x + ox, c.y + oy, 40)) openCnt++;
+        }
+        return openCnt >= 3;
+      };
+      const rawCands = isMedieval
+        ? this.medievalAgriVillages.concat((field.hubs || []).slice(1).filter((h) => h && (h.role === 'farm' || h.role === 'agri' || h.era === 'medieval_near')))
+        : this.agriTowns.concat((field.hubs || []).slice(1).filter((h) => h && (h.role === 'agri' || h.role === 'farm'))).concat(this.hotspots.filter((h) => h.type === 'agri'));
+      let centers = rawCands.filter(isValidCenter).slice(0, 1);
+      if (!centers.length) {
+        const best = this._findNextDryArableCenter(coreExcludeR + 240, isMedieval ? 2400 : 4800, (x, y) => isInsideInitialCity(x, y, 80));
+        if (best) centers = [best];
+      }
+      if (!centers.length) {
+        this.agriRoads = [];
+        return;
+      }
+
+      for (let ci = 0; ci < centers.length; ci++) {
+        const c = centers[ci];
+        this._agriCenters.push({ x: c.x, y: c.y, zoneIdx: ci });
         this.farmlandNet.generateZone({
-          seed,
+          seed: seed + ci * 97,
           rng,
           farmField: field,
           centerX: c.x,
@@ -633,6 +662,7 @@
           serviceRadius,
           maxArableR,
           era: isMedieval ? 'medieval' : 'modern',
+          zoneIdx: ci,
           isDryFlat,
           inArableZone,
           isInsideInitialCity,
@@ -643,29 +673,177 @@
       this.agriRoads = this.farmlandNet.segments;
     }
 
+    /** 确定性搜索下一个位于外围干地平原、避开城区与已有农田的农田片区中心 */
+    _findNextDryArableCenter(minR, maxR, exclusionFn) {
+      const ctx = this._agriCtx;
+      if (!ctx) return null;
+      const { mh, isDryFlat } = ctx;
+      const dim = this.dim, half = this.halfSpan, step = (half * 2) / (dim - 1);
+      let best = null, bestScore = -1e9;
+      for (let gy = 8; gy < dim - 8; gy += 2) {
+        const wy = -half + gy * step;
+        for (let gx = 8; gx < dim - 8; gx += 2) {
+          const wx = -half + gx * step;
+          const dM = Math.hypot(wx - mh.x, wy - mh.y);
+          if (dM < minR || dM > maxR) continue;
+          if (!isDryFlat(wx, wy)) continue;
+          if (exclusionFn && exclusionFn(wx, wy)) continue;
+          let tooClose = false;
+          for (let i = 0; i < this._agriCenters.length; i++) {
+            const ec = this._agriCenters[i];
+            if (Math.hypot(wx - ec.x, wy - ec.y) < 1280) { tooClose = true; break; }
+          }
+          if (tooClose) continue;
+          let openCnt = 0;
+          for (const [ox, oy] of [[260, 0], [-260, 0], [0, 260], [0, -260]]) {
+            if (isDryFlat(wx + ox, wy + oy) && (!exclusionFn || !exclusionFn(wx + ox, wy + oy))) openCnt++;
+          }
+          if (openCnt < 3) continue;
+          const fert = this.agri[gy * dim + gx] || 0;
+          // 轻微偏好比当前城区更外围且肥沃的干地平原，体现“城进田退、向外补垦”
+          const ringNorm = (dM - minR) / Math.max(400, maxR - minR);
+          const sc = fert * 1.15 + openCnt * 0.18 + (1 - Math.abs(ringNorm - 0.35)) * 0.25;
+          if (sc > bestScore) {
+            bestScore = sc;
+            best = { x: Math.round(wx), y: Math.round(wy) };
+          }
+        }
+      }
+      return best;
+    }
+
+    /** 估算当前城市建成区面积（km²），用于按 FAO/历史文献比例耦合外围农田规模 */
+    _estimateUrbanAreaKm2(sim) {
+      let areaM2 = 0;
+      if (sim && sim.zoningMap && sim.zoningMap.polygons && sim.zoningMap.polygons.length) {
+        const polys = sim.zoningMap.polygons;
+        for (let i = 0; i < polys.length; i++) {
+          const p = polys[i];
+          if (!p || p.isMacroOverlay || p.zoneId === 8 || p.zoneId === 9) continue;
+          areaM2 += (p.area || 0);
+        }
+      }
+      if (areaM2 < 250000 && sim && sim.stats && sim.stats.builtSegs) {
+        areaM2 = Math.max(areaM2, sim.stats.builtSegs * 550);
+      }
+      return Math.max(0.45, areaM2 / 1e6);
+    }
+
     /**
-     * v9.29 同步农田蓝图演进进度 + 城市扩张实时零重叠退耕：
+     * 人口驱动、城进田退、外环动态补垦（OPEN-18 / RL25 / RL26 / RL28）：
+     * - 100% 复用原生 FarmlandPolygonRoadNetwork，绝不自造方格贴纸；
+     * - 城市扩张吞并内圈农田时，自动在外围干地平原补垦新片区，保持全时代 T01–T11 农田可见且质心外移。
+     */
+    _maybeExpandFarmland(sim, exclusionFn, P) {
+      if (!this._agriCtx || !this.farmlandNet) return;
+      const curMonth = sim.totalMonths || 0;
+      const stats = this.getActiveFarmlandStats();
+      const isMed = Boolean(sim.isMedieval);
+      const eraId = (sim.era && sim.era.currentEra && sim.era.currentEra.id) || (isMed ? 'T01' : 'T06');
+      const eraNum = parseInt(String(eraId).replace(/\D/g, ''), 10) || (isMed ? 1 : 6);
+      const urbanKm2 = this._estimateUrbanAreaKm2(sim);
+      const pop = (sim.economy && sim.economy.population) ? sim.economy.population : 0;
+
+      // 真实文献校准（FAOSTAT + 中世纪三圃制 + 13.6km 沙盒平原天花板）
+      let targetKm2, maxZones, minRingR, maxRingR;
+      if (eraNum <= 5) {
+        targetKm2 = Math.min(8.5, Math.max(1.8, urbanKm2 * 2.15));
+        maxZones = 4;
+        minRingR = Math.max(760, Math.min(2200, 720 + urbanKm2 * 180));
+        maxRingR = 3800;
+      } else if (eraNum <= 8) {
+        targetKm2 = Math.min(18.5, Math.max(4.8, urbanKm2 * 1.45, (pop / 1000) * 0.24));
+        maxZones = 9;
+        minRingR = Math.max(1500, Math.min(4400, 1450 + urbanKm2 * 120));
+        maxRingR = 5800;
+      } else {
+        targetKm2 = Math.min(34.0, Math.max(8.5, urbanKm2 * 1.08, (pop / 1000) * 0.19));
+        maxZones = 15;
+        minRingR = Math.max(2100, Math.min(5400, 1950 + urbanKm2 * 95));
+        maxRingR = 6350;
+      }
+      this._lastUrbanAreaKm2 = urbanKm2;
+      this._lastTargetFarmKm2 = targetKm2;
+
+      const urgent = stats.arableAreaKm2 < Math.min(1.2, targetKm2 * 0.35);
+      if (!urgent && !sim._fastOneShot && (curMonth - (this._lastAgriExpandMonth || -999)) < 6) return;
+      if (stats.arableAreaKm2 >= targetKm2 * 0.88 || this._agriCenters.length >= maxZones) return;
+
+      this._lastAgriExpandMonth = curMonth;
+      const ctx = this._agriCtx;
+      const maxAddsThisTick = (sim._fastOneShot || urgent) ? 3 : 1;
+      let added = 0;
+
+      for (let a = 0; a < maxAddsThisTick; a++) {
+        if (this._agriCenters.length >= maxZones) break;
+        const curStats = this.getActiveFarmlandStats();
+        if (curStats.arableAreaKm2 >= targetKm2 * 0.90) break;
+
+        let nextCenter = this._findNextDryArableCenter(minRingR, maxRingR, exclusionFn);
+        if (!nextCenter && minRingR > 1100) {
+          // 海岸/山地受限种子回退放宽内径（仍严格排斥已建城区与水域）
+          nextCenter = this._findNextDryArableCenter(950, 6450, exclusionFn);
+        }
+        if (!nextCenter) break;
+
+        const zIdx = this._agriCenters.length;
+        const zSeed = ctx.seed + zIdx * 131 + eraNum * 17;
+        const zRng = mulberry32(zSeed);
+        this._agriCenters.push({ x: nextCenter.x, y: nextCenter.y, zoneIdx: zIdx });
+        this.farmlandNet.generateZone({
+          seed: zSeed,
+          rng: zRng,
+          farmField: ctx.field,
+          centerX: nextCenter.x,
+          centerY: nextCenter.y,
+          serviceRadius: isMed ? 460 : 720,
+          maxArableR: isMed ? 1150 : 1480,
+          era: isMed ? 'medieval' : 'modern',
+          zoneIdx: zIdx,
+          remapToProgress: P,
+          isDryFlat: ctx.isDryFlat,
+          inArableZone: ctx.inArableZone,
+          isInsideInitialCity: (x, y, m = 20) => Boolean(exclusionFn && exclusionFn(x, y)) || ctx.isInsideInitialCity(x, y, m),
+        });
+        added++;
+      }
+
+      if (added > 0) {
+        this.farmlandNet.updateProgress(P, exclusionFn);
+        this.agriRoads = this.farmlandNet.segments;
+        this.version++;
+      }
+    }
+
+    /**
+     * v9.29 同步农田蓝图演进进度 + 城市扩张实时零重叠退耕 + 人口耦合外环动态补垦：
      * - 中世纪 1~280 月、现代 0~320 月平滑推进农田三级路与多边形田埂蓝图施工；
-     * - 基于已建成城市街道（140m 空间哈希格）实时退让：城市街道铺到哪里，重叠农田蓝图/农路立刻退耕清除！
+     * - 基于已建成城市街道（220m 增量网格）+ 已闭合街区实时退让：城市铺到哪里，重叠农田立刻退耕；
+     * - 同时随人口与城区面积增长自动在外围干地平原补垦新片区，确保 T01–T11 全时代可视农田常驻。
      */
     updateAgriRoadProgress(sim) {
-      if (!sim || !this.farmlandNet || !this.farmlandNet.segments.length) return;
+      if (!sim || !this.farmlandNet) return;
+      if (!this.farmlandNet.segments.length && sim.field) {
+        this.buildAgriRoadNetwork(sim.field, Boolean(sim.isMedieval));
+      }
+      if (!this.farmlandNet.segments.length) return;
       const isMed = Boolean(sim.isMedieval);
       const months = isMed
         ? Math.max(0, sim.totalMonths || 0)
         : Math.max(0, (sim.totalMonths || 0) - (sim._eraModernStartMonth || 0));
       const spanMonths = isMed ? 260 : 300;
-      const P = Math.max(0.04, Math.min(1.0, 0.04 + (months / spanMonths) * 0.96));
+      const P = Math.max(0.12, Math.min(1.0, 0.12 + (months / spanMonths) * 0.88));
       this._agriProgress = P;
 
-      // Use PureRoadGrowthSim's built-in O(1) incremental 59x59 urban road density grid (_incRoadCount)
-      // so ANY farmland segment touched by expanding built city streets immediately retires (ZERO overlap!)
       const incGrid = sim._incRoadCount;
       const incDim = sim._incGridDim || 59;
       const incHalf = sim._incGridHalf || 6380;
       const incCell = sim._incGridCell || 220;
       const mw = sim.field && sim.field.medievalWallRef;
+      const zm = sim.zoningMap;
+      const strictDry = this._agriCtx && this._agriCtx.isDryFlat;
       const exclusionFn = (x, y) => {
+        if (strictDry && !strictDry(x, y)) return true;
         if (mw && Math.hypot(x - mw.cx, y - mw.cy) < (mw.radius || 420) + 110) return true;
         if (incGrid) {
           const gx = Math.floor((x + incHalf) / incCell);
@@ -674,19 +852,35 @@
             if (incGrid[gy * incDim + gx] > 0.5) return true;
           }
         }
+        if (zm && typeof zm.getVisiblePolygonAt === 'function') {
+          const zp = zm.getVisiblePolygonAt(x, y);
+          if (zp && (zp.isRoadQuarter || zp.isStreetRadiation) && zp.zoneId !== 8 && zp.zoneId !== 9) return true;
+        }
         return false;
       };
 
       this.farmlandNet.updateProgress(P, exclusionFn);
+      this._maybeExpandFarmland(sim, exclusionFn, P);
     }
 
-    /** 统计当前城市真实有效农田路网与活跃未退耕耕地单元（供 resource_economy.js OPEN-04 硬约束使用） */
+    /** 统计当前城市真实有效农田路网与活跃未退耕耕地面积（供 resource_economy.js OPEN-04 与 RL25/26 使用） */
     getActiveFarmlandStats() {
       const fn = this.farmlandNet;
       if (!fn || !fn.segments || !fn.segments.length) {
-        return { collectorsBuilt: 0, parcelsActive: 0, builtSegs: 0, arableAreaKm2: 0 };
+        return {
+          collectorsBuilt: 0,
+          parcelsActive: 0,
+          activePolys: 0,
+          builtSegs: 0,
+          arableAreaKm2: 0,
+          meanDistFromMainM: 0,
+          zoneCount: 0,
+          urbanAreaKm2: this._lastUrbanAreaKm2 || 0,
+          targetAreaKm2: this._lastTargetFarmKm2 || 0,
+          farmToUrbanRatio: 0,
+        };
       }
-      const P = this._agriProgress || 0.04;
+      const P = this._agriProgress || 0.12;
       let collectorsBuilt = 0, parcelsActive = 0, builtSegs = 0;
       const segs = fn.segments;
       for (let i = 0; i < segs.length; i++) {
@@ -694,21 +888,40 @@
         if (!s || s.retired) continue;
         if (P >= (s.buildStartT || 0)) {
           const frac = Math.max(0, Math.min(1, (P - (s.buildStartT || 0)) / Math.max(0.001, (s.buildEndT || 1) - (s.buildStartT || 0))));
-          if (frac >= 0.35) {
+          if (frac >= 0.25) {
             builtSegs++;
             if (s.tier === 'collector_t3_root' || s.tier === 'collector_t3_spur') collectorsBuilt += frac;
             else parcelsActive += frac * 0.25;
           }
         }
       }
-      const arableAreaKm2 = (fn.graphStats && fn.graphStats.filledAreaKm2)
-        ? fn.graphStats.filledAreaKm2 * Math.min(1, P)
-        : (builtSegs * 0.012);
+      let activePolys = 0, areaM2 = 0, distSum = 0;
+      const mh = (this._agriCtx && this._agriCtx.mh) || { x: 0, y: 0 };
+      const polys = fn.polygons || [];
+      for (let i = 0; i < polys.length; i++) {
+        const fp = polys[i];
+        if (!fp || fp.retired) continue;
+        if (P >= (fp.birthT || 0) - 0.05) {
+          activePolys++;
+          const a = fp.area || 0;
+          areaM2 += a;
+          distSum += Math.hypot((fp.cx || 0) - mh.x, (fp.cy || 0) - mh.y) * Math.max(1, a);
+        }
+      }
+      const arableAreaKm2 = areaM2 > 0 ? (areaM2 / 1e6) : (builtSegs * 0.012);
+      const meanDistFromMainM = areaM2 > 0 ? (distSum / areaM2) : 0;
+      const urbanAreaKm2 = this._lastUrbanAreaKm2 || 0.5;
       return {
         collectorsBuilt: Number(collectorsBuilt.toFixed(2)),
         parcelsActive: Number(parcelsActive.toFixed(2)),
+        activePolys,
         builtSegs,
         arableAreaKm2: Number(arableAreaKm2.toFixed(3)),
+        meanDistFromMainM: Math.round(meanDistFromMainM),
+        zoneCount: (this._agriCenters && this._agriCenters.length) || 0,
+        urbanAreaKm2: Number(urbanAreaKm2.toFixed(3)),
+        targetAreaKm2: Number((this._lastTargetFarmKm2 || 0).toFixed(3)),
+        farmToUrbanRatio: Number((arableAreaKm2 / Math.max(0.3, urbanAreaKm2)).toFixed(2)),
       };
     }
 

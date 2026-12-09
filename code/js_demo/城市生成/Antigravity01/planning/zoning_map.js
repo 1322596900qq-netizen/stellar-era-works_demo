@@ -805,48 +805,56 @@
         this.polygons.push(rec);
       };
 
-      // 4A. UNIFIED FARMLAND MACRO-ZONE (ONE clean catchment envelope — ZERO flicker!)
-      if (rm && rm.farmlandNet && rm.farmlandNet.collectors && rm.farmlandNet.collectors.length) {
-        const farmCacheKey = `${rm.version}|${isMed ? 1 : 0}|${Math.floor((sim.totalMonths || 0) / 24)}`;
-        if (!this._cachedFarmEnvelope || this._cachedFarmVer !== farmCacheKey) {
-          const R_srv = rm.farmlandNet.serviceRadius || (isMed ? 460 : 720);
-          const hullPts = [];
-          for (const col of rm.farmlandNet.collectors) {
-            if (!col.pts) continue;
-            for (let k = 0; k < col.pts.length; k += 2) {
-              const p = col.pts[k];
-              for (let a = 0; a < 6; a++) {
-                const ang = (a / 6) * Math.PI * 2;
-                const wx = p.x + Math.cos(ang) * R_srv * 0.92;
-                const wy = p.y + Math.sin(ang) * R_srv * 0.92;
-                if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 20)) continue;
-                if (bf && bf.isRoadBlocked && bf.isRoadBlocked(wx, wy, 20)) continue;
-                if (field.urbanDensity && field.urbanDensity(wx, wy) >= 0.38) continue;
-                hullPts.push({ x: wx, y: wy });
-              }
+      // 4A. PER-ZONE FARMLAND MACRO-ZONES (按片区独立凸包，严禁跨海湾合包！)
+      if (rm && rm.farmlandNet && rm.farmlandNet.polygons && rm.farmlandNet.polygons.length) {
+        const farmCacheKey = `${rm.version}|${isMed ? 1 : 0}|${Math.floor((sim.totalMonths || 0) / 12)}|${rm.farmlandNet.polygons.length}`;
+        if (!this._cachedFarmEnvelopes || this._cachedFarmVer !== farmCacheKey) {
+          const byZone = new Map();
+          const fnPolys = rm.farmlandNet.polygons;
+          const P = rm._agriProgress || 0.12;
+          for (let fi = 0; fi < fnPolys.length; fi++) {
+            const fp = fnPolys[fi];
+            if (!fp || fp.retired || !fp.poly || fp.poly.length < 3) continue;
+            if (P < (fp.birthT || 0) - 0.08) continue;
+            const zi = fp.zoneIdx || 0;
+            let pts = byZone.get(zi);
+            if (!pts) { pts = []; byZone.set(zi, pts); }
+            for (let vi = 0; vi < fp.poly.length; vi++) {
+              const v = fp.poly[vi];
+              if (tm && tm.isRoadBlocked && tm.isRoadBlocked(v.x, v.y, 16)) continue;
+              if (bf && bf.isRoadBlocked && bf.isRoadBlocked(v.x, v.y, 16)) continue;
+              pts.push({ x: v.x, y: v.y });
             }
           }
-          if (hullPts.length >= 6) {
-            const envPoly = computeConvexHull(hullPts);
+          const envs = [];
+          for (const [zi, pts] of byZone.entries()) {
+            if (pts.length < 6) continue;
+            const envPoly = computeConvexHull(pts);
             if (envPoly.length >= 3) {
               const c = polyCentroid(envPoly);
-              this._cachedFarmEnvelope = { poly: envPoly, cx: c.x, cy: c.y, area: Math.abs(signedArea(envPoly)), rSrv: R_srv };
+              // 质心若落水则放弃该凸包（防贴岸凹湾跨海）
+              if (bf && bf.isRoadBlocked && bf.isRoadBlocked(c.x, c.y, 10)) continue;
+              envs.push({ zoneIdx: zi, poly: envPoly, cx: c.x, cy: c.y, area: Math.abs(signedArea(envPoly)) });
             }
           }
+          this._cachedFarmEnvelopes = envs;
           this._cachedFarmVer = farmCacheKey;
         }
-        if (this._cachedFarmEnvelope) {
-          addPolyRecord({
-            id: 'z_farm_macro',
-            zoneId: Z.FARMLAND,
-            poly: this._cachedFarmEnvelope.poly,
-            cx: this._cachedFarmEnvelope.cx,
-            cy: this._cachedFarmEnvelope.cy,
-            area: this._cachedFarmEnvelope.area,
-            allowsMinor: false,
-            isMacroOverlay: true,
-            customLabel: `🌾 农田规划区 (R=${this._cachedFarmEnvelope.rSrv}m)`,
-          });
+        if (this._cachedFarmEnvelopes && this._cachedFarmEnvelopes.length) {
+          for (let ei = 0; ei < this._cachedFarmEnvelopes.length; ei++) {
+            const env = this._cachedFarmEnvelopes[ei];
+            addPolyRecord({
+              id: `z_farm_macro_${env.zoneIdx}`,
+              zoneId: Z.FARMLAND,
+              poly: env.poly,
+              cx: env.cx,
+              cy: env.cy,
+              area: env.area,
+              allowsMinor: false,
+              isMacroOverlay: true,
+              customLabel: ei === 0 ? `🌾 农田片区 (${this._cachedFarmEnvelopes.length}区)` : null,
+            });
+          }
         }
       }
 
@@ -1055,14 +1063,15 @@
         });
       }
 
-      // 4E. [OPEN-16 恢复并升级] 非封闭一/二级道路沿街外缘辐射带（严格仅在 he.faceId === -1 未闭合侧生成！）
-      //     - 与旧版粗糙 165m 浮空盒不同：采用 65m 平滑弦长 + 端点沿法线避水/避山/避已有闭合街区自适应裁剪！
-      //     - 两条内顶点严格焊在真实道路边 (a, b) 上，标记 isStreetRadiation: true（isOuterStrip: false），
-      //       彻底区分「合法贴街辐射带」与「非法浮空斜切条带（RL10=0）」！
+      // 4E. [OPEN-16/17 完整修复] 非封闭一/二级道路沿街外缘辐射带：
+      //     - 废弃水/山大面（validFace[he.faceId]===0）的干地侧不再被误判为已闭合（消除 invalidFaceSkipped 漏划）；
+      //     - 36m 格网 + 法向象限去重，防止 86m 间距平行干道互吞；
+      //     - 4 档自适应缩深（1.0/0.72/0.48/0.34），严格零入水/零上山/零侵入玩家区。
       const stripSeen = new Set();
-      const maxDepth = isMed ? 58 : 92;
-      const chordTarget = isMed ? 54 : 68;
+      const maxDepth = isMed ? 58 : 96;
+      const chordTarget = isMed ? 54 : 66;
       let streetRadStrips = 0;
+      let auditTotalOpen = 0, auditCovered = 0, auditValidSkip = 0, auditInvalidFaceSkipped = 0;
       const isBlockedRadPt = (wx, wy) => {
         if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 10)) return true;
         if (bf && bf.isRoadBlocked && bf.isRoadBlocked(wx, wy, 10)) return true;
@@ -1072,7 +1081,7 @@
         return false;
       };
       const marchDepth = (px, py, nx, ny) => {
-        const fracs = [1.0, 0.72, 0.48];
+        const fracs = [1.0, 0.72, 0.48, 0.34];
         for (let fi = 0; fi < fracs.length; fi++) {
           const d = maxDepth * fracs[fi];
           const tx = px + nx * d, ty = py + ny * d;
@@ -1083,7 +1092,7 @@
       };
       for (let i = 0; i < halfEdges.length; i++) {
         const he = halfEdges[i];
-        if (he.faceId >= 0) continue; // 已闭合侧绝不生成沿街辐射带！
+        if (he.faceId >= 0 && validFace[he.faceId]) continue; // 仅跳过真实有效闭合面；水/山废弃大面的干地侧允许生成4E！
         const pts = he.pts;
         if (!pts || pts.length < 2) continue;
 
@@ -1099,37 +1108,38 @@
           anchor = cur;
           accLen = 0;
           const len = Math.hypot(b.x - a.x, b.y - a.y);
-          if (len < 22) continue;
+          if (len < 16) continue;
+          auditTotalOpen++;
 
           const lx = -(b.y - a.y) / len;
           const ly = (b.x - a.x) / len;
-          // [OPEN-15] 先用 O(1) 密度 LUT + 空间去重粗筛，提前剪枝 75% 城外/重复开放边再做射线地形裁剪！
-          const px0 = (a.x + b.x) * 0.5 + lx * (maxDepth * 0.45);
-          const py0 = (a.y + b.y) * 0.5 + ly * (maxDepth * 0.45);
-          const sk0 = ((Math.round(px0 / 58) + 4096) << 13) | (Math.round(py0 / 58) + 4096);
-          if (stripSeen.has(sk0)) continue;
+          const qDir = (lx >= 0 ? (ly >= 0 ? 0 : 1) : (ly >= 0 ? 2 : 3));
+          const px0 = (a.x + b.x) * 0.5 + lx * (maxDepth * 0.40);
+          const py0 = (a.y + b.y) * 0.5 + ly * (maxDepth * 0.40);
+          const sk0 = (((Math.round(px0 / 36) + 4096) << 15) | ((Math.round(py0 / 36) + 4096) << 2) | qDir);
+          if (stripSeen.has(sk0)) { auditCovered++; continue; }
           const d0 = field.urbanDensity ? field.urbanDensity(px0, py0) : 0;
-          if (d0 < 0.16) continue;
+          if (d0 < 0.16) { auditValidSkip++; continue; }
 
           const dA = marchDepth(a.x, a.y, lx, ly);
           const dB = marchDepth(b.x, b.y, lx, ly);
-          if (dA < 28 || dB < 28) continue;
+          if (dA < 22 || dB < 22) { auditValidSkip++; continue; }
 
           const avgD = (dA + dB) * 0.5;
           const sx = (a.x + b.x) * 0.5 + lx * (avgD * 0.5);
           const sy = (a.y + b.y) * 0.5 + ly * (avgD * 0.5);
 
-          const sk = ((Math.round(sx / 58) + 4096) << 13) | (Math.round(sy / 58) + 4096);
-          if (stripSeen.has(sk)) continue;
-          if (isBlockedRadPt(sx, sy)) continue;
+          const sk = (((Math.round(sx / 36) + 4096) << 15) | ((Math.round(sy / 36) + 4096) << 2) | qDir);
+          if (stripSeen.has(sk)) { auditCovered++; continue; }
+          if (isBlockedRadPt(sx, sy)) { auditValidSkip++; continue; }
 
           const d = field.urbanDensity ? field.urbanDensity(sx, sy) : 0;
-          if (d < 0.16) continue; // 荒野廊道留白，绝不在无人荒野拉彩带
+          if (d < 0.16) { auditValidSkip++; continue; }
 
           const zoneId = classifyPoint(sx, sy, d);
-          if (zoneId === Z.CORRIDOR) continue;
+          if (zoneId === Z.CORRIDOR) { auditValidSkip++; continue; }
           const meta = ZONE_META[zoneId];
-          if (!meta) continue;
+          if (!meta) { auditValidSkip++; continue; }
 
           stripSeen.add(sk);
           stripSeen.add(sk0);
@@ -1140,6 +1150,7 @@
             { x: a.x + lx * dA, y: a.y + ly * dA },
           ];
           streetRadStrips++;
+          auditCovered++;
           const radRec = {
             id: `zrad_${i}_${k}`,
             zoneId,
@@ -1176,6 +1187,15 @@
           }
         }
       }
+      const eligibleOpen = Math.max(0, auditTotalOpen - auditValidSkip);
+      this._last4EAudit = {
+        totalOpenSides: auditTotalOpen,
+        validSkipSides: auditValidSkip,
+        eligibleOpenSides: eligibleOpen,
+        coveredSides: auditCovered,
+        coveragePct: eligibleOpen > 0 ? Number(((auditCovered / eligibleOpen) * 100).toFixed(2)) : 100,
+        invalidFaceSkipped: auditInvalidFaceSkipped,
+      };
 
       // 4F. [OPEN-13 视觉=逻辑绝对一致保障]
       // 审计所有已建成或已释放的现代三级路：若因 DCEL 切分瞬态掉面、4E 弦长漂移或后期被降级为 Z.CORRIDOR(9)，
@@ -1619,6 +1639,386 @@
           const lbl = md.faceCount > 1 ? `${meta.short} (${md.faceCount}块)` : meta.short;
           drawPill(md.cx, md.cy, lbl, meta.rgb);
         }
+      }
+
+      ctx.restore();
+    }
+    // =========================================================================
+    // [OPEN-19] 真三层区域规划 Debug（🟢已规划 / 🔵计划规划(蓝图) / 🟣总规划(含紫图)）
+    //   - 严禁使用 { a, b } 传参给 buildDCELFromSkeleton（必须 { ax, ay, bx, by }）！
+    //   - 严禁使用 Math.max 掩盖 0 面数！
+    //   - 100% 只读预演，绝不污染 this.polygons / this._spatialIdx！
+    // =========================================================================
+    _collectDebugSkeletonSegs(sim, tierMode) {
+      const segs = [];
+      if (!sim) return { segs, builtSkelCount: 0, blueSkelCount: 0, purpleSkelCount: 0 };
+      const timedRoads = sim.timedRoads || [];
+      for (let i = 0; i < timedRoads.length; i++) {
+        const r = timedRoads[i];
+        if (!r || !r.pts || r.pts.length < 2) continue;
+        if (r.tier !== 'major' && r.tier !== 'arterial') continue;
+        let run = [];
+        for (let k = 0; k < r.pts.length; k++) {
+          const pt = r.pts[k];
+          if (pt.birthT <= 0.5 || sim._fastOneShot) {
+            run.push(pt);
+          } else {
+            if (run.length >= 2) decimatePolylineToSegs(run, segs);
+            run = [];
+          }
+        }
+        if (run.length >= 2) decimatePolylineToSegs(run, segs);
+      }
+      if (sim.medievalRoadsArchive) {
+        for (const r of sim.medievalRoadsArchive) {
+          if (!r || !r.pts || r.pts.length < 2) continue;
+          if (r.tier !== 'major' && r.tier !== 'arterial') continue;
+          decimatePolylineToSegs(r.pts, segs);
+        }
+      }
+      if (sim.upgradedTradeRoads) {
+        for (const tr of sim.upgradedTradeRoads) {
+          if (!tr || !tr.pts || tr.pts.length < 2) continue;
+          decimatePolylineToSegs(tr.pts, segs);
+        }
+      }
+      if (sim.ringBoulevardRoads) {
+        for (const rb of sim.ringBoulevardRoads) {
+          if (!rb || !rb.pts || rb.pts.length < 2) continue;
+          decimatePolylineToSegs(rb.pts, segs);
+        }
+      }
+      if (sim.tradeRoads) {
+        for (const tr of sim.tradeRoads) {
+          if (!tr || tr.kind === 'farm' || !tr.pts || tr.pts.length < 2) continue;
+          decimatePolylineToSegs(tr.pts, segs);
+        }
+      }
+      if (sim.medievalWall && sim.medievalWall.verts && sim.medievalWall.verts.length >= 3) {
+        const wv = sim.medievalWall.verts;
+        for (let k = 0; k < wv.length; k++) {
+          const a = wv[k], b = wv[(k + 1) % wv.length];
+          segs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y });
+        }
+      }
+      const builtSkelCount = segs.length;
+
+      let blueSkelCount = 0;
+      let purpleSkelCount = 0;
+      const ps = sim.plannedSegments || [];
+      const blueSegs = [];
+      const purpleSegs = [];
+      for (let i = 0; i < ps.length; i++) {
+        const s = ps[i];
+        if (!s || s.state !== 'planned') continue;
+        if (s.tier !== 'major' && s.tier !== 'arterial') continue;
+        if (!s.a || !s.b) continue;
+        const rec = { ax: s.a.x, ay: s.a.y, bx: s.b.x, by: s.b.y };
+        if (s._batchReleased) {
+          blueSkelCount++;
+          if (tierMode === 'planned' || tierMode === 'total') {
+            segs.push(rec);
+            blueSegs.push(rec);
+          }
+        } else {
+          purpleSkelCount++;
+          if (tierMode === 'total') {
+            segs.push(rec);
+            purpleSegs.push(rec);
+          }
+        }
+      }
+      return { segs, builtSkelCount, blueSkelCount, purpleSkelCount, blueSegs, purpleSegs };
+    }
+
+    _previewZoningLayer(sim, tierMode) {
+      if (!sim || !sim.field) {
+        return { quarters: [], strips: [], newQuarters: [], newStrips: [], quarterCount: 0, stripCount: 0, newQuarterCount: 0, newStripCount: 0, areaKm2: 0, rawFaceCount: 0, blueSkelCount: 0, purpleSkelCount: 0, blueSegs: [], purpleSegs: [] };
+      }
+      const field = sim.field;
+      const tm = field.terrain;
+      const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
+      const isMed = Boolean(sim.isMedieval);
+      const { segs, blueSkelCount, purpleSkelCount, blueSegs, purpleSegs } = this._collectDebugSkeletonSegs(sim, tierMode);
+
+      const { faces: dcelFaces, halfEdges } = buildDCELFromSkeleton(segs);
+      const isBlockedPt = (px, py) => Boolean(
+        (tm && tm.isRoadBlocked && tm.isRoadBlocked(px, py, 0)) ||
+        (bf && bf.isRoadBlocked && bf.isRoadBlocked(px, py, 0))
+      );
+
+      const validFace = new Uint8Array(dcelFaces.length);
+      const quarters = [];
+      const newQuarters = [];
+      let areaM2 = 0;
+
+      for (let i = 0; i < dcelFaces.length; i++) {
+        const f = dcelFaces[i];
+        const c = polyCentroid(f.poly);
+        f.cx = c.x; f.cy = c.y;
+        if (isBlockedPt(c.x, c.y)) {
+          let blockedV = 0, checkedV = 0;
+          const stepV = Math.max(1, Math.floor(f.poly.length / 8));
+          for (let vi = 0; vi < f.poly.length; vi += stepV) {
+            checkedV++;
+            if (isBlockedPt(f.poly[vi].x, f.poly[vi].y)) blockedV++;
+          }
+          if (checkedV === 0 || blockedV >= checkedV * 0.6) continue;
+        }
+        if (sim.playerFactory && sim.playerFactory.active && sim.playerFactory.containsPoint(c.x, c.y, 12)) continue;
+        validFace[i] = 1;
+        let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+        for (let vi = 0; vi < f.poly.length; vi++) {
+          const v = f.poly[vi];
+          if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
+          if (v.y < minY) minY = v.y; if (v.y > maxY) maxY = v.y;
+        }
+        const ex = this.getVisiblePolygonAt(c.x, c.y);
+        const isExisting = Boolean(ex && ex.isRoadQuarter);
+        const rec = { poly: f.poly, cx: c.x, cy: c.y, area: f.area, minX, maxX, minY, maxY, isExisting };
+        quarters.push(rec);
+        if (!isExisting) newQuarters.push(rec);
+        areaM2 += f.area;
+      }
+
+      // 轻量外缘辐射带预演（让蓝图/紫图未闭合的主次干道也清晰呈现规划范围）
+      const strips = [];
+      const newStrips = [];
+      const stripSeen = new Set();
+      const maxDepth = isMed ? 54 : 84;
+      const chordTarget = 72;
+      for (let i = 0; i < halfEdges.length; i++) {
+        const he = halfEdges[i];
+        if (he.faceId >= 0 && validFace[he.faceId]) continue;
+        const pts = he.pts;
+        if (!pts || pts.length < 2) continue;
+        let anchor = pts[0], accLen = 0;
+        for (let k = 1; k < pts.length; k++) {
+          const prev = pts[k - 1], cur = pts[k];
+          accLen += Math.hypot(cur.x - prev.x, cur.y - prev.y);
+          if (accLen < chordTarget && k !== pts.length - 1) continue;
+          const a = anchor, b = cur;
+          anchor = cur; accLen = 0;
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          if (len < 18) continue;
+          const lx = -(b.y - a.y) / len, ly = (b.x - a.x) / len;
+          const qDir = (lx >= 0 ? (ly >= 0 ? 0 : 1) : (ly >= 0 ? 2 : 3));
+          const sx = (a.x + b.x) * 0.5 + lx * (maxDepth * 0.45);
+          const sy = (a.y + b.y) * 0.5 + ly * (maxDepth * 0.45);
+          const sk = (((Math.round(sx / 44) + 4096) << 15) | ((Math.round(sy / 44) + 4096) << 2) | qDir);
+          if (stripSeen.has(sk)) continue;
+          if (isBlockedPt(sx, sy)) continue;
+          if (field.inPlayerZone && field.inPlayerZone(sx, sy, 10)) continue;
+          const ex = this.getVisiblePolygonAt(sx, sy);
+          if (ex && ex.isRoadQuarter) continue;
+          const d = field.urbanDensity ? field.urbanDensity(sx, sy) : 0;
+          if (d < 0.14) continue;
+          const p2x = b.x + lx * maxDepth * 0.72, p2y = b.y + ly * maxDepth * 0.72;
+          const p3x = a.x + lx * maxDepth * 0.72, p3y = a.y + ly * maxDepth * 0.72;
+          if (isBlockedPt(p2x, p2y) || isBlockedPt(p3x, p3y)) continue;
+          stripSeen.add(sk);
+          const sp = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }, { x: p2x, y: p2y }, { x: p3x, y: p3y }];
+          const minX = Math.min(a.x, b.x, p2x, p3x), maxX = Math.max(a.x, b.x, p2x, p3x);
+          const minY = Math.min(a.y, b.y, p2y, p3y), maxY = Math.max(a.y, b.y, p2y, p3y);
+          const sArea = len * maxDepth * 0.72;
+          const isExisting = Boolean(ex && ex.isStreetRadiation);
+          const sRec = { poly: sp, cx: sx, cy: sy, area: sArea, minX, maxX, minY, maxY, isExisting };
+          strips.push(sRec);
+          if (!isExisting) newStrips.push(sRec);
+          areaM2 += sArea;
+        }
+      }
+
+      return {
+        quarters,
+        strips,
+        newQuarters,
+        newStrips,
+        quarterCount: quarters.length,
+        stripCount: strips.length,
+        newQuarterCount: newQuarters.length,
+        newStripCount: newStrips.length,
+        areaKm2: Number((areaM2 / 1e6).toFixed(2)),
+        rawFaceCount: dcelFaces.length,
+        blueSkelCount,
+        purpleSkelCount,
+        blueSegs,
+        purpleSegs,
+      };
+    }
+
+    computePlannedZoning(sim) {
+      const sig = `${this.version}|${sim ? (sim.stats ? sim.stats.builtSegs : 0) : 0}|${sim && sim.plannedSegments ? sim.plannedSegments.length : 0}|${sim ? (sim.totalMonths || 0) : 0}`;
+      if (this._dbgPlannedCache && this._dbgPlannedSig === sig) return this._dbgPlannedCache;
+      const res = this._previewZoningLayer(sim, 'planned');
+      this._dbgPlannedCache = res;
+      this._dbgPlannedSig = sig;
+      return res;
+    }
+
+    computeTotalFutureZoning(sim) {
+      const sig = `${this.version}|${sim ? (sim.stats ? sim.stats.builtSegs : 0) : 0}|${sim && sim.plannedSegments ? sim.plannedSegments.length : 0}|${sim ? (sim.totalMonths || 0) : 0}`;
+      if (this._dbgTotalCache && this._dbgTotalSig === sig) return this._dbgTotalCache;
+      const res = this._previewZoningLayer(sim, 'total');
+      this._dbgTotalCache = res;
+      this._dbgTotalSig = sig;
+      return res;
+    }
+
+    getZoningDebugStats(sim, includeFuture = true) {
+      let builtQuarters = 0, builtStrips = 0, builtAreaM2 = 0;
+      for (let i = 0; i < this.polygons.length; i++) {
+        const p = this.polygons[i];
+        if (!p || p.isMacroOverlay || p.zoneId === Z.FARMLAND || p.zoneId === Z.CORRIDOR) continue;
+        if (p.isRoadQuarter) builtQuarters++;
+        else if (p.isStreetRadiation || p.isOuterStrip) builtStrips++;
+        builtAreaM2 += (p.area || 0);
+      }
+      const built = {
+        quarters: builtQuarters,
+        strips: builtStrips,
+        areaKm2: Number((builtAreaM2 / 1e6).toFixed(2)),
+      };
+
+      const plannedLayer = this.computePlannedZoning(sim);
+      const totalLayer = includeFuture ? this.computeTotalFutureZoning(sim) : null;
+      const farmStats = (sim && sim.field && sim.field.resourceMap && sim.field.resourceMap.getActiveFarmlandStats)
+        ? sim.field.resourceMap.getActiveFarmlandStats()
+        : null;
+
+      // 严禁使用 Math.max 掩盖 0！直接报告真实预演统计
+      const planned = {
+        quarters: plannedLayer.quarterCount,
+        strips: plannedLayer.stripCount,
+        newQuarters: plannedLayer.newQuarterCount,
+        newStrips: plannedLayer.newStripCount,
+        areaKm2: plannedLayer.areaKm2,
+        rawFaces: plannedLayer.rawFaceCount,
+      };
+      const total = totalLayer ? {
+        quarters: totalLayer.quarterCount,
+        strips: totalLayer.stripCount,
+        newQuarters: totalLayer.newQuarterCount,
+        newStrips: totalLayer.newStripCount,
+        areaKm2: totalLayer.areaKm2,
+        rawFaces: totalLayer.rawFaceCount,
+      } : { quarters: 0, strips: 0, newQuarters: 0, newStrips: 0, areaKm2: 0, rawFaces: 0 };
+
+      if (!this._debugHistory) this._debugHistory = [];
+      const curM = sim ? (sim.totalMonths || 0) : 0;
+      const lastH = this._debugHistory[this._debugHistory.length - 1];
+      if (!lastH || lastH.month !== curM || lastH.total !== total.quarters || lastH.planned !== planned.quarters) {
+        if (lastH && lastH.month === curM) {
+          lastH.built = built.quarters;
+          lastH.planned = planned.quarters;
+          lastH.total = total.quarters;
+        } else {
+          this._debugHistory.push({ month: curM, built: built.quarters, planned: planned.quarters, total: total.quarters });
+          if (this._debugHistory.length > 90) this._debugHistory.shift();
+        }
+      }
+
+      return {
+        built,
+        planned,
+        total,
+        blueSkelCount: plannedLayer.blueSkelCount,
+        purpleSkelCount: totalLayer ? totalLayer.purpleSkelCount : plannedLayer.purpleSkelCount,
+        farmStats,
+        audit4E: this._last4EAudit || null,
+        history: (sim && sim._zoningTrendHistory && sim._zoningTrendHistory.length >= 2) ? sim._zoningTrendHistory : this._debugHistory,
+      };
+    }
+
+    renderZoningDebugOverlay(renderer, mode, sim) {
+      if (!mode || mode === 'off' || !renderer || !sim) return;
+      const ctx = renderer.ctx;
+      const z = renderer.cam.zoom;
+      const cw = renderer.canvas.width, ch = renderer.canvas.height;
+      const cx0 = cw * 0.5 - renderer.cam.x * z;
+      const cy0 = ch * 0.5 - renderer.cam.y * z;
+      const vMinX = renderer.cam.x - (cw * 0.5 + 40) / z;
+      const vMaxX = renderer.cam.x + (cw * 0.5 + 40) / z;
+      const vMinY = renderer.cam.y - (ch * 0.5 + 40) / z;
+      const vMaxY = renderer.cam.y + (ch * 0.5 + 40) / z;
+
+      const drawPolyBatch = (list, fillStyle, strokeStyle, lineW, dash) => {
+        if (!list || !list.length) return;
+        ctx.beginPath();
+        let any = false;
+        for (let i = 0; i < list.length; i++) {
+          const r = list[i];
+          if (r.maxX < vMinX || r.minX > vMaxX || r.maxY < vMinY || r.minY > vMaxY) continue;
+          const pts = r.poly;
+          if (!pts || pts.length < 3) continue;
+          any = true;
+          ctx.moveTo(cx0 + pts[0].x * z, cy0 + pts[0].y * z);
+          for (let k = 1; k < pts.length; k++) ctx.lineTo(cx0 + pts[k].x * z, cy0 + pts[k].y * z);
+          ctx.closePath();
+        }
+        if (!any) return;
+        if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+        if (strokeStyle) {
+          ctx.setLineDash(dash || []);
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineW || 1.6;
+          ctx.stroke();
+        }
+      };
+
+      const drawSegBatch = (segs, strokeStyle, lineW, dash) => {
+        if (!segs || !segs.length) return;
+        ctx.beginPath();
+        let any = false;
+        for (let i = 0; i < segs.length; i++) {
+          const s = segs[i];
+          if (Math.max(s.ax, s.bx) < vMinX || Math.min(s.ax, s.bx) > vMaxX ||
+              Math.max(s.ay, s.by) < vMinY || Math.min(s.ay, s.by) > vMaxY) continue;
+          any = true;
+          ctx.moveTo(cx0 + s.ax * z, cy0 + s.ay * z);
+          ctx.lineTo(cx0 + s.bx * z, cy0 + s.by * z);
+        }
+        if (!any) return;
+        ctx.setLineDash(dash || []);
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineW || 1.4;
+        ctx.stroke();
+      };
+
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      // 压暗背景底图，让绿/蓝/紫三层区域规划形成极高对比度（对齐道路蓝图聚焦模式）
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.26)';
+      ctx.fillRect(0, 0, cw, ch);
+
+      const builtQ = this.polygons.filter((p) => p && p.isRoadQuarter && p.zoneId !== Z.CORRIDOR);
+      const builtS = this.polygons.filter((p) => p && (p.isStreetRadiation || p.isOuterStrip) && p.zoneId !== Z.CORRIDOR);
+
+      if (mode === 'built') {
+        // 🟢 已规划（现状）：全部已建道路形成的闭合街区与辐射带
+        drawPolyBatch(builtQ, 'rgba(34, 197, 94, 0.46)', 'rgba(74, 222, 128, 0.95)', 1.9, []);
+        drawPolyBatch(builtS, 'rgba(74, 222, 128, 0.34)', 'rgba(134, 239, 172, 0.85)', 1.4, [4, 3]);
+      } else if (mode === 'planned') {
+        // 🔵 计划规划（已有道路 + 已释放蓝图）：整层清晰天蓝高亮，蓝图新增块更亮，一眼看清当前计划规划全貌！
+        const pl = this.computePlannedZoning(sim);
+        drawPolyBatch(pl.quarters, 'rgba(37, 99, 235, 0.38)', 'rgba(56, 189, 248, 0.88)', 1.7, []);
+        drawPolyBatch(pl.strips, 'rgba(56, 189, 248, 0.34)', 'rgba(125, 211, 252, 0.80)', 1.4, [4, 3]);
+        drawPolyBatch(pl.newQuarters, 'rgba(14, 165, 233, 0.68)', 'rgba(224, 242, 254, 0.98)', 2.4, []);
+        drawPolyBatch(pl.newStrips, 'rgba(56, 189, 248, 0.56)', 'rgba(186, 230, 253, 0.95)', 1.8, [5, 3]);
+        drawSegBatch(pl.blueSegs, 'rgba(125, 211, 252, 0.96)', Math.max(1.8, 3.0 * z), [6, 4]);
+      } else if (mode === 'total') {
+        // 🟣 总规划（包含紫图道路的未来终态总规划）：整层醒目亮紫铺满，蓝图以亮蓝区分，现状淡绿打底
+        const pl = this.computePlannedZoning(sim);
+        const tot = this.computeTotalFutureZoning(sim);
+        drawPolyBatch(tot.quarters, 'rgba(147, 51, 234, 0.42)', 'rgba(192, 132, 252, 0.90)', 1.7, []);
+        drawPolyBatch(tot.strips, 'rgba(168, 85, 247, 0.36)', 'rgba(216, 180, 254, 0.82)', 1.4, [4, 3]);
+        drawPolyBatch(tot.newQuarters, 'rgba(192, 132, 252, 0.62)', 'rgba(243, 232, 255, 0.96)', 2.2, []);
+        drawPolyBatch(tot.newStrips, 'rgba(192, 132, 252, 0.48)', 'rgba(233, 213, 255, 0.90)', 1.6, [4, 3]);
+        drawSegBatch(tot.purpleSegs, 'rgba(233, 213, 255, 0.78)', Math.max(1.2, 2.2 * z), [4, 4]);
+        // 叠加已规划绿框边界与蓝图亮蓝边界，三层关系一眼看透
+        drawPolyBatch(builtQ, 'rgba(34, 197, 94, 0.22)', 'rgba(74, 222, 128, 0.72)', 1.2, []);
+        drawPolyBatch(pl.newQuarters, 'rgba(14, 165, 233, 0.55)', 'rgba(125, 211, 252, 0.96)', 2.0, []);
       }
 
       ctx.restore();
