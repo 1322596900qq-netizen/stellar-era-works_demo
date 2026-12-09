@@ -1012,14 +1012,24 @@
       }
 
       if (!assemblySc && indZones.length >= 2) {
-        const tm = this.field.terrain;
+        // v10.7.0 彻底根除海上虚空工业镇：同时校验 terrain + bayField 海域 + 四向干地！
         let bx = mainHub.x + 2650, by = mainHub.y + 1850;
         const baseA = cbdSc ? (Math.atan2(cbdSc.y - mainHub.y, cbdSc.x - mainHub.x) + Math.PI * 0.72) : 0.72;
-        for (let step = 0; step < 12; step++) {
-          const a = baseA + step * 0.35;
-          const tx = mainHub.x + Math.cos(a) * 2850;
-          const ty = mainHub.y + Math.sin(a) * 2850;
-          if (!(tm && tm.isRoadBlocked && tm.isRoadBlocked(tx, ty, 80))) { bx = tx; by = ty; break; }
+        let foundDry = false;
+        for (const distR of [2850, 3400, 2300, 4000]) {
+          for (let step = 0; step < 24; step++) {
+            const a = baseA + step * (Math.PI * 2 / 24);
+            const tx = mainHub.x + Math.cos(a) * distR;
+            const ty = mainHub.y + Math.sin(a) * distR;
+            if (this.field.isDryLandSpot ? this.field.isDryLandSpot(tx, ty, 120) : true) {
+              bx = Math.round(tx); by = Math.round(ty); foundDry = true; break;
+            }
+          }
+          if (foundDry) break;
+        }
+        if (!foundDry && this.field.findSafeDryLand) {
+          const safe = this.field.findSafeDryLand(mainHub.x + 1800, mainHub.y + 1200, 100);
+          bx = safe.x; by = safe.y;
         }
         assemblySc = {
           id: 'tianhe_assembly_center',
@@ -1030,7 +1040,7 @@
           label: '🏭 天河新区（二级组装工业中心）',
           role: 'assembly_center',
         };
-        sim.subcenters.push(assemblySc);
+        if (!sim.getMainCityMaturity || sim._fastOneShot || sim.getMainCityMaturity().readyForSubcenters) sim.subcenters.push(assemblySc);
         if (this.field.addGrid) {
           this.field.addGrid(bx, by, 1250, 1.35, 12);
           this.field.addHub(bx, by, 1200, 0.94, { role: 'industrial_zone', industrialKind: 'heavy', era: 'modern_far', label: '' });
@@ -1261,26 +1271,35 @@
           ctx.stroke();
         }
 
-        // 1d. 跨水桥梁护栏高亮与穿山隧道虚线标识
+        // 1d. 跨水桥梁护栏高亮与穿山隧道虚线标识（合批单次描边，消除数百次逐段 stroke）
+        let hasRailBridge = false, hasRailTunnel = false;
+        ctx.beginPath();
         for (let i = 0; i < pts.length - 1; i++) {
-          const elev = pts[i].elev;
-          if (elev !== 'bridge' && elev !== 'tunnel') continue;
+          if (pts[i].elev !== 'bridge') continue;
+          hasRailBridge = true;
           const a = renderer.worldToScreen(pts[i].x, pts[i].y);
           const b = renderer.worldToScreen(pts[i + 1].x, pts[i + 1].y);
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          if (elev === 'bridge') {
-            ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
-            ctx.lineWidth = baseW + 4.2;
-            ctx.stroke();
-          } else {
-            ctx.setLineDash([4, 4]);
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.72)';
-            ctx.lineWidth = baseW;
-            ctx.stroke();
-            ctx.setLineDash([]);
-          }
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        }
+        if (hasRailBridge) {
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+          ctx.lineWidth = baseW + 4.2;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (pts[i].elev !== 'tunnel') continue;
+          hasRailTunnel = true;
+          const a = renderer.worldToScreen(pts[i].x, pts[i].y);
+          const b = renderer.worldToScreen(pts[i + 1].x, pts[i + 1].y);
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        }
+        if (hasRailTunnel) {
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.72)';
+          ctx.lineWidth = baseW;
+          ctx.stroke();
+          ctx.setLineDash([]);
         }
 
         // 1e. 货运流向箭头（沿平滑曲线切向）
@@ -1326,16 +1345,25 @@
         ctx.restore();
       }
 
-      // 3. 渲染多股道站场与两端 G1 扇形道岔咽喉区
+      // 3. 渲染多股道站场与两端 G1 扇形道岔咽喉区（视口剔除 + 咽喉曲线/股道合批描边）
+      const cwR = renderer.canvas.width, chR = renderer.canvas.height;
       for (const st of this.stations) {
-        // 3a. 先绘两端扇形咽喉道岔曲线
-        ctx.save();
-        ctx.lineCap = 'round';
-        for (const curve of st.throatCurves) {
+        const cp = renderer.worldToScreen(st.x, st.y);
+        if (cp.x < -320 || cp.x > cwR + 320 || cp.y < -320 || cp.y > chR + 320) continue;
+        // 3a. 先绘两端扇形咽喉道岔曲线（合批为 2 次描边！）
+        if (st.throatCurves && st.throatCurves.length) {
+          ctx.save();
+          ctx.lineCap = 'round';
           ctx.beginPath();
-          for (let i = 0; i < curve.length; i++) {
-            const sp = renderer.worldToScreen(curve[i].x, curve[i].y);
-            if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          for (let ci = 0; ci < st.throatCurves.length; ci++) {
+            const curve = st.throatCurves[ci];
+            if (!curve || curve.length < 2) continue;
+            const p0 = renderer.worldToScreen(curve[0].x, curve[0].y);
+            ctx.moveTo(p0.x, p0.y);
+            for (let i = 1; i < curve.length; i++) {
+              const sp = renderer.worldToScreen(curve[i].x, curve[i].y);
+              ctx.lineTo(sp.x, sp.y);
+            }
           }
           ctx.strokeStyle = '#334155';
           ctx.lineWidth = Math.max(2.2, 4.4 * z);
@@ -1343,22 +1371,20 @@
           ctx.strokeStyle = st.accent;
           ctx.lineWidth = Math.max(1.0, 1.8 * z);
           ctx.stroke();
-        }
-        // 咽喉汇入节点小圆环
-        for (const th of [st.westThroat, st.eastThroat]) {
-          const tp = renderer.worldToScreen(th.x, th.y);
+          // 咽喉汇入节点小圆环
+          const thR = Math.max(2.4, 5.2 * z);
+          const tw = renderer.worldToScreen(st.westThroat.x, st.westThroat.y);
+          const te = renderer.worldToScreen(st.eastThroat.x, st.eastThroat.y);
           ctx.beginPath();
-          ctx.arc(tp.x, tp.y, Math.max(2.4, 5.2 * z), 0, Math.PI * 2);
-          ctx.fillStyle = '#fbbf24';
-          ctx.fill();
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
+          ctx.arc(tw.x, tw.y, thR, 0, Math.PI * 2);
+          ctx.moveTo(te.x + thR, te.y);
+          ctx.arc(te.x, te.y, thR, 0, Math.PI * 2);
+          ctx.fillStyle = '#fbbf24'; ctx.fill();
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2; ctx.stroke();
+          ctx.restore();
         }
-        ctx.restore();
 
-        // 3b. 站场硬化地基、岛式站台与多股平行铁道
-        const cp = renderer.worldToScreen(st.x, st.y);
+        // 3b. 站场硬化地基、岛式站台与多股平行铁道（内部股道合批 1 次描边）
         const wPx = Math.max(28, st.lengthM * z);
         const hPx = Math.max(14, st.widthM * z);
         ctx.save();
@@ -1378,15 +1404,15 @@
 
         // 内部多股铁道平行线
         const trCnt = Math.max(2, st.tracks || 2);
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = Math.max(0.85, 1.45 * z);
+        ctx.beginPath();
         for (let t = 0; t < trCnt; t++) {
           const fy = -hPx * 0.28 + (hPx * 0.56) * (t / Math.max(1, trCnt - 1));
-          ctx.beginPath();
           ctx.moveTo(-wPx * 0.5, fy);
           ctx.lineTo(wPx * 0.5, fy);
-          ctx.stroke();
         }
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = Math.max(0.85, 1.45 * z);
+        ctx.stroke();
         ctx.restore();
 
         // 3c. 水平清晰站名标牌

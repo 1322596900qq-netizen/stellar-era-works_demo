@@ -439,7 +439,45 @@
      * @param {object} [extra={}] - 扩展元数据（role, label, startT, color, accent）
      * @returns {void}
      */
+    /** v10.7.0 统一干地合法性硬校验（同时检测 terrain + bayField 海域 + 四向 160m 干地，彻底根除虚空小镇/海上悬空工业区！） */
+    isDryLandSpot(x, y, pad = 90) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+      if (Math.abs(x) > 6150 || Math.abs(y) > 6150) return false;
+      const tm = this.terrain;
+      const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
+      if (tm && tm.isRoadBlocked && tm.isRoadBlocked(x, y, pad)) return false;
+      if (bf && bf.isRoadBlocked && bf.isRoadBlocked(x, y, pad)) return false;
+      // 周围 160m 至少 3 个方向为干地，杜绝落在极窄海上礁石或海岸虚空边缘
+      let dryDirs = 0;
+      const probes = [[160, 0], [-160, 0], [0, 160], [0, -160]];
+      for (let i = 0; i < probes.length; i++) {
+        const px = x + probes[i][0], py = y + probes[i][1];
+        const b1 = tm && tm.isRoadBlocked && tm.isRoadBlocked(px, py, Math.max(24, pad * 0.5));
+        const b2 = bf && bf.isRoadBlocked && bf.isRoadBlocked(px, py, Math.max(24, pad * 0.5));
+        if (!b1 && !b2) dryDirs++;
+      }
+      return dryDirs >= 3;
+    }
+
+    /** 若候选点落在海域/湖泊/山体，按螺旋采样自动吸附至最近合法干地 */
+    findSafeDryLand(x, y, pad = 90) {
+      if (this.isDryLandSpot(x, y, pad)) return { x, y, adjusted: false };
+      for (let rad = 220; rad <= 3600; rad += 220) {
+        for (let ai = 0; ai < 24; ai++) {
+          const ang = (ai / 24) * Math.PI * 2;
+          const tx = x + Math.cos(ang) * rad;
+          const ty = y + Math.sin(ang) * rad;
+          if (this.isDryLandSpot(tx, ty, pad)) return { x: Math.round(tx), y: Math.round(ty), adjusted: true };
+        }
+      }
+      return { x, y, adjusted: false };
+    }
+
     addHub(x, y, radius, weight = 1.0, extra = {}) {
+      if (this.terrain && extra && extra.role !== 'main') {
+        const safe = this.findSafeDryLand(x, y, 80);
+        x = safe.x; y = safe.y;
+      }
       this.hubs.push({
         x, y, radius, weight,
         role: extra.role || 'main',
@@ -919,8 +957,8 @@
     getSparsityProfile(px, py) {
       const d = this.urbanDensity(px, py);
       if (d >= 0.78) return { level: 0, d, sepScale: 1.00, minorProb: 1.00, allowArterial: true,  allowMinor: true,  allowOpenExplore: false };
-      if (d >= 0.58) return { level: 1, d, sepScale: 1.28, minorProb: 0.28, allowArterial: true,  allowMinor: true,  allowOpenExplore: false };
-      if (d >= 0.38) return { level: 2, d, sepScale: 1.78, minorProb: 0.00, allowArterial: true,  allowMinor: false, allowOpenExplore: false };
+      if (d >= 0.58) return { level: 1, d, sepScale: 1.18, minorProb: 0.50, allowArterial: true,  allowMinor: true,  allowOpenExplore: false };
+      if (d >= 0.38) return { level: 2, d, sepScale: 1.45, minorProb: 0.22, allowArterial: true,  allowMinor: true,  allowOpenExplore: false };
       if (d >= 0.20) return { level: 3, d, sepScale: 2.75, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: false };
       if (d >= 0.09) return { level: 4, d, sepScale: 3.85, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: true  };
       return               { level: 5, d, sepScale: 4.50, minorProb: 0.00, allowArterial: false, allowMinor: false, allowOpenExplore: false };

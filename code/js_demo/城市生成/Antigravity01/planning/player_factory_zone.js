@@ -116,6 +116,8 @@
 
       this.relocatedOldSite = null;
       this._relocatedToSuburb = false;
+      this.oldIndustrialZone = null; // v10.5.0 主城旧工业区（永久保留运行，绝不拆迁！）
+      this.newIndustrialZone = null; // v10.5.0 外围新工业区（工业时代起新增扩容，与旧工业区并存！）
 
       // 真实建材与二级产物供应链状态（客货彻底分离！）
       this.resourceGateEnabled = true;
@@ -189,6 +191,8 @@
       this.nativeHighwayBlueprintId = null;
       this.relocatedOldSite = null;
       this._relocatedToSuburb = false;
+      this.oldIndustrialZone = null; // v10.5.0 主城旧工业区（永久保留运行，绝不拆迁！）
+      this.newIndustrialZone = null; // v10.5.0 外围新工业区（工业时代起新增扩容，与旧工业区并存！）
       this.rawStock = 240;
       this.matStock = 220;
       this.goodsStock = 36;
@@ -286,8 +290,9 @@
       const base = lc.baseActiveSitesMedieval || 16;
       const wsBuilt = (sim && sim.economy && sim.economy.stats) ? (sim.economy.stats.builtWorkshops || 0) : 0;
       const scCnt = (sim && sim.subcenters) ? sim.subcenters.length : 0;
-      const cap = lc.maxActiveSitesModern || 72;
-      const extra = wsBuilt * (lc.sitesPerWorkshopBonus || 3) + scCnt * (lc.sitesPerSubcenterBonus || 8);
+      const isMod = Boolean(sim && !sim.isMedieval);
+      const cap = isMod ? Math.max(300, lc.maxActiveSitesModern || 72) : (lc.maxActiveSitesModern || 72);
+      const extra = wsBuilt * (lc.sitesPerWorkshopBonus || 3) + scCnt * (lc.sitesPerSubcenterBonus || 10) + (isMod ? 32 : 0);
       return Math.min(cap, Math.max(base, base + extra));
     }
 
@@ -330,8 +335,8 @@
       const entry = cc[costKey] || { costs: { wood: 2 }, durationSec: 2.4 };
       const costTotal = Object.values(entry.costs || {}).reduce((a, b) => a + b, 0) || 2.5;
       const tech = sim && sim.tech;
-      const mechBoost = (tech && tech.hasUnlocked('e2_steam')) ? 0.72 : 1.0;
-      const duration = Math.max(1.0, (entry.durationSec || 2.4) * mechBoost);
+      const mechBoost = (tech && tech.hasUnlocked('e3_auto')) ? 0.22 : ((tech && tech.hasUnlocked('e2_steam')) ? 0.38 : 0.72);
+      const duration = Math.max(0.25, (entry.durationSec || 2.4) * mechBoost);
 
       const mx = (seg.a.x + seg.b.x) * 0.5;
       const my = (seg.a.y + seg.b.y) * 0.5;
@@ -1402,7 +1407,7 @@
             townHubIdx: metaFlags.townHubIdx,
             authority: 'CITY_AI',
             _ringLocked: false,
-            _batchReleased: true,
+            _batchReleased: Boolean((tier !== 'minor') && (metaFlags.isTownCoreCross || (sim && sim.field && sim.field.hubs && sim.field.hubs[0] && Math.hypot(pts[i].x - sim.field.hubs[0].x, pts[i].y - sim.field.hubs[0].y) <= 2200))),
           };
           sim.plannedSegments.push(seg);
           if (sim.activePlannedSegments) sim.activePlannedSegments.push(seg);
@@ -1437,12 +1442,12 @@
           const facPath = this._findHybridPath(sim, pxOut, pyOut, h.x, h.y, true);
           let accessSegs = [];
           if (facPath && facPath.pts && facPath.pts.length >= 2) {
-            accessSegs = accessSegs.concat(smoothChaikinToSegs(facPath.pts, 'minor', { townHubIdx: hi, kind: 'to_factory', isTownAccessRoad: true }));
+            accessSegs = accessSegs.concat(smoothChaikinToSegs(facPath.pts, 'arterial', { townHubIdx: hi, kind: 'to_factory', isTownAccessRoad: true }));
           }
           const hub0 = hubs[0] || { x: 0, y: 0 };
           const cityPath = this._findHybridPath(sim, hub0.x, hub0.y, h.x, h.y, true);
           if (cityPath && cityPath.pts && cityPath.pts.length >= 2) {
-            accessSegs = accessSegs.concat(smoothChaikinToSegs(cityPath.pts, 'minor', { townHubIdx: hi, kind: 'to_city', isTownAccessRoad: true }));
+            accessSegs = accessSegs.concat(smoothChaikinToSegs(cityPath.pts, 'arterial', { townHubIdx: hi, kind: 'to_city', isTownAccessRoad: true }));
           }
 
           st = { hubIdx: hi, x: h.x, y: h.y, crossSegs, accessSegs, crossBuilt: 0, miningUnlocked: false };
@@ -1823,11 +1828,12 @@
 
       // 3. 下游施工运料队（施工车非货运车，允许借土路 0.5× 速直达断裂蓝图，彻底消除工地死锁！）
       const activeHaulerSiteIds = new Set(this.buildHaulers.map((h) => h.siteId).filter(Boolean));
+      const hasSteamTech = Boolean(sim && sim.tech && sim.tech.hasUnlocked('e2_steam'));
       const maxBuildHaulers = craftedTrucks > 0
-        ? Math.min(48, Math.max(16, Math.floor(craftedTrucks * 0.85)))
+        ? Math.min(220, Math.max(96, Math.floor(craftedTrucks * 2.2)))
         : (craftedCarts > 0
-          ? Math.min(24, Math.max(10, Math.floor(craftedCarts * 0.85)))
-          : Math.min(lc.maxActivePortersEarly || 10, 10));
+          ? Math.min(hasSteamTech ? 150 : 52, Math.max(hasSteamTech ? 72 : 18, Math.floor(craftedCarts * 1.8)))
+          : Math.min(lc.maxActivePortersEarly || 16, 16));
 
       const maxSites = this.getMaxActiveSites(sim);
       const nowMonth = (sim && sim.totalMonths) || 0;
@@ -1879,6 +1885,14 @@
 
         // 从距工地最近的城市仓库/主城/副中心/已解锁资源小镇发车，施工车允许走土路(0.5×)到达未接通的蓝图工地！
         let depX = hub0.x, depY = hub0.y, bestDepD = Math.hypot(site.mx - hub0.x, site.my - hub0.y);
+        if (this.oldIndustrialZone && this.oldIndustrialZone.active) {
+          const dOld = Math.hypot(site.mx - this.oldIndustrialZone.cx, site.my - this.oldIndustrialZone.cy);
+          if (dOld < bestDepD) { bestDepD = dOld; depX = this.oldIndustrialZone.cx; depY = this.oldIndustrialZone.cy; }
+        }
+        if (this.newIndustrialZone && this.newIndustrialZone.active) {
+          const dNew = Math.hypot(site.mx - this.newIndustrialZone.cx, site.my - this.newIndustrialZone.cy);
+          if (dNew < bestDepD) { bestDepD = dNew; depX = this.newIndustrialZone.cx; depY = this.newIndustrialZone.cy; }
+        }
         for (const sc of (sim.subcenters || [])) {
           const dSc = Math.hypot(site.mx - sc.x, site.my - sc.y);
           if (dSc < bestDepD) { bestDepD = dSc; depX = sc.x; depY = sc.y; }
@@ -1894,7 +1908,13 @@
         if (!path) {
           if (!site.prePaidByEconomy && econ && reservedCost) econ.refundMaterials(reservedCost, sim.tech);
           site._pathFailCount = (site._pathFailCount || 0) + 1;
-          if (site._pathFailCount >= 3) site._pathRetryAt = this._simClock + 45;
+          if (site._pathFailCount >= 3) {
+            // v10.4.0 根除 T08 跨海/断路工地占满 96 槽位的永久死锁：立刻释放槽位并给该段设 18 月冷却，优先修建同陆块可达蓝图！
+            if (site.seg) site.seg._unreachableUntilMonth = nowMonth + 18;
+            this._dropBuildSite(site, 'unreachable-cooldown', sim);
+          } else {
+            site._pathRetryAt = this._simClock + 4;
+          }
           continue;
         }
         site._pathFailCount = 0;
@@ -1918,7 +1938,8 @@
       for (let i = this.buildHaulers.length - 1; i >= 0; i--) {
         const h = this.buildHaulers[i];
         if (!h.path) { this.buildHaulers.splice(i, 1); continue; }
-        const baseSpd = speedForMode(h.vehicleMode || mainMode) * 1.15;
+        const mechSpdMult = (sim && sim.tech && sim.tech.hasUnlocked('e3_auto')) ? 3.8 : ((sim && sim.tech && sim.tech.hasUnlocked('e2_steam')) ? 2.6 : ((sim && !sim.isMedieval) ? 1.9 : 1.15));
+        const baseSpd = speedForMode(h.vehicleMode || mainMode) * mechSpdMult;
         // 严格路内 1.0× / 土路荒地 0.5× 双速物理约束！
         h.dist += (h.onRoad ? baseSpd : baseSpd * offroadMult) * dt;
         if (h.dist >= h.path.totalLen) {
@@ -1995,7 +2016,7 @@
       }
       const graph = allowDispatch ? this._getRoadGraph(sim) : null;
       const maxWorkersPerSite = this.isMedievalEra ? 2 : 3;
-      const maxTotalWorkers = Math.min(140, maxSites * 2 + 16);
+      const maxTotalWorkers = Math.min(this.isMedievalEra ? 160 : 520, maxSites * 3 + 32);
       for (let _si = 0; allowDispatch && _si < this.activeBuildSites.length; _si++) {
         const site = this.activeBuildSites[_si];
         if (!site.matReady) continue;
@@ -2268,20 +2289,36 @@
           this._findFactorySite(sim, isMed);
           this._placedNear = isMed;
           this._relocatedToSuburb = !isMed;
-        } else if (needRelocate) {
-          this.relocatedOldSite = {
+          this._computeCorners();
+          this.oldIndustrialZone = {
+            active: true,
+            label: '🏭 主城旧工业区 [保留运行]',
             cx: this.cx, cy: this.cy, width: this.width, height: this.height,
             corners: this.corners.slice(),
-            relocatedMonth: sim.totalMonths || 0,
           };
+          if (!isMed) {
+            this.newIndustrialZone = {
+              active: true,
+              label: '🏭 外围新工业区 [工业扩容]',
+              cx: this.cx, cy: this.cy, width: this.width, height: this.height,
+              corners: this.corners.slice(),
+            };
+          }
+        } else if (needRelocate) {
+          // v10.5.0 不拆迁主城旧工业区！永久保留旧工业区继续运行，并在外围新增第二座「新工业区」形成双工业体系！
+          this.oldIndustrialZone = {
+            active: true,
+            label: '🏭 主城旧工业区 [保留运行]',
+            cx: this.cx, cy: this.cy, width: this.width, height: this.height,
+            corners: this.corners.slice(),
+            keptSinceMonth: sim.totalMonths || 0,
+          };
+          this.relocatedOldSite = this.oldIndustrialZone;
           this._findFactorySite(sim, false);
           this._relocatedToSuburb = true;
           this._corridorInjected = false;
-          this.rawHaulers = [];
-          this.buildHaulers = [];
-          this.goodsDistHaulers = [];
-          this.cancelAllBuildSites('factory-relocate', sim);
           this._connectedCacheTick = -1;
+          // 注意：不再取消在建工地（cancelAllBuildSites），保持施工连续无突变！
           if (sim.zoningMap && sim.zoningMap.updateFromSim) {
             sim.zoningMap.updateFromSim(sim, true);
           }
@@ -2297,7 +2334,22 @@
         this.width = dims[0];
         this.height = dims[1];
         this._computeCorners();
-        this._purgeIntrudingCityRoads(sim);
+        if (this._relocatedToSuburb || !isMed) {
+          this.newIndustrialZone = {
+            active: true,
+            label: '🏭 外围新工业区 [工业扩容]',
+            cx: this.cx, cy: this.cy, width: this.width, height: this.height,
+            corners: this.corners.slice(),
+          };
+        } else if (this.oldIndustrialZone) {
+          this.oldIndustrialZone.cx = this.cx;
+          this.oldIndustrialZone.cy = this.cy;
+          this.oldIndustrialZone.width = this.width;
+          this.oldIndustrialZone.height = this.height;
+          this.oldIndustrialZone.corners = this.corners.slice();
+        }
+        // v10.5.0 仅在首次落地且为未建蓝图时轻微避让，避免跨时代删除已有紫色潜路
+        if (!this._relocatedToSuburb) this._purgeIntrudingCityRoads(sim);
         this._rebuildEdgePins();
         this._registerPinsToNativeCityRoads(sim);
       }
@@ -2310,7 +2362,7 @@
       if (this.active) {
         this._syncPlayerAgentInternalPlan();
         // 仅清理活跃待建蓝图（绝不每月扫描 26,000 段历史已建道路，syncFromSim 31ms → <0.2ms！）
-        this._purgeIntrudingCityRoads(sim, true);
+        // v10.5.0 不在每月周期中删除已有紫色潜路，保持全量蓝图几何零消失
         if (!sim._fastOneShot && ((sim.totalMonths || 0) % 3 === 0 || this.townStates.size === 0)) {
           this._ensureResourceTownCrossroads(sim);
         }
@@ -2410,17 +2462,32 @@
 
       ctx.save();
 
-      if (this.relocatedOldSite && this.relocatedOldSite.corners && this.relocatedOldSite.corners.length === 4) {
-        const oc = this.relocatedOldSite.corners.map((c) => renderer.worldToScreen(c.x, c.y));
+      if (this.oldIndustrialZone && this.oldIndustrialZone.active && this._relocatedToSuburb && this.oldIndustrialZone.corners && this.oldIndustrialZone.corners.length === 4) {
+        const oc = this.oldIndustrialZone.corners.map((c) => renderer.worldToScreen(c.x, c.y));
         ctx.save();
-        ctx.setLineDash([5, 5]);
         ctx.beginPath();
         ctx.moveTo(oc[0].x, oc[0].y);
         for (let i = 1; i < 4; i++) ctx.lineTo(oc[i].x, oc[i].y);
         ctx.closePath();
-        ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
-        ctx.lineWidth = 1.6;
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.fill();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = Math.max(1.8, 3.0 * z);
         ctx.stroke();
+        const osp = renderer.worldToScreen(this.oldIndustrialZone.cx, this.oldIndustrialZone.cy);
+        if (osp.x > -100 && osp.x < cw + 100 && osp.y > -40 && osp.y < ch + 40) {
+          ctx.setLineDash([]);
+          ctx.font = 'bold 11px system-ui, sans-serif';
+          const lbl = this.oldIndustrialZone.label || '🏭 主城旧工业区 [保留运行]';
+          const tw = ctx.measureText(lbl).width + 12;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+          ctx.fillRect(osp.x - tw * 0.5, osp.y - 10, tw, 20);
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1;
+          ctx.strokeRect(osp.x - tw * 0.5, osp.y - 10, tw, 20);
+          ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(lbl, osp.x, osp.y);
+        }
         ctx.restore();
       }
 

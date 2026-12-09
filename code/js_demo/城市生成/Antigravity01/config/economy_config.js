@@ -436,9 +436,9 @@
     medieval_arterial:{ costs: { plank: 1.2, stone: 0.8 }, fallback: { wood: 1.6, stone: 0.8 }, durationSec: 1.2 },
     medieval_major:   { costs: { plank: 1.4, brick: 1.0 }, fallback: { wood: 1.8, stone: 1.2 }, durationSec: 1.4 },
     medieval_wall:    { costs: { stone: 2.5, brick: 2.0 }, fallback: { stone: 4.0 }, durationSec: 1.6 },
-    modern_minor:     { costs: { concrete: 1.2, plank: 0.5 }, fallback: { stone: 1.6, wood: 0.8 }, durationSec: 0.65 },
-    modern_arterial:  { costs: { concrete: 1.6, asphalt: 0.8 }, fallback: { concrete: 2.0, brick: 1.0 }, durationSec: 0.80 },
-    modern_major:     { costs: { concrete: 2.0, asphalt: 1.2, steel: 0.6 }, fallback: { concrete: 2.4, steel: 0.8 }, durationSec: 0.95 },
+    modern_minor:     { costs: { concrete: 0.9, plank: 0.4 }, fallback: { stone: 1.0, wood: 0.6 }, durationSec: 0.50 },
+    modern_arterial:  { costs: { concrete: 1.2, asphalt: 0.6 }, fallback: { stone: 1.3, wood: 0.8 }, durationSec: 0.60 },
+    modern_major:     { costs: { concrete: 1.5, asphalt: 0.9, steel: 0.4 }, fallback: { stone: 1.6, wood: 1.0 }, durationSec: 0.70 },
     asphalt_upgrade:  { costs: { asphalt: 1.4, concrete: 0.8 }, fallback: { brick: 1.6, stone: 1.2 }, durationSec: 0.75 },
     highway_seg:      { costs: { asphalt: 3.5, concrete: 3.5, steel: 1.8 }, durationSec: 1.2 },
     rail_seg:         { costs: { steel: 2.5, plank: 1.2, stone: 1.2 }, durationSec: 1.1 },
@@ -528,18 +528,19 @@
   /**
    * 上层观测用时代节点映射（严格只读展示 + 快捷跳转 Debug 用，绝不反向控制底层模拟！）
    */
+  // v10.3.0 严格三时代划分：T01-T05 中世纪(仅第一时代科技) | T06-T08 工业时代(仅第二时代科技，土路→水泥路) | T09-T11 现代(仅第三时代科技，原油解锁沥青路)
   const ERA_OBSERVER_MILESTONES = [
-    { id: 'T01', code: '01', era: 'medieval', name: '木构拓荒与徒步搬运',     requiredTechs: ['e1_build1'],                                   desc: '初始科技起步：徒步搬运有限初始物资修筑十字街，尚无马车。' },
-    { id: 'T02', code: '02', era: 'medieval', name: '伐木锯板与仓储粮仓',     requiredTechs: ['e1_wood', 'e1_storage1'],                      desc: '解锁伐木营地、手工锯木作坊与一/二级仓库、粮仓系统。' },
-    { id: 'T03', code: '03', era: 'medieval', name: '麦田采矿与手搓马车',     requiredTechs: ['e1_wheat', 'e1_mine1', 'e1_cloth'],            desc: '农田供粮、矿石开采连通近郊村落，马车作坊手搓首批马车。' },
-    { id: 'T04', code: '04', era: 'medieval', name: '石质城墙与牛耕农田',     requiredTechs: ['e1_build2', 'e1_plow'],                        desc: '石砖砌筑非圆闭合古城墙，外围牛耕农田连片供给人口。' },
-    { id: 'T05', code: '05', era: 'medieval', name: '高炉炼铁与帆船商港',     requiredTechs: ['e1_smelt2', 'e1_port'],                        desc: '铁器作坊与滨海木船港成型，具备跨入现代社会体制条件。' },
-    { id: 'T06', code: '06', era: 'modern',   name: '现代转型与空地工业外迁', requiredTechs: ['e1_regime'],                                   desc: '点亮社会体制：古城原地保留，玩家预留空工业区外迁远郊。' },
-    { id: 'T07', code: '07', era: 'modern',   name: '钢铁混凝土与现代主城',   requiredTechs: ['e2_steel', 'e2_build3'],                       desc: '炼钢厂与混凝土搅拌站驱动现代一二级路网与远郊矿业镇扩张。' },
-    { id: 'T08', code: '08', era: 'modern',   name: '卫星小镇、蒸汽与铁路网', requiredTechs: ['e2_steam', 'e2_train', 'e2_storage2'],         desc: '远郊卫星资源镇成长升级、二级副中心涌现，货运铁轨逐段施工。' },
-    { id: 'T09', code: '09', era: 'modern',   name: '电气化、石化沥青与高速', requiredTechs: ['e2_power1', 'e3_oil', 'e3_asphalt'],           desc: '油田开采与沥青厂投产，立项高新一级中心，旧路翻修并建设高速。' },
-    { id: 'T10', code: '10', era: 'modern',   name: '汽车重卡与深水集装箱港', requiredTechs: ['e3_mine2', 'e2_steelship'],                    desc: '装配线造出重卡与私家车驶上高速，海港升级深水集装箱码头。' },
-    { id: 'T11', code: '11', era: 'modern',   name: '三核大都市与全网协同',   requiredTechs: ['e3_city_recycle'],                             desc: '天府第三一级中心成型、高速铁路海港合龙，农田工业化支撑三核稳态。' },
+    { id: 'T01', code: '01', era: 'medieval',   techEra: 'era1', name: '木构拓荒与徒步搬运',     requiredTechs: ['e1_build1'],                                 desc: '【第一时代·中世纪】初始十字街拓荒，徒步搬运物资，仅限一世代科技。' },
+    { id: 'T02', code: '02', era: 'medieval',   techEra: 'era1', name: '伐木锯板与仓储粮仓',     requiredTechs: ['e1_wood', 'e1_storage1'],                    desc: '【第一时代·中世纪】城内疏密分化，解锁锯木作坊与仓库粮仓。' },
+    { id: 'T03', code: '03', era: 'medieval',   techEra: 'era1', name: '麦田采矿与手搓马车',     requiredTechs: ['e1_wheat', 'e1_mine1', 'e1_cloth'],          desc: '【第一时代·中世纪】村镇路网连通，马车作坊手搓首批马车。' },
+    { id: 'T04', code: '04', era: 'medieval',   techEra: 'era1', name: '石质城墙与牛耕农田',     requiredTechs: ['e1_build2', 'e1_plow'],                      desc: '【第一时代·中世纪】沿疏密轮廓砌筑非圆石墙，外围农田连片。' },
+    { id: 'T05', code: '05', era: 'medieval',   techEra: 'era1', name: '高炉炼铁与帆船商港',     requiredTechs: ['e1_smelt2', 'e1_port', 'e1_regime'],         desc: '【第一时代·中世纪】中世纪鼎盛稳态，点亮社会体制准备跨入工业时代。' },
+    { id: 'T06', code: '06', era: 'industrial', techEra: 'era2', name: '工业转型与炼钢大仓',     requiredTechs: ['e2_steel', 'e2_storage2'],                   desc: '【第二时代·工业时代】古城保留、工业区外迁，仅限二世代工业科技。' },
+    { id: 'T07', code: '07', era: 'industrial', techEra: 'era2', name: '水泥道路升级与蒸汽动力', requiredTechs: ['e2_build3', 'e2_steam'],                     desc: '【第二时代·工业时代】中世纪土路蓝图描边逐段升级为水泥道路，蒸汽机投产。' },
+    { id: 'T08', code: '08', era: 'industrial', techEra: 'era2', name: '货运铁路、电力与钢船港', requiredTechs: ['e2_train', 'e2_power1', 'e2_steelship'],     desc: '【第二时代·工业时代】卫星工业镇、货运铁路、电网与钢铁海港全面建成。' },
+    { id: 'T09', code: '09', era: 'modern',     techEra: 'era3', name: '原油石化、沥青路与高速', requiredTechs: ['e3_oil', 'e3_asphalt'],                      desc: '【第三时代·现代】开采原油并解锁沥青，水泥路蓝图描边升级为现代沥青路并开建高速。' },
+    { id: 'T10', code: '10', era: 'modern',     techEra: 'era3', name: '汽车重卡与双核大都市',   requiredTechs: ['e3_mine2'],                                  desc: '【第三时代·现代】内燃机汽车与重卡驶上高速，双一级中心成型。' },
+    { id: 'T11', code: '11', era: 'modern',     techEra: 'era3', name: '三核超大都市与循环经济', requiredTechs: ['e3_city_recycle'],                           desc: '【第三时代·现代】三核大都市全网协同、高速铁路海港合龙。' },
   ];
 
   global.STELLAR_ECONOMY_CONFIG = {

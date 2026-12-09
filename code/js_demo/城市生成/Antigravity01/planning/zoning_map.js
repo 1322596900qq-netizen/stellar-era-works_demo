@@ -54,10 +54,10 @@
     [Z.RES_HIGH]:   { key: 'res_high',   short: '高密住宅区',   label: '高密住宅',     rgb: [22, 163, 74],   fillA: 0.32, strokeA: 0.90, allowsMinor: true,  popKm2: 28000, jobsKm2: 2600  },
     [Z.RES_MID]:    { key: 'res_mid',    short: '中密住宅区',   label: '中密住宅',     rgb: [74, 222, 128],  fillA: 0.26, strokeA: 0.88, allowsMinor: true,  popKm2: 14500, jobsKm2: 1800  },
     [Z.RES_LOW]:    { key: 'res_low',    short: '低密过渡带',   label: '低密/城乡过渡', rgb: [163, 230, 53], fillA: 0.23, strokeA: 0.84, allowsMinor: true,  popKm2: 4800,  jobsKm2: 950   },
-    [Z.INDUSTRIAL]: { key: 'industrial', short: '工业资源区',   label: '工业资源区',    rgb: [249, 115, 22],  fillA: 0.28, strokeA: 0.92, allowsMinor: false, popKm2: 1200,  jobsKm2: 18000 },
+    [Z.INDUSTRIAL]: { key: 'industrial', short: '工业资源区',   label: '工业资源区',    rgb: [249, 115, 22],  fillA: 0.28, strokeA: 0.92, allowsMinor: true,  popKm2: 1200,  jobsKm2: 18000 },
     [Z.FARMLAND]:   { key: 'farmland',   short: '农田规划区',   label: '农田规划区',    rgb: [234, 179, 8],   fillA: 0.15, strokeA: 0.85, allowsMinor: false, popKm2: 1400,  jobsKm2: 3200  },
     [Z.CORRIDOR]:   { key: 'corridor',   short: '过疏未规划',   label: '过疏/廊道留白', rgb: [100, 116, 139], fillA: 0.14, strokeA: 0.65, allowsMinor: false, popKm2: 450,   jobsKm2: 750   },
-    [Z.CIVIC]:      { key: 'civic',      short: '广场枢纽',     label: '广场/枢纽',    rgb: [236, 72, 153],  fillA: 0.38, strokeA: 0.94, allowsMinor: false, popKm2: 900,   jobsKm2: 11000 },
+    [Z.CIVIC]:      { key: 'civic',      short: '广场枢纽',     label: '广场/枢纽',    rgb: [236, 72, 153],  fillA: 0.38, strokeA: 0.94, allowsMinor: true,  popKm2: 900,   jobsKm2: 11000 },
   };
 
   function signedArea(poly) {
@@ -122,8 +122,12 @@
     const qpX = cx - ax, qpY = cy - ay;
     const t = (qpX * sY - qpY * sX) / denom;
     const u = (qpX * rY - qpY * rX) / denom;
-    if (t > 0.03 && t < 0.97 && u > 0.03 && u < 0.97) {
-      return { t, u, x: ax + t * rX, y: ay + t * rY };
+    if (t >= -0.002 && t <= 1.002 && u >= -0.002 && u <= 1.002) {
+      const tc = Math.max(0, Math.min(1, t));
+      const uc = Math.max(0, Math.min(1, u));
+      if ((tc > 0.002 && tc < 0.998) || (uc > 0.002 && uc < 0.998)) {
+        return { t: tc, u: uc, x: ax + tc * rX, y: ay + tc * rY };
+      }
     }
     return null;
   }
@@ -185,6 +189,72 @@
       _dcelStampSeq = 0;
     }
 
+    // Phase 1A: v11.0.0 True T-Junction Endpoint-to-Segment Snapping (<= 20m) BEFORE planarization!
+    // Closes open Tier-2 arterial T-junctions cleanly into real DCEL blocks without fake buffers.
+    const T_SNAP = 20;
+    const T_SNAP2 = T_SNAP * T_SNAP;
+    const snapGrid = new Map();
+    for (let i = 0; i < nSegs; i++) {
+      const s = segs[i];
+      const x0 = Math.floor((Math.min(s.ax, s.bx) - T_SNAP) / HCELL);
+      const x1 = Math.floor((Math.max(s.ax, s.bx) + T_SNAP) / HCELL);
+      const y0 = Math.floor((Math.min(s.ay, s.by) - T_SNAP) / HCELL);
+      const y1 = Math.floor((Math.max(s.ay, s.by) + T_SNAP) / HCELL);
+      for (let gx = x0; gx <= x1; gx++) {
+        const kxHi = (gx + 8192) << 14;
+        for (let gy = y0; gy <= y1; gy++) {
+          const k = kxHi | (gy + 8192);
+          let b = snapGrid.get(k);
+          if (!b) { b = []; snapGrid.set(k, b); }
+          b.push(i);
+        }
+      }
+    }
+    // Count endpoint degrees (quantized to 4m) so we ONLY snap genuine open degree-1 endpoints
+    const epCount = new Map();
+    const epKey = (x, y) => (((Math.round(x / 4) + 8192) << 14) | (Math.round(y / 4) + 8192));
+    for (let i = 0; i < nSegs; i++) {
+      const s = segs[i];
+      const ka = epKey(s.ax, s.ay), kb = epKey(s.bx, s.by);
+      epCount.set(ka, (epCount.get(ka) || 0) + 1);
+      epCount.set(kb, (epCount.get(kb) || 0) + 1);
+    }
+    const snapEndpoint = (segIdx, isStart) => {
+      const s = segs[segIdx];
+      const px = isStart ? s.ax : s.bx;
+      const py = isStart ? s.ay : s.by;
+      if ((epCount.get(epKey(px, py)) || 0) > 1) return;
+      const gx = Math.floor(px / HCELL), gy = Math.floor(py / HCELL);
+      const k = ((gx + 8192) << 14) | (gy + 8192);
+      const bucket = snapGrid.get(k);
+      if (!bucket) return;
+      let bestD2 = T_SNAP2, bestX = px, bestY = py, bestJ = -1, bestU = 0;
+      for (let bi = 0; bi < bucket.length; bi++) {
+        const j = bucket[bi];
+        if (j === segIdx) continue;
+        const o = rawSegs[j];
+        const dx = o.bx - o.ax, dy = o.by - o.ay;
+        const l2 = dx * dx + dy * dy;
+        if (l2 < 1e-4) continue;
+        let u = ((px - o.ax) * dx + (py - o.ay) * dy) / l2;
+        if (u < 0) u = 0; else if (u > 1) u = 1;
+        const qx = o.ax + u * dx, qy = o.ay + u * dy;
+        const d2 = (px - qx) * (px - qx) + (py - qy) * (py - qy);
+        if (d2 > 0.25 && d2 < bestD2) {
+          bestD2 = d2; bestX = qx; bestY = qy; bestJ = j; bestU = u;
+        }
+      }
+      if (bestD2 < T_SNAP2 && bestJ >= 0) {
+        if (isStart) { s.ax = bestX; s.ay = bestY; }
+        else { s.bx = bestX; s.by = bestY; }
+        if (bestU > 0.002 && bestU < 0.998) splits[bestJ].push(bestU);
+      }
+    };
+    for (let i = 0; i < nSegs; i++) {
+      snapEndpoint(i, true);
+      snapEndpoint(i, false);
+    }
+
     // Phase 1B: Exact segment-segment crossing split with integer-packed spatial hash & reusable stamp array (Zero GC!)
     const grid = new Map();
     for (let i = 0; i < nSegs; i++) {
@@ -209,8 +279,8 @@
               const o = segs[j];
               const hit = segIntersectionParams(s.ax, s.ay, s.bx, s.by, o.ax, o.ay, o.bx, o.by);
               if (hit) {
-                splits[i].push(hit.t);
-                splits[j].push(hit.u);
+                if (hit.t > 0.002 && hit.t < 0.998) splits[i].push(hit.t);
+                if (hit.u > 0.002 && hit.u < 0.998) splits[j].push(hit.u);
               }
             }
           } else {
@@ -222,23 +292,17 @@
       }
     }
 
-    // Build planarized vertex graph with integer keys
-    const SNAP = 5;
+    // Build planarized vertex graph with deterministic quantized integer keys (v11.0.0 ZERO vertex drift!)
+    const SNAP = 1.5;
     const vMap = new Map();
     const verts = [];
     const getVert = (x, y) => {
       const kx = Math.round(x / SNAP), ky = Math.round(y / SNAP);
-      const key = ((kx + 8192) << 14) | (ky + 8192);
+      const key = ((kx + 32768) * 65536) + (ky + 32768);
       const prevId = vMap.get(key);
-      if (prevId !== undefined) {
-        const v = verts[prevId];
-        v.x = (v.x * v.cnt + x) / (v.cnt + 1);
-        v.y = (v.y * v.cnt + y) / (v.cnt + 1);
-        v.cnt++;
-        return prevId;
-      }
+      if (prevId !== undefined) return prevId;
       const id = verts.length;
-      verts.push({ id, x, y, cnt: 1, adj: [] });
+      verts.push({ id, x: kx * SNAP, y: ky * SNAP, cnt: 1, adj: [] });
       vMap.set(key, id);
       return id;
     };
@@ -389,7 +453,7 @@
       let cur = start;
       let steps = 0;
       let closed = false;
-      while (steps < 160) {
+      while (steps < 400) {
         if (cur.visited) break;
         cur.visited = true;
         cycleHEs.push(cur);
@@ -404,7 +468,7 @@
       }
       if (!closed || poly.length < 3) continue;
       const sa = signedArea(poly);
-      if (sa >= 30 && sa <= 3500000) {
+      if (sa >= 30 && sa <= 6000000) {
         const fIdx = faces.length;
         for (const he of cycleHEs) he.faceId = fIdx;
         faces.push({ id: fIdx, poly, area: sa, halfEdges: cycleHEs });
@@ -431,6 +495,7 @@
       this.mergedDistricts = [];   // Multi-block merged district labels [{ zoneId, cx, cy, area, faceCount }]
       this._lockedZones = new Map();
       this._persistedQuarters = new Map();
+      this._persistedSpatialIdx = new Map();
       this._spatialIdx = new Map();
       this._cachedFarmEnvelope = null;
       this._cachedFarmVer = -1;
@@ -456,6 +521,7 @@
       this.mergedDistricts = [];
       this._lockedZones.clear();
       this._persistedQuarters.clear();
+      if (this._persistedSpatialIdx) this._persistedSpatialIdx.clear();
       this._spatialIdx.clear();
       this._cachedFarmEnvelope = null;
       this._cachedFarmVer = -1;
@@ -467,12 +533,13 @@
     }
 
     _indexPolygon(idx, p) {
-      const CELL = 320;
-      const x0 = Math.floor(p.minX / CELL), x1 = Math.floor(p.maxX / CELL);
-      const y0 = Math.floor(p.minY / CELL), y1 = Math.floor(p.maxY / CELL);
+      const invCell = 1 / 320;
+      const x0 = Math.floor(p.minX * invCell), x1 = Math.floor(p.maxX * invCell);
+      const y0 = Math.floor(p.minY * invCell), y1 = Math.floor(p.maxY * invCell);
       for (let gx = x0; gx <= x1; gx++) {
+        const hi = (gx + 4096) << 13;
         for (let gy = y0; gy <= y1; gy++) {
-          const k = `${gx}_${gy}`;
+          const k = hi | (gy + 4096);
           let arr = this._spatialIdx.get(k);
           if (!arr) { arr = []; this._spatialIdx.set(k, arr); }
           arr.push(idx);
@@ -480,19 +547,66 @@
       }
     }
 
+    _indexPersistedQuarter(pq) {
+      if (!pq || !pq.poly) return;
+      if (pq.minX === undefined) {
+        let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+        for (let i = 0; i < pq.poly.length; i++) {
+          const pt = pq.poly[i];
+          if (pt.x < minX) minX = pt.x; if (pt.x > maxX) maxX = pt.x;
+          if (pt.y < minY) minY = pt.y; if (pt.y > maxY) maxY = pt.y;
+        }
+        pq.minX = minX; pq.minY = minY; pq.maxX = maxX; pq.maxY = maxY;
+      }
+      const invCell = 1 / 320;
+      const gx0 = Math.floor(pq.minX * invCell), gx1 = Math.floor(pq.maxX * invCell);
+      const gy0 = Math.floor(pq.minY * invCell), gy1 = Math.floor(pq.maxY * invCell);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const hi = (gx + 4096) << 13;
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const pk = hi | (gy + 4096);
+          let arr = this._persistedSpatialIdx.get(pk);
+          if (!arr) { arr = []; this._persistedSpatialIdx.set(pk, arr); }
+          arr.push(pq);
+        }
+      }
+    }
+
     getPolygonAt(wx, wy) {
-      const CELL = 320;
-      const k = `${Math.floor(wx / CELL)}_${Math.floor(wy / CELL)}`;
+      const k = ((Math.floor(wx / 320) + 4096) << 13) | (Math.floor(wy / 320) + 4096);
       const arr = this._spatialIdx.get(k);
-      if (!arr) return null;
+      if (!arr) {
+        const pArr = this._persistedSpatialIdx ? this._persistedSpatialIdx.get(k) : null;
+        if (pArr) {
+          for (let i = 0; i < pArr.length; i++) {
+            const pq = pArr[i];
+            if (wx < pq.minX || wx > pq.maxX || wy < pq.minY || wy > pq.maxY) continue;
+            if (pointInPolyGeneral(wx, wy, pq.poly)) return pq;
+          }
+        }
+        return null;
+      }
       let fallback = null;
       for (let i = 0; i < arr.length; i++) {
         const p = this.polygons[arr[i]];
         if (!p) continue;
         if (wx < p.minX || wx > p.maxX || wy < p.minY || wy > p.maxY) continue;
         if (pointInPolyGeneral(wx, wy, p.poly)) {
-          if (p.isRoadQuarter || p.isOuterStrip) return p;
-          if (!fallback) fallback = p;
+          if (p.isRoadQuarter && p.allowsMinor && !p.isPersistedFallback) return p;
+          if (p.isRoadQuarter && p.allowsMinor) { if (!fallback || !fallback.allowsMinor) fallback = p; }
+          else if (p.isRoadQuarter) { if (!fallback || !fallback.isRoadQuarter) fallback = p; }
+          else if (p.isOuterStrip) { if (!fallback || (!fallback.isRoadQuarter && !fallback.isOuterStrip)) fallback = p; }
+          else if (!fallback) fallback = p;
+        }
+      }
+      if (!fallback || !fallback.isRoadQuarter || !fallback.allowsMinor) {
+        const pArr = this._persistedSpatialIdx ? this._persistedSpatialIdx.get(k) : null;
+        if (pArr) {
+          for (let i = 0; i < pArr.length; i++) {
+            const pq = pArr[i];
+            if (wx < pq.minX || wx > pq.maxX || wy < pq.minY || wy > pq.maxY) continue;
+            if (pointInPolyGeneral(wx, wy, pq.poly)) return pq;
+          }
         }
       }
       return fallback;
@@ -512,6 +626,10 @@
      *   - Only formally zoned urban quarters (closed 1+2-tier DCEL faces) or
      *     single-sided outer strips where d >= 0.36 allow Tier-3 minor streets!
      */
+    /**
+     * v11.0.0 零后门铁律：现代模式下，严禁任何邻居外延/距离妥协！
+     * 仅当点位严格落入真实闭合 DCEL 道路围合街区面 (p.isRoadQuarter && p.allowsMinor) 内才允许生长三级路！
+     */
     canBuildMinorAt(wx, wy, field) {
       if (field && field.isMedieval && field.medievalWallRef) {
         const mw = field.medievalWallRef;
@@ -519,11 +637,12 @@
       }
       const p = this.getPolygonAt(wx, wy);
       if (!p) return false;
-      return Boolean(p.allowsMinor);
+      return Boolean(p.isRoadQuarter && p.allowsMinor);
     }
 
     updateFromSim(sim, force = false) {
       if (!sim || !sim.field) return;
+      if (sim.skelCoverage) this._lastSkelCoverageRef = sim.skelCoverage;
       const field = sim.field;
       const builtCnt = sim.stats ? sim.stats.builtSegs : 0;
       const skelCnt = (sim._archivedSkeletonCount || 0) + (sim._builtSkeletonCount || 0);
@@ -650,7 +769,7 @@
         }
         const dMain = Math.hypot(wx - mh.x, wy - mh.y);
         if (insideInd && (isMed || dMain > 900)) return Z.INDUSTRIAL;
-        if (d < 0.28) return Z.CORRIDOR;
+        if (d < 0.005) return Z.CORRIDOR;
 
         // Low-frequency spatial noise (0.00045) ensures adjacent blocks naturally cluster into large multi-block districts!
         const nVar = noiseApi ? noiseApi.fbm2D((wx + 4000) * 0.00045, (wy + 4000) * 0.00045, seed + 701, 2) : 0.5;
@@ -675,6 +794,11 @@
       const counts = {};
       for (const k of Object.values(Z)) counts[k] = 0;
       let estPop = 0, estJobs = 0, zonedQ = 0, unzonedQ = 0, outerStrips = 0;
+      if (this._lastPersistedIsMed !== isMed) {
+        this._persistedQuarters.clear();
+        this._persistedSpatialIdx.clear();
+        this._lastPersistedIsMed = isMed;
+      }
       this.polygons = [];
       this._spatialIdx.clear();
 
@@ -765,8 +889,17 @@
         const f = dcelFaces[i];
         const c = polyCentroid(f.poly);
         f.cx = c.x; f.cy = c.y;
-        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(c.x, c.y, 0)) continue;
-        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(c.x, c.y, 0)) continue;
+        const isBlockedPt = (px, py) => Boolean((tm && tm.isRoadBlocked && tm.isRoadBlocked(px, py, 0)) || (bf && bf.isRoadBlocked && bf.isRoadBlocked(px, py, 0)));
+        if (isBlockedPt(c.x, c.y)) {
+          let blockedVerts = 0;
+          const stepV = Math.max(1, Math.floor(f.poly.length / 8));
+          let checkedV = 0;
+          for (let vi = 0; vi < f.poly.length; vi += stepV) {
+            checkedV++;
+            if (isBlockedPt(f.poly[vi].x, f.poly[vi].y)) blockedVerts++;
+          }
+          if (checkedV === 0 || blockedVerts >= checkedV * 0.6) continue;
+        }
         validFace[i] = 1;
 
         const d = field.urbanDensity ? field.urbanDensity(c.x, c.y) : 0.25;
@@ -847,8 +980,29 @@
           allowsMinor: meta.allowsMinor,
           isRoadQuarter: true,
         };
-        // v9.62.0 不再缓存旧多边形几何叠画（仅靠 _lockedZones 锁语义色号），彻底根除历史旧拓扑外框线叠罗汉！
         addPolyRecord(qRec);
+        if (!isMed && qRec.allowsMinor && qRec.area >= 30) {
+          const pKey = `${Math.round(qRec.cx / 12)}_${Math.round(qRec.cy / 12)}_${Math.round(qRec.area / 400)}_${qRec.poly.length}`;
+          if (!this._persistedQuarters.has(pKey)) {
+            const pqNew = {
+              id: `zqp_${pKey}`,
+              zoneId: qRec.zoneId,
+              poly: qRec.poly,
+              outerEdges: qRec.outerEdges,
+              cx: qRec.cx,
+              cy: qRec.cy,
+              area: qRec.area,
+              minX: qRec.minX,
+              maxX: qRec.maxX,
+              minY: qRec.minY,
+              maxY: qRec.maxY,
+              allowsMinor: true,
+              isRoadQuarter: true,
+            };
+            this._persistedQuarters.set(pKey, pqNew);
+            this._indexPersistedQuarter(pqNew);
+          }
+        }
 
         const root = find(i);
         let acc = districtAcc.get(root);
@@ -865,6 +1019,11 @@
       // v9.62.0 已移除 _persistedQuarters 旧几何重绘：每帧仅渲染当前唯一最新 DCEL 闭合拓扑，零残影、零重框！
 
       this.mergedDistricts = [];
+      // v11.0.0 瞬态拓扑断链保护：_persistedSpatialIdx 已在新增持久化面时增量入索引，无需每次全量清表重建 2000+ 面！
+      if (isMed && this._persistedSpatialIdx && this._persistedSpatialIdx.size > 0) {
+        this._persistedSpatialIdx.clear();
+      }
+
       for (const acc of districtAcc.values()) {
         if (acc.area < 45000 || acc.zoneId === Z.CORRIDOR) continue;
         this.mergedDistricts.push({
@@ -881,7 +1040,8 @@
       //     - Downsample each Super-Edge into clean ~105m chords & spatial-dedup so strips NEVER stack/smear!
       const stripSeen = new Set();
       const depth = isMed ? 74 : 112;
-      for (let i = 0; i < halfEdges.length; i++) {
+      // v10.8.0 关闭未闭合外缘凭空外扩 112m 的粗糙条带：100% 区域规划严格只沿一级/二级道路真实边与交叉节点闭合围成！
+      for (let i = 0; false && i < halfEdges.length; i++) {
         const he = halfEdges[i];
         if (he.faceId >= 0) continue; // CLOSED SIDE -> NEVER draw strip!
         const pts = he.pts;
@@ -989,26 +1149,33 @@
       }
       const outerRegion = { name: '🛣 外围廊道/过疏留白', x: 0, y: 0, r: 99999, builtSegs: 0, minorSegs: 0, zonedPolys: 0 };
 
+      for (let ri = 0; ri < regions.length; ri++) regions[ri].r2 = regions[ri].r * regions[ri].r;
+
       for (let i = 0; i < planned.length; i++) {
         const s = planned[i];
         if (!s || s.state !== 'built' || !s.a || !s.b) continue;
         const mx = (s.a.x + s.b.x) * 0.5, my = (s.a.y + s.b.y) * 0.5;
-        let matched = null, bestD = 1e9;
-        for (const rg of regions) {
-          const d = Math.hypot(mx - rg.x, my - rg.y);
-          if (d <= rg.r && d < bestD) { bestD = d; matched = rg; }
+        let matched = null, bestD2 = 1e18;
+        for (let ri = 0; ri < regions.length; ri++) {
+          const rg = regions[ri];
+          const dx = mx - rg.x, dy = my - rg.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= rg.r2 && d2 < bestD2) { bestD2 = d2; matched = rg; }
         }
         const target = matched || outerRegion;
         target.builtSegs++;
         if (s.tier === 'minor') target.minorSegs++;
       }
 
-      for (const zp of this.polygons) {
+      for (let pi = 0; pi < this.polygons.length; pi++) {
+        const zp = this.polygons[pi];
         if ((!zp.isRoadQuarter && !zp.isOuterStrip) || zp.zoneId === Z.CORRIDOR) continue;
-        let matched = null, bestD = 1e9;
-        for (const rg of regions) {
-          const d = Math.hypot(zp.cx - rg.x, zp.cy - rg.y);
-          if (d <= rg.r && d < bestD) { bestD = d; matched = rg; }
+        let matched = null, bestD2 = 1e18;
+        for (let ri = 0; ri < regions.length; ri++) {
+          const rg = regions[ri];
+          const dx = zp.cx - rg.x, dy = zp.cy - rg.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= rg.r2 && d2 < bestD2) { bestD2 = d2; matched = rg; }
         }
         if (matched) matched.zonedPolys++;
         else outerRegion.zonedPolys++;

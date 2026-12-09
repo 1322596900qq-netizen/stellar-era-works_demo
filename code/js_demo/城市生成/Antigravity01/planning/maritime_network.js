@@ -682,14 +682,36 @@
 
       this._ensureWaterFields();
       // 1. 现代电气化/混凝土之后锚定海峡三中心格局
-      if (!sim.isMedieval && (!tech || tech.hasUnlocked('e2_build3'))) {
+      const matReady = !sim.getMainCityMaturity || sim._fastOneShot || sim.getMainCityMaturity().readyForSubcenters;
+      if (!sim.isMedieval && matReady && (!tech || tech.hasUnlocked('e2_build3'))) {
         this._ensureStraitThreeCenters(sim);
       }
 
       // 早期解锁 e1_port 先建老城商港；解锁 e2_steelship 后升级深水集装箱主港与现代跨海航线！
       if (!hasPortTech) return;
-      const portStageReady = hasSteelShipTech || !sim.isMedieval;
-      if (!portStageReady && this._portByKey.has('old_city_port')) return;
+      // v10.3.1 严格科技门控：未点亮 e2_steelship（钢制货轮与深水港）前，严禁生成深水集装箱主港与任何现代海上货运航线！
+      const portStageReady = hasSteelShipTech;
+      if (!portStageReady) {
+        // 仅允许保留老城中世纪木船码头的静态地标（不建深水集装箱港、不生成货轮航线！）
+        const mainHub0 = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+        if (!this._portByKey.has('old_city_port')) {
+          const spot0 = this._findBestCoastPort(mainHub0.x, mainHub0.y, 1800, 600);
+          if (spot0) {
+            this._ensurePort('old_city_port', Object.assign(spot0, {
+              kind: 'old_city_port',
+              label: '⚓ 老城木船码头',
+              lengthM: 160, depthM: 64, cranes: 0, accent: '#38bdf8', hasRailDock: false,
+            }));
+          }
+        }
+        this.lanes = [];
+        this._laneByPair.clear();
+        this.ports = this.ports.filter((p) => p && p.key === 'old_city_port');
+        for (const k of Array.from(this._portByKey.keys())) {
+          if (k !== 'old_city_port') this._portByKey.delete(k);
+        }
+        return;
+      }
 
       const mainHub = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
       const subs = sim.subcenters || [];

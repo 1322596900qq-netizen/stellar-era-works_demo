@@ -61,6 +61,7 @@
       this.currentMinorRatio = 0;
       this.orphanMinorBlockedCount = 0;
       this._stallMonths = 0;
+      this._selfHealCount = 0;
       this._sectorRunBias = new Array(NUM_SECTORS).fill(0);
     }
 
@@ -83,6 +84,7 @@
       this.buildingNowCount = 0;
       this.batchId = 1;
       this._stallMonths = 0;
+      this._selfHealCount = 0;
     }
 
     getSectorIndex(x, y) {
@@ -135,6 +137,9 @@
      * - 严禁空规划三级路：任何三级道路必须处于已建或已释放的二级/一级道路辐射范围内（中世纪 115m / 现代 185m）才允许放蓝图！
      */
     _releaseNextMicroBatch(sim, isMedieval, unreleasedGroups, hub0) {
+      if (sim && sim.skelCoverage && (sim.skelCoverage.lastUpdateMonth !== (sim.totalMonths || 0) || !sim.skelCoverage.stats || sim.skelCoverage.stats.skelSegsStamped === 0)) {
+        sim.skelCoverage.rebuildFromSim(sim);
+      }
       if (!unreleasedGroups || !unreleasedGroups.length) return 0;
 
       // 1. 收集所有已建或已释放的 1+2 级骨架锚点，以及实时 (已建 + 已释放蓝图) 的疏密比例
@@ -144,12 +149,16 @@
       for (let i = 0; i < allSegs.length; i++) {
         const s = allSegs[i];
         if (!s || !s.a || !s.b) continue;
-        if (s.state !== 'built' && !(s.state === 'planned' && s._batchReleased)) continue;
-        if (s.tier === 'minor') {
-          minorSegs++;
-        } else {
-          skelSegs++;
-          skelAnchors.push({ x: (s.a.x + s.b.x) * 0.5, y: (s.a.y + s.b.y) * 0.5 });
+        if (s.state === 'built') {
+          if (s.tier === 'minor') minorSegs++;
+          else {
+            skelSegs++;
+            // v10.5.0 仅用已真实建成的 1/2 级骨架作为三级路辐射锚点，杜绝未建先长三级路
+            skelAnchors.push({ x: (s.a.x + s.b.x) * 0.5, y: (s.a.y + s.b.y) * 0.5 });
+          }
+        } else if (s.state === 'planned' && s._batchReleased) {
+          if (s.tier === 'minor') minorSegs++;
+          else skelSegs++;
         }
       }
       // 同时计入中世纪归档骨架/升级商道/环城大道
@@ -164,35 +173,106 @@
         }
       }
 
-      const radM = isMedieval ? 118 : 185;
+      const radM = isMedieval ? 130 : 235;
       const radM2 = radM * radM;
-      const targetMin = isMedieval ? 0.56 : 0.50;
-      const targetMax = isMedieval ? 0.72 : 0.68;
+      const invRad = 1 / radM;
+      // 空间哈希索引全部已建 1/2 级骨架锚点：将 O(10,000) 线性遍历降至 O(1) 3×3 邻格查表，100% 几何等价！
+      const skelGrid = new Map();
+      for (let i = 0; i < skelAnchors.length; i++) {
+        const a = skelAnchors[i];
+        const k = ((Math.floor(a.x * invRad) + 4096) << 13) | (Math.floor(a.y * invRad) + 4096);
+        let b = skelGrid.get(k);
+        if (!b) { b = []; skelGrid.set(k, b); }
+        b.push(a);
+      }
+      // v10.7.0 提高一/二级骨架占比（目标 >= 35%~45%），三级路严格作为二级大格内部填充，对齐 v9.26！
+      // v10.8.0 双向均衡配比：确保一/二级骨架占 35%~55%、三级街区填充占 45%~65%！
+      const targetMin = isMedieval ? 0.54 : 0.68;
+      const targetMax = isMedieval ? 0.68 : 0.72;
 
+      const radCache = new Map();
       const isRadiatedBySkel = (grp, extraAnchors) => {
+        const useCache = !extraAnchors || extraAnchors.length === 0;
+        if (useCache) {
+          const hit = radCache.get(grp.id);
+          if (hit !== undefined) return hit;
+        }
         const pts = [grp.mid, grp.firstPt, grp.lastPt];
-        for (let p = 0; p < pts.length; p++) {
+        let ok = false;
+        outerRad: for (let p = 0; p < pts.length; p++) {
           const pt = pts[p];
           if (!pt) continue;
-          for (let i = 0; i < extraAnchors.length; i++) {
-            const dx = pt.x - extraAnchors[i].x, dy = pt.y - extraAnchors[i].y;
-            if (dx * dx + dy * dy <= radM2) return true;
+          if (extraAnchors && extraAnchors.length) {
+            for (let i = 0; i < extraAnchors.length; i++) {
+              const dx = pt.x - extraAnchors[i].x, dy = pt.y - extraAnchors[i].y;
+              if (dx * dx + dy * dy <= radM2) { ok = true; break outerRad; }
+            }
           }
-          for (let i = 0; i < skelAnchors.length; i++) {
-            const dx = pt.x - skelAnchors[i].x, dy = pt.y - skelAnchors[i].y;
-            if (dx * dx + dy * dy <= radM2) return true;
+          const gx = Math.floor(pt.x * invRad), gy = Math.floor(pt.y * invRad);
+          for (let ox = -1; ox <= 1; ox++) {
+            const hi = (gx + ox + 4096) << 13;
+            for (let oy = -1; oy <= 1; oy++) {
+              const bucket = skelGrid.get(hi | (gy + oy + 4096));
+              if (!bucket) continue;
+              for (let i = 0; i < bucket.length; i++) {
+                const dx = pt.x - bucket[i].x, dy = pt.y - bucket[i].y;
+                if (dx * dx + dy * dy <= radM2) { ok = true; break outerRad; }
+              }
+            }
           }
         }
-        return false;
+        if (useCache) radCache.set(grp.id, ok);
+        return ok;
       };
 
       // 按距核心中心由近及远排序（由内往外！）
-      unreleasedGroups.sort((a, b) => a.distToCore - b.distToCore);
+      // v10.5.0 主城区成熟度 < 65% 时自然优先排主城区(<=2400m)蓝图；>= 65% 后再向新区爆发铺开
+      const mainMat = (!isMedieval && typeof sim.getMainCityMaturity === 'function') ? sim.getMainCityMaturity() : null;
+      const prioritizeMain = Boolean(mainMat && (!mainMat.readyForSubcenters || (mainMat.pct || 0) < 0.90));
+      if (prioritizeMain) {
+        const mainR2 = 2850 * 2850;
+        for (let i = 0; i < unreleasedGroups.length; i++) {
+          const g = unreleasedGroups[i];
+          const dx = g.mid.x - hub0.x, dy = g.mid.y - hub0.y;
+          g._inMain2850 = (dx * dx + dy * dy <= mainR2) ? 0 : 1;
+        }
+      }
+      unreleasedGroups.sort((a, b) => {
+        if (prioritizeMain && a._inMain2850 !== b._inMain2850) return a._inMain2850 - b._inMain2850;
+        return a.distToCore - b.distToCore;
+      });
+      const zm = sim.zoningMap;
+      let hasZoningData = Boolean(zm && zm.canBuildMinorAt && zm.polygons && zm.polygons.length > 0);
+      const isMinorSegAllowedStrict = (s) => {
+        if (!s || !s.a || !s.b) return false;
+        const smx = (s.a.x + s.b.x) * 0.5, smy = (s.a.y + s.b.y) * 0.5;
+        if (sim.skelCoverage && sim.skelCoverage.lastUpdateMonth >= 0 && sim.skelCoverage.getCoverageAt(smx, smy) < 0.40) return false;
+        if (!isMedieval) {
+          if (!hasZoningData) return false;
+          if (!zm.canBuildMinorAt(smx, smy, sim.field)) return false;
+          if (!zm.canBuildMinorAt(s.a.x * 0.70 + s.b.x * 0.30, s.a.y * 0.70 + s.b.y * 0.30, sim.field)) return false;
+          if (!zm.canBuildMinorAt(s.a.x * 0.30 + s.b.x * 0.70, s.a.y * 0.30 + s.b.y * 0.70, sim.field)) return false;
+        }
+        return true;
+      };
+      const zoneCache = new Map();
+      const isMinorAllowedByZone = (g) => {
+        // v11.0.0 逐段一致性校验：与释放循环完全同源，杜绝「选出整组但逐段全被拒」的 0 蓝图假死锁！
+        if (!g || !g.segs || !g.segs.length) return false;
+        const hit = zoneCache.get(g.id);
+        if (hit !== undefined) return hit;
+        let ok = false;
+        for (let si = 0; si < g.segs.length; si++) {
+          if (isMinorSegAllowedStrict(g.segs[si])) { ok = true; break; }
+        }
+        zoneCache.set(g.id, ok);
+        return ok;
+      };
 
       const isOpening = (this.microBatchIndex === 0);
       const scCnt = (!isMedieval && sim && sim.subcenters) ? sim.subcenters.length : 0;
       const maxRoads = isMedieval ? (isOpening ? 4 : 6) : Math.min(24, 8 + scCnt * 2);
-      const maxSegs = isMedieval ? (isOpening ? 28 : 48) : Math.min(260, 84 + scCnt * 22);
+      const maxSegs = isMedieval ? (isOpening ? 28 : 56) : Math.min(220, 95 + scCnt * 14);
       const multiCenterParallel = (!isMedieval && scCnt >= 1);
 
       const chosen = [];
@@ -217,69 +297,139 @@
         if (!blockCenter) blockCenter = g.mid;
       };
 
-      const skelCands = unreleasedGroups.filter((g) => !g.isMinor);
+      const majorCands = unreleasedGroups.filter((g) => g.tier === 'major');
+      const arterialCands = unreleasedGroups.filter((g) => g.tier === 'arterial');
+      const skelCands = majorCands.concat(arterialCands);
       const minorCands = unreleasedGroups.filter((g) => g.isMinor);
 
       if (isOpening && skelCands.length > 0) {
-        // 开局第 1 批：仅释放最中心 3~4 根稀疏核心骨架道路（绝不一口气放出整座城！）
         for (const g of skelCands) {
           if (chosen.length >= maxRoads || chosenSegCount >= maxSegs) break;
           addGroup(g);
         }
       } else {
-        // 后续微批次：严格遵循「疏密比例 + 二级辐射前置 + 由内往外」
+        // v10.9.0 严格「从高到低」分级优先：高速 > 主干(major) > 次干(arterial) > 已入闭合区划的三级(minor)
+        // 每批次优先放出主干与次干闭合街区，若当前骨架已够且有已入 DCEL 区划的三级路再同步填充大格内部！
+        const hasZonedMinorReady = minorCands.some((g) => isRadiatedBySkel(g, []) && isMinorAllowedByZone(g));
+        const curMinorFrac0 = curMinor / Math.max(1, curSkel + curMinor);
+        const skelQuota = (curMinorFrac0 < 0.44 && hasZonedMinorReady) ? 0 : (curMinorFrac0 < 0.48 ? 1 : Math.max(2, Math.ceil(maxRoads * 0.45)));
+        let skelPickedThisBatch = 0;
         for (let iter = 0; iter < maxRoads; iter++) {
           if (chosen.length >= maxRoads || chosenSegCount >= maxSegs) break;
           const curRatio = curMinor / Math.max(1, curSkel + curMinor);
-          const needMinor = curRatio < targetMin;
-
           let picked = null;
-          if (needMinor) {
-            // 优先挑选「在已有二级/一级辐射范围内」且离核心/当前街区最近的三级道路！
+
+          // 1. 最高优先：先放主干 (major) 与 次干 (arterial) 闭合骨架，保证二级路永远走在三级路前面！
+          if (skelPickedThisBatch < skelQuota) {
+            for (const g of majorCands) {
+              if (chosenIds.has(g.id)) continue;
+              if (!isMedieval && !multiCenterParallel && blockCenter && Math.hypot(g.mid.x - blockCenter.x, g.mid.y - blockCenter.y) > 280) continue;
+              picked = g; break;
+            }
+            if (!picked) {
+              for (const g of arterialCands) {
+                if (chosenIds.has(g.id)) continue;
+                if (!isMedieval && !multiCenterParallel && blockCenter && Math.hypot(g.mid.x - blockCenter.x, g.mid.y - blockCenter.y) > 280) continue;
+                picked = g; break;
+              }
+            }
+            if (picked) skelPickedThisBatch++;
+          }
+
+          // 2. 次优先：只要当前三级占比不足，优先放行全城已闭合 DCEL 区划内（无 240m 局域死锁）的三级街区路！
+          if (!picked && curRatio < targetMax) {
             for (const g of minorCands) {
               if (chosenIds.has(g.id)) continue;
-              if (!isMedieval && !multiCenterParallel && blockCenter && Math.hypot(g.mid.x - blockCenter.x, g.mid.y - blockCenter.y) > 210) continue;
-              if (isRadiatedBySkel(g, extraSkelAnchors)) { picked = g; break; }
+              if (isRadiatedBySkel(g, []) && isMinorAllowedByZone(g)) { picked = g; break; }
             }
           }
-          // 若当前不缺三级路（已达疏密比例），或附近没有可被辐射的三级路 → 放 1 条外扩二级/一级骨架道路！
-          if (!picked) {
+
+          // 3. 若本批尚未选出任何路（新片区亟需二级骨架先闭合）或当前三级占比已健康(>=0.46)，再放行剩余主干/次干外扩！
+          if (!picked && (chosen.length === 0 || curRatio >= 0.34)) {
             for (const g of skelCands) {
               if (chosenIds.has(g.id)) continue;
-              if (!isMedieval && !multiCenterParallel && blockCenter && Math.hypot(g.mid.x - blockCenter.x, g.mid.y - blockCenter.y) > 240) continue;
-              picked = g;
-              break;
+              picked = g; break;
             }
           }
-          // 若二级骨架已全部释放完，且三级占比未超上限，再补放已受辐射的三级路
-          if (!picked && curRatio <= targetMax + 0.08) {
+          // 4. 若骨架已全部放完，继续放行全城任意已入闭合 DCEL 区划的三级路
+          if (!picked) {
             for (const g of minorCands) {
               if (chosenIds.has(g.id)) continue;
-              if (isRadiatedBySkel(g, extraSkelAnchors)) { picked = g; break; }
+              if (isRadiatedBySkel(g, []) && isMinorAllowedByZone(g)) { picked = g; break; }
             }
           }
           if (!picked) break;
           addGroup(picked);
         }
 
-        // 兜底：若本轮因所有未释放三级路均远离骨架而未选出任何路，统计拦截数并释放最近的骨架路；
-        // 若连骨架路都没有了，强制降级放行最近的一条支路，绝不让时代门死等一个永远返回 0 的批次。
+        // v10.9.0 RL13 根治 T09 零蓝图死锁自愈：
+        // 若 chosen === 0，先强制刷新 DCEL 区划与辐射场重试；若仍因缺少二级骨架导致大片紫色三级被锁死，
+        // 则在该片区中心主动补建正交二级骨架（绝不违规放行野蛮三级路）！
         if (chosen.length === 0) {
-          this.orphanMinorBlockedCount += minorCands.length;
+          if (sim.zoningMap && sim.zoningMap.updateFromSim) {
+            sim.zoningMap.updateFromSim(sim, true);
+            hasZoningData = Boolean(zm && zm.canBuildMinorAt && zm.polygons && zm.polygons.length > 0);
+            zoneCache.clear();
+          }
+          if (sim.skelCoverage && sim.skelCoverage.update) sim.skelCoverage.update(sim, true);
           if (skelCands.length > 0) {
             addGroup(skelCands[0]);
           } else if (minorCands.length > 0) {
-            const forced = minorCands[0];
-            forced._forcedOrphanRelease = true;
-            this.orphanForcedReleaseCount = (this.orphanForcedReleaseCount || 0) + 1;
-            addGroup(forced);
+            const validMinor = minorCands.find((g) => isRadiatedBySkel(g, []) && isMinorAllowedByZone(g));
+            if (validMinor) {
+              addGroup(validMinor);
+            } else if (!isMedieval && this._stallMonths >= 4 && (this._selfHealCount || 0) < 6 && sim.gen && sim.gen._hCfgs && typeof sim._ingestPlanned === 'function') {
+              this._selfHealCount = (this._selfHealCount || 0) + 1;
+              // 自愈：在被锁死的紫色无骨架区域中心补充二级主干+次干闭合种子，打破 0 蓝图死锁！
+              const seedTarget = minorCands[0].mid;
+              sim.gen._hCfgs.major.maxRoads += 20;
+              sim.gen._hCfgs.arterial.maxRoads += 40;
+              sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, true, 'major', true, 0);
+              sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, false, 'major', true, 0);
+              sim.gen._spawnHorizonStream(seedTarget.x + 65, seedTarget.y + 65, true, 'arterial', true, 0);
+              sim.gen._spawnHorizonStream(seedTarget.x - 65, seedTarget.y - 65, false, 'arterial', true, 0);
+              const extraSegs = sim.gen.expandHorizonTo(Math.max(sim.horizonR || 0.90, 0.95), sim.activeCorridors || []);
+              if (extraSegs && extraSegs.length) {
+                sim._ingestPlanned(extraSegs);
+                const newlySkel = extraSegs.filter((es) => es && (es.tier === 'major' || es.tier === 'arterial'));
+                for (const ns of newlySkel.slice(0, 60)) {
+                  ns._batchReleased = true;
+                  ns._ringLocked = false;
+                }
+                if (newlySkel.length > 0) {
+                  this.microBatchIndex++;
+                  this.currentBatchSegs = newlySkel.slice(0, 60);
+                  this.lastBatchCompletionPct = 0;
+                  return this.currentBatchSegs.length;
+                }
+              }
+            }
           }
+          if (chosen.length === 0) this.orphanMinorBlockedCount += minorCands.length;
         }
       }
 
       const newlyReleased = [];
       for (const g of chosen) {
         for (const s of g.segs) {
+          // v10.7.0-r3 RL9 逐段门控：严禁三级路任何一段越界伸出二级辐射场(<0.50)盲区！
+          if (s.tier === 'minor' && s.a && s.b) {
+            const smx = (s.a.x + s.b.x) * 0.5, smy = (s.a.y + s.b.y) * 0.5;
+            if (sim.skelCoverage && sim.skelCoverage.lastUpdateMonth >= 0 && sim.skelCoverage.getCoverageAt(smx, smy) < 0.40) continue;
+            if (!isMedieval) {
+              // v11.0.0 严格全段内含校验：无真实闭合 DCEL 区划绝不放行任何一段三级路！
+              if (!hasZoningData) continue;
+              if (!isMinorSegAllowedStrict(s)) continue;
+            }
+            s._zoningApprovedAtRelease = true;
+          }
+          s._batchReleased = true;
+          s._ringLocked = false;
+          newlyReleased.push(s);
+        }
+      }
+      if (newlyReleased.length === 0 && skelCands.length > 0) {
+        for (const s of skelCands[0].segs) {
           s._batchReleased = true;
           s._ringLocked = false;
           newlyReleased.push(s);
@@ -317,6 +467,21 @@
 
       // 第一遍：清理无效段，并区分已释放段 vs 未释放段（含小镇核心十字路/引脚直通释放）
       const releasedActiveSegs = [];
+      const fld = this.field;
+      const hasDynamicZone = Boolean(
+        (fld && fld.playerPlan && fld.playerPlan.zones && fld.playerPlan.zones.length > 0)
+        || (fld && fld.recon && fld.recon.zones && fld.recon.zones.length > 0)
+      );
+      const pfRef = fld ? fld.playerFactoryRef : null;
+      const pfVer = (pfRef && pfRef.active)
+        ? (((pfRef.phase || 0) << 20) ^ ((pfRef.cx | 0) * 31) ^ ((pfRef.cy | 0) * 131) ^ ((pfRef.width | 0) << 6) ^ (pfRef.newIndustrialZone ? 0x5555 : 0) ^ (pfRef.oldIndustrialZone ? ((pfRef.oldIndustrialZone.width | 0) << 12) : 0))
+        : 0;
+      const tmFeatLen = (fld && fld.terrain && fld.terrain.features) ? fld.terrain.features.length : 0;
+      const bayAct = (fld && fld.terrain && fld.terrain.bayField && fld.terrain.bayField.active) ? 1 : 0;
+      const curPzVer = (pfVer ^ (tmFeatLen * 4099) ^ (bayAct << 28) ^ ((sim._cacheEpoch || 0) * 17) ^ 0x13572468) | 0;
+      const warActive = Boolean(sim && sim.warfare && sim.warfare.active && sim.warfare.isPointFrozenByOccupation);
+      const subs = (!isMedieval && sim.subcenters && sim.subcenters.length) ? sim.subcenters : null;
+      const hub0x = hub0.x, hub0y = hub0.y;
       for (let i = active.length - 1; i >= 0; i--) {
         if (window.PerfStats) window.PerfStats.schedScans++;
         const s = active[i];
@@ -331,11 +496,14 @@
           continue;
         }
         const mx = (s.a.x + s.b.x) * 0.5, my = (s.a.y + s.b.y) * 0.5;
-        if (sim && sim.warfare && sim.warfare.isPointFrozenByOccupation && sim.warfare.isPointFrozenByOccupation(mx, my)) continue;
-        if (this.field.inPlayerZone(mx, my, 4)) {
-          s.state = 'cancelled';
-          active[i] = active[active.length - 1]; active.pop();
-          continue;
+        if (warActive && sim.warfare.isPointFrozenByOccupation(mx, my)) continue;
+        if (hasDynamicZone || s._pzOkVer !== curPzVer) {
+          if (fld.inPlayerZone(mx, my, 4)) {
+            s.state = 'cancelled';
+            active[i] = active[active.length - 1]; active.pop();
+            continue;
+          }
+          if (!hasDynamicZone) s._pzOkVer = curPzVer;
         }
 
         const decision = filterSegmentFn(s, mx, my);
@@ -346,39 +514,60 @@
         }
         if (decision !== 'buildable') continue;
 
-        const autoRelease = Boolean(sim._fastOneShot || s.isTownCoreCross || s.isTownAccessRoad || (s.road && s.road.isFactoryPinStub));
-        if (autoRelease) s._batchReleased = true;
+        // v10.6.0-r2 防止 T06 远郊小镇联络道一次性 autoRelease 导致蓝色蓝图瞬间冲破 1200 段！
+        // [PERF] 先判轻量 wantAuto 再判 minorCovOk，避免对 99.9% 不自动释放的三级段白跑 25 万次 getPolygonAt！
+        const wantAuto = Boolean(sim._fastOneShot || s.isTownCoreCross || (s.road && s.road.isFactoryPinStub)
+          || (s.isTownAccessRoad && ((mx - hub0x) * (mx - hub0x) + (my - hub0y) * (my - hub0y) <= 2400 * 2400)));
+        if (wantAuto) {
+          const minorCovOk = (s.tier !== 'minor') || ((!sim.skelCoverage || sim.skelCoverage.getCoverageAt(mx, my) >= 0.40) && (isMedieval || Boolean(sim.zoningMap && sim.zoningMap.canBuildMinorAt && sim.zoningMap.polygons && sim.zoningMap.polygons.length > 0 && sim.zoningMap.canBuildMinorAt(mx, my, sim.field))));
+          if (minorCovOk) { s._batchReleased = true; if (s.tier === 'minor') s._zoningApprovedAtRelease = true; }
+        }
 
         if (!s._batchReleased) {
           s._ringLocked = true;
           let ug = unreleasedByRoad.get(s.road.id);
           if (!ug) {
-            let distToCore = Math.hypot(mx - hub0.x, my - hub0.y);
-            if (!isMedieval && sim.subcenters && sim.subcenters.length) {
-              for (const sc of sim.subcenters) {
-                const dSc = Math.hypot(mx - sc.x, my - sc.y);
-                if (dSc < distToCore) distToCore = dSc;
+            const dx0 = mx - hub0x, dy0 = my - hub0y;
+            let bestD2 = dx0 * dx0 + dy0 * dy0;
+            if (subs) {
+              for (let si = 0; si < subs.length; si++) {
+                const sc = subs[si];
+                const dxs = mx - sc.x, dys = my - sc.y;
+                const d2 = dxs * dxs + dys * dys;
+                if (d2 < bestD2) bestD2 = d2;
               }
             }
             ug = {
               id: s.road.id,
               isMinor: s.tier === 'minor',
               tier: s.tier || 'minor',
-              segs: [],
-              distToCore,
-              mid: { x: mx, y: my },
+              segs: [s],
+              distToCore: Math.sqrt(bestD2),
+              mid: null,
               firstPt: { x: s.a.x, y: s.a.y },
-              lastPt: { x: s.b.x, y: s.b.y },
+              lastPt: null,
             };
             unreleasedByRoad.set(s.road.id, ug);
+          } else {
+            ug.segs.push(s);
           }
-          ug.segs.push(s);
-          ug.lastPt = { x: s.b.x, y: s.b.y };
           continue;
         }
         s._ringLocked = false;
         releasedActiveSegs.push({ s, mx, my });
       }
+      // 延后按路计算一次 mid / lastPt（仅在需要释放微批次时执行，消除每段重复对象分配！）
+      const finalizeUnreleasedGroups = () => {
+        const arr = [];
+        for (const ug of unreleasedByRoad.values()) {
+          const lastSeg = ug.segs[ug.segs.length - 1];
+          const midSeg = ug.segs[ug.segs.length >> 1];
+          ug.lastPt = { x: lastSeg.b.x, y: lastSeg.b.y };
+          ug.mid = { x: (midSeg.a.x + midSeg.b.x) * 0.5, y: (midSeg.a.y + midSeg.b.y) * 0.5 };
+          arr.push(ug);
+        }
+        return arr;
+      };
 
       // 80% 完工门控 + v9.67.0 防死锁自愈：若已释放可建段为 0 且当前在建工地为 0（如旧批次残段被波前过滤），立即放行下一微批次！
       const curActiveSites = (!sim._fastOneShot && sim.playerFactory && sim.playerFactory.active && sim.playerFactory.activeBuildSites)
@@ -387,9 +576,17 @@
         ? sim.playerFactory.activeBuildSites.filter((st) => !!st.seg).length : 0;
       // 非道路工地（跨海运输的城墙/沥青/小镇附属）不能阻止紧急微批次释放；
       // 否则会出现“道路工地 0、当前批次全部被波前过滤、只剩 4 个非道路工地”时永久空转。
-      const needEmergencyRelease = (releasedActiveSegs.length === 0 && curActiveRoadSites === 0);
-      if (!sim._fastOneShot && (batchRatio >= 0.80 || needEmergencyRelease) && unreleasedByRoad.size > 0) {
-        const releasedNow = this._releaseNextMicroBatch(sim, isMedieval, Array.from(unreleasedByRoad.values()), hub0);
+      // v10.6.0 严格蓝色蓝图积压水龙头：杜绝把上万段紫色潜路倾倒成蓝色却不修！
+      // 中世纪上限 180 段、现代主城熟成期上限 360 段、主城>=65%后全城爆发期上限 720 段
+      const matTap = (!isMedieval && typeof sim.getMainCityMaturity === 'function') ? sim.getMainCityMaturity() : null;
+      const maxBlueCap = isMedieval ? 180 : ((matTap && matTap.readyForSubcenters) ? 640 : 340);
+      const lowWaterMark = Math.floor(maxBlueCap * 0.45);
+      const underBlueCap = releasedActiveSegs.length < maxBlueCap;
+      const needRelease = releasedActiveSegs.length < lowWaterMark
+        || (batchRatio >= 0.80 && releasedActiveSegs.length < Math.floor(maxBlueCap * 0.80))
+        || (curActiveRoadSites === 0 && releasedActiveSegs.length < maxBlueCap);
+      if (!sim._fastOneShot && underBlueCap && needRelease && unreleasedByRoad.size > 0) {
+        const releasedNow = this._releaseNextMicroBatch(sim, isMedieval, finalizeUnreleasedGroups(), hub0);
         if (releasedNow > 0) {
           for (const s of this.currentBatchSegs) {
             if (s && s.state === 'planned' && s._batchReleased) {
@@ -418,7 +615,8 @@
         if (!grp) {
           const sIdx = this.getSectorIndex(mx, my);
           const dVal = this.field.urbanDensity(mx, my);
-          const tierScore = s.tier === 'major' ? 3 : (s.tier === 'arterial' ? 2 : 1);
+          const _mainBoost = (!isMedieval && matTap && (matTap.pct || 0) < 0.86 && Math.hypot(mx - hub0.x, my - hub0.y) <= 2400) ? 5 : 0;
+          const tierScore = (s.tier === 'major' ? 2.2 : (s.tier === 'arterial' ? 1.8 : 1.5)) + _mainBoost;
           // v9.6 一级新区中心建设倾斜：高新区/天府新区出现后，把更多施工资源倾斜给一级新区（主城成熟后自然放缓）！
           let primaryBoost = 0;
           let inPrimaryZone = false;
@@ -544,12 +742,27 @@
 
       let builtStreets = 0;
       let builtAny = false;
+      // v10.5.0-iter4 主城区成熟度 < 65% 时自然优先施工主城区(<=1950m)蓝图，使其率先达到 >=65% 后再自然溢出到新区！
+      const matNow = (!isMedieval && typeof sim.getMainCityMaturity === 'function') ? sim.getMainCityMaturity() : null;
+      if (matNow && !matNow.readyForSubcenters && orderedGroups.length > 1) {
+        const mh0 = (sim.field && sim.field.hubs && sim.field.hubs[0]) || { x: 0, y: 0 };
+        orderedGroups.sort((ga, gb) => {
+          const sa = ga.matureSegs && ga.matureSegs[0];
+          const sb = gb.matureSegs && gb.matureSegs[0];
+          const da = sa ? Math.hypot((sa.a.x + sa.b.x) * 0.5 - mh0.x, (sa.a.y + sa.b.y) * 0.5 - mh0.y) : 99999;
+          const db = sb ? Math.hypot((sb.a.x + sb.b.x) * 0.5 - mh0.x, (sb.a.y + sb.b.y) * 0.5 - mh0.y) : 99999;
+          const aIn = da <= 1950 ? 0 : 1;
+          const bIn = db <= 1950 ? 0 : 1;
+          if (aIn !== bIn) return aIn - bIn;
+          return da - db;
+        });
+      }
       for (const g of orderedGroups) {
         builtStreets++;
         const isTownGrp = (g.townPrio || 0) > 0;
         const segQuota = sim._fastOneShot
           ? 999
-          : (isMedieval ? (g.density >= 0.65 ? 8 : 5) : (g.density >= 0.68 ? 16 : (g.density >= 0.45 ? 11 : 8)));
+          : (isMedieval ? (g.density >= 0.65 ? 10 : 6) : (g.density >= 0.68 ? 48 : (g.density >= 0.45 ? 36 : 26)));
         // [Antigravity01] 连通前沿优先：优先排布“一端已建成”的连续段，最大程度消除视觉蓝图断裂带！
         if (!sim._fastOneShot && g.matureSegs.length > 1) {
           g.matureSegs.sort((sa, sb) => {
@@ -562,6 +775,7 @@
         for (let i = 0; i < n; i++) {
           const s = g.matureSegs[i];
           if (pf && pf.enqueueRoadBuildSite) {
+            if (s._unreachableUntilMonth && (sim.totalMonths || 0) < s._unreachableUntilMonth) continue;
             if (isTownGrp && curTownSites >= townSiteCap) break;
             if (!isTownGrp && curCitySites >= citySiteCap) break;
             if (!pf.enqueueRoadBuildSite(s, isMedieval, sim)) break;
@@ -601,7 +815,10 @@
       const totalRem = rem + inProgressRoadIds.size + (ringLockedCount > 0 ? 1 : 0);
       this.buildableRoadCount = totalRem;
       this.buildingNowCount = builtStreets + (postRoadSites > 0 ? 1 : 0);
-      this._stallMonths = (builtAny || postRoadSites > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
+      const curBuiltNow = (sim.stats && sim.stats.builtSegs) || 0;
+      const madeRealBuiltProgress = curBuiltNow > (this._lastBuiltSegs || 0);
+      this._lastBuiltSegs = curBuiltNow;
+      this._stallMonths = (madeRealBuiltProgress || builtAny) ? 0 : (this._stallMonths + 1);
       return { builtStreets, remainingRoads: totalRem };
     }
 
@@ -768,6 +985,7 @@
       // 4. 立即针对新接驳口生成一轮新的蓝色规划蓝图（不改变远处波前，但确保玩家新路周边立刻亮出重算蓝图！）
       this.batchId++;
       this._stallMonths = 0;
+      this._selfHealCount = 0;
       const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
       this.activeSectorIdx = this.getSectorIndex(cx, cy);
       let newBlueprintSegs = 0;

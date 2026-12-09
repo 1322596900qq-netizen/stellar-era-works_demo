@@ -421,29 +421,32 @@
       const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
       const pf = sim && sim.playerFactory;
 
-      const pickSpot = (idx, category) => {
-        const anchors = [{ x: hub0.x, y: hub0.y }];
-        if (sim && sim.subcenters && sim.subcenters.length) {
-          for (const sc of sim.subcenters) anchors.push({ x: sc.x, y: sc.y });
+      // Gemini02 探索版规范：取消将零散科技/工坊建筑拆散到城市中，100% 集中放置在玩家规划的二级工业区（playerFactory 橘色区域）内部！
+      const computeFactorySlot = (slotIdx) => {
+        const cols = 4;
+        const rows = 4;
+        const col = slotIdx % cols;
+        const row = Math.floor(slotIdx / cols) % rows;
+        const fx = (pf && pf.halfW) ? pf.halfW : 110;
+        const fy = (pf && pf.halfH) ? pf.halfH : 75;
+        const lx = -fx * 0.68 + (cols > 1 ? (col / (cols - 1)) * (fx * 1.36) : 0);
+        const ly = -fy * 0.64 + (rows > 1 ? (row / (rows - 1)) * (fy * 1.28) : 0);
+        if (pf && pf._localToWorld) {
+          const wp = pf._localToWorld(lx, ly);
+          return { x: Math.round(wp.x), y: Math.round(wp.y), localLx: lx, localLy: ly, slotIdx };
         }
-        const anc = anchors[idx % anchors.length];
-        const baseR = category === 'storage' ? 280 : (category === 'food' ? 360 : 320);
-        for (let attempt = 0; attempt < 24; attempt++) {
-          const ang = (idx * 1.17 + attempt * 0.61) % (Math.PI * 2);
-          const dist = baseR + (attempt % 4) * 140 + (idx % 3) * 90;
-          const wx = Math.round(anc.x + Math.cos(ang) * dist);
-          const wy = Math.round(anc.y + Math.sin(ang) * dist);
-          if (bf && bf.isRoadBlocked && bf.isRoadBlocked(wx, wy, 28)) continue;
-          if (tm && tm.isFeatureBlocked && tm.isFeatureBlocked(wx, wy, 28)) continue;
-          if (pf && pf.active && pf.containsPoint && pf.containsPoint(wx, wy, 36)) continue; // 严禁侵入玩家预留空工业区！
-          let overlap = false;
-          for (const w of this.workshops) {
-            if (Math.hypot(w.x - wx, w.y - wy) < 88) { overlap = true; break; }
-          }
-          if (!overlap) return { x: wx, y: wy };
-        }
-        return { x: Math.round(hub0.x + 220 + (idx % 5) * 65), y: Math.round(hub0.y + 180 + Math.floor(idx / 5) * 65) };
+        const cx = (pf && pf.cx) || hub0.x;
+        const cy = (pf && pf.cy) || (hub0.y + 420);
+        return { x: Math.round(cx + lx), y: Math.round(cy + ly), localLx: lx, localLy: ly, slotIdx };
       };
+      // 同步所有已有工坊锚定在当前玩家工业区内部（兼容工业区扩张与 T06 外迁）
+      for (let wi = 0; wi < this.workshops.length; wi++) {
+        const w = this.workshops[wi];
+        const pt = computeFactorySlot(w.slotIdx !== undefined ? w.slotIdx : wi);
+        w.x = pt.x; w.y = pt.y; w.localLx = pt.localLx; w.localLy = pt.localLy; w.slotIdx = pt.slotIdx;
+        w.inPlayerFactory = true;
+      }
+      const pickSpot = (idx) => computeFactorySlot(Math.max(0, idx - 1));
 
       for (const def of defs) {
         if (!tech.hasUnlocked(def.requiredTech)) continue;
@@ -481,6 +484,10 @@
           researchBonusPerMonth: def.researchBonusPerMonth || 0,
           x: spot.x,
           y: spot.y,
+          localLx: spot.localLx,
+          localLy: spot.localLy,
+          slotIdx: spot.slotIdx,
+          inPlayerFactory: true,
           state: sim._fastOneShot ? 'built' : 'planned',
           progress: sim._fastOneShot ? 1 : 0,
           craftAccum: 0,

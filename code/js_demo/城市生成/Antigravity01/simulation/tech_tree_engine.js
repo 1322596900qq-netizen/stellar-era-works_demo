@@ -24,6 +24,7 @@
       this.totalRP = 0;
       this.rpPerMonth = 0;
       this.autoResearch = this.cfg.RESEARCH_CONFIG ? Boolean(this.cfg.RESEARCH_CONFIG.autoResearchDefault) : true;
+      this.eraDrivenMode = true; // v10.2.0 由 T01-T11 城建时代节奏点亮对应科技，彻底杜绝科技跑太快把城市甩在后面！
       this.mode = 'era_evolution'; // 'era_evolution' | 'medieval' | 'modern'
       this.unlockHistory = [];
       this.version = 1;
@@ -78,10 +79,12 @@
       return true;
     }
 
-    canResearch(id) {
+    canResearch(id, maxEraRank = 3) {
       const nd = this.nodeMap.get(id);
       if (!nd || this.unlocked.has(id)) return false;
       if (this.mode === 'medieval' && (id === 'e1_regime' || nd.era !== 'era1')) return false;
+      const eraRank = nd.era === 'era3' ? 3 : (nd.era === 'era2' ? 2 : 1);
+      if (eraRank > maxEraRank) return false;
       return this.hasAll(nd.prereq);
     }
 
@@ -193,6 +196,23 @@
      * 每模拟月推进科研点数并解锁科技（绝不被道路段数或城市直径锁死）
      */
     stepMonth(sim) {
+      // v10.2.0 T时代驱动模式：不再凭空按月狂飙科研点提前跨时代，而是将下一 T 时代的待点亮科技作为当前目标，进度同步反映真实城建进度！
+      if (this.eraDrivenMode && sim && sim.timeline) {
+        const tl = sim.timeline;
+        const nextSt = tl.stages && tl.stages[tl.currentIndex + 1];
+        if (nextSt && nextSt.requiredTechs && nextSt.requiredTechs.length) {
+          const nextTid = nextSt.requiredTechs.find((tid) => !this.unlocked.has(tid)) || nextSt.requiredTechs[0];
+          const nd = this.nodeMap.get(nextTid);
+          this.activeTechId = (nd && !this.unlocked.has(nextTid)) ? nextTid : null;
+          const pct = tl.getStageProgressPct ? tl.getStageProgressPct(sim) : 0;
+          this.progressRP = nd ? Math.round((pct / 100) * (nd.costRP || 100)) : 0;
+        } else {
+          this.activeTechId = null;
+          this.progressRP = 0;
+        }
+        this.rpPerMonth = 0;
+        return null;
+      }
       const rc = this.cfg.RESEARCH_CONFIG || {};
       const baseRP = rc.basePioneerRPPerMonth || 9.0;
       const pop = (sim && sim.economy && sim.economy.population)
@@ -254,20 +274,30 @@
         activePct: pct,
         progressRP: Math.round(this.progressRP),
         costRP: activeNode ? activeNode.costRP : 0,
-        nodes: this.nodes.map((n) => ({
-          id: n.id,
-          era: n.era,
-          col: n.col,
-          title: n.title,
-          costRP: n.costRP,
-          prereq: n.prereq,
-          unlockSummary: n.unlockSummary,
-          status: this.unlocked.has(n.id)
-            ? 'unlocked'
-            : (this.activeTechId === n.id
-              ? 'researching'
-              : (this.canResearch(n.id) ? 'available' : 'locked')),
-        })),
+        nodes: this.nodes.map((n) => {
+          const isUnlocked = this.unlocked.has(n.id);
+          const isActive = this.activeTechId === n.id;
+          const isAvail = !isUnlocked && !isActive && this.canResearch(n.id);
+          const prereqTitles = (n.prereq || []).map((pid) => {
+            const pn = this.nodeMap.get(pid);
+            return { id: pid, title: pn ? pn.title : pid, done: this.unlocked.has(pid) };
+          });
+          return {
+            id: n.id,
+            era: n.era,
+            col: n.col,
+            title: n.title,
+            costRP: n.costRP,
+            prereq: n.prereq,
+            prereqTitles,
+            unlockSummary: n.unlockSummary || '',
+            desc: n.unlockSummary || n.desc || '',
+            unlocked: isUnlocked,
+            isActive,
+            available: isAvail,
+            status: isUnlocked ? 'unlocked' : (isActive ? 'researching' : (isAvail ? 'available' : 'locked')),
+          };
+        }),
       };
     }
   }

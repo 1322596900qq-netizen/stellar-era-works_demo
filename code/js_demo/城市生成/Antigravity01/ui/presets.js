@@ -141,7 +141,7 @@
             historicQuarterAngle: rng() * Math.PI * 2,
             outerGrids: [], // 现代阶段 100% 交由地形主导张量场驱动（海岸/湖岸 + 山麓等高线 + 拉普拉斯平滑）！
             modernNoise: 0.05,
-            modernRoadParams: { majorSep: 158, arterialSep: 86, minorSep: 46 },
+            modernRoadParams: { majorSep: 158, arterialSep: 86, minorSep: 44 },
             modernMorphParams: {
               mainRadiusScale: 1.32,
               mainFalloff: 0.96,

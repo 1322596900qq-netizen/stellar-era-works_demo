@@ -128,6 +128,10 @@
       this.railNet = window.RailNetworkManager ? new window.RailNetworkManager(this.field) : null;
       this.warfare = window.UrbanWarfareManager ? new window.UrbanWarfareManager(this.field) : null;
       this.zoningMap = window.UrbanZoningMap ? new window.UrbanZoningMap() : null;
+      this.skelCoverage = window.SkeletonCoverageField ? new window.SkeletonCoverageField(160, 6600) : null;
+      this.diagLogger = window.CityDiagnosticLogger ? new window.CityDiagnosticLogger() : null;
+      this._mainCityEverReached65 = false;
+      this._uidSeq = 1;
       this.traffic = window.UrbanTrafficLab ? new window.UrbanTrafficLab() : null;
       this._corridorOrder = [];
 
@@ -254,6 +258,7 @@
       this.historicQuarterAngle = 0;
       this.coreUpgradePct = 0;
       this.subcenters = [];
+      this._bpTrendHistory = [];
       this.field.subcentersRef = this.subcenters;
       if (this.industrialZones) this.industrialZones.clear();
       if (this.playerFactory) this.playerFactory.clear();
@@ -261,6 +266,10 @@
       if (this.railNet) this.railNet.clear();
       if (this.warfare) this.warfare.clear();
       if (this.zoningMap && this.zoningMap.clear) this.zoningMap.clear();
+      if (this.skelCoverage && this.skelCoverage.clear) this.skelCoverage.clear();
+      if (this.skelCoverage) this.skelCoverage.rebuildFromSim(this);
+      if (this.diagLogger && this.diagLogger.reset) this.diagLogger.reset();
+      this._mainCityEverReached65 = false;
       if (this.traffic) this.traffic.clear();
       this.field.industrialZonesRef = this.industrialZones;
       this._corridorOrder = [];
@@ -300,8 +309,19 @@
     /** 科技树解锁回调：完全由科技树驱动城市能力与时代转型，彻底告别 T 时代门死锁 */
     _onTechUnlocked(techId) {
       if (!techId) return;
-      if (techId === 'e1_regime' && this.isEraEvolution && this.isMedieval) {
+      // v10.3.0 T05(e1_regime) 仍属中世纪鼎盛稳态；跨入 T06 第二时代·工业时代(e2_steel) 才执行中世纪→工业转型！
+      if ((techId === 'e2_steel' || techId === 'e2_storage2') && this.isEraEvolution && this.isMedieval) {
         this._transitionMedievalToModern();
+      }
+      if (techId === 'e2_build3' && !this.isMedieval) {
+        // 第二时代 T07 解锁混凝土/水泥：全部中世纪土路进入「水泥路蓝图描边」逐段升级态！
+        for (const r of (this.medievalRoadsArchive || [])) {
+          if (r && r.roadGrade && !r.preservedHistoric) {
+            r.targetGrade = Math.max(r.targetGrade || 0, 1);
+            r.needsRoadUpgrade = !this._fastOneShot;
+            if (this._fastOneShot) { r.roadGrade.fill(Math.max(1, r.roadGrade[0] || 0)); r.upgraded = true; }
+          }
+        }
       }
       if (techId === 'e1_build2' && this.isMedieval && !this.medievalWall) {
         this._buildDynamicNonCircularMedievalWall();
@@ -566,9 +586,17 @@
     }
 
     _ingestPlanned(segs) {
+      if (this.isMedieval && segs) { for (let _mi = 0; _mi < segs.length; _mi++) { if (segs[_mi]) segs[_mi]._medievalEraOrigin = true; } }
       if (!segs || !segs.length) return;
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i];
+        if (!s || !s.a || !s.b) continue;
+        // v10.5.0 问题2修复：严禁三级路(minor)充当城际/镇际连通干道，一律升格为二级(arterial)
+        if (s.tier === 'minor' && (s.isTownAccessRoad || s.isTownCoreCross)) {
+          s.tier = 'arterial';
+          if (s.road) s.road.tier = 'arterial';
+        }
+        if (!s._uid) s._uid = `u${this._uidSeq++}_${Math.round(s.a.x)}_${Math.round(s.a.y)}_${Math.round(s.b.x)}_${Math.round(s.b.y)}`;
         if (s.plannedMonth === undefined) s.plannedMonth = this.totalMonths;
         this.plannedSegments.push(s);
         if (s.state === 'planned') this.activePlannedSegments.push(s);
@@ -636,6 +664,7 @@
 
     stepMonth() {
       this.totalMonths++;
+      if (this._recordBpTrend) this._recordBpTrend();
       this.month++;
       if (this.month > 12) { this.month = 1; this.year++; }
       this._graphDirty = true;
@@ -654,7 +683,7 @@
       if (this.recon) this.recon.tick(this);
 
       // 3. 时代节点管理器仅作为纯只读上层观测器，绝不影响底层逻辑！
-      if (this.timeline && this.timeline.observe) this.timeline.observe(this);
+      if (this.timeline && this.timeline.tick) this.timeline.tick(this);
 
       // 4. 港口与铁路严格由科技树解锁驱动（e1_port / e2_steelship / e2_train）
       const hasPortTech = Boolean(this.tech && this.tech.hasUnlocked('e1_port'));
@@ -662,7 +691,35 @@
       if (this.maritimeNet && hasPortTech) this.maritimeNet.syncFromCityState(this);
       if (this.railNet && !this.isMedieval && hasRailTech) this.railNet.syncFromCityState(this);
       if (this.playerFactory) this.playerFactory.syncFromSim(this);
-      if (this.zoningMap && this.zoningMap.updateFromSim && (this.totalMonths % 12 === 0)) this.zoningMap.updateFromSim(this, false);
+      if (this.skelCoverage && (this.totalMonths % 3 === 0 || this.skelCoverage.lastUpdateMonth < 0)) {
+        this.skelCoverage.rebuildFromSim(this);
+        // v10.7.0 三场联动（二级辐射场 + 疏密场 + 张量场）：每 6 月自动识别二级盲区并沿张量场主/次方向补种二级网格！
+        // v10.8.0 废除每6月乱塞不闭合短线的暴力补种（避免破坏DCEL闭合与饿死三级路），仅保留辐射场实时计算与监测
+        if (false && !this.isMedieval && !this._fastOneShot && this.gen && (this.totalMonths % 6 === 0)) {
+          const seeds = this.skelCoverage.findSkeletonDeficitSeeds(this, 10);
+          if (seeds.length > 0) {
+            const newTips = [];
+            for (let si = 0; si < seeds.length; si++) {
+              const sd = seeds[si];
+              if (this.gen._spawnHorizonStream) {
+                const t1 = this.gen._spawnHorizonStream(sd.x, sd.y, true, 'arterial', true, 0);
+                const t2 = this.gen._spawnHorizonStream(sd.x, sd.y, false, 'arterial', true, 0);
+                if (t1) newTips.push(t1);
+                if (t2) newTips.push(t2);
+                if (si % 3 === 0) {
+                  const tm1 = this.gen._spawnHorizonStream(sd.x, sd.y, true, 'major', true, 0);
+                  if (tm1) newTips.push(tm1);
+                }
+              }
+            }
+            if (newTips.length > 0 && this.gen.expandSpecificTips) {
+              this._ingestPlanned(this.gen.expandSpecificTips(newTips, this.horizonR, this.activeCorridors, 28));
+            }
+          }
+        }
+      }
+      if (this.zoningMap && this.zoningMap.updateFromSim && (this.totalMonths % 4 === 0)) this.zoningMap.updateFromSim(this, false);
+      if (this.diagLogger && this.diagLogger.enabled && (this.totalMonths % 6 === 0)) this.diagLogger.audit(this, 'month');
       if (this.warfare && this.warfare.active) {
         this.warfare.stepCombatTick(this);
       } else if (this.warfare && this.warfare.showTerritoryView && (this.totalMonths % 3 === 0)) {
@@ -768,25 +825,46 @@
 
     _commitMedievalSegments() {
       const mw = this.field.medievalWallRef;
+      const mhC = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      const fVer = (this.field._lutVersion || 0) + (this.field._fieldVersion || 0);
+      let corrHash = this.activeCorridors.length;
+      for (let ci = 0; ci < this.activeCorridors.length; ci++) {
+        const c = this.activeCorridors[ci];
+        corrHash = ((corrHash * 31) ^ ((c.hubIdx || 0) << 2) ^ (c.activatedHub ? 1 : 0) ^ (Math.round((c.weight || 0) * 100) << 8)) | 0;
+      }
+      const curWaveVer = (((this._corridorsVersion || 0) * 1009) ^ (fVer * 37) ^ corrHash ^ ((this._unlockedTradeHubIdx ? this._unlockedTradeHubIdx.size : 0) << 6) ^ 0x5a5a) | 0;
+      const hasEarlyTech = Boolean(this.tech && (this.tech.hasUnlocked('e1_wood') || this.tech.hasUnlocked('e1_storage1')));
+      const actVillages = [];
+      for (const hIdx of this._unlockedTradeHubIdx) {
+        const vh = this.field.hubs[hIdx];
+        if (vh) actVillages.push(vh);
+      }
       const res = this.scheduler.stepBuildStreets(this, true, (s, mx, my) => {
         // v9.62.0 资源小镇核心十字路与小镇↔工业区/主城联络土路享有最高优先级，豁免 T01 波前与支路拦截！
-        if (s.isTownCoreCross || s.isTownAccessRoad) return 'buildable';
-        const ws = this.gen.getWaveScore(mx, my, s.tier, this.activeCorridors);
+        if (s.isTownCoreCross || s.isTownAccessRoad || s.isInterCenterBridge) return 'buildable';
         // 科技门控：未解锁「伐木与木板」或「一级存储」前仅修建城心主骨架，解锁后自然放开城内三级微巷
-        const hasEarlyTech = Boolean(this.tech && (this.tech.hasUnlocked('e1_wood') || this.tech.hasUnlocked('e1_storage1')));
         if (!hasEarlyTech && s.tier === 'minor') return 'skip';
-        let nearActVillage = false;
-        for (const hIdx of this._unlockedTradeHubIdx) {
-          const vh = this.field.hubs[hIdx];
-          if (vh && Math.hypot(mx - vh.x, my - vh.y) < 290) { nearActVillage = true; break; }
+        let ws;
+        if (s._wsVer === curWaveVer) {
+          ws = s._wsVal;
+        } else {
+          ws = this.gen.getWaveScore(mx, my, s.tier, this.activeCorridors);
+          s._wsVal = ws;
+          s._wsVer = curWaveVer;
         }
-        const mhC0 = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
-        if (!nearActVillage && Math.hypot(mx - mhC0.x, my - mhC0.y) > 180 && ws > this.builtR) return 'skip';
+        let nearActVillage = false;
+        for (let vi = 0; vi < actVillages.length; vi++) {
+          const vh = actVillages[vi];
+          const vdx = mx - vh.x, vdy = my - vh.y;
+          if (vdx * vdx + vdy * vdy < 290 * 290) { nearActVillage = true; break; }
+        }
+        const mdx = mx - mhC.x, mdy = my - mhC.y;
+        const dCore2 = mdx * mdx + mdy * mdy;
+        if (!nearActVillage && dCore2 > 180 * 180 && ws > this.builtR) return 'skip';
 
-        const mhC = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
-        const dCore = Math.hypot(mx - mhC.x, my - mhC.y);
-        if (dCore > 240 && s.tier !== 'major' && !s.hitCross && !this.gen.hasCrossRoadNear(mx, my, s.road.id, 72)) {
-          return 'skip';
+        if (dCore2 > 240 * 240 && s.tier !== 'major' && !s.hitCross) {
+          if (!this.gen.hasCrossRoadNear(mx, my, s.road.id, 72)) return 'skip';
+          s.hitCross = true;
         }
         if (mw && mw.innerPoly && mw.outerPoly) {
           const aIn = window.PolyClip.pointInConvexPoly(s.a.x, s.a.y, mw.innerPoly);
@@ -806,7 +884,7 @@
             }
             const angSk = Math.atan2(my, mx);
             const skLim = 475 * (1 + 0.20 * Math.sin(angSk * 2 + this.field.seed * 0.73) + 0.13 * Math.cos(angSk * 3 - this.field.seed * 0.41));
-            const inOuterSkirt = dCore < skLim && s.tier === 'major';
+            const inOuterSkirt = dCore2 < skLim * skLim && s.tier === 'major';
             if (dOuterHub > 250 && !nearGateSuburb && !inOuterSkirt) return 'cancel';
           }
         }
@@ -1197,6 +1275,7 @@
               const existing = this.activeCorridors.find((c) => c.hubIdx === tr.hubIdx);
               if (existing) { existing.weight = 1.0; existing.activatedHub = true; }
               else this.activeCorridors.push({ x: oh.x, y: oh.y, weight: 1.0, hubIdx: tr.hubIdx, activatedHub: true });
+              this._corridorsVersion = (this._corridorsVersion || 0) + 1;
               this.gen.activateHubHorizon(oh);
             }
           }
@@ -1346,7 +1425,7 @@
       }
 
       // 扩张上限完全由科技树决定，不再由 T01-T04 阶段卡死！
-      const maxHorizon = hasBuild2 ? 0.72 : (hasMine ? 0.56 : (hasWood ? 0.44 : 0.30));
+      const maxHorizon = hasBuild2 ? 0.74 : (hasMine ? 0.60 : (hasWood ? 0.48 : 0.34));
 
       this._commitMedievalSegments();
       const builtNowMed = this._builtSegCount || 0;
@@ -1437,7 +1516,8 @@
      * 彻底移除旧版 T09/段数/直径硬门槛死锁！
      */
     _isHighwayDemandReady() {
-      return Boolean(this.tech && this.tech.hasUnlocked('e3_asphalt'));
+      const mat = this.getMainCityMaturity ? this.getMainCityMaturity() : null;
+      return Boolean(this.tech && this.tech.hasUnlocked('e3_asphalt') && mat && mat.readyForSubcenters);
     }
 
     _syncHighwaysFromNet() {
@@ -1570,10 +1650,37 @@
           break; // 逐月错峰激活卫星资源镇，保证蓝图与施工队平稳消化
         }
         this._maybeSpawnModernSubcenter();
+        const _mh0 = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+        for (const _sc of (this.subcenters || [])) {
+          if (_sc && _sc.level === 1 && !_sc._bridgeEnsured) {
+            _sc._bridgeEnsured = true;
+            this._ensureInterCenterRoadBridge(_sc, _mh0);
+            // v10.9.0 RL12 确保所有一级新区（含海湾高新CBD与天河新区）都拥有完整二级骨架种子，绝不沦为三级城中村！
+            if (this.gen && this.gen._hCfgs) {
+              this.gen._hCfgs.major.maxRoads += 85;
+              this.gen._hCfgs.arterial.maxRoads += 155;
+              for (let _ri = 0; _ri < 6; _ri++) {
+                const _ra = (_ri / 6) * Math.PI * 2 + 0.2;
+                const _rx = _sc.x + Math.cos(_ra) * 320, _ry = _sc.y + Math.sin(_ra) * 320;
+                if (!this.field.inPlayerZone(_rx, _ry, 20)) {
+                  this.gen._spawnHorizonStream(_rx, _ry, _ri % 2 === 0, 'major', true, 0);
+                  this.gen._spawnHorizonStream(_rx, _ry, _ri % 2 === 1, 'arterial', true, 0);
+                }
+                const _ox = _sc.x + Math.cos(_ra + 0.35) * 640, _oy = _sc.y + Math.sin(_ra + 0.35) * 640;
+                if (!this.field.inPlayerZone(_ox, _oy, 20)) {
+                  this.gen._spawnHorizonStream(_ox, _oy, _ri % 2 === 0, 'arterial', true, 0);
+                  this.gen._spawnHorizonStream(_ox, _oy, _ri % 2 === 1, 'arterial', true, 0);
+                }
+              }
+              this._ingestPlanned(this.gen.expandHorizonTo(Math.max(this.horizonR || 0.85, 0.92), this.activeCorridors || []));
+            }
+          }
+        }
       }
 
       // 科技 + 真实建材驱动高速公路逐段施工（必须解锁 e3_asphalt，且每步消耗真实 沥青+混凝土+钢材！）
-      if (hasAsphaltHw) {
+      const mainReadyForHw = Boolean(this.getMainCityMaturity && this.getMainCityMaturity().readyForSubcenters);
+      if (hasAsphaltHw && mainReadyForHw) {
         if (this.field.highwayNet.plannedCorridors.length > 0) {
           let canBuildHw = this._fastOneShot;
           if (!canBuildHw && this.economy) {
@@ -1837,6 +1944,157 @@
       }
     }
 
+    /** v10.5.0 主城区成熟度与新旧双工业区就绪评估（>=65% 才爆发式规划新区/副中心） */
+    /**
+     * v10.9.0 RL14：确保新立项一级中心（如高新区）与主城已建二级路网之间存在真实连续的二级主干桥梁通道，
+     * 杜绝隔海/隔河孤岛导致货车无法跨区通行。
+     */
+    _ensureInterCenterRoadBridge(sc, mainHub) {
+      if (!sc || !mainHub) return;
+      let bestPt = { x: mainHub.x, y: mainHub.y };
+      let bestD = Math.hypot(sc.x - mainHub.x, sc.y - mainHub.y);
+      for (const r of (this.timedRoads || [])) {
+        if (!r || !r.pts || r.pts.length < 2) continue;
+        if (r.tier !== 'major' && r.tier !== 'arterial') continue;
+        for (let i = 0; i < r.pts.length; i += 3) {
+          const p = r.pts[i];
+          if (!p || p.birthT > 0.5) continue;
+          const d = Math.hypot(p.x - sc.x, p.y - sc.y);
+          if (d < bestD && d > 180) {
+            bestD = d;
+            bestPt = { x: p.x, y: p.y };
+          }
+        }
+      }
+      const dx = sc.x - bestPt.x, dy = sc.y - bestPt.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 120) return;
+      const steps = Math.max(4, Math.ceil(len / 48));
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        pts.push({
+          x: bestPt.x + dx * t,
+          y: bestPt.y + dy * t,
+          birthT: 1,
+        });
+      }
+      const roadObj = {
+        id: `bridge_p1_${sc.id}_${this.totalMonths || 0}`,
+        tier: 'major',
+        pts,
+        priority: 0,
+        isInterCenterBridge: true,
+        isTownAccessRoad: true,
+      };
+      this.timedRoads.push(roadObj);
+      const bridgeSegs = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        bridgeSegs.push({
+          road: roadObj,
+          a: pts[i],
+          b: pts[i + 1],
+          tier: 'major',
+          state: 'planned',
+          bldDone: false,
+          isTownAccessRoad: true,
+          isInterCenterBridge: true,
+          _batchReleased: true,
+          _ringLocked: false,
+          plannedMonth: this.totalMonths || 0,
+        });
+      }
+      this._ingestPlanned(bridgeSegs);
+    }
+
+    _recordBpTrend() {
+      if (!this._bpTrendHistory) this._bpTrendHistory = [];
+      const m = this.totalMonths || 0;
+      const last = this._bpTrendHistory[this._bpTrendHistory.length - 1];
+      if (last && m - last.m < 2 && m !== 0) return;
+      const glob = this.getGlobalBuiltRatio ? this.getGlobalBuiltRatio() : { totalBuilt: 0, blue: 0, purple: 0 };
+      this._bpTrendHistory.push({
+        m,
+        built: glob.totalBuilt || 0,
+        blue: glob.blue || 0,
+        purple: glob.purple || 0,
+      });
+      if (this._bpTrendHistory.length > 260) {
+        this._bpTrendHistory = this._bpTrendHistory.filter((_, idx) => idx % 2 === 0 || idx === this._bpTrendHistory.length - 1);
+      }
+    }
+
+    getMainCityMaturity() {
+      const pf = this.playerFactory;
+      const oldIndReady = Boolean(pf && pf.oldIndustrialZone && pf.oldIndustrialZone.active);
+      const newIndReady = Boolean(this.isMedieval || (pf && pf.newIndustrialZone && pf.newIndustrialZone.active));
+      const archLen = (this.medievalRoadsArchive && this.medievalRoadsArchive.length) || 0;
+      const segs = this.plannedSegments || [];
+      const matSig = `${this.totalMonths}|${this._builtSegCount || 0}|${this._archivedBuiltSegCount || 0}|${segs.length}|${this._cacheEpoch || 0}|${this.isMedieval ? 1 : 0}|${oldIndReady ? 1 : 0}|${newIndReady ? 1 : 0}|${archLen}`;
+      if (this._maturityCache && this._maturityCacheSig === matSig) {
+        return this._maturityCache;
+      }
+      const mh = (this.field && this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
+      // v10.6.0 100% 诚实主城成熟度：绝不截断分母，严格按主城核心(1.95km)真实已建段数 / 全部已建+未建蓝图段数计算！
+      const coreR = 1950;
+      const coreR2 = coreR * coreR;
+      let built = 0, planned = 0;
+      const arch = this.medievalRoadsArchive || [];
+      for (let i = 0; i < arch.length; i++) {
+        const r = arch[i];
+        if (!r || !r.pts || r.pts.length < 2) continue;
+        const p0 = r.pts[0];
+        const dx = p0.x - mh.x, dy = p0.y - mh.y;
+        if (dx * dx + dy * dy <= coreR2) built += (r.pts.length - 1);
+      }
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (!s || !s.a || !s.b || s.state === 'cancelled') continue;
+        const mx = (s.a.x + s.b.x) * 0.5 - mh.x;
+        const my = (s.a.y + s.b.y) * 0.5 - mh.y;
+        if (mx * mx + my * my > coreR2) continue;
+        if (s.state === 'built') built++;
+        else if (s.state === 'planned') planned++;
+      }
+      const total = Math.max(1, built + planned);
+      const pct = built / total;
+      const modernAge = this.totalMonths - (this._eraModernStartMonth || 0);
+      if (!this.isMedieval && modernAge >= 12 && total >= 1800 && pct >= 0.65) this._mainCityEverReached65 = true;
+      const readyForSubcenters = Boolean((this._mainCityEverReached65 || (modernAge >= 12 && total >= 1800 && pct >= 0.65)) && oldIndReady && newIndReady);
+      const res = {
+        built, planned, total, pct,
+        oldIndReady, newIndReady,
+        everReached65: Boolean(this._mainCityEverReached65),
+        readyForSubcenters,
+      };
+      this._maturityCacheSig = matSig;
+      this._maturityCache = res;
+      return res;
+    }
+
+    /** v10.6.0 全图真实建成率（含归档老路）：built / (built + blue + purple) */
+    getGlobalBuiltRatio() {
+      let archBuilt = 0;
+      const arch = this.medievalRoadsArchive || [];
+      for (let i = 0; i < arch.length; i++) {
+        const r = arch[i];
+        if (r && r.pts && r.pts.length >= 2) archBuilt += (r.pts.length - 1);
+      }
+      let builtPlan = 0, blue = 0, purple = 0;
+      const segs = this.plannedSegments || [];
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (!s || s.state === 'cancelled') continue;
+        if (s.state === 'built') builtPlan++;
+        else if (s.state === 'planned') {
+          if (s._batchReleased) blue++; else purple++;
+        }
+      }
+      const totalBuilt = archBuilt + builtPlan;
+      const totalAll = Math.max(1, totalBuilt + blue + purple);
+      return { totalBuilt, builtPlan, blue, purple, totalAll, ratio: totalBuilt / totalAll };
+    }
+
     _maybeSpawnModernSubcenter() {
       const st = this.field._runStoch || {};
       const primaryTarget = Math.max(2, (this.field.randConfig && this.field.randConfig.subcenterPersona && st.primaryExtraTarget) ? st.primaryExtraTarget : 2);
@@ -1857,6 +2115,11 @@
       const hasPrimary2 = Boolean(tech && tech.hasUnlocked('e2_power1'));
       const hasPrimary3 = Boolean(tech && tech.hasUnlocked('e3_city_recycle'));
       if (!hasBuild3) return;
+      // v10.5.0 自然发展时序：主城区完成度 >= 65% 且新旧双工业区均已就绪后，才具备余力爆发式立项发展新区/副中心！
+      if (!this._fastOneShot) {
+        const mat = this.getMainCityMaturity();
+        if (!mat.readyForSubcenters) return;
+      }
       let canLaunchPrimary = false;
       if (curPrimary.length === 0 && primaryTarget >= 1) canLaunchPrimary = hasPrimary2;
       else if (curPrimary.length === 1 && primaryTarget >= 2) canLaunchPrimary = hasPrimary3;
@@ -1877,6 +2140,7 @@
         const tm = this.field.terrain;
         if (tm && tm.isFeatureBlocked && tm.isFeatureBlocked(x, y, padPark)) return false;
         if (tm && tm.bayField && tm.bayField.active && tm.bayField.isRoadBlocked(x, y, padPark)) return false;
+        if (this.field.isDryLandSpot && !this.field.isDryLandSpot(x, y, isPrimary ? 160 : 120)) return false;
         // 严禁落在高速立交（400m内）或高速主线（300m内）上！（v9.12 走空间哈希 O(1) 检测，告别暴力遍历 88 条高速！）
         for (let i = 0; i < (this.timedInterchanges || []).length; i++) {
           const ic = this.timedInterchanges[i];
@@ -1936,30 +2200,29 @@
           if (this.eventBus) this.eventBus.emit('CENTER_PLANNED', { id: sc1.id, level: 1, x: sc1.x, y: sc1.y, radius: 3375, eta: sc1.eta });
           this._hwPlanNextTryMonth = this.totalMonths;
           // v9.6 为每个一级中心（高新区/天府新区）分配独立的完整城市级建设配额，绝不因主城占满上限而“舍不得建”！
+          // v10.9.0 RL12 高新区/一级中心独立受保护的二级骨架配额：先闭合主干与次干网格，严禁抢先倾倒三级路变城中村！
           if (this.gen && this.gen._hCfgs) {
-            this.gen._hCfgs.major.maxRoads += 520;
-            this.gen._hCfgs.arterial.maxRoads += 780;
-            this.gen._hCfgs.minor.maxRoads += 1500;
+            // 配额统一由 _bridgeEnsured 分配，此处仅补 minor 预算，杜绝重复叠加！
+            this.gen._hCfgs.minor.maxRoads += 2600;
           }
           this.gen.activateHubHorizon({ x: sc1.x, y: sc1.y, role: 'primary_center' });
-          // 1. 核心三级高密填充 + 外围二级稀疏探索多方位起爆点
           for (let ring = 0; ring < 6; ring++) {
             const ra = (ring / 6) * Math.PI * 2 + 0.25;
-            const rx = sc1.x + Math.cos(ra) * 380, ry = sc1.y + Math.sin(ra) * 380;
+            const rx = sc1.x + Math.cos(ra) * 340, ry = sc1.y + Math.sin(ra) * 340;
             if (!this.field.inPlayerZone(rx, ry, 20)) {
               this.gen._spawnHorizonStream(rx, ry, ring % 2 === 0, 'major', true, 0);
               this.gen._spawnHorizonStream(rx, ry, ring % 2 === 1, 'arterial', true, 0);
-              this.gen._spawnHorizonStream(rx, ry, true, 'minor', true, 0);
             }
-            const ox = sc1.x + Math.cos(ra + 0.3) * 860, oy = sc1.y + Math.sin(ra + 0.3) * 860;
+            const ox = sc1.x + Math.cos(ra + 0.3) * 780, oy = sc1.y + Math.sin(ra + 0.3) * 780;
             if (!this.field.inPlayerZone(ox, oy, 20)) {
               this.gen._spawnHorizonStream(ox, oy, ring % 2 === 0, 'major', true, 0);
+              this.gen._spawnHorizonStream(ox, oy, ring % 2 === 1, 'arterial', true, 0);
             }
           }
           this.gen._spawnHorizonStream(sc1.x, sc1.y, true, 'arterial', true, 0);
           this.gen._spawnHorizonStream(sc1.x, sc1.y, false, 'arterial', true, 0);
-          this.gen._spawnHorizonStream(sc1.x + 40, sc1.y + 40, true, 'minor', true, 0);
-          this.gen._spawnHorizonStream(sc1.x - 40, sc1.y - 40, false, 'minor', true, 0);
+          // v10.9.0 RL14 强制修建跨区/跨湾二级主干桥梁联络线，确保高新区/天河新区与主城 100% 真实道路连通（货车可达）！
+          this._ensureInterCenterRoadBridge(sc1, mainHub);
           // 2. 主动播撒一条指向主城核的一级连通走廊干道种子
           const cdx = mainHub.x - sc1.x, cdy = mainHub.y - sc1.y;
           const clen = Math.hypot(cdx, cdy) || 1;
@@ -2179,26 +2442,35 @@
                 upgraded: Boolean(wantAsphaltIn && hasAsphaltTech && this._fastOneShot),
                 needsAsphaltUpgrade: Boolean(wantAsphaltIn && hasAsphaltTech && !this._fastOneShot),
                 asphaltUpgraded: wantAsphaltIn ? new Uint8Array(segCntIn).fill((hasAsphaltTech && this._fastOneShot) ? 1 : 0) : null,
+                roadGrade: wantAsphaltIn ? new Uint8Array(segCntIn).fill((hasAsphaltTech && this._fastOneShot) ? 2 : (this.tech && this.tech.hasUnlocked('e2_build3') && this._fastOneShot ? 1 : 0)) : null,
+                targetGrade: wantAsphaltIn ? (hasAsphaltTech ? 2 : (this.tech && this.tech.hasUnlocked('e2_build3') ? 1 : 0)) : 0,
+                needsRoadUpgrade: Boolean(wantAsphaltIn && !this._fastOneShot && this.tech && (this.tech.hasUnlocked('e2_build3') || hasAsphaltTech)),
                 upgradePriority: (r.tier === 'major' ? 3 : r.tier === 'arterial' ? 2 : 1) + (preserved ? -5 : 0),
               });
-            } else if (outerMode === 'inherit_arterial' && (r.tier === 'major' || r.tier === 'arterial')) {
-              // 城外旧郊主干/次干沿用，待解锁 e3_asphalt 后逐段翻修为现代沥青路
+            } else {
+              // v10.2.1 铁律：严禁在中世纪→现代转型时删除任何已建道路！
+              // 城外主干/次干/资源小镇联络土路/村镇十字路与已建微巷 100% 完整归档保留，绝不突然消失！
+              const isSkelOrAccess = Boolean(r.tier === 'major' || r.tier === 'arterial' || r.isTownAccessRoad || r.isTownCoreCross);
               const segCntOut = Math.max(1, cur.length - 1);
               this.medievalRoadsArchive.push({
                 id: `med_outer_up_${this.medievalRoadsArchive.length}`,
-                tier: 'major',
+                tier: isSkelOrAccess ? (r.tier === 'major' ? 'major' : 'arterial') : 'minor',
                 pts: cur.map((pt) => ({ x: pt.x, y: pt.y, birthT: 0, state: 'built' })),
                 eraTag: 'inherited_outer',
                 insideWall: false,
                 preservedHistoric: false,
-                upgraded: Boolean(hasAsphaltTech && this._fastOneShot),
-                needsAsphaltUpgrade: Boolean(hasAsphaltTech && !this._fastOneShot),
-                asphaltUpgraded: new Uint8Array(segCntOut).fill((hasAsphaltTech && this._fastOneShot) ? 1 : 0),
-                upgradePriority: 2,
+                isTownAccessRoad: Boolean(r.isTownAccessRoad),
+                isTownCoreCross: Boolean(r.isTownCoreCross),
+                upgraded: Boolean(isSkelOrAccess && hasAsphaltTech && this._fastOneShot),
+                needsAsphaltUpgrade: Boolean(isSkelOrAccess && hasAsphaltTech && !this._fastOneShot),
+                asphaltUpgraded: isSkelOrAccess ? new Uint8Array(segCntOut).fill((hasAsphaltTech && this._fastOneShot) ? 1 : 0) : null,
+                roadGrade: isSkelOrAccess ? new Uint8Array(segCntOut).fill((hasAsphaltTech && this._fastOneShot) ? 2 : (this.tech && this.tech.hasUnlocked('e2_build3') && this._fastOneShot ? 1 : 0)) : null,
+                targetGrade: isSkelOrAccess ? (hasAsphaltTech ? 2 : (this.tech && this.tech.hasUnlocked('e2_build3') ? 1 : 0)) : 0,
+                needsRoadUpgrade: Boolean(isSkelOrAccess && !this._fastOneShot && this.tech && (this.tech.hasUnlocked('e2_build3') || hasAsphaltTech)),
+                upgradePriority: isSkelOrAccess ? 2 : 1,
               });
-              inheritedOuterSeeds.push({ x: mid.x, y: mid.y });
+              if (isSkelOrAccess) inheritedOuterSeeds.push({ x: mid.x, y: mid.y });
             }
-            // clear_regrid 模式或城外零散微巷：直接拆除，交由现代网格紧贴非圆城墙重划
           }
           cur = [];
         };
@@ -2208,6 +2480,9 @@
         }
         flush();
       }
+
+      this._builtCacheDirty = true;
+      this._cacheEpoch = (this._cacheEpoch || 0) + 1;
 
       // 2.5 v6.2 中世纪商道升级：城墙内保留中世纪石板古道，城墙外土路自动升级为现代二级道路（arterial 次干道）！
       this.upgradedTradeRoads = [];
@@ -2275,9 +2550,10 @@
         this.field.addGrid(og.x, og.y, og.radius, og.decay, og.deg);
       }
 
-      // 5. 初始化现代城外增量流线生成器，并将沿用的中世纪城外道路/环城大道/升格商道注册进 SpatialGrid（彻底杜绝现代网格直接压在旧小镇路上！）
-      this.plannedSegments = [];
-      this.activePlannedSegments = [];
+      // 5. 初始化现代城外增量流线生成器，保留全部已有未建蓝图（v10.5.0 全量紫蓝图跨时代零消失、零几何突变！）
+      const keptUnbuilt = (this.plannedSegments || []).filter((s) => s && s.state === 'planned' && s.a && s.b);
+      this.plannedSegments = keptUnbuilt;
+      this.activePlannedSegments = keptUnbuilt.slice();
       this._builtRoadIds = new Set();
       this._archivedBuiltSegCount = (this._archivedBuiltSegCount || 0) + (this._builtSegCount || 0);
       this._archivedSkeletonCount = (this._archivedSkeletonCount || 0) + (this._builtSkeletonCount || 0);
@@ -2468,10 +2744,12 @@
     }
 
     ensureRoadGraph() {
-      if (this._graphDirty) {
+      const sig = `${this._builtSegCount || 0}|${this._archivedBuiltSegCount || 0}|${(this.timedHighways && this.timedHighways.length) || 0}|${(this.tradeRoads && this.tradeRoads.length) || 0}|${(this.playerRoads && this.playerRoads.length) || 0}|${this._cacheEpoch || 0}|${this.isMedieval ? 1 : 0}`;
+      if (this._graphDirty && (this._graphBuiltSig !== sig || !this.roadGraph.nodes.length)) {
         this.roadGraph.buildFromSim(this);
-        this._graphDirty = false;
+        this._graphBuiltSig = sig;
       }
+      this._graphDirty = false;
       return this.roadGraph;
     }
 

@@ -1806,6 +1806,10 @@
           const ag = this.tripAgents[i];
           if (ag.state === 'at_work' || ag.state === 'at_home' || ag.state === 'staying' || ag.state === 'resting') continue; // 正在室内上班/购物/卸货！
           if (ag.mode === 'ped' && !showPeds) continue;
+          // v10.8.0 严禁在被当前视图层级隐藏的道路上绘制行人/车辆（彻底根除空地虚空走人！）
+          const vStage = (renderer && typeof renderer.viewStage === 'number') ? renderer.viewStage : 3;
+          if (vStage < 3 && ag.curTier === 'minor') continue;
+          if (vStage < 2 && ag.curTier === 'arterial') continue;
           if (ag.x < vx0 || ag.x > vx1 || ag.y < vy0 || ag.y > vy1) continue;
           const sp = renderer.worldToScreen(ag.x, ag.y);
           if (ag.mode === 'ped') pedPts.push(sp.x, sp.y);
@@ -1920,7 +1924,8 @@
       // 4. 火车：橙色矩形条（严格要求铁路已建成且机车厂已造出至少 1 台机车！）
       const allRailLines = [];
       const craftedLocos = (sim && sim.economy && sim.economy.craftedFleet) ? Math.floor(sim.economy.craftedFleet.locomotive || 0) : 0;
-      if (sim && !sim.isMedieval && craftedLocos > 0 && sim.railNet && sim.railNet.showRail !== false && sim.railNet.lines) {
+      const hasTrainTech = Boolean(!sim || !sim.tech || sim.tech.hasUnlocked('e2_train'));
+      if (sim && !sim.isMedieval && hasTrainTech && craftedLocos > 0 && sim.railNet && sim.railNet.showRail !== false && sim.railNet.lines) {
         for (const rl of sim.railNet.lines) {
           if (rl && rl.state === 'built') allRailLines.push(rl);
         }
@@ -1960,7 +1965,8 @@
       // 5. 轮船/轮渡：黄色厚矩形（严格要求港口解锁且造船坞已建造出至少 1 艘船只！）
       let shipCount = 0;
       const craftedShips = (sim && sim.economy && sim.economy.craftedFleet) ? Math.floor(sim.economy.craftedFleet.ship || 0) : 0;
-      if (sim && craftedShips > 0 && sim.maritimeNet && sim.maritimeNet.showMaritime !== false && sim.maritimeNet.lanes && sim.maritimeNet.lanes.length) {
+      const hasSteelShipTech = Boolean(!sim || !sim.tech || sim.tech.hasUnlocked('e2_steelship'));
+      if (sim && hasSteelShipTech && craftedShips > 0 && sim.maritimeNet && sim.maritimeNet.showMaritime !== false && sim.maritimeNet.lanes && sim.maritimeNet.lanes.length) {
         const sLenPx = Math.max(11, Math.min(26, 36 * z));
         const sWidPx = Math.max(6.8, Math.min(16, 21 * z));
         for (let li = 0; li < sim.maritimeNet.lanes.length && shipCount < craftedShips; li++) {
