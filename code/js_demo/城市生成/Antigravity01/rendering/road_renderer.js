@@ -66,6 +66,8 @@
       this.showHeatmap = false;
       this.showFuncHeatmap = false;
       this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
+      this.showResourceView = false;
+      this.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
       this.showHandles = false; // 默认关闭张量场手柄，防止误触拖拽重置城市
       this.showZoningMap = true;
       this.trafficBlueprintMode = false; // v9.41.2 深蓝交通蓝图预览视图
@@ -221,23 +223,29 @@
         if (wf.mirrorFlipWest) {
           ctx.translate(w * 0.5, 0); ctx.scale(-1, 1); ctx.translate(-w * 0.5, 0);
           this.cam.x = -wf.mirrorShiftX - origCamX;
+          this._mirrorFlipX = true;
         } else {
           this.cam.x = origCamX + wf.mirrorShiftX;
+          this._mirrorFlipX = false;
         }
         this._mirrorSide = 'W';
         this._renderCityLayersOnly(ctx, st, z, isBpFocus, true);
+        this._mirrorFlipX = false;
         ctx.restore();
         // 绘出右半城(东岸)
         ctx.save();
         ctx.beginPath(); ctx.rect(Math.min(w, straitR - 2), 0, Math.max(0, w - straitR + 2), h); ctx.clip();
         if (wf.mirrorFlipWest) {
           this.cam.x = origCamX - wf.mirrorShiftX;
+          this._mirrorFlipX = false;
         } else {
           ctx.translate(w * 0.5, 0); ctx.scale(-1, 1); ctx.translate(-w * 0.5, 0);
           this.cam.x = wf.mirrorShiftX - origCamX;
+          this._mirrorFlipX = true;
         }
         this._mirrorSide = 'E';
         this._renderCityLayersOnly(ctx, st, z, isBpFocus, true);
+        this._mirrorFlipX = false;
         ctx.restore();
         this.cam.x = origCamX;
         this._mirrorSide = '';
@@ -280,6 +288,12 @@
       // 2.5 v9.19 百度地图风格连续平滑「吸引度热力图」（基于 160² 第二自然吸引势场，零圆圈硬叠！）
       if (this.showHeatmap) this._drawAttractionHeatmap(ctx, z);
       if (this.showFuncHeatmap) this._drawFuncHeatmap(ctx, z);
+      if (!isMirrorPass && this.showResourceView && this.field && this.field.resourceMap) {
+        this.field.resourceMap.renderResourceOverlay(this, this.resourceViewLayers);
+      }
+      if (!isBpFocus && this.field && this.field.resourceMap) {
+        this.field.resourceMap.renderAgriRoads(this);
+      }
 
       // 3. 可选张量十字场
       if (this.showCrossField) this._drawCrossField(ctx, st, z);
@@ -869,7 +883,9 @@
 
     _drawPlannedBlueprints(ctx, st, z) {
       const segs = this.sim.activePlannedSegments || this.sim.plannedSegments;
-      if (!segs || !segs.length) return;
+      const dorm = this.sim._dormantPlannedSegments;
+      const isDbg = Boolean(this.blueprintDebugMode || this.blueprintFocusMode);
+      if ((!segs || !segs.length) && (!isDbg || !dorm || !dorm.length)) return;
       const cw = this.canvas.width, ch = this.canvas.height;
       const cx0 = cw * 0.5 - this.cam.x * z;
       const cy0 = ch * 0.5 - this.cam.y * z;
@@ -879,25 +895,28 @@
       const vMinY = this.cam.y - (ch * 0.5) / z - padW;
       const vMaxY = this.cam.y + (ch * 0.5) / z + padW;
       const fastOne = Boolean(this.sim._fastOneShot);
-      const isDbg = Boolean(this.blueprintDebugMode || this.blueprintFocusMode);
-      const isFocus = Boolean(this.blueprintFocusMode);
 
-      // v10.4.0 蓝图算法Debug视图：不考虑资源/批次门控，先用【亮紫色】画出全部未规划潜路（与真实灰色路面严格区分），再用【亮蓝虚线】画已规划蓝图！
+      // v10.4.0 蓝图算法Debug视图：不考虑资源/批次门控，先用【亮紫色】画出全部未规划潜路（含休眠池），再用【亮蓝虚线】画已规划蓝图！
       if (isDbg) {
         ctx.save();
         ctx.lineCap = 'round';
         ctx.beginPath();
         let unregCnt = 0;
-        for (let i = 0; i < segs.length; i++) {
-          const s = segs[i];
-          if (s.state !== 'planned' || s._batchReleased) continue;
-          const a = s.a, b = s.b;
-          if ((a.x < vMinX && b.x < vMinX) || (a.x > vMaxX && b.x > vMaxX) ||
-              (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
-          ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
-          ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
-          unregCnt++;
-        }
+        const tracePurpleList = (list) => {
+          if (!list) return;
+          for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (s.state !== 'planned' || s._batchReleased) continue;
+            const a = s.a, b = s.b;
+            if ((a.x < vMinX && b.x < vMinX) || (a.x > vMaxX && b.x > vMaxX) ||
+                (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
+            ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
+            ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
+            unregCnt++;
+          }
+        };
+        tracePurpleList(segs);
+        tracePurpleList(dorm);
         if (unregCnt > 0) {
           ctx.strokeStyle = 'rgba(168, 85, 247, 0.88)';
           ctx.lineWidth = Math.max(1.8, 3.0 * z);
@@ -906,10 +925,12 @@
         ctx.restore();
       }
 
+      if (!segs || !segs.length) return;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
+      let blueCnt = 0;
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i];
         if (s.state !== 'planned' || (!s._batchReleased && !fastOne)) continue;
@@ -920,13 +941,16 @@
             (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
         ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
         ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
+        blueCnt++;
       }
-      ctx.strokeStyle = isDbg ? 'rgba(56, 189, 248, 0.55)' : st.blueprintGlow;
-      ctx.lineWidth = isDbg ? Math.max(4.5, 6.5 * z) : Math.max(3.2, 5.4 * z);
-      ctx.stroke();
-      ctx.strokeStyle = isDbg ? '#0ea5e9' : st.blueprint;
-      ctx.lineWidth = isDbg ? Math.max(2.0, 3.0 * z) : Math.max(1.3, 2.1 * z);
-      ctx.stroke();
+      if (blueCnt > 0) {
+        ctx.strokeStyle = isDbg ? 'rgba(56, 189, 248, 0.55)' : st.blueprintGlow;
+        ctx.lineWidth = isDbg ? Math.max(4.5, 6.5 * z) : Math.max(3.2, 5.4 * z);
+        ctx.stroke();
+        ctx.strokeStyle = isDbg ? '#0ea5e9' : st.blueprint;
+        ctx.lineWidth = isDbg ? Math.max(2.0, 3.0 * z) : Math.max(1.3, 2.1 * z);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -1681,7 +1705,8 @@
             ctx.strokeStyle = '#34d399'; ctx.lineWidth = 1;
             ctx.strokeRect(px - tw * 0.5, py - 22, tw, 15);
             ctx.fillStyle = '#ecfdf5';
-            ctx.fillText(lbl, px, py - 14.5);
+            if (this._mirrorFlipX) { ctx.save(); ctx.translate(px, py - 14.5); ctx.scale(-1, 1); ctx.fillText(lbl, 0, 0); ctx.restore(); }
+            else ctx.fillText(lbl, px, py - 14.5);
           }
         }
       }
@@ -1752,7 +1777,9 @@
             const jct = jcts[ji];
             const px = cx0 + jct.x * z, py = cy0 + jct.y * z;
             if (px < -60 || px > cw + 60 || py < -60 || py > ch + 60) continue;
-            ctx.fillText(jct.jctType === '4way' ? '4向' : jct.jctType === '3way' ? '3向' : `${jct.degree}向`, px, py);
+            const jLbl = jct.jctType === '4way' ? '4向' : jct.jctType === '3way' ? '3向' : `${jct.degree}向`;
+            if (this._mirrorFlipX) { ctx.save(); ctx.translate(px, py); ctx.scale(-1, 1); ctx.fillText(jLbl, 0, 0); ctx.restore(); }
+            else ctx.fillText(jLbl, px, py);
           }
         }
       }

@@ -15,38 +15,61 @@
     return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
   }
 
+  // [OPEN-15] 零对象分配 TypedArray 最小堆（消除 MSA Dijkstra 百万次 {k,v} GC 抖动！）
   class MinHeap {
-    constructor() { this.a = []; }
-    get size() { return this.a.length; }
+    constructor(cap = 4096) {
+      this._k = new Float64Array(cap);
+      this._v = new Int32Array(cap);
+      this._n = 0;
+      this._popRes = { k: 0, v: 0 };
+    }
+    get size() { return this._n; }
+    clear() { this._n = 0; }
+    _grow() {
+      const nc = this._k.length << 1;
+      const nk = new Float64Array(nc);
+      const nv = new Int32Array(nc);
+      nk.set(this._k);
+      nv.set(this._v);
+      this._k = nk;
+      this._v = nv;
+    }
     push(k, v) {
-      const a = this.a;
-      let i = a.length;
-      a.push({ k, v });
+      if (this._n >= this._k.length) this._grow();
+      let i = this._n++;
+      const kk = this._k, vv = this._v;
+      kk[i] = k;
+      vv[i] = v;
       while (i > 0) {
         const p = (i - 1) >> 1;
-        if (a[p].k <= a[i].k) break;
-        const t = a[p]; a[p] = a[i]; a[i] = t;
+        if (kk[p] <= kk[i]) break;
+        const tk = kk[p]; kk[p] = kk[i]; kk[i] = tk;
+        const tv = vv[p]; vv[p] = vv[i]; vv[i] = tv;
         i = p;
       }
     }
     pop() {
-      const a = this.a;
-      if (!a.length) return null;
-      const top = a[0];
-      const last = a.pop();
-      if (a.length) {
-        a[0] = last;
-        let i = 0, n = a.length;
+      if (!this._n) return null;
+      const kk = this._k, vv = this._v;
+      const topK = kk[0], topV = vv[0];
+      const n = --this._n;
+      if (n > 0) {
+        kk[0] = kk[n];
+        vv[0] = vv[n];
+        let i = 0;
         while (true) {
           let l = (i << 1) + 1, r = l + 1, s = i;
-          if (l < n && a[l].k < a[s].k) s = l;
-          if (r < n && a[r].k < a[s].k) s = r;
+          if (l < n && kk[l] < kk[s]) s = l;
+          if (r < n && kk[r] < kk[s]) s = r;
           if (s === i) break;
-          const t = a[s]; a[s] = a[i]; a[i] = t;
+          const tk = kk[s]; kk[s] = kk[i]; kk[i] = tk;
+          const tv = vv[s]; vv[s] = vv[i]; vv[i] = tv;
           i = s;
         }
       }
-      return top;
+      this._popRes.k = topK;
+      this._popRes.v = topV;
+      return this._popRes;
     }
   }
 
@@ -510,7 +533,7 @@
 
       const getNode = (x, y) => {
         const kx = Math.round(x / SNAP), ky = Math.round(y / SNAP);
-        const key = `${kx}_${ky}`;
+        const key = ((kx + 16384) * 32768) + (ky + 16384);
         let id = nodeMap.get(key);
         if (id === undefined) {
           id = nodes.length;
@@ -633,12 +656,13 @@
         }
       }
 
-      // Degree-1 junction/ramp stitching
+      // Degree-1 junction/ramp stitching (integer spatial key + reuse nGrid for O(1) snapToNode)
       const SCELL = 72;
       const nGrid = new Map();
       for (let i = 0; i < nodes.length; i++) {
         if (!nodes[i].out.length) continue;
-        const k = `${Math.floor(nodes[i].x / SCELL)}_${Math.floor(nodes[i].y / SCELL)}`;
+        const gx = Math.floor(nodes[i].x / SCELL), gy = Math.floor(nodes[i].y / SCELL);
+        const k = ((gx + 8192) << 14) | (gy + 8192);
         let b = nGrid.get(k);
         if (!b) { b = []; nGrid.set(k, b); }
         b.push(i);
@@ -649,8 +673,9 @@
         const gx = Math.floor(nd.x / SCELL), gy = Math.floor(nd.y / SCELL);
         let bestJ = -1, bestD2 = 68 * 68;
         for (let dx = -1; dx <= 1; dx++) {
+          const kxHi = (gx + dx + 8192) << 14;
           for (let dy = -1; dy <= 1; dy++) {
-            const b = nGrid.get(`${gx + dx}_${gy + dy}`);
+            const b = nGrid.get(kxHi | (gy + dy + 8192));
             if (!b) continue;
             for (let m = 0; m < b.length; m++) {
               const j = b[m];
@@ -715,8 +740,25 @@
         if (q.length > bestCompSz) { bestCompSz = q.length; bestComp = cid; }
       }
 
+      // [OPEN-15] 优先查 nGrid 局部环带（<=420m），大幅削减 35×25000 线性扫表！
       const snapToNode = (wx, wy, maxD = 1600) => {
-        let best = -1, bestD2 = maxD * maxD;
+        const cgx = Math.floor(wx / SCELL), cgy = Math.floor(wy / SCELL);
+        let best = -1, bestD2 = Math.min(420, maxD) * Math.min(420, maxD);
+        for (let dx = -6; dx <= 6; dx++) {
+          const kxHi = (cgx + dx + 8192) << 14;
+          for (let dy = -6; dy <= 6; dy++) {
+            const b = nGrid.get(kxHi | (cgy + dy + 8192));
+            if (!b) continue;
+            for (let m = 0; m < b.length; m++) {
+              const i = b[m];
+              if (compId[i] !== bestComp) continue;
+              const d2 = (nodes[i].x - wx) * (nodes[i].x - wx) + (nodes[i].y - wy) * (nodes[i].y - wy);
+              if (d2 < bestD2) { bestD2 = d2; best = i; }
+            }
+          }
+        }
+        if (best >= 0 || maxD <= 420) return best;
+        bestD2 = maxD * maxD;
         for (let i = 0; i < nodes.length; i++) {
           if (compId[i] !== bestComp) continue;
           const d2 = (nodes[i].x - wx) * (nodes[i].x - wx) + (nodes[i].y - wy) * (nodes[i].y - wy);
@@ -821,6 +863,9 @@
         accumCar: new Float32Array(edges.length),
         accumTruck: new Float32Array(edges.length),
         accumPed: new Float32Array(edges.length),
+        distBuf: new Float64Array(nodes.length),
+        prevEdgeBuf: new Int32Array(nodes.length),
+        heap: new MinHeap(Math.max(4096, nodes.length)),
         iter: 0,
         maxIters: isWarmStart ? 2 : 3,
         isWarmStart,
@@ -902,23 +947,24 @@
       const nodes = sh.nodes, edges = sh.edges, n = nodes.length;
       if (!n) return;
       const srcNode = sh.zones[srcIdx].nodeId;
-      const dist = new Float64Array(n);
-      const prevEdge = new Int32Array(n);
+      const dist = sh.distBuf && sh.distBuf.length === n ? sh.distBuf : (sh.distBuf = new Float64Array(n));
+      const prevEdge = sh.prevEdgeBuf && sh.prevEdgeBuf.length === n ? sh.prevEdgeBuf : (sh.prevEdgeBuf = new Int32Array(n));
       dist.fill(1e12);
       prevEdge.fill(-1);
       dist[srcNode] = 0;
 
-      const heap = new MinHeap();
+      const heap = sh.heap || (sh.heap = new MinHeap(Math.max(4096, n)));
+      heap.clear();
       heap.push(0, srcNode);
       while (heap.size) {
         const cur = heap.pop();
-        const u = cur.v;
-        if (cur.k > dist[u] + 1e-6) continue;
+        const ck = cur.k, u = cur.v;
+        if (ck > dist[u] + 1e-6) continue;
         const outs = nodes[u].out;
         for (let i = 0; i < outs.length; i++) {
           const eid = outs[i];
           const e = edges[eid];
-          const nd = cur.k + e.tCur;
+          const nd = ck + e.tCur;
           if (nd < dist[e.v]) {
             dist[e.v] = nd;
             prevEdge[e.v] = eid;
@@ -1550,8 +1596,8 @@
       }
       const needInitial = (this.edges.length === 0 && built >= 6);
       const segDelta = Math.abs(built - this._lastBuiltSegs);
-      const rebuildSegTh = built > 2500 ? Math.max(240, this._lastBuiltSegs * 0.14) : Math.max(180, this._lastBuiltSegs * 0.12);
-      const rebuildCooldownMs = built > 2500 ? 6000 : 4000;
+      const rebuildSegTh = built > 4000 ? Math.max(600, this._lastBuiltSegs * 0.22) : (built > 2500 ? Math.max(300, this._lastBuiltSegs * 0.16) : Math.max(180, this._lastBuiltSegs * 0.12));
+      const rebuildCooldownMs = built > 4000 ? 12000 : (built > 2500 ? 7500 : 4000);
       if (needInitial || this._lastBuiltSegs < 0 || isMed !== this._lastEraFlag || hwCnt !== this._lastHwCount || segDelta >= rebuildSegTh) {
         const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         if (!this._shadow && (needInitial || now - this._lastRebuildTime > rebuildCooldownMs || this._lastBuiltSegs < 0)) {
@@ -1576,7 +1622,7 @@
           this._runShadowDijkstra(sh, sh.cursor);
           sh.cursor++;
           const elapsed = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - tStart;
-          if (elapsed >= 4.2) break;
+          if (elapsed >= 2.2) break;
         }
 
         if (sh.cursor >= sh.zones.length) {

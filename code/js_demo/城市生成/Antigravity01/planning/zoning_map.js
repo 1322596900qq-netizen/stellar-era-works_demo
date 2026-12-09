@@ -572,20 +572,14 @@
       }
     }
 
-    getPolygonAt(wx, wy) {
+    /**
+     * [OPEN-13 视觉=逻辑单一数据源]
+     * 严格只查询当前帧实际送入渲染的 this.polygons（经 this._spatialIdx），彻底废除隐形 _persistedSpatialIdx 旁路！
+     */
+    getVisiblePolygonAt(wx, wy) {
       const k = ((Math.floor(wx / 320) + 4096) << 13) | (Math.floor(wy / 320) + 4096);
       const arr = this._spatialIdx.get(k);
-      if (!arr) {
-        const pArr = this._persistedSpatialIdx ? this._persistedSpatialIdx.get(k) : null;
-        if (pArr) {
-          for (let i = 0; i < pArr.length; i++) {
-            const pq = pArr[i];
-            if (wx < pq.minX || wx > pq.maxX || wy < pq.minY || wy > pq.maxY) continue;
-            if (pointInPolyGeneral(wx, wy, pq.poly)) return pq;
-          }
-        }
-        return null;
-      }
+      if (!arr) return null;
       let fallback = null;
       for (let i = 0; i < arr.length; i++) {
         const p = this.polygons[arr[i]];
@@ -594,22 +588,18 @@
         if (pointInPolyGeneral(wx, wy, p.poly)) {
           if (p.isRoadQuarter && p.allowsMinor && !p.isPersistedFallback) return p;
           if (p.isRoadQuarter && p.allowsMinor) { if (!fallback || !fallback.allowsMinor) fallback = p; }
+          else if (p.isStreetRadiation && p.allowsMinor) { if (!fallback || (!fallback.isRoadQuarter && !fallback.allowsMinor)) fallback = p; }
           else if (p.isRoadQuarter) { if (!fallback || !fallback.isRoadQuarter) fallback = p; }
-          else if (p.isOuterStrip) { if (!fallback || (!fallback.isRoadQuarter && !fallback.isOuterStrip)) fallback = p; }
+          else if (p.isStreetRadiation) { if (!fallback || (!fallback.isRoadQuarter && !fallback.isStreetRadiation)) fallback = p; }
+          else if (p.isOuterStrip) { if (!fallback || (!fallback.isRoadQuarter && !fallback.isStreetRadiation && !fallback.isOuterStrip)) fallback = p; }
           else if (!fallback) fallback = p;
         }
       }
-      if (!fallback || !fallback.isRoadQuarter || !fallback.allowsMinor) {
-        const pArr = this._persistedSpatialIdx ? this._persistedSpatialIdx.get(k) : null;
-        if (pArr) {
-          for (let i = 0; i < pArr.length; i++) {
-            const pq = pArr[i];
-            if (wx < pq.minX || wx > pq.maxX || wy < pq.minY || wy > pq.maxY) continue;
-            if (pointInPolyGeneral(wx, wy, pq.poly)) return pq;
-          }
-        }
-      }
       return fallback;
+    }
+
+    getPolygonAt(wx, wy) {
+      return this.getVisiblePolygonAt(wx, wy);
     }
 
     getZoneAt(wx, wy) {
@@ -635,31 +625,28 @@
         const mw = field.medievalWallRef;
         if (Math.hypot(wx - mw.cx, wy - mw.cy) < (mw.radius || 380)) return true;
       }
-      const p = this.getPolygonAt(wx, wy);
+      const p = this.getVisiblePolygonAt(wx, wy);
       if (!p) return false;
-      return Boolean(p.isRoadQuarter && p.allowsMinor);
+      return Boolean((p.isRoadQuarter || p.isStreetRadiation) && p.allowsMinor);
     }
 
     updateFromSim(sim, force = false) {
       if (!sim || !sim.field) return;
       if (sim.skelCoverage) this._lastSkelCoverageRef = sim.skelCoverage;
       const field = sim.field;
-      const builtCnt = sim.stats ? sim.stats.builtSegs : 0;
+      const isMed = Boolean(sim.isMedieval);
       const skelCnt = (sim._archivedSkeletonCount || 0) + (sim._builtSkeletonCount || 0);
       const scCnt = sim.subcenters ? sim.subcenters.length : 0;
       const indCnt = (sim.industrialZones && sim.industrialZones.zones) ? sim.industrialZones.zones.length : 0;
-      const monthBucket = Math.floor((sim.totalMonths || 0) / 36);
-      const _nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-      const cooldownMs = builtCnt > 3000 ? 1500 : 750;
-      if (!force && this._lastPerfMs && (_nowMs - this._lastPerfMs) < cooldownMs) return;
-      // [Antigravity01 PERF] 签名严格只绑定 1+2 级骨架段增量（完全剔除 3 级 minor 支路完工触发 DCEL 重建！）
-      const skelBucket = skelCnt > 2000 ? Math.floor(skelCnt / 110) : Math.floor(skelCnt / 36);
-      const sig = `dcel10|${field.seed}|${monthBucket}|sk${skelBucket}|${scCnt}|${indCnt}`;
+      const monthBucket = Math.floor((sim.totalMonths || 0) / (skelCnt > 6000 ? 48 : 24));
+      // [OPEN-08 / OPEN-15 去墙钟化确定性门控 + T11 大城自适应重算步长 + 快进跳过精细区划更新]
+      const skelStep = sim._fastOneShot ? 24 : (skelCnt > 6000 ? 280 : (skelCnt > 2000 ? 140 : 36));
+      const skelBucket = Math.floor(skelCnt / skelStep);
+      const sig = `dcel11|${field.seed}|${isMed ? 1 : 0}|${monthBucket}|sk${skelBucket}|${scCnt}|${indCnt}|ep${sim._cacheEpoch || 0}`;
       if (!force && this._lastSig === sig) return;
-      this._lastPerfMs = _nowMs;
       this._lastSig = sig;
-
-      const isMed = Boolean(sim.isMedieval);
+      this._lastBuiltSkelAtUpdate = skelCnt;
+      const _buildStartMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       const tm = field.terrain;
       const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
       const seed = (field.seed || 2026) + 937;
@@ -803,7 +790,7 @@
       this._spatialIdx.clear();
 
       const addPolyRecord = (rec) => {
-        if (sim && sim.playerFactory && sim.playerFactory.active && rec && sim.playerFactory.containsPoint(rec.cx, rec.cy, 12)) return;
+        if (!rec._forceVisibleForBuiltMinor && sim && sim.playerFactory && sim.playerFactory.active && rec && sim.playerFactory.containsPoint(rec.cx, rec.cy, 12)) return;
         let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
         for (const v of rec.poly) {
           if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
@@ -1016,10 +1003,43 @@
         acc.faceCount++;
       }
 
-      // v9.62.0 已移除 _persistedQuarters 旧几何重绘：每帧仅渲染当前唯一最新 DCEL 闭合拓扑，零残影、零重框！
+      // [OPEN-13 视觉=逻辑统一修复] 若历史上已真实闭合的 DCEL 街区因瞬态切分抖动在当前帧短暂漏面，
+      // 仅当其质心完全未被新鲜闭合面覆盖且位于干地非工厂区时，显式补回可见 this.polygons（严禁任何隐形兜底！）。
+      if (!isMed && this._persistedQuarters && this._persistedQuarters.size > 0) {
+        for (const pq of this._persistedQuarters.values()) {
+          if (!pq || !pq.poly || pq.poly.length < 3 || !pq.allowsMinor || !pq.isRoadQuarter) continue;
+          if (tm && tm.isRoadBlocked && tm.isRoadBlocked(pq.cx, pq.cy, 8)) continue;
+          if (bf && bf.isRoadBlocked && bf.isRoadBlocked(pq.cx, pq.cy, 8)) continue;
+          const cov = this.getVisiblePolygonAt(pq.cx, pq.cy);
+          if (cov && cov.isRoadQuarter && !cov.isPersistedFallback) continue;
+          // 额外验证至少一半顶点未落入其他新鲜闭合面，彻底防止双框叠画
+          let insideFresh = 0;
+          const stepV = Math.max(1, pq.poly.length >> 2);
+          let checkedV = 0;
+          for (let vi = 0; vi < pq.poly.length; vi += stepV) {
+            checkedV++;
+            const vx = pq.poly[vi].x * 0.8 + pq.cx * 0.2;
+            const vy = pq.poly[vi].y * 0.8 + pq.cy * 0.2;
+            const vc = this.getVisiblePolygonAt(vx, vy);
+            if (vc && vc.isRoadQuarter && !vc.isPersistedFallback) insideFresh++;
+          }
+          if (insideFresh * 2 > checkedV) continue;
+          addPolyRecord({
+            id: pq.id,
+            zoneId: pq.zoneId,
+            poly: pq.poly,
+            outerEdges: pq.outerEdges,
+            cx: pq.cx,
+            cy: pq.cy,
+            area: pq.area,
+            allowsMinor: pq.allowsMinor,
+            isRoadQuarter: true,
+            isPersistedFallback: true,
+          });
+        }
+      }
 
       this.mergedDistricts = [];
-      // v11.0.0 瞬态拓扑断链保护：_persistedSpatialIdx 已在新增持久化面时增量入索引，无需每次全量清表重建 2000+ 面！
       if (isMed && this._persistedSpatialIdx && this._persistedSpatialIdx.size > 0) {
         this._persistedSpatialIdx.clear();
       }
@@ -1035,15 +1055,35 @@
         });
       }
 
-      // 4E. SINGLE-SIDED LEFT/RIGHT OUTER HALF-EDGE STRIPS (STRICTLY ONLY WHERE he.faceId === -1!)
-      //     - If a road side is CLOSED (he.faceId >= 0): ZERO strip (already uses Closed Quarter Zoning!).
-      //     - Downsample each Super-Edge into clean ~105m chords & spatial-dedup so strips NEVER stack/smear!
+      // 4E. [OPEN-16 恢复并升级] 非封闭一/二级道路沿街外缘辐射带（严格仅在 he.faceId === -1 未闭合侧生成！）
+      //     - 与旧版粗糙 165m 浮空盒不同：采用 65m 平滑弦长 + 端点沿法线避水/避山/避已有闭合街区自适应裁剪！
+      //     - 两条内顶点严格焊在真实道路边 (a, b) 上，标记 isStreetRadiation: true（isOuterStrip: false），
+      //       彻底区分「合法贴街辐射带」与「非法浮空斜切条带（RL10=0）」！
       const stripSeen = new Set();
-      const depth = isMed ? 74 : 112;
-      // v10.8.0 关闭未闭合外缘凭空外扩 112m 的粗糙条带：100% 区域规划严格只沿一级/二级道路真实边与交叉节点闭合围成！
-      for (let i = 0; false && i < halfEdges.length; i++) {
+      const maxDepth = isMed ? 58 : 92;
+      const chordTarget = isMed ? 54 : 68;
+      let streetRadStrips = 0;
+      const isBlockedRadPt = (wx, wy) => {
+        if (tm && tm.isRoadBlocked && tm.isRoadBlocked(wx, wy, 10)) return true;
+        if (bf && bf.isRoadBlocked && bf.isRoadBlocked(wx, wy, 10)) return true;
+        if (field.inPlayerZone && field.inPlayerZone(wx, wy, 10)) return true;
+        const ex = this.getVisiblePolygonAt(wx, wy);
+        if (ex && ex.isRoadQuarter) return true;
+        return false;
+      };
+      const marchDepth = (px, py, nx, ny) => {
+        const fracs = [1.0, 0.72, 0.48];
+        for (let fi = 0; fi < fracs.length; fi++) {
+          const d = maxDepth * fracs[fi];
+          const tx = px + nx * d, ty = py + ny * d;
+          const mx = px + nx * (d * 0.5), my = py + ny * (d * 0.5);
+          if (!isBlockedRadPt(tx, ty) && !isBlockedRadPt(mx, my)) return d;
+        }
+        return 0;
+      };
+      for (let i = 0; i < halfEdges.length; i++) {
         const he = halfEdges[i];
-        if (he.faceId >= 0) continue; // CLOSED SIDE -> NEVER draw strip!
+        if (he.faceId >= 0) continue; // 已闭合侧绝不生成沿街辐射带！
         const pts = he.pts;
         if (!pts || pts.length < 2) continue;
 
@@ -1053,52 +1093,180 @@
           const prev = pts[k - 1], cur = pts[k];
           accLen += Math.hypot(cur.x - prev.x, cur.y - prev.y);
           const isEnd = (k === pts.length - 1);
-          if (accLen < 95 && !isEnd) continue;
+          if (accLen < chordTarget && !isEnd) continue;
 
           const a = anchor, b = cur;
           anchor = cur;
           accLen = 0;
           const len = Math.hypot(b.x - a.x, b.y - a.y);
-          if (len < 24) continue;
+          if (len < 22) continue;
 
           const lx = -(b.y - a.y) / len;
           const ly = (b.x - a.x) / len;
-          const sx = (a.x + b.x) * 0.5 + lx * (depth * 0.52);
-          const sy = (a.y + b.y) * 0.5 + ly * (depth * 0.52);
+          // [OPEN-15] 先用 O(1) 密度 LUT + 空间去重粗筛，提前剪枝 75% 城外/重复开放边再做射线地形裁剪！
+          const px0 = (a.x + b.x) * 0.5 + lx * (maxDepth * 0.45);
+          const py0 = (a.y + b.y) * 0.5 + ly * (maxDepth * 0.45);
+          const sk0 = ((Math.round(px0 / 58) + 4096) << 13) | (Math.round(py0 / 58) + 4096);
+          if (stripSeen.has(sk0)) continue;
+          const d0 = field.urbanDensity ? field.urbanDensity(px0, py0) : 0;
+          if (d0 < 0.16) continue;
 
-          const sk = `${Math.round(sx / 85)}_${Math.round(sy / 85)}`;
+          const dA = marchDepth(a.x, a.y, lx, ly);
+          const dB = marchDepth(b.x, b.y, lx, ly);
+          if (dA < 28 || dB < 28) continue;
+
+          const avgD = (dA + dB) * 0.5;
+          const sx = (a.x + b.x) * 0.5 + lx * (avgD * 0.5);
+          const sy = (a.y + b.y) * 0.5 + ly * (avgD * 0.5);
+
+          const sk = ((Math.round(sx / 58) + 4096) << 13) | (Math.round(sy / 58) + 4096);
           if (stripSeen.has(sk)) continue;
+          if (isBlockedRadPt(sx, sy)) continue;
 
-          if (tm && tm.isRoadBlocked && tm.isRoadBlocked(sx, sy, 10)) continue;
-          if (bf && bf.isRoadBlocked && bf.isRoadBlocked(sx, sy, 10)) continue;
           const d = field.urbanDensity ? field.urbanDensity(sx, sy) : 0;
-          if (d < 0.28) continue; // Over-sparse wilderness corridor -> UNZONED
-
-          const existing = this.getPolygonAt(sx, sy);
-          if (existing && existing.isRoadQuarter) continue;
+          if (d < 0.16) continue; // 荒野廊道留白，绝不在无人荒野拉彩带
 
           const zoneId = classifyPoint(sx, sy, d);
           if (zoneId === Z.CORRIDOR) continue;
           const meta = ZONE_META[zoneId];
+          if (!meta) continue;
 
           stripSeen.add(sk);
+          stripSeen.add(sk0);
           const stripPoly = [
             { x: a.x, y: a.y },
             { x: b.x, y: b.y },
-            { x: b.x + lx * depth, y: b.y + ly * depth },
-            { x: a.x + lx * depth, y: a.y + ly * depth },
+            { x: b.x + lx * dB, y: b.y + ly * dB },
+            { x: a.x + lx * dA, y: a.y + ly * dA },
           ];
-          outerStrips++;
-          addPolyRecord({
-            id: `zs_${i}_${k}`,
+          streetRadStrips++;
+          const radRec = {
+            id: `zrad_${i}_${k}`,
             zoneId,
             poly: stripPoly,
             cx: sx,
             cy: sy,
-            area: len * depth,
+            area: len * avgD,
             allowsMinor: meta.allowsMinor,
-            isOuterStrip: true,
-          });
+            isStreetRadiation: true,
+            isOuterStrip: false,
+          };
+          addPolyRecord(radRec);
+          if (!isMed && radRec.allowsMinor && radRec.minX !== undefined) {
+            const rpKey = `rad_${Math.round(sx / 24)}_${Math.round(sy / 24)}`;
+            if (!this._persistedQuarters.has(rpKey)) {
+              const pqRad = {
+                id: `zrp_${rpKey}`,
+                zoneId: radRec.zoneId,
+                poly: radRec.poly,
+                cx: radRec.cx,
+                cy: radRec.cy,
+                area: radRec.area,
+                minX: radRec.minX,
+                maxX: radRec.maxX,
+                minY: radRec.minY,
+                maxY: radRec.maxY,
+                allowsMinor: true,
+                isRoadQuarter: false,
+                isStreetRadiation: true,
+              };
+              this._persistedQuarters.set(rpKey, pqRad);
+              this._indexPersistedQuarter(pqRad);
+            }
+          }
+        }
+      }
+
+      // 4F. [OPEN-13 视觉=逻辑绝对一致保障]
+      // 审计所有已建成或已释放的现代三级路：若因 DCEL 切分瞬态掉面、4E 弦长漂移或后期被降级为 Z.CORRIDOR(9)，
+      // 显式将原授权可见街区/辐射带补回 this.polygons（底层绘制，零隐形旁路、零绿草野蛮生长）！
+      if (!isMed && sim.plannedSegments && sim.plannedSegments.length) {
+        const addedFallbackIds = new Set();
+        for (let pi = 0; pi < this.polygons.length; pi++) {
+          const p = this.polygons[pi];
+          if (p && p.isPersistedFallback) addedFallbackIds.add(p.id);
+        }
+        const findPersistedAt = (wx, wy) => {
+          const k = ((Math.floor(wx / 320) + 4096) << 13) | (Math.floor(wy / 320) + 4096);
+          const arr = this._persistedSpatialIdx && this._persistedSpatialIdx.get(k);
+          if (!arr) return null;
+          let radHit = null;
+          for (let j = 0; j < arr.length; j++) {
+            const pq = arr[j];
+            if (!pq || !pq.allowsMinor) continue;
+            if (wx < pq.minX || wx > pq.maxX || wy < pq.minY || wy > pq.maxY) continue;
+            if (pointInPolyGeneral(wx, wy, pq.poly)) {
+              if (pq.isRoadQuarter) return pq;
+              if (!radHit) radHit = pq;
+            }
+          }
+          return radHit;
+        };
+        const segsAll = sim.plannedSegments;
+        for (let si = 0; si < segsAll.length; si++) {
+          const s = segsAll[si];
+          if (!s || s.tier !== 'minor' || !s.a || !s.b) continue;
+          if (s._medievalEraOrigin || s.isTownCoreCross || (s.road && s.road.isFactoryPinStub)) continue;
+          if (s.state !== 'built' && !(s.state === 'planned' && s._batchReleased)) continue;
+          const mx = (s.a.x + s.b.x) * 0.5, my = (s.a.y + s.b.y) * 0.5;
+          const cov = this.getVisiblePolygonAt(mx, my);
+          if (cov && (cov.isRoadQuarter || cov.isStreetRadiation) && cov.allowsMinor) continue;
+          if (cov && cov.isRoadQuarter && !cov.allowsMinor) {
+            // 已建三级路的真实封闭街区绝不可被降级为 Z.CORRIDOR(9) 过疏留白，显式转正为可见低密住宅区！
+            if (counts[cov.zoneId] > 0) counts[cov.zoneId]--;
+            cov.zoneId = Z.RES_LOW;
+            cov.allowsMinor = true;
+            counts[Z.RES_LOW]++;
+            zonedQ++;
+            if (unzonedQ > 0) unzonedQ--;
+            continue;
+          }
+          const pq = findPersistedAt(mx, my);
+          if (pq && !addedFallbackIds.has(pq.id)) {
+            addedFallbackIds.add(pq.id);
+            addPolyRecord({
+              id: pq.id,
+              zoneId: pq.zoneId,
+              poly: pq.poly,
+              outerEdges: pq.outerEdges,
+              cx: pq.cx,
+              cy: pq.cy,
+              area: pq.area,
+              allowsMinor: true,
+              isRoadQuarter: Boolean(pq.isRoadQuarter),
+              isStreetRadiation: Boolean(pq.isStreetRadiation),
+              isOuterStrip: false,
+              isPersistedFallback: true,
+              _forceVisibleForBuiltMinor: true,
+            });
+          } else if (!pq) {
+            // 极端兜底（若某条历史已建段原 4E 贴街带尚未入库）：沿该段自身生成一块贴合道路的可见低密住宅辐射片，保证 100% WYSIWYG（不按 48m 桶误吞邻段）
+            const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = (-dy / len) * 28, ny = (dx / len) * 28;
+            const patchId = `zrad_b_${si}`;
+            const patchPoly = [
+              { x: s.a.x + nx, y: s.a.y + ny },
+              { x: s.b.x + nx, y: s.b.y + ny },
+              { x: s.b.x - nx, y: s.b.y - ny },
+              { x: s.a.x - nx, y: s.a.y - ny },
+            ];
+            streetRadStrips++;
+            addPolyRecord({
+              id: patchId,
+              zoneId: Z.RES_LOW,
+              poly: patchPoly,
+              cx: mx,
+              cy: my,
+              area: len * 56,
+              allowsMinor: true,
+              isRoadQuarter: false,
+              isStreetRadiation: true,
+              isOuterStrip: false,
+              isPersistedFallback: true,
+              _forceVisibleForBuiltMinor: true,
+            });
+          }
         }
       }
 
@@ -1118,6 +1286,7 @@
         zonedQuarters: zonedQ,
         mergedDistrictCount: this.mergedDistricts.length,
         outerStrips,
+        streetRadStrips,
         unzonedQuarters: unzonedQ,
         avgSparsityPct,
         estPop: Math.round(estPop),
@@ -1127,7 +1296,7 @@
       this.version++;
       this._cacheSig = '';
       const _endMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-      this._lastBuildMs = Math.max(0.1, _endMs - _nowMs);
+      this._lastBuildMs = Math.max(0.1, _endMs - _buildStartMs);
     }
 
     _computeRegionalSparsity(sim) {
@@ -1301,6 +1470,7 @@
       ctx.lineCap = 'round';
 
       const macroByZone = new Map();
+      const fallbackByZone = new Map();
       const stripByZone = new Map();
       const quarterByZone = new Map();
       for (let i = 0; i < this.polygons.length; i++) {
@@ -1308,7 +1478,9 @@
         if (zp.maxX < vMinX || zp.minX > vMaxX || zp.maxY < vMinY || zp.minY > vMaxY) continue;
         const meta = ZONE_META[zp.zoneId];
         if (!meta || (filters && filters[meta.key] === false)) continue;
-        const bucketMap = zp.isMacroOverlay ? macroByZone : (zp.isOuterStrip ? stripByZone : quarterByZone);
+        const bucketMap = zp.isMacroOverlay ? macroByZone
+          : (zp.isPersistedFallback && zp.isRoadQuarter ? fallbackByZone
+          : ((zp.isOuterStrip || zp.isStreetRadiation) ? stripByZone : quarterByZone));
         let arr = bucketMap.get(zp.zoneId);
         if (!arr) { arr = []; bucketMap.set(zp.zoneId, arr); }
         arr.push(zp);
@@ -1332,6 +1504,23 @@
         ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${meta.strokeA})`;
         ctx.lineWidth = 2.0;
         ctx.stroke();
+      }
+
+      // 历史持续街区兜底面绘于新鲜闭合面下方（纯柔和填充，避免与新鲜子街区边界重影）
+      for (const [zoneId, list] of fallbackByZone) {
+        const meta = ZONE_META[zoneId];
+        const [r, g, b] = meta.rgb;
+        ctx.beginPath();
+        for (let i = 0; i < list.length; i++) {
+          const pts = list[i].poly;
+          for (let k = 0; k < pts.length; k++) {
+            const sx = cx0 + pts[k].x * z, sy = cy0 + pts[k].y * z;
+            if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+        }
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${meta.fillA * 0.85})`;
+        ctx.fill();
       }
 
       const stripMul = isBlueprint ? 0.38 : 0.56;

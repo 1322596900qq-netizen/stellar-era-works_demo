@@ -178,6 +178,12 @@
           dedupStubs.push(st);
         }
       }
+      // [OPEN-12] 任何拆除/战损/核打击后立即递增 sim._cacheEpoch，确保 skeleton_coverage_field / zoning_map / road_renderer 同步失效重建！
+      if (removedSegs > 0 || hwDestroyed.removedEdges > 0) {
+        sim._cacheEpoch = (sim._cacheEpoch || 0) + 1;
+        sim._builtCacheDirty = true;
+        sim._graphDirty = true;
+      }
       return {
         removedSegs,
         stubs: dedupStubs,

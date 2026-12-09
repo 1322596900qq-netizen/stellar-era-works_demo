@@ -1345,11 +1345,12 @@
         ctx.restore();
       }
 
-      // 3. 渲染多股道站场与两端 G1 扇形道岔咽喉区（视口剔除 + 咽喉曲线/股道合批描边）
+      // 3. 渲染多股道站场与两端 G1 扇形道岔咽喉区（[OPEN-10] 视口剔除边距随缩放 z 与站长动态放大，防近景闪消！）
       const cwR = renderer.canvas.width, chR = renderer.canvas.height;
       for (const st of this.stations) {
         const cp = renderer.worldToScreen(st.x, st.y);
-        if (cp.x < -320 || cp.x > cwR + 320 || cp.y < -320 || cp.y > chR + 320) continue;
+        const padPx = Math.max(320, ((st.lengthM || 520) + 180) * z);
+        if (cp.x < -padPx || cp.x > cwR + padPx || cp.y < -padPx || cp.y > chR + padPx) continue;
         // 3a. 先绘两端扇形咽喉道岔曲线（合批为 2 次描边！）
         if (st.throatCurves && st.throatCurves.length) {
           ctx.save();
@@ -1429,7 +1430,8 @@
         ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(st.label, cp.x, ty);
+        if (renderer._mirrorFlipX) { ctx.save(); ctx.translate(cp.x, ty); ctx.scale(-1, 1); ctx.fillText(st.label, 0, 0); ctx.restore(); }
+        else ctx.fillText(st.label, cp.x, ty);
         ctx.restore();
       }
     }

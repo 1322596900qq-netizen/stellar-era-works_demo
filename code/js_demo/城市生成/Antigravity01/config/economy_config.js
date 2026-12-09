@@ -120,8 +120,19 @@
     // 粮食充裕度对人口增长上限的调节（防止无农田却暴涨到 2 万人）
     // popFoodCap = floor(effectiveFoodSupplyPerMonth / (foodPer100PopPerMonth / 100)) * foodHeadroomMult
     foodHeadroomMult: 1.12,
-    minStarterPop: 140,              // 开局最低拓荒人口保底
+    minStarterPop: 220,              // 开局拓荒人口保底（仅留初始小村口粮保底，严禁科技静态白送农田）
     maxSingleCityPop: 30000,         // 单城人口硬上限（与设计文档对齐）
+
+    // [OPEN-04 解耦配置] 真实物理农田单元折算权重（严格绑定已建农田路网、Z.FARMLAND 面积与农贸小镇，零科技白送地！）
+    farmUnitWeights: {
+      starterPioneerUnits: 1.0,      // 开局浆果/拓荒基础保底（仅够养活约 220 人）
+      medievalLaneUnit: 0.95,        // 每条已建中世纪农田机耕细路折算农田单元
+      farmlandCollectorUnit: 1.35,   // 每条已建大尺度农田三级集散路折算农田单元
+      farmlandParcelUnit: 0.22,      // 每个未退耕活跃多边形耕地田埂单元折算权重
+      zonedFarmlandKm2Unit: 4.5,     // 每平方公里真实 Z.FARMLAND 规划区面积折算农田单元
+      agriTownRateMultUnit: 1.6,     // 已解锁农贸/磨坊小镇每单位倍率折算农田单元
+      maxFarmlandNetUnits: 42.0,     // 单片大尺度农田路网折算上限
+    },
 
     // 当粮食储备低于该警戒月数时，自动触发农田扩建与粮仓建设高优先级
     lowFoodReserveMonths: 3.5,

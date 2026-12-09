@@ -77,6 +77,11 @@
       this.doctrineMode = { def: 'balanced', atk: 'balanced' }; // 'balanced' | 'mop_up' | 'emergency'
       // v9.42.0 阵营代差模式：我方(蓝)现代装甲+装甲运兵补给 vs 对方(红)原始步兵+马车补给
       this.techAsymmetry = 'def_armor_vs_atk_wagon'; // 'def_armor_vs_atk_wagon' | 'atk_armor_vs_def_wagon' | 'balanced'
+      // [OPEN-03] 兵推与城建科技/经济/人口耦合模式：'sandbox'（独立演习默认兼容）| 'campaign'（真实人口25%动员+科技决定装甲+仓库真实耗粮钢油）
+      this.couplingMode = 'sandbox';
+      this._campaignDefModern = true;
+      this.campaignSupplyFactor = 1.0;
+      this.campaignConsumed = { food: 0, oil: 0, steel: 0 };
       this.bridgeMask = null;
       this.bridgeSegs = [];
       this.navRegionId = null;
@@ -106,6 +111,12 @@
         activeClashes: 0, activeTactic: '小圆点涂色推进',
       };
       this._nextId = 980000;
+    }
+
+    setCouplingMode(mode) {
+      this.couplingMode = (mode === 'campaign') ? 'campaign' : 'sandbox';
+      if (this.stats) this.stats.couplingMode = this.couplingMode;
+      return this.couplingMode;
     }
 
     _detectMirrorOrientation() {
@@ -624,6 +635,16 @@
         else if (d <= blastR) { u.hp = Math.max(0, u.hp - 75); damagedSquads++; }
       }
       this.squads = this.squads.filter((u) => u.hp > 0);
+      // [OPEN-05 终极陆军干地不变量] 任何陆军/驻军/两栖登陆后处于非桥梁水面点时，强制螺旋拉回最近干岸，杜绝踩水！
+      for (let i = 0; i < this.squads.length; i++) {
+        const u = this.squads[i];
+        if (u.domain === 'land' && this._isWater(u.x, u.y) && !this._isOnBridge(u.x, u.y)) {
+          const dryFix = this._snapToDryLand(u.x, u.y, 800);
+          u.x = dryFix.x;
+          u.y = dryFix.y;
+          u.path = null;
+        }
+      }
       this.units = this.squads;
       this._buildNavGrid(sim);
       this._rebuildSmoothBoundariesAndEncirclements();
@@ -1416,7 +1437,9 @@
             const cst = this._makeCombatStats(heavy ? 'armor' : 'infantry', side);
             if (side === 'def') this.totalDefMenEver += maxMen;
             else this.totalAtkMenEver += maxMen;
-            const nx = sp.x + ((b % 3) - 1) * 35, ny = sp.y + (Math.floor(b / 3) - 0.5) * 35;
+            const rawNx = sp.x + ((b % 3) - 1) * 35, rawNy = sp.y + (Math.floor(b / 3) - 0.5) * 35;
+            const dryP = this._snapToDryLand(rawNx, rawNy, 320);
+            const nx = dryP.x, ny = dryP.y;
             this.squads.push({
               id, side, domain: 'land', posture: heavy ? 'spearhead' : 'line', heavy,
               ...cst,
@@ -1789,6 +1812,9 @@
       this.active = true;
       this.warResult = 'ongoing';
       this.showOverlay = true;
+      this.campaignConsumed = { food: 0, oil: 0, steel: 0 };
+      this.campaignSupplyFactor = 1.0;
+      this._syncCampaignCoupling(sim, true);
       this._extractStrongpoints(sim);
       this._initTerritoryGrids(sim);
 
@@ -1933,7 +1959,92 @@
       this._syncStats(sim, true);
     }
 
+    /** [OPEN-05] 统一 8 方向螺旋干地吸附（40m -> maxR），根治陆军生成/空降/两栖登岸踩水违例 */
+    _snapToDryLand(wx, wy, maxR = 800) {
+      if (!this._isWater(wx, wy)) return { x: wx, y: wy };
+      for (let r = 40; r <= maxR; r += 40) {
+        for (let a = 0; a < 12; a++) {
+          const ang = a * (Math.PI / 6);
+          const tx = wx + Math.cos(ang) * r;
+          const ty = wy + Math.sin(ang) * r;
+          if (!this._isWater(tx, ty)) return { x: tx, y: ty };
+        }
+      }
+      return { x: wx, y: wy };
+    }
+
+    /**
+     * [OPEN-03] 兵推 ↔ 城建真实人口、科技树与仓库物资（口粮/原油/钢材）耦合同步：
+     * - couplingMode === 'sandbox'：保持 100% 独立沙盒兼容；
+     * - couplingMode === 'campaign'：
+     *   1) 按城市真实人口 25% 动员换算守军动员池上限；
+     *   2) 由 sim.tech 解锁进度（e3_mine2 / e3_asphalt）决定守军是否为现代装甲/机械化；
+     *   3) 每回合按守军作战班数量从 sim.economy.cityStock 真实扣减口粮、原油与钢材，断粮断油直接压低补给效率！
+     */
+    _syncCampaignCoupling(sim, isInit = false) {
+      if (this.couplingMode !== 'campaign' || !sim) {
+        this.campaignSupplyFactor = 1.0;
+        return;
+      }
+      const eco = sim.economy;
+      const tech = sim.tech;
+      const pop = Math.max(
+        1500,
+        (eco && eco.population) || (sim.traffic && sim.traffic.stats && sim.traffic.stats.population) || 12000
+      );
+      if (tech && typeof tech.hasUnlocked === 'function') {
+        this._campaignDefModern = Boolean(tech.hasUnlocked('e3_mine2') || tech.hasUnlocked('e3_asphalt') || tech.hasUnlocked('e2_steel'));
+      } else {
+        this._campaignDefModern = !sim.isMedieval;
+      }
+      if (isInit) {
+        const capDef = Math.max(16, Math.min(140, Math.round((pop * 0.25) / 85)));
+        this.mobilizationPool = { def: capDef, atk: Math.max(20, Math.round(capDef * 0.92)) };
+        this.stats.campaignPop = Math.round(pop);
+      } else if (eco && eco.cityStock) {
+        let activeDef = 0, armorDef = 0;
+        for (let i = 0; i < this.squads.length; i++) {
+          const sq = this.squads[i];
+          if (sq && sq.hp > 0 && sq.side === 'def') {
+            activeDef++;
+            if (sq.unitClass === 'armor' || sq.unitClass === 'tank' || sq.supplyVehicle === 'apc') armorDef++;
+          }
+        }
+        const needFood = activeDef * 0.08;
+        const needOil = armorDef * 0.12;
+        const needSteel = armorDef * 0.05;
+        const st = eco.cityStock;
+        const takeRes = (k, req) => {
+          if (req <= 0) return 1.0;
+          const avail = Math.max(0, st[k] || 0);
+          const used = Math.min(avail, req);
+          st[k] = Math.max(0, avail - used);
+          this.campaignConsumed[k] = (this.campaignConsumed[k] || 0) + used;
+          return used / req;
+        };
+        const fRatio = takeRes('food', needFood);
+        const oRatio = needOil > 0 ? takeRes('oil', needOil) : 1.0;
+        const sRatio = needSteel > 0 ? takeRes('steel', needSteel) : 1.0;
+        const minFulfill = Math.min(fRatio, oRatio * 0.65 + 0.35, sRatio * 0.5 + 0.5);
+        this.campaignSupplyFactor = Math.max(0.35, Math.min(1.0, 0.35 + 0.65 * minFulfill));
+        // 若城仓口粮/油料吃紧，向守军前线平滑传导补给衰减
+        if (this.campaignSupplyFactor < 0.85) {
+          const drain = (1.0 - this.campaignSupplyFactor) * 4.2;
+          for (let i = 0; i < this.squads.length; i++) {
+            const sq = this.squads[i];
+            if (sq && sq.hp > 0 && sq.side === 'def' && sq.posture !== 'logistics') {
+              sq.rations = Math.max(15, (sq.rations ?? 100) - drain);
+            }
+          }
+        }
+      }
+      this.stats.couplingMode = this.couplingMode;
+      this.stats.campaignPop = Math.round(pop);
+      this.stats.campaignSupplyPct = Math.round((this.campaignSupplyFactor || 1) * 100);
+    }
+
     _sideHasModernArmor(side) {
+      if (this.couplingMode === 'campaign' && side === 'def') return Boolean(this._campaignDefModern);
       if (this.techAsymmetry === 'balanced') return true;
       if (this.techAsymmetry === 'def_armor_vs_atk_wagon') return side === 'def';
       if (this.techAsymmetry === 'atk_armor_vs_def_wagon') return side === 'atk';
@@ -1990,13 +2101,14 @@
         const st = this._makeCombatStats(uClass, side);
         if (side === 'def') this.totalDefMenEver += maxMen;
         else this.totalAtkMenEver += maxMen;
+        const drySpawn = this._snapToDryLand(x, y, 320);
         this.squads.push({
           id, side, domain: 'land', posture, heavy: isArmor || isTank,
           ...st,
           men: maxMen, maxMen, hp: 100, maxHp: 100,
           org: 100, maxOrg: 100,        // 《钢四》班级黄条：组织度/耐力
           rations: 100, maxRations: 100, // 《钢四》班级随身口粮/补给储备
-          x, y, heading: 0, assignedSpId: spId, targetSpId: targetId,
+          x: drySpawn.x, y: drySpawn.y, heading: 0, assignedSpId: spId, targetSpId: targetId,
           logiFromId: fromId, logiToId: spId, supplyTargetId: null,
           cargo: st.supplyCargo || 0, logiDir: 1, servedCount: 0,
           entrench: posture === 'garrison' ? 0.5 : 0.08,
@@ -2320,11 +2432,12 @@
                 const cst = this._makeCombatStats(isTankDrop ? 'tank' : 'infantry', a.side);
                 if (a.side === 'def') this.totalDefMenEver += maxMen;
                 else this.totalAtkMenEver += maxMen;
+                const dryDrop = this._snapToDryLand(dx + (k - 1) * 55, dy + (k - 1) * 35, 360);
                 this.squads.push({
                   id, side: a.side, domain: 'land', posture: 'spearhead', heavy: isTankDrop, paratroop: !isTankDrop, dropFlash: 8,
                   ...cst, attack: isTankDrop ? cst.attack : cst.attack * 1.15,
                   men: maxMen, maxMen, hp: 100, maxHp: 100, org: 95, maxOrg: 100, rations: 90, maxRations: 100,
-                  x: dx + (k - 1) * 55, y: dy + (k - 1) * 35, heading: 0,
+                  x: dryDrop.x, y: dryDrop.y, heading: 0,
                   assignedSpId: a.dropSp.id, targetSpId: a.dropSp.id,
                   entrench: 0.05, inCombat: false, supplied: isTankDrop,
                   soldierOffsets: this._makeSoldierOffsets(maxMen, id),
@@ -2548,6 +2661,16 @@
         if (u.side === 'atk' && Math.hypot(u.x - target.x, u.y - target.y) < 420) u.hp = 0;
       }
       this.squads = this.squads.filter((u) => u.hp > 0);
+      // [OPEN-05 终极陆军干地不变量] 任何陆军/驻军/两栖登陆后处于非桥梁水面点时，强制螺旋拉回最近干岸，杜绝踩水！
+      for (let i = 0; i < this.squads.length; i++) {
+        const u = this.squads[i];
+        if (u.domain === 'land' && this._isWater(u.x, u.y) && !this._isOnBridge(u.x, u.y)) {
+          const dryFix = this._snapToDryLand(u.x, u.y, 800);
+          u.x = dryFix.x;
+          u.y = dryFix.y;
+          u.path = null;
+        }
+      }
       this.units = this.squads;
       this._paintDisk(target.x, target.y, 340, 1);
       target.owner = 'def'; target.capture = 1.0; target.advantage = 1.0; target.frozen = false;
@@ -2754,6 +2877,7 @@
       // 战争胜负已定时停止继续破坏，完整保留已占领城市与战果现场（绝不清空或抹平城市！）
       if (this.warResult !== 'ongoing') return;
       this.tickCount++;
+      this._syncCampaignCoupling(sim, false);
       this._rebuildDefProtectedMask();
       this._buildFrontlineSlots();
       this._rebalanceDoctrineAndMobilize();
@@ -3154,22 +3278,16 @@
                   u.posture = 'logistics';
                   u.cargo = u.supplyCargo || 1200;
                   u.logiDir = 1;
-                  let lx = sp.x, ly = sp.y;
-                  if (this._isWater(lx, ly)) {
-                    for (let r = 40; r <= 240 && this._isWater(lx, ly); r += 40) {
-                      for (let a = 0; a < 8; a++) {
-                        const tx = sp.x + Math.cos(a * Math.PI / 4) * r;
-                        const ty = sp.y + Math.sin(a * Math.PI / 4) * r;
-                        if (!this._isWater(tx, ty)) { lx = tx; ly = ty; break; }
-                      }
-                    }
-                  }
-                  u.x = lx; u.y = ly;
+                  const dryLogi = this._snapToDryLand(sp.x, sp.y, 400);
+                  u.x = dryLogi.x; u.y = dryLogi.y;
                 } else {
                   u.hp = 0;
                 }
                 this._paintDisk(sp.x, sp.y, 120, paintVal, 'all');
               } else {
+                // [OPEN-05] 普通作战两栖登陆班同样强制 8 向螺旋干地吸附，杜绝浅水区切 land 态踩水！
+                const dryCombat = this._snapToDryLand(this._isWater(u.x, u.y) ? sp.x : u.x, this._isWater(u.x, u.y) ? sp.y : u.y, 440);
+                u.x = dryCombat.x; u.y = dryCombat.y;
                 u.domain = 'land';
                 this._paintDisk(u.x, u.y, 145, paintVal, 'all');
               }
@@ -3351,6 +3469,16 @@
       }
 
       this.squads = this.squads.filter((u) => u.hp > 0);
+      // [OPEN-05 终极陆军干地不变量] 任何陆军/驻军/两栖登陆后处于非桥梁水面点时，强制螺旋拉回最近干岸，杜绝踩水！
+      for (let i = 0; i < this.squads.length; i++) {
+        const u = this.squads[i];
+        if (u.domain === 'land' && this._isWater(u.x, u.y) && !this._isOnBridge(u.x, u.y)) {
+          const dryFix = this._snapToDryLand(u.x, u.y, 800);
+          u.x = dryFix.x;
+          u.y = dryFix.y;
+          u.path = null;
+        }
+      }
       this.units = this.squads;
 
       // 重建移动后存活班的空间桶（供据点 180m 争夺与占领搜刮 O(1) 邻格查询！）
@@ -3600,38 +3728,53 @@
       const vMinY = renderer.cam.y - (ch * 0.5 + 40) / z;
       const vMaxY = renderer.cam.y + (ch * 0.5 + 40) / z;
 
+      // [OPEN-09 修复] 开放轮廓(closed=false)与闭合面(closed=true)严格拆为两条独立路径，
+      // 开放轮廓绝不参与 ctx.fill()，彻底根治触碰地图边界时的斜切误填充！
       const drawPolysBatched = (polys, fillStyle, strokeStyle, lineWidth) => {
         if (!polys || !polys.length) return;
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        let hasClosed = false, hasAny = false;
-        ctx.beginPath();
-        for (let ci = 0; ci < polys.length; ci++) {
-          const chPoly = polys[ci];
+        const traceOne = (chPoly) => {
           const flat = chPoly.flat;
           const pts = chPoly.pts;
           if (flat) {
-            if (flat.length < 4) continue;
-            if (chPoly.maxX !== undefined && (chPoly.maxX < vMinX || chPoly.minX > vMaxX || chPoly.maxY < vMinY || chPoly.minY > vMaxY)) continue;
-            hasAny = true;
+            if (flat.length < 4) return false;
+            if (chPoly.maxX !== undefined && (chPoly.maxX < vMinX || chPoly.minX > vMaxX || chPoly.maxY < vMinY || chPoly.minY > vMaxY)) return false;
             ctx.moveTo(cx0 + flat[0] * z, cy0 + flat[1] * z);
-            for (let i = 2; i < flat.length; i += 2) {
-              ctx.lineTo(cx0 + flat[i] * z, cy0 + flat[i + 1] * z);
-            }
-          } else if (pts && pts.length >= 2) {
-            if (chPoly.maxX !== undefined && (chPoly.maxX < vMinX || chPoly.minX > vMaxX || chPoly.maxY < vMinY || chPoly.minY > vMaxY)) continue;
-            hasAny = true;
+            for (let i = 2; i < flat.length; i += 2) ctx.lineTo(cx0 + flat[i] * z, cy0 + flat[i + 1] * z);
+            return true;
+          }
+          if (pts && pts.length >= 2) {
+            if (chPoly.maxX !== undefined && (chPoly.maxX < vMinX || chPoly.minX > vMaxX || chPoly.maxY < vMinY || chPoly.minY > vMaxY)) return false;
             ctx.moveTo(cx0 + pts[0][0] * z, cy0 + pts[0][1] * z);
-            for (let i = 1; i < pts.length; i++) {
-              ctx.lineTo(cx0 + pts[i][0] * z, cy0 + pts[i][1] * z);
-            }
-          } else continue;
-          if (chPoly.closed) { ctx.closePath(); hasClosed = true; }
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(cx0 + pts[i][0] * z, cy0 + pts[i][1] * z);
+            return true;
+          }
+          return false;
+        };
+        // Pass 1: 闭合面（允许 fill + stroke）
+        let hasClosed = false, hasOpen = false;
+        ctx.beginPath();
+        for (let ci = 0; ci < polys.length; ci++) {
+          const chPoly = polys[ci];
+          if (!chPoly.closed) { hasOpen = true; continue; }
+          if (traceOne(chPoly)) { ctx.closePath(); hasClosed = true; }
         }
-        if (hasAny) {
-          if (fillStyle && hasClosed) { ctx.fillStyle = fillStyle; ctx.fill(); }
+        if (hasClosed) {
+          if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
           if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth; ctx.stroke(); }
+        }
+        // Pass 2: 开放轮廓（仅 stroke，严禁 fill！）
+        if (hasOpen && strokeStyle) {
+          let drewOpen = false;
+          ctx.beginPath();
+          for (let ci = 0; ci < polys.length; ci++) {
+            const chPoly = polys[ci];
+            if (chPoly.closed) continue;
+            if (traceOne(chPoly)) drewOpen = true;
+          }
+          if (drewOpen) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth; ctx.stroke(); }
         }
         ctx.restore();
       };

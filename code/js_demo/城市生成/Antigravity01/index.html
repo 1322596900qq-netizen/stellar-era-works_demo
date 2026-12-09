@@ -364,6 +364,26 @@
     </label>
   </div>
 
+  <div class="hw-lab-bar" id="resourceViewBar" style="flex-wrap:wrap;max-width:calc(100vw - 16px);padding:6px 10px;gap:8px;align-items:center;">
+    <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">自然资源与农田沃土层:</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResOre" checked style="accent-color:#a855f7;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#a855f7;"></span>⛏ 矿产
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResOil" checked style="accent-color:#ea580c;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#ea580c;"></span>🛢 石油
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResForest" checked style="accent-color:#22c55e;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#22c55e;"></span>🌲 森林
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResAgri" checked style="accent-color:#eab308;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#eab308;"></span>🌾 农业沃土
+    </label>
+  </div>
+
   <div class="hw-lab-bar" id="eraTerrainBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
     <span style="color:#94a3b8;font-size:12px;padding:0 4px;white-space:nowrap;">演进地形:</span>
     <button class="btn" data-eraterrain="flat">🌾 纯平原(原版)</button>
@@ -477,6 +497,7 @@
       <button class="btn active" id="btnZoneView">🗺 区域视图</button>
       <button class="btn" id="btnHeatmap">🔥 发展吸引热力图</button>
       <button class="btn" id="btnFuncHeatmap">🗺 功能叠加热力图</button>
+      <button class="btn" id="btnResourceView" title="叠加矿产/石油/森林/农业沃土资源场热力图">💎 资源视图</button>
       <button class="btn" id="btnCross">张量十字</button>
       <button class="btn accent" id="btnTechEconomy" title="打开科技树、仓库粮仓、手搓载具与资源小镇面板">🔬 科技与资源</button>
       <button class="btn" id="btnTimeline">⏱ 时代观测</button>
@@ -484,6 +505,7 @@
       <button class="btn" id="btnCityStats" title="查看人口变化与马车/小轿车/卡车三类车辆变化折线图">📈 城市统计</button>
       <button class="btn" id="btnHwFocus">🛣 高速透视</button>
       <button class="btn accent" id="btnStreetLab">🔬 街道分类实验室</button>
+      <button class="btn accent" id="btnFarmlandLab" title="打开 Gemini01 农田多边形边界道路实验室 v4">🌾 农田实验室</button>
       <button class="btn active" id="btnMaritimeToggle" title="海港城市专属：开关港口、远洋与港际航运航线">🚢 航运港口</button>
       <button class="btn" id="btnWarfareToggle" title="细粒度城市攻防、动态战线与区域据点实验">⚔ 城市攻防</button>
         <button id="btnDamageMap" class="btn">🏚 损毁地图</button>
@@ -503,10 +525,13 @@
   <script src="core/city_event_bus.js"></script>
   <script src="core/spatial_hash.js"></script>
   <script src="core/poly_clip.js"></script>
+  <script src="roads/base_road_network.js"></script>
+  <script src="roads/farmland_polygon_road_network.js"></script>
   <script src="field/tensor.js"></script>
   <script src="world/bay_terrain_field.js"></script>
   <script src="world/terrain_manager.js"></script>
   <script src="world/target_density_map.js"></script>
+  <script src="world/resource_map.js"></script>
   <script src="planning/reconstruction_manager.js"></script>
   <script src="roads/highway_network.js"></script>
   <script src="planning/player_zone.js"></script>
@@ -642,6 +667,7 @@
     <button class="btn" id="btnWarReinfDef" style="padding:3px 8px;">🛡 增援守军</button>
     <button class="btn" id="btnWarReinfAtk" style="padding:3px 8px;">🔥 增援攻军</button>
     <button class="btn" id="btnWarMirror" style="padding:3px 8px;border-color:#38bdf8;color:#e0f2fe;" title="镜像扩张一倍地图，东西双城隔海相望对等出兵征战">🪞 镜像对战</button>
+    <button class="btn" id="btnWarCoupling" style="padding:3px 8px;border-color:#10b981;color:#a7f3d0;" title="切换沙盒独立演习 vs 战役联动（按真实人口25%动员、科技决定装甲、消耗仓库口粮/原油/钢材）">🔗 沙盒模式</button>
     <button class="btn" id="btnWarTechMode" style="padding:3px 8px;border-color:#a855f7;color:#e9d5ff;" title="切换装甲运输车补给 vs 马车补给代差模式">⚡ 蓝装甲vs红马车</button>
     <button class="btn" id="btnWarCharts" style="padding:3px 8px;border-color:#f59e0b;color:#fde68a;">📈 战损曲线</button>
     <button class="btn" id="btnWarStop" style="padding:3px 8px;">⏹ 停战</button>

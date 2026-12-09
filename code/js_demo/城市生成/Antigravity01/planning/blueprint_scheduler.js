@@ -62,6 +62,12 @@
       this.orphanMinorBlockedCount = 0;
       this._stallMonths = 0;
       this._selfHealCount = 0;
+      this._selfHealCells = new Set();
+      this._lastSelfHealMonth = -99;
+      this._lastZeroRefreshSkel = -1;
+      this._lastZeroRefreshMonth = -99;
+      this._dormantWakeSig = '';
+      this._cityBuildoutComplete = false;
       this._sectorRunBias = new Array(NUM_SECTORS).fill(0);
     }
 
@@ -85,6 +91,12 @@
       this.batchId = 1;
       this._stallMonths = 0;
       this._selfHealCount = 0;
+      if (this._selfHealCells) this._selfHealCells.clear(); else this._selfHealCells = new Set();
+      this._lastSelfHealMonth = -99;
+      this._lastZeroRefreshSkel = -1;
+      this._lastZeroRefreshMonth = -99;
+      this._dormantWakeSig = '';
+      this._cityBuildoutComplete = false;
     }
 
     getSectorIndex(x, y) {
@@ -362,45 +374,90 @@
           addGroup(picked);
         }
 
-        // v10.9.0 RL13 根治 T09 零蓝图死锁自愈：
-        // 若 chosen === 0，先强制刷新 DCEL 区划与辐射场重试；若仍因缺少二级骨架导致大片紫色三级被锁死，
-        // 则在该片区中心主动补建正交二级骨架（绝不违规放行野蛮三级路）！
+        // [OPEN-14 / OPEN-15 根治] T09~T11 零蓝图死锁自愈 + 限频 DCEL 刷新 + 不可闭合外缘紫图非破坏性休眠池！
         if (chosen.length === 0) {
-          if (sim.zoningMap && sim.zoningMap.updateFromSim) {
-            sim.zoningMap.updateFromSim(sim, true);
-            hasZoningData = Boolean(zm && zm.canBuildMinorAt && zm.polygons && zm.polygons.length > 0);
-            zoneCache.clear();
+          const nowM = sim.totalMonths || 0;
+          const skelNow = (sim._archivedSkeletonCount || 0) + (sim._builtSkeletonCount || 0);
+          // 严禁在死锁/完工稳态下每帧无脑 force=true 重算 DCEL（此前在 50x 下造成 123ms/帧卡顿！）
+          const needForceZm = (skelNow !== this._lastZeroRefreshSkel) || ((nowM - (this._lastZeroRefreshMonth || -99)) >= 12);
+          if (needForceZm) {
+            this._lastZeroRefreshSkel = skelNow;
+            this._lastZeroRefreshMonth = nowM;
+            if (sim.zoningMap && sim.zoningMap.updateFromSim) {
+              sim.zoningMap.updateFromSim(sim, true);
+              hasZoningData = Boolean(zm && zm.canBuildMinorAt && zm.polygons && zm.polygons.length > 0);
+              zoneCache.clear();
+            }
+            if (sim.skelCoverage && sim.skelCoverage.rebuildFromSim) sim.skelCoverage.rebuildFromSim(sim);
           }
-          if (sim.skelCoverage && sim.skelCoverage.update) sim.skelCoverage.update(sim, true);
           if (skelCands.length > 0) {
             addGroup(skelCands[0]);
           } else if (minorCands.length > 0) {
             const validMinor = minorCands.find((g) => isRadiatedBySkel(g, []) && isMinorAllowedByZone(g));
             if (validMinor) {
               addGroup(validMinor);
-            } else if (!isMedieval && this._stallMonths >= 4 && (this._selfHealCount || 0) < 6 && sim.gen && sim.gen._hCfgs && typeof sim._ingestPlanned === 'function') {
-              this._selfHealCount = (this._selfHealCount || 0) + 1;
-              // 自愈：在被锁死的紫色无骨架区域中心补充二级主干+次干闭合种子，打破 0 蓝图死锁！
-              const seedTarget = minorCands[0].mid;
-              sim.gen._hCfgs.major.maxRoads += 20;
-              sim.gen._hCfgs.arterial.maxRoads += 40;
-              sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, true, 'major', true, 0);
-              sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, false, 'major', true, 0);
-              sim.gen._spawnHorizonStream(seedTarget.x + 65, seedTarget.y + 65, true, 'arterial', true, 0);
-              sim.gen._spawnHorizonStream(seedTarget.x - 65, seedTarget.y - 65, false, 'arterial', true, 0);
-              const extraSegs = sim.gen.expandHorizonTo(Math.max(sim.horizonR || 0.90, 0.95), sim.activeCorridors || []);
-              if (extraSegs && extraSegs.length) {
-                sim._ingestPlanned(extraSegs);
-                const newlySkel = extraSegs.filter((es) => es && (es.tier === 'major' || es.tier === 'arterial'));
-                for (const ns of newlySkel.slice(0, 60)) {
-                  ns._batchReleased = true;
-                  ns._ringLocked = false;
+            } else if (!isMedieval && this._stallMonths >= 4 && (this._selfHealCount || 0) < 24 && (nowM - (this._lastSelfHealMonth || -99)) >= 6 && sim.gen && sim.gen._hCfgs && typeof sim._ingestPlanned === 'function') {
+              if (!this._selfHealCells) this._selfHealCells = new Set();
+              // 按 600m 网格分区冷却自愈，突破旧版全局仅 6 次硬上限，确保全图各片区均可独立补种破锁！
+              let healGroup = null;
+              let healKey = null;
+              for (let mi = 0; mi < minorCands.length; mi++) {
+                const mc = minorCands[mi];
+                if (!mc || !mc.mid) continue;
+                const ck = `${Math.floor(mc.mid.x / 600)}_${Math.floor(mc.mid.y / 600)}`;
+                if (!this._selfHealCells.has(ck)) { healGroup = mc; healKey = ck; break; }
+              }
+              if (healGroup) {
+                this._selfHealCells.add(healKey);
+                this._selfHealCount = (this._selfHealCount || 0) + 1;
+                this._lastSelfHealMonth = nowM;
+                const seedTarget = healGroup.mid;
+                sim.gen._hCfgs.major.maxRoads += 16;
+                sim.gen._hCfgs.arterial.maxRoads += 32;
+                sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, true, 'major', true, 0);
+                sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, false, 'major', true, 0);
+                sim.gen._spawnHorizonStream(seedTarget.x + 65, seedTarget.y + 65, true, 'arterial', true, 0);
+                sim.gen._spawnHorizonStream(seedTarget.x - 65, seedTarget.y - 65, false, 'arterial', true, 0);
+                const extraSegs = sim.gen.expandHorizonTo(Math.max(sim.horizonR || 0.90, 0.95), sim.activeCorridors || []);
+                if (extraSegs && extraSegs.length) {
+                  sim._ingestPlanned(extraSegs);
+                  const newlySkel = extraSegs.filter((es) => es && (es.tier === 'major' || es.tier === 'arterial'));
+                  for (const ns of newlySkel.slice(0, 60)) {
+                    ns._batchReleased = true;
+                    ns._ringLocked = false;
+                  }
+                  if (newlySkel.length > 0) {
+                    this.microBatchIndex++;
+                    this.currentBatchSegs = newlySkel.slice(0, 60);
+                    this.lastBatchCompletionPct = 0;
+                    return this.currentBatchSegs.length;
+                  }
                 }
-                if (newlySkel.length > 0) {
-                  this.microBatchIndex++;
-                  this.currentBatchSegs = newlySkel.slice(0, 60);
-                  this.lastBatchCompletionPct = 0;
-                  return this.currentBatchSegs.length;
+              }
+            }
+            // [OPEN-14 / OPEN-15] 若已到达终局波前(builtR>=0.88)且经自愈后仍无任何合法可释放骨架/三级路，
+            // 将外缘孤立不可闭合紫段移入非破坏性休眠池 _dormantPlannedSegments（绝不删 plannedSegments，RL1/RL5 零作弊！），
+            // 待区划或骨架变动时自动唤醒，彻底消除 T11 每帧空扫 5,876 段与 1,446 月停滞！
+            if (chosen.length === 0 && !isMedieval && (sim.builtR || 0) >= 0.88 && this._stallMonths >= 6 && sim.activePlannedSegments) {
+              const curEraId = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : '';
+              const healExhausted = (this._selfHealCount || 0) >= 24 || curEraId === 'T11';
+              if (healExhausted) {
+                if (!sim._dormantPlannedSegments) sim._dormantPlannedSegments = [];
+                const sleepSet = new Set();
+                for (let mi = 0; mi < minorCands.length; mi++) {
+                  const segsM = minorCands[mi].segs || [];
+                  for (let si = 0; si < segsM.length; si++) sleepSet.add(segsM[si]);
+                }
+                if (sleepSet.size > 0) {
+                  const actArr = sim.activePlannedSegments;
+                  for (let ai = actArr.length - 1; ai >= 0; ai--) {
+                    if (sleepSet.has(actArr[ai])) {
+                      sim._dormantPlannedSegments.push(actArr[ai]);
+                      actArr[ai] = actArr[actArr.length - 1];
+                      actArr.pop();
+                    }
+                  }
+                  this._dormantWakeSig = `${(zm && zm.version) || 0}|${skelNow}|${sim._cacheEpoch || 0}|${Math.round((sim.builtR || 0) * 100)}`;
                 }
               }
             }
@@ -451,6 +508,20 @@
       const unreleasedByRoad = new Map();
       const hub0 = (this.field && this.field.hubs && this.field.hubs[0]) ? this.field.hubs[0] : { x: 0, y: 0 };
       const roadHasBuilt = sim._builtRoadIds || new Set();
+      // [OPEN-14 / OPEN-15] 若区划/骨架/波前有新变化，自动唤醒休眠外缘紫段重新参选
+      if (sim._dormantPlannedSegments && sim._dormantPlannedSegments.length > 0 && sim.activePlannedSegments) {
+        const skelNowW = (sim._archivedSkeletonCount || 0) + (sim._builtSkeletonCount || 0);
+        const curWakeSig = `${(sim.zoningMap && sim.zoningMap.version) || 0}|${skelNowW}|${sim._cacheEpoch || 0}|${Math.round((sim.builtR || 0) * 100)}`;
+        if (curWakeSig !== this._dormantWakeSig) {
+          for (let di = 0; di < sim._dormantPlannedSegments.length; di++) {
+            const ds = sim._dormantPlannedSegments[di];
+            if (ds && ds.state === 'planned') sim.activePlannedSegments.push(ds);
+          }
+          sim._dormantPlannedSegments.length = 0;
+          this._dormantWakeSig = curWakeSig;
+          this._cityBuildoutComplete = false;
+        }
+      }
       const active = sim.activePlannedSegments || sim.plannedSegments || [];
 
       // 计算当前已释放微批次的实际建成率（必须 >= 80% 才允许规划/释放下一微批次蓝图！）
@@ -660,8 +731,15 @@
         if (ringLockedCount > 0) {
           this.buildableRoadCount = Math.max(1, ringLockedCount + inProgressRoadIds.size);
         }
-        // P0-2：只有“真的还有道路工地在建”才清零 stall；非道路工地不算。
-        this._stallMonths = (activeRoadSiteCnt > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
+        const curEraIdEnd = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : '';
+        const allDormantEnd = curEraIdEnd === 'T11' && ringLockedCount === 0 && activeRoadSiteCnt === 0 && inProgressRoadIds.size === 0 && sim._dormantPlannedSegments && sim._dormantPlannedSegments.length > 0;
+        if (allDormantEnd) {
+          this._cityBuildoutComplete = true;
+          this._stallMonths = 0;
+        } else {
+          // P0-2：只有“真的还有道路工地在建”才清零 stall；非道路工地不算。
+          this._stallMonths = (activeRoadSiteCnt > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
+        }
         return { builtStreets: 0, remainingRoads: this.buildableRoadCount };
       }
 

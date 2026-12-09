@@ -1073,7 +1073,7 @@
             const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
             if (density < localMinD) { tip.alive = false; break; }
           }
-          if (this.field.farmlandRef && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
+          if (this.field.farmlandRef && typeof this.field.farmlandRef.hitsProtectedParcel === 'function' && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
             tip.alive = false; break;
           }
           if (!this._inBounds(next.x, next.y)) { tip.alive = false; break; }
@@ -1193,7 +1193,7 @@
               const density = this.field.urbanDensity(next.x, next.y);
               const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
               if (density < localMinD) { tip.alive = false; break; }
-              if (this.field.farmlandRef && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
+              if (this.field.farmlandRef && typeof this.field.farmlandRef.hitsProtectedParcel === 'function' && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
                 tip.alive = false;
                 break;
               }

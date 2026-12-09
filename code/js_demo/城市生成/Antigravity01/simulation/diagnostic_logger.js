@@ -13,6 +13,7 @@
       this.records = [];
       this._seenGeom = new Map(); // uid -> "ax,ay,bx,by,tier"
       this._seenUnbuilt = new Set(); // uids that were planned in previous audit
+      this._archivedBuiltUids = new Set(); // [OPEN-08] 跨 T05->T06 正常建成并归档进 medievalRoadsArchive 的 uid，消除假阳性
       this._lastEra = null;
       this.summary = {
         totalAudits: 0,
@@ -49,6 +50,7 @@
       this.records = [];
       this._seenGeom.clear();
       this._seenUnbuilt.clear();
+      this._archivedBuiltUids.clear();
       this._lastEra = null;
       this.summary = {
         totalAudits: 0,
@@ -70,6 +72,19 @@
         lastMainZoningCovPct: 0,
         lastModernMinorSep: 0,
       };
+    }
+
+    /** [OPEN-08] 跨时代归档时登记已建/已合法取消的路段 uid，防止两次审计间建成并归档的段被误报为 vanishedPlanned */
+    recordArchivedUids(segs) {
+      if (!segs || !segs.length) return;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (!s || !s.a || !s.b) continue;
+        if (s.state === 'built' || s.state === 'cancelled') {
+          if (!s._uid) s._uid = `seg_${i}_${Math.round(s.a.x)}_${Math.round(s.a.y)}_${Math.round(s.b.x)}_${Math.round(s.b.y)}`;
+          this._archivedBuiltUids.add(s._uid);
+        }
+      }
     }
 
     /** 仅在 enabled === true 时运行，关闭状态下 O(1) 立即返回 */
@@ -129,7 +144,7 @@
       let vanishedPlanned = 0;
       if (this._seenUnbuilt.size > 0) {
         for (const uid of this._seenUnbuilt) {
-          if (!curUids.has(uid) && !curBuiltUids.has(uid)) {
+          if (!curUids.has(uid) && !curBuiltUids.has(uid) && !this._archivedBuiltUids.has(uid)) {
             vanishedPlanned++;
           }
         }
@@ -241,10 +256,11 @@
           if (!s || s.tier !== 'minor' || !s.a || !s.b) continue;
           if (s._medievalEraOrigin || s.isTownCoreCross || (s.road && s.road.isFactoryPinStub)) continue;
           if (s.state === 'built' || (s.state === 'planned' && s._batchReleased)) {
-            // v11.0.0 不可作弊 RL11：废除缓存标记，实时对每条现代三级路中点调用原生 getPolygonAt 核查！
+            // [OPEN-13 / OPEN-16] 不可作弊可见面 RL11：强制实时查可见渲染面 getVisiblePolygonAt（绝不查隐形历史索引！），
+            // 合法允许闭合 DCEL 街区 (isRoadQuarter) 与地形裁剪后的贴街外缘辐射带 (isStreetRadiation)！
             const mx = (s.a.x + s.b.x) * 0.5, my = (s.a.y + s.b.y) * 0.5;
-            const zpLive = zm.getPolygonAt ? zm.getPolygonAt(mx, my) : null;
-            if (!zpLive || !zpLive.isRoadQuarter || !zpLive.allowsMinor) minorOutsideZoning++;
+            const zpLive = zm.getVisiblePolygonAt ? zm.getVisiblePolygonAt(mx, my) : (zm.getPolygonAt ? zm.getPolygonAt(mx, my) : null);
+            if (!zpLive || (!zpLive.isRoadQuarter && !zpLive.isStreetRadiation) || !zpLive.allowsMinor) minorOutsideZoning++;
           }
         }
       }
@@ -345,6 +361,8 @@
         hwBefore65,
         minPrimarySkelRatio,
         disconnectedPrimaryHubs,
+        mainZoningCovPct,
+        modernMinorSep,
       };
       this._lastEra = era;
       this.records.push(rec);

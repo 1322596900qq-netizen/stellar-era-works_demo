@@ -574,30 +574,50 @@
       return added;
     }
 
-    /** 统计当前有效农田单元数（用于人口-农田耦合核算） */
+    /** 统计当前有效农田单元数（OPEN-04：彻底移除静态科技白给农田，严格绑定真实已建农田路网 + Z.FARMLAND 面积 + 农贸小镇！） */
     _computeFarmUnits(sim) {
-      const tech = sim && sim.tech;
-      let units = 0;
-      if (tech && tech.hasUnlocked('e1_wheat')) units += 2.5;
-      // 中世纪农田笼络细路（按已建段数折算农田块）
+      const pfc = this.cfg.POPULATION_FOOD_CONFIG || {};
+      const fw = pfc.farmUnitWeights || {};
+      let units = fw.starterPioneerUnits ?? 1.0;
+
+      // 1. 中世纪农田笼络细路（按真实已建段数折算）
       const lanes = (sim && sim.farmlandLanes) || [];
-      for (const fl of lanes) {
-        if (fl && fl.state === 'built') units += 0.9;
+      const laneW = fw.medievalLaneUnit ?? 0.95;
+      for (let i = 0; i < lanes.length; i++) {
+        if (lanes[i] && lanes[i].state === 'built') units += laneW;
       }
-      // 地图农田集散路网（现代/大尺度农田）
+
+      // 2. 城市内大尺度多边形农田路网（Gemini01 FarmlandPolygonRoadNetwork 真实已建集散路 + 未退耕多边形田埂）
       const rm = this.field && this.field.resourceMap;
-      if (rm && rm.farmlandNet && rm.farmlandNet.collectors) {
-        units += Math.min(28, rm.farmlandNet.collectors.length * 0.85);
+      let netUnits = 0;
+      if (rm && typeof rm.getActiveFarmlandStats === 'function') {
+        const fs = rm.getActiveFarmlandStats();
+        netUnits = (fs.collectorsBuilt || 0) * (fw.farmlandCollectorUnit ?? 1.35)
+          + (fs.parcelsActive || 0) * (fw.farmlandParcelUnit ?? 0.22);
+      } else if (rm && rm.farmlandNet && rm.farmlandNet.collectors) {
+        netUnits = rm.farmlandNet.collectors.length * (fw.farmlandCollectorUnit ?? 1.35);
       }
-      // 农贸/磨坊资源小镇的农耕产出
+      units += Math.min(fw.maxFarmlandNetUnits ?? 42.0, netUnits);
+
+      // 3. 真实 Z.FARMLAND 农田规划区面积（来自 zoningMap 实测几何面积）
+      const zm = sim && sim.zoningMap;
+      if (zm && zm.polygons && zm.polygons.length) {
+        let farmAreaM2 = 0;
+        for (let i = 0; i < zm.polygons.length; i++) {
+          const p = zm.polygons[i];
+          if (p && p.zoneId === 8 && p.area > 0) farmAreaM2 += p.area;
+        }
+        units += (farmAreaM2 / 1e6) * (fw.zonedFarmlandKm2Unit ?? 4.5);
+      }
+
+      // 4. 已解锁的农贸/磨坊资源小镇农耕产出（按实际城镇等级倍率折算）
+      const townW = fw.agriTownRateMultUnit ?? 1.6;
       for (const t of this.resourceTowns.values()) {
-        if (t.unlocked && t.kind === 'mixed') units += 1.6 * t.rateMult;
+        if (t.unlocked && t.kind === 'mixed') units += townW * t.rateMult;
       }
-      // 随现代农业与城市扩张自动开垦外围农田（需对应科技）
-      if (tech && tech.hasUnlocked('e1_plow')) units += 4.5;
-      if (tech && tech.hasUnlocked('e2_greenhouse')) units += 10.0;
-      if (tech && tech.hasUnlocked('e3_city_recycle')) units += 16.0;
-      return Math.max(1, Number(units.toFixed(1)));
+
+      // 科技树只通过 techFarmYieldMult 提升单产倍率，绝不凭空赠送静态农田单元！
+      return Math.max(0.5, Number(units.toFixed(1)));
     }
 
     /**

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>农田多边形边界路网实验室 v4.0 · 凸域满铺与桥接三级路</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="farmCanvas"></canvas>
+
+  <div class="panel" id="infoPanel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">🌾 农田多边形边界路网 v4.0 · 凸域满铺版</div>
+        <div class="panel-sub" id="hudStage">阶段 I · 主干三级路放线</div>
+      </div>
+      <button class="btn btn-mini" id="btnCollapse">收起</button>
+    </div>
+    <div class="panel-body">
+      <div class="panel-stats" id="hudStats">#2026 · R=460m · 满铺率 0% · 充实度 0%</div>
+      <div class="legend">
+        <span class="legend-item"><i class="swatch bp-main"></i>三级路蓝图</span>
+        <span class="legend-item"><i class="swatch bp-track"></i>多边形田埂蓝图</span>
+        <span class="legend-item"><i class="swatch built"></i>已建农路</span>
+        <span class="legend-item"><i class="swatch city"></i>城市退让边界</span>
+      </div>
+      <div class="sliders">
+        <label class="slider-row">
+          <span>开垦时间轴</span>
+          <input type="range" id="rngTimeline" min="2" max="100" step="1" value="4" />
+          <span class="slider-val" id="valTimeline">4%</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="row">
+      <button class="btn" id="btnPause">⏸ 暂停</button>
+      <button class="btn" id="btnRestart">↺ 重演</button>
+      <button class="btn" id="btnSeed">🎲 换种子</button>
+      <button class="btn" data-speed="1">×1</button>
+      <button class="btn active" data-speed="5">×5</button>
+      <button class="btn" data-speed="10">×10</button>
+      <button class="btn" data-speed="20">×20</button>
+      <button class="btn accent" id="btnExport">⬇ Unity JSON</button>
+    </div>
+    <div class="row">
+      <button class="btn active" data-preset="medievalPlain">🏰 中世纪平原 (460m)</button>
+      <button class="btn" data-preset="modernPlain">🚜 现代平原 (720m)</button>
+      <button class="btn" data-preset="cityAndFarm">🏙 城市扩张+农田退让</button>
+      <button class="btn" data-preset="valleyHills">🌊 溪谷丘陵 (380m)</button>
+      <button class="btn active" id="togCatchment">📡 三级路服务半径</button>
+      <button class="btn active" id="togBlueprint">📐 蓝图虚线</button>
+      <button class="btn active" id="togHedge">🌿 树篱路肩</button>
+      <button class="btn" id="togTensor">🧭 农田张量场</button>
+      <button class="btn active" id="togLabels">🏷 标签</button>
+    </div>
+  </div>
+
+  <script src="noise.js"></script>
+  <script src="farm_tensor.js"></script>
+  <script src="poly_clip.js"></script>
+  <script src="base_road_network.js"></script>
+  <script src="farmland_polygon_road_network.js"></script>
+  <script src="farmland_lab_sim.js"></script>
+  <script src="renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

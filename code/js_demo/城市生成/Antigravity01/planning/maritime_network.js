@@ -910,7 +910,8 @@
         ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(this.openSeaGate.label, bx, by);
+        if (renderer._mirrorFlipX) { ctx.save(); ctx.translate(bx, by); ctx.scale(-1, 1); ctx.fillText(this.openSeaGate.label, 0, 0); ctx.restore(); }
+        else ctx.fillText(this.openSeaGate.label, bx, by);
         ctx.restore();
       }
 
@@ -1004,7 +1005,8 @@
         ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(port.label, cp.x, ty);
+        if (renderer._mirrorFlipX) { ctx.save(); ctx.translate(cp.x, ty); ctx.scale(-1, 1); ctx.fillText(port.label, 0, 0); ctx.restore(); }
+        else ctx.fillText(port.label, cp.x, ty);
         ctx.restore();
       }
     }

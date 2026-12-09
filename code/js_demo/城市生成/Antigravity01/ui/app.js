@@ -182,6 +182,44 @@
     bindFuncChk('chkHeatCbd', 'cbd');
     bindFuncChk('chkHeatComm', 'comm');
 
+    // [Gemini01 回归] 自然资源视图（矿产/石油/森林/农业沃土）与独立农田实验室入口
+    const btnResourceViewEl = document.getElementById('btnResourceView');
+    const resourceViewBarEl = document.getElementById('resourceViewBar');
+    if (btnResourceViewEl) {
+      btnResourceViewEl.addEventListener('click', () => {
+        renderer.showResourceView = !renderer.showResourceView;
+        btnResourceViewEl.classList.toggle('active', renderer.showResourceView);
+        if (resourceViewBarEl) resourceViewBarEl.classList.toggle('open', renderer.showResourceView);
+        renderer.render();
+      });
+    }
+    const bindResChk = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!renderer.resourceViewLayers) renderer.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
+        renderer.resourceViewLayers[key] = el.checked;
+        if (field && field.resourceMap) field.resourceMap._cacheSig = '';
+        renderer.render();
+      });
+    };
+    bindResChk('chkResOre', 'ore');
+    bindResChk('chkResOil', 'oil');
+    bindResChk('chkResForest', 'forest');
+    bindResChk('chkResAgri', 'agri');
+
+    const btnFarmlandLabEl = document.getElementById('btnFarmlandLab');
+    if (btnFarmlandLabEl) {
+      btnFarmlandLabEl.addEventListener('click', () => {
+        const isStandalone = String(window.location.pathname || '').includes('standalone');
+        const targetUrl = isStandalone
+          ? 'farmland_roads_lab_v4/index_standalone.html'
+          : 'farmland_roads_lab_v4/index.html';
+        window.open(targetUrl, '_blank', 'noopener');
+        showToast('🌾 已在新标签页打开农田多边形边界道路实验室 v4');
+      });
+    }
+
     if (btnPerfCloseEl) {
       btnPerfCloseEl.addEventListener('click', () => {
         perfPanelOpen = false;
@@ -1342,15 +1380,17 @@
     const btnQuickBpDbg = document.getElementById('btnQuickBpDebug');
     const bpDbgLegend = document.getElementById('bpDebugLegend');
     const btnCloseBpDbg = document.getElementById('btnCloseBpDebug');
-    function updateBpDebugLegend() {
+    let _lastBpDbgDrawAt = 0;
+    function updateBpDebugLegend(force = false) {
       if (!renderer.blueprintDebugMode || !bpDbgLegend) return;
-      const segs = sim.plannedSegments || [];
-      let rel = 0, unrel = 0, built = 0;
-      for (let i = 0; i < segs.length; i++) {
-        const s = segs[i];
-        if (s.state === 'built') built++;
-        else if (s.state === 'planned') { if (s._batchReleased) rel++; else unrel++; }
-      }
+      const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      // [OPEN-15] 限流至 <= 4 Hz 且使用 O(activePlanned) 统计，杜绝 60Hz 扫 4 万段与重绘趋势画布！
+      if (!force && now - _lastBpDbgDrawAt < 250) return;
+      _lastBpDbgDrawAt = now;
+      const glob = sim.getGlobalBuiltRatio ? sim.getGlobalBuiltRatio() : { builtPlan: 0, blue: 0, purple: 0 };
+      const rel = glob.blue || 0;
+      const unrel = glob.purple || 0;
+      const built = glob.builtPlan || 0;
       const elR = document.getElementById('dbgBpReleased');
       const elU = document.getElementById('dbgBpUnrel');
       const elM = document.getElementById('dbgBpMeta');
@@ -1414,7 +1454,7 @@
       if (btnBpDbg) btnBpDbg.classList.toggle('active', renderer.blueprintDebugMode);
       if (btnQuickBpDbg) btnQuickBpDbg.style.borderColor = renderer.blueprintDebugMode ? '#38bdf8' : '#94a3b8';
       if (bpDbgLegend) bpDbgLegend.style.display = renderer.blueprintDebugMode ? 'block' : 'none';
-      updateBpDebugLegend();
+      updateBpDebugLegend(true);
       renderer.render();
       showToast(renderer.blueprintDebugMode ? '🔬 已开启【蓝图算法Debug视图】：紫=未规划潜路，蓝=已规划蓝图' : '已关闭蓝图Debug视图');
     }
@@ -2217,6 +2257,22 @@
     atk_armor_vs_def_wagon: '⚡ 红装甲vs蓝马车',
     balanced: '⚖ 双方现代均衡',
   };
+  const btnWarCoupling = document.getElementById('btnWarCoupling');
+  if (btnWarCoupling) {
+    btnWarCoupling.addEventListener('click', () => {
+      if (!sim.warfare) return;
+      const next = sim.warfare.couplingMode === 'campaign' ? 'sandbox' : 'campaign';
+      sim.warfare.couplingMode = next;
+      btnWarCoupling.textContent = next === 'campaign' ? '🔗 战役联动' : '🔗 沙盒模式';
+      btnWarCoupling.classList.toggle('active', next === 'campaign');
+      if (sim.warfare.active) {
+        sim.warfare.startSiegeExperiment(sim);
+        refreshWarfareTxt(true);
+        renderer.render();
+      }
+      showToast(next === 'campaign' ? '🔗 已开启【战役联动】：兵力按人口25%动员、科技定装备、真耗仓库粮油钢！' : '🔗 已切回【沙盒模式】：独立兵推演习');
+    });
+  }
   if (btnWarTechMode) {
     btnWarTechMode.addEventListener('click', () => {
       if (!sim.warfare) return;

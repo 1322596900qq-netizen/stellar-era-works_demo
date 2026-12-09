@@ -72,6 +72,7 @@
       this.activeCorridors = [];
       this.plannedSegments = [];
       this.activePlannedSegments = [];
+      this._dormantPlannedSegments = [];
       this._builtRoadIds = new Set();
       this._builtSegCount = 0;
       this._archivedBuiltSegCount = 0;
@@ -212,6 +213,7 @@
       this.activeCorridors = [];
       this.plannedSegments = [];
       this.activePlannedSegments = [];
+      this._dormantPlannedSegments = [];
       this._builtRoadIds = new Set();
       this._builtSegCount = 0;
       this._archivedBuiltSegCount = 0;
@@ -301,6 +303,10 @@
         this._initMedievalOnline(this._lastParams);
       } else {
         this._initModernOnline(this._lastParams);
+      }
+      if (this.field && this.field.resourceMap) {
+        if (!this.field.resourceMap._generated) this.field.resourceMap.generate(this.field);
+        this.field.resourceMap.buildAgriRoadNetwork(this.field, Boolean(this.isMedieval));
       }
       if (this.economy) this.economy.syncResourceTowns(this);
       if (this.playerFactory) this.playerFactory.syncFromSim(this);
@@ -717,6 +723,9 @@
             }
           }
         }
+      }
+      if (this.field && this.field.resourceMap && this.field.resourceMap.updateAgriRoadProgress && (this._fastOneShot || (this.totalMonths % 2 === 0))) {
+        this.field.resourceMap.updateAgriRoadProgress(this);
       }
       if (this.zoningMap && this.zoningMap.updateFromSim && (this.totalMonths % 4 === 0)) this.zoningMap.updateFromSim(this, false);
       if (this.diagLogger && this.diagLogger.enabled && (this.totalMonths % 6 === 0)) this.diagLogger.audit(this, 'month');
@@ -1535,6 +1544,7 @@
       if (this.timedHighways.length > 0) {
         this.field.highwayPull = Math.min(0.62, 0.20 + this.timedHighways.length * 0.06);
       }
+      this._hwProgressVer = (this._hwProgressVer || 0) + 1;
       this._graphDirty = true;
     }
 
@@ -1589,8 +1599,16 @@
     }
 
     _commitModernSegments() {
-      const mhC = (this.field.hubs && this.field.hubs[0]) || { x: 0, y: 0 };
       const wallIntact = this.medievalWall && !(this.medievalWall.destroyedSides && this.medievalWall.destroyedSides.some(Boolean));
+      const wallVerts = (this.isEraEvolution && wallIntact && this.medievalWall && this.medievalWall.verts) ? this.medievalWall.verts : null;
+      let wMinX = 1e9, wMaxX = -1e9, wMinY = 1e9, wMaxY = -1e9;
+      if (wallVerts) {
+        for (let i = 0; i < wallVerts.length; i++) {
+          const v = wallVerts[i];
+          if (v.x < wMinX) wMinX = v.x; if (v.x > wMaxX) wMaxX = v.x;
+          if (v.y < wMinY) wMinY = v.y; if (v.y > wMaxY) wMaxY = v.y;
+        }
+      }
       const fVer = (this.field._lutVersion || 0) + (this.field._fieldVersion || 0);
       const eVer = (this.field.highwayNet && this.field.highwayNet.edgesVersion) || 0;
       const curWaveVer = (((this._corridorsVersion || 0) * 1009) ^ (fVer * 37) ^ (this.activeCorridors.length << 12) ^ (Math.round((this.field._matureOuterBoost || 0) * 1000) << 4) ^ (eVer * 13));
@@ -1605,17 +1623,9 @@
           s._wsVer = curWaveVer;
         }
         if (ws > this.builtR) return 'skip';
-        let dCore = Math.hypot(mx - mhC.x, my - mhC.y);
-        for (const sc1 of (this.subcenters || [])) {
-          if (sc1.level === 1) {
-            const d1 = Math.hypot(mx - sc1.x, my - sc1.y);
-            if (d1 < dCore) dCore = d1;
-          }
-        }
-        if (this.isEraEvolution && wallIntact && this.medievalWall.verts && pointInPoly(mx, my, this.medievalWall.verts)) {
+        if (wallVerts && mx >= wMinX && mx <= wMaxX && my >= wMinY && my <= wMaxY && pointInPoly(mx, my, wallVerts)) {
           return 'cancel';
         }
-        // v9.23 废除 dCore > 900 跳过非主干路旧规则，由五档疏密单一真相源控路
         return 'buildable';
       });
       this._activeBuildingStreets = res.builtStreets;
@@ -1740,7 +1750,7 @@
           this.builtR = Math.min(maxModHorizon, this.builtR + step);
           this.horizonR = Math.min(0.975, this.builtR + 0.038);
           this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
-        } else if (!this._fastOneShot && maxModHorizon >= 0.90) {
+        } else if (!this._fastOneShot && maxModHorizon >= 0.90 && (!this.activePlannedSegments || this.activePlannedSegments.length < 900)) {
           this._stepLocalRegionGrowth();
         }
       }
@@ -2030,7 +2040,15 @@
       const newIndReady = Boolean(this.isMedieval || (pf && pf.newIndustrialZone && pf.newIndustrialZone.active));
       const archLen = (this.medievalRoadsArchive && this.medievalRoadsArchive.length) || 0;
       const segs = this.plannedSegments || [];
-      const matSig = `${this.totalMonths}|${this._builtSegCount || 0}|${this._archivedBuiltSegCount || 0}|${segs.length}|${this._cacheEpoch || 0}|${this.isMedieval ? 1 : 0}|${oldIndReady ? 1 : 0}|${newIndReady ? 1 : 0}|${archLen}`;
+      const actLen = this.activePlannedSegments ? this.activePlannedSegments.length : 0;
+      const dormLen = this._dormantPlannedSegments ? this._dormantPlannedSegments.length : 0;
+      const builtNow = this._builtSegCount || 0;
+      // [OPEN-11 + OPEN-15] 达成 65% 前逐段精确刷新；拆除/取消导致待建+已建总有效段数变化时立刻刷新；
+      // 成熟后期(T09~T11)按 40 段分桶防同月百次全表重扫 (8.14ms/月 -> <0.4ms/月)！
+      const liveSum = builtNow + actLen + dormLen;
+      const matSig = this._mainCityEverReached65
+        ? `${builtNow >> 5}|${this._archivedBuiltSegCount || 0}|${liveSum >> 4}|${this._cacheEpoch || 0}|${this.isMedieval ? 1 : 0}|${oldIndReady ? 1 : 0}|${newIndReady ? 1 : 0}|${archLen}`
+        : `${this.totalMonths}|${builtNow}|${this._archivedBuiltSegCount || 0}|${segs.length}|${actLen}|${dormLen}|${this._cacheEpoch || 0}|${this.isMedieval ? 1 : 0}|${oldIndReady ? 1 : 0}|${newIndReady ? 1 : 0}|${archLen}`;
       if (this._maturityCache && this._maturityCacheSig === matSig) {
         return this._maturityCache;
       }
@@ -2072,21 +2090,33 @@
       return res;
     }
 
-    /** v10.6.0 全图真实建成率（含归档老路）：built / (built + blue + purple) */
+    /** v10.6.0 全图真实建成率（含归档老路）：built / (built + blue + purple) — [OPEN-15] O(activePlanned) 无全量扫描 */
     getGlobalBuiltRatio() {
-      let archBuilt = 0;
       const arch = this.medievalRoadsArchive || [];
-      for (let i = 0; i < arch.length; i++) {
-        const r = arch[i];
-        if (r && r.pts && r.pts.length >= 2) archBuilt += (r.pts.length - 1);
+      if (this._archSegCountLen !== arch.length) {
+        let archBuilt = 0;
+        for (let i = 0; i < arch.length; i++) {
+          const r = arch[i];
+          if (r && r.pts && r.pts.length >= 2) archBuilt += (r.pts.length - 1);
+        }
+        this._archSegCountLen = arch.length;
+        this._archSegCountVal = archBuilt;
       }
-      let builtPlan = 0, blue = 0, purple = 0;
-      const segs = this.plannedSegments || [];
-      for (let i = 0; i < segs.length; i++) {
-        const s = segs[i];
-        if (!s || s.state === 'cancelled') continue;
-        if (s.state === 'built') builtPlan++;
-        else if (s.state === 'planned') {
+      const archBuilt = this._archSegCountVal || 0;
+      const builtPlan = this._builtSegCount || 0;
+      let blue = 0, purple = (this._dormantPlannedSegments ? this._dormantPlannedSegments.length : 0);
+      const act = this.activePlannedSegments;
+      if (act) {
+        for (let i = 0; i < act.length; i++) {
+          const s = act[i];
+          if (!s || s.state !== 'planned') continue;
+          if (s._batchReleased) blue++; else purple++;
+        }
+      } else {
+        const segs = this.plannedSegments || [];
+        for (let i = 0; i < segs.length; i++) {
+          const s = segs[i];
+          if (!s || s.state !== 'planned') continue;
           if (s._batchReleased) blue++; else purple++;
         }
       }
@@ -2551,9 +2581,13 @@
       }
 
       // 5. 初始化现代城外增量流线生成器，保留全部已有未建蓝图（v10.5.0 全量紫蓝图跨时代零消失、零几何突变！）
+      if (this.diagLogger && this.diagLogger.recordArchivedUids) {
+        this.diagLogger.recordArchivedUids(this.plannedSegments);
+      }
       const keptUnbuilt = (this.plannedSegments || []).filter((s) => s && s.state === 'planned' && s.a && s.b);
       this.plannedSegments = keptUnbuilt;
       this.activePlannedSegments = keptUnbuilt.slice();
+      this._dormantPlannedSegments = [];
       this._builtRoadIds = new Set();
       this._archivedBuiltSegCount = (this._archivedBuiltSegCount || 0) + (this._builtSegCount || 0);
       this._archivedSkeletonCount = (this._archivedSkeletonCount || 0) + (this._builtSkeletonCount || 0);
@@ -2670,6 +2704,10 @@
         }
       }
       if (this.targetDensityMap) this.targetDensityMap.bakeFull(this.field, this);
+      if (this.field && this.field.resourceMap) {
+        if (!this.field.resourceMap._generated) this.field.resourceMap.generate(this.field);
+        this.field.resourceMap.buildAgriRoadNetwork(this.field, false);
+      }
       this._syncLocalRegionModels();
       if (this.eventBus) this.eventBus.emit('TECH_UNLOCK', { era: 'modern' });
       this._ingestPlanned(this.gen.expandHorizonTo(this.horizonR, this.activeCorridors));
@@ -2744,7 +2782,8 @@
     }
 
     ensureRoadGraph() {
-      const sig = `${this._builtSegCount || 0}|${this._archivedBuiltSegCount || 0}|${(this.timedHighways && this.timedHighways.length) || 0}|${(this.tradeRoads && this.tradeRoads.length) || 0}|${(this.playerRoads && this.playerRoads.length) || 0}|${this._cacheEpoch || 0}|${this.isMedieval ? 1 : 0}`;
+      // [OPEN-11] 纳入 _hwProgressVer，确保高速渐进施工推进时同步刷新路网图！
+      const sig = `${this._builtSegCount || 0}|${this._archivedBuiltSegCount || 0}|${(this.timedHighways && this.timedHighways.length) || 0}|${this._hwProgressVer || 0}|${(this.tradeRoads && this.tradeRoads.length) || 0}|${(this.playerRoads && this.playerRoads.length) || 0}|${this._cacheEpoch || 0}|${this.isMedieval ? 1 : 0}`;
       if (this._graphDirty && (this._graphBuiltSig !== sig || !this.roadGraph.nodes.length)) {
         this.roadGraph.buildFromSim(this);
         this._graphBuiltSig = sig;

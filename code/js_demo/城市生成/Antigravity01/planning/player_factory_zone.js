@@ -1319,22 +1319,32 @@
 
     _purgeIntrudingCityRoads(sim, onlyActive = false) {
       if (!sim || !this.active) return;
-      const purgeArr = (arr) => {
-        if (!arr) return;
+      // [OPEN-08 / RL1] plannedSegments 中只标 state='cancelled' 保留审计轨迹（绝不数组删除造成 vanishedPlanned 假阳性！），
+      // 仅从 activePlannedSegments 调度工作队列中移出！
+      if (!onlyActive && sim.plannedSegments) {
+        const segs = sim.plannedSegments;
+        for (let i = 0; i < segs.length; i++) {
+          const s = segs[i];
+          if (!s || !s.a || !s.b || s.state === 'built' || s.state === 'cancelled') continue;
+          if (s.authority === 'PLAYER_AGENT') continue;
+          if (this.intersectsSegment(s.a.x, s.a.y, s.b.x, s.b.y, 12)) {
+            s.state = 'cancelled';
+          }
+        }
+      }
+      if (sim.activePlannedSegments) {
+        const arr = sim.activePlannedSegments;
         for (let i = arr.length - 1; i >= 0; i--) {
           const s = arr[i];
           if (!s || !s.a || !s.b) continue;
           if (s.authority === 'PLAYER_AGENT') continue;
-          if (this.intersectsSegment(s.a.x, s.a.y, s.b.x, s.b.y, 12)) {
-            s.state = 'cancelled';
-            // O(1) swap-pop，彻底消灭 26,000 长度数组上 O(N²) splice！
+          if (s.state === 'cancelled' || (s.state !== 'built' && this.intersectsSegment(s.a.x, s.a.y, s.b.x, s.b.y, 12))) {
+            if (s.state !== 'built') s.state = 'cancelled';
             arr[i] = arr[arr.length - 1];
             arr.pop();
           }
         }
-      };
-      if (!onlyActive) purgeArr(sim.plannedSegments);
-      purgeArr(sim.activePlannedSegments);
+      }
     }
 
     /**
@@ -1653,10 +1663,11 @@
     stepLogistics(sim, dtSec = 0.05, isHalted = false) {
       if (!this.enabled || !this.active || isHalted || !sim) return;
       const sp = Math.max(1, Number(sim._speedMultiplier || 1));
-      // 单帧寻路预算严格上限 <= 4 次（无论倍速多高绝不突破帧预算，防止 50× 逻辑尖峰！）
-      this._framePathBudget = sp >= 20 ? 4 : 3;
+      const builtCnt = (sim.stats && sim.stats.builtSegs) || 0;
+      // [OPEN-15] 单帧寻路预算严格上限：超大城(T10~T11)限流 <= 2 次新 A*，配合 18s 路径缓存零降速且砍半 50× 物流耗时！
+      this._framePathBudget = builtCnt > 4000 ? 2 : (sp >= 20 ? 3 : 2);
       const totalDt = Math.min(7.5, Math.max(0.01, dtSec));
-      const subSteps = totalDt > 0.55 ? Math.min(6, Math.ceil(totalDt / 0.70)) : 1;
+      const subSteps = totalDt > 0.65 ? Math.min(4, Math.ceil(totalDt / 0.90)) : 1;
       const dt = totalDt / subSteps;
       for (let _sub = 0; _sub < subSteps; _sub++) {
         this._stepLogisticsOnce(sim, dt, _sub === 0);
@@ -1689,7 +1700,7 @@
 
       // 2. 上游一级资源点仓库 → 城市二级仓库 真实原料转运队（徒步搬运工 → 手搓马车 → 装配卡车）
       const unlockedTowns = [];
-      if (econ && econ.resourceTowns) {
+      if (allowDispatch && econ && econ.resourceTowns) {
         for (const t of econ.resourceTowns.values()) {
           if (t.unlocked && this._isOnMainLandmass(t.x, t.y)) unlockedTowns.push(t);
         }
@@ -1827,7 +1838,17 @@
       }
 
       // 3. 下游施工运料队（施工车非货运车，允许借土路 0.5× 速直达断裂蓝图，彻底消除工地死锁！）
-      const activeHaulerSiteIds = new Set(this.buildHaulers.map((h) => h.siteId).filter(Boolean));
+      const siteById = new Map();
+      for (let i = 0; i < this.activeBuildSites.length; i++) {
+        siteById.set(this.activeBuildSites[i].id, this.activeBuildSites[i]);
+      }
+      const activeHaulerSiteIds = allowDispatch ? new Set() : null;
+      if (activeHaulerSiteIds) {
+        for (let i = 0; i < this.buildHaulers.length; i++) {
+          const sid = this.buildHaulers[i].siteId;
+          if (sid) activeHaulerSiteIds.add(sid);
+        }
+      }
       const hasSteamTech = Boolean(sim && sim.tech && sim.tech.hasUnlocked('e2_steam'));
       const maxBuildHaulers = craftedTrucks > 0
         ? Math.min(220, Math.max(96, Math.floor(craftedTrucks * 2.2)))
@@ -1837,7 +1858,7 @@
 
       const maxSites = this.getMaxActiveSites(sim);
       const nowMonth = (sim && sim.totalMonths) || 0;
-      if (this.activeBuildSites.length >= maxSites
+      if (allowDispatch && this.activeBuildSites.length >= maxSites
         && nowMonth - (this._lastSiteProgressMonth || 0) >= 3
         && this.buildHaulers.length === 0
         && !this.activeBuildSites.some((st) => st.matReady || st.progress > 0)) {
@@ -1847,92 +1868,95 @@
       }
 
       // 优先保障实体工坊/仓库/粮仓/城墙工地发料（避免被数十条普通道路工地饿死！）
-      const siteCount = this.activeBuildSites.length;
-      const cursor = this._siteCursor || 0;
-      this._siteCursor = cursor + 1;
-      const rotStart = siteCount ? (cursor % siteCount) : 0;
-      const dispatchOrder = [];
-      for (let i = 0; i < siteCount; i++) {
-        if (this.activeBuildSites[i] && (this.activeBuildSites[i].isWorkshopSite || this.activeBuildSites[i].isWallSite)) {
-          dispatchOrder.push(this.activeBuildSites[i]);
+      if (allowDispatch && this.activeBuildSites.length > 0 && this.buildHaulers.length < maxBuildHaulers) {
+        const siteCount = this.activeBuildSites.length;
+        const cursor = this._siteCursor || 0;
+        this._siteCursor = cursor + 1;
+        const rotStart = siteCount ? (cursor % siteCount) : 0;
+        const dispatchOrder = [];
+        for (let i = 0; i < siteCount; i++) {
+          if (this.activeBuildSites[i] && (this.activeBuildSites[i].isWorkshopSite || this.activeBuildSites[i].isWallSite)) {
+            dispatchOrder.push(this.activeBuildSites[i]);
+          }
         }
-      }
-      for (let si = 0; si < siteCount; si++) {
-        const st = this.activeBuildSites[(rotStart + si) % siteCount];
-        if (st && !st.isWorkshopSite && !st.isWallSite) dispatchOrder.push(st);
-      }
-      for (let si = 0; allowDispatch && si < dispatchOrder.length; si++) {
-        const site = dispatchOrder[si];
-        if (!site) continue;
-        if (site.haulerDispatched && !site.matReady && !activeHaulerSiteIds.has(site.id)) {
-          site.haulerDispatched = false;
+        for (let si = 0; si < siteCount; si++) {
+          const st = this.activeBuildSites[(rotStart + si) % siteCount];
+          if (st && !st.isWorkshopSite && !st.isWallSite) dispatchOrder.push(st);
         }
-        if (this.buildHaulers.length >= maxBuildHaulers) break;
-        if (site.matReady || site.haulerDispatched) continue;
-        if (site._pathRetryAt && this._simClock < site._pathRetryAt) continue;
+        for (let si = 0; si < dispatchOrder.length; si++) {
+          const site = dispatchOrder[si];
+          if (!site) continue;
+          if (site.haulerDispatched && !site.matReady && !activeHaulerSiteIds.has(site.id)) {
+            site.haulerDispatched = false;
+          }
+          if (this.buildHaulers.length >= maxBuildHaulers) break;
+          if (site.matReady || site.haulerDispatched) continue;
+          if (site._pathRetryAt && this._simClock < site._pathRetryAt) continue;
 
-        // 真实建材校验与扣除（工坊工地已预扣材料；道路/城墙/沥青工地此刻真实扣减 cityStock！）
-        let reservedCost = site.reservedCost;
-        if (!site.prePaidByEconomy && econ) {
-          const ck = site.isWallSite ? 'medieval_wall' : (site.isUpgradeSite ? 'asphalt_upgrade' : (site.costKey || 'medieval_minor'));
-          const check = econ.reserveConstructionCost(ck);
-          if (!check.ok) {
-            this.blockedByMatCount++;
+          // 真实建材校验与扣除（工坊工地已预扣材料；道路/城墙/沥青工地此刻真实扣减 cityStock！）
+          let reservedCost = site.reservedCost;
+          if (!site.prePaidByEconomy && econ) {
+            const ck = site.isWallSite ? 'medieval_wall' : (site.isUpgradeSite ? 'asphalt_upgrade' : (site.costKey || 'medieval_minor'));
+            const check = econ.reserveConstructionCost(ck);
+            if (!check.ok) {
+              this.blockedByMatCount++;
+              continue;
+            }
+            reservedCost = check.consumed;
+          }
+
+          // 从距工地最近的城市仓库/主城/副中心/已解锁资源小镇发车，施工车允许走土路(0.5×)到达未接通的蓝图工地！
+          let depX = hub0.x, depY = hub0.y, bestDepD = Math.hypot(site.mx - hub0.x, site.my - hub0.y);
+          if (this.oldIndustrialZone && this.oldIndustrialZone.active) {
+            const dOld = Math.hypot(site.mx - this.oldIndustrialZone.cx, site.my - this.oldIndustrialZone.cy);
+            if (dOld < bestDepD) { bestDepD = dOld; depX = this.oldIndustrialZone.cx; depY = this.oldIndustrialZone.cy; }
+          }
+          if (this.newIndustrialZone && this.newIndustrialZone.active) {
+            const dNew = Math.hypot(site.mx - this.newIndustrialZone.cx, site.my - this.newIndustrialZone.cy);
+            if (dNew < bestDepD) { bestDepD = dNew; depX = this.newIndustrialZone.cx; depY = this.newIndustrialZone.cy; }
+          }
+          for (const sc of (sim.subcenters || [])) {
+            const dSc = Math.hypot(site.mx - sc.x, site.my - sc.y);
+            if (dSc < bestDepD) { bestDepD = dSc; depX = sc.x; depY = sc.y; }
+          }
+          if (econ && econ.resourceTowns) {
+            for (const t of econ.resourceTowns.values()) {
+              if (!t.unlocked) continue;
+              const dT = Math.hypot(site.mx - t.x, site.my - t.y);
+              if (dT < bestDepD) { bestDepD = dT; depX = t.x; depY = t.y; }
+            }
+          }
+          const path = this._findConstructionPath(sim, depX, depY, site.ax, site.ay, false);
+          if (!path) {
+            if (!site.prePaidByEconomy && econ && reservedCost) econ.refundMaterials(reservedCost, sim.tech);
+            site._pathFailCount = (site._pathFailCount || 0) + 1;
+            if (site._pathFailCount >= 3) {
+              // v10.4.0 根除 T08 跨海/断路工地占满 96 槽位的永久死锁：立刻释放槽位并给该段设 18 月冷却，优先修建同陆块可达蓝图！
+              if (site.seg) site.seg._unreachableUntilMonth = nowMonth + 18;
+              this._dropBuildSite(site, 'unreachable-cooldown', sim);
+              siteById.delete(site.id);
+            } else {
+              site._pathRetryAt = this._simClock + 4;
+            }
             continue;
           }
-          reservedCost = check.consumed;
+          site._pathFailCount = 0;
+          site._pathRetryAt = 0;
+          site.reservedCost = reservedCost;
+          site.haulerDispatched = true;
+          const st = samplePolylineAt(path, 0, false);
+          const vMode = mainMode;
+          this.buildHaulers.push({
+            id: `bld_${this._siteSeq++}`,
+            siteId: site.id,
+            path, dist: 0, dir: 1,
+            x: st.x, y: st.y, angle: st.angle, onRoad: st.onRoad,
+            cargo: site.matRequired,
+            reservedCost,
+            vehicleMode: vMode,
+            isMedieval: vMode !== 'truck',
+          });
         }
-
-        // 从距工地最近的城市仓库/主城/副中心/已解锁资源小镇发车，施工车允许走土路(0.5×)到达未接通的蓝图工地！
-        let depX = hub0.x, depY = hub0.y, bestDepD = Math.hypot(site.mx - hub0.x, site.my - hub0.y);
-        if (this.oldIndustrialZone && this.oldIndustrialZone.active) {
-          const dOld = Math.hypot(site.mx - this.oldIndustrialZone.cx, site.my - this.oldIndustrialZone.cy);
-          if (dOld < bestDepD) { bestDepD = dOld; depX = this.oldIndustrialZone.cx; depY = this.oldIndustrialZone.cy; }
-        }
-        if (this.newIndustrialZone && this.newIndustrialZone.active) {
-          const dNew = Math.hypot(site.mx - this.newIndustrialZone.cx, site.my - this.newIndustrialZone.cy);
-          if (dNew < bestDepD) { bestDepD = dNew; depX = this.newIndustrialZone.cx; depY = this.newIndustrialZone.cy; }
-        }
-        for (const sc of (sim.subcenters || [])) {
-          const dSc = Math.hypot(site.mx - sc.x, site.my - sc.y);
-          if (dSc < bestDepD) { bestDepD = dSc; depX = sc.x; depY = sc.y; }
-        }
-        if (econ && econ.resourceTowns) {
-          for (const t of econ.resourceTowns.values()) {
-            if (!t.unlocked) continue;
-            const dT = Math.hypot(site.mx - t.x, site.my - t.y);
-            if (dT < bestDepD) { bestDepD = dT; depX = t.x; depY = t.y; }
-          }
-        }
-        const path = this._findConstructionPath(sim, depX, depY, site.ax, site.ay, false);
-        if (!path) {
-          if (!site.prePaidByEconomy && econ && reservedCost) econ.refundMaterials(reservedCost, sim.tech);
-          site._pathFailCount = (site._pathFailCount || 0) + 1;
-          if (site._pathFailCount >= 3) {
-            // v10.4.0 根除 T08 跨海/断路工地占满 96 槽位的永久死锁：立刻释放槽位并给该段设 18 月冷却，优先修建同陆块可达蓝图！
-            if (site.seg) site.seg._unreachableUntilMonth = nowMonth + 18;
-            this._dropBuildSite(site, 'unreachable-cooldown', sim);
-          } else {
-            site._pathRetryAt = this._simClock + 4;
-          }
-          continue;
-        }
-        site._pathFailCount = 0;
-        site._pathRetryAt = 0;
-        site.reservedCost = reservedCost;
-        site.haulerDispatched = true;
-        const st = samplePolylineAt(path, 0, false);
-        const vMode = mainMode;
-        this.buildHaulers.push({
-          id: `bld_${this._siteSeq++}`,
-          siteId: site.id,
-          path, dist: 0, dir: 1,
-          x: st.x, y: st.y, angle: st.angle, onRoad: st.onRoad,
-          cargo: site.matRequired,
-          reservedCost,
-          vehicleMode: vMode,
-          isMedieval: vMode !== 'truck',
-        });
       }
 
       for (let i = this.buildHaulers.length - 1; i >= 0; i--) {
@@ -1946,7 +1970,7 @@
           if (h.dir === 1) {
             h.dist = 0; h.dir = -1;
             this.totalMatDelivered += (h.cargo || 1);
-            const site = h.siteId ? this.activeBuildSites.find((st) => st.id === h.siteId) : null;
+            const site = h.siteId ? siteById.get(h.siteId) : null;
             if (site) {
               site.matDelivered += (h.cargo || site.matRequired);
               if (site.matDelivered >= site.matRequired - 0.01) site.matReady = true;
@@ -2009,80 +2033,86 @@
         if (!st.onRoad && this._isWaterOrBlocked(g.x, g.y, 4)) this.pathStats.waterViolations++;
       }
 
-      // 5. 粉色施工小圆点派单与沿路/土路步行到场（使用 siteById Map 实现 O(1) 查找）
-      const siteById = new Map();
-      for (let i = 0; i < this.activeBuildSites.length; i++) {
-        siteById.set(this.activeBuildSites[i].id, this.activeBuildSites[i]);
-      }
+      // 5. 粉色施工小圆点派单与沿路/土路步行到场（[OPEN-15] 预建 siteWorkerCounts + idleWorkers 索引，O(sites+workers) 告别 O(sites*workers)！）
       const graph = allowDispatch ? this._getRoadGraph(sim) : null;
       const maxWorkersPerSite = this.isMedievalEra ? 2 : 3;
       const maxTotalWorkers = Math.min(this.isMedievalEra ? 160 : 520, maxSites * 3 + 32);
-      for (let _si = 0; allowDispatch && _si < this.activeBuildSites.length; _si++) {
-        const site = this.activeBuildSites[_si];
-        if (!site.matReady) continue;
-        let assigned = 0;
-        for (const w of this.builderWorkers) {
-          if (w.siteId === site.id) assigned++;
+      if (allowDispatch && this.activeBuildSites.length > 0) {
+        const siteWorkerCounts = new Map();
+        const idleWorkers = [];
+        for (let wi = 0; wi < this.builderWorkers.length; wi++) {
+          const w = this.builderWorkers[wi];
+          if (w.state === 'idle') idleWorkers.push(w);
+          else if (w.siteId != null) siteWorkerCounts.set(w.siteId, (siteWorkerCounts.get(w.siteId) || 0) + 1);
         }
-        while (assigned < maxWorkersPerSite) {
-          let idleW = null, bestD = Infinity;
-          for (const w of this.builderWorkers) {
-            if (w.state === 'idle') {
-              const d = Math.hypot(w.x - site.ax, w.y - site.ay);
-              if (d < bestD) { bestD = d; idleW = w; }
+        for (let _si = 0; _si < this.activeBuildSites.length; _si++) {
+          const site = this.activeBuildSites[_si];
+          if (!site.matReady) continue;
+          let assigned = siteWorkerCounts.get(site.id) || 0;
+          while (assigned < maxWorkersPerSite) {
+            let idleIdx = -1, bestD2 = 1400 * 1400;
+            for (let ii = 0; ii < idleWorkers.length; ii++) {
+              const w = idleWorkers[ii];
+              if (w.state !== 'idle') continue;
+              const dx = w.x - site.ax, dy = w.y - site.ay;
+              const d2 = dx * dx + dy * dy;
+              if (d2 < bestD2) { bestD2 = d2; idleIdx = ii; }
             }
-          }
-          let assignedThisTurn = false;
-          if (idleW && bestD < 1400) {
-            const p = this._findConstructionPath(sim, idleW.x, idleW.y, site.ax, site.ay, false);
-            if (p) {
-              idleW.siteId = site.id;
-              idleW.state = 'walking';
-              idleW.path = p;
-              idleW.dist = 0;
-              idleW.slotIdx = assigned;
-              assigned++;
-              assignedThisTurn = true;
+            let assignedThisTurn = false;
+            if (idleIdx >= 0) {
+              const idleW = idleWorkers[idleIdx];
+              const p = this._findConstructionPath(sim, idleW.x, idleW.y, site.ax, site.ay, false);
+              if (p) {
+                idleW.siteId = site.id;
+                idleW.state = 'walking';
+                idleW.path = p;
+                idleW.dist = 0;
+                idleW.slotIdx = assigned;
+                idleWorkers[idleIdx] = idleWorkers[idleWorkers.length - 1];
+                idleWorkers.pop();
+                assigned++;
+                assignedThisTurn = true;
+              }
             }
-          }
-          if (!assignedThisTurn && this.builderWorkers.length < maxTotalWorkers) {
-            let spawnX = site.ax, spawnY = site.ay;
-            if (graph.nodes.length > 4) {
-              const near = this._nearestRoadNode(graph, site.ax, site.ay, 240);
-              if (near) {
-                let curId = near.id;
-                const hops = 2 + (this._workerSeq % 3);
-                for (let hp = 0; hp < hops; hp++) {
-                  const outs = graph.nodes[curId].out;
-                  if (!outs || !outs.length) break;
-                  const eid = outs[(this._workerSeq + hp) % outs.length];
-                  curId = graph.edges[eid].v;
+            if (!assignedThisTurn && this.builderWorkers.length < maxTotalWorkers) {
+              let spawnX = site.ax, spawnY = site.ay;
+              if (graph.nodes.length > 4) {
+                const near = this._nearestRoadNode(graph, site.ax, site.ay, 240);
+                if (near) {
+                  let curId = near.id;
+                  const hops = 2 + (this._workerSeq % 3);
+                  for (let hp = 0; hp < hops; hp++) {
+                    const outs = graph.nodes[curId].out;
+                    if (!outs || !outs.length) break;
+                    const eid = outs[(this._workerSeq + hp) % outs.length];
+                    curId = graph.edges[eid].v;
+                  }
+                  spawnX = graph.nodes[curId].x;
+                  spawnY = graph.nodes[curId].y;
                 }
-                spawnX = graph.nodes[curId].x;
-                spawnY = graph.nodes[curId].y;
               }
-            }
-            let path = this._findConstructionPath(sim, spawnX, spawnY, site.ax, site.ay, false);
-            if (!path) {
-              if (!this._isWaterOrBlocked(site.ax, site.ay, 4)) {
-                path = buildPolylineMeta([{ x: site.ax, y: site.ay, onRoad: true }, { x: site.mx, y: site.my, onRoad: true }]);
-              } else {
-                break;
+              let path = this._findConstructionPath(sim, spawnX, spawnY, site.ax, site.ay, false);
+              if (!path) {
+                if (!this._isWaterOrBlocked(site.ax, site.ay, 4)) {
+                  path = buildPolylineMeta([{ x: site.ax, y: site.ay, onRoad: true }, { x: site.mx, y: site.my, onRoad: true }]);
+                } else {
+                  break;
+                }
               }
+              const st = samplePolylineAt(path, 0, false);
+              this.builderWorkers.push({
+                id: this._workerSeq++,
+                siteId: site.id,
+                state: 'walking',
+                path, dist: 0,
+                x: st.x, y: st.y, onRoad: st.onRoad,
+                phaseOffset: (this._workerSeq * 1.37) % (Math.PI * 2),
+                slotIdx: assigned,
+              });
+              assigned++;
+            } else {
+              break;
             }
-            const st = samplePolylineAt(path, 0, false);
-            this.builderWorkers.push({
-              id: this._workerSeq++,
-              siteId: site.id,
-              state: 'walking',
-              path, dist: 0,
-              x: st.x, y: st.y, onRoad: st.onRoad,
-              phaseOffset: (this._workerSeq * 1.37) % (Math.PI * 2),
-              slotIdx: assigned,
-            });
-            assigned++;
-          } else {
-            break;
           }
         }
       }
