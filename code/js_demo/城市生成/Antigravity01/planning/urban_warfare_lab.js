@@ -21,6 +21,7 @@
       this.showOverlay = true;
       this.showTerritoryView = false; // 平时默认隐藏；玩家点「🗺 势力范围」可随时查看，开战自动显示
       this.warResult = 'ongoing';
+      this.selectedSquadId = null;
       this.campaignMode = 'perimeter_encirclement'; // 'amphibious_landing' | 'perimeter_encirclement'
       this.strongpoints = [];
       this.squads = [];
@@ -43,13 +44,13 @@
       this.mirrorFlipWest = false; // v9.44.0 自动对齐海湾朝向：保证两城海港面对中央海峡
       this.mirrorShiftX = 5600;
       this.straitHalfM = 1050;   // 中央海峡半宽（约 2.1km 宽海峡）
-      this.gridDim = 160;
-      this.gridDimX = 160;
-      this.gridDimY = 160;
-      this.gridHalf = 5600;
-      this.gridHalfX = 5600;
-      this.gridHalfY = 5600;
-      this.cellM = 70;
+      this.gridDim = 190;
+      this.gridDimX = 190;
+      this.gridDimY = 190;
+      this.gridHalf = 7600;
+      this.gridHalfX = 7600;
+      this.gridHalfY = 7600;
+      this.cellM = 80;
       this.landMask = null;
       this.urbanMask = null;     // Uint8Array(160*160): 1 = 城市区域, 0 = 非城市陆地或海域
       this.totalDefMenEver = 0;
@@ -147,29 +148,31 @@
     _configureGridDimensions() {
       this._detectMirrorOrientation();
       if (this.mirrorMode) {
-        this.gridDimX = 224;
-        this.gridDimY = 112;
-        this.gridDim = 224;
-        this.gridHalfX = 11200;
-        this.gridHalfY = 5600;
-        this.gridHalf = 11200;
-        this.cellM = 100;
-        this.navDimX = 120;
-        this.navDimY = 60;
-        this.navDim = 120;
-        this.navCellM = (this.gridHalfX * 2) / this.navDimX;
+        // 完整覆盖双城镜像全图：mirrorShiftX(5600) + 城市半宽(7500) = 13100m，加 100m 外框零晕圈 -> 13200m × 7600m
+        this.gridDimX = 220;
+        this.gridDimY = 128;
+        this.gridDim = 220;
+        this.gridHalfX = 13200;
+        this.gridHalfY = 7680;
+        this.gridHalf = 13200;
+        this.cellM = 120;
+        this.navDimX = 110;
+        this.navDimY = 64;
+        this.navDim = 110;
+        this.navCellM = 240;
       } else {
-        this.gridDimX = 160;
-        this.gridDimY = 160;
-        this.gridDim = 160;
-        this.gridHalfX = 5600;
-        this.gridHalfY = 5600;
-        this.gridHalf = 5600;
-        this.cellM = 70;
-        this.navDimX = 80;
-        this.navDimY = 80;
-        this.navDim = 80;
-        this.navCellM = 140;
+        // 完整覆盖单城全图（±7500m）加 100m 外框零晕圈 -> 7600m × 7600m，彻底杜绝边角小镇掉出势力范围
+        this.gridDimX = 190;
+        this.gridDimY = 190;
+        this.gridDim = 190;
+        this.gridHalfX = 7600;
+        this.gridHalfY = 7600;
+        this.gridHalf = 7600;
+        this.cellM = 80;
+        this.navDimX = 95;
+        this.navDimY = 95;
+        this.navDim = 95;
+        this.navCellM = 160;
       }
     }
 
@@ -177,6 +180,7 @@
       this._configureGridDimensions();
       this.active = false;
       this.warResult = 'ongoing';
+      this.selectedSquadId = null;
       this.strongpoints = [];
       this.squads = [];
       this.units = this.squads;
@@ -689,6 +693,13 @@
           const isWest = sx < 0;
           const mapX = (lx) => this.mirrorMode ? (isWest ? this._localToMirrorWestX(lx) : this._localToMirrorEastX(lx)) : lx;
           const pts = [];
+          const firstSeg = res.segments[0];
+          if (firstSeg && firstSeg.a) {
+            const ax0 = mapX(firstSeg.a.x), ay0 = firstSeg.a.y;
+            if ((ax0 - sx) * (ax0 - sx) + (ay0 - sy) * (ay0 - sy) > 784) {
+              pts.push({ x: ax0, y: ay0 });
+            }
+          }
           for (let i = 0; i < res.segments.length; i++) {
             const seg = res.segments[i];
             const px = mapX(seg.b.x), py = seg.b.y;
@@ -1210,7 +1221,25 @@
       }
 
       for (const sp of this.strongpoints) {
-        this._paintUrbanDisk(sp.x, sp.y, sp.kind === 'hq' ? 300 : 230);
+        this._paintUrbanDisk(sp.x, sp.y, sp.kind === 'hq' ? 320 : 260);
+      }
+      const paintBothSidesUrban = (lx, ly, r) => {
+        if (this.mirrorMode) {
+          this._paintUrbanDisk(this._localToMirrorWestX(lx), ly, r);
+          this._paintUrbanDisk(this._localToMirrorEastX(lx), ly, r);
+        } else {
+          this._paintUrbanDisk(lx, ly, r);
+        }
+      };
+      if (this.field && this.field.hubs) {
+        for (const h of this.field.hubs) {
+          if (h && Number.isFinite(h.x) && Number.isFinite(h.y)) paintBothSidesUrban(h.x, h.y, 260);
+        }
+      }
+      if (sim && sim.rail && sim.rail.stations) {
+        for (const st of sim.rail.stations) {
+          if (st && Number.isFinite(st.x) && Number.isFinite(st.y)) paintBothSidesUrban(st.x, st.y, 240);
+        }
       }
 
       const outside = new Uint8Array(n);
@@ -2807,6 +2836,20 @@
       const sEncAtk = encAtkCells > 0 ? this._blurOnce(rawEncAtk, this._wBlurEncAtk) : null;
       const sDiff = this._blurOnce(rawDiff, this._wBlurDiff);
 
+      // 网格最外圈 1 格零值闭环（位于地图物理边界之外 100m）：确保国家全境与城市势力轮廓 100% 闭合，永不因 OPEN-09 开放轮廓保护丢填充！
+      const zeroOuterBorder = (arr) => {
+        if (!arr) return;
+        const lastRow = (dimY - 1) * dimX;
+        for (let gx = 0; gx < dimX; gx++) { arr[gx] = 0; arr[lastRow + gx] = 0; }
+        for (let gy = 0; gy < dimY; gy++) { arr[gy * dimX] = 0; arr[gy * dimX + dimX - 1] = 0; }
+      };
+      zeroOuterBorder(sDef);
+      zeroOuterBorder(sDefUrban);
+      zeroOuterBorder(sAtk);
+      zeroOuterBorder(sAtkUrban);
+      zeroOuterBorder(sEncDef);
+      zeroOuterBorder(sEncAtk);
+
       this.defPolys = this._extractSmoothContours(sDef, 0.48, 1);
       this.defUrbanPolys = this._extractSmoothContours(sDefUrban, 0.48, 1);
       this.atkPolys = this._extractSmoothContours(sAtk, 0.48, 1);
@@ -2886,7 +2929,7 @@
       if (this.navCrowd) {
         for (let i = 0; i < this.navCrowd.length; i++) this.navCrowd[i] *= 0.88;
       }
-      let astarBudget = 16; // 每回合最多为 16 个无路线/换目标班计算独立 A*（<2ms）
+      let astarBudget = 20; // 每回合最多为 28 个无路线/换目标班计算独立 A*（突破师优先）
       const sps = this.strongpoints;
       const squads = this.squads;
 
@@ -3073,6 +3116,10 @@
           const destX = goingOut ? needSq.x : hub.x;
           const destY = goingOut ? needSq.y : hub.y;
           const destKey = goingOut ? `logi_sq_${needSq.id}` : `logi_hub_${hub.id}`;
+          u.planGoalX = destX; u.planGoalY = destY;
+          u.planTargetKind = 'logistics';
+          u.planTargetLabel = goingOut ? `补给投送 → ${needSq.unitClass === 'tank' ? '坦克班' : (needSq.unitClass === 'armor' ? '装甲班' : '作战班')}` : `返航装弹：${hub.label || '补给枢纽'}`;
+          u.planStatus = u.logiBlocked ? '等待港口补给' : '补给运输中';
 
           u.pathAge = (u.pathAge || 0) + 1;
           const dDest = Math.hypot(destX - u.x, destY - u.y);
@@ -3122,7 +3169,9 @@
         }
 
         const bx = Math.floor(u.x * invBin), by = Math.floor(u.y * invBin);
-        let nearEnemy = null, eDist2 = Infinity, repX = 0, repY = 0;
+        let nearEnemy = null, eDist2 = Infinity;
+        let nearLandEnemy = null, eLandDist2 = Infinity;
+        let repX = 0, repY = 0;
         const r62_2 = 62 * 62;
         for (let dby = -1; dby <= 1; dby++) {
           for (let dbx = -1; dbx <= 1; dbx++) {
@@ -3136,6 +3185,7 @@
               const d2 = rx * rx + ry * ry;
               if (o.side !== u.side) {
                 if (d2 < eDist2) { eDist2 = d2; nearEnemy = o; }
+                if (o.domain === 'land' && d2 < eLandDist2) { eLandDist2 = d2; nearLandEnemy = o; }
               } else if (d2 > 0.01 && d2 < r62_2) {
                 const d = Math.sqrt(d2);
                 const push = ((62 - d) / 62) * (26 / d);
@@ -3144,6 +3194,10 @@
               }
             }
           }
+        }
+        if (u.domain === 'land' && nearLandEnemy && eLandDist2 <= 220 * 220) {
+          nearEnemy = nearLandEnemy;
+          eDist2 = eLandDist2;
         }
         const eDist = eDist2 < Infinity ? Math.sqrt(eDist2) : Infinity;
 
@@ -3189,7 +3243,14 @@
           const orgDmg = Math.min(34, baseDmg * 1.45 * (u.unitClass === 'armor' ? 1.25 : 1.0));
           nearEnemy.hp = Math.max(0, nearEnemy.hp - hpDmg);
           nearEnemy.org = Math.max(0, (nearEnemy.org ?? 100) - orgDmg);
-          if (eDist <= (u.domain === 'naval' ? 230 : 150)) {
+          // WAR-09 修复：陆军对海面舰船/隔水敌军只顺带开火绝不原地停步；重装突破师在 >95m 仍保持压进！
+          const sameLandFight = (u.domain === 'land' && nearEnemy.domain === 'land' && !this._isWater((u.x + nearEnemy.x) * 0.5, (u.y + nearEnemy.y) * 0.5));
+          const haltDist = u.domain === 'naval' ? 230 : ((u.posture === 'spearhead' && (u.heavy || u.unitClass === 'tank' || u.unitClass === 'armor')) ? 95 : 145);
+          if ((u.domain !== 'land' || sameLandFight) && eDist <= haltDist) {
+            u.planGoalX = nearEnemy.x; u.planGoalY = nearEnemy.y;
+            u.planTargetKind = 'enemy';
+            u.planTargetLabel = `近距交火：${nearEnemy.side === 'def' ? '蓝方' : '红方'}${nearEnemy.unitClass === 'tank' ? '坦克班' : (nearEnemy.unitClass === 'armor' ? '装甲班' : '作战班')}`;
+            u.planStatus = '交火压制中';
             if (u.domain === 'naval') this._paintDisk(u.x, u.y, 165, u.side === 'def' ? 1 : -1, 'naval');
             continue;
           }
@@ -3314,6 +3375,10 @@
           if (sp) {
             const ang = u.id * 2.39996;
             const tx = sp.x + Math.cos(ang) * 85, ty = sp.y + Math.sin(ang) * 85;
+            u.planGoalX = sp.x; u.planGoalY = sp.y;
+            u.planTargetKind = 'garrison';
+            u.planTargetLabel = `驻防据点：${sp.label || '己方据点'}`;
+            u.planStatus = '驻防警戒';
             const dx = tx - u.x + repX, dy = ty - u.y + repY, d = Math.hypot(dx, dy);
             if (d > 18) {
               const step = Math.min(72, d);
@@ -3325,14 +3390,15 @@
           continue;
         }
 
-        // v9.41.0 智能四职能目标决策：一线填线(line) / 重装穿插(spearhead) / 二线纵深堵口(reserve)
+        // v9.52.0 智能四职能目标决策 + WAR-09 防停滞 + WAR-10 计划路线元数据
         let goalX = null, goalY = null, goalKey = null, roleSpeedMul = 1.0;
+        let goalLabel = '', goalKind = 'strongpoint';
         const slots = this.frontlineSlots || [];
         const isMopUp = this.doctrineMode[u.side] === 'mop_up';
         const enemySpsList = u.side === 'def' ? ownedSpsAtk : ownedSpsDef;
         const rU = u._regId !== undefined ? u._regId : this._getRegionId(u.x, u.y);
 
-        const pickPriorityEnemySp = (preferCutoff = false) => {
+        const pickPriorityEnemySp = (preferCutoff = false, allowCrossReg = false) => {
           let bestSp = null, bestScore = -Infinity;
           const uWest = u.x < 0;
           const bonusMul = preferCutoff ? 650 : 380;
@@ -3340,7 +3406,7 @@
             const sp = enemySpsList[k];
             if (this.mirrorMode && ((sp.x < 0) !== uWest)) continue;
             const rS = sp._regId || 0;
-            if (rU > 0 && rS > 0 && rU !== rS) continue;
+            if (!allowCrossReg && rU > 0 && rS > 0 && rU !== rS) continue;
             const dx = sp.x - u.x, dy = sp.y - u.y;
             const sc = (sp.stratWeight || 1.0) * bonusMul - Math.sqrt(dx * dx + dy * dy) * 0.55;
             if (sc > bestScore) { bestScore = sc; bestSp = sp; }
@@ -3349,10 +3415,10 @@
         };
 
         if (u.posture === 'reserve') {
-          // O(1) 复用预计算的敌军突破目标（彻底消除 O(N³) 49 万次嵌套遍历！）
           const breachEnemy = breachBySide[u.side];
           if (breachEnemy) {
             goalX = breachEnemy.x; goalY = breachEnemy.y; goalKey = `seal_${breachEnemy.id}`;
+            goalLabel = '二线堵口：拦截敌军突破班'; goalKind = 'enemy';
             roleSpeedMul = 1.18;
           } else {
             const myHub = fallbackHubBySide[u.side];
@@ -3365,17 +3431,20 @@
               goalY = refSlot.y + (vy / vl) * backD;
               if (this._isWater(goalX, goalY)) { goalX = myHub.x; goalY = myHub.y; }
               goalKey = `res_${u.id % 12}`;
+              goalLabel = `预备队待命：${myHub.label || '核心枢纽'}后方`; goalKind = 'slot';
             }
           }
         } else if (u.posture === 'spearhead') {
           roleSpeedMul = 1.15;
-          const cutoffSp = pickPriorityEnemySp(true);
+          const cutoffSp = pickPriorityEnemySp(true, false);
           let bestBreach = null, bestBScore = -Infinity;
           if (!isMopUp && slots.length) {
             for (let k = 0; k < slots.length; k++) {
               const s = slots[k];
               const isBr = (u.side === 'atk') ? s.isBreachForAtk : s.isBreachForDef;
               if (!isBr) continue;
+              const rS = this._getRegionId(s.x, s.y);
+              if (rU > 0 && rS > 0 && rU !== rS) continue;
               const ass = (u.side === 'atk') ? s.assignedAtk : s.assignedDef;
               const dx = s.x - u.x, dy = s.y - u.y;
               const sc = s.stratVal * 260 - ass * 220 - Math.sqrt(dx * dx + dy * dy) * 0.45;
@@ -3385,14 +3454,27 @@
           if (bestBreach && Math.hypot(bestBreach.x - u.x, bestBreach.y - u.y) > 210 && (!cutoffSp || Math.hypot(cutoffSp.x - u.x, cutoffSp.y - u.y) > 520)) {
             if (u.side === 'atk') bestBreach.assignedAtk++; else bestBreach.assignedDef++;
             goalX = bestBreach.x; goalY = bestBreach.y; goalKey = `br_${Math.round(bestBreach.x / 200)}_${Math.round(bestBreach.y / 200)}`;
+            goalLabel = '重装穿插：战线突破口'; goalKind = 'breach';
           } else if (cutoffSp) {
             goalX = cutoffSp.x; goalY = cutoffSp.y; goalKey = `sp_${cutoffSp.id}`;
+            goalLabel = `进攻据点：${cutoffSp.label || '敌方据点'}`; goalKind = 'strongpoint';
+          } else if (enemySpsList.length > 0) {
+            const myPort = myOwnedList.find((s) => s.kind === 'port_hub' && (!(rU > 0 && s._regId > 0) || s._regId === rU));
+            const remoteSp = pickPriorityEnemySp(true, true);
+            if (myPort) {
+              goalX = myPort.x; goalY = myPort.y; goalKey = `embark_${myPort.id}`;
+              goalLabel = `港口转运：${myPort.label || '港口'} → ${remoteSp ? remoteSp.label : '对岸敌据点'}`; goalKind = 'port_embark';
+            } else if (remoteSp) {
+              goalX = remoteSp.x; goalY = remoteSp.y; goalKey = `sp_${remoteSp.id}`;
+              goalLabel = `跨区追击：${remoteSp.label || '敌方据点'}`; goalKind = 'strongpoint';
+            }
           }
         } else {
-          const prioSp = pickPriorityEnemySp(false);
+          const prioSp = pickPriorityEnemySp(false, false);
           const mySlot = (!isMopUp && u.assignedSlotIdx !== undefined && u.assignedSlotIdx >= 0 && u.assignedSlotIdx < slots.length)
             ? slots[u.assignedSlotIdx] : null;
-          if (mySlot) {
+          const slotSameReg = mySlot ? (() => { const rS = this._getRegionId(mySlot.x, mySlot.y); return !(rU > 0 && rS > 0 && rU !== rS); })() : false;
+          if (mySlot && slotSameReg) {
             const dSlot = Math.hypot(mySlot.x - u.x, mySlot.y - u.y);
             if (dSlot < 180 && prioSp) {
               const vx = prioSp.x - mySlot.x, vy = prioSp.y - mySlot.y, vl = Math.hypot(vx, vy) || 1;
@@ -3400,31 +3482,41 @@
               const py = mySlot.y + (vy / vl) * Math.min(180, vl);
               if (this._canTraverse(px, py)) { goalX = px; goalY = py; }
               else { goalX = mySlot.x; goalY = mySlot.y; }
+              goalLabel = `一线压进：${prioSp.label || '敌方据点'}`; goalKind = 'strongpoint';
             } else {
               goalX = mySlot.x; goalY = mySlot.y;
+              goalLabel = prioSp ? `战线填线（指向 ${prioSp.label || '敌方据点'}）` : '战线填线警戒'; goalKind = 'slot';
             }
             goalKey = `slot_${u.assignedSlotIdx}`;
           } else if (prioSp) {
             goalX = prioSp.x; goalY = prioSp.y; goalKey = `sp_${prioSp.id}`;
+            goalLabel = `进攻据点：${prioSp.label || '敌方据点'}`; goalKind = 'strongpoint';
           }
         }
 
+        u.planGoalX = goalX; u.planGoalY = goalY;
+        u.planTargetLabel = goalLabel || (enemySpsList.length === 0 ? '全图已清空·待命' : '等待目标分配');
+        u.planTargetKind = goalKind;
+
         if (goalX !== null && goalY !== null) {
           u.pathAge = (u.pathAge || 0) + 1;
-          const needPath = !u.path || !u.path.length || u.pathTargetId !== goalKey || u.pathAge > 24;
-          if (needPath && astarBudget > 0 && ((goalX - u.x) ** 2 + (goalY - u.y) ** 2 > 220 * 220)) {
-            astarBudget--;
-            const pRes = this._findLandPathUnified(u.x, u.y, goalX, goalY);
+          const forceReplan = (u.stuckTicks || 0) >= 3;
+          const needPath = forceReplan || !u.path || !u.path.length || u.pathTargetId !== goalKey || u.pathAge > 24;
+          const canSpendBudget = astarBudget > 0 || (forceReplan && u.posture === 'spearhead');
+          if (needPath && canSpendBudget && ((goalX - u.x) ** 2 + (goalY - u.y) ** 2 > 180 * 180)) {
+            if (astarBudget > 0) astarBudget--;
+            const pRes = forceReplan ? this._findPathAStar(u.x, u.y, goalX, goalY) : this._findLandPathUnified(u.x, u.y, goalX, goalY);
             if (pRes && pRes.length) {
               u.path = pRes;
               u.pathTargetId = goalKey;
               u.pathAge = 0;
+              u.stuckTicks = 0;
             }
           }
 
           let wpX = goalX, wpY = goalY;
           if (u.path && u.path.length) {
-            while (u.path.length > 1 && ((u.path[0].x - u.x) ** 2 + (u.path[0].y - u.y) ** 2 < 38 * 38)) {
+            while (u.path.length > 1 && ((u.path[0].x - u.x) ** 2 + (u.path[0].y - u.y) ** 2 < 45 * 45)) {
               u.path.shift();
             }
             wpX = u.path[0].x;
@@ -3435,6 +3527,7 @@
           const rMul = onBrNow ? 0.0 : 0.65;
           const prevX = u.x, prevY = u.y;
           const dx = wpX - u.x + repX * rMul, dy = wpY - u.y + repY * rMul, d = Math.hypot(dx, dy);
+          let movedOk = false;
           if (d > 30) {
             const niRoad = this._worldToNav(u.x, u.y);
             const onRoad = niRoad >= 0 && this.navBaseCost && this.navBaseCost[niRoad] <= 0.35;
@@ -3444,18 +3537,46 @@
               ? (0.35 + 0.65 * uS)
               : (0.65 + 0.35 * uS);
             const speed = (u.speedBase || (u.heavy ? 92 : 72)) * roleSpeedMul * roadMul * supSpdMul;
-            const nx = u.x + (dx / d) * Math.min(speed, d);
-            const ny = u.y + (dy / d) * Math.min(speed, d);
+            const stepLen = Math.min(speed, d);
+            const nx = u.x + (dx / d) * stepLen;
+            const ny = u.y + (dy / d) * stepLen;
             if (this._canTraverse(nx, ny)) {
               if (this._isWater(nx, ny) && this._isOnBridge(nx, ny)) this.astarStats.bridgeCrossings++;
               u.x = nx; u.y = ny; u.heading = Math.atan2(dy, dx);
+              movedOk = true;
             } else {
-              const pureD = Math.hypot(wpX - u.x, wpY - u.y) || 1;
-              const px = u.x + ((wpX - u.x) / pureD) * Math.min(speed, pureD);
-              const py = u.y + ((wpY - u.y) / pureD) * Math.min(speed, pureD);
-              if (this._canTraverse(px, py)) { u.x = px; u.y = py; }
-              else { u.path = null; }
+              const pureDx = wpX - u.x, pureDy = wpY - u.y;
+              const pureD = Math.hypot(pureDx, pureDy) || 1;
+              const baseAng = Math.atan2(pureDy, pureDx);
+              const tries = [
+                [baseAng, Math.min(speed, pureD)],
+                [baseAng, Math.min(speed * 0.5, pureD)],
+                [baseAng + 0.62, Math.min(speed * 0.75, pureD)],
+                [baseAng - 0.62, Math.min(speed * 0.75, pureD)],
+                [baseAng + 1.15, Math.min(speed * 0.65, pureD)],
+                [baseAng - 1.15, Math.min(speed * 0.65, pureD)],
+              ];
+              for (let ti = 0; ti < tries.length; ti++) {
+                const px = u.x + Math.cos(tries[ti][0]) * tries[ti][1];
+                const py = u.y + Math.sin(tries[ti][0]) * tries[ti][1];
+                if (this._canTraverse(px, py)) {
+                  u.x = px; u.y = py; u.heading = tries[ti][0];
+                  movedOk = true;
+                  break;
+                }
+              }
             }
+            if (movedOk) {
+              u.stuckTicks = 0;
+              u.planStatus = u.inCombat ? '边战边进' : ((u.path && u.path.length) ? `沿路推进（${u.path.length}航点）` : '直线推进');
+            } else {
+              u.stuckTicks = (u.stuckTicks || 0) + 1;
+              if (u.path && u.path.length > 1) u.path.shift();
+              u.planStatus = '岸线绕行重算中';
+            }
+          } else {
+            u.stuckTicks = 0;
+            u.planStatus = u.inCombat ? '阵地交火中' : '已抵达目标区';
           }
           const canPaintFront = (u.org ?? 100) > 15;
           if (canPaintFront) {
@@ -4188,6 +4309,11 @@
         ctx.restore();
       }
 
+      // WAR-10：点击任意班后高亮其计划进攻路线、目标准星与底部战术悬浮卡（隐藏 UI 时同样可见！）
+      if (this.active && this.selectedSquadId) {
+        this._renderSelectedSquadPlan(ctx, renderer);
+      }
+
       // 和平期「🗺 势力范围」视图顶部轻量信息条
       if (!this.active && this.showTerritoryView) {
         const W = renderer.canvas.width / (renderer.dpr || 1);
@@ -4210,6 +4336,132 @@
         ctx.fillText(`🗺 城市势力范围 · 控制面积 ${areaKm2.toFixed(1)} km² · 据点 ${this.strongpoints.length}座 (核${t1}/枢${t2}/区${t3})`, bx + barW * 0.5, by + 14);
         ctx.restore();
       }
+    }
+
+    /** WAR-10: 点击/轻触画布选中任意存活班（按屏幕像素距离匹配，手机端轻点友好） */
+    pickSquadAtScreen(renderer, sx, sy, hitRadiusPx = 36) {
+      if (!this.active || !renderer || !this.squads || !this.squads.length) {
+        this.selectedSquadId = null;
+        return null;
+      }
+      let best = null, bestD2 = hitRadiusPx * hitRadiusPx;
+      for (let i = 0; i < this.squads.length; i++) {
+        const u = this.squads[i];
+        if (!u || u.hp <= 0) continue;
+        const sc = renderer.worldToScreen(u.x, u.y);
+        const dx = sc.x - sx, dy = sc.y - sy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) { bestD2 = d2; best = u; }
+      }
+      this.selectedSquadId = best ? best.id : null;
+      return best;
+    }
+
+    /** WAR-10: 高亮绘制选中班的计划进攻路线（A* 航点折线 + 方向箭标）、目标准星与底部悬浮战术卡 */
+    _renderSelectedSquadPlan(ctx, renderer) {
+      const u = this.squads.find((sq) => sq && sq.id === this.selectedSquadId && sq.hp > 0);
+      if (!u) { this.selectedSquadId = null; return; }
+      const isDef = (u.side === 'def');
+      const mainCol = isDef ? '#38bdf8' : '#fb7185';
+      const glowCol = isDef ? 'rgba(56, 189, 248, 0.92)' : 'rgba(251, 113, 133, 0.92)';
+      const uSc = renderer.worldToScreen(u.x, u.y);
+
+      ctx.save();
+      const routePts = [{ x: u.x, y: u.y }];
+      if (u.path && u.path.length) {
+        for (let i = 0; i < u.path.length; i++) routePts.push(u.path[i]);
+      }
+      if (u.planGoalX !== null && u.planGoalX !== undefined && u.planGoalY !== null && u.planGoalY !== undefined) {
+        const last = routePts[routePts.length - 1];
+        if (Math.hypot(u.planGoalX - last.x, u.planGoalY - last.y) > 25) {
+          routePts.push({ x: u.planGoalX, y: u.planGoalY });
+        }
+      }
+
+      if (routePts.length >= 2) {
+        const scPts = routePts.map((pt) => renderer.worldToScreen(pt.x, pt.y));
+        ctx.beginPath();
+        ctx.moveTo(scPts[0].x, scPts[0].y);
+        for (let i = 1; i < scPts.length; i++) ctx.lineTo(scPts[i].x, scPts[i].y);
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(scPts[0].x, scPts[0].y);
+        for (let i = 1; i < scPts.length; i++) ctx.lineTo(scPts[i].x, scPts[i].y);
+        ctx.setLineDash([10, 6]);
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        let accD = 32;
+        for (let i = 1; i < scPts.length; i++) {
+          const ax = scPts[i - 1].x, ay = scPts[i - 1].y;
+          const bx = scPts[i].x, by = scPts[i].y;
+          const segD = Math.hypot(bx - ax, by - ay);
+          if (segD < 6) continue;
+          const ang = Math.atan2(by - ay, bx - ax);
+          let dist = accD;
+          while (dist < segD) {
+            const t = dist / segD;
+            const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
+            ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+            ctx.beginPath();
+            ctx.moveTo(6, 0); ctx.lineTo(-4, 4.5); ctx.lineTo(-2, 0); ctx.lineTo(-4, -4.5);
+            ctx.closePath(); ctx.fillStyle = '#fde047'; ctx.fill();
+            ctx.restore();
+            dist += 65;
+          }
+          accD = dist - segD;
+        }
+
+        const endSc = scPts[scPts.length - 1];
+        ctx.beginPath(); ctx.arc(endSc.x, endSc.y, 13, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(endSc.x - 18, endSc.y); ctx.lineTo(endSc.x - 8, endSc.y);
+        ctx.moveTo(endSc.x + 8, endSc.y); ctx.lineTo(endSc.x + 18, endSc.y);
+        ctx.moveTo(endSc.x, endSc.y - 18); ctx.lineTo(endSc.x, endSc.y - 8);
+        ctx.moveTo(endSc.x, endSc.y + 8); ctx.lineTo(endSc.x, endSc.y + 18);
+        ctx.stroke();
+
+        if (u.planTargetLabel) {
+          ctx.font = '700 11px "Microsoft YaHei", sans-serif';
+          const tw = ctx.measureText(u.planTargetLabel).width;
+          const lx = endSc.x - tw * 0.5 - 7, ly = endSc.y - 34;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.90)'; ctx.fillRect(lx, ly, tw + 14, 20);
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.2; ctx.strokeRect(lx, ly, tw + 14, 20);
+          ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(u.planTargetLabel, endSc.x, ly + 10);
+        }
+      }
+
+      ctx.beginPath(); ctx.arc(uSc.x, uSc.y, 16, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.8; ctx.stroke();
+      ctx.beginPath(); ctx.arc(uSc.x, uSc.y, 20, 0, Math.PI * 2);
+      ctx.strokeStyle = glowCol; ctx.lineWidth = 1.5; ctx.stroke();
+
+      const W = renderer.canvas.width / (renderer.dpr || 1);
+      const H = renderer.canvas.height / (renderer.dpr || 1);
+      const clsMap = { tank: '坦克班', armor: '装甲班', supply: '补给班', infantry: '步兵班' };
+      const posMap = { spearhead: '突破穿插', line: '一线填线', reserve: '二线预备', garrison: '据点驻防', logistics: '后勤补给', frontline: '前线作战' };
+      const sideTxt = isDef ? '🔵蓝方' : '🔴红方';
+      const clsTxt = u.domain === 'naval' ? '驱逐战舰' : (u.domain === 'transport' ? (u.isSupplyShip ? '海上补给船' : '两栖登陆艇') : (clsMap[u.unitClass] || '步兵班'));
+      const posTxt = posMap[u.posture] || u.posture || '作战';
+      const titleLine = `${sideTxt} · ${clsTxt} [${posTxt}]  HP ${Math.round(u.hp)}% | 补给 ${Math.round(u.rations ?? 100)}% | 组织度 ${Math.round(u.org ?? 100)}%`;
+      const planLine = `🎯 ${u.planTargetLabel || '无目标'}  ·  状态：${u.planStatus || (u.inCombat ? '交火中' : '推进中')}`;
+
+      const cardW = Math.min(440, W - 20), cardH = 48;
+      const cx = (W - cardW) * 0.5, cy = H - cardH - 14;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.90)'; ctx.fillRect(cx, cy, cardW, cardH);
+      ctx.strokeStyle = mainCol; ctx.lineWidth = 1.5; ctx.strokeRect(cx, cy, cardW, cardH);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = '700 12px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#f8fafc';
+      ctx.fillText(titleLine, cx + 10, cy + 16, cardW - 20);
+      ctx.font = '600 11px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#fde047';
+      ctx.fillText(planLine, cx + 10, cy + 34, cardW - 20);
+      ctx.restore();
     }
   }
 

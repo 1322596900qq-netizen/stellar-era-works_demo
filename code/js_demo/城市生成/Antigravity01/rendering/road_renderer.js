@@ -217,35 +217,54 @@
         const origCamX = this.cam.x;
         const straitL = this.worldToScreen(-wf.straitHalfM, 0).x;
         const straitR = this.worldToScreen(wf.straitHalfM, 0).x;
+        // OPEN-07 升级（Gemini01）：在镜像水平翻转通道内局部包装 ctx.fillText/strokeText，
+        // 一次性覆盖全部 6 个模块（含公园/湖泊/工业区/港口/铁路/高速）15 处文字正向可读，且置 _mirrorFlipX=false 避免二次反转！
+        const renderWithUprightTextIfFlipped = (flipped, drawFn) => {
+          this._mirrorFlipX = false;
+          if (!flipped) { drawFn(); return; }
+          const origFill = ctx.fillText;
+          const origStroke = ctx.strokeText;
+          const wrapDraw = (origFn) => function (text, x, y, maxW) {
+            this.save();
+            this.translate(x, y);
+            this.scale(-1, 1);
+            if (this.textAlign === 'left' || this.textAlign === 'start') this.textAlign = 'right';
+            else if (this.textAlign === 'right' || this.textAlign === 'end') this.textAlign = 'left';
+            if (maxW !== undefined) origFn.call(this, text, 0, 0, maxW);
+            else origFn.call(this, text, 0, 0);
+            this.restore();
+          };
+          ctx.fillText = wrapDraw(origFill);
+          ctx.strokeText = wrapDraw(origStroke);
+          try { drawFn(); } finally { ctx.fillText = origFill; ctx.strokeText = origStroke; }
+        };
         // 绘出左半城(西岸)：自动根据 mirrorFlipWest 决定是否水平翻转，保证永远海对海相望！
         ctx.save();
         ctx.beginPath(); ctx.rect(0, 0, Math.max(0, straitL + 2), h); ctx.clip();
         if (wf.mirrorFlipWest) {
           ctx.translate(w * 0.5, 0); ctx.scale(-1, 1); ctx.translate(-w * 0.5, 0);
           this.cam.x = -wf.mirrorShiftX - origCamX;
-          this._mirrorFlipX = true;
         } else {
           this.cam.x = origCamX + wf.mirrorShiftX;
-          this._mirrorFlipX = false;
         }
         this._mirrorSide = 'W';
-        this._renderCityLayersOnly(ctx, st, z, isBpFocus, true);
-        this._mirrorFlipX = false;
+        renderWithUprightTextIfFlipped(!!wf.mirrorFlipWest, () => {
+          this._renderCityLayersOnly(ctx, st, z, isBpFocus, true);
+        });
         ctx.restore();
         // 绘出右半城(东岸)
         ctx.save();
         ctx.beginPath(); ctx.rect(Math.min(w, straitR - 2), 0, Math.max(0, w - straitR + 2), h); ctx.clip();
         if (wf.mirrorFlipWest) {
           this.cam.x = origCamX - wf.mirrorShiftX;
-          this._mirrorFlipX = false;
         } else {
           ctx.translate(w * 0.5, 0); ctx.scale(-1, 1); ctx.translate(-w * 0.5, 0);
           this.cam.x = wf.mirrorShiftX - origCamX;
-          this._mirrorFlipX = true;
         }
         this._mirrorSide = 'E';
-        this._renderCityLayersOnly(ctx, st, z, isBpFocus, true);
-        this._mirrorFlipX = false;
+        renderWithUprightTextIfFlipped(!wf.mirrorFlipWest, () => {
+          this._renderCityLayersOnly(ctx, st, z, isBpFocus, true);
+        });
         ctx.restore();
         this.cam.x = origCamX;
         this._mirrorSide = '';

@@ -895,6 +895,15 @@
       }
       dragging = false; dragHandle = null; tapCandidate = false;
 
+      if (isCleanTap && sim.warfare && sim.warfare.active && !hwLab.active && !streetLab.active && !pickStartMode.active && !disasterMode.active && !playerBuild.active && !renderer.pathTest.active && !renderer.zoneEditMode) {
+        const hadWarSel = Boolean(sim.warfare.selectedSquadId);
+        const pickedSq = sim.warfare.pickSquadAtScreen ? sim.warfare.pickSquadAtScreen(renderer, pos.x, pos.y, 36) : null;
+        if (pickedSq || hadWarSel) {
+          renderer.render();
+          return;
+        }
+      }
+
       if (isCleanTap && sim.traffic && sim.traffic.enabled && !hwLab.active && !streetLab.active && !pickStartMode.active && !disasterMode.active && !playerBuild.active && !renderer.pathTest.active && !renderer.zoneEditMode) {
         const hadSel = Boolean(sim.traffic.selectedAgent);
         const picked = sim.traffic.pickAgentAtScreen(renderer, pos.x, pos.y, 32);
