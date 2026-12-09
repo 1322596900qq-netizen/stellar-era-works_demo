@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>星纪工厂 Antigravity01 · v11.0 城市生成 + v9.51 城市攻防兵推融合版</title>
+  <title>星纪工厂 Antigravity01 · v11.0 城市生成 + v9.53 城市攻防兵推融合版（战区将军主攻方向 · 钳形包围）</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
     .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
@@ -670,6 +670,9 @@
     <button class="btn" id="btnWarCoupling" style="padding:3px 8px;border-color:#10b981;color:#a7f3d0;" title="切换沙盒独立演习 vs 战役联动（按真实人口25%动员、科技决定装甲、消耗仓库口粮/原油/钢材）">🔗 沙盒模式</button>
     <button class="btn" id="btnWarTechMode" style="padding:3px 8px;border-color:#a855f7;color:#e9d5ff;" title="切换装甲运输车补给 vs 马车补给代差模式">⚡ 蓝装甲vs红马车</button>
     <button class="btn" id="btnWarCharts" style="padding:3px 8px;border-color:#f59e0b;color:#fde68a;">📈 战损曲线</button>
+    <button class="btn" id="btnWarBattlePlan" style="padding:3px 8px;border-color:#38bdf8;color:#bae6fd;" title="开启/关闭《钢四》将军主攻方向视图与活跃包围圈清剿态势">🎯 主攻方向</button>
+    <button class="btn" id="btnWarDrawArrow" style="padding:3px 8px;border-color:#facc15;color:#fef08a;" title="在地图上拖拽绘制玩家将军主攻箭头（覆盖蓝方 AI 将军指令；再次点击或点 AI托管 恢复）">✏️ 玩家画主攻</button>
+    <button class="btn" id="btnWarReleaseAI" style="padding:3px 8px;border-color:#94a3b8;color:#e2e8f0;display:none;" title="将主攻方向控制权交还给 AI 将军自动推演">🤖 交还AI将军</button>
     <button class="btn" id="btnWarStop" style="padding:3px 8px;">⏹ 停战</button>
   </div>
   <div id="warfareChartPanel" style="display:none;position:fixed;bottom:12px;right:12px;z-index:46;width:292px;max-width:calc(100vw - 24px);background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);border-radius:10px;padding:8px 10px;color:#e2e8f0;font-size:11px;box-shadow:0 8px 24px rgba(0,0,0,0.45);backdrop-filter:blur(6px);">

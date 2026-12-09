@@ -48,3 +48,17 @@
 
 - **实机录屏 GIF**：`Antigravity01_合流版实机演示.gif`（真实无头 Chromium 加载合流后 `index_standalone.html`，完整运行 T11 最终城 → 镜像对战全图无缺失领土与正向中文标牌 → 单城坦克突击 + 实机点击装甲班显示高亮进攻路径、红色目标准星与底部战术信息卡）。
 - **Git 提交指南**：见压缩包根目录 `GIT_COMMIT_GUIDE.md`，已列出精确文件路径、标准 Commit Message 及推送前校验命令，可直接交由下一位 AI 执行推送。
+
+---
+
+## 四、v9.53.0 增量升级（战区将军指令层 + 主攻方向视图 + 空壳吞并 + 内外双环清剿）与 L8 实机自测
+
+- **新增能力**：`TheaterCommander` 战区将军指令层（AI 与玩家共用同一套主攻箭头接口）、`🎯 主攻方向` / `✏️ 玩家画主攻` / `🤖 交还AI将军` 按钮、空壳包围区零 GC 自动翻转为围堵方正常领土色、活跃包围圈 `pocket_clear` 内环专职清剿（上限 `<= 35%` 保外环防线）以及顶层单班微操覆盖底座 `setSquadManualOrder`。
+- **实机 Chromium L2 + L8 验收结果（全部 PASS）**：
+  - **L2 实机压测**：单城 60 回合 `maxWaterViol=0, starved=0/0, emptyAbsorbed=10, arrows=2/2`；镜像 60 回合 `maxWaterViol=0, starved=0/0, emptyAbsorbed=2, arrows=2/1`。
+  - **L8.1 AI 将军双钳主攻**：自动生成蓝/红双方弯曲钳形箭头（`主钳穿插` + `副钳合龙`）。
+  - **L8.2 空壳包围秒吞**：孤立空地 100% 翻转为围堵方正常领土色（`enc=0`）。
+  - **L8.3 活跃包围圈内外双环**：成功抽调内环 `pocket_clear`（`3.8% <= 35%`），外环 `line=25` 班稳固。
+  - **L8.4 玩家将军手绘覆盖与交还**：玩家箭头即时获 `15` 个突破班服从（`planTargetKind='battleplan'`），并可无损交还 AI 将军。
+  - **L8.5 单班微操底座**：`setSquadManualOrder` 可覆盖驻防与将军指令（`planTargetKind='manual'`）。
+- **新增实机录屏 GIF**：`Antigravity01_v953_将军主攻与包围清剿实机演示.gif`。

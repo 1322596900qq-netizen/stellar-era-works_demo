@@ -229,6 +229,19 @@
     }
 
     function updateHUD(force = false) {
+      if (sim.warfare && sim.warfare.active && sim.warfare.drawBattlePlanMode && pointers.size === 1) {
+        const wPos = renderer.screenToWorld(pos.x, pos.y);
+        sim.warfare._dragArrowDraft = {
+          side: sim.warfare.playerControlSide || 'def',
+          startX: wPos.x, startY: wPos.y,
+          endX: wPos.x, endY: wPos.y,
+        };
+        dragging = false;
+        tapCandidate = false;
+        renderer.render();
+        return;
+      }
+
       if (hwLab.active) {
         const a = hwLab.audit || {};
         const sig = `hw|${field.seed}|${a.totalKm}|${a.edges}|${a.blueprints}|${a.jct3}|${a.jct4}|${a.ics}|${a.minDeg}|${a.sharpCount}`;
@@ -865,6 +878,13 @@
         updateHUD(); renderer.render();
         return;
       }
+      if (sim.warfare && sim.warfare._dragArrowDraft && pointers.size === 1) {
+        const wPos = renderer.screenToWorld(pos.x, pos.y);
+        sim.warfare._dragArrowDraft.endX = wPos.x;
+        sim.warfare._dragArrowDraft.endY = wPos.y;
+        renderer.render();
+        return;
+      }
       if (dragging) {
         const moveD = Math.hypot(pos.x - tapDownX, pos.y - tapDownY);
         if (moveD > tapMaxMove) tapMaxMove = moveD;
@@ -892,6 +912,23 @@
         updateHUD();
         renderer.render();
         showToast('节点已移动，高速连通网已按新拓扑实时重算');
+      }
+      if (sim.warfare && sim.warfare._dragArrowDraft) {
+        const dr = sim.warfare._dragArrowDraft;
+        sim.warfare._dragArrowDraft = null;
+        const arr = sim.warfare.setPlayerOffensiveArrow(dr.side, dr.startX, dr.startY, dr.endX, dr.endY);
+        sim.warfare.drawBattlePlanMode = false;
+        const bDraw = document.getElementById('btnWarDrawArrow');
+        const bBp = document.getElementById('btnWarBattlePlan');
+        const bRel = document.getElementById('btnWarReleaseAI');
+        if (bDraw) bDraw.classList.remove('active');
+        if (bBp) bBp.classList.toggle('active', Boolean(sim.warfare.showBattlePlan));
+        if (bRel && arr) bRel.style.display = 'inline-block';
+        renderer.render();
+        if (arr) showToast(`⭐ 玩家将军已下达主攻方向：${arr.label}`);
+        else showToast('拖拽距离过短，请拉长箭头以下达主攻方向');
+        dragging = false; dragHandle = null; tapCandidate = false;
+        return;
       }
       dragging = false; dragHandle = null; tapCandidate = false;
 
@@ -2299,6 +2336,43 @@
     });
   }
   if (btnWarCharts) btnWarCharts.addEventListener('click', () => { setWarChartsOpen(!warChartsOpen); renderWarfareCharts(true); });
+  const btnWarBattlePlan = document.getElementById('btnWarBattlePlan');
+  const btnWarDrawArrow = document.getElementById('btnWarDrawArrow');
+  const btnWarReleaseAI = document.getElementById('btnWarReleaseAI');
+  if (btnWarBattlePlan) {
+    btnWarBattlePlan.addEventListener('click', () => {
+      if (!sim.warfare) return;
+      sim.warfare.showBattlePlan = !sim.warfare.showBattlePlan;
+      if (sim.warfare.showBattlePlan && sim.warfare.updateTheaterCommanders) {
+        sim.warfare.updateTheaterCommanders(true);
+      }
+      btnWarBattlePlan.classList.toggle('active', sim.warfare.showBattlePlan);
+      renderer.render();
+      showToast(sim.warfare.showBattlePlan ? '🎯 已开启【将军主攻方向】视图：显示双方将军主攻箭头与活跃包围圈' : '已隐藏主攻方向视图');
+    });
+  }
+  if (btnWarDrawArrow) {
+    btnWarDrawArrow.addEventListener('click', () => {
+      if (!sim.warfare || !sim.warfare.active) { showToast('请先点击「开战演习」再下达主攻方向'); return; }
+      sim.warfare.drawBattlePlanMode = !sim.warfare.drawBattlePlanMode;
+      if (sim.warfare.drawBattlePlanMode) {
+        sim.warfare.showBattlePlan = true;
+        if (btnWarBattlePlan) btnWarBattlePlan.classList.add('active');
+      }
+      btnWarDrawArrow.classList.toggle('active', sim.warfare.drawBattlePlanMode);
+      renderer.render();
+      showToast(sim.warfare.drawBattlePlanMode ? '✏️ 请在地图上按住拖拽画出你的主攻箭头（松手即生效）' : '已退出手绘主攻模式');
+    });
+  }
+  if (btnWarReleaseAI) {
+    btnWarReleaseAI.addEventListener('click', () => {
+      if (!sim.warfare) return;
+      sim.warfare.releaseToAICommander(sim.warfare.playerControlSide || 'def');
+      btnWarReleaseAI.style.display = 'none';
+      renderer.render();
+      showToast('🤖 已将主攻指挥权交还 AI 将军自动推演');
+    });
+  }
   if (btnCloseWarCharts) btnCloseWarCharts.addEventListener('click', () => setWarChartsOpen(false));
   if (btnWarFastFinalCity) {
     btnWarFastFinalCity.addEventListener('click', async () => {

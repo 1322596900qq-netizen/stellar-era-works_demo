@@ -112,6 +112,17 @@
         activeClashes: 0, activeTactic: '小圆点涂色推进',
       };
       this._nextId = 980000;
+      // v9.53.0 战区将军指令层（AI 将军与玩家宏观指挥同构）+ 包围圈清剿与空壳自动吞并
+      this.showBattlePlan = false;
+      this.drawBattlePlanMode = false;
+      this.playerControlSide = 'def';
+      this._dragArrowDraft = null;
+      this.activePockets = [];
+      this.emptyPocketsAbsorbed = 0;
+      this.commanders = {
+        def: { side: 'def', controlMode: 'ai', arrows: [], pocketOrders: [], lastPlanTick: -999 },
+        atk: { side: 'atk', controlMode: 'ai', arrows: [], pocketOrders: [], lastPlanTick: -999 },
+      };
     }
 
     setCouplingMode(mode) {
@@ -225,6 +236,13 @@
         defSquads: 0, atkSquads: 0, defMen: 0, atkMen: 0,
         garrisonSquads: 0, frontlineSquads: 0, logisticsSquads: 0,
         activeClashes: 0, activeTactic: '小圆点涂色推进',
+      };
+      this._dragArrowDraft = null;
+      this.activePockets = [];
+      this.emptyPocketsAbsorbed = 0;
+      this.commanders = {
+        def: { side: 'def', controlMode: 'ai', arrows: [], pocketOrders: [], lastPlanTick: -999 },
+        atk: { side: 'atk', controlMode: 'ai', arrows: [], pocketOrders: [], lastPlanTick: -999 },
       };
     }
 
@@ -1506,13 +1524,63 @@
         const targetGar = Math.min(keyDefenseSps.length, Math.floor(total * garRatio));
         const targetRes = Math.floor(total * resRatio);
 
-        // 严格兵种职能解耦：只有装甲班(armor)与坦克班(tank)编为突破穿插师(spearhead)；普通步兵 100% 为填线/极简守备！
+        // v9.53.0 战区将军层：在分配班组姿态前刷新将军指令（活跃包围圈清剿配额 + 主攻箭头）
+        if (this.commanders && this.commanders[side]) {
+          const oppSpsList = this.strongpoints.filter((s) => s.owner !== side);
+          this._updateSingleCommander(side, myLand, mySps, oppSpsList, slots);
+        }
+        const sideCmd = this.commanders ? this.commanders[side] : null;
+        const pocketOrders = (sideCmd && sideCmd.pocketOrders) ? sideCmd.pocketOrders : [];
+        const pocketAssignedMap = new Map(); // squadId -> pocketId
+        if (pocketOrders.length > 0 && myLand.length >= 4) {
+          const maxClearBudget = Math.max(2, Math.floor(myLand.length * 0.35));
+          let usedClear = 0;
+          for (let oi = 0; oi < pocketOrders.length && usedClear < maxClearBudget; oi++) {
+            const ord = pocketOrders[oi];
+            const pk = ord.pocket;
+            const need = Math.min(ord.quota, maxClearBudget - usedClear);
+            if (!pk || need <= 0) continue;
+            let pkReg = 0;
+            if (pk.unitIds && pk.unitIds.length) {
+              const sampleU = this.squads.find((s) => s && s.id === pk.unitIds[0] && s.hp > 0);
+              if (sampleU) pkReg = sampleU._regId || this._getRegionId(sampleU.x, sampleU.y);
+            }
+            if (!pkReg) pkReg = this._getRegionId(pk.cx, pk.cy);
+            // 优先抽调距离包围圈最近且同连通域的机动班（优先步兵/预备队，其次就近装甲破壳，绝不抽空主战线）
+            const cands = [];
+            for (let ui = 0; ui < myLand.length; ui++) {
+              const u = myLand[ui];
+              if (pocketAssignedMap.has(u.id)) continue;
+              if (this.mirrorMode && ((u.x < 0) !== (pk.cx < 0))) continue;
+              const rU = u._regId || 0;
+              if (pkReg > 0 && rU > 0 && pkReg !== rU) continue;
+              const d = Math.hypot(pk.cx - u.x, pk.cy - u.y);
+              if (d > 4800) continue;
+              const roleBias = (u.unitClass === 'tank' || u.unitClass === 'armor') ? 160 : 0;
+              cands.push({ u, score: d + roleBias });
+            }
+            cands.sort((a, b) => a.score - b.score);
+            for (let ci = 0; ci < Math.min(need, cands.length); ci++) {
+              pocketAssignedMap.set(cands[ci].u.id, pk.id);
+              usedClear++;
+            }
+          }
+        }
+
+        // 严格兵种职能解耦：清剿队(pocket_clear)执行将军内环清剿；装甲/坦克为突破穿插师(spearhead)；其余步兵负责外环填线与极简守备！
         let cGar = 0, cRes = 0;
         const assignedSpCounts = new Map();
         const lineUnits = [];
 
         for (let i = 0; i < myLand.length; i++) {
           const u = myLand[i];
+          const assignedPkId = pocketAssignedMap.get(u.id);
+          if (assignedPkId) {
+            u.posture = 'pocket_clear';
+            u.assignedPocketId = assignedPkId;
+            continue;
+          }
+          u.assignedPocketId = null;
           if (u.unitClass === 'armor' || u.unitClass === 'tank') {
             u.posture = 'spearhead';
             continue;
@@ -2775,7 +2843,111 @@
           else if (og[i] === -1 && !reachedAtk[i]) { enc[i] = 2; encAtkCells++; }
         }
       }
-      const encCells = encDefCells + encAtkCells;
+
+      // v9.53.0 包围圈 4-连通分量分析：
+      // ① 空壳包围区（0 敌军且 0 敌据点）立即翻转为围堵方正常领土色（彻底消除孤立异色块）
+      // ② 有效包围圈（含敌军或敌据点）注册到 this.activePockets，上报将军层调度内环清剿
+      if (!this._wPocketId || this._wPocketId.length !== n) {
+        this._wPocketId = new Int32Array(n);
+        this._wPocketQ = new Int32Array(n);
+      }
+      const pId = this._wPocketId;
+      const pQ = this._wPocketQ;
+      pId.fill(0);
+      const pockets = [];
+      if (encDefCells + encAtkCells > 0) {
+        let nextPid = 1;
+        for (let i = 0; i < n; i++) {
+          const ev = enc[i];
+          if (!ev || pId[i] !== 0) continue;
+          const cid = nextPid++;
+          let qh = 0, qt = 0;
+          pId[i] = cid; pQ[qt++] = i;
+          let sumGx = 0, sumGy = 0;
+          const cells = [];
+          while (qh < qt) {
+            const cur = pQ[qh++];
+            cells.push(cur);
+            const gx = cur % dimX, gy = (cur - gx) / dimX;
+            sumGx += gx; sumGy += gy;
+            if (gx > 0 && enc[cur - 1] === ev && !pId[cur - 1]) { pId[cur - 1] = cid; pQ[qt++] = cur - 1; }
+            if (gx < dimX - 1 && enc[cur + 1] === ev && !pId[cur + 1]) { pId[cur + 1] = cid; pQ[qt++] = cur + 1; }
+            if (gy > 0 && enc[cur - dimX] === ev && !pId[cur - dimX]) { pId[cur - dimX] = cid; pQ[qt++] = cur - dimX; }
+            if (gy < dimY - 1 && enc[cur + dimX] === ev && !pId[cur + dimX]) { pId[cur + dimX] = cid; pQ[qt++] = cur + dimX; }
+          }
+          const trappedSide = ev === 1 ? 'def' : 'atk';
+          const encircler = ev === 1 ? 'atk' : 'def';
+          const encirclerVal = ev === 1 ? -1 : 1;
+          const cnt = cells.length;
+          const cx = -this.gridHalfX + (sumGx / cnt + 0.5) * this.cellM;
+          const cy = -this.gridHalfY + (sumGy / cnt + 0.5) * this.cellM;
+          pockets.push({
+            id: cid, ev, trappedSide, encircler, encirclerVal,
+            cells, cellCount: cnt, cx, cy,
+            radiusM: Math.max(140, Math.sqrt(cnt / Math.PI) * this.cellM),
+            unitCount: 0, spCount: 0, unitIds: [], spIds: [],
+          });
+        }
+
+        // 统计每个包围圈内实际存在的存活陆军与敌据点
+        for (let ui = 0; ui < this.squads.length; ui++) {
+          const u = this.squads[ui];
+          if (!u || u.hp <= 0 || u.domain !== 'land' || u.posture === 'logistics') continue;
+          const ci = this._worldToCell(u.x, u.y);
+          if (ci < 0) continue;
+          let pid = pId[ci];
+          if (!pid) {
+            const gx = ci % dimX, gy = (ci - gx) / dimX;
+            if (gx > 0 && pId[ci - 1]) pid = pId[ci - 1];
+            else if (gx < dimX - 1 && pId[ci + 1]) pid = pId[ci + 1];
+            else if (gy > 0 && pId[ci - dimX]) pid = pId[ci - dimX];
+            else if (gy < dimY - 1 && pId[ci + dimX]) pid = pId[ci + dimX];
+          }
+          if (pid > 0) {
+            const pk = pockets[pid - 1];
+            if (pk && pk.trappedSide === u.side) {
+              pk.unitCount++;
+              pk.unitIds.push(u.id);
+            }
+          }
+        }
+        for (let si = 0; si < this.strongpoints.length; si++) {
+          const sp = this.strongpoints[si];
+          const ci = this._worldToCell(sp.x, sp.y);
+          if (ci < 0) continue;
+          const pid = pId[ci];
+          if (pid > 0) {
+            const pk = pockets[pid - 1];
+            if (pk && pk.trappedSide === sp.owner) {
+              pk.spCount++;
+              pk.spIds.push(sp.id);
+            }
+          }
+        }
+
+        // 空壳包围区直接吞并为围堵方正常领土色；保留有效包围圈
+        const activePockets = [];
+        for (let pi = 0; pi < pockets.length; pi++) {
+          const pk = pockets[pi];
+          if (pk.unitCount === 0 && pk.spCount === 0) {
+            for (let k = 0; k < pk.cells.length; k++) {
+              const cellIdx = pk.cells[k];
+              og[cellIdx] = pk.encirclerVal;
+              enc[cellIdx] = 0;
+            }
+            if (pk.ev === 1) encDefCells -= pk.cellCount;
+            else encAtkCells -= pk.cellCount;
+            this.emptyPocketsAbsorbed = (this.emptyPocketsAbsorbed || 0) + 1;
+          } else {
+            pk.cells = null; // 释放临时数组引用，避免长期驻留内存
+            activePockets.push(pk);
+          }
+        }
+        this.activePockets = activePockets;
+      } else {
+        this.activePockets = [];
+      }
+      const encCells = Math.max(0, encDefCells) + Math.max(0, encAtkCells);
       for (let si = 0; si < this.strongpoints.length; si++) {
         const sp = this.strongpoints[si];
         if (sp.owner === 'atk') { sp.supplied = true; sp.frozen = true; }
@@ -3359,7 +3531,7 @@
           continue;
         }
 
-        if (u.posture === 'garrison') {
+        if (u.posture === 'garrison' && !u.manualOrder) {
           let sp = spById.get(u.assignedSpId);
           if (!sp || sp.owner !== u.side) {
             sp = null;
@@ -3414,7 +3586,61 @@
           return bestSp;
         };
 
-        if (u.posture === 'reserve') {
+        // v9.53.0 顶层预留：玩家单班微操指令（最高优先级，到达目标 95m 内自动归队服从将军计划）
+        if (u.manualOrder && u.manualOrder.x !== undefined && u.manualOrder.y !== undefined) {
+          const dMan = Math.hypot(u.manualOrder.x - u.x, u.manualOrder.y - u.y);
+          if (dMan <= 95) {
+            u.manualOrder = null;
+          } else {
+            goalX = u.manualOrder.x; goalY = u.manualOrder.y;
+            goalKey = `man_${Math.round(goalX / 80)}_${Math.round(goalY / 80)}`;
+            goalLabel = u.manualOrder.label || '玩家微操指令';
+            goalKind = 'manual';
+            roleSpeedMul = 1.15;
+          }
+        }
+
+        if (goalX !== null) {
+          // 已被顶层微操接管
+        } else if (u.posture === 'pocket_clear') {
+          // v9.53.0 将军内环清剿指令：优先消灭包围圈内敌军班，再收复圈内敌据点
+          roleSpeedMul = 1.12;
+          const pk = (this.activePockets || []).find((p) => p.id === u.assignedPocketId && p.encircler === u.side)
+                  || (this.activePockets || []).find((p) => p.encircler === u.side && (!this.mirrorMode || ((p.cx < 0) === (u.x < 0))));
+          if (pk) {
+            let bestTgt = null, bestD2 = Infinity;
+            if (pk.unitIds && pk.unitIds.length) {
+              for (let k = 0; k < pk.unitIds.length; k++) {
+                const eu = this.squads.find((s) => s && s.id === pk.unitIds[k] && s.hp > 0);
+                if (!eu) continue;
+                const d2 = (eu.x - u.x) ** 2 + (eu.y - u.y) ** 2;
+                if (d2 < bestD2) { bestD2 = d2; bestTgt = { x: eu.x, y: eu.y, key: `pku_${eu.id}`, label: `清剿包围圈敌军 (${pk.unitCount}班/${pk.spCount}据点)` }; }
+              }
+            }
+            if (!bestTgt && pk.spIds && pk.spIds.length) {
+              for (let k = 0; k < pk.spIds.length; k++) {
+                const esp = spById.get(pk.spIds[k]);
+                if (!esp || esp.owner === u.side) continue;
+                const d2 = (esp.x - u.x) ** 2 + (esp.y - u.y) ** 2;
+                if (d2 < bestD2) { bestD2 = d2; bestTgt = { x: esp.x, y: esp.y, key: `pksp_${esp.id}`, label: `清剿包围圈据点：${esp.label || '孤立据点'}` }; }
+              }
+            }
+            if (bestTgt) {
+              goalX = bestTgt.x; goalY = bestTgt.y; goalKey = bestTgt.key;
+              goalLabel = bestTgt.label; goalKind = 'pocket_clear';
+            } else {
+              goalX = pk.cx; goalY = pk.cy; goalKey = `pkc_${pk.id}`;
+              goalLabel = '压缩包围圈中心'; goalKind = 'pocket_clear';
+            }
+          }
+          if (goalX === null) {
+            const fallbackSp = pickPriorityEnemySp(false, false);
+            if (fallbackSp) {
+              goalX = fallbackSp.x; goalY = fallbackSp.y; goalKey = `sp_${fallbackSp.id}`;
+              goalLabel = `包围已清·归队推进：${fallbackSp.label || '敌方据点'}`; goalKind = 'strongpoint';
+            }
+          }
+        } else if (u.posture === 'reserve') {
           const breachEnemy = breachBySide[u.side];
           if (breachEnemy) {
             goalX = breachEnemy.x; goalY = breachEnemy.y; goalKey = `seal_${breachEnemy.id}`;
@@ -3436,29 +3662,92 @@
           }
         } else if (u.posture === 'spearhead') {
           roleSpeedMul = 1.15;
-          const cutoffSp = pickPriorityEnemySp(true, false);
-          let bestBreach = null, bestBScore = -Infinity;
-          if (!isMopUp && slots.length) {
-            for (let k = 0; k < slots.length; k++) {
-              const s = slots[k];
-              const isBr = (u.side === 'atk') ? s.isBreachForAtk : s.isBreachForDef;
-              if (!isBr) continue;
-              const rS = this._getRegionId(s.x, s.y);
-              if (rU > 0 && rS > 0 && rU !== rS) continue;
-              const ass = (u.side === 'atk') ? s.assignedAtk : s.assignedDef;
-              const dx = s.x - u.x, dy = s.y - u.y;
-              const sc = s.stratVal * 260 - ass * 220 - Math.sqrt(dx * dx + dy * dy) * 0.45;
-              if (sc > bestBScore) { bestBScore = sc; bestBreach = s; }
+          const cmd = this.commanders ? this.commanders[u.side] : null;
+          const cmdArrows = (cmd && cmd.arrows && cmd.arrows.length) ? cmd.arrows : [];
+          // 选出将军下达给本战区/本岸的主攻箭头（AI 将军与玩家手绘箭头完全同构）
+          let activeArrow = null;
+          if (cmdArrows.length) {
+            let bestArrSc = -Infinity;
+            for (let ai = 0; ai < cmdArrows.length; ai++) {
+              const ar = cmdArrows[ai];
+              if (this.mirrorMode && ((ar.endX < 0) !== (u.x < 0))) continue;
+              const rA = this._getRegionId(ar.endX, ar.endY);
+              if (rU > 0 && rA > 0 && rU !== rA && ar.source !== 'player') continue;
+              const dEnd = Math.hypot(ar.endX - u.x, ar.endY - u.y);
+              const dMid = Math.hypot(ar.midX - u.x, ar.midY - u.y);
+              const sc = (ar.source === 'player' ? 1200 : 0) + (ar.priority || 1) * 200 - Math.min(dEnd, dMid) * 0.45;
+              if (sc > bestArrSc) { bestArrSc = sc; activeArrow = ar; }
             }
           }
-          if (bestBreach && Math.hypot(bestBreach.x - u.x, bestBreach.y - u.y) > 210 && (!cutoffSp || Math.hypot(cutoffSp.x - u.x, cutoffSp.y - u.y) > 520)) {
-            if (u.side === 'atk') bestBreach.assignedAtk++; else bestBreach.assignedDef++;
-            goalX = bestBreach.x; goalY = bestBreach.y; goalKey = `br_${Math.round(bestBreach.x / 200)}_${Math.round(bestBreach.y / 200)}`;
-            goalLabel = '重装穿插：战线突破口'; goalKind = 'breach';
-          } else if (cutoffSp) {
-            goalX = cutoffSp.x; goalY = cutoffSp.y; goalKey = `sp_${cutoffSp.id}`;
-            goalLabel = `进攻据点：${cutoffSp.label || '敌方据点'}`; goalKind = 'strongpoint';
-          } else if (enemySpsList.length > 0) {
+
+          // 若主攻箭头有效：沿箭头走廊优先切合围点/薄弱翼，再吃沿途高价值低堡垒据点（均衡合围 60% vs 据点 40%）
+          const cutoffSp = pickPriorityEnemySp(true, false);
+          if (activeArrow && !isMopUp) {
+            const dToMid = Math.hypot(activeArrow.midX - u.x, activeArrow.midY - u.y);
+            const dToEnd = Math.hypot(activeArrow.endX - u.x, activeArrow.endY - u.y);
+            // 优先检查箭头走廊附近是否有低防御/可顺手拔除的敌据点（避免贴脸无视）
+            let corridorSp = null, bestCSpSc = -Infinity;
+            for (let k = 0; k < enemySpsList.length; k++) {
+              const sp = enemySpsList[k];
+              if (this.mirrorMode && ((sp.x < 0) !== (u.x < 0))) continue;
+              const rS = sp._regId || 0;
+              if (rU > 0 && rS > 0 && rU !== rS) continue;
+              const dSp = Math.hypot(sp.x - u.x, sp.y - u.y);
+              const dToArrow = this._pointToSegDist(sp.x, sp.y, activeArrow.startX, activeArrow.startY, activeArrow.endX, activeArrow.endY);
+              if (dToArrow > (activeArrow.widthM || 560) * 1.15) continue;
+              // 避开高碉堡正面硬啃，偏好薄弱侧翼或高价值枢纽
+              const fortPenalty = (sp.bunkerLevel || 1) * 32;
+              const sc = (sp.stratWeight || 1.0) * 320 - fortPenalty - dSp * 0.45 - dToArrow * 0.35;
+              if (sc > bestCSpSc && dSp < 950) { bestCSpSc = sc; corridorSp = sp; }
+            }
+            if (activeArrow.source === 'player' && dToEnd > 190) {
+              // 玩家手绘主攻箭头拥有最高战术服从度：先沿中点弯弧穿插再直插箭头末端
+              const useMid = (dToMid > 240 && dToMid < dToEnd * 0.92 && Math.hypot(activeArrow.midX - activeArrow.endX, activeArrow.midY - activeArrow.endY) > 280);
+              goalX = useMid ? activeArrow.midX : activeArrow.endX;
+              goalY = useMid ? activeArrow.midY : activeArrow.endY;
+              goalKey = `parr_${activeArrow.id}_${useMid ? 'm' : 'e'}`;
+              goalLabel = `⭐ 玩家将军主攻：${activeArrow.label || '指定穿插方向'}`;
+              goalKind = 'battleplan';
+            } else if (corridorSp && Math.hypot(corridorSp.x - u.x, corridorSp.y - u.y) < 420) {
+              goalX = corridorSp.x; goalY = corridorSp.y; goalKey = `sp_${corridorSp.id}`;
+              goalLabel = `将军主攻·拔点：${corridorSp.label || '沿途据点'}`; goalKind = 'strongpoint';
+            } else if (dToEnd > 210) {
+              const useMid = (dToMid > 240 && dToMid < dToEnd * 0.92 && Math.hypot(activeArrow.midX - activeArrow.endX, activeArrow.midY - activeArrow.endY) > 280);
+              goalX = useMid ? activeArrow.midX : activeArrow.endX;
+              goalY = useMid ? activeArrow.midY : activeArrow.endY;
+              goalKey = `arr_${activeArrow.id}_${useMid ? 'm' : 'e'}`;
+              goalLabel = `将军主攻[${activeArrow.tacticTag || '钳形合围'}]：${activeArrow.label || '敌后合龙点'}`;
+              goalKind = 'battleplan';
+            } else if (corridorSp || cutoffSp) {
+              const tsp = corridorSp || cutoffSp;
+              goalX = tsp.x; goalY = tsp.y; goalKey = `sp_${tsp.id}`;
+              goalLabel = `合围收口·夺点：${tsp.label || '敌方据点'}`; goalKind = 'strongpoint';
+            }
+          } else {
+            let bestBreach = null, bestBScore = -Infinity;
+            if (!isMopUp && slots.length) {
+              for (let k = 0; k < slots.length; k++) {
+                const s = slots[k];
+                const isBr = (u.side === 'atk') ? s.isBreachForAtk : s.isBreachForDef;
+                if (!isBr) continue;
+                const rS = this._getRegionId(s.x, s.y);
+                if (rU > 0 && rS > 0 && rU !== rS) continue;
+                const ass = (u.side === 'atk') ? s.assignedAtk : s.assignedDef;
+                const dx = s.x - u.x, dy = s.y - u.y;
+                const sc = s.stratVal * 260 - ass * 220 - Math.sqrt(dx * dx + dy * dy) * 0.45;
+                if (sc > bestBScore) { bestBScore = sc; bestBreach = s; }
+              }
+            }
+            if (bestBreach && Math.hypot(bestBreach.x - u.x, bestBreach.y - u.y) > 210 && (!cutoffSp || Math.hypot(cutoffSp.x - u.x, cutoffSp.y - u.y) > 520)) {
+              if (u.side === 'atk') bestBreach.assignedAtk++; else bestBreach.assignedDef++;
+              goalX = bestBreach.x; goalY = bestBreach.y; goalKey = `br_${Math.round(bestBreach.x / 200)}_${Math.round(bestBreach.y / 200)}`;
+              goalLabel = '重装穿插：战线突破口'; goalKind = 'breach';
+            } else if (cutoffSp) {
+              goalX = cutoffSp.x; goalY = cutoffSp.y; goalKey = `sp_${cutoffSp.id}`;
+              goalLabel = `进攻据点：${cutoffSp.label || '敌方据点'}`; goalKind = 'strongpoint';
+            }
+          }
+          if (goalX === null && enemySpsList.length > 0) {
             const myPort = myOwnedList.find((s) => s.kind === 'port_hub' && (!(rU > 0 && s._regId > 0) || s._regId === rU));
             const remoteSp = pickPriorityEnemySp(true, true);
             if (myPort) {
@@ -4073,6 +4362,11 @@
       }
       ctx.restore();
 
+      // 4.5 v9.53.0 《钢四》将军主攻方向视图 & 活跃包围圈清剿指示（打开主攻视图或拖拽画箭头时显示）
+      if (this.active && (this.showBattlePlan || this.drawBattlePlanMode || this._dragArrowDraft)) {
+        this._renderBattlePlanOverlay(ctx, renderer);
+      }
+
       // 5. 双级物理尺度 LOD（LOD 0 班小圆点 ↔ LOD 1 0.55m 单兵小圆点，全视口剔除 + 单兵 4 桶合批零 drawCall 爆炸！）
       const isMicroLOD = z >= 0.85;
       ctx.save();
@@ -4445,7 +4739,7 @@
       const W = renderer.canvas.width / (renderer.dpr || 1);
       const H = renderer.canvas.height / (renderer.dpr || 1);
       const clsMap = { tank: '坦克班', armor: '装甲班', supply: '补给班', infantry: '步兵班' };
-      const posMap = { spearhead: '突破穿插', line: '一线填线', reserve: '二线预备', garrison: '据点驻防', logistics: '后勤补给', frontline: '前线作战' };
+      const posMap = { pocket_clear: '内环清剿', spearhead: '突破穿插', line: '一线填线', reserve: '二线预备', garrison: '据点驻防', logistics: '后勤补给', frontline: '前线作战' };
       const sideTxt = isDef ? '🔵蓝方' : '🔴红方';
       const clsTxt = u.domain === 'naval' ? '驱逐战舰' : (u.domain === 'transport' ? (u.isSupplyShip ? '海上补给船' : '两栖登陆艇') : (clsMap[u.unitClass] || '步兵班'));
       const posTxt = posMap[u.posture] || u.posture || '作战';
@@ -4462,6 +4756,404 @@
       ctx.font = '600 11px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#fde047';
       ctx.fillText(planLine, cx + 10, cy + 34, cardW - 20);
       ctx.restore();
+    }
+
+    // =========================================================================
+    // v9.53.0 战区将军指令层（TheaterCommander）与《钢四》主攻方向视图
+    // =========================================================================
+    _pointToSegDist(px, py, ax, ay, bx, by) {
+      const dx = bx - ax, dy = by - ay;
+      const len2 = dx * dx + dy * dy;
+      if (len2 < 1e-6) return Math.hypot(px - ax, py - ay);
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+      return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+    }
+
+    /** 玩家宏观接口：在地图上拖拽下达己方将军主攻方向箭头（与 AI 将军同构） */
+    setPlayerOffensiveArrow(side, startX, startY, endX, endY) {
+      const s = (side === 'atk') ? 'atk' : 'def';
+      if (!this.commanders || !this.commanders[s]) return null;
+      const dx = endX - startX, dy = endY - startY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 160) return null;
+      const nx = -dy / dist, ny = dx / dist;
+      const bend = Math.min(260, dist * 0.14);
+      const midX = (startX + endX) * 0.5 + nx * bend;
+      const midY = (startY + endY) * 0.5 + ny * bend;
+      // 找末端附近敌据点或地标作为标签
+      let nearestSp = null, bestD = 900;
+      for (let i = 0; i < this.strongpoints.length; i++) {
+        const sp = this.strongpoints[i];
+        const d = Math.hypot(sp.x - endX, sp.y - endY);
+        if (d < bestD) { bestD = d; nearestSp = sp; }
+      }
+      const arrow = {
+        id: `player_${s}_${Date.now()}`,
+        side: s,
+        source: 'player',
+        tacticTag: '玩家手绘主攻',
+        label: nearestSp ? `突击 ${nearestSp.label}` : '自定义主攻方向',
+        startX, startY, midX, midY, endX, endY,
+        widthM: 600,
+        priority: 3,
+      };
+      const cmd = this.commanders[s];
+      cmd.controlMode = 'player';
+      cmd.arrows = [arrow];
+      cmd.lastPlanTick = this.tickCount || 0;
+      this.showBattlePlan = true;
+      return arrow;
+    }
+
+    /** 将某方将军交还给 AI 自动指挥 */
+    releaseToAICommander(side) {
+      const s = (side === 'atk') ? 'atk' : 'def';
+      if (!this.commanders || !this.commanders[s]) return;
+      this.commanders[s].controlMode = 'ai';
+      this.commanders[s].lastPlanTick = -999;
+      this.updateTheaterCommanders(true);
+    }
+
+    /** 预留顶层微操接口：对单个班下达直接移动/攻击指令（优先级高于将军主攻箭头） */
+    setSquadManualOrder(squadId, wx, wy, label = '玩家微操指令') {
+      const u = this.squads.find((s) => s && s.id === squadId && s.hp > 0);
+      if (!u) return false;
+      u.manualOrder = { x: wx, y: wy, label, issuedTick: this.tickCount || 0 };
+      u.path = null;
+      return true;
+    }
+
+    clearSquadManualOrder(squadId) {
+      const u = this.squads.find((s) => s && s.id === squadId);
+      if (u) u.manualOrder = null;
+    }
+
+    /** 主动刷新双方战区将军指令（打开主攻视图或开战时可立即调用） */
+    updateTheaterCommanders(force = false) {
+      if (!this.active || !this.commanders) return;
+      const slots = this.frontlineSlots || [];
+      for (const side of ['def', 'atk']) {
+        const cmd = this.commanders[side];
+        if (!cmd) continue;
+        if (force) cmd.lastPlanTick = -999;
+        const myLand = this.squads.filter((u) => u && u.hp > 0 && u.side === side && u.domain === 'land' && u.posture !== 'logistics');
+        const mySps = this.strongpoints.filter((s) => s.owner === side);
+        const enemySps = this.strongpoints.filter((s) => s.owner !== side);
+        this._updateSingleCommander(side, myLand, mySps, enemySps, slots);
+      }
+    }
+
+    /** 战区将军核心决策：生成活跃包围圈清剿命令 + 均衡“合围(60%) vs 据点(40%)”的主攻箭头 */
+    _updateSingleCommander(side, myLand, mySps, enemySps, slots) {
+      const cmd = this.commanders && this.commanders[side];
+      if (!cmd) return;
+
+      // 1. 活跃包围圈清剿命令（无论 AI 还是玩家指挥，参谋部都实时汇总待清剿包围圈配额）
+      const myPockets = (this.activePockets || []).filter((p) => p.encircler === side);
+      myPockets.sort((a, b) => {
+        const valA = (a.unitCount * 2.2 + a.spCount * 1.5) / Math.max(1, Math.sqrt(a.cellCount));
+        const valB = (b.unitCount * 2.2 + b.spCount * 1.5) / Math.max(1, Math.sqrt(b.cellCount));
+        return valB - valA;
+      });
+      cmd.pocketOrders = myPockets.map((pk) => ({
+        pocketId: pk.id,
+        pocket: pk,
+        quota: Math.max(2, Math.ceil((pk.unitCount + pk.spCount * 1.5) * 1.45)),
+      }));
+
+      // 2. 若由玩家手绘锁定主攻方向，保留玩家箭头不被 AI 覆盖
+      if (cmd.controlMode === 'player' && cmd.arrows && cmd.arrows.length > 0) return;
+
+      // 每 10 回合或无箭头时由 AI 将军重新评估主攻方向
+      const nowTick = this.tickCount || 0;
+      if (cmd.arrows && cmd.arrows.length > 0 && (nowTick - (cmd.lastPlanTick || -999)) < 10) return;
+      cmd.lastPlanTick = nowTick;
+
+      if (!myLand.length || !enemySps.length) {
+        cmd.arrows = [];
+        return;
+      }
+
+      // 统计本方突击/主力集群在各岸的重心作为出发基点
+      const shores = this.mirrorMode ? ['west', 'east'] : ['all'];
+      const newArrows = [];
+      const oppSide = side === 'def' ? 'atk' : 'def';
+      const enemyLand = this.squads.filter((u) => u && u.hp > 0 && u.side === oppSide && u.domain === 'land' && u.posture !== 'logistics');
+
+      for (let si = 0; si < shores.length; si++) {
+        const shore = shores[si];
+        const inShore = (x) => (shore === 'all') || (shore === 'west' ? x < 0 : x >= 0);
+        const shoreUnits = myLand.filter((u) => inShore(u.x));
+        const shoreEnemySps = enemySps.filter((sp) => inShore(sp.x));
+        if (shoreUnits.length < 3 || !shoreEnemySps.length) continue;
+
+        const spearUnits = shoreUnits.filter((u) => u.unitClass === 'armor' || u.unitClass === 'tank');
+        const refUnits = spearUnits.length >= 2 ? spearUnits : shoreUnits;
+        let origX = 0, origY = 0;
+        for (let i = 0; i < refUnits.length; i++) { origX += refUnits[i].x; origY += refUnits[i].y; }
+        origX /= refUnits.length; origY /= refUnits.length;
+
+        // 敌方主力质心（用于评估“从侧翼包抄/切背后合龙”的合围价值）
+        const shoreEnemies = enemyLand.filter((u) => inShore(u.x));
+        let eCx = origX, eCy = origY;
+        if (shoreEnemies.length) {
+          eCx = 0; eCy = 0;
+          for (let i = 0; i < shoreEnemies.length; i++) { eCx += shoreEnemies[i].x; eCy += shoreEnemies[i].y; }
+          eCx /= shoreEnemies.length; eCy /= shoreEnemies.length;
+        }
+
+        // 构造候选主攻终点：合并“战线薄弱突破口(合围侧翼)”与“敌方战略/薄弱据点”
+        const candidates = [];
+        for (let k = 0; k < shoreEnemySps.length; k++) {
+          const sp = shoreEnemySps[k];
+          const dOrig = Math.hypot(sp.x - origX, sp.y - origY);
+          // 统计目标周边 480m 内的敌军密度（避开正面硬碰硬）与 950m 内敌军数（合围切断收益）
+          let nearGuard = 0, cutoffPot = 0;
+          for (let ei = 0; ei < shoreEnemies.length; ei++) {
+            const eu = shoreEnemies[ei];
+            const de = Math.hypot(eu.x - sp.x, eu.y - sp.y);
+            if (de < 420) nearGuard++;
+            else if (de < 1150) cutoffPot++;
+          }
+          // 侧翼/补给喉咙加成：港口/铁路/桥头/非高碉堡侧翼享有高合围权重
+          const isCutoffHub = (sp.kind === 'port_hub' || sp.kind === 'rail_hub' || sp.kind === 'bridge_head' || sp.isSupplyHub);
+          const flankDist = Math.hypot(sp.x - eCx, sp.y - eCy);
+          const flankBonus = (flankDist > 420 && flankDist < 2200) ? 180 : 40;
+          const encircleScore = (isCutoffHub ? 280 : 120) + Math.min(260, cutoffPot * 26) + flankBonus;
+          const objScore = (sp.stratWeight || 1.0) * 260;
+          const fortPenalty = (sp.bunkerLevel || 1) * 34 + nearGuard * 48;
+          const totalScore = encircleScore * 0.60 + objScore * 0.40 - fortPenalty - dOrig * 0.14;
+          candidates.push({
+            x: sp.x, y: sp.y, score: totalScore,
+            label: sp.label || '敌后枢纽',
+            tacticTag: isCutoffHub ? '断补合围' : ((sp.bunkerLevel || 1) <= 4 ? '侧翼穿插' : '主力突击'),
+          });
+        }
+
+        // 同时纳入战线薄弱突破口作为纯穿插合围候选
+        for (let k = 0; k < slots.length; k++) {
+          const sl = slots[k];
+          if (!inShore(sl.x)) continue;
+          const isBr = (side === 'atk') ? sl.isBreachForAtk : sl.isBreachForDef;
+          if (!isBr) continue;
+          // 沿着从己方重心穿过突破口再向敌后纵深延伸 520m 作为穿插终点
+          const vx = sl.x - origX, vy = sl.y - origY;
+          const vl = Math.hypot(vx, vy) || 1;
+          const tx = sl.x + (vx / vl) * 420, ty = sl.y + (vy / vl) * 420;
+          if (this._isWater(tx, ty)) continue;
+          const sc = (sl.stratVal || 1.0) * 240 + 210 - vl * 0.12;
+          candidates.push({ x: tx, y: ty, score: sc, label: '敌后合龙突破口', tacticTag: '钳形穿插' });
+        }
+
+        candidates.sort((a, b) => b.score - a.score);
+        if (!candidates.length) continue;
+
+        const chosen = [candidates[0]];
+        // 若本岸突击/机动兵力充裕，自动规划第二条钳形翼（与主箭头末端间距 >= 950m）
+        if (shoreUnits.length >= 14) {
+          for (let ci = 1; ci < candidates.length; ci++) {
+            if (Math.hypot(candidates[ci].x - chosen[0].x, candidates[ci].y - chosen[0].y) >= 950) {
+              chosen.push(candidates[ci]);
+              break;
+            }
+          }
+        }
+
+        for (let ci = 0; ci < chosen.length; ci++) {
+          const tgt = chosen[ci];
+          // 箭头起点取离该目标较近的前沿友军群质心（让箭头贴着真实战线出发）
+          const nearFriendly = shoreUnits
+            .map((u) => ({ u, d: Math.hypot(u.x - tgt.x, u.y - tgt.y) }))
+            .sort((a, b) => a.d - b.d)
+            .slice(0, Math.min(8, shoreUnits.length));
+          let sx = origX, sy = origY;
+          if (nearFriendly.length) {
+            sx = 0; sy = 0;
+            for (let fi = 0; fi < nearFriendly.length; fi++) { sx += nearFriendly[fi].u.x; sy += nearFriendly[fi].u.y; }
+            sx /= nearFriendly.length; sy /= nearFriendly.length;
+          }
+          const dx = tgt.x - sx, dy = tgt.y - sy;
+          const dist = Math.hypot(dx, dy) || 1;
+          if (dist < 220) continue;
+          const nx = -dy / dist, ny = dx / dist;
+          const bendSign = (ci % 2 === 0) ? 1 : -1;
+          const bend = Math.min(280, dist * 0.18) * bendSign;
+          newArrows.push({
+            id: `ai_${side}_${shore}_${ci}`,
+            side,
+            source: 'ai',
+            tacticTag: chosen.length >= 2 ? (ci === 0 ? '主钳穿插' : '副钳合龙') : tgt.tacticTag,
+            label: tgt.label,
+            startX: sx, startY: sy,
+            midX: (sx + tgt.x) * 0.5 + nx * bend,
+            midY: (sy + tgt.y) * 0.5 + ny * bend,
+            endX: tgt.x, endY: tgt.y,
+            widthM: 560,
+            priority: ci === 0 ? 2 : 1,
+          });
+        }
+      }
+      cmd.arrows = newArrows;
+    }
+
+    /** 渲染《钢四》风格将军主攻方向箭头 + 活跃包围圈清剿环 + 玩家拖拽草稿预览 */
+    _renderBattlePlanOverlay(ctx, renderer) {
+      const z = renderer.cam.zoom;
+      const cw = renderer.canvas.width / (renderer.dpr || 1);
+      const ch = renderer.canvas.height / (renderer.dpr || 1);
+      const cx0 = cw * 0.5 - renderer.cam.x * z;
+      const cy0 = ch * 0.5 - renderer.cam.y * z;
+      const toSc = (wx, wy) => ({ x: cx0 + wx * z, y: cy0 + wy * z });
+
+      const drawCurvedArrow = (ar, isDraft = false) => {
+        const s = toSc(ar.startX, ar.startY);
+        const m = toSc(ar.midX, ar.midY);
+        const e = toSc(ar.endX, ar.endY);
+        const distPx = Math.hypot(e.x - s.x, e.y - s.y);
+        if (distPx < 16) return;
+
+        const isDef = ar.side === 'def';
+        const isPlayer = ar.source === 'player' || isDraft;
+        const fillCol = isPlayer
+          ? (isDef ? 'rgba(56, 189, 248, 0.34)' : 'rgba(251, 146, 60, 0.36)')
+          : (isDef ? 'rgba(37, 99, 235, 0.28)' : 'rgba(239, 68, 68, 0.28)');
+        const strokeCol = isPlayer
+          ? '#fde047'
+          : (isDef ? '#38bdf8' : '#fb7185');
+
+        const bodyW = Math.max(10, Math.min(26, distPx * 0.11));
+        // 末端切线方向（贝塞尔在 t=1 的导数方向 = e - m）
+        const tx = e.x - m.x, ty = e.y - m.y;
+        const ang = Math.atan2(ty, tx);
+        const headLen = Math.max(16, Math.min(34, bodyW * 1.45));
+        const headHalfW = bodyW * 1.05;
+        const shaftEndX = e.x - Math.cos(ang) * (headLen * 0.65);
+        const shaftEndY = e.y - Math.sin(ang) * (headLen * 0.65);
+
+        ctx.save();
+        // 1. 粗体半透明主攻箭头主体
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.quadraticCurveTo(m.x, m.y, shaftEndX, shaftEndY);
+        ctx.strokeStyle = fillCol;
+        ctx.lineWidth = bodyW;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // 2. 外缘高光虚线与中轴流光
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.quadraticCurveTo(m.x, m.y, shaftEndX, shaftEndY);
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = isPlayer ? 2.8 : 2.0;
+        ctx.setLineDash([12, 7]);
+        ctx.lineDashOffset = -((this.tickCount || 0) * 3.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 3. 箭头尖端
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(4, 0);
+        ctx.lineTo(-headLen, headHalfW);
+        ctx.lineTo(-headLen * 0.72, 0);
+        ctx.lineTo(-headLen, -headHalfW);
+        ctx.closePath();
+        ctx.fillStyle = isPlayer ? 'rgba(250, 204, 21, 0.88)' : (isDef ? 'rgba(56, 189, 248, 0.82)' : 'rgba(251, 113, 133, 0.82)');
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. 目标作战圈
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, Math.max(12, Math.min(24, bodyW * 0.95)), 0, Math.PI * 2);
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 5. 将军主攻标牌（中点偏上）
+        const lx = 0.25 * s.x + 0.5 * m.x + 0.25 * e.x;
+        const ly = 0.25 * s.y + 0.5 * m.y + 0.25 * e.y - bodyW * 0.75 - 10;
+        const prefix = isDraft ? '✏️ 松手下达主攻' : (isPlayer ? '⭐ 玩家将军主攻' : (isDef ? '🔵 蓝将主攻' : '🔴 红将主攻'));
+        const badge = `${prefix} · ${ar.tacticTag || '穿插'} → ${ar.label || ''}`;
+        ctx.font = '700 11px "Microsoft YaHei", sans-serif';
+        const tw = ctx.measureText(badge).width;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.fillRect(lx - tw * 0.5 - 7, ly - 10, tw + 14, 20);
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(lx - tw * 0.5 - 7, ly - 10, tw + 14, 20);
+        ctx.fillStyle = isPlayer ? '#fef08a' : (isDef ? '#bae6fd' : '#fecdd3');
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badge, lx, ly);
+        ctx.restore();
+      };
+
+      // 绘制双方将军主攻箭头
+      if (this.commanders) {
+        for (const side of ['def', 'atk']) {
+          const cmd = this.commanders[side];
+          if (!cmd || !cmd.arrows) continue;
+          for (let i = 0; i < cmd.arrows.length; i++) drawCurvedArrow(cmd.arrows[i], false);
+        }
+      }
+
+      // 绘制玩家正在拖拽的新主攻箭头草稿
+      if (this._dragArrowDraft) {
+        const d = this._dragArrowDraft;
+        const dx = d.endX - d.startX, dy = d.endY - d.startY;
+        const dist = Math.hypot(dx, dy) || 1;
+        const bend = Math.min(260, dist * 0.14);
+        drawCurvedArrow({
+          side: d.side || this.playerControlSide || 'def',
+          source: 'player',
+          tacticTag: '手绘箭头',
+          label: '目标区',
+          startX: d.startX, startY: d.startY,
+          midX: (d.startX + d.endX) * 0.5 + (-dy / dist) * bend,
+          midY: (d.startY + d.endY) * 0.5 + (dx / dist) * bend,
+          endX: d.endX, endY: d.endY,
+        }, true);
+      }
+
+      // 绘制活跃包围圈清剿环与战术标注
+      const pockets = this.activePockets || [];
+      if (pockets.length) {
+        ctx.save();
+        for (let i = 0; i < pockets.length; i++) {
+          const pk = pockets[i];
+          const sc = toSc(pk.cx, pk.cy);
+          const rPx = Math.max(16, Math.min(68, (pk.radiusM || 200) * z));
+          const col = pk.encircler === 'def' ? '#38bdf8' : '#f97316';
+          ctx.beginPath();
+          ctx.arc(sc.x, sc.y, rPx, 0, Math.PI * 2);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          const tag = `📦 包围圈(${pk.unitCount}班/${pk.spCount}点) · 内环清剿中`;
+          ctx.font = '700 10.5px "Microsoft YaHei", sans-serif';
+          const tw = ctx.measureText(tag).width;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+          ctx.fillRect(sc.x - tw * 0.5 - 6, sc.y - rPx - 20, tw + 12, 18);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 1.1;
+          ctx.strokeRect(sc.x - tw * 0.5 - 6, sc.y - rPx - 20, tw + 12, 18);
+          ctx.fillStyle = '#fde047';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tag, sc.x, sc.y - rPx - 11);
+        }
+        ctx.restore();
+      }
     }
   }
 
