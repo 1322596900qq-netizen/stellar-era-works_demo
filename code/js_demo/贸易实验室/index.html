@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 · 贸易实验室 v0.2（10×大地图与可折叠面板）</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="worldCanvas"></canvas>
+
+  <!-- 顶部主控栏（支持一键收起/展开，手机端不挡地图） -->
+  <div id="topBar">
+    <div class="brand-chip">
+      <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="18" cy="18" r="7" stroke="#38bdf8"/>
+        <ellipse cx="18" cy="18" rx="15" ry="5.5" transform="rotate(-24 18 18)" stroke="#a78bfa" stroke-width="1.8"/>
+        <circle cx="18" cy="18" r="2.6" fill="#f59e0b" stroke="none"/>
+      </svg>
+      <span>贸易实验室</span>
+      <span class="ver-tag">v0.8 · 10×</span>
+      <button class="btn btn-xs" id="btnToggleTopBar" title="收起/展开顶部工具栏">▲ 收起</button>
+    </div>
+
+    <div class="bar-group">
+      <button class="btn" data-panel-toggle="panelGdp">GDP榜</button>
+      <button class="btn" data-panel-toggle="panelRes">流水线/产能</button>
+      <button class="btn" data-panel-toggle="panelMarket">物价/禁运</button>
+      <button class="btn" data-panel-toggle="panelTech">科技/运载</button>
+    </div>
+
+    <div class="bar-group bar-collapsible">
+      <button class="btn active" data-cam="ALL">全图</button>
+      <button class="btn" data-cam="A" style="border-color:rgba(52,211,153,0.45)">岛A·农林</button>
+      <button class="btn" data-cam="B" style="border-color:rgba(249,115,22,0.45)">岛B·重矿</button>
+      <button class="btn" data-cam="C" style="border-color:rgba(167,139,250,0.45)">岛C·油铜</button>
+      <button class="btn" data-cam="D" style="border-color:rgba(56,189,248,0.45)">岛D·高科</button>
+    </div>
+
+    <div class="bar-group bar-collapsible">
+      <button class="btn active" data-tool="pan">✋ 浏览</button>
+      <button class="btn" data-tool="box">▭ 矩形GDP</button>
+      <button class="btn" data-tool="lasso">✏️ 套索GDP</button>
+    </div>
+
+    <div class="bar-group bar-collapsible">
+      <button class="btn" id="btnHeatGdp">🔥 GDP热力</button>
+      <button class="btn" id="btnHeatPc">👤 人均热力</button>
+      <button class="btn active" id="btnRatios">🏭 配比标注</button>
+    </div>
+
+    <div class="bar-group bar-collapsible">
+      <a class="btn gold" id="linkPricePage" href="prices.html" target="_blank">📊 基础价格表(独立页)</a>
+      <button class="btn gold" id="btnOpenPriceModal">📋 基础价格表</button>
+    </div>
+
+    <div class="bar-group bar-collapsible">
+      <button class="btn" data-speed="0">⏸</button>
+      <button class="btn active" data-speed="1">1×</button>
+      <button class="btn" data-speed="2">2×</button>
+      <button class="btn" data-speed="4">4×</button>
+      <span class="clock-pill" id="simClock">第 1 天</span>
+    </div>
+  </div>
+
+  <!-- 右下角快捷缩放控制（手机单手也可放大缩小） -->
+  <div id="zoomControls">
+    <button class="zoom-btn" id="btnZoomIn" title="放大">+</button>
+    <button class="zoom-btn" id="btnZoomOut" title="缩小">−</button>
+    <button class="zoom-btn" id="btnZoomFit" title="全图适配" style="font-size:13px;">全图</button>
+  </div>
+
+  <!-- 可拖拽、可展开/收起面板 1：国家与城市 GDP 统计 -->
+  <div class="float-panel hidden" id="panelGdp" style="top:94px; left:10px; width:330px;">
+    <div class="panel-header">
+      <div class="panel-title"><span class="drag-dots">⋮⋮</span> 国家 / 14城市 GDP 与人均统计</div>
+      <div class="panel-actions">
+        <button class="panel-icon-btn" data-action="collapse" title="展开/收起">−</button>
+        <button class="panel-icon-btn" data-action="close" title="关闭">×</button>
+      </div>
+    </div>
+    <div class="panel-body" id="panelGdpBody"></div>
+  </div>
+
+  <!-- 可拖拽、可展开/收起面板 2：资源、产能与工业流水线配比 -->
+  <div class="float-panel hidden" id="panelRes" style="top:94px; left:352px; width:360px;">
+    <div class="panel-header">
+      <div class="panel-title"><span class="drag-dots">⋮⋮</span> 工业流水线配比、仓库与产能</div>
+      <div class="panel-actions">
+        <button class="panel-icon-btn" data-action="collapse" title="展开/收起">−</button>
+        <button class="panel-icon-btn" data-action="close" title="关闭">×</button>
+      </div>
+    </div>
+    <div class="panel-body" id="panelResBody"></div>
+  </div>
+
+  <!-- 可拖拽、可展开/收起面板 3：维多利亚3市场物价与禁止出口政策 -->
+  <div class="float-panel hidden" id="panelMarket" style="top:94px; right:10px; width:330px;">
+    <div class="panel-header">
+      <div class="panel-title"><span class="drag-dots">⋮⋮</span> 市场物价(±60%) 与禁运政策</div>
+      <div class="panel-actions">
+        <button class="panel-icon-btn" data-action="collapse" title="展开/收起">−</button>
+        <button class="panel-icon-btn" data-action="close" title="关闭">×</button>
+      </div>
+    </div>
+    <div class="panel-body" id="panelMarketBody"></div>
+  </div>
+
+  <!-- 可拖拽、可展开/收起面板 4：四文明独立科技树与物理运载 -->
+  <div class="float-panel hidden" id="panelTech" style="top:340px; right:10px; width:330px;">
+    <div class="panel-header">
+      <div class="panel-title"><span class="drag-dots">⋮⋮</span> 四文明独立科技树与物理运载</div>
+      <div class="panel-actions">
+        <button class="panel-icon-btn" data-action="collapse" title="展开/收起">−</button>
+        <button class="panel-icon-btn" data-action="close" title="关闭">×</button>
+      </div>
+    </div>
+    <div class="panel-body" id="panelTechBody"></div>
+  </div>
+
+  <div id="regionCard"></div>
+  <div id="hoverTip"></div>
+
+  <div id="priceModal">
+    <div class="price-modal-box">
+      <div class="price-modal-head">
+        <b style="font-size:14px;color:#fde68a">📊 贸易实验室 · 基础价格表与维多利亚3（±60%）区间对照</b>
+        <button class="btn" id="closePriceModal">关闭</button>
+      </div>
+      <div class="price-modal-body" id="priceModalBody"></div>
+    </div>
+  </div>
+
+  <script src="js/era_recipes.js"></script>
+  <script src="js/icons_and_goods.js"></script>
+  <script src="js/terrain_four_islands.js"></script>
+  <script src="js/world_layout.js"></script>
+  <script src="js/economy_and_trade.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui_panels.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
