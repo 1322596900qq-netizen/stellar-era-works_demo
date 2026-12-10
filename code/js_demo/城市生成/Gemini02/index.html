@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>星纪工厂 Gemini02 · 科技树与二级工业区探索版</title>
+  <title>星纪工厂 Gemini02 · v11.0 城市生成 + v9.53 城市攻防兵推融合版（战区将军主攻方向 · 钳形包围）</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
     .hud-stats { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
@@ -147,6 +147,8 @@
     body.zen-ui-hidden #techEconomyPanel,
     body.zen-ui-hidden #timelinePanel,
     body.zen-ui-hidden #perfPanel,
+    body.zen-ui-hidden #warfareMiniBar,
+    body.zen-ui-hidden #warfareChartPanel,
     body.zen-ui-hidden #cityStatsPanel { display: none !important; }
     #btnZenUI {
       position: fixed; top: 10px; right: 10px; z-index: 60;
@@ -181,9 +183,9 @@
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div class="panel-title">星纪工厂 Gemini02 · 科技树与二级工业区</div>
+        <div class="panel-title">星纪工厂 Gemini02 · 城市生成+兵推融合</div>
         <div class="panel-sub" id="hudPreset">🏰 科技驱动 · 初始拓荒（人力搬运 · 0马车）</div>
-        <div class="hud-stats" id="hudStats">第 1 年 1 月 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
+        <div class="hud-stats" id="hudStats">第 1 天 00:00 · 已建 0 段 · 蓝图 0 段 · 直径 200m</div>
       </div>
       <div style="display:flex;gap:4px;align-items:center;"><button class="btn" id="btnTogglePanel">展开参数</button><button class="mini-collapse-btn" id="btnCollapseMainPanel" title="收起/展开顶部状态栏">▾ 收起</button></div>
     </div>
@@ -362,6 +364,26 @@
     </label>
   </div>
 
+  <div class="hw-lab-bar" id="resourceViewBar" style="flex-wrap:wrap;max-width:calc(100vw - 16px);padding:6px 10px;gap:8px;align-items:center;">
+    <span style="color:#94a3b8;font-size:12px;white-space:nowrap;">自然资源与农田沃土层:</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResOre" checked style="accent-color:#a855f7;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#a855f7;"></span>⛏ 矿产
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResOil" checked style="accent-color:#ea580c;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#ea580c;"></span>🛢 石油
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResForest" checked style="accent-color:#22c55e;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#22c55e;"></span>🌲 森林
+    </label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#e2e8f0;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" id="chkResAgri" checked style="accent-color:#eab308;" />
+      <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#eab308;"></span>🌾 农业沃土
+    </label>
+  </div>
+
   <div class="hw-lab-bar" id="eraTerrainBar" style="flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 16px);padding:5px 8px;gap:6px;">
     <span style="color:#94a3b8;font-size:12px;padding:0 4px;white-space:nowrap;">演进地形:</span>
     <button class="btn" data-eraterrain="flat">🌾 纯平原(原版)</button>
@@ -397,7 +419,7 @@
       <div style="background:rgba(30,41,59,0.75);border:1px solid rgba(245,158,11,0.24);border-radius:8px;padding:7px 9px;">
         <div style="color:#94a3b8;font-size:10.5px;">在途车辆总数</div>
         <div id="csKpiVeh" style="font-size:16px;font-weight:700;color:#fbbf24;margin-top:2px;">0 辆</div>
-        <div id="csKpiVehBreak" style="font-size:10.5px;color:#cbd5e1;margin-top:2px;">马车 0 · 小轿车 0 · 卡车 0</div>
+        <div id="csKpiVehBreak" style="font-size:10.5px;color:#cbd5e1;margin-top:2px;">马车 0 · 小轿车 0 · 卡车 0 · 火车 0 · 轮船 0</div>
       </div>
     </div>
     <div style="margin-bottom:10px;">
@@ -410,10 +432,12 @@
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:4px;">
         <span style="font-weight:600;color:#fcd34d;font-size:11.5px;">🚗 车辆变化趋势（点击图例显隐）</span>
-        <div style="display:flex;gap:6px;font-size:10.5px;">
+        <div style="display:flex;gap:6px;font-size:10.5px;flex-wrap:wrap;">
           <span data-cs-series="carriages" style="cursor:pointer;color:#f59e0b;font-weight:600;">● 马车</span>
           <span data-cs-series="cars" style="cursor:pointer;color:#22c55e;font-weight:600;">● 小轿车</span>
           <span data-cs-series="trucks" style="cursor:pointer;color:#f97316;font-weight:600;">● 卡车</span>
+          <span data-cs-series="trains" style="cursor:pointer;color:#c084fc;font-weight:600;">● 火车</span>
+          <span data-cs-series="ships" style="cursor:pointer;color:#38bdf8;font-weight:600;">● 轮船</span>
         </div>
       </div>
       <canvas id="csVehCanvas" style="width:100%;height:118px;display:block;border-radius:6px;"></canvas>
@@ -441,8 +465,8 @@
     <div class="row">
       <button class="btn active" id="btnPause">▶ 开始生长</button>
       <button class="btn" id="btnReset">↺ 重演</button>
-      <button class="btn" id="btnStepMonth">+1月</button>
-      <button class="btn" id="btnStepYear">+1年</button>
+      <button class="btn" id="btnStepMonth">+10分</button>
+      <button class="btn" id="btnStepYear">+1时</button>
       <button class="btn" data-speed="1">×1</button>
       <button class="btn active" data-speed="5">×5</button>
       <button class="btn" data-speed="10">×10</button>
@@ -475,6 +499,7 @@
       <button class="btn active" id="btnZoneView">🗺 区域视图</button>
       <button class="btn" id="btnHeatmap">🔥 发展吸引热力图</button>
       <button class="btn" id="btnFuncHeatmap">🗺 功能叠加热力图</button>
+      <button class="btn" id="btnResourceView" title="叠加矿产/石油/森林/农业沃土资源场热力图">💎 资源视图</button>
       <button class="btn" id="btnCross">张量十字</button>
       <button class="btn accent" id="btnTechEconomy" title="打开科技树、仓库粮仓、手搓载具与资源小镇面板">🔬 科技与资源</button>
       <button class="btn" id="btnTimeline">⏱ 时代观测</button>
@@ -482,11 +507,13 @@
       <button class="btn" id="btnCityStats" title="查看人口变化与马车/小轿车/卡车三类车辆变化折线图">📈 城市统计</button>
       <button class="btn" id="btnHwFocus">🛣 高速透视</button>
       <button class="btn accent" id="btnStreetLab">🔬 街道分类实验室</button>
+      <button class="btn accent" id="btnFarmlandLab" title="打开 Gemini01 农田多边形边界道路实验室 v4">🌾 农田实验室</button>
       <button class="btn active" id="btnMaritimeToggle" title="海港城市专属：开关港口、远洋与港际航运航线">🚢 航运港口</button>
       <button class="btn" id="btnWarfareToggle" title="细粒度城市攻防、动态战线与区域据点实验">⚔ 城市攻防</button>
         <button id="btnDamageMap" class="btn">🏚 损毁地图</button>
         <button id="btnTerritoryView" class="btn">🗺 势力范围</button>
       <button id="btnZoningMap" class="btn active" title="显示 DCEL 多边形功能区规划（住宅/CBD/商业/工业/农田）">🧩 区域规划</button>
+      <button id="btnZoningDebug" class="btn" title="区域规划 Debug：切换 🟢已规划(现状) / 🔵计划规划(蓝图) / 🟣总规划(含紫图) 与统计表">🗺 区域Debug</button>
       <button id="btnTrafficToggle" class="btn active" title="M1 交通流：粉点行人 / 绿点小车 / 橙点工业车 / 橙条火车 / 黄矩轮船">🚦 交通流</button>
       <button id="btnTrafficBlueprint" class="btn" title="深蓝底高对比度车辆与干线蓝图预览视图（复刻自测雷达图风格）">🛣 交通道路视图</button>
       <button id="btnCongestionMap" class="btn" title="BPR 流体拥堵热力图（绿畅通→红拥堵）">🌡 拥堵热力</button>
@@ -501,10 +528,13 @@
   <script src="core/city_event_bus.js"></script>
   <script src="core/spatial_hash.js"></script>
   <script src="core/poly_clip.js"></script>
+  <script src="roads/base_road_network.js"></script>
+  <script src="roads/farmland_polygon_road_network.js"></script>
   <script src="field/tensor.js"></script>
   <script src="world/bay_terrain_field.js"></script>
   <script src="world/terrain_manager.js"></script>
   <script src="world/target_density_map.js"></script>
+  <script src="world/resource_map.js"></script>
   <script src="planning/reconstruction_manager.js"></script>
   <script src="roads/highway_network.js"></script>
   <script src="planning/player_zone.js"></script>
@@ -626,19 +656,44 @@
   <script src="ui/city_stats_panel.js"></script>
   <script src="ui/app.js"></script>
     <div id="trafficMiniBar" style="display:flex;position:fixed;top:138px;left:12px;z-index:26;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:5px 10px;gap:8px;align-items:center;flex-wrap:wrap;color:#e2e8f0;font-size:11px;backdrop-filter:blur(8px);max-width:calc(100vw - 24px);">
-    <button class="mini-collapse-btn" id="btnCollapseTrafficBar" title="收起/展开交通状态条">▾</button><span id="trafficStatusTxt" style="font-weight:600;color:#7dd3fc;">🚦 交通流 M1 · 初始化中…</span>
+    <span class="ui-drag-grip" title="按住拖动面板" style="cursor:grab;color:#64748b;font-weight:700;user-select:none;padding:0 2px;">⠿</span><button class="mini-collapse-btn" id="btnCollapseTrafficBar" title="收起/展开交通状态条">▾</button><span id="trafficStatusTxt" style="font-weight:600;color:#7dd3fc;">🚦 交通流 M1 · 初始化中…</span>
   </div>
   <div id="activeTechStrip" style="display:flex;position:fixed;top:172px;left:12px;z-index:26;background:rgba(15,23,42,0.88);border:1px solid rgba(16,185,129,0.45);border-radius:10px;padding:4px 8px;gap:6px;align-items:center;max-width:calc(100vw - 24px);overflow-x:auto;white-space:nowrap;color:#e2e8f0;font-size:11px;backdrop-filter:blur(8px);scrollbar-width:none;">
-    <button class="mini-collapse-btn" id="btnCollapseTechStrip" title="收起/展开已点科技条">▾</button><button id="btnQuickBpDebug" style="background:rgba(71,85,105,0.75);border:1px solid #94a3b8;color:#f1f5f9;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;" title="一键切换蓝图算法Debug视图（灰=未规划，蓝=蓝图）">🔬 蓝图Debug</button><button id="btnQuickTechTree" style="background:rgba(14,116,144,0.65);border:1px solid #38bdf8;color:#e0f2fe;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">🌳 科技树</button>
+    <span class="ui-drag-grip" title="按住拖动面板" style="cursor:grab;color:#64748b;font-weight:700;user-select:none;padding:0 2px;">⠿</span><button class="mini-collapse-btn" id="btnCollapseTechStrip" title="收起/展开已点科技条">▾</button><button id="btnQuickBpDebug" style="background:rgba(71,85,105,0.75);border:1px solid #94a3b8;color:#f1f5f9;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;" title="一键切换蓝图算法Debug视图（灰=未规划，蓝=蓝图）">🔬 蓝图Debug</button><button id="btnQuickZoningDebug" style="background:rgba(88,28,135,0.72);border:1px solid #c084fc;color:#f3e8ff;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;" title="一键切换区域规划三层Debug视图（绿=已规划，蓝=计划规划，紫=总规划）">🗺 区域Debug</button><button id="btnQuickTechTree" style="background:rgba(14,116,144,0.65);border:1px solid #38bdf8;color:#e0f2fe;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">🌳 科技树</button>
     <span id="activeTechStripList" style="display:inline-flex;gap:4px;align-items:center;">正在读取已点亮科技…</span>
   </div>
-  <div id="warfareMiniBar" style="display:none;position:fixed;bottom:98px;left:50%;transform:translateX(-50%);z-index:45;background:rgba(15,23,42,0.92);border:1px solid #ef4444;border-radius:10px;padding:6px 10px;gap:6px;align-items:center;flex-wrap:wrap;color:#f8fafc;font-size:12px;">
+  <div id="warfareMiniBar" style="display:none;position:fixed;top:206px;left:12px;z-index:45;background:rgba(15,23,42,0.94);border:1px solid #ef4444;border-radius:10px;padding:6px 10px;gap:6px;align-items:center;flex-wrap:wrap;max-width:min(660px,calc(100vw - 24px));color:#f8fafc;font-size:12px;">
     <span id="warfareStatusTxt" style="font-weight:700;color:#fca5a5;">⚔ 城市攻防实验</span>
+    <button class="btn" id="btnWarFastFinalCity" style="padding:3px 8px;border-color:#38bdf8;color:#bae6fd;" title="一键快速演进至最终满级现代城市（T11 含高速/铁路/海港），无需等待">⚡ 一键生成最终城</button>
     <button class="btn" id="btnWarStart" style="padding:3px 8px;">🚀 开战演习</button>
     <button class="btn" id="btnWarStep" style="padding:3px 8px;">▶ 推进5回合</button>
     <button class="btn" id="btnWarReinfDef" style="padding:3px 8px;">🛡 增援守军</button>
     <button class="btn" id="btnWarReinfAtk" style="padding:3px 8px;">🔥 增援攻军</button>
+    <button class="btn" id="btnWarMirror" style="padding:3px 8px;border-color:#38bdf8;color:#e0f2fe;" title="镜像扩张一倍地图，东西双城隔海相望对等出兵征战">🪞 镜像对战</button>
+    <button class="btn" id="btnWarCoupling" style="padding:3px 8px;border-color:#10b981;color:#a7f3d0;" title="切换沙盒独立演习 vs 战役联动（按真实人口25%动员、科技决定装甲、消耗仓库口粮/原油/钢材）">🔗 沙盒模式</button>
+    <button class="btn" id="btnWarTechMode" style="padding:3px 8px;border-color:#a855f7;color:#e9d5ff;" title="切换装甲运输车补给 vs 马车补给代差模式">⚡ 蓝装甲vs红马车</button>
+    <button class="btn" id="btnWarCharts" style="padding:3px 8px;border-color:#f59e0b;color:#fde68a;">📈 战损曲线</button>
+    <button class="btn" id="btnWarBattlePlan" style="padding:3px 8px;border-color:#38bdf8;color:#bae6fd;" title="开启/关闭《钢四》将军主攻方向视图与活跃包围圈清剿态势">🎯 主攻方向</button>
+    <button class="btn" id="btnWarDrawArrow" style="padding:3px 8px;border-color:#facc15;color:#fef08a;" title="在地图上拖拽绘制玩家将军主攻箭头（覆盖蓝方 AI 将军指令；再次点击或点 AI托管 恢复）">✏️ 玩家画主攻</button>
+    <button class="btn" id="btnWarReleaseAI" style="padding:3px 8px;border-color:#94a3b8;color:#e2e8f0;display:none;" title="将主攻方向控制权交还给 AI 将军自动推演">🤖 交还AI将军</button>
     <button class="btn" id="btnWarStop" style="padding:3px 8px;">⏹ 停战</button>
+  </div>
+  <div id="warfareChartPanel" style="display:none;position:fixed;bottom:12px;right:12px;z-index:46;width:292px;max-width:calc(100vw - 24px);background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.35);border-radius:10px;padding:8px 10px;color:#e2e8f0;font-size:11px;box-shadow:0 8px 24px rgba(0,0,0,0.45);backdrop-filter:blur(6px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <span style="font-weight:700;color:#f8fafc;">📈 战损比 &amp; 剩余兵力曲线</span>
+      <button class="btn" id="btnCloseWarCharts" style="padding:1px 6px;font-size:10px;">✕</button>
+    </div>
+    <div id="warChartMeta" style="font-size:10.5px;color:#cbd5e1;margin-bottom:6px;line-height:1.45;">等待开战统计…</div>
+    <div style="font-size:10px;color:#fcd34d;margin-bottom:2px;display:flex;justify-content:space-between;">
+      <span>战损比曲线（攻损 : 守损）</span>
+      <span id="warRatioBadge">1.00 : 1</span>
+    </div>
+    <canvas id="cvWarLossRatio" width="272" height="92" style="width:100%;height:92px;background:rgba(2,6,23,0.7);border:1px solid rgba(71,85,105,0.45);border-radius:6px;margin-bottom:6px;display:block;"></canvas>
+    <div style="font-size:10px;color:#93c5fd;margin-bottom:2px;display:flex;justify-content:space-between;">
+      <span>剩余兵力比例（<span style="color:#60a5fa;">蓝=守</span> / <span style="color:#f87171;">红=攻</span>）</span>
+      <span id="warRemainBadge">100% / 100%</span>
+    </div>
+    <canvas id="cvWarStrengthPct" width="272" height="92" style="width:100%;height:92px;background:rgba(2,6,23,0.7);border:1px solid rgba(71,85,105,0.45);border-radius:6px;display:block;"></canvas>
   </div>
   <div id="eraJumpModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.80);backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:16px;">
     <div style="width:360px;max-width:92vw;background:rgba(15,23,42,0.96);border:1.5px solid rgba(56,189,248,0.65);border-radius:14px;padding:18px 20px;color:#f8fafc;box-shadow:0 18px 48px rgba(0,0,0,0.6);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;">
@@ -651,6 +706,52 @@
       </div>
       <div id="eraJumpStatus" style="margin-top:10px;font-size:12px;color:#cbd5e1;line-height:1.5;">正在初始化推演环境...</div>
       <div style="margin-top:8px;font-size:11px;color:#94a3b8;">真实张量场道路 + 功能区划 + 工业外迁 + 人口车辆全量落地计算中，请稍候</div>
+    </div>
+  </div>
+
+  <!-- [OPEN-19] 区域规划三层 Debug 悬浮面板（🟢已规划 / 🔵计划规划(蓝图) / 🟣总规划(含紫图) + 统计表 + 三线趋势图） -->
+  <div id="zoningDebugPanel" style="display:none; position:fixed; top:62px; right:12px; width:min(365px, calc(100vw - 24px)); z-index:48; background:rgba(15,23,42,0.92); border:1px solid rgba(148,163,184,0.35); border-radius:12px; padding:10px 12px; color:#e2e8f0; font-size:12px; backdrop-filter:blur(10px); box-shadow:0 12px 32px rgba(0,0,0,0.48);">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+      <strong style="font-size:12.5px; color:#f8fafc; cursor:grab;">⠿ 🗺 区域规划 Debug（可拖拽）</strong>
+      <button id="btnZoningDebugClose" style="background:none; border:none; color:#94a3b8; font-size:15px; cursor:pointer; padding:0 4px;">✕</button>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:8px;">
+      <button id="btnZDModeBuilt" class="btn" style="padding:5px 4px; font-size:11.5px; border-color:rgba(34,197,94,0.55);">🟢 已规划</button>
+      <button id="btnZDModePlanned" class="btn" style="padding:5px 4px; font-size:11.5px; border-color:rgba(56,189,248,0.60);">🔵 计划规划</button>
+      <button id="btnZDModeTotal" class="btn" style="padding:5px 4px; font-size:11.5px; border-color:rgba(192,132,252,0.65);">🟣 总规划(紫)</button>
+    </div>
+    <table style="width:100%; border-collapse:collapse; font-size:11px; margin-bottom:8px;">
+      <thead>
+        <tr style="color:#94a3b8; border-bottom:1px solid rgba(148,163,184,0.22); text-align:left;">
+          <th style="padding:3px 2px;">规划层</th>
+          <th style="padding:3px 2px; text-align:right;">街区/条带</th>
+          <th style="padding:3px 2px; text-align:right;">面积</th>
+          <th style="padding:3px 2px; text-align:right;">关键指标</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="padding:3px 2px; color:#4ade80; font-weight:600;">已规划(现状)</td>
+          <td id="zdBuiltCnt" style="padding:3px 2px; text-align:right;">-</td>
+          <td id="zdBuiltArea" style="padding:3px 2px; text-align:right;">-</td>
+          <td id="zdBuiltMeta" style="padding:3px 2px; text-align:right; color:#fde047;">-</td>
+        </tr>
+        <tr>
+          <td style="padding:3px 2px; color:#38bdf8; font-weight:600;">计划规划(蓝)</td>
+          <td id="zdPlannedCnt" style="padding:3px 2px; text-align:right;">-</td>
+          <td id="zdPlannedArea" style="padding:3px 2px; text-align:right;">-</td>
+          <td id="zdPlannedMeta" style="padding:3px 2px; text-align:right; color:#7dd3fc;">-</td>
+        </tr>
+        <tr>
+          <td style="padding:3px 2px; color:#c084fc; font-weight:600;">总规划(含紫)</td>
+          <td id="zdTotalCnt" style="padding:3px 2px; text-align:right;">-</td>
+          <td id="zdTotalArea" style="padding:3px 2px; text-align:right;">-</td>
+          <td id="zdTotalMeta" style="padding:3px 2px; text-align:right; color:#d8b4fe;">-</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="background:rgba(2,6,23,0.72); border:1px solid rgba(148,163,184,0.18); border-radius:8px; padding:5px 6px;">
+      <canvas id="zdTrendCanvas" width="336" height="92" style="width:100%; height:92px; display:block;"></canvas>
     </div>
   </div>
 </body>

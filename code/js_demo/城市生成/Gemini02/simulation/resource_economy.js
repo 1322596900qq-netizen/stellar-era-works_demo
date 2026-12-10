@@ -77,6 +77,13 @@
         locomotive: Number(initFleet.locomotive || 0),
         ship: Number(initFleet.ship || 0),
       };
+      this.horseCartPeak = Number(initFleet.horse_cart || 0);
+      this.horseCartRetiredTotal = 0;
+      this.horseCartPhase = 'medieval'; // 'medieval' | 'steam_half' | 'ice_retiring' | 'ice_zero'
+      this._iceUnlockMonth = -1;
+      this._steamRailReadyMonth = -1;
+      this.railDeliveredMonthly = 0;
+      this.maritimeDeliveredMonthly = 0;
       this.resourceTowns.clear();
       this.workshops = [];
       this._wsSeq = 1;
@@ -230,23 +237,64 @@
       }
     }
 
-    /** 计算当前待建/未满编关键工坊与载具产线急需保留的最低原料安全垫，防止修路在月内把原料抽空饿死手搓产线！ */
-    _getWorkshopReserveMap() {
+    /**
+     * OPEN-20: 马车两段式淘汰动态上限与阶段判定：
+     * 1) 中世纪：正常上限 28 辆；
+     * 2) 蒸汽时代出现火车（e2_train + 建成铁路 + 已造出机车 >= 1）：上限降至历史峰值 50%，马车作坊停产并按月平滑淘汰至一半；
+     * 3) 现代点亮内燃机（e3_mine2 且卡车投产或解锁满 4 月）：上限归 0，马车作坊停产并按月平滑全部淘汰至 0。
+     */
+    getHorseCartPolicy(tech, sim) {
+      const baseCap = 28;
+      const curCarts = Math.floor(this.craftedFleet.horse_cart || 0);
+      if (curCarts > (this.horseCartPeak || 0)) this.horseCartPeak = curCarts;
+      const peak = Math.max(this.horseCartPeak || 0, curCarts);
+      const nowM = (sim && sim.totalMonths) || 0;
+      const hasTrainTech = Boolean(tech && tech.hasUnlocked('e2_train'));
+      const hasICETech = Boolean(tech && tech.hasUnlocked('e3_mine2'));
+      const builtRailLines = (sim && sim.railNet && sim.railNet.lines)
+        ? sim.railNet.lines.filter((rl) => rl && rl.state === 'built').length
+        : 0;
+      const locos = Math.floor(this.craftedFleet.locomotive || 0);
+      const trucks = Math.floor(this.craftedFleet.truck || 0);
+
+      if (hasTrainTech && builtRailLines > 0 && locos >= 1 && this._steamRailReadyMonth < 0) {
+        this._steamRailReadyMonth = nowM;
+      }
+      if (hasICETech && this._iceUnlockMonth < 0) {
+        this._iceUnlockMonth = nowM;
+      }
+
+      // RL33: 严禁在卡车尚未造出前就清零马车！必须等首批卡车(>=6辆)真实投产上路后才启动平缓退役（极端阻塞仅40月后兜底）
+      if (hasICETech && (trucks >= 6 || (this._iceUnlockMonth >= 0 && nowM - this._iceUnlockMonth >= 40))) {
+        const phase = curCarts <= 0 ? 'ice_zero' : 'ice_retiring';
+        return { phase, targetCap: 0, peak };
+      }
+      if (hasTrainTech && builtRailLines > 0 && locos >= 1) {
+        const halfTarget = peak > 0 ? Math.max(1, Math.round(peak * 0.5)) : 12;
+        return { phase: 'steam_half', targetCap: halfTarget, peak };
+      }
+      return { phase: 'medieval', targetCap: baseCap, peak };
+    }
+
+    /** 计算当前待建/未满编关键工坊与载具产线急需保留的最低原料安全垫，防止修路与基础厂把原料抽空饿死载具厂！ */
+    _getWorkshopReserveMap(onlyVehicleBuild = false) {
       const res = {};
       for (let i = 0; i < this.workshops.length; i++) {
         const w = this.workshops[i];
         if (!w) continue;
         if (w.state === 'planned' && w.buildCost) {
+          if (onlyVehicleBuild && w.category !== 'vehicle') continue;
           for (const [k, v] of Object.entries(w.buildCost)) {
-            res[k] = Math.max(res[k] || 0, Math.min(24, v));
+            res[k] = Math.max(res[k] || 0, Math.min(30, v));
           }
-        } else if (w.state === 'built' && w.inputs) {
-          // 关键基础建材工坊 & 未达上限的手搓载具厂保留小额原料安全垫
-          const needVeh = Boolean(w.fleetKey && w.fleetCap && (this.craftedFleet[w.fleetKey] || 0) < Math.min(w.fleetCap, w.fleetKey === 'car' ? 120 : 12));
+        } else if (!onlyVehicleBuild && w.state === 'built' && w.inputs) {
+          // 关键基础建材工坊 & 未达上限的载具厂保留原料安全垫（马车在淘汰期不再抢料）
+          const isRetiringCart = (w.fleetKey === 'horse_cart' && this.horseCartPhase !== 'medieval');
+          const needVeh = !isRetiringCart && Boolean(w.fleetKey && w.fleetCap && (this.craftedFleet[w.fleetKey] || 0) < Math.min(w.fleetCap, w.fleetKey === 'car' ? 180 : 18));
           const isCoreMat = (w.defId === 'ws_sawmill' || w.defId === 'ws_brick_kiln' || w.defId === 'ws_steel_mill' || w.defId === 'ws_cement_plant' || w.defId === 'ws_asphalt_refinery');
           if (needVeh || isCoreMat) {
             for (const [k, v] of Object.entries(w.inputs)) {
-              res[k] = Math.max(res[k] || 0, Math.min(18, v * 3));
+              res[k] = Math.max(res[k] || 0, Math.min(20, v * 4));
             }
           }
         }
@@ -421,32 +469,68 @@
       const bf = tm && tm.bayField && tm.bayField.active ? tm.bayField : null;
       const pf = sim && sim.playerFactory;
 
-      // Gemini02 探索版规范：取消将零散科技/工坊建筑拆散到城市中，100% 集中放置在玩家规划的二级工业区（playerFactory 橘色区域）内部！
-      const computeFactorySlot = (slotIdx) => {
-        const cols = 4;
-        const rows = 4;
+      // [OPEN-32 / RL38] 支持「主城旧工业区 [保留旧厂]」与「外围新工业区」双工业区并存：
+      // 工业区外迁时严禁拆毁或搬空旧工业区已有生产建筑！已有旧厂永久保留在 oldIndustrialZone 原地运行，
+      // 仅后续新增/重工业产线落位到外围新工业区！
+      const hasOldZone = Boolean(pf && pf.oldIndustrialZone && pf.oldIndustrialZone.active);
+      const isRelocated = Boolean(pf && pf._relocatedToSuburb && hasOldZone);
+      const computeZoneSlot = (zoneId, slotIdx) => {
+        const useOld = (zoneId === 'old' && hasOldZone);
+        const zObj = useOld ? pf.oldIndustrialZone : pf;
+        const cols = useOld ? 3 : 5;
+        const rows = useOld ? 3 : 5;
         const col = slotIdx % cols;
         const row = Math.floor(slotIdx / cols) % rows;
-        const fx = (pf && pf.halfW) ? pf.halfW : 110;
-        const fy = (pf && pf.halfH) ? pf.halfH : 75;
-        const lx = -fx * 0.68 + (cols > 1 ? (col / (cols - 1)) * (fx * 1.36) : 0);
-        const ly = -fy * 0.64 + (rows > 1 ? (row / (rows - 1)) * (fy * 1.28) : 0);
-        if (pf && pf._localToWorld) {
-          const wp = pf._localToWorld(lx, ly);
-          return { x: Math.round(wp.x), y: Math.round(wp.y), localLx: lx, localLy: ly, slotIdx };
-        }
-        const cx = (pf && pf.cx) || hub0.x;
-        const cy = (pf && pf.cy) || (hub0.y + 420);
-        return { x: Math.round(cx + lx), y: Math.round(cy + ly), localLx: lx, localLy: ly, slotIdx };
+        const wSpan = (zObj && zObj.width) ? zObj.width : ((pf && pf.halfW) ? pf.halfW * 2 : 220);
+        const hSpan = (zObj && zObj.height) ? zObj.height : ((pf && pf.halfH) ? pf.halfH * 2 : 150);
+        const fx = wSpan * 0.5;
+        const fy = hSpan * 0.5;
+        const lx = -fx * 0.66 + (cols > 1 ? (col / (cols - 1)) * (fx * 1.32) : 0);
+        const ly = -fy * 0.62 + (rows > 1 ? (row / (rows - 1)) * (fy * 1.24) : 0);
+        const cx = (zObj && Number.isFinite(zObj.cx)) ? zObj.cx : hub0.x;
+        const cy = (zObj && Number.isFinite(zObj.cy)) ? zObj.cy : (hub0.y + 420);
+        const cosA = (zObj && Number.isFinite(zObj.cosA)) ? zObj.cosA : ((pf && Number.isFinite(pf.cosA)) ? pf.cosA : 1);
+        const sinA = (zObj && Number.isFinite(zObj.sinA)) ? zObj.sinA : ((pf && Number.isFinite(pf.sinA)) ? pf.sinA : 0);
+        const wx = cx + lx * cosA - ly * sinA;
+        const wy = cy + lx * sinA + ly * cosA;
+        return { x: Math.round(wx), y: Math.round(wy), localLx: lx, localLy: ly, slotIdx, zoneId: useOld ? 'old' : 'new' };
       };
-      // 同步所有已有工坊锚定在当前玩家工业区内部（兼容工业区扩张与 T06 外迁）
+      // 保持已有工坊留在其所属工业区（oldIndustrialZone 里的旧厂永不搬空，且单区严格不超过 9 座 3×3 物理容量防重叠；
+      // 外迁后超出旧区 9 槽容量的新扩建/工业时代重工产线全部落入外围新工业区！）
+      const OLD_ZONE_CAP = 9;
+      let oldCount = 0, newCount = 0;
       for (let wi = 0; wi < this.workshops.length; wi++) {
         const w = this.workshops[wi];
-        const pt = computeFactorySlot(w.slotIdx !== undefined ? w.slotIdx : wi);
+        if (!w.zoneId) w.zoneId = (isRelocated && oldCount >= OLD_ZONE_CAP) ? 'new' : 'old';
+        if (isRelocated && w.zoneId === 'old' && oldCount >= OLD_ZONE_CAP) {
+          w.zoneId = 'new';
+          w.zoneSlotIdx = undefined;
+        }
+        if (w.zoneId === 'old') {
+          const sIdx = oldCount++;
+          w.zoneSlotIdx = sIdx;
+        } else {
+          const sIdx = newCount++;
+          w.zoneSlotIdx = sIdx;
+        }
+        const pt = computeZoneSlot(w.zoneId, w.zoneSlotIdx);
         w.x = pt.x; w.y = pt.y; w.localLx = pt.localLx; w.localLy = pt.localLy; w.slotIdx = pt.slotIdx;
         w.inPlayerFactory = true;
       }
-      const pickSpot = (idx) => computeFactorySlot(Math.max(0, idx - 1));
+      const pickSpot = (defObj) => {
+        const reqTech = (defObj && defObj.requiredTech) || '';
+        const isEra1Workshop = reqTech.startsWith('e1_') || reqTech === '' || (defObj && defObj.isManual);
+        // 未外迁时全部建在旧工业区；外迁后若旧工业区仍有空余槽位且为第一时代基础工坊（如快捷跳转T08），保留旧厂在旧区，其余扩建至新区！
+        if (!isRelocated) {
+          const pt = computeZoneSlot('old', oldCount++);
+          return pt;
+        }
+        if (isEra1Workshop && oldCount < 9) {
+          const pt = computeZoneSlot('old', oldCount++);
+          return pt;
+        }
+        return computeZoneSlot('new', newCount++);
+      };
 
       for (const def of defs) {
         if (!tech.hasUnlocked(def.requiredTech)) continue;
@@ -463,7 +547,7 @@
         // 同类工坊同时最多只挂 1 个未建成蓝图，避免一口气刷出一排空框
         if (existing.some((w) => w.state !== 'built')) continue;
 
-        const spot = pickSpot(this.workshops.length + 1, def.category);
+        const spot = pickSpot(def);
         const ws = {
           uid: this._wsSeq++,
           defId: def.id,
@@ -487,6 +571,8 @@
           localLx: spot.localLx,
           localLy: spot.localLy,
           slotIdx: spot.slotIdx,
+          zoneId: spot.zoneId,
+          zoneSlotIdx: spot.slotIdx,
           inPlayerFactory: true,
           state: sim._fastOneShot ? 'built' : 'planned',
           progress: sim._fastOneShot ? 1 : 0,
@@ -574,30 +660,50 @@
       return added;
     }
 
-    /** 统计当前有效农田单元数（用于人口-农田耦合核算） */
+    /** 统计当前有效农田单元数（OPEN-04：彻底移除静态科技白给农田，严格绑定真实已建农田路网 + Z.FARMLAND 面积 + 农贸小镇！） */
     _computeFarmUnits(sim) {
-      const tech = sim && sim.tech;
-      let units = 0;
-      if (tech && tech.hasUnlocked('e1_wheat')) units += 2.5;
-      // 中世纪农田笼络细路（按已建段数折算农田块）
+      const pfc = this.cfg.POPULATION_FOOD_CONFIG || {};
+      const fw = pfc.farmUnitWeights || {};
+      let units = fw.starterPioneerUnits ?? 1.0;
+
+      // 1. 中世纪农田笼络细路（按真实已建段数折算）
       const lanes = (sim && sim.farmlandLanes) || [];
-      for (const fl of lanes) {
-        if (fl && fl.state === 'built') units += 0.9;
+      const laneW = fw.medievalLaneUnit ?? 0.95;
+      for (let i = 0; i < lanes.length; i++) {
+        if (lanes[i] && lanes[i].state === 'built') units += laneW;
       }
-      // 地图农田集散路网（现代/大尺度农田）
+
+      // 2. 城市内大尺度多边形农田路网（Gemini01 FarmlandPolygonRoadNetwork 真实已建集散路 + 未退耕多边形田埂）
       const rm = this.field && this.field.resourceMap;
-      if (rm && rm.farmlandNet && rm.farmlandNet.collectors) {
-        units += Math.min(28, rm.farmlandNet.collectors.length * 0.85);
+      let netUnits = 0;
+      if (rm && typeof rm.getActiveFarmlandStats === 'function') {
+        const fs = rm.getActiveFarmlandStats();
+        netUnits = (fs.collectorsBuilt || 0) * (fw.farmlandCollectorUnit ?? 1.35)
+          + (fs.parcelsActive || 0) * (fw.farmlandParcelUnit ?? 0.22);
+      } else if (rm && rm.farmlandNet && rm.farmlandNet.collectors) {
+        netUnits = rm.farmlandNet.collectors.length * (fw.farmlandCollectorUnit ?? 1.35);
       }
-      // 农贸/磨坊资源小镇的农耕产出
+      units += Math.min(fw.maxFarmlandNetUnits ?? 42.0, netUnits);
+
+      // 3. 真实 Z.FARMLAND 农田规划区面积（来自 zoningMap 实测几何面积）
+      const zm = sim && sim.zoningMap;
+      if (zm && zm.polygons && zm.polygons.length) {
+        let farmAreaM2 = 0;
+        for (let i = 0; i < zm.polygons.length; i++) {
+          const p = zm.polygons[i];
+          if (p && p.zoneId === 8 && p.area > 0) farmAreaM2 += p.area;
+        }
+        units += (farmAreaM2 / 1e6) * (fw.zonedFarmlandKm2Unit ?? 4.5);
+      }
+
+      // 4. 已解锁的农贸/磨坊资源小镇农耕产出（按实际城镇等级倍率折算）
+      const townW = fw.agriTownRateMultUnit ?? 1.6;
       for (const t of this.resourceTowns.values()) {
-        if (t.unlocked && t.kind === 'mixed') units += 1.6 * t.rateMult;
+        if (t.unlocked && t.kind === 'mixed') units += townW * t.rateMult;
       }
-      // 随现代农业与城市扩张自动开垦外围农田（需对应科技）
-      if (tech && tech.hasUnlocked('e1_plow')) units += 4.5;
-      if (tech && tech.hasUnlocked('e2_greenhouse')) units += 10.0;
-      if (tech && tech.hasUnlocked('e3_city_recycle')) units += 16.0;
-      return Math.max(1, Number(units.toFixed(1)));
+
+      // 科技树只通过 techFarmYieldMult 提升单产倍率，绝不凭空赠送静态农田单元！
+      return Math.max(0.5, Number(units.toFixed(1)));
     }
 
     /**
@@ -666,20 +772,48 @@
       }
 
       // 1b. 建成货运铁路 + 造出机车后，真实执行大宗干线铁路调运（实扣远郊小镇一级仓，入城市二级仓！）
+      this.railDeliveredMonthly = 0;
+      this.maritimeDeliveredMonthly = 0;
       const builtRailLines = (sim && sim.railNet && sim.railNet.lines)
         ? sim.railNet.lines.filter((rl) => rl && rl.state === 'built').length
         : 0;
       const locos = Math.floor(this.craftedFleet.locomotive || 0);
       if (builtRailLines > 0 && locos > 0 && !(sim && sim._fastOneShot)) {
-        let railCapLeft = Math.min(builtRailLines, locos) * 95;
-        for (const t of this.resourceTowns.values()) {
-          if (!t.unlocked || railCapLeft <= 0) continue;
-          for (const [resId, amt] of Object.entries(t.localStock)) {
-            if (amt < 12 || railCapLeft <= 0) continue;
-            const take = Math.min(amt * 0.65, railCapLeft);
+        let railCapLeft = Math.min(builtRailLines, locos) * 110;
+        // 优先搬运城市最紧缺的一级原料（尤其是 oil / ore / coal），防止车厂与炼钢厂断供
+        const prioOrder = ['oil', 'ore', 'coal', 'stone', 'wood', 'grain'];
+        for (const resId of prioOrder) {
+          if (railCapLeft <= 0) break;
+          for (const t of this.resourceTowns.values()) {
+            if (!t.unlocked || railCapLeft <= 0) continue;
+            const amt = t.localStock[resId] || 0;
+            if (amt < 8) continue;
+            const take = Math.min(amt * 0.72, railCapLeft);
             t.localStock[resId] -= take;
             this.deliverToCityWarehouse({ resId, amount: take }, sim);
+            this.railDeliveredMonthly += take;
             railCapLeft -= take;
+          }
+        }
+      }
+
+      // 1c. OPEN-20: 港口建成 + 造船坞真实造出轮船后，执行海运大宗调运（打通近海油田/跨湾矿石进玩家工业区！）
+      const builtPorts = (sim && sim.maritimeNet && sim.maritimeNet.ports) ? sim.maritimeNet.ports.length : 0;
+      const ships = Math.floor(this.craftedFleet.ship || 0);
+      if (builtPorts > 0 && ships > 0 && !(sim && sim._fastOneShot)) {
+        let seaCapLeft = ships * 80;
+        const seaPrio = ['oil', 'ore', 'coal', 'wood', 'stone'];
+        for (const resId of seaPrio) {
+          if (seaCapLeft <= 0) break;
+          for (const t of this.resourceTowns.values()) {
+            if (!t.unlocked || seaCapLeft <= 0) continue;
+            const amt = t.localStock[resId] || 0;
+            if (amt < 8) continue;
+            const take = Math.min(amt * 0.65, seaCapLeft);
+            t.localStock[resId] -= take;
+            this.deliverToCityWarehouse({ resId, amount: take }, sim);
+            this.maritimeDeliveredMonthly += take;
+            seaCapLeft -= take;
           }
         }
       }
@@ -712,18 +846,30 @@
         .filter((w) => w.state === 'built' && w.cyclesPerMonth)
         .sort((a, b) => (catRank[a.category] ?? 9) - (catRank[b.category] ?? 9));
 
-      // 统计每种共享原料有多少活跃工坊共同需求，避免首家工厂单轮把共享原料(wood/coal/oil)全抽干饿死兄弟工坊
+      // OPEN-20: 计算当前马车动态上限与淘汰阶段，并保留待建载具厂的最低建料安全垫
+      const cartPolicy = this.getHorseCartPolicy(tech, sim);
+      this.horseCartPhase = cartPolicy.phase;
+      const vehBuildReserve = this._getWorkshopReserveMap(true);
+      const effFleetCap = (w) => {
+        if (!w || !w.fleetKey) return 0;
+        if (w.fleetKey === 'horse_cart') return cartPolicy.targetCap;
+        return w.fleetCap || 0;
+      };
+
+      // 统计每种共享原料有多少活跃工坊共同需求，避免基础厂把共享原料(wood/coal/oil/steel)抽干饿死载具厂
       const sharedConsumers = {};
       for (const w of orderedWs) {
-        if (w.fleetKey && w.fleetCap && (this.craftedFleet[w.fleetKey] || 0) >= w.fleetCap) continue;
+        const capW = effFleetCap(w);
+        if (w.fleetKey && (this.craftedFleet[w.fleetKey] || 0) >= capW) continue;
         for (const k of Object.keys(w.inputs || {})) {
           sharedConsumers[k] = (sharedConsumers[k] || 0) + 1;
         }
       }
 
       for (const ws of orderedWs) {
-        // 载具装配线到达编队上限后暂停消耗原料
-        if (ws.fleetKey && ws.fleetCap && (this.craftedFleet[ws.fleetKey] || 0) >= ws.fleetCap) {
+        // 载具装配线到达动态编队上限（含马车淘汰期）后立即停产
+        const wsCap = effFleetCap(ws);
+        if (ws.fleetKey && (this.craftedFleet[ws.fleetKey] || 0) >= wsCap) {
           ws.activeEfficiency = 0;
           continue;
         }
@@ -731,11 +877,11 @@
         ws.craftAccum += effCycles;
         const wholeRuns = Math.floor(ws.craftAccum);
         if (wholeRuns <= 0) continue;
-        // 同一原料多家共享时，非载具基础建材厂单轮最多消耗当前库存的 60%（保留余量给炼钢/砖窑/车厂）
+        // 同一原料多家共享或有待建载具厂等料时，基础建材厂严禁把载具厂建料/原料抽干！
         const shareGuard = (ws.category === 'material');
         let ran = 0;
         for (let r = 0; r < wholeRuns; r++) {
-          if (ws.fleetKey && ws.fleetCap && (this.craftedFleet[ws.fleetKey] || 0) >= ws.fleetCap) break;
+          if (ws.fleetKey && (this.craftedFleet[ws.fleetKey] || 0) >= wsCap) break;
           // 检查输出仓是否已满（防止空烧原料浪费！）
           let outFull = true;
           for (const [outK] of Object.entries(ws.outputs)) {
@@ -750,10 +896,14 @@
           }
           if (outFull) break;
           if (!this.hasMaterials(ws.inputs)) break;
-          if (shareGuard && r >= 2) {
+          if (shareGuard) {
             let starvedSibling = false;
             for (const [inK, inV] of Object.entries(ws.inputs)) {
-              if ((sharedConsumers[inK] || 0) > 1 && (this.cityStock[inK] || 0) - inV < 8) {
+              const buildFloor = vehBuildReserve[inK] || 0;
+              if (buildFloor > 0 && (this.cityStock[inK] || 0) - inV < buildFloor) {
+                starvedSibling = true; break;
+              }
+              if (r >= 2 && (sharedConsumers[inK] || 0) > 1 && (this.cityStock[inK] || 0) - inV < 12) {
                 starvedSibling = true; break;
               }
             }
@@ -769,6 +919,35 @@
         }
         ws.craftAccum -= wholeRuns;
         ws.activeEfficiency = Math.min(1, ran / Math.max(1, wholeRuns));
+      }
+
+      // 3b. OPEN-20: 马车两段式平滑淘汰执行（蒸汽火车通车后淘汰一半 → 点亮内燃机后平滑淘汰归零）
+      const postCartPolicy = this.getHorseCartPolicy(tech, sim);
+      this.horseCartPhase = postCartPolicy.phase;
+      const curCartsNow = Math.floor(this.craftedFleet.horse_cart || 0);
+      if (curCartsNow > postCartPolicy.targetCap) {
+        const excess = curCartsNow - postCartPolicy.targetCap;
+        this._cartRetireAccum = this._cartRetireAccum || 0;
+        if (postCartPolicy.phase === 'steam_half') {
+          // RL33 蒸汽时代平缓退役：约每 6 个月淘汰 1 辆（历时 ~85 个月平滑从 28 降至 14，绝不瞬降）
+          this._cartRetireAccum += 0.16;
+        } else if (postCartPolicy.phase === 'ice_retiring') {
+          // RL33 现代内燃机平缓清零：约每 10 个月淘汰 1 辆（历时 ~140 个月平滑从 14 归 0，与卡车/小车自然共存过渡）
+          const truckFactor = Math.min(1.0, (this.craftedFleet.truck || 0) / 36);
+          this._cartRetireAccum += 0.08 + 0.04 * truckFactor;
+        }
+        const retireAmt = Math.min(excess, Math.floor(this._cartRetireAccum));
+        if (retireAmt > 0) {
+          this._cartRetireAccum -= retireAmt;
+          this.craftedFleet.horse_cart = Math.max(postCartPolicy.targetCap, curCartsNow - retireAmt);
+          this.horseCartRetiredTotal = (this.horseCartRetiredTotal || 0) + retireAmt;
+          if (this.craftedFleet.horse_cart <= 0 && postCartPolicy.targetCap === 0) {
+            this.horseCartPhase = 'ice_zero';
+            this._cartRetireAccum = 0;
+          }
+        }
+      } else {
+        this._cartRetireAccum = 0;
       }
 
       // 4. 人口口粮消耗 & 农田-人口上限耦合结算

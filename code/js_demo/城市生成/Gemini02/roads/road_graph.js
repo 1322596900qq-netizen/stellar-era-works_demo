@@ -70,10 +70,14 @@
   function projectPointOnSeg(px, py, ax, ay, bx, by) {
     const dx = bx - ax, dy = by - ay;
     const l2 = dx * dx + dy * dy;
-    if (l2 < 1e-6) return { t: 0, x: ax, y: ay, dist: Math.hypot(px - ax, py - ay) };
+    if (l2 < 1e-6) {
+      const rx = px - ax, ry = py - ay;
+      return { t: 0, x: ax, y: ay, dist: Math.sqrt(rx * rx + ry * ry) };
+    }
     const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
     const x = ax + t * dx, y = ay + t * dy;
-    return { t, x, y, dist: Math.hypot(px - x, py - y) };
+    const rx = px - x, ry = py - y;
+    return { t, x, y, dist: Math.sqrt(rx * rx + ry * ry) };
   }
 
   class UnifiedRoadGraph {
@@ -84,6 +88,15 @@
       this.stats = { nodeCount: 0, edgeCount: 0, components: 0, tierCounts: {} };
       this._nodeGrid = new Map();
       this._cellSize = 80;
+      this._aStarStamp = 0;
+      this._aStarSeen = new Int32Array(0);
+      this._aStarClosed = new Int32Array(0);
+      this._aStarG = new Float64Array(0);
+      this._aStarCame = new Int32Array(0);
+      this._aStarTier = [];
+      this._aStarDist = new Float64Array(0);
+      this._heapId = [];
+      this._heapF = [];
     }
 
     /**
@@ -101,6 +114,7 @@
       const cellSize = isMed ? 75 : 180;
       const snapTol = isMed ? 28 : 48;
       const weldTol = isMed ? 5.5 : 8.5;
+      const weldTol2 = weldTol * weldTol;
       this._cellSize = cellSize;
 
       // 1. 收集全部已建线段
@@ -110,8 +124,8 @@
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i], b = pts[i + 1];
           if (onlyBuilt && (a.birthT > 0.5 || b.birthT > 0.5)) continue;
-          const d = Math.hypot(b.x - a.x, b.y - a.y);
-          if (d < 1.5) continue;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          if (dx * dx + dy * dy < 2.25) continue;
           rawSegs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, tier, splits: [0, 1] });
         }
       };
@@ -131,16 +145,18 @@
         return;
       }
 
-      // 2. 空间网格索引线段，加速跨层级求交与 T 型吸附
+      // 2. 整型键空间网格索引线段（零字符串分配，100% 等价拓扑！）
       const segGrid = new Map();
+      const invCell = 1 / cellSize;
       const addSegToGrid = (idx, s, pad = 0) => {
-        const minGx = Math.floor((Math.min(s.ax, s.bx) - pad) / cellSize);
-        const maxGx = Math.floor((Math.max(s.ax, s.bx) + pad) / cellSize);
-        const minGy = Math.floor((Math.min(s.ay, s.by) - pad) / cellSize);
-        const maxGy = Math.floor((Math.max(s.ay, s.by) + pad) / cellSize);
+        const minGx = Math.floor((Math.min(s.ax, s.bx) - pad) * invCell);
+        const maxGx = Math.floor((Math.max(s.ax, s.bx) + pad) * invCell);
+        const minGy = Math.floor((Math.min(s.ay, s.by) - pad) * invCell);
+        const maxGy = Math.floor((Math.max(s.ay, s.by) + pad) * invCell);
         for (let gx = minGx; gx <= maxGx; gx++) {
+          const hi = (gx + 4096) << 13;
           for (let gy = minGy; gy <= maxGy; gy++) {
-            const k = `${gx},${gy}`;
+            const k = hi | (gy + 4096);
             let arr = segGrid.get(k);
             if (!arr) { arr = []; segGrid.set(k, arr); }
             arr.push(idx);
@@ -157,14 +173,24 @@
         for (let i = 0; i < len; i++) {
           const ia = arr[i];
           const sa = rawSegs[ia];
+          const saHw = sa.tier === 'highway';
+          const aMinX = sa.ax < sa.bx ? sa.ax : sa.bx;
+          const aMaxX = sa.ax > sa.bx ? sa.ax : sa.bx;
+          const aMinY = sa.ay < sa.by ? sa.ay : sa.by;
+          const aMaxY = sa.ay > sa.by ? sa.ay : sa.by;
           for (let j = i + 1; j < len; j++) {
             const ib = arr[j];
-            const pairKey = ia < ib ? (ia * 100000 + ib) : (ib * 100000 + ia);
-            if (checkedPairs.has(pairKey)) continue;
-            checkedPairs.add(pairKey);
             const sb = rawSegs[ib];
             // v5.0 严格立交封闭隔离：高速只与高速相交切分（形成 JCT），绝不与普通地面道路平交打断！
-            if ((sa.tier === 'highway') !== (sb.tier === 'highway')) continue;
+            if (saHw !== (sb.tier === 'highway')) continue;
+            // 快速 AABB 拒绝（避免为绝不相交的线段查/插 checkedPairs！）
+            if (sb.ax < aMinX && sb.bx < aMinX) continue;
+            if (sb.ax > aMaxX && sb.bx > aMaxX) continue;
+            if (sb.ay < aMinY && sb.by < aMinY) continue;
+            if (sb.ay > aMaxY && sb.by > aMaxY) continue;
+            const pairKey = ia < ib ? (ia * 131072 + ib) : (ib * 131072 + ia);
+            if (checkedPairs.has(pairKey)) continue;
+            checkedPairs.add(pairKey);
             const hit = segIntersectStrict(sa.ax, sa.ay, sa.bx, sa.by, sb.ax, sb.ay, sb.bx, sb.by);
             if (hit) {
               sa.splits.push(hit.t);
@@ -177,74 +203,84 @@
       // 4. T 型路口与城门/高速匝道端点吸附（将悬空端点投影焊接到邻近路段，彻底打通所有断头衔接！）
       const extraConnectors = [];
       const snapEndpoint = (px, py, srcIdx, srcTier) => {
-        const gx = Math.floor(px / cellSize), gy = Math.floor(py / cellSize);
-        let bestIdx = -1, bestProj = null, bestD = snapTol;
+        const gx = Math.floor(px * invCell), gy = Math.floor(py * invCell);
+        const srcHw = srcTier === 'highway';
+        let bestIdx = -1, bestT = 0, bestX = 0, bestY = 0, bestD2 = snapTol * snapTol;
         for (let dx = -1; dx <= 1; dx++) {
+          const hi = (gx + dx + 4096) << 13;
           for (let dy = -1; dy <= 1; dy++) {
-            const arr = segGrid.get(`${gx + dx},${gy + dy}`);
+            const arr = segGrid.get(hi | (gy + dy + 4096));
             if (!arr) continue;
             for (let k = 0; k < arr.length; k++) {
               const ti = arr[k];
               if (ti === srcIdx) continue;
               const ts = rawSegs[ti];
               // v5.0 禁止普通地面道路端点直接吸附焊接到高速主线（只能经由 IC 匝道上下高速）
-              if ((srcTier === 'highway') !== (ts.tier === 'highway')) continue;
-              const pr = projectPointOnSeg(px, py, ts.ax, ts.ay, ts.bx, ts.by);
-              if (pr.dist > 0.5 && pr.dist < bestD) {
-                bestD = pr.dist;
-                bestIdx = ti;
-                bestProj = pr;
+              if (srcHw !== (ts.tier === 'highway')) continue;
+              const sdx = ts.bx - ts.ax, sdy = ts.by - ts.ay;
+              const l2 = sdx * sdx + sdy * sdy;
+              let t = l2 < 1e-6 ? 0 : ((px - ts.ax) * sdx + (py - ts.ay) * sdy) / l2;
+              if (t < 0) t = 0; else if (t > 1) t = 1;
+              const qx = ts.ax + t * sdx, qy = ts.ay + t * sdy;
+              const rx = px - qx, ry = py - qy;
+              const d2 = rx * rx + ry * ry;
+              if (d2 > 0.25 && d2 < bestD2) {
+                bestD2 = d2; bestIdx = ti; bestT = t; bestX = qx; bestY = qy;
               }
             }
           }
         }
-        if (bestIdx >= 0 && bestProj) {
-          if (bestProj.t > 0.01 && bestProj.t < 0.99) rawSegs[bestIdx].splits.push(bestProj.t);
+        if (bestIdx >= 0) {
+          if (bestT > 0.01 && bestT < 0.99) rawSegs[bestIdx].splits.push(bestT);
           extraConnectors.push({
-            ax: px, ay: py, bx: bestProj.x, by: bestProj.y,
-            tier: (srcTier === 'highway' || rawSegs[bestIdx].tier === 'highway') ? 'ramp' : srcTier,
+            ax: px, ay: py, bx: bestX, by: bestY,
+            tier: (srcHw || rawSegs[bestIdx].tier === 'highway') ? 'ramp' : srcTier,
           });
         }
       };
 
-      // 对每条原始折线的起终点（或跨层邻近端点）执行 T 型吸附
+      // 对每条原始折线的起终点（或跨层邻近端点）执行 T 型吸附（整型键零 GC）
       const endpointSet = new Map();
       for (let i = 0; i < rawSegs.length; i++) {
         const s = rawSegs[i];
-        const k1 = `${Math.round(s.ax / 4)},${Math.round(s.ay / 4)}`;
-        const k2 = `${Math.round(s.bx / 4)},${Math.round(s.by / 4)}`;
+        const k1 = ((Math.round(s.ax * 0.25) + 16384) * 32768) + (Math.round(s.ay * 0.25) + 16384);
+        const k2 = ((Math.round(s.bx * 0.25) + 16384) * 32768) + (Math.round(s.by * 0.25) + 16384);
         endpointSet.set(k1, (endpointSet.get(k1) || 0) + 1);
         endpointSet.set(k2, (endpointSet.get(k2) || 0) + 1);
       }
       for (let i = 0; i < rawSegs.length; i++) {
         const s = rawSegs[i];
-        const k1 = `${Math.round(s.ax / 4)},${Math.round(s.ay / 4)}`;
-        const k2 = `${Math.round(s.bx / 4)},${Math.round(s.by / 4)}`;
+        const k1 = ((Math.round(s.ax * 0.25) + 16384) * 32768) + (Math.round(s.ay * 0.25) + 16384);
+        const k2 = ((Math.round(s.bx * 0.25) + 16384) * 32768) + (Math.round(s.by * 0.25) + 16384);
         if (endpointSet.get(k1) === 1) snapEndpoint(s.ax, s.ay, i, s.tier);
         if (endpointSet.get(k2) === 1) snapEndpoint(s.bx, s.by, i, s.tier);
       }
 
-      // 5. 节点焊接与建边
+      // 5. 节点焊接与建边（整型键零字符串分配）
       const weldGrid = new Map();
       const weldCell = Math.max(10, weldTol * 2);
+      const invWeld = 1 / weldCell;
       // v5.0 双层节点隔离（'hw' 高架/高速层 vs 'st' 地面路网层），高架桥从主干道上方跨过绝不误焊！
       const getOrCreateNode = (x, y, layer = 'st') => {
-        const gx = Math.floor(x / weldCell), gy = Math.floor(y / weldCell);
+        const gx = Math.floor(x * invWeld), gy = Math.floor(y * invWeld);
+        const layerBit = layer === 'hw' ? 1 : 0;
         for (let dx = -1; dx <= 1; dx++) {
+          const base = (layerBit * 67108864) + ((gx + dx + 4096) * 8192);
           for (let dy = -1; dy <= 1; dy++) {
-            const arr = weldGrid.get(`${layer}:${gx + dx},${gy + dy}`);
+            const arr = weldGrid.get(base + (gy + dy + 4096));
             if (!arr) continue;
             for (let k = 0; k < arr.length; k++) {
               const nid = arr[k];
               const nd = this.nodes[nid];
-              if (Math.hypot(nd.x - x, nd.y - y) <= weldTol) return nid;
+              const rx = nd.x - x, ry = nd.y - y;
+              if (rx * rx + ry * ry <= weldTol2) return nid;
             }
           }
         }
         const id = this.nodes.length;
         this.nodes.push({ id, x, y, layer });
         this.adj.push([]);
-        const k = `${layer}:${gx},${gy}`;
+        const k = (layerBit * 67108864) + ((gx + 4096) * 8192) + (gy + 4096);
         let arr = weldGrid.get(k);
         if (!arr) { arr = []; weldGrid.set(k, arr); }
         arr.push(id);
@@ -255,11 +291,12 @@
       const tierCounts = {};
       const addEdge = (u, v, tier) => {
         if (u === v) return;
-        const ek = u < v ? `${u}_${v}` : `${v}_${u}`;
+        const ek = u < v ? (u * 131072 + v) : (v * 131072 + u);
         if (edgeDedup.has(ek)) return;
         edgeDedup.add(ek);
         const nu = this.nodes[u], nv = this.nodes[v];
-        const dist = Math.hypot(nv.x - nu.x, nv.y - nu.y);
+        const dx = nv.x - nu.x, dy = nv.y - nu.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
         if (dist < 0.5) return;
         const speed = TIER_SPEED[tier] || 1.0;
         const cost = dist / speed;
@@ -322,9 +359,9 @@
       // 6. 中世纪城门与现代高速立交匝道强制衔接（确保不同连通分量在真实枢纽处无缝打通！）
       this._bridgeHubs(sim, isMed, addEdge);
 
-      // 建立节点空间网格供快速起终点吸附
+      // 建立节点空间网格供快速起终点吸附（整型键零 GC）
       for (const nd of this.nodes) {
-        const k = `${Math.floor(nd.x / cellSize)},${Math.floor(nd.y / cellSize)}`;
+        const k = ((Math.floor(nd.x * invCell) + 4096) << 13) | (Math.floor(nd.y * invCell) + 4096);
         let arr = this._nodeGrid.get(k);
         if (!arr) { arr = []; this._nodeGrid.set(k, arr); }
         arr.push(nd.id);
@@ -360,24 +397,27 @@
           if (compNodes[c].length > compNodes[mainCid].length) mainCid = c;
         }
         const maxBridgeDist = isMed ? 110 : 240;
+        const maxBridgeDist2 = maxBridgeDist * maxBridgeDist;
         for (let c = 0; c < compNodes.length; c++) {
           if (c === mainCid) continue;
-          let bestU = -1, bestV = -1, bestD = maxBridgeDist;
+          let bestU = -1, bestV = -1, bestD2 = maxBridgeDist2;
           const list = compNodes[c];
           const step = Math.max(1, Math.floor(list.length / 40));
           for (let li = 0; li < list.length; li += step) {
             const u = list[li];
             const nu = this.nodes[u];
-            const gx = Math.floor(nu.x / cellSize), gy = Math.floor(nu.y / cellSize);
+            const gx = Math.floor(nu.x * invCell), gy = Math.floor(nu.y * invCell);
             for (let dx = -2; dx <= 2; dx++) {
+              const hi = (gx + dx + 4096) << 13;
               for (let dy = -2; dy <= 2; dy++) {
-                const arr = this._nodeGrid.get(`${gx + dx},${gy + dy}`);
+                const arr = this._nodeGrid.get(hi | (gy + dy + 4096));
                 if (!arr) continue;
                 for (let k = 0; k < arr.length; k++) {
                   const v = arr[k];
                   if (compId[v] !== mainCid) continue;
-                  const d = Math.hypot(this.nodes[v].x - nu.x, this.nodes[v].y - nu.y);
-                  if (d < bestD) { bestD = d; bestU = u; bestV = v; }
+                  const rx = this.nodes[v].x - nu.x, ry = this.nodes[v].y - nu.y;
+                  const d2 = rx * rx + ry * ry;
+                  if (d2 < bestD2) { bestD2 = d2; bestU = u; bestV = v; }
                 }
               }
             }
@@ -467,21 +507,24 @@
     }
 
     findNearestNode(wx, wy, preferMainComp = true) {
-      const gx = Math.floor(wx / this._cellSize), gy = Math.floor(wy / this._cellSize);
-      let bestId = -1, bestD = Infinity;
+      const invCell = 1 / this._cellSize;
+      const gx = Math.floor(wx * invCell), gy = Math.floor(wy * invCell);
+      let bestId = -1, bestD2 = Infinity;
       const checkNode = (id, onlyMain) => {
         if (!this.adj[id] || !this.adj[id].length) return;
         if (onlyMain && this._compId && this._compId[id] !== this._mainCid) return;
         const nd = this.nodes[id];
-        const d = Math.hypot(nd.x - wx, nd.y - wy);
-        if (d < bestD) { bestD = d; bestId = id; }
+        const rx = nd.x - wx, ry = nd.y - wy;
+        const d2 = rx * rx + ry * ry;
+        if (d2 < bestD2) { bestD2 = d2; bestId = id; }
       };
 
-      // 先在局部网格快速搜索（覆盖城区内点击）
+      // 先在局部网格快速搜索（整型键零 GC）
       for (let r = 1; r <= 4 && bestId < 0; r++) {
         for (let dx = -r; dx <= r; dx++) {
+          const hi = (gx + dx + 4096) << 13;
           for (let dy = -r; dy <= r; dy++) {
-            const arr = this._nodeGrid.get(`${gx + dx},${gy + dy}`);
+            const arr = this._nodeGrid.get(hi | (gy + dy + 4096));
             if (!arr) continue;
             for (let k = 0; k < arr.length; k++) checkNode(arr[k], preferMainComp);
           }
@@ -499,6 +542,7 @@
 
     /**
      * 加权 A* 最短路寻路（按各级道路速度权重寻优，自动串联支路/次干/主干/商道/高速）。
+     * 零内存分配 Stamp 复用版：避免 25k 节点图每次寻路分配 725KB 临时数组与 GC 抖动！
      */
     findPath(startPt, endPt) {
       const n = this.nodes.length;
@@ -510,43 +554,106 @@
         return { found: true, startNode: this.nodes[sId], endNode: this.nodes[eId], segments: [], totalDist: 0, tierDist: {} };
       }
 
-      const gScore = new Float64Array(n).fill(Infinity);
-      const cameFrom = new Int32Array(n).fill(-1);
-      const cameTier = new Array(n);
-      const cameDist = new Float64Array(n);
-      const closed = new Uint8Array(n);
+      if (this._aStarSeen.length < n) {
+        const cap = Math.max(n + 256, this._aStarSeen.length * 2);
+        this._aStarSeen = new Int32Array(cap);
+        this._aStarClosed = new Int32Array(cap);
+        this._aStarG = new Float64Array(cap);
+        this._aStarCame = new Int32Array(cap);
+        this._aStarTier = new Array(cap);
+        this._aStarDist = new Float64Array(cap);
+        this._aStarStamp = 0;
+      }
+      let stamp = ++this._aStarStamp;
+      if (stamp > 2000000000) {
+        this._aStarSeen.fill(0);
+        this._aStarClosed.fill(0);
+        stamp = this._aStarStamp = 1;
+      }
+      const seen = this._aStarSeen;
+      const closed = this._aStarClosed;
+      const gScore = this._aStarG;
+      const cameFrom = this._aStarCame;
+      const cameTier = this._aStarTier;
+      const cameDist = this._aStarDist;
+
       const target = this.nodes[eId];
-      const maxSpeed = 2.6;
+      const tx = target.x, ty = target.y;
+      const invMaxSpeed = 1 / 2.6;
 
+      seen[sId] = stamp;
       gScore[sId] = 0;
-      const heap = new MinHeap();
-      heap.push({ id: sId, f: Math.hypot(this.nodes[sId].x - target.x, this.nodes[sId].y - target.y) / maxSpeed });
+      cameFrom[sId] = -1;
 
-      while (heap.size) {
-        const cur = heap.pop();
-        const u = cur.id;
+      const heapId = this._heapId;
+      const heapF = this._heapF;
+      heapId.length = 0;
+      heapF.length = 0;
+
+      const sNd = this.nodes[sId];
+      const sdx = sNd.x - tx, sdy = sNd.y - ty;
+      heapId.push(sId);
+      heapF.push(Math.sqrt(sdx * sdx + sdy * sdy) * invMaxSpeed);
+
+      while (heapId.length > 0) {
+        const u = heapId[0];
+        const lastId = heapId.pop();
+        const lastF = heapF.pop();
+        const hLen = heapId.length;
+        if (hLen > 0) {
+          let p = 0;
+          while (true) {
+            const l = (p << 1) + 1;
+            if (l >= hLen) break;
+            const r = l + 1;
+            let sm = p;
+            let smF = lastF;
+            if (heapF[l] < smF) { sm = l; smF = heapF[l]; }
+            if (r < hLen && heapF[r] < smF) { sm = r; }
+            if (sm === p) break;
+            heapId[p] = heapId[sm];
+            heapF[p] = heapF[sm];
+            p = sm;
+          }
+          heapId[p] = lastId;
+          heapF[p] = lastF;
+        }
         if (u === eId) break;
-        if (closed[u]) continue;
-        closed[u] = 1;
+        if (closed[u] === stamp) continue;
+        closed[u] = stamp;
         const gU = gScore[u];
         const edges = this.adj[u];
         for (let i = 0; i < edges.length; i++) {
           const e = edges[i];
-          if (closed[e.to]) continue;
+          const v = e.to;
+          if (closed[v] === stamp) continue;
           const ng = gU + e.cost;
-          if (ng < gScore[e.to]) {
-            gScore[e.to] = ng;
-            cameFrom[e.to] = u;
-            cameTier[e.to] = e.tier;
-            cameDist[e.to] = e.dist;
-            const nd = this.nodes[e.to];
-            const h = Math.hypot(nd.x - target.x, nd.y - target.y) / maxSpeed;
-            heap.push({ id: e.to, f: ng + h });
+          if (seen[v] !== stamp || ng < gScore[v]) {
+            seen[v] = stamp;
+            gScore[v] = ng;
+            cameFrom[v] = u;
+            cameTier[v] = e.tier;
+            cameDist[v] = e.dist;
+            const nd = this.nodes[v];
+            const rx = nd.x - tx, ry = nd.y - ty;
+            const fVal = ng + Math.sqrt(rx * rx + ry * ry) * invMaxSpeed;
+            let pi = heapId.length;
+            heapId.push(v);
+            heapF.push(fVal);
+            while (pi > 0) {
+              const par = (pi - 1) >> 1;
+              if (heapF[par] <= fVal) break;
+              heapId[pi] = heapId[par];
+              heapF[pi] = heapF[par];
+              pi = par;
+            }
+            heapId[pi] = v;
+            heapF[pi] = fVal;
           }
         }
       }
 
-      if (cameFrom[eId] < 0) {
+      if (seen[eId] !== stamp || cameFrom[eId] < 0) {
         return { found: false, startNode: this.nodes[sId], endNode: this.nodes[eId], reason: '两点当前不在同一连通道路网内' };
       }
 

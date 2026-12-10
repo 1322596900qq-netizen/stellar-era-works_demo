@@ -57,6 +57,8 @@
       /** @type {PlayerZoneManager|null} */
       this.playerPlan = null;
       this.terrain = window.TerrainManager ? new window.TerrainManager() : null;
+      this.resourceMap = window.ResourceMapManager ? new window.ResourceMapManager(160, 7000) : null;
+      this.farmlandRef = null;
       this.recon = null;
       /** @type {object} v9.2 可配置随机演化开关（全部默认开启） */
       this.randConfig = {
@@ -375,6 +377,8 @@
       this.repulsionZones = [];
       this.nukeDowngrades = [];
       if (this.terrain) this.terrain.clear();
+      if (this.resourceMap) this.resourceMap.clear();
+      this.farmlandRef = null;
       this.isMedieval = false;
       this.highwayPull = 0.68;
       this._matureOuterBoost = 0;

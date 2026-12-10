@@ -15,7 +15,7 @@
       this.lastEraId = '';
       this.peakPop = 0;
       this.peakVeh = 0;
-      this.visibleSeries = { carriages: true, cars: true, trucks: true };
+      this.visibleSeries = { carriages: true, cars: true, trucks: true, trains: true, ships: true };
 
       this.panelEl = document.getElementById('cityStatsPanel');
       this.btnEl = document.getElementById('btnCityStats');
@@ -70,7 +70,12 @@
 
     _readSnapshot(sim) {
       if (!sim) return null;
-      const month = sim.totalMonths || 0;
+      const min10Total = Math.floor((sim.totalMinutes || 0) / 10) * 10;
+      const day = sim.day || (Math.floor(min10Total / 1440) + 1);
+      const hour = (sim.hour != null) ? sim.hour : Math.floor((min10Total % 1440) / 60);
+      const minute10 = (sim.minute10 != null) ? sim.minute10 : (min10Total % 60);
+      const hours = min10Total / 60;
+      const month = min10Total;
       const era = (sim.timeline && sim.timeline.current && sim.timeline.current.id)
         ? sim.timeline.current.id
         : (sim.isMedieval ? 'T01' : 'T07');
@@ -119,21 +124,32 @@
         }
       }
 
+      let trains = (tl && tl.stats && Number.isFinite(tl.stats.activeTrains)) ? Math.round(tl.stats.activeTrains) : 0;
+      if (trains <= 0 && sim.railNet && Array.isArray(sim.railNet.trains)) trains = sim.railNet.trains.length;
+      let ships = (tl && tl.stats && Number.isFinite(tl.stats.activeShips)) ? Math.round(tl.stats.activeShips) : 0;
+      if (ships <= 0 && sim.maritime && Array.isArray(sim.maritime.ships)) ships = sim.maritime.ships.length;
+
       return {
         month,
+        hours,
+        day,
+        hour,
+        minute10,
         era,
         pop,
         carriages,
         cars,
         trucks,
-        totalVeh: carriages + cars + trucks,
+        trains,
+        ships,
+        totalVeh: carriages + cars + trucks + trains + ships,
       };
     }
 
     sample(sim, force = false) {
       if (!sim) return;
       const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-      const month = sim.totalMonths || 0;
+      const month = Math.floor((sim.totalMinutes || 0) / 10) * 10;
       if (!force && month === this.lastSampleMonth && (now - this.lastSampleTime) < 650) {
         return;
       }
@@ -319,15 +335,21 @@
       ctx.fillStyle = '#94a3b8';
       ctx.font = '10px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`第${minM}月`, padL, cssH - 6);
+      const fmtDH = (pt) => {
+        const d = pt.day || 1;
+        const h = String(pt.hour || 0).padStart(2, '0');
+        const m = String(pt.minute10 || 0).padStart(2, '0');
+        return `第${d}天 ${h}:${m}`;
+      };
+      ctx.fillText(fmtDH(data[0]), padL, cssH - 6);
       ctx.textAlign = 'right';
-      ctx.fillText(`第${data[n - 1].month}月 (${data[n - 1].era})`, padL + plotW, cssH - 6);
+      ctx.fillText(`${fmtDH(data[n - 1])} (${data[n - 1].era})`, padL + plotW, cssH - 6);
     }
 
     render() {
       if (!this.open) return;
       const n = this.history.length;
-      const cur = n > 0 ? this.history[n - 1] : { pop: 0, carriages: 0, cars: 0, trucks: 0, totalVeh: 0, era: 'T01', month: 0 };
+      const cur = n > 0 ? this.history[n - 1] : { pop: 0, carriages: 0, cars: 0, trucks: 0, trains: 0, ships: 0, totalVeh: 0, era: 'T01', month: 0 };
       const prev = n > 1 ? this.history[n - 2] : cur;
       const popDiff = cur.pop - prev.pop;
 
@@ -342,7 +364,9 @@
         this.kpiVehBreakEl.innerHTML =
           `<span style="color:#f59e0b">马车 ${cur.carriages}</span> · ` +
           `<span style="color:#22c55e">小轿车 ${cur.cars}</span> · ` +
-          `<span style="color:#f97316">卡车 ${cur.trucks}</span>`;
+          `<span style="color:#f97316">卡车 ${cur.trucks}</span> · ` +
+          `<span style="color:#c084fc">火车 ${cur.trains || 0}</span> · ` +
+          `<span style="color:#38bdf8">轮船 ${cur.ships || 0}</span>`;
       }
 
       this._drawChart(this.popCanvas, [
@@ -353,6 +377,8 @@
         { key: 'carriages', color: '#f59e0b', fill: 'rgba(245, 158, 11, 0.14)', lineWidth: 2.0, visible: this.visibleSeries.carriages },
         { key: 'cars', color: '#22c55e', fill: 'rgba(34, 197, 94, 0.14)', lineWidth: 2.0, visible: this.visibleSeries.cars },
         { key: 'trucks', color: '#f97316', fill: 'rgba(249, 115, 22, 0.14)', lineWidth: 2.0, visible: this.visibleSeries.trucks },
+        { key: 'trains', color: '#c084fc', fill: 'rgba(192, 132, 252, 0.12)', lineWidth: 1.8, visible: this.visibleSeries.trains },
+        { key: 'ships', color: '#38bdf8', fill: 'rgba(56, 189, 248, 0.12)', lineWidth: 1.8, visible: this.visibleSeries.ships },
       ], '辆');
     }
   }

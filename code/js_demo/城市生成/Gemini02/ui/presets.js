@@ -123,15 +123,29 @@
             medPlaced++;
           }
 
-          // 3. 远郊 3 座现代卫星资源镇（直接采用 BFS 陆地连通域选出的内陆+滨水镇！）
+          // 3. 远郊 3 座现代卫星资源镇（直接采用 BFS 陆地连通域选出的内陆+滨水镇，并强制复检干地缓冲 pad>=36m [OPEN-06]！）
           const satSpots = bf.satSpots || [];
           const inlandNames = ['⛏ 内陆矿业镇', '🛢 石油开采镇', '⚙ 平原重工镇'];
           let inIdx = 0;
           const roles = ['mining', 'industry', 'forestry'];
           for (let i = 0; i < satSpots.length; i++) {
+            let sx = satSpots[i].x, sy = satSpots[i].y;
+            if (bf.isRoadBlocked(sx, sy, 36) || (field.terrain && field.terrain.isRoadBlocked && field.terrain.isRoadBlocked(sx, sy, 36))) {
+              let foundDry = false;
+              for (let r = 60; r <= 420 && !foundDry; r += 60) {
+                for (let a = 0; a < 12; a++) {
+                  const tx = Math.round(sx + Math.cos(a * Math.PI / 6) * r);
+                  const ty = Math.round(sy + Math.sin(a * Math.PI / 6) * r);
+                  if (!bf.isRoadBlocked(tx, ty, 36) && !(field.terrain && field.terrain.isRoadBlocked && field.terrain.isRoadBlocked(tx, ty, 36))) {
+                    sx = tx; sy = ty; foundDry = true; break;
+                  }
+                }
+              }
+              if (!foundDry) continue;
+            }
             const isWater = satSpots[i].kind === 'coastal';
             const lbl = isWater ? (isBay ? '🌲 滨海林木镇' : '🌲 滨湖林木镇') : inlandNames[inIdx++ % inlandNames.length];
-            field.addHub(satSpots[i].x, satSpots[i].y, 960, 0.92, {
+            field.addHub(sx, sy, 960, 0.92, {
               role: roles[i % 3], era: 'modern_far', label: lbl, startT: 0.30 + i * 0.05,
             });
           }
@@ -158,7 +172,7 @@
             },
           };
           if (field.terrain && field.terrain.generateUrbanGreenFeatures) {
-            field.terrain.generateUrbanGreenFeatures({ x: 0, y: 0 }, field.seed, bf, false, field.hubs.filter(h => h.era === 'modern_far'));
+            field.terrain.generateUrbanGreenFeatures({ x: 0, y: 0 }, field.seed, bf, false, field.hubs.slice(1));
           }
           field.highwayNet.clear();
           field.highways = field.highwayNet.edges;

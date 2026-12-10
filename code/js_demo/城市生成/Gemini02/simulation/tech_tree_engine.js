@@ -21,10 +21,12 @@
       this.unlocked = new Set();
       this.activeTechId = null;
       this.progressRP = 0;
+      this.progressPlanetDays = 0;
       this.totalRP = 0;
       this.rpPerMonth = 0;
       this.autoResearch = this.cfg.RESEARCH_CONFIG ? Boolean(this.cfg.RESEARCH_CONFIG.autoResearchDefault) : true;
-      this.eraDrivenMode = true; // v10.2.0 由 T01-T11 城建时代节奏点亮对应科技，彻底杜绝科技跑太快把城市甩在后面！
+      // OPEN-36 / RL41: 科研绑定星球天（初步每项 2~3 星球天，支持后续大学数量抵消难度递增的平滑过渡）
+      this.eraDrivenMode = false;
       this.mode = 'era_evolution'; // 'era_evolution' | 'medieval' | 'modern'
       this.unlockHistory = [];
       this.version = 1;
@@ -36,6 +38,7 @@
       this.unlocked.clear();
       this.activeTechId = null;
       this.progressRP = 0;
+      this.progressPlanetDays = 0;
       this.totalRP = 0;
       this.rpPerMonth = (this.cfg.RESEARCH_CONFIG && this.cfg.RESEARCH_CONFIG.basePioneerRPPerMonth) || 9.0;
       this.unlockHistory = [];
@@ -193,9 +196,60 @@
     }
 
     /**
-     * 每模拟月推进科研点数并解锁科技（绝不被道路段数或城市直径锁死）
+     * 获取指定科技的目标研发星球天数（初步 2.0~3.0 星球天；TODO 后续叠加时代难度与大学算力平衡）
+     */
+    getTargetPlanetDays(nd) {
+      if (!nd) return 2.5;
+      if (nd.targetPlanetDays > 0) return nd.targetPlanetDays;
+      const byEra = (this.cfg.RESEARCH_CONFIG && this.cfg.RESEARCH_CONFIG.planetDaysPerTechByEra) || { era1: 2.0, era2: 2.5, era3: 3.0 };
+      return byEra[nd.era] || 2.5;
+    }
+
+    /**
+     * OPEN-36 / RL41: 按星球分钟推进科技研发（1 星球天 = 1440 星球分钟；初步每项科技 2~3 星球天）
+     */
+    stepPlanetMinutes(deltaPlanetMin, sim) {
+      const dm = Math.max(0, Number(deltaPlanetMin) || 0);
+      if (dm <= 0) return null;
+      if (!this.activeTechId && this.autoResearch) {
+        this._pickNextAutoTech();
+      }
+      if (!this.activeTechId) return null;
+      const cur = this.nodeMap.get(this.activeTechId);
+      if (!cur || this.unlocked.has(cur.id)) {
+        this.activeTechId = null;
+        if (this.autoResearch) this._pickNextAutoTech();
+        return null;
+      }
+      const targetDays = this.getTargetPlanetDays(cur);
+      const schoolBonus = (sim && sim.economy && sim.economy.stats) ? (sim.economy.stats.schoolResearchBonus || 0) : 0;
+      // TODO: 后续科研难度递增时由大学/科研所数量平滑抵消，当前基础倍率 1.0 起步
+      const uniMult = 1.0 + Math.min(0.5, schoolBonus * 0.015);
+      const dDays = (dm / 1440) * uniMult;
+      this.progressPlanetDays = (this.progressPlanetDays || 0) + dDays;
+      const costRP = cur.costRP || 100;
+      this.progressRP = Math.min(costRP, (this.progressPlanetDays / targetDays) * costRP);
+      this.rpPerMonth = Number(((costRP / targetDays) / 24).toFixed(2));
+      this.totalRP += (dDays / targetDays) * costRP;
+      let unlockedNow = null;
+      if (this.progressPlanetDays >= targetDays) {
+        this.progressPlanetDays = Math.max(0, this.progressPlanetDays - targetDays);
+        this.progressRP = 0;
+        this._completeNode(cur.id, sim);
+        unlockedNow = cur.id;
+        if (this.autoResearch) this._pickNextAutoTech();
+      }
+      return unlockedNow;
+    }
+
+    /**
+     * 兼容旧每星球小时调用（已由 stepPlanetMinutes 按星球天平滑驱动，此处仅做无活跃科技时的自动补选）
      */
     stepMonth(sim) {
+      if (!this.eraDrivenMode) {
+        if (!this.activeTechId && this.autoResearch) this._pickNextAutoTech();
+        return null;
+      }
       // v10.2.0 T时代驱动模式：不再凭空按月狂飙科研点提前跨时代，而是将下一 T 时代的待点亮科技作为当前目标，进度同步反映真实城建进度！
       if (this.eraDrivenMode && sim && sim.timeline) {
         const tl = sim.timeline;
@@ -274,6 +328,8 @@
         activePct: pct,
         progressRP: Math.round(this.progressRP),
         costRP: activeNode ? activeNode.costRP : 0,
+        progressPlanetDays: Number((this.progressPlanetDays || 0).toFixed(2)),
+        targetPlanetDays: activeNode ? this.getTargetPlanetDays(activeNode) : 0,
         nodes: this.nodes.map((n) => {
           const isUnlocked = this.unlocked.has(n.id);
           const isActive = this.activeTechId === n.id;

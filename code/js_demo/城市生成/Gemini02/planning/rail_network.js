@@ -1271,30 +1271,41 @@
           ctx.stroke();
         }
 
-        // 1d. 跨水桥梁护栏高亮与穿山隧道虚线标识
+        // 1d. 跨水桥梁护栏高亮与穿山隧道虚线标识（合批单次描边，消除数百次逐段 stroke）
+        let hasRailBridge = false, hasRailTunnel = false;
+        ctx.beginPath();
         for (let i = 0; i < pts.length - 1; i++) {
-          const elev = pts[i].elev;
-          if (elev !== 'bridge' && elev !== 'tunnel') continue;
+          if (pts[i].elev !== 'bridge') continue;
+          hasRailBridge = true;
           const a = renderer.worldToScreen(pts[i].x, pts[i].y);
           const b = renderer.worldToScreen(pts[i + 1].x, pts[i + 1].y);
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          if (elev === 'bridge') {
-            ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
-            ctx.lineWidth = baseW + 4.2;
-            ctx.stroke();
-          } else {
-            ctx.setLineDash([4, 4]);
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.72)';
-            ctx.lineWidth = baseW;
-            ctx.stroke();
-            ctx.setLineDash([]);
-          }
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        }
+        if (hasRailBridge) {
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+          ctx.lineWidth = baseW + 4.2;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (pts[i].elev !== 'tunnel') continue;
+          hasRailTunnel = true;
+          const a = renderer.worldToScreen(pts[i].x, pts[i].y);
+          const b = renderer.worldToScreen(pts[i + 1].x, pts[i + 1].y);
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        }
+        if (hasRailTunnel) {
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.72)';
+          ctx.lineWidth = baseW;
+          ctx.stroke();
+          ctx.setLineDash([]);
         }
 
-        // 1e. 货运流向箭头（沿平滑曲线切向）
-        if (this.showCargoFlow && pts.length >= 8) {
+        // 1e. 货运流向箭头（OPEN-20: 仅当玩家机车厂已造出真实机车 locomotive > 0 时才显示运营流向）
+        const _craftedLocos = (renderer && renderer.sim && renderer.sim.economy && renderer.sim.economy.craftedFleet)
+          ? Math.floor(renderer.sim.economy.craftedFleet.locomotive || 0) : 0;
+        if (this.showCargoFlow && _craftedLocos > 0 && pts.length >= 8) {
           const idxs = [Math.floor(pts.length * 0.32), Math.floor(pts.length * 0.66)];
           for (const idx of idxs) {
             const a = renderer.worldToScreen(pts[idx].x, pts[idx].y);
@@ -1336,16 +1347,26 @@
         ctx.restore();
       }
 
-      // 3. 渲染多股道站场与两端 G1 扇形道岔咽喉区
+      // 3. 渲染多股道站场与两端 G1 扇形道岔咽喉区（[OPEN-10] 视口剔除边距随缩放 z 与站长动态放大，防近景闪消！）
+      const cwR = renderer.canvas.width, chR = renderer.canvas.height;
       for (const st of this.stations) {
-        // 3a. 先绘两端扇形咽喉道岔曲线
-        ctx.save();
-        ctx.lineCap = 'round';
-        for (const curve of st.throatCurves) {
+        const cp = renderer.worldToScreen(st.x, st.y);
+        const padPx = Math.max(320, ((st.lengthM || 520) + 180) * z);
+        if (cp.x < -padPx || cp.x > cwR + padPx || cp.y < -padPx || cp.y > chR + padPx) continue;
+        // 3a. 先绘两端扇形咽喉道岔曲线（合批为 2 次描边！）
+        if (st.throatCurves && st.throatCurves.length) {
+          ctx.save();
+          ctx.lineCap = 'round';
           ctx.beginPath();
-          for (let i = 0; i < curve.length; i++) {
-            const sp = renderer.worldToScreen(curve[i].x, curve[i].y);
-            if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          for (let ci = 0; ci < st.throatCurves.length; ci++) {
+            const curve = st.throatCurves[ci];
+            if (!curve || curve.length < 2) continue;
+            const p0 = renderer.worldToScreen(curve[0].x, curve[0].y);
+            ctx.moveTo(p0.x, p0.y);
+            for (let i = 1; i < curve.length; i++) {
+              const sp = renderer.worldToScreen(curve[i].x, curve[i].y);
+              ctx.lineTo(sp.x, sp.y);
+            }
           }
           ctx.strokeStyle = '#334155';
           ctx.lineWidth = Math.max(2.2, 4.4 * z);
@@ -1353,22 +1374,20 @@
           ctx.strokeStyle = st.accent;
           ctx.lineWidth = Math.max(1.0, 1.8 * z);
           ctx.stroke();
-        }
-        // 咽喉汇入节点小圆环
-        for (const th of [st.westThroat, st.eastThroat]) {
-          const tp = renderer.worldToScreen(th.x, th.y);
+          // 咽喉汇入节点小圆环
+          const thR = Math.max(2.4, 5.2 * z);
+          const tw = renderer.worldToScreen(st.westThroat.x, st.westThroat.y);
+          const te = renderer.worldToScreen(st.eastThroat.x, st.eastThroat.y);
           ctx.beginPath();
-          ctx.arc(tp.x, tp.y, Math.max(2.4, 5.2 * z), 0, Math.PI * 2);
-          ctx.fillStyle = '#fbbf24';
-          ctx.fill();
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
+          ctx.arc(tw.x, tw.y, thR, 0, Math.PI * 2);
+          ctx.moveTo(te.x + thR, te.y);
+          ctx.arc(te.x, te.y, thR, 0, Math.PI * 2);
+          ctx.fillStyle = '#fbbf24'; ctx.fill();
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2; ctx.stroke();
+          ctx.restore();
         }
-        ctx.restore();
 
-        // 3b. 站场硬化地基、岛式站台与多股平行铁道
-        const cp = renderer.worldToScreen(st.x, st.y);
+        // 3b. 站场硬化地基、岛式站台与多股平行铁道（内部股道合批 1 次描边）
         const wPx = Math.max(28, st.lengthM * z);
         const hPx = Math.max(14, st.widthM * z);
         ctx.save();
@@ -1388,15 +1407,15 @@
 
         // 内部多股铁道平行线
         const trCnt = Math.max(2, st.tracks || 2);
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = Math.max(0.85, 1.45 * z);
+        ctx.beginPath();
         for (let t = 0; t < trCnt; t++) {
           const fy = -hPx * 0.28 + (hPx * 0.56) * (t / Math.max(1, trCnt - 1));
-          ctx.beginPath();
           ctx.moveTo(-wPx * 0.5, fy);
           ctx.lineTo(wPx * 0.5, fy);
-          ctx.stroke();
         }
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = Math.max(0.85, 1.45 * z);
+        ctx.stroke();
         ctx.restore();
 
         // 3c. 水平清晰站名标牌
@@ -1413,7 +1432,8 @@
         ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(st.label, cp.x, ty);
+        if (renderer._mirrorFlipX) { ctx.save(); ctx.translate(cp.x, ty); ctx.scale(-1, 1); ctx.fillText(st.label, 0, 0); ctx.restore(); }
+        else ctx.fillText(st.label, cp.x, ty);
         ctx.restore();
       }
     }

@@ -50,7 +50,7 @@
 
     addPoint(x, y, streamId) {
       const cx = Math.floor(x / this.cellSize), cy = Math.floor(y / this.cellSize);
-      const k = `${cx},${cy}`;
+      const k = ((cx + 8192) << 14) | (cy + 8192);
       let arr = this.cells.get(k);
       if (!arr) { arr = []; this.cells.set(k, arr); }
       arr.push({ x, y, streamId });
@@ -69,12 +69,14 @@
 
     findNearest(x, y, radius, excludeStreamId = -1) {
       const r2 = radius * radius;
-      const cx0 = Math.floor((x - radius) / this.cellSize), cx1 = Math.floor((x + radius) / this.cellSize);
-      const cy0 = Math.floor((y - radius) / this.cellSize), cy1 = Math.floor((y + radius) / this.cellSize);
+      const inv = 1 / this.cellSize;
+      const cx0 = Math.floor((x - radius) * inv), cx1 = Math.floor((x + radius) * inv);
+      const cy0 = Math.floor((y - radius) * inv), cy1 = Math.floor((y + radius) * inv);
       let best = null, bestD2 = r2;
       for (let cx = cx0; cx <= cx1; cx++) {
+        const hi = (cx + 8192) << 14;
         for (let cy = cy0; cy <= cy1; cy++) {
-          const arr = this.cells.get(`${cx},${cy}`);
+          const arr = this.cells.get(hi | (cy + 8192));
           if (!arr) continue;
           for (let i = 0; i < arr.length; i++) {
             const p = arr[i];
@@ -662,7 +664,7 @@
           // v10.8.0 均衡层级配比：一/二级形成密区密、疏区疏的闭合网格，三级充实填满每个闭合大格（目标骨架 35%~55%、三级 45%~65%）！
           major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 28, maxSteps: 125, maxRoads: 340, minDensity: 0.10, fringeSteps: 0, snapToHigher: false },
           arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 24, maxSteps: 56, maxRoads: 560, minDensity: 0.22, fringeSteps: 0, snapToHigher: false },
-          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.54, stepLen: 12, maxSteps: 46, maxRoads: 6800, minDensity: 0.14, fringeSteps: 0, snapToHigher: true },
+          minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.54, stepLen: 12, maxSteps: 46, maxRoads: 9600, minDensity: 0.14, fringeSteps: 0, snapToHigher: true },
         };
       })();
 
@@ -877,7 +879,30 @@
     activateHubHorizon(hub) {
       this._spawnHorizonStream(hub.x, hub.y, true, 'major', true, 0);
       this._spawnHorizonStream(hub.x, hub.y, false, 'major', true, 0);
-      // 卫星镇从中心十字自然闭合生长，不再额外撒 4 条平行长刺种子
+      // [OPEN-34 / RL39] 为资源小镇/卫星镇按二级街道规范间距(86m)沿张量场方向播撒闭合二级骨架与三级支路种子，
+      // 杜绝小镇缺少二级间距骨架或三级路 0% 的畸形毛刺路网！
+      const isOuterTown = Boolean(hub && (hub.role === 'village' || hub.role === 'suburb' || hub.role === 'satellite' || hub.era));
+      if (isOuterTown && this.field && this.field.sample && this._hCfgs && this._hQueues) {
+        const t = this.field.sample(hub.x, hub.y);
+        const v1 = t.getMajor();
+        const v2 = t.getMinor();
+        const artSep = ((this._hCfgs.arterial && this._hCfgs.arterial.dSep) || 86) * 2.25;
+        const minSep = ((this._hCfgs.minor && this._hCfgs.minor.dSep) || 44) * 1.95;
+        // [OPEN-35 / RL40] 沿张量场法向 ±1 格稀疏二级间距(~194m)建立规整稀疏二级街道骨架，闭合外圈街区
+        for (const sgn of [-1, 1]) {
+          this._hQueues.arterial.push({ x: hub.x + v2.x * artSep * sgn, y: hub.y + v2.y * artSep * sgn, isMajor: true, priority: 0.06 });
+          this._hQueues.arterial.push({ x: hub.x + v1.x * artSep * sgn, y: hub.y + v1.y * artSep * sgn, isMajor: false, priority: 0.06 });
+        }
+        // 在二级街区内部按稀疏三级间距(~86m)播撒少量三级支路种子，保持村镇通透感
+        if (!this.field.isMedieval) {
+          for (const sgn of [-0.5, 0.5]) {
+            const mx = hub.x + v1.x * artSep * sgn + v2.x * minSep * sgn;
+            const my = hub.y + v1.y * artSep * sgn + v2.y * minSep * sgn;
+            this._hQueues.minor.push({ x: mx, y: my, isMajor: true, priority: 0.14 });
+            this._hQueues.minor.push({ x: mx, y: my, isMajor: false, priority: 0.16 });
+          }
+        }
+      }
     }
 
     /**
@@ -907,6 +932,34 @@
      * 启动一条新的波前限域流线。
      * @private
      */
+    /**
+     * [OPEN-35 / RL40] 外围资源小镇间距倍率：
+     * 仅作用于主城核外围（距主城 >=380m）且落在资源小镇影响圈（距 hubs[1..] < 400m）内的道路，
+     * 绝不干扰主城区与高新区/天府新区（一级副中心）的既有路网规划。
+     * @private
+     */
+    _getOuterTownSepMul(x, y, tier) {
+      const hubs = this.field && this.field.hubs;
+      if (!hubs || hubs.length < 2) return 1.0;
+      const mh0 = hubs[0] || { x: 0, y: 0 };
+      const dMain = Math.hypot(x - mh0.x, y - mh0.y);
+      if (this.field.isMedieval) {
+        if (dMain >= 320) {
+          return (tier === 'major') ? 2.30 : (tier === 'arterial' ? 2.65 : 2.00);
+        }
+        return 1.0;
+      }
+      if (dMain < 380) return 1.0;
+      for (let hi = 1; hi < hubs.length; hi++) {
+        const oh = hubs[hi];
+        if (oh && Math.hypot(x - oh.x, y - oh.y) < 400) {
+          // 现代资源小镇：一级间距 ~340m、二级 ~202m、三级 ~88m，确保显著疏于主城与高新区
+          return (tier === 'major') ? 2.30 : (tier === 'arterial' ? 2.35 : 2.00);
+        }
+      }
+      return 1.0;
+    }
+
     _spawnHorizonStream(sx, sy, isMajor, tier, isStarter, priority) {
       const cfg = this._hCfgs[tier];
       if (!cfg || this._hCounts[tier] >= (isStarter ? cfg.maxRoads + 32 : cfg.maxRoads)) return null;
@@ -919,7 +972,8 @@
       const mpS = this.field.morphParams || {};
       const s3 = mpS.sparse3xScale || 2.6;
       const s4 = mpS.sparse4xScale || 3.6;
-      let suburbanScale = 1.0;
+      const townMul = this._getOuterTownSepMul(sx, sy, tier);
+      let suburbanScale = townMul;
       if (!this.field.isMedieval && this.field.getSparsityProfile) {
         const prof0 = this.field.getSparsityProfile(sx, sy);
         if (prof0.level >= 5) return null;
@@ -930,11 +984,12 @@
             return null;
           }
         }
-        if (!isStarter) suburbanScale = prof0.sepScale;
+        if (!isStarter) suburbanScale = Math.max(suburbanScale, prof0.sepScale);
       }
       const effSep = cfg.dSep * suburbanScale;
       const targetGrid = isMajor ? this._hGrids[tier].major : this._hGrids[tier].minor;
       if (!isStarter && targetGrid.findNearest(sx, sy, effSep * 0.90) !== null) return null;
+      if (isStarter && townMul > 1.01 && targetGrid.findNearest(sx, sy, effSep * 0.72) !== null) return null;
 
       const sid = this.nextStreamId++;
       const h = hashSeed(sx, sy, sid + this.field.seed);
@@ -998,7 +1053,8 @@
             break;
           }
         }
-        const keepEnd = lastAnchorIdx >= 0 ? Math.min(pts.length - 1, lastAnchorIdx + 1) : 1;
+        // [OPEN-34 / RL39] 严格截断至最后一个真实交叉口(lastAnchorIdx)，绝不再多留 +1 步悬空毛刺！
+        const keepEnd = lastAnchorIdx >= 0 ? lastAnchorIdx : 1;
         if (pts.length - 1 - keepEnd >= 1) {
           for (let i = keepEnd + 1; i < pts.length; i++) {
             if (pts[i].state !== 'built') pts[i]._pruned = true;
@@ -1016,7 +1072,8 @@
             break;
           }
         }
-        const keepStart = firstAnchorIdx >= 0 ? Math.max(0, firstAnchorIdx - 1) : Math.max(0, pts.length - 2);
+        // [OPEN-34 / RL39] 严格截断至首个真实交叉口(firstAnchorIdx)，消除反方向悬空毛刺！
+        const keepStart = firstAnchorIdx >= 0 ? firstAnchorIdx : Math.max(0, pts.length - 2);
         if (keepStart >= 1) {
           let trimCount = 0;
           while (trimCount < keepStart && pts[trimCount].state !== 'built') {
@@ -1071,7 +1128,7 @@
             const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
             if (density < localMinD) { tip.alive = false; break; }
           }
-          if (this.field.farmlandRef && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
+          if (this.field.farmlandRef && typeof this.field.farmlandRef.hitsProtectedParcel === 'function' && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
             tip.alive = false; break;
           }
           if (!this._inBounds(next.x, next.y)) { tip.alive = false; break; }
@@ -1086,7 +1143,7 @@
           }
           const inGrace = (tip.graceSteps || 0) > 0;
           if (!inGrace) {
-            const snapR = cfg.dTest * 1.15;
+            const snapR = cfg.dTest * 1.15 * this._getOuterTownSepMul(next.x, next.y, tier);
             const hit = targetGrid.findNearest(next.x, next.y, snapR, tip.sid);
             if (hit) {
               const snapPt = { x: hit.x, y: hit.y, birthT: 99, state: 'planned' };
@@ -1191,7 +1248,7 @@
               const density = this.field.urbanDensity(next.x, next.y);
               const localMinD = cfg.minDensity * (1.14 - tip.personalBudget * 0.32);
               if (density < localMinD) { tip.alive = false; break; }
-              if (this.field.farmlandRef && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
+              if (this.field.farmlandRef && typeof this.field.farmlandRef.hitsProtectedParcel === 'function' && this.field.farmlandRef.hitsProtectedParcel(next.x, next.y, 10)) {
                 tip.alive = false;
                 break;
               }
@@ -1238,7 +1295,7 @@
                 const inHeart = dCoreNext < 205;
                 const inMidCore = dCoreNext < 265;
                 const angSk = Math.atan2(next.y - mhC.y, next.x - mhC.x); const skLim = 475 * (1 + 0.20 * Math.sin(angSk * 2 + this.field.seed * 0.73) + 0.13 * Math.cos(angSk * 3 - this.field.seed * 0.41)); const inOuterSkirt = dCoreNext < skLim;
-                const inOuterVillage = dOuterHub < 235;
+                const inOuterVillage = dOuterHub < 190;
                 let inGateSuburb = false;
                 const mwGates = this.field.medievalWallRef && this.field.medievalWallRef.gates;
                 if (mwGates && mwGates.length) {
@@ -1249,7 +1306,7 @@
                     }
                   }
                 }
-                if (tier === 'minor' && !inHeart) { tip.alive = false; break; }
+                if (tier === 'minor' && !inHeart && dOuterHub >= 155) { tip.alive = false; break; }
                 if (tier === 'arterial' && !inMidCore && !inOuterVillage && !inGateSuburb) { tip.alive = false; break; }
                 if (!inOuterSkirt && !inOuterVillage && dOuterHub > 260) { tip.alive = false; break; }
                 if (tip.step >= 6 && !this.hasCrossRoadNear(next.x, next.y, tip.sid, cfg.dSep * 1.3) && density < 0.38) {
@@ -1291,7 +1348,8 @@
                 terminate = true;
               }
               if (!terminate && tip.step >= 2) {
-                const hitOwn = (tip.graceSteps && tip.step <= tip.graceSteps) ? null : targetGrid.findNearest(tip.x, tip.y, cfg.dTest, tip.sid);
+                const _townTestMul = this._getOuterTownSepMul(tip.x, tip.y, tier);
+                const hitOwn = (tip.graceSteps && tip.step <= tip.graceSteps) ? null : targetGrid.findNearest(tip.x, tip.y, cfg.dTest * _townTestMul, tip.sid);
                 if (hitOwn) {
                   tip._hitCross = true;
                   finalPt = { x: hitOwn.x, y: hitOwn.y, birthT: 99, state: 'planned' };
@@ -1348,8 +1406,11 @@
                   }
                 }
               }
-              const dynSep = cfg.dSep * _p1SelfMul * (indProf ? 1.0 : dynScale) * jitterSep * superMul * aspectMul;
-              const seedTrigger = (tier === 'minor' && !this.field.isMedieval) ? (dynSep * 0.68) : dynSep;
+              const _townMulSelf = this._getOuterTownSepMul(finalPt.x, finalPt.y, tier);
+              const _townMulArt = this._getOuterTownSepMul(finalPt.x, finalPt.y, 'arterial');
+              const _townMulMin = this._getOuterTownSepMul(finalPt.x, finalPt.y, 'minor');
+              const dynSep = cfg.dSep * _p1SelfMul * _townMulSelf * (indProf ? 1.0 : dynScale) * jitterSep * superMul * aspectMul;
+              const seedTrigger = (tier === 'minor' && !this.field.isMedieval && _townMulSelf <= 1.01) ? (dynSep * 0.68) : dynSep;
               if (tip.distSinceSeed >= seedTrigger) {
                 tip.distSinceSeed = 0;
                 const p0 = tip.road.priority || 0.1;
@@ -1361,7 +1422,7 @@
                 this._hQueues[tier].push({ x: finalPt.x + nx * sepA * sSign, y: finalPt.y + ny * sepA * sSign, isMajor: tip.isMajor, priority: p0 + 0.18 + pNoise() });
                 this._hQueues[tier].push({ x: finalPt.x - nx * sepB * sSign, y: finalPt.y - ny * sepB * sSign, isMajor: tip.isMajor, priority: p0 + 0.18 + pNoise() });
               }
-              const artSepJit = this._hCfgs.arterial.dSep * superMul * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0);
+              const artSepJit = this._hCfgs.arterial.dSep * superMul * _townMulArt * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0);
               if (tier === 'major' && tip.distSinceArtSeed >= artSepJit) {
                 tip.distSinceArtSeed = 0;
                 this._hQueues.arterial.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.25 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });
@@ -1377,8 +1438,8 @@
                 }
               }
               const minSepJit = (indProf && indProf.forceMinorSep > 0)
-                ? indProf.forceMinorSep * _p1MinorMul
-                : (this._hCfgs.minor.dSep * _p1MinorMul * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0));
+                ? indProf.forceMinorSep * _p1MinorMul * _townMulMin
+                : (this._hCfgs.minor.dSep * _p1MinorMul * _townMulMin * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0));
               if (allowMinorHere && (tier === 'major' || tier === 'arterial') && tip.distSinceMinorSeed >= minSepJit) {
                 tip.distSinceMinorSeed = 0;
                 this._hQueues.minor.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.45 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });
@@ -1386,7 +1447,7 @@
               if (terminate || tip.step >= tip.maxSteps) { tip.alive = false; break; }
             }
             if (tip.alive) pool.push(tip);
-            else if (!this.field.isMedieval) this._pruneTipWhisker(tip);
+            else this._pruneTipWhisker(tip);
           }
         }
       };

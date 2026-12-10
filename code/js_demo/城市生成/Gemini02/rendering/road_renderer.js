@@ -66,8 +66,11 @@
       this.showHeatmap = false;
       this.showFuncHeatmap = false;
       this.funcHeatLayers = { pop: true, ind: true, cbd: true, comm: true };
+      this.showResourceView = false;
+      this.resourceViewLayers = { ore: true, oil: true, forest: true, agri: true };
       this.showHandles = false; // 默认关闭张量场手柄，防止误触拖拽重置城市
       this.showZoningMap = true;
+      this.zoningDebugMode = 'off'; // 'off' | 'built' | 'planned' | 'total'
       this.trafficBlueprintMode = false; // v9.41.2 深蓝交通蓝图预览视图
       this.zoningFilters = { cbd: true, comm_high: true, mixed: true, res_high: true, res_mid: true, res_low: true, industrial: true, farmland: true, corridor: true, civic: true };
       this.showZoneView = true; // v9.8 可开关「🗺 区域视图」（主城区 + 一级中心 + 二级中心辐射区与归属连线）
@@ -202,14 +205,160 @@
         if (this.sim && this.sim.traffic) this.sim.traffic.render(this);
         this._drawHubBadges(ctx);
         this._drawSubcenterBadges(ctx, z);
+        this._drawScaleBar(ctx, w, h, z);
         return;
       }
 
       const isBpFocus = Boolean(this.blueprintFocusMode);
-      ctx.save();
-      if (isBpFocus) ctx.filter = 'grayscale(100%) brightness(0.76) contrast(0.86)';
       ctx.fillStyle = st.bg;
       ctx.fillRect(0, 0, w, h);
+
+      // v9.51.0 兵推镜像对战双城海峡渲染通道（保持 Gemini02 v11.0 全部城建图层完整呈现！）
+      if (this.sim && this.sim.warfare && this.sim.warfare.mirrorMode) {
+        const wf = this.sim.warfare;
+        const origCamX = this.cam.x;
+        const straitL = this.worldToScreen(-wf.straitHalfM, 0).x;
+        const straitR = this.worldToScreen(wf.straitHalfM, 0).x;
+        // OPEN-07 升级（Gemini01）：在镜像水平翻转通道内局部包装 ctx.fillText/strokeText，
+        // 一次性覆盖全部 6 个模块（含公园/湖泊/工业区/港口/铁路/高速）15 处文字正向可读，且置 _mirrorFlipX=false 避免二次反转！
+        const renderWithUprightTextIfFlipped = (flipped, drawFn) => {
+          this._mirrorFlipX = false;
+          if (!flipped) { drawFn(); return; }
+          const origFill = ctx.fillText;
+          const origStroke = ctx.strokeText;
+          const wrapDraw = (origFn) => function (text, x, y, maxW) {
+            this.save();
+            this.translate(x, y);
+            this.scale(-1, 1);
+            if (this.textAlign === 'left' || this.textAlign === 'start') this.textAlign = 'right';
+            else if (this.textAlign === 'right' || this.textAlign === 'end') this.textAlign = 'left';
+            if (maxW !== undefined) origFn.call(this, text, 0, 0, maxW);
+            else origFn.call(this, text, 0, 0);
+            this.restore();
+          };
+          ctx.fillText = wrapDraw(origFill);
+          ctx.strokeText = wrapDraw(origStroke);
+          try { drawFn(); } finally { ctx.fillText = origFill; ctx.strokeText = origStroke; }
+        };
+        // 绘出左半城(西岸)：自动根据 mirrorFlipWest 决定是否水平翻转，保证永远海对海相望！
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, Math.max(0, straitL + 2), h); ctx.clip();
+        if (wf.mirrorFlipWest) {
+          ctx.translate(w * 0.5, 0); ctx.scale(-1, 1); ctx.translate(-w * 0.5, 0);
+          this.cam.x = -wf.mirrorShiftX - origCamX;
+        } else {
+          this.cam.x = origCamX + wf.mirrorShiftX;
+        }
+        this._mirrorSide = 'W';
+        renderWithUprightTextIfFlipped(!!wf.mirrorFlipWest, () => {
+          this._renderCityLayersOnly(ctx, st, z, isBpFocus, true);
+        });
+        ctx.restore();
+        // 绘出右半城(东岸)
+        ctx.save();
+        ctx.beginPath(); ctx.rect(Math.min(w, straitR - 2), 0, Math.max(0, w - straitR + 2), h); ctx.clip();
+        if (wf.mirrorFlipWest) {
+          this.cam.x = origCamX - wf.mirrorShiftX;
+        } else {
+          ctx.translate(w * 0.5, 0); ctx.scale(-1, 1); ctx.translate(-w * 0.5, 0);
+          this.cam.x = wf.mirrorShiftX - origCamX;
+        }
+        this._mirrorSide = 'E';
+        renderWithUprightTextIfFlipped(!wf.mirrorFlipWest, () => {
+          this._renderCityLayersOnly(ctx, st, z, isBpFocus, true);
+        });
+        ctx.restore();
+        this.cam.x = origCamX;
+        this._mirrorSide = '';
+        // 中央隔海海峡水体渲染
+        ctx.save();
+        const grad = ctx.createLinearGradient(straitL, 0, straitR, 0);
+        grad.addColorStop(0, '#1e3a5f');
+        grad.addColorStop(0.5, '#0f2942');
+        grad.addColorStop(1, '#1e3a5f');
+        ctx.fillStyle = grad;
+        ctx.fillRect(straitL, 0, Math.max(2, straitR - straitL), h);
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(straitL, 0); ctx.lineTo(straitL, h); ctx.moveTo(straitR, 0); ctx.lineTo(straitR, h); ctx.stroke();
+        ctx.restore();
+        if (this.sim && this.sim.warfare) this.sim.warfare.render(this);
+        return;
+      }
+
+      this._mirrorSide = '';
+      this._renderCityLayersOnly(ctx, st, z, isBpFocus, false);
+      if (this.sim && this.sim.traffic) this.sim.traffic.render(this);
+      if (this.sim && this.sim.warfare) this.sim.warfare.render(this);
+      if (this.sim && this.sim.recon && this.sim.recon.showDamageMap) this.sim.recon.renderDamageMap(this, this.sim);
+      if (this.sim && this.sim.recon) this.sim.recon.render(this);
+      this._drawDisasterPreview(ctx, z);
+      if (this.showHandles) this._drawHandles(ctx);
+      this._drawScaleBar(ctx, w, h, z);
+    }
+
+    /** OPEN-29 / RL37: 左侧百度地图风格动态比例尺（1 米 = cam.zoom 像素，供玩家肉眼与自测直接验速） */
+    _drawScaleBar(ctx, w, h, z) {
+      if (!ctx || !Number.isFinite(z) || z <= 0) return;
+      const steps = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+      let chosen = steps[0];
+      let bestScore = Infinity;
+      for (let i = 0; i < steps.length; i++) {
+        const px = steps[i] * z;
+        if (px >= 56 && px <= 150) { chosen = steps[i]; bestScore = 0; break; }
+        const score = Math.abs(px - 96);
+        if (score < bestScore) { bestScore = score; chosen = steps[i]; }
+      }
+      const barPx = Math.max(36, Math.min(220, chosen * z));
+      const label = chosen >= 1000 ? `${chosen / 1000} 公里` : `${chosen} 米`;
+      this.lastScaleBar = { meters: chosen, px: +(chosen * z).toFixed(2), drawnPx: +barPx.toFixed(2), label, zoom: +z.toFixed(5) };
+
+      const x0 = 16;
+      const y0 = Math.max(150, h - 132);
+      const padX = 10;
+      const boxW = barPx + padX * 2;
+      const boxH = 34;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x0, y0 - boxH, boxW, boxH, 7);
+      else ctx.rect(x0, y0 - boxH, boxW, boxH);
+      ctx.fill();
+      ctx.stroke();
+
+      // 百度地图经典 U 型标尺刻度线
+      const lx = x0 + padX;
+      const ly = y0 - 8;
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly - 6);
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(lx + barPx, ly);
+      ctx.lineTo(lx + barPx, ly - 6);
+      ctx.stroke();
+
+      // 中点小刻度
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(lx + barPx * 0.5, ly - 3);
+      ctx.lineTo(lx + barPx * 0.5, ly);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(label, lx + barPx * 0.5, ly - 6);
+      ctx.restore();
+    }
+
+    _renderCityLayersOnly(ctx, st, z, isBpFocus = false, isMirrorPass = false) {
+      ctx.save();
+      if (isBpFocus) ctx.filter = 'grayscale(100%) brightness(0.76) contrast(0.86)';
 
       // 2. 城市边缘包络底色
       const hasBay = Boolean(this.field && this.field.terrain && this.field.terrain.bayField && this.field.terrain.bayField.active);
@@ -220,6 +369,12 @@
       // 2.5 v9.19 百度地图风格连续平滑「吸引度热力图」（基于 160² 第二自然吸引势场，零圆圈硬叠！）
       if (this.showHeatmap) this._drawAttractionHeatmap(ctx, z);
       if (this.showFuncHeatmap) this._drawFuncHeatmap(ctx, z);
+      if (!isMirrorPass && this.showResourceView && this.field && this.field.resourceMap) {
+        this.field.resourceMap.renderResourceOverlay(this, this.resourceViewLayers);
+      }
+      if (!isBpFocus && this.field && this.field.resourceMap) {
+        this.field.resourceMap.renderAgriRoads(this);
+      }
 
       // 3. 可选张量十字场
       if (this.showCrossField) this._drawCrossField(ctx, st, z);
@@ -284,27 +439,25 @@
       }
 
       // 8.5 寻路通路高亮路线与起终点标针
-      if (this.pathTest && this.pathTest.active) this._drawPathTestOverlay(ctx, z);
+      if (!isMirrorPass && this.pathTest && this.pathTest.active) this._drawPathTestOverlay(ctx, z);
 
       // 9. 城镇标签与可拖拽张量场源手柄
-      this._drawSubcenterBadges(ctx, z);
+      if (!isMirrorPass) this._drawSubcenterBadges(ctx, z);
       ctx.restore(); // 结束 blueprintFocusMode 灰阶滤镜
       if (isBpFocus) {
         this._drawPlannedBlueprints(ctx, st, z);
       }
-      this._drawHubBadges(ctx);
+      if (!isMirrorPass) this._drawHubBadges(ctx);
       this._drawPlayerBuiltRoads(ctx, st, z);
-      if (this.showZoningMap && !isBpFocus && this.sim && this.sim.zoningMap) this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
+      if (!isMirrorPass && this.zoningDebugMode && this.zoningDebugMode !== 'off' && this.sim && this.sim.zoningMap && this.sim.zoningMap.renderZoningDebugOverlay) {
+        this.sim.zoningMap.renderZoningDebugOverlay(this, this.zoningDebugMode, this.sim);
+      } else if (!isMirrorPass && this.showZoningMap && !isBpFocus && this.sim && this.sim.zoningMap) {
+        this.sim.zoningMap.renderZoningOverlay(this, this.zoningFilters);
+      }
       if (this.sim && this.sim.maritimeNet) this.sim.maritimeNet.render(this);
-      if (this.sim && this.sim.economy && this.sim.economy.render) this.sim.economy.render(this);
-      if (this.sim && this.sim.playerFactory) this.sim.playerFactory.render(this);
+      if (!isMirrorPass && this.sim && this.sim.economy && this.sim.economy.render) this.sim.economy.render(this);
+      if (!isMirrorPass && this.sim && this.sim.playerFactory) this.sim.playerFactory.render(this);
       if (this.sim && this.sim.railNet) this.sim.railNet.render(this);
-      if (this.sim && this.sim.traffic) this.sim.traffic.render(this);
-      if (this.sim && this.sim.warfare) this.sim.warfare.render(this);
-      if (this.sim && this.sim.recon && this.sim.recon.showDamageMap) this.sim.recon.renderDamageMap(this, this.sim);
-      if (this.sim && this.sim.recon) this.sim.recon.render(this);
-      this._drawDisasterPreview(ctx, z);
-      if (this.showHandles) this._drawHandles(ctx);
     }
 
     _drawUrbanEnvelope(ctx, st, z) {
@@ -815,7 +968,9 @@
 
     _drawPlannedBlueprints(ctx, st, z) {
       const segs = this.sim.activePlannedSegments || this.sim.plannedSegments;
-      if (!segs || !segs.length) return;
+      const dorm = this.sim._dormantPlannedSegments;
+      const isDbg = Boolean(this.blueprintDebugMode || this.blueprintFocusMode);
+      if ((!segs || !segs.length) && (!isDbg || !dorm || !dorm.length)) return;
       const cw = this.canvas.width, ch = this.canvas.height;
       const cx0 = cw * 0.5 - this.cam.x * z;
       const cy0 = ch * 0.5 - this.cam.y * z;
@@ -825,25 +980,28 @@
       const vMinY = this.cam.y - (ch * 0.5) / z - padW;
       const vMaxY = this.cam.y + (ch * 0.5) / z + padW;
       const fastOne = Boolean(this.sim._fastOneShot);
-      const isDbg = Boolean(this.blueprintDebugMode || this.blueprintFocusMode);
-      const isFocus = Boolean(this.blueprintFocusMode);
 
-      // v10.4.0 蓝图算法Debug视图：不考虑资源/批次门控，先用【亮紫色】画出全部未规划潜路（与真实灰色路面严格区分），再用【亮蓝虚线】画已规划蓝图！
+      // v10.4.0 蓝图算法Debug视图：不考虑资源/批次门控，先用【亮紫色】画出全部未规划潜路（含休眠池），再用【亮蓝虚线】画已规划蓝图！
       if (isDbg) {
         ctx.save();
         ctx.lineCap = 'round';
         ctx.beginPath();
         let unregCnt = 0;
-        for (let i = 0; i < segs.length; i++) {
-          const s = segs[i];
-          if (s.state !== 'planned' || s._batchReleased) continue;
-          const a = s.a, b = s.b;
-          if ((a.x < vMinX && b.x < vMinX) || (a.x > vMaxX && b.x > vMaxX) ||
-              (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
-          ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
-          ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
-          unregCnt++;
-        }
+        const tracePurpleList = (list) => {
+          if (!list) return;
+          for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (s.state !== 'planned' || s._batchReleased) continue;
+            const a = s.a, b = s.b;
+            if ((a.x < vMinX && b.x < vMinX) || (a.x > vMaxX && b.x > vMaxX) ||
+                (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
+            ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
+            ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
+            unregCnt++;
+          }
+        };
+        tracePurpleList(segs);
+        tracePurpleList(dorm);
         if (unregCnt > 0) {
           ctx.strokeStyle = 'rgba(168, 85, 247, 0.88)';
           ctx.lineWidth = Math.max(1.8, 3.0 * z);
@@ -852,10 +1010,12 @@
         ctx.restore();
       }
 
+      if (!segs || !segs.length) return;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
+      let blueCnt = 0;
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i];
         if (s.state !== 'planned' || (!s._batchReleased && !fastOne)) continue;
@@ -866,13 +1026,16 @@
             (a.y < vMinY && b.y < vMinY) || (a.y > vMaxY && b.y > vMaxY)) continue;
         ctx.moveTo(cx0 + a.x * z, cy0 + a.y * z);
         ctx.lineTo(cx0 + b.x * z, cy0 + b.y * z);
+        blueCnt++;
       }
-      ctx.strokeStyle = isDbg ? 'rgba(56, 189, 248, 0.55)' : st.blueprintGlow;
-      ctx.lineWidth = isDbg ? Math.max(4.5, 6.5 * z) : Math.max(3.2, 5.4 * z);
-      ctx.stroke();
-      ctx.strokeStyle = isDbg ? '#0ea5e9' : st.blueprint;
-      ctx.lineWidth = isDbg ? Math.max(2.0, 3.0 * z) : Math.max(1.3, 2.1 * z);
-      ctx.stroke();
+      if (blueCnt > 0) {
+        ctx.strokeStyle = isDbg ? 'rgba(56, 189, 248, 0.55)' : st.blueprintGlow;
+        ctx.lineWidth = isDbg ? Math.max(4.5, 6.5 * z) : Math.max(3.2, 5.4 * z);
+        ctx.stroke();
+        ctx.strokeStyle = isDbg ? '#0ea5e9' : st.blueprint;
+        ctx.lineWidth = isDbg ? Math.max(2.0, 3.0 * z) : Math.max(1.3, 2.1 * z);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -1154,55 +1317,63 @@
 
     /**
      * [Antigravity01 PERF-01 根治] LOD2 近景（z > 0.42）视口高清离屏快照缓存：
+     * - 支持镜像模式东西岸独立分槽（'W'/'E'/'N'），彻底杜绝双城交替渲染导致的每帧缓存抖动！
      * - 静止/跟车观战期间每帧仅执行 1 次 drawImage（<0.7ms）；
      * - 拖屏/缩放期间直接变换复用快照（60FPS 零掉帧），停稳 110ms 后按视口原分辨率高清烘焙 1 次！
      */
     _drawBuiltRoadsViewportCached(ctx, st, z, isMed, hwOnly, rMin, rArt, rMaj, rCas) {
       const cw = this.canvas.width, ch = this.canvas.height;
       const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-      if (!this._vpRoadCanvas) {
-        this._vpRoadCanvas = document.createElement('canvas');
-        this._vpRoadCtx = this._vpRoadCanvas.getContext('2d');
-        this._vpRoadSnap = null;
-        this._vpRoadLastMoveMs = 0;
-        this._vpRoadLastCamKey = '';
+      const slotKey = this._mirrorSide || 'N';
+      if (!this._vpRoadSlots) this._vpRoadSlots = {};
+      let slot = this._vpRoadSlots[slotKey];
+      if (!slot) {
+        const cv = document.createElement('canvas');
+        slot = { canvas: cv, ctx: cv.getContext('2d'), snap: null, lastMoveMs: 0, lastCamKey: '' };
+        this._vpRoadSlots[slotKey] = slot;
       }
-      if (this._vpRoadCanvas.width !== cw || this._vpRoadCanvas.height !== ch) {
-        this._vpRoadCanvas.width = cw;
-        this._vpRoadCanvas.height = ch;
-        this._vpRoadSnap = null;
+      if (slot.canvas.width !== cw || slot.canvas.height !== ch) {
+        slot.canvas.width = cw;
+        slot.canvas.height = ch;
+        slot.snap = null;
       }
       const builtVer = (this.sim.stats ? this.sim.stats.builtSegs : 0);
-      const styleSig = `${this.styleKey}|${isMed ? 1 : 0}|${this.viewStage}|${hwOnly ? 1 : 0}|${this.sim._cacheEpoch || 0}|${this.field.seed}`;
+      const styleSig = `${slotKey}|${this.styleKey}|${isMed ? 1 : 0}|${this.viewStage}|${hwOnly ? 1 : 0}|${this.sim._cacheEpoch || 0}|${this.field.seed}`;
       const camKey = `${Math.round(this.cam.x * 2)}|${Math.round(this.cam.y * 2)}|${Math.round(z * 1000)}`;
-      if (camKey !== this._vpRoadLastCamKey) {
-        this._vpRoadLastCamKey = camKey;
-        this._vpRoadLastMoveMs = nowMs;
+      if (camKey !== slot.lastCamKey) {
+        slot.lastCamKey = camKey;
+        slot.lastMoveMs = nowMs;
       }
 
-      const snap = this._vpRoadSnap;
-      const camSettled = (nowMs - this._vpRoadLastMoveMs) >= 110;
+      const snap = slot.snap;
+      const camSettled = (nowMs - slot.lastMoveMs) >= 110;
       const exactCam = Boolean(snap && snap.camKey === camKey && snap.styleSig === styleSig);
-      const freshBuilt = Boolean(snap && (snap.builtVer === builtVer || (nowMs - snap.bakedAtMs) < 260));
+      const freshBuilt = Boolean(snap && snap.builtVer === builtVer);
 
       if (exactCam && freshBuilt) {
-        ctx.drawImage(this._vpRoadCanvas, 0, 0);
+        ctx.drawImage(slot.canvas, 0, 0);
         this._vpRoadCacheHits = (this._vpRoadCacheHits || 0) + 1;
         if (window.PerfStats) window.PerfStats.builtCacheHits++;
         return;
       }
-      if (snap && snap.styleSig === styleSig && !camSettled && (z / snap.zoom) > 0.42 && (z / snap.zoom) < 2.4) {
+      // [OPEN-30 / RL38] 严格限制视口快照拉伸复用范围（仅允许微小位移<=8%且缩放比在0.82~1.22内），
+      // 彻底杜绝高缩放平移/放大时旧快照移出屏幕导致道路层大面积空白或与低缩放图层不一致！
+      if (snap && snap.styleSig === styleSig && freshBuilt && !camSettled) {
         const scale = z / snap.zoom;
         const dx = cw * 0.5 + (snap.camX - this.cam.x) * z - (cw * 0.5) * scale;
         const dy = ch * 0.5 + (snap.camY - this.cam.y) * z - (ch * 0.5) * scale;
-        ctx.drawImage(this._vpRoadCanvas, dx, dy, cw * scale, ch * scale);
-        this._vpRoadCacheHits = (this._vpRoadCacheHits || 0) + 1;
-        if (window.PerfStats) window.PerfStats.builtCacheHits++;
-        return;
+        const smallPan = Math.abs(dx) <= cw * 0.08 && Math.abs(dy) <= ch * 0.08;
+        const smallZoom = scale >= 0.82 && scale <= 1.22;
+        if (smallPan && smallZoom) {
+          ctx.drawImage(slot.canvas, dx, dy, cw * scale, ch * scale);
+          this._vpRoadCacheHits = (this._vpRoadCacheHits || 0) + 1;
+          if (window.PerfStats) window.PerfStats.builtCacheHits++;
+          return;
+        }
       }
 
       // 停稳或新建道路刷新：高清烘焙当前视口内道路至离屏画布
-      const vctx = this._vpRoadCtx;
+      const vctx = slot.ctx;
       vctx.clearRect(0, 0, cw, ch);
       if (!hwOnly && this.viewStage >= 3) {
         this._drawBuiltRoads(vctx, 'minor', Math.max(1.0, (isMed ? 2.4 : 2.8) * z), rMin, rCas);
@@ -1211,11 +1382,11 @@
         this._drawBuiltRoads(vctx, 'arterial', Math.max(1.6, (isMed ? 4.4 : 5.5) * z), rArt, rCas);
       }
       this._drawBuiltRoads(vctx, 'major', Math.max(2.2, (isMed ? 6.8 : 8.4) * z), rMaj, rCas);
-      this._vpRoadSnap = {
+      slot.snap = {
         styleSig, camKey, builtVer, bakedAtMs: nowMs,
         camX: this.cam.x, camY: this.cam.y, zoom: z,
       };
-      ctx.drawImage(this._vpRoadCanvas, 0, 0);
+      ctx.drawImage(slot.canvas, 0, 0);
       if (window.PerfStats) window.PerfStats.builtCacheRebakes++;
     }
 
@@ -1478,89 +1649,92 @@
     _drawModernHighways(ctx, st, z, hwOnly = false) {
       const hws = this.sim.timedHighways;
       if (!hws.length) return;
+      const cw = this.canvas.width, ch = this.canvas.height;
+      const cx0 = cw * 0.5 - this.cam.x * z;
+      const cy0 = ch * 0.5 - this.cam.y * z;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // 按高程分层绘制：先下穿隧道(tunnel) -> 再地面高速(surface) -> 再城市高架(elevated)
+      // [Antigravity01 PERF] 按高程合批绘制全部高速段（从 ~800 次独立 stroke 压至 <=10 次合批 stroke，100% 视觉等价！）
       const drawByElev = (targetElev) => {
-        for (const hw of hws) {
-          const pts = hw.pts;
+        const portals = targetElev === 'tunnel' ? [] : null;
+        let hasAny = false;
+        ctx.beginPath();
+        for (let hi = 0; hi < hws.length; hi++) {
+          const pts = hws[hi].pts;
           if (!pts || pts.length < 2) continue;
-          let seg = [];
-          const flush = () => {
-            if (seg.length < 2) { seg = []; return; }
-            ctx.beginPath();
-            for (let i = 0; i < seg.length; i++) {
-              const sp = this.worldToScreen(seg[i].x, seg[i].y);
-              if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          let runStart = -1;
+          const emitRun = (sIdx, eIdx) => {
+            if (eIdx - sIdx < 1) return;
+            hasAny = true;
+            ctx.moveTo(cx0 + pts[sIdx].x * z, cy0 + pts[sIdx].y * z);
+            for (let k = sIdx + 1; k <= eIdx; k++) {
+              ctx.lineTo(cx0 + pts[k].x * z, cy0 + pts[k].y * z);
             }
-            if (targetElev === 'tunnel') {
-              // 下穿隧道：采用半透明深棕暗金虚线（同高速色系，彻底区别于蓝图青蓝色！），并在隧道口画拱门标记
-              ctx.save();
-              ctx.setLineDash([Math.max(4, 13 * z), Math.max(3, 9 * z)]);
-              ctx.strokeStyle = 'rgba(69, 26, 3, 0.72)';
-              ctx.lineWidth = Math.max(4.6, 14.0 * z);
-              ctx.stroke();
-              ctx.strokeStyle = 'rgba(217, 119, 6, 0.78)';
-              ctx.lineWidth = Math.max(2.6, 8.2 * z);
-              ctx.stroke();
-              ctx.restore();
-              // 隧道出入口暗色框标记
-              const drawPortal = (pt) => {
-                const sp = this.worldToScreen(pt.x, pt.y);
-                ctx.beginPath();
-                ctx.arc(sp.x, sp.y, Math.max(2.4, 7.5 * z), 0, Math.PI * 2);
-                ctx.fillStyle = '#451a03';
-                ctx.fill();
-                ctx.strokeStyle = '#fcd34d';
-                ctx.lineWidth = 1.2;
-                ctx.stroke();
-              };
-              drawPortal(seg[0]);
-              drawPortal(seg[seg.length - 1]);
-            } else if (targetElev === 'elevated') {
-              // 城市高架：先绘偏置投影，体现立体跨过地面街道
-              ctx.save();
-              ctx.translate(Math.max(2.5, 6 * z), Math.max(3.0, 7.5 * z));
-              ctx.strokeStyle = 'rgba(15, 23, 42, 0.34)';
-              ctx.lineWidth = Math.max(6.2, 18.5 * z);
-              ctx.stroke();
-              ctx.restore();
-              ctx.strokeStyle = '#451a03';
-              ctx.lineWidth = Math.max(6.0, 17.5 * z);
-              ctx.stroke();
-              ctx.strokeStyle = '#fbbf24';
-              ctx.lineWidth = Math.max(4.2, 13.2 * z);
-              ctx.stroke();
-              ctx.strokeStyle = '#fef3c7';
-              ctx.lineWidth = Math.max(1.0, 2.2 * z);
-              ctx.stroke();
-            } else {
-              ctx.strokeStyle = st.highwayCasing;
-              ctx.lineWidth = Math.max(5.2, 15.5 * z);
-              ctx.stroke();
-              ctx.strokeStyle = st.highway;
-              ctx.lineWidth = Math.max(3.6, 11.6 * z);
-              ctx.stroke();
-              ctx.strokeStyle = st.highwayMedian;
-              ctx.lineWidth = Math.max(0.9, 1.9 * z);
-              ctx.stroke();
+            if (portals) {
+              portals.push(pts[sIdx], pts[eIdx]);
             }
-            seg = [];
           };
           for (let i = 0; i < pts.length; i++) {
             const ev = pts[i].elev || 'surface';
             if (ev === targetElev) {
-              seg.push(pts[i]);
-            } else {
-              if (seg.length) {
-                seg.push(pts[i]); // 衔接过渡点，防止高程切换处出现缺口
-                flush();
-              }
+              if (runStart < 0) runStart = i;
+            } else if (runStart >= 0) {
+              emitRun(runStart, i); // 衔接过渡点，防止高程切换处出现缺口
+              runStart = -1;
             }
           }
-          flush();
+          if (runStart >= 0) emitRun(runStart, pts.length - 1);
+        }
+        if (!hasAny) return;
+        if (targetElev === 'tunnel') {
+          ctx.save();
+          ctx.setLineDash([Math.max(4, 13 * z), Math.max(3, 9 * z)]);
+          ctx.strokeStyle = 'rgba(69, 26, 3, 0.72)';
+          ctx.lineWidth = Math.max(4.6, 14.0 * z);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(217, 119, 6, 0.78)';
+          ctx.lineWidth = Math.max(2.6, 8.2 * z);
+          ctx.stroke();
+          ctx.restore();
+          if (portals && portals.length) {
+            const pr = Math.max(2.4, 7.5 * z);
+            ctx.beginPath();
+            for (let pi = 0; pi < portals.length; pi++) {
+              const sx = cx0 + portals[pi].x * z, sy = cy0 + portals[pi].y * z;
+              ctx.moveTo(sx + pr, sy);
+              ctx.arc(sx, sy, pr, 0, Math.PI * 2);
+            }
+            ctx.fillStyle = '#451a03'; ctx.fill();
+            ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 1.2; ctx.stroke();
+          }
+        } else if (targetElev === 'elevated') {
+          ctx.save();
+          ctx.translate(Math.max(2.5, 6 * z), Math.max(3.0, 7.5 * z));
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.34)';
+          ctx.lineWidth = Math.max(6.2, 18.5 * z);
+          ctx.stroke();
+          ctx.restore();
+          ctx.strokeStyle = '#451a03';
+          ctx.lineWidth = Math.max(6.0, 17.5 * z);
+          ctx.stroke();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = Math.max(4.2, 13.2 * z);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef3c7';
+          ctx.lineWidth = Math.max(1.0, 2.2 * z);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = st.highwayCasing;
+          ctx.lineWidth = Math.max(5.2, 15.5 * z);
+          ctx.stroke();
+          ctx.strokeStyle = st.highway;
+          ctx.lineWidth = Math.max(3.6, 11.6 * z);
+          ctx.stroke();
+          ctx.strokeStyle = st.highwayMedian;
+          ctx.lineWidth = Math.max(0.9, 1.9 * z);
+          ctx.stroke();
         }
       };
 
@@ -1568,95 +1742,136 @@
       drawByElev('surface');
       drawByElev('elevated');
 
-      // 绘制城市出入口互通（Service IC：菱形匝道 + 绿色出入口标识）
-      for (const ic of (this.sim.timedServiceICs || [])) {
-        const p = this.worldToScreen(ic.x, ic.y);
-        const ca = Math.cos(ic.hwAngle || 0), sa = Math.sin(ic.hwAngle || 0);
-        const pa = -sa, pb = ca;
+      // 绘制城市出入口互通（Service IC：菱形匝道合批 + 绿色出入口标识）
+      const ics = this.sim.timedServiceICs || [];
+      if (ics.length) {
         const halfL = Math.max(7, 52 * z);
         const halfW = Math.max(4, 24 * z);
-        // 菱形上下匝道外框
+        const icR = Math.max(hwOnly ? 4.2 : 2.6, (hwOnly ? 14 : 9) * z);
         ctx.beginPath();
-        ctx.moveTo(p.x - ca * halfL, p.y - sa * halfL);
-        ctx.lineTo(p.x + pa * halfW, p.y + pb * halfW);
-        ctx.lineTo(p.x + ca * halfL, p.y + sa * halfL);
-        ctx.lineTo(p.x - pa * halfW, p.y - pb * halfW);
-        ctx.closePath();
-        ctx.strokeStyle = '#064e3b';
-        ctx.lineWidth = Math.max(2.2, 5.2 * z);
-        ctx.stroke();
-        ctx.strokeStyle = '#34d399';
-        ctx.lineWidth = Math.max(1.2, 2.8 * z);
-        ctx.stroke();
+        for (let i = 0; i < ics.length; i++) {
+          const ic = ics[i];
+          const px = cx0 + ic.x * z, py = cy0 + ic.y * z;
+          if (px < -80 || px > cw + 80 || py < -80 || py > ch + 80) continue;
+          const ca = Math.cos(ic.hwAngle || 0), sa = Math.sin(ic.hwAngle || 0);
+          const pa = -sa, pb = ca;
+          ctx.moveTo(px - ca * halfL, py - sa * halfL);
+          ctx.lineTo(px + pa * halfW, py + pb * halfW);
+          ctx.lineTo(px + ca * halfL, py + sa * halfL);
+          ctx.lineTo(px - pa * halfW, py - pb * halfW);
+          ctx.closePath();
+        }
+        ctx.strokeStyle = '#064e3b'; ctx.lineWidth = Math.max(2.2, 5.2 * z); ctx.stroke();
+        ctx.strokeStyle = '#34d399'; ctx.lineWidth = Math.max(1.2, 2.8 * z); ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(p.x, p.y, Math.max(hwOnly ? 4.2 : 2.6, (hwOnly ? 14 : 9) * z), 0, Math.PI * 2);
-        ctx.fillStyle = '#10b981';
-        ctx.fill();
-        ctx.strokeStyle = '#ecfdf5';
-        ctx.lineWidth = hwOnly ? 2.0 : 1.2;
-        ctx.stroke();
+        for (let i = 0; i < ics.length; i++) {
+          const ic = ics[i];
+          const px = cx0 + ic.x * z, py = cy0 + ic.y * z;
+          if (px < -80 || px > cw + 80 || py < -80 || py > ch + 80) continue;
+          ctx.moveTo(px + icR, py);
+          ctx.arc(px, py, icR, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = '#10b981'; ctx.fill();
+        ctx.strokeStyle = '#ecfdf5'; ctx.lineWidth = hwOnly ? 2.0 : 1.2; ctx.stroke();
 
-        // 高速专项透视模式下，明确标注每个上下高速出入口编号（IC-1..N）及对接城市主干方向线！
         if (hwOnly) {
-          const ra = ic.roadAngle !== undefined ? ic.roadAngle : ((ic.hwAngle || 0) + Math.PI * 0.5);
           const fLen = Math.max(14, 75 * z);
-          ctx.beginPath();
-          ctx.moveTo(p.x - Math.cos(ra) * fLen, p.y - Math.sin(ra) * fLen);
-          ctx.lineTo(p.x + Math.cos(ra) * fLen, p.y + Math.sin(ra) * fLen);
-          ctx.strokeStyle = '#34d399';
-          ctx.lineWidth = 2.0;
-          ctx.stroke();
-
-          const lbl = `上下口 ${ic.id.toUpperCase()}`;
           ctx.font = '700 10px system-ui, sans-serif';
-          const tw = ctx.measureText(lbl).width + 10;
-          ctx.fillStyle = 'rgba(6, 78, 59, 0.92)';
-          ctx.fillRect(p.x - tw * 0.5, p.y - 22, tw, 15);
-          ctx.strokeStyle = '#34d399';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(p.x - tw * 0.5, p.y - 22, tw, 15);
-          ctx.fillStyle = '#ecfdf5';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(lbl, p.x, p.y - 14.5);
+          for (let i = 0; i < ics.length; i++) {
+            const ic = ics[i];
+            const px = cx0 + ic.x * z, py = cy0 + ic.y * z;
+            if (px < -80 || px > cw + 80 || py < -80 || py > ch + 80) continue;
+            const ra = ic.roadAngle !== undefined ? ic.roadAngle : ((ic.hwAngle || 0) + Math.PI * 0.5);
+            ctx.beginPath();
+            ctx.moveTo(px - Math.cos(ra) * fLen, py - Math.sin(ra) * fLen);
+            ctx.lineTo(px + Math.cos(ra) * fLen, py + Math.sin(ra) * fLen);
+            ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.0; ctx.stroke();
+            const lbl = `上下口 ${ic.id.toUpperCase()}`;
+            const tw = ctx.measureText(lbl).width + 10;
+            ctx.fillStyle = 'rgba(6, 78, 59, 0.92)';
+            ctx.fillRect(px - tw * 0.5, py - 22, tw, 15);
+            ctx.strokeStyle = '#34d399'; ctx.lineWidth = 1;
+            ctx.strokeRect(px - tw * 0.5, py - 22, tw, 15);
+            ctx.fillStyle = '#ecfdf5';
+            if (this._mirrorFlipX) { ctx.save(); ctx.translate(px, py - 14.5); ctx.scale(-1, 1); ctx.fillText(lbl, 0, 0); ctx.restore(); }
+            else ctx.fillText(lbl, px, py - 14.5);
+          }
         }
       }
 
-      // 绘制高速×高速系统枢纽立交（3向定向/喇叭 JCT、4向全互通高架 JCT）
-      for (const jct of (this.sim.timedInterchanges || [])) {
-        // 绘制定向高架匝道曲线
-        for (const ramp of (jct.ramps || [])) {
-          if (ramp.length < 2) continue;
+      // 绘制高速×高速系统枢纽立交（3向定向/喇叭 JCT、4向全互通高架 JCT —— 合批绘制，压降 ~200 stroke/f 至 4 stroke/f！）
+      const jcts = this.sim.timedInterchanges || [];
+      if (jcts.length) {
+        const drawJctRamps = (is4Way) => {
+          let hasR = false;
           ctx.beginPath();
-          for (let i = 0; i < ramp.length; i++) {
-            const sp = this.worldToScreen(ramp[i].x, ramp[i].y);
-            if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          for (let ji = 0; ji < jcts.length; ji++) {
+            const jct = jcts[ji];
+            if ((jct.jctType === '4way') !== is4Way) continue;
+            const ramps = jct.ramps;
+            if (!ramps || !ramps.length) continue;
+            const jx = cx0 + jct.x * z, jy = cy0 + jct.y * z;
+            if (jx < -260 || jx > cw + 260 || jy < -260 || jy > ch + 260) continue;
+            for (let ri = 0; ri < ramps.length; ri++) {
+              const ramp = ramps[ri];
+              if (ramp.length < 2) continue;
+              hasR = true;
+              ctx.moveTo(cx0 + ramp[0].x * z, cy0 + ramp[0].y * z);
+              for (let i = 1; i < ramp.length; i++) {
+                ctx.lineTo(cx0 + ramp[i].x * z, cy0 + ramp[i].y * z);
+              }
+            }
           }
+          if (!hasR) return;
           ctx.strokeStyle = '#451a03';
           ctx.lineWidth = Math.max(3.2, 9.2 * z);
           ctx.stroke();
-          ctx.strokeStyle = jct.jctType === '4way' ? '#f97316' : '#f59e0b';
+          ctx.strokeStyle = is4Way ? '#f97316' : '#f59e0b';
           ctx.lineWidth = Math.max(1.9, 5.6 * z);
           ctx.stroke();
-        }
-        // 枢纽核心圆盘标记
-        const p = this.worldToScreen(jct.x, jct.y);
-        const r = Math.max(4.5, (jct.jctType === '4way' ? 28 : 20) * z);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = jct.jctType === '4way' ? '#ea580c' : '#d97706';
-        ctx.fill();
-        ctx.strokeStyle = '#fffbeb';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
+        };
+        drawJctRamps(false);
+        drawJctRamps(true);
+
+        const drawJctDiscs = (is4Way) => {
+          const r = Math.max(4.5, (is4Way ? 28 : 20) * z);
+          let hasD = false;
+          ctx.beginPath();
+          for (let ji = 0; ji < jcts.length; ji++) {
+            const jct = jcts[ji];
+            if ((jct.jctType === '4way') !== is4Way) continue;
+            const px = cx0 + jct.x * z, py = cy0 + jct.y * z;
+            if (px < -60 || px > cw + 60 || py < -60 || py > ch + 60) continue;
+            hasD = true;
+            ctx.moveTo(px + r, py);
+            ctx.arc(px, py, r, 0, Math.PI * 2);
+          }
+          if (!hasD) return;
+          ctx.fillStyle = is4Way ? '#ea580c' : '#d97706';
+          ctx.fill();
+          ctx.strokeStyle = '#fffbeb';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        };
+        drawJctDiscs(false);
+        drawJctDiscs(true);
 
         if (hwOnly || z >= 0.085) {
           ctx.font = '700 10px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(jct.jctType === '4way' ? '4向' : jct.jctType === '3way' ? '3向' : `${jct.degree}向`, p.x, p.y);
+          for (let ji = 0; ji < jcts.length; ji++) {
+            const jct = jcts[ji];
+            const px = cx0 + jct.x * z, py = cy0 + jct.y * z;
+            if (px < -60 || px > cw + 60 || py < -60 || py > ch + 60) continue;
+            const jLbl = jct.jctType === '4way' ? '4向' : jct.jctType === '3way' ? '3向' : `${jct.degree}向`;
+            if (this._mirrorFlipX) { ctx.save(); ctx.translate(px, py); ctx.scale(-1, 1); ctx.fillText(jLbl, 0, 0); ctx.restore(); }
+            else ctx.fillText(jLbl, px, py);
+          }
         }
       }
       ctx.restore();

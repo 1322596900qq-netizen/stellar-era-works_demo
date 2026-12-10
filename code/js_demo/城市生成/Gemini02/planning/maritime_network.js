@@ -745,6 +745,8 @@
       }
 
       // 4. 建设「深水集装箱主港（港铁联运）」（面向天河内陆工业中心最近的深水海岸，参考 steam_train_port_airport_v2_1_web.zip）
+      const hasModernContainer = Boolean(sim && sim.tech && (sim.tech.hasUnlocked('e3_mine2') || sim.tech.hasUnlocked('e3_asphalt')));
+      const megaLabel = hasModernContainer ? '🏗 深水集装箱主港(港铁联运)' : '⚓ 工业深水港(港铁联运)';
       let pMega = this._portByKey.get('container_hub');
       if (!pMega) {
         const targetX = tianheSc ? (tianheSc.x * 0.65 + mainHub.x * 0.35) : (mainHub.x + 1200);
@@ -753,10 +755,12 @@
         if (spot) {
           pMega = this._ensurePort('container_hub', Object.assign(spot, {
             kind: 'container_hub',
-            label: '🏗 深水集装箱主港(港铁联运)',
+            label: megaLabel,
             lengthM: 320, depthM: 112, cranes: 4, accent: '#f97316', hasRailDock: true,
           }));
         }
+      } else if (pMega.label !== megaLabel) {
+        pMega.label = megaLabel;
       }
 
       // 5. 为沿海卫星镇（如滨海林木镇）补建沿海资源港
@@ -813,6 +817,8 @@
       const z = renderer.cam.zoom;
 
       // 1. 渲染航运航线
+      let _staticShipBudget = (renderer && renderer.sim && renderer.sim.economy && renderer.sim.economy.craftedFleet)
+        ? Math.floor(renderer.sim.economy.craftedFleet.ship || 0) : 0;
       for (const lane of this.lanes) {
         const pts = lane.pts;
         if (!pts || pts.length < 2) continue;
@@ -841,7 +847,9 @@
 
         // 在航线中段绘制俯视货轮/渡轮图标（含尖船首、白色驾驶楼与集装箱甲板）
         const suppressStaticShips = Boolean(renderer && renderer.sim && renderer.sim.traffic && renderer.sim.traffic.enabled);
-        const shipIdxs = suppressStaticShips ? [] : (isExt ? [Math.floor(pts.length * 0.38), Math.floor(pts.length * 0.72)] : [Math.floor(pts.length * 0.5)]);
+        const rawIdxs = (suppressStaticShips || _staticShipBudget <= 0) ? [] : (isExt ? [Math.floor(pts.length * 0.38), Math.floor(pts.length * 0.72)] : [Math.floor(pts.length * 0.5)]);
+        const shipIdxs = rawIdxs.slice(0, _staticShipBudget);
+        _staticShipBudget = Math.max(0, _staticShipBudget - shipIdxs.length);
         for (const idx of shipIdxs) {
           if (idx <= 0 || idx >= pts.length - 1) continue;
           const a = renderer.worldToScreen(pts[idx].x, pts[idx].y);
@@ -910,7 +918,8 @@
         ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(this.openSeaGate.label, bx, by);
+        if (renderer._mirrorFlipX) { ctx.save(); ctx.translate(bx, by); ctx.scale(-1, 1); ctx.fillText(this.openSeaGate.label, 0, 0); ctx.restore(); }
+        else ctx.fillText(this.openSeaGate.label, bx, by);
         ctx.restore();
       }
 
@@ -1004,7 +1013,8 @@
         ctx.font = 'bold 11px "DejaVu Sans", "Droid Sans Fallback", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(port.label, cp.x, ty);
+        if (renderer._mirrorFlipX) { ctx.save(); ctx.translate(cp.x, ty); ctx.scale(-1, 1); ctx.fillText(port.label, 0, 0); ctx.restore(); }
+        else ctx.fillText(port.label, cp.x, ty);
         ctx.restore();
       }
     }

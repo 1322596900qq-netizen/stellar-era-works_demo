@@ -120,8 +120,20 @@
     // 粮食充裕度对人口增长上限的调节（防止无农田却暴涨到 2 万人）
     // popFoodCap = floor(effectiveFoodSupplyPerMonth / (foodPer100PopPerMonth / 100)) * foodHeadroomMult
     foodHeadroomMult: 1.12,
-    minStarterPop: 140,              // 开局最低拓荒人口保底
+    earlyAnnualPopGrowthRate: 0.25,  // OPEN-39 / RL44: 前期年人口自然增长率 25%（1 昼夜 = 1 日历月，12 昼夜 = 1 年，月复利 ≈ 1.877%）
+    minStarterPop: 220,              // 开局拓荒人口保底（仅留初始小村口粮保底，严禁科技静态白送农田）
     maxSingleCityPop: 30000,         // 单城人口硬上限（与设计文档对齐）
+
+    // [OPEN-04 解耦配置] 真实物理农田单元折算权重（严格绑定已建农田路网、Z.FARMLAND 面积与农贸小镇，零科技白送地！）
+    farmUnitWeights: {
+      starterPioneerUnits: 1.0,      // 开局浆果/拓荒基础保底（仅够养活约 220 人）
+      medievalLaneUnit: 0.95,        // 每条已建中世纪农田机耕细路折算农田单元
+      farmlandCollectorUnit: 1.35,   // 每条已建大尺度农田三级集散路折算农田单元
+      farmlandParcelUnit: 0.22,      // 每个未退耕活跃多边形耕地田埂单元折算权重
+      zonedFarmlandKm2Unit: 4.5,     // 每平方公里真实 Z.FARMLAND 规划区面积折算农田单元
+      agriTownRateMultUnit: 1.6,     // 已解锁农贸/磨坊小镇每单位倍率折算农田单元
+      maxFarmlandNetUnits: 42.0,     // 单片大尺度农田路网折算上限
+    },
 
     // 当粮食储备低于该警戒月数时，自动触发农田扩建与粮仓建设高优先级
     lowFoodReserveMonths: 3.5,
@@ -255,7 +267,7 @@
       cyclesPerMonth: 3.5,
       fleetCap: 28,
       fleetKey: 'horse_cart',
-      targetCountByEra: { era1: 2, era2: 2, era3: 1 },
+      targetCountByEra: { era1: 2, era2: 1, era3: 0 },
       desc: '解锁马车科技后由市民手工打造马车（绝不凭空生成），提供工匠岗位。',
     },
     {
@@ -496,13 +508,13 @@
     { id: 'e2_greenhouse', era: 'era2', col: 6, title: '灌溉农田与现代温室',   costRP: 64,  prereq: ['e1_plow', 'e1_regime'],                   unlockSummary: '农田单产×2.6，支撑万人级现代都市人口' },
     { id: 'e2_steam',      era: 'era2', col: 6, title: '蒸汽马达与工程机械',   costRP: 70,  prereq: ['e2_steel'],                               unlockSummary: '施工队效率×1.45，铁路与钢船前置' },
     { id: 'e2_train',      era: 'era2', col: 6, title: '蒸汽火车与铁路网',     costRP: 78,  prereq: ['e2_steam', 'e2_steel'],                   unlockSummary: '城际货运铁路蓝图逐段施工 + 机车制造厂' },
-    { id: 'e2_steelship',  era: 'era2', col: 7, title: '钢制货轮与深水港',     costRP: 74,  prereq: ['e1_port', 'e2_steam'],                    unlockSummary: '深水集装箱主港 + 现代钢制货轮航线' },
+    { id: 'e2_steelship',  era: 'era2', col: 7, title: '铁壳货轮与工业深水港', costRP: 74,  prereq: ['e1_port', 'e2_steam'],                    unlockSummary: '工业深水港(港铁联运) + 蒸汽铁壳货轮航线' },
     { id: 'e2_power1',     era: 'era2', col: 7, title: '火力发电与城市电气化', costRP: 82,  prereq: ['e2_steam', 'e2_build3'],                  unlockSummary: '全厂产能×1.45 + 立项第二一级中心（高新CBD）' },
 
     // ── 时代三：石化、高速与汽车自动化 ──
     { id: 'e3_oil',        era: 'era3', col: 8, title: '原油开采与石化蒸馏',   costRP: 88,  prereq: ['e2_power1', 'e2_storage2'],               unlockSummary: '石油小镇钻井开采 + 炼油沥青厂（原油→沥青）' },
-    { id: 'e3_asphalt',    era: 'era3', col: 8, title: '沥青公路与立体高速',   costRP: 94,  prereq: ['e3_oil', 'e2_build3'],                    unlockSummary: '旧土路逐段翻修沥青 + 高速公路与立交蓝图施工' },
-    { id: 'e3_mine2',      era: 'era3', col: 9, title: '内燃机与现代汽车重卡', costRP: 100, prereq: ['e3_oil', 'e2_steam'],                     unlockSummary: '重卡/私家车装配厂（手搓/装配后上路）' },
+    { id: 'e3_mine2',      era: 'era3', col: 8, title: '内燃机与现代汽车重卡', costRP: 94,  prereq: ['e3_oil', 'e2_steam'],                     unlockSummary: '重卡/私家车装配厂（投产上路，马车平滑清零）' },
+    { id: 'e3_asphalt',    era: 'era3', col: 9, title: '沥青公路与立体高速',   costRP: 100, prereq: ['e3_oil', 'e3_mine2', 'e2_build3'],        unlockSummary: '旧路逐段翻修沥青 + 高速公路与立体立交施工' },
     { id: 'e3_city_recycle', era: 'era3', col: 9, title: '多中心都市协同与补给', costRP: 112, prereq: ['e3_asphalt', 'e3_mine2', 'e2_greenhouse'], unlockSummary: '立项第三一级中心（天府）+ 全网高速合龙 + 食品工业化' },
   ];
 
@@ -510,7 +522,12 @@
    * 科研产出参数（驱动科技树，与城市规模解耦，绝不死锁）
    */
   const RESEARCH_CONFIG = {
-    basePioneerRPPerMonth: 5.5,       // 开局拓荒者基础科研速率（确保 0 学校也能稳步解锁前期科技，中世纪留足 ~40+ 月城建时间）
+    // OPEN-36 / RL41: 科研绑定星球天（1× = 1现实秒:2星球分，1星球天=12现实分）；初步每项科技 2~3 星球天
+    // TODO: 后续随时代提升科研难度并配套增加大学/科研院数量，使总体研发节奏平滑过渡
+    // OPEN-39 / RL44: 三时序日历钟 — 1 昼夜 = 1 日历月，前期单科技 = 2.0 个日历月（中后期 2.5/3.0 月）
+    calMonthsPerTechByEra: { era1: 2.0, era2: 2.5, era3: 3.0 },
+    planetDaysPerTechByEra: { era1: 2.0, era2: 2.5, era3: 3.0 },
+    basePioneerRPPerMonth: 5.5,       // 开局拓荒者基础科研速率（兼容保留）
     rpPer1000PopPerMonth: 0.9,        // 市民人口带来的经验积累
     rpPerBuiltWorkshopPerMonth: 0.22, // 每座已建成手工/工业作坊的实践科研产出
     autoResearchDefault: true,        // 默认开启自动顺序研发（玩家可随时关掉改为纯手动点击）
@@ -521,7 +538,7 @@
       'e1_regime',
       'e2_steel', 'e2_build3', 'e2_storage2', 'e2_greenhouse', 'e2_steam',
       'e2_train', 'e2_steelship', 'e2_power1',
-      'e3_oil', 'e3_asphalt', 'e3_mine2', 'e3_city_recycle',
+      'e3_oil', 'e3_mine2', 'e3_asphalt', 'e3_city_recycle',
     ],
   };
 
@@ -537,9 +554,9 @@
     { id: 'T05', code: '05', era: 'medieval',   techEra: 'era1', name: '高炉炼铁与帆船商港',     requiredTechs: ['e1_smelt2', 'e1_port', 'e1_regime'],         desc: '【第一时代·中世纪】中世纪鼎盛稳态，点亮社会体制准备跨入工业时代。' },
     { id: 'T06', code: '06', era: 'industrial', techEra: 'era2', name: '工业转型与炼钢大仓',     requiredTechs: ['e2_steel', 'e2_storage2'],                   desc: '【第二时代·工业时代】古城保留、工业区外迁，仅限二世代工业科技。' },
     { id: 'T07', code: '07', era: 'industrial', techEra: 'era2', name: '水泥道路升级与蒸汽动力', requiredTechs: ['e2_build3', 'e2_steam'],                     desc: '【第二时代·工业时代】中世纪土路蓝图描边逐段升级为水泥道路，蒸汽机投产。' },
-    { id: 'T08', code: '08', era: 'industrial', techEra: 'era2', name: '货运铁路、电力与钢船港', requiredTechs: ['e2_train', 'e2_power1', 'e2_steelship'],     desc: '【第二时代·工业时代】卫星工业镇、货运铁路、电网与钢铁海港全面建成。' },
-    { id: 'T09', code: '09', era: 'modern',     techEra: 'era3', name: '原油石化、沥青路与高速', requiredTechs: ['e3_oil', 'e3_asphalt'],                      desc: '【第三时代·现代】开采原油并解锁沥青，水泥路蓝图描边升级为现代沥青路并开建高速。' },
-    { id: 'T10', code: '10', era: 'modern',     techEra: 'era3', name: '汽车重卡与双核大都市',   requiredTechs: ['e3_mine2'],                                  desc: '【第三时代·现代】内燃机汽车与重卡驶上高速，双一级中心成型。' },
+    { id: 'T08', code: '08', era: 'industrial', techEra: 'era2', name: '货运铁路、电力与工业港', requiredTechs: ['e2_train', 'e2_power1', 'e2_steelship'],     desc: '【第二时代·工业时代】卫星工业镇、货运铁路、电网与工业深水港建成，马车平滑减半。' },
+    { id: 'T09', code: '09', era: 'modern',     techEra: 'era3', name: '原油石化与内燃机汽车',   requiredTechs: ['e3_oil', 'e3_mine2'],                        desc: '【第三时代·现代】开采原油并点亮内燃机，重卡与小轿车量产上路，马车平滑清零。' },
+    { id: 'T10', code: '10', era: 'modern',     techEra: 'era3', name: '沥青高速与双核大都市',   requiredTechs: ['e3_asphalt'],                                desc: '【第三时代·现代】水泥路翻修沥青并开建立体高速公路，汽车重卡驶上高速，双一级中心成型。' },
     { id: 'T11', code: '11', era: 'modern',     techEra: 'era3', name: '三核超大都市与循环经济', requiredTechs: ['e3_city_recycle'],                           desc: '【第三时代·现代】三核大都市全网协同、高速铁路海港合龙。' },
   ];
 

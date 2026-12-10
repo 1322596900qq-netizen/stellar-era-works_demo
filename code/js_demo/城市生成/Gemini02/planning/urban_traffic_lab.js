@@ -15,47 +15,71 @@
     return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
   }
 
+  // [OPEN-15] 零对象分配 TypedArray 最小堆（消除 MSA Dijkstra 百万次 {k,v} GC 抖动！）
   class MinHeap {
-    constructor() { this.a = []; }
-    get size() { return this.a.length; }
+    constructor(cap = 4096) {
+      this._k = new Float64Array(cap);
+      this._v = new Int32Array(cap);
+      this._n = 0;
+      this._popRes = { k: 0, v: 0 };
+    }
+    get size() { return this._n; }
+    clear() { this._n = 0; }
+    _grow() {
+      const nc = this._k.length << 1;
+      const nk = new Float64Array(nc);
+      const nv = new Int32Array(nc);
+      nk.set(this._k);
+      nv.set(this._v);
+      this._k = nk;
+      this._v = nv;
+    }
     push(k, v) {
-      const a = this.a;
-      let i = a.length;
-      a.push({ k, v });
+      if (this._n >= this._k.length) this._grow();
+      let i = this._n++;
+      const kk = this._k, vv = this._v;
+      kk[i] = k;
+      vv[i] = v;
       while (i > 0) {
         const p = (i - 1) >> 1;
-        if (a[p].k <= a[i].k) break;
-        const t = a[p]; a[p] = a[i]; a[i] = t;
+        if (kk[p] <= kk[i]) break;
+        const tk = kk[p]; kk[p] = kk[i]; kk[i] = tk;
+        const tv = vv[p]; vv[p] = vv[i]; vv[i] = tv;
         i = p;
       }
     }
     pop() {
-      const a = this.a;
-      if (!a.length) return null;
-      const top = a[0];
-      const last = a.pop();
-      if (a.length) {
-        a[0] = last;
-        let i = 0, n = a.length;
+      if (!this._n) return null;
+      const kk = this._k, vv = this._v;
+      const topK = kk[0], topV = vv[0];
+      const n = --this._n;
+      if (n > 0) {
+        kk[0] = kk[n];
+        vv[0] = vv[n];
+        let i = 0;
         while (true) {
           let l = (i << 1) + 1, r = l + 1, s = i;
-          if (l < n && a[l].k < a[s].k) s = l;
-          if (r < n && a[r].k < a[s].k) s = r;
+          if (l < n && kk[l] < kk[s]) s = l;
+          if (r < n && kk[r] < kk[s]) s = r;
           if (s === i) break;
-          const t = a[s]; a[s] = a[i]; a[i] = t;
+          const tk = kk[s]; kk[s] = kk[i]; kk[i] = tk;
+          const tv = vv[s]; vv[s] = vv[i]; vv[i] = tv;
           i = s;
         }
       }
-      return top;
+      this._popRes.k = topK;
+      this._popRes.v = topV;
+      return this._popRes;
     }
   }
 
+  // OPEN-36 / RL41: 双轨解耦 —— 1× 严格采用 1:1 真实物理移速（单位 m/s，乘以 dtEntitySec = dt * sp，绝不乘 120× 星球天压缩比）
   const TIER_SPEC = {
-    highway:  { cap: 920,  v0: 25.0, lanes: 2, laneOff: 6.5,  pedAllow: false },
-    major:    { cap: 520,  v0: 15.0, lanes: 2, laneOff: 4.5,  pedAllow: true  },
-    arterial: { cap: 290,  v0: 11.0, lanes: 1, laneOff: 3.0,  pedAllow: true  },
-    minor:    { cap: 135,  v0: 7.5,  lanes: 1, laneOff: 2.0,  pedAllow: true  },
-    medieval: { cap: 130,  v0: 5.5,  lanes: 1, laneOff: 2.0,  pedAllow: true  },
+    highway:  { cap: 920,  v0: 27.78, lanes: 2, laneOff: 6.5,  pedAllow: false }, // 100 km/h 高速
+    major:    { cap: 520,  v0: 16.67, lanes: 2, laneOff: 4.5,  pedAllow: true  }, // 60 km/h 普通主干
+    arterial: { cap: 290,  v0: 16.67, lanes: 1, laneOff: 3.0,  pedAllow: true  }, // 60 km/h 普通次干
+    minor:    { cap: 135,  v0: 13.89, lanes: 1, laneOff: 2.0,  pedAllow: true  }, // 50 km/h 支路
+    medieval: { cap: 130,  v0: 3.889, lanes: 1, laneOff: 2.0,  pedAllow: true  }, // 14 km/h 马车
   };
 
   /**
@@ -91,7 +115,7 @@
       out.push({
         ax: s.bx, ay: s.by, bx: s.ax, by: s.ay,
         len: s.len, dx: -s.dx, dy: -s.dy,
-        speed: s.speed, vc: s.vc, tier: s.tier,
+        speed: s.speed, vc: s.vc, tier: s.tier, edgeId: s.edgeId,
       });
     }
     return out;
@@ -101,7 +125,8 @@
     const segs = [];
     if (!edges || !edgeIds || !edgeIds.length) return segs;
     for (let i = 0; i < edgeIds.length; i++) {
-      const e = edges[edgeIds[i]];
+      const eid = edgeIds[i];
+      const e = edges[eid];
       if (!e) continue;
       const off = mode === 'ped'
         ? (e.laneOff + 3.2)
@@ -110,7 +135,27 @@
       const ay = e.ay + e.ny * off;
       const bx = e.bx + e.nx * off;
       const by = e.by + e.ny * off;
-      const len = Math.max(1, e.len || Math.hypot(bx - ax, by - ay));
+      const len = Math.max(1, Math.hypot(bx - ax, by - ay));
+      // OPEN-27 / RL35: 首尾连续校验！路口法线偏移产生的小错位(<=32m)自动插补平滑转角段，杜绝跳路瞬移；>32m非法断口直接截断
+      if (segs.length > 0) {
+        const prev = segs[segs.length - 1];
+        const gap = Math.hypot(ax - prev.bx, ay - prev.by);
+        if (gap > 32) {
+          break;
+        }
+        if (gap > 0.05) {
+          segs.push({
+            ax: prev.bx, ay: prev.by, bx: ax, by: ay,
+            len: gap,
+            dx: (ax - prev.bx) / gap,
+            dy: (ay - prev.by) / gap,
+            speed: Math.min(prev.speed || 8, e.speed || 8),
+            vc: prev.vc || 0,
+            tier: prev.tier || 'minor',
+            edgeId: prev.edgeId,
+          });
+        }
+      }
       segs.push({
         ax, ay, bx, by, len,
         dx: (bx - ax) / len,
@@ -118,6 +163,7 @@
         speed: e.speed || 8,
         vc: (e.effVC !== undefined ? e.effVC : (e.vc || 0)),
         tier: e.tier || 'minor',
+        edgeId: eid,
       });
     }
     return segs;
@@ -510,7 +556,7 @@
 
       const getNode = (x, y) => {
         const kx = Math.round(x / SNAP), ky = Math.round(y / SNAP);
-        const key = `${kx}_${ky}`;
+        const key = ((kx + 16384) * 32768) + (ky + 16384);
         let id = nodeMap.get(key);
         if (id === undefined) {
           id = nodes.length;
@@ -633,12 +679,13 @@
         }
       }
 
-      // Degree-1 junction/ramp stitching
+      // Degree-1 junction/ramp stitching (integer spatial key + reuse nGrid for O(1) snapToNode)
       const SCELL = 72;
       const nGrid = new Map();
       for (let i = 0; i < nodes.length; i++) {
         if (!nodes[i].out.length) continue;
-        const k = `${Math.floor(nodes[i].x / SCELL)}_${Math.floor(nodes[i].y / SCELL)}`;
+        const gx = Math.floor(nodes[i].x / SCELL), gy = Math.floor(nodes[i].y / SCELL);
+        const k = ((gx + 8192) << 14) | (gy + 8192);
         let b = nGrid.get(k);
         if (!b) { b = []; nGrid.set(k, b); }
         b.push(i);
@@ -649,8 +696,9 @@
         const gx = Math.floor(nd.x / SCELL), gy = Math.floor(nd.y / SCELL);
         let bestJ = -1, bestD2 = 68 * 68;
         for (let dx = -1; dx <= 1; dx++) {
+          const kxHi = (gx + dx + 8192) << 14;
           for (let dy = -1; dy <= 1; dy++) {
-            const b = nGrid.get(`${gx + dx}_${gy + dy}`);
+            const b = nGrid.get(kxHi | (gy + dy + 8192));
             if (!b) continue;
             for (let m = 0; m < b.length; m++) {
               const j = b[m];
@@ -715,8 +763,25 @@
         if (q.length > bestCompSz) { bestCompSz = q.length; bestComp = cid; }
       }
 
+      // [OPEN-15] 优先查 nGrid 局部环带（<=420m），大幅削减 35×25000 线性扫表！
       const snapToNode = (wx, wy, maxD = 1600) => {
-        let best = -1, bestD2 = maxD * maxD;
+        const cgx = Math.floor(wx / SCELL), cgy = Math.floor(wy / SCELL);
+        let best = -1, bestD2 = Math.min(420, maxD) * Math.min(420, maxD);
+        for (let dx = -6; dx <= 6; dx++) {
+          const kxHi = (cgx + dx + 8192) << 14;
+          for (let dy = -6; dy <= 6; dy++) {
+            const b = nGrid.get(kxHi | (cgy + dy + 8192));
+            if (!b) continue;
+            for (let m = 0; m < b.length; m++) {
+              const i = b[m];
+              if (compId[i] !== bestComp) continue;
+              const d2 = (nodes[i].x - wx) * (nodes[i].x - wx) + (nodes[i].y - wy) * (nodes[i].y - wy);
+              if (d2 < bestD2) { bestD2 = d2; best = i; }
+            }
+          }
+        }
+        if (best >= 0 || maxD <= 420) return best;
+        bestD2 = maxD * maxD;
         for (let i = 0; i < nodes.length; i++) {
           if (compId[i] !== bestComp) continue;
           const d2 = (nodes[i].x - wx) * (nodes[i].x - wx) + (nodes[i].y - wy) * (nodes[i].y - wy);
@@ -821,6 +886,9 @@
         accumCar: new Float32Array(edges.length),
         accumTruck: new Float32Array(edges.length),
         accumPed: new Float32Array(edges.length),
+        distBuf: new Float64Array(nodes.length),
+        prevEdgeBuf: new Int32Array(nodes.length),
+        heap: new MinHeap(Math.max(4096, nodes.length)),
         iter: 0,
         maxIters: isWarmStart ? 2 : 3,
         isWarmStart,
@@ -833,7 +901,8 @@
       const { pop, carRate, hasHw, isMed } = this._computePopulationAndCarRate(sim);
       const od = [];
       if (zones.length < 2) return od;
-      const totalCarTripsHr = hasHw ? (pop * carRate) * 0.85 : 0;
+      // OPEN-20: 解锁内燃机并造出私家车后，现代城市主次干道即可行车（高速建成后再放大出行率），绝不因高速未合龙而锁死 0 私家车！
+      const totalCarTripsHr = (!isMed && carRate > 0) ? (pop * carRate) * (hasHw ? 0.85 : 0.62) : 0;
       const totalTruckTripsHr = isMed ? Math.max(45, pop * 0.12) : Math.max(110, pop * 0.16);
       const totalPedTripsHr = Math.max(260, pop * 0.65);
 
@@ -902,23 +971,24 @@
       const nodes = sh.nodes, edges = sh.edges, n = nodes.length;
       if (!n) return;
       const srcNode = sh.zones[srcIdx].nodeId;
-      const dist = new Float64Array(n);
-      const prevEdge = new Int32Array(n);
+      const dist = sh.distBuf && sh.distBuf.length === n ? sh.distBuf : (sh.distBuf = new Float64Array(n));
+      const prevEdge = sh.prevEdgeBuf && sh.prevEdgeBuf.length === n ? sh.prevEdgeBuf : (sh.prevEdgeBuf = new Int32Array(n));
       dist.fill(1e12);
       prevEdge.fill(-1);
       dist[srcNode] = 0;
 
-      const heap = new MinHeap();
+      const heap = sh.heap || (sh.heap = new MinHeap(Math.max(4096, n)));
+      heap.clear();
       heap.push(0, srcNode);
       while (heap.size) {
         const cur = heap.pop();
-        const u = cur.v;
-        if (cur.k > dist[u] + 1e-6) continue;
+        const ck = cur.k, u = cur.v;
+        if (ck > dist[u] + 1e-6) continue;
         const outs = nodes[u].out;
         for (let i = 0; i < outs.length; i++) {
           const eid = outs[i];
           const e = edges[eid];
-          const nd = cur.k + e.tCur;
+          const nd = ck + e.tCur;
           if (nd < dist[e.v]) {
             dist[e.v] = nd;
             prevEdge[e.v] = eid;
@@ -1047,11 +1117,12 @@
       ag.sOnEdge = 0;
       const s0 = ag.activeSegs && ag.activeSegs[0];
       if (s0) {
-        // 首次从建筑内出门，或在 45m 合理掉头距离内对齐门前路缘（绝不跨城瞬移）
-        if (Math.hypot(s0.ax - curX, s0.ay - curY) <= 260) {
-          ag.x = s0.ax;
-          ag.y = s0.ay;
-        }
+        // OPEN-28 / RL36: 从室内池出楼发车时强制对齐路线首段起点，彻底杜绝首帧落在 900m 外旧坐标再瞬移跳路！
+        ag.x = s0.ax;
+        ag.y = s0.ay;
+        ag.dx = s0.dx;
+        ag.dy = s0.dy;
+        ag.curTier = s0.tier || 'minor';
       }
     }
 
@@ -1142,8 +1213,11 @@
             const r = cands[lo];
             const initPhase = hash01(uid * 31, k + 7);
             // 冷启动按真实作息比例分布（~14%在途，~86%在家/上班）；增量迁入的新市民先住进室内，按作息陆续出门！
-            // 冷启动时把初始在途人数控制在 <= 1,100 人，避免超出 targetOnRoad 导致前几秒不触发 O(1) 新人抽取
-            const forceIndoor = !isColdStart || (this.tripAgents.length + k > 1100 && hash01(uid, 71) > 0.04);
+            // RL33: 当小轿车首次解锁投产（curCounts.car===0）时，直接放行首批约 120 辆私家车上街通勤，不再全锁室内被老行人挤死！
+            const isInitialCarLaunch = (mode === 'car' && curCounts.car === 0 && k < Math.min(120, Math.max(40, Math.round(toAdd * 0.08))));
+            const forceIndoor = isInitialCarLaunch
+              ? false
+              : (!isColdStart || (this.tripAgents.length + k > 1100 && hash01(uid, 71) > 0.04));
             const ag0 = new TripAgent(uid, mode, r, this.edges, initPhase, isMed, forceIndoor);
             roster.push(ag0);
           }
@@ -1194,6 +1268,9 @@
       this.stats.rosterCount = this.citizens.length;
       this.stats.atHomeCount = homePool.length;
       this.stats.atWorkCount = workPool.length;
+      let onRoadCars = 0;
+      for (let i = 0; i < onRoad.length; i++) { if (onRoad[i] && onRoad[i].mode === 'car') onRoadCars++; }
+      this.stats.onRoadCars = onRoadCars;
       this.stats.onRoadCount = onRoad.length;
       this.stats.totalAgents = onRoad.length;
       this.stats.bucketScanned = 0; // O(1) 架构：每帧室内扫描恒定为 0！
@@ -1232,22 +1309,57 @@
       const hitR = Math.max(22, radiusCssPx) * dpr;
       const hitR2 = hitR * hitR;
       const showPeds = (lodLevel >= 2);
-      const stepStride = lodLevel === 1 ? 2 : 1;
+      const lod1Half = (lodLevel === 1);
 
       const wpt = renderer.screenToWorld(sx, sy);
       this._tapRipple = { wx: wpt.x, wy: wpt.y, t: this._realClock, rPx: hitR };
 
       const cands = [];
-      for (let i = 0; i < this.tripAgents.length; i += stepStride) {
+      for (let i = 0; i < this.tripAgents.length; i++) {
         const ag = this.tripAgents[i];
         if (ag.state === 'at_work' || ag.state === 'at_home' || ag.state === 'staying' || ag.state === 'resting') continue;
         if (ag.mode === 'ped' && !showPeds) continue;
+        if (lod1Half && ag.id !== this.selectedAgentId && (ag.id & 1) !== 0) continue;
         const sp = renderer.worldToScreen(ag.x, ag.y);
         const dx = sp.x - sx, dy = sp.y - sy;
         const d2 = dx * dx + dy * dy;
         if (d2 <= hitR2) {
           cands.push({ agent: ag, distPx: Math.sqrt(d2) / Math.max(1, dpr) });
         }
+      }
+      // OPEN-24 / RL34: 支持点选全部玩家工业区物流车辆（原料卡车/马车、施工建材车、商超配送卡车）！
+      const pf = renderer.sim && renderer.sim.playerFactory;
+      if (pf && pf.active) {
+        const scanPf = (list, kind, labelPrefix) => {
+          if (!list || !list.length) return;
+          for (let i = 0; i < list.length; i++) {
+            const h = list[i];
+            if (!h || !Number.isFinite(h.x) || !Number.isFinite(h.y)) continue;
+            const sp = renderer.worldToScreen(h.x, h.y);
+            const dx = sp.x - sx, dy = sp.y - sy;
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= hitR2 * 1.25) {
+              const hid = h._uid || (h._uid = 900000 + Math.floor(Math.random() * 89999));
+              const vm = h.vehicleMode || (h.isMedieval ? 'horse_cart' : 'truck');
+              const proxy = {
+                id: hid,
+                isPfHauler: true,
+                pfKind: kind,
+                pfLabelPrefix: labelPrefix,
+                haulerRef: h,
+                mode: vm === 'porter' ? 'ped' : 'truck',
+                isMedievalCart: vm === 'horse_cart',
+                state: (h.dir === -1 || h.returningToDepot) ? 'returning' : 'going',
+                x: h.x,
+                y: h.y,
+              };
+              cands.push({ agent: proxy, distPx: Math.sqrt(d2) / Math.max(1, dpr) });
+            }
+          }
+        };
+        scanPf(pf.rawHaulers, 'raw', '原料货运');
+        scanPf(pf.buildHaulers, 'build', '建材施工');
+        scanPf(pf.goodsDistHaulers, 'goods', '商超配货');
       }
       if (!cands.length) {
         this.clearSelection();
@@ -1273,6 +1385,63 @@
     getSelectedAgentInfo() {
       const ag = this.selectedAgent;
       if (!ag) return null;
+      if (ag.isPfHauler && ag.haulerRef) {
+        const h = ag.haulerRef;
+        ag.x = h.x; ag.y = h.y;
+        const vm = h.vehicleMode || (h.isMedieval ? 'horse_cart' : 'truck');
+        const totalM = Math.max(1, Math.round((h.path && h.path.totalLen) || 100));
+        const traveledM = Math.max(0, Math.min(totalM, Math.round(h.dist || 0)));
+        const remainingM = Math.max(0, totalM - traveledM);
+        const progressPct = Math.max(0, Math.min(100, Math.round((traveledM / totalM) * 100)));
+        const isRet = Boolean(h.dir === -1 || h.returningToDepot);
+        const baseKmh = vm === 'truck' ? 60 : (vm === 'horse_cart' ? 14 : 5);
+        const speedKmh = +(h.onRoad ? baseKmh : baseKmh * 0.5).toFixed(1);
+        const speedMps = +(speedKmh / 3.6).toFixed(2);
+        const icon = vm === 'truck' ? '🚚' : (vm === 'horse_cart' ? '🐎' : '🚶');
+        const mLabel = vm === 'truck' ? `${ag.pfLabelPrefix}卡车` : (vm === 'horse_cart' ? `${ag.pfLabelPrefix}马车` : `${ag.pfLabelPrefix}搬运工`);
+        const color = vm === 'truck' ? '#f97316' : (vm === 'horse_cart' ? '#f59e0b' : '#f472b6');
+        const originName = ag.pfKind === 'raw' ? (isRet ? '玩家工业区仓库' : (h.townLabel || '外围资源小镇'))
+          : (ag.pfKind === 'build' ? (isRet ? '道路施工工地' : '玩家工业区建材仓') : (isRet ? '城区商业配送点' : '玩家工业区日用品仓'));
+        const destName = ag.pfKind === 'raw' ? (isRet ? (h.townLabel || '外围资源小镇') : '玩家工业区仓库')
+          : (ag.pfKind === 'build' ? (isRet ? '玩家工业区建材仓' : '道路施工工地') : (isRet ? '玩家工业区日用品仓' : '城区商业配送点'));
+        const cargoMeta = ag.pfKind === 'goods' ? `余货 ${(h.cargoLeft || 0).toFixed(1)}t`
+          : (h.cargoCap ? `额定载重 ${h.cargoCap}t` : '实时货运中');
+        const ed = (h._trafficEdgeId >= 0 && this.edges[h._trafficEdgeId]) ? this.edges[h._trafficEdgeId] : null;
+        const vc = ed ? (ed.displayVC !== undefined ? ed.displayVC : (ed.vc || 0)) : 0.22;
+        const congLabel = vc < 0.40 ? '畅通' : (vc < 0.78 ? '缓行' : (vc < 1.12 ? '拥堵' : '严重堵车'));
+        const congColor = vc < 0.40 ? '#4ade80' : (vc < 0.78 ? '#facc15' : (vc < 1.12 ? '#fb923c' : '#f87171'));
+        return {
+          id: ag.id,
+          mode: ag.mode,
+          modeLabel: mLabel,
+          modeIcon: icon,
+          color,
+          state: isRet ? 'returning' : 'going',
+          stateLabel: isRet ? '◀ 空车返航中' : '▶ 满载货运中',
+          originName,
+          originMeta: cargoMeta,
+          destName,
+          destMeta: h.onRoad ? '沿市政道路行驶' : '无路草地越野（速度÷2）',
+          homeName: originName,
+          workName: destName,
+          traveledM,
+          remainingM,
+          totalM,
+          progressPct,
+          remainingEdges: (h.path && h.path.pts) ? Math.max(1, h.path.pts.length - 1) : 1,
+          totalEdges: (h.path && h.path.pts) ? h.path.pts.length : 1,
+          curRoadVC: +vc.toFixed(2),
+          congLabel,
+          congColor,
+          speedKmh,
+          speedMps,
+          onRoad: Boolean(h.onRoad),
+          nearbyCount: this.nearbyCandidates ? this.nearbyCandidates.length : 1,
+          nearbyIdx: this.nearbyIdx || 0,
+          followSelected: this.followSelected,
+          isPfHauler: true,
+        };
+      }
       const isReturn = (ag.state === 'returning' || ag.state === 'at_home' || ag.state === 'resting');
       const segs = ag.activeSegs || [];
       const originZone = isReturn ? ag.workZone : ag.homeZone;
@@ -1300,7 +1469,10 @@
       const congColor = vc < 0.40 ? '#4ade80' : (vc < 0.78 ? '#facc15' : (vc < 1.12 ? '#fb923c' : '#f87171'));
       const speedKmh = ag.mode === 'ped'
         ? 5
-        : Math.round((curSeg ? curSeg.speed : 10) * (ag.mode === 'truck' ? 2.8 : 3.6));
+        : (ag.mode === 'truck'
+          ? (ag.isMedievalCart ? 14 : Math.min(85, Math.round((curSeg ? curSeg.speed : 16.67) * 3.6)))
+          : Math.round((curSeg ? curSeg.speed : 16.67) * 3.6));
+      const speedMps = +(speedKmh / 3.6).toFixed(2);
 
       const modeMap = {
         car: { label: '私家车', icon: '🟢', color: '#38bdf8' },
@@ -1341,6 +1513,8 @@
         congLabel,
         congColor,
         speedKmh,
+        speedMps,
+        onRoad: true,
         tripsCompleted: ag.tripsCompleted || 0,
         stayTimer: 0,
         x: ag.x,
@@ -1388,17 +1562,22 @@
 
     step(sim, dtRealSec, speedMult = 1, isGlobalPaused = false) {
       if (!this.enabled || !sim) return;
-      const dt = Math.min(0.08, Math.max(0.008, dtRealSec || 0.016));
+      const dt = Math.min(0.25, Math.max(0.004, dtRealSec || 0.016)); // OPEN-37 / RL42: 与主循环墙钟 dt 对齐，严禁截断丢时
       const isHalted = Boolean(isGlobalPaused || this.frozen || Number(speedMult) <= 0);
       const sp = isHalted ? 0 : Math.max(1, Number(speedMult) || 1);
-      const effMult = isHalted ? 0 : (Math.pow(sp, 0.92) * 1.65);
+      // OPEN-36 / RL41: 双轨独立时间体系
+      // - 轨道1（实体物理时间）：dtEntitySec = dt * sp（1× 严格等于 1:1 现实物理速度，不乘星球天 120×）
+      // - 轨道2（星球天时钟）：由 sim.stepGameMinutes(dt * sp * 2) 独立驱动（1× = 1s:2min，12分钟=1星球天）
+      const ENTITY_TIME_SCALE = 20; // OPEN-40 / RL45: 实体速度时间系统固定为现实的 20 倍速 (1:20)，与昼夜钟 (1:120) 及日历钟彻底解耦
+      const dtEntitySec = isHalted ? 0 : (dt * sp * ENTITY_TIME_SCALE);
       this._speedMult = sp;
-      this._dtTraffic = isHalted ? 0 : (dt * effMult);
-      this._simClock += this._dtTraffic;
+      this._dtEntitySec = dtEntitySec;
+      this._dtGameSec = dtEntitySec;
+      this._dtPed = dtEntitySec;
+      this._dtTraffic = dtEntitySec;
+      this._simClock += dtEntitySec;
       if (!isHalted) this._realClock += dt;
-      // 施工与仓储物流时钟随倍速线性同步推进（绝不跳过建材，只是让真实运料车与工人同步加速！）
-      const dtLogistics = isHalted ? 0 : (dt * Math.max(1, sp) * 1.15);
-      if (sim.playerFactory && sim.playerFactory.stepLogistics) sim.playerFactory.stepLogistics(sim, dtLogistics, isHalted);
+      if (sim.playerFactory && sim.playerFactory.stepLogistics) sim.playerFactory.stepLogistics(sim, dtEntitySec, isHalted, dtEntitySec);
 
       // Speed-adaptive diurnal wave
       const targetAmp = sp <= 5 ? 0.25 : 0.0;
@@ -1418,10 +1597,23 @@
         const workPool = this.atWorkPool;
 
         // A. 推进当前真正在路上的活跃池 `onRoad[]`（到站即 O(1) 进楼释放）
+        // OPEN-22 / RL34: 每步衰减并实时统计每条道路的真实在途实体车数量（严禁空路显示拥堵！）
+        const decay = Math.exp(-dt * 0.45);
+        for (let ei = 0; ei < this.edges.length; ei++) {
+          const ed = this.edges[ei];
+          ed.liveVehCount = 0;
+          ed.liveVehEMA = (ed.liveVehEMA || 0) * decay;
+        }
         for (let i = onRoad.length - 1; i >= 0; i--) {
           const ag = onRoad[i];
-          const segs = ag.activeSegs;
+          let segs = ag.activeSegs;
           let s = segs && segs[ag.edgeIdx];
+          // OPEN-21 / RL34: 若路网刷新导致当前段临时失效，先原地重绑定路线继续行走，绝不半路凭空消失！
+          if (!s && ag.edgeIdx === 0) {
+            this._refreshAgentLegOnDeparture(ag);
+            segs = ag.activeSegs;
+            s = segs && segs[ag.edgeIdx];
+          }
           if (!s) {
             const toWork = (ag.state === 'going');
             ag.state = toWork ? 'at_work' : 'at_home';
@@ -1432,11 +1624,25 @@
             continue;
           }
 
-          const vBase = ag.mode === 'ped' ? 4.2 : (ag.mode === 'truck' ? s.speed * 1.45 : s.speed * 1.85);
-          ag.sOnEdge += vBase * dtMove;
+          // OPEN-36 / RL41: 1× 严格 1:1 真实物理速度（行人 5km/h=1.389m/s, 马车 14km/h=3.889m/s, 普路小车 60km/h=16.67m/s, 高速小车 100km/h=27.78m/s, 卡车 60/85km/h）
+          const isHwSeg = (s.tier === 'highway');
+          const vBase = ag.mode === 'ped'
+            ? 1.389
+            : (ag.isMedievalCart
+              ? 3.889
+              : (ag.mode === 'truck'
+                ? (isHwSeg ? 23.61 : 16.67)
+                : (isHwSeg ? 27.78 : Math.min(16.67, Math.max(13.89, s.speed || 16.67)))));
+          const stepDt = this._dtEntitySec || dtMove;
+          ag.sOnEdge += vBase * stepDt;
+          if (ag.mode !== 'ped' && s.edgeId !== undefined && this.edges[s.edgeId]) {
+            const ed = this.edges[s.edgeId];
+            ed.liveVehCount = (ed.liveVehCount || 0) + 1;
+            ed.liveVehEMA = Math.min(12, Math.max(ed.liveVehEMA || 0, ed.liveVehCount));
+          }
 
           let hopGuard = 0;
-          while (s && ag.sOnEdge >= s.len && hopGuard < 24) {
+          while (s && ag.sOnEdge >= s.len && hopGuard < 160) {
             ag.sOnEdge -= s.len;
             ag.edgeIdx++;
             hopGuard++;
@@ -1465,9 +1671,10 @@
           }
 
           if (s) {
-            const t = Math.max(0, Math.min(1, ag.sOnEdge / Math.max(1, s.len)));
+            const t = Math.max(0, Math.min(1, ag.sOnEdge / Math.max(1e-4, s.len)));
             ag.x = s.ax + s.dx * s.len * t;
             ag.y = s.ay + s.dy * s.len * t;
+            ag.curTier = s.tier || 'minor';
           }
         }
 
@@ -1507,6 +1714,43 @@
         this.stats.onRoadCount = onRoad.length;
         this.stats.totalAgents = onRoad.length;
         this.stats.bucketScanned = 0; // 严格 O(1)：每帧室内遍历数恒为 0！
+        // OPEN-22: 把工业物流卡车/马车也计入所在道路的实时车流，同时刷新选中工业车的坐标
+        const pf = sim && sim.playerFactory;
+        if (pf && pf.active && this.edges.length) {
+          const allH = [pf.rawHaulers, pf.buildHaulers, pf.goodsDistHaulers];
+          for (let li = 0; li < allH.length; li++) {
+            const list = allH[li];
+            if (!list || !list.length) continue;
+            for (let hi = 0; hi < list.length; hi++) {
+              const h = list[hi];
+              if (!h || h.vehicleMode === 'porter' || !Number.isFinite(h.x)) continue;
+              // 轻量绑定：优先复用上次命中的边，超距再做一次快速抽样匹配
+              let eid = h._trafficEdgeId;
+              if (eid === undefined || !this.edges[eid] || Math.hypot(h.x - this.edges[eid].ax, h.y - this.edges[eid].ay) > (this.edges[eid].len + 65)) {
+                let bestD = 95, bestE = -1;
+                const stride = this.edges.length > 2500 ? Math.ceil(this.edges.length / 1800) : 1;
+                for (let ei = 0; ei < this.edges.length; ei += stride) {
+                  const ed = this.edges[ei];
+                  const mx = (ed.ax + ed.bx) * 0.5, my = (ed.ay + ed.by) * 0.5;
+                  const d = Math.hypot(h.x - mx, h.y - my);
+                  if (d < bestD) { bestD = d; bestE = ei; }
+                }
+                eid = bestE;
+                h._trafficEdgeId = eid;
+              }
+              if (eid >= 0 && this.edges[eid]) {
+                const ed = this.edges[eid];
+                ed.liveVehCount = (ed.liveVehCount || 0) + 1;
+                ed.liveVehEMA = Math.min(12, Math.max(ed.liveVehEMA || 0, ed.liveVehCount));
+              }
+            }
+          }
+        }
+        if (this.selectedAgent && this.selectedAgent.isPfHauler && this.selectedAgent.haulerRef) {
+          const hr = this.selectedAgent.haulerRef;
+          this.selectedAgent.x = hr.x;
+          this.selectedAgent.y = hr.y;
+        }
         this.stats.lastStepMs = +(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - tStep0).toFixed(3);
       }
 
@@ -1545,19 +1789,32 @@
       const built = (sim.stats && sim.stats.builtSegs) || 0;
       const hwCnt = (sim.timedHighways && sim.timedHighways.length) || 0;
       const isMed = Boolean(sim.isMedieval);
-      if (built !== this._lastBuiltSegs || hwCnt !== this._lastHwCount) {
+      const carReadyNow = Boolean(!isMed && sim.tech && sim.tech.hasUnlocked('e3_mine2') && sim.economy && sim.economy.craftedFleet && (sim.economy.craftedFleet.car || 0) >= 8);
+      const carStateChanged = (carReadyNow !== Boolean(this._lastCarReady));
+      if (built !== this._lastBuiltSegs || hwCnt !== this._lastHwCount || carStateChanged) {
         this._computePopulationAndCarRate(sim);
+        // RL33: 汽车刚投产时立刻为已有走廊注入基础 carFlow 并同步放行首批私家车，无需苦等几十帧 Shadow 重建！
+        if (carReadyNow && carStateChanged && this.tripRoutes && this.tripRoutes.length) {
+          for (let ri = 0; ri < this.tripRoutes.length; ri++) {
+            const rt = this.tripRoutes[ri];
+            if (rt && !(rt.carFlow > 0.2)) {
+              rt.carFlow = Math.max(2.0, (rt.pedFlow || 0) * 0.35 + (rt.truckFlow || 0) * 0.5);
+            }
+          }
+          this._syncContinuousTripAgents(this.tripRoutes, this.stats.hasHighways, isMed, sim);
+        }
       }
       const needInitial = (this.edges.length === 0 && built >= 6);
       const segDelta = Math.abs(built - this._lastBuiltSegs);
-      const rebuildSegTh = built > 2500 ? Math.max(240, this._lastBuiltSegs * 0.14) : Math.max(180, this._lastBuiltSegs * 0.12);
-      const rebuildCooldownMs = built > 2500 ? 6000 : 4000;
-      if (needInitial || this._lastBuiltSegs < 0 || isMed !== this._lastEraFlag || hwCnt !== this._lastHwCount || segDelta >= rebuildSegTh) {
+      const rebuildSegTh = built > 4000 ? Math.max(600, this._lastBuiltSegs * 0.22) : (built > 2500 ? Math.max(300, this._lastBuiltSegs * 0.16) : Math.max(180, this._lastBuiltSegs * 0.12));
+      const rebuildCooldownMs = built > 4000 ? 12000 : (built > 2500 ? 7500 : 4000);
+      if (needInitial || this._lastBuiltSegs < 0 || isMed !== this._lastEraFlag || hwCnt !== this._lastHwCount || carStateChanged || segDelta >= rebuildSegTh) {
         const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-        if (!this._shadow && (needInitial || now - this._lastRebuildTime > rebuildCooldownMs || this._lastBuiltSegs < 0)) {
+        if (!this._shadow && (needInitial || carStateChanged || now - this._lastRebuildTime > rebuildCooldownMs || this._lastBuiltSegs < 0)) {
           this._lastBuiltSegs = built;
           this._lastHwCount = hwCnt;
           this._lastEraFlag = isMed;
+          this._lastCarReady = carReadyNow;
           this._lastRebuildTime = now;
           this._msaDirty = true;
         }
@@ -1576,7 +1833,7 @@
           this._runShadowDijkstra(sh, sh.cursor);
           sh.cursor++;
           const elapsed = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - tStart;
-          if (elapsed >= 4.2) break;
+          if (elapsed >= 2.2) break;
         }
 
         if (sh.cursor >= sh.zones.length) {
@@ -1761,11 +2018,23 @@
           `rgba(239, 68, 68, ${alpha})`,
         ];
         const groups = {};
+        let phantomCong = 0;
+        let liveCong = 0;
         for (let i = 0; i < this.edges.length; i++) {
           const e = this.edges[i];
-          if (!fullHeatmap && e.pcuFlow < 20) continue;
+          const liveEMA = e.liveVehEMA || 0;
+          const rawV = e.effVC !== undefined ? e.effVC : (e.vc || 0);
+          // OPEN-22 / RL34: 真实有车才允许显示缓行/拥堵！空路(liveVehEMA < 0.15)严禁涂成黄/橙/红假堵车！
+          const v = liveEMA < 0.15
+            ? Math.min(0.28, rawV * 0.25)
+            : Math.min(1.45, Math.max(0.38 + liveEMA * 0.22, Math.min(rawV, 0.55 + liveEMA * 0.28)));
+          e.displayVC = v;
+          if (v >= 0.40) {
+            if (liveEMA < 0.15) phantomCong++;
+            else liveCong++;
+          }
+          if (!fullHeatmap && liveEMA < 0.15 && e.pcuFlow < 20) continue;
           if (Math.max(e.ax, e.bx) < vx0 || Math.min(e.ax, e.bx) > vx1 || Math.max(e.ay, e.by) < vy0 || Math.min(e.ay, e.by) > vy1) continue;
-          const v = e.effVC !== undefined ? e.effVC : e.vc;
           const b = v < 0.40 ? 0 : (v < 0.78 ? 1 : (v < 1.12 ? 2 : 3));
           const tKey = tierW[e.tier] ? e.tier : 'minor';
           const gk = `${tKey}_${b}`;
@@ -1801,11 +2070,13 @@
 
       if (lodLevel >= 1 && this.tripAgents.length) {
         const showPeds = (lodLevel >= 2);
-        const stepStride = lodLevel === 1 ? 2 : 1; // LOD 1 中景适度抽稀，LOD 2 全量展示
-        for (let i = 0; i < this.tripAgents.length; i += stepStride) {
+        const lod1Half = (lodLevel === 1);
+        for (let i = 0; i < this.tripAgents.length; i++) {
           const ag = this.tripAgents[i];
-          if (ag.state === 'at_work' || ag.state === 'at_home' || ag.state === 'staying' || ag.state === 'resting') continue; // 正在室内上班/购物/卸货！
+          if (ag.state === 'at_work' || ag.state === 'at_home' || ag.state === 'staying' || ag.state === 'resting') continue;
           if (ag.mode === 'ped' && !showPeds) continue;
+          // OPEN-26 / RL35: 按终身不变的 ag.id 奇偶抽稀，绝不按数组下标步进，彻底根除 O(1) swap-remove 引起的高频闪烁！
+          if (lod1Half && ag.id !== this.selectedAgentId && (ag.id & 1) !== 0) continue;
           // v10.8.0 严禁在被当前视图层级隐藏的道路上绘制行人/车辆（彻底根除空地虚空走人！）
           const vStage = (renderer && typeof renderer.viewStage === 'number') ? renderer.viewStage : 3;
           if (vStage < 3 && ag.curTier === 'minor') continue;
@@ -1943,7 +2214,9 @@
           if (totalLen < 200) continue;
           const nTrains = Math.min(craftedLocos - trainCount, Math.max(1, Math.min(3, Math.round(totalLen / 2400))));
           for (let ti = 0; ti < nTrains; ti++) {
-            const rawDist = (this._simClock * 68 + (ti / nTrains) * totalLen + li * 370) % (totalLen * 2);
+            // OPEN-36 / RL41: 1× 实体真实火车速度（现代 150km/h=41.67m/s, 早期蒸汽 80km/h=22.22m/s）× 实体秒 _simClock
+            const trainSpdMps = (sim && sim.tech && (sim.tech.hasUnlocked('e3_oil') || sim.tech.hasUnlocked('e2_power1'))) ? 41.67 : 22.22;
+            const rawDist = (this._simClock * trainSpdMps + (ti / nTrains) * totalLen + li * 370) % (totalLen * 2);
             const dist = rawDist <= totalLen ? rawDist : (2 * totalLen - rawDist);
             const pose = this._samplePolyline(pts, dist);
             if (!pose || pose.x < vx0 - 150 || pose.x > vx1 + 150 || pose.y < vy0 - 150 || pose.y > vy1 + 150) continue;
@@ -1977,7 +2250,9 @@
           if (totalLen < 200) continue;
           const nShips = Math.min(craftedShips - shipCount, lane.kind === 'external' ? 2 : 1);
           for (let si = 0; si < nShips; si++) {
-            const rawDist = (this._simClock * 32 + (si / nShips) * totalLen + li * 420) % (totalLen * 2);
+            // OPEN-36 / RL41: 1× 实体真实轮船速度（35km/h ≈ 18.9节 = 9.722m/s）× 实体秒 _simClock
+            const shipSpdMps = 9.722;
+            const rawDist = (this._simClock * shipSpdMps + (si / nShips) * totalLen + li * 420) % (totalLen * 2);
             const dist = rawDist <= totalLen ? rawDist : (2 * totalLen - rawDist);
             const pose = this._samplePolyline(pts, dist);
             if (!pose || pose.x < vx0 - 150 || pose.x > vx1 + 150 || pose.y < vy0 - 150 || pose.y > vy1 + 150) continue;
@@ -2048,6 +2323,33 @@
 
       const ag = this.selectedAgent;
       if (!ag) return;
+      if (ag.isPfHauler && ag.haulerRef) {
+        const h = ag.haulerRef;
+        ag.x = h.x; ag.y = h.y;
+        ctx.save();
+        if (h.path && h.path.pts && h.path.pts.length >= 2) {
+          ctx.beginPath();
+          for (let pi = 0; pi < h.path.pts.length; pi++) {
+            const sp = renderer.worldToScreen(h.path.pts[pi].x, h.path.pts[pi].y);
+            if (pi === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+          }
+          ctx.strokeStyle = 'rgba(249, 115, 22, 0.85)';
+          const _z = (renderer && renderer.cam) ? renderer.cam.zoom : 0.5;
+          ctx.lineWidth = Math.max(2.5, 4.0 * _z);
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        const spH = renderer.worldToScreen(h.x, h.y);
+        const pulse = 11 + 3.5 * Math.sin(this._realClock * 5.0);
+        ctx.beginPath();
+        ctx.arc(spH.x, spH.y, pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
       const isIndoors = (ag.state === 'at_work' || ag.state === 'at_home' || ag.state === 'staying' || ag.state === 'resting');
       if (isIndoors) {
         const spIn = renderer.worldToScreen(ag.x, ag.y);

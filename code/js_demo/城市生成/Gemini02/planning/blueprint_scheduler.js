@@ -62,6 +62,12 @@
       this.orphanMinorBlockedCount = 0;
       this._stallMonths = 0;
       this._selfHealCount = 0;
+      this._selfHealCells = new Set();
+      this._lastSelfHealMonth = -99;
+      this._lastZeroRefreshSkel = -1;
+      this._lastZeroRefreshMonth = -99;
+      this._dormantWakeSig = '';
+      this._cityBuildoutComplete = false;
       this._sectorRunBias = new Array(NUM_SECTORS).fill(0);
     }
 
@@ -85,6 +91,12 @@
       this.batchId = 1;
       this._stallMonths = 0;
       this._selfHealCount = 0;
+      if (this._selfHealCells) this._selfHealCells.clear(); else this._selfHealCells = new Set();
+      this._lastSelfHealMonth = -99;
+      this._lastZeroRefreshSkel = -1;
+      this._lastZeroRefreshMonth = -99;
+      this._dormantWakeSig = '';
+      this._cityBuildoutComplete = false;
     }
 
     getSectorIndex(x, y) {
@@ -175,42 +187,74 @@
 
       const radM = isMedieval ? 130 : 235;
       const radM2 = radM * radM;
+      const invRad = 1 / radM;
+      // 空间哈希索引全部已建 1/2 级骨架锚点：将 O(10,000) 线性遍历降至 O(1) 3×3 邻格查表，100% 几何等价！
+      const skelGrid = new Map();
+      for (let i = 0; i < skelAnchors.length; i++) {
+        const a = skelAnchors[i];
+        const k = ((Math.floor(a.x * invRad) + 4096) << 13) | (Math.floor(a.y * invRad) + 4096);
+        let b = skelGrid.get(k);
+        if (!b) { b = []; skelGrid.set(k, b); }
+        b.push(a);
+      }
       // v10.7.0 提高一/二级骨架占比（目标 >= 35%~45%），三级路严格作为二级大格内部填充，对齐 v9.26！
       // v10.8.0 双向均衡配比：确保一/二级骨架占 35%~55%、三级街区填充占 45%~65%！
       const targetMin = isMedieval ? 0.54 : 0.68;
       const targetMax = isMedieval ? 0.68 : 0.72;
 
+      const radCache = new Map();
       const isRadiatedBySkel = (grp, extraAnchors) => {
+        const useCache = !extraAnchors || extraAnchors.length === 0;
+        if (useCache) {
+          const hit = radCache.get(grp.id);
+          if (hit !== undefined) return hit;
+        }
         const pts = [grp.mid, grp.firstPt, grp.lastPt];
-        for (let p = 0; p < pts.length; p++) {
+        let ok = false;
+        outerRad: for (let p = 0; p < pts.length; p++) {
           const pt = pts[p];
           if (!pt) continue;
-          for (let i = 0; i < extraAnchors.length; i++) {
-            const dx = pt.x - extraAnchors[i].x, dy = pt.y - extraAnchors[i].y;
-            if (dx * dx + dy * dy <= radM2) return true;
+          if (extraAnchors && extraAnchors.length) {
+            for (let i = 0; i < extraAnchors.length; i++) {
+              const dx = pt.x - extraAnchors[i].x, dy = pt.y - extraAnchors[i].y;
+              if (dx * dx + dy * dy <= radM2) { ok = true; break outerRad; }
+            }
           }
-          for (let i = 0; i < skelAnchors.length; i++) {
-            const dx = pt.x - skelAnchors[i].x, dy = pt.y - skelAnchors[i].y;
-            if (dx * dx + dy * dy <= radM2) return true;
+          const gx = Math.floor(pt.x * invRad), gy = Math.floor(pt.y * invRad);
+          for (let ox = -1; ox <= 1; ox++) {
+            const hi = (gx + ox + 4096) << 13;
+            for (let oy = -1; oy <= 1; oy++) {
+              const bucket = skelGrid.get(hi | (gy + oy + 4096));
+              if (!bucket) continue;
+              for (let i = 0; i < bucket.length; i++) {
+                const dx = pt.x - bucket[i].x, dy = pt.y - bucket[i].y;
+                if (dx * dx + dy * dy <= radM2) { ok = true; break outerRad; }
+              }
+            }
           }
         }
-        return false;
+        if (useCache) radCache.set(grp.id, ok);
+        return ok;
       };
 
       // 按距核心中心由近及远排序（由内往外！）
       // v10.5.0 主城区成熟度 < 65% 时自然优先排主城区(<=2400m)蓝图；>= 65% 后再向新区爆发铺开
       const mainMat = (!isMedieval && typeof sim.getMainCityMaturity === 'function') ? sim.getMainCityMaturity() : null;
       const prioritizeMain = Boolean(mainMat && (!mainMat.readyForSubcenters || (mainMat.pct || 0) < 0.90));
-      unreleasedGroups.sort((a, b) => {
-        if (prioritizeMain) {
-          const aMain = Math.hypot(a.mid.x - hub0.x, a.mid.y - hub0.y) <= 2850 ? 0 : 1;
-          const bMain = Math.hypot(b.mid.x - hub0.x, b.mid.y - hub0.y) <= 2850 ? 0 : 1;
-          if (aMain !== bMain) return aMain - bMain;
+      if (prioritizeMain) {
+        const mainR2 = 2850 * 2850;
+        for (let i = 0; i < unreleasedGroups.length; i++) {
+          const g = unreleasedGroups[i];
+          const dx = g.mid.x - hub0.x, dy = g.mid.y - hub0.y;
+          g._inMain2850 = (dx * dx + dy * dy <= mainR2) ? 0 : 1;
         }
+      }
+      unreleasedGroups.sort((a, b) => {
+        if (prioritizeMain && a._inMain2850 !== b._inMain2850) return a._inMain2850 - b._inMain2850;
         return a.distToCore - b.distToCore;
       });
       const zm = sim.zoningMap;
-      const hasZoningData = Boolean(zm && zm.canBuildMinorAt && zm.polygons && zm.polygons.length > 0);
+      let hasZoningData = Boolean(zm && zm.canBuildMinorAt && zm.polygons && zm.polygons.length > 0);
       const isMinorSegAllowedStrict = (s) => {
         if (!s || !s.a || !s.b) return false;
         const smx = (s.a.x + s.b.x) * 0.5, smy = (s.a.y + s.b.y) * 0.5;
@@ -223,13 +267,18 @@
         }
         return true;
       };
+      const zoneCache = new Map();
       const isMinorAllowedByZone = (g) => {
         // v11.0.0 逐段一致性校验：与释放循环完全同源，杜绝「选出整组但逐段全被拒」的 0 蓝图假死锁！
         if (!g || !g.segs || !g.segs.length) return false;
+        const hit = zoneCache.get(g.id);
+        if (hit !== undefined) return hit;
+        let ok = false;
         for (let si = 0; si < g.segs.length; si++) {
-          if (isMinorSegAllowedStrict(g.segs[si])) return true;
+          if (isMinorSegAllowedStrict(g.segs[si])) { ok = true; break; }
         }
-        return false;
+        zoneCache.set(g.id, ok);
+        return ok;
       };
 
       const isOpening = (this.microBatchIndex === 0);
@@ -325,41 +374,90 @@
           addGroup(picked);
         }
 
-        // v10.9.0 RL13 根治 T09 零蓝图死锁自愈：
-        // 若 chosen === 0，先强制刷新 DCEL 区划与辐射场重试；若仍因缺少二级骨架导致大片紫色三级被锁死，
-        // 则在该片区中心主动补建正交二级骨架（绝不违规放行野蛮三级路）！
+        // [OPEN-14 / OPEN-15 根治] T09~T11 零蓝图死锁自愈 + 限频 DCEL 刷新 + 不可闭合外缘紫图非破坏性休眠池！
         if (chosen.length === 0) {
-          if (sim.zoningMap && sim.zoningMap.updateFromSim) sim.zoningMap.updateFromSim(sim, true);
-          if (sim.skelCoverage && sim.skelCoverage.update) sim.skelCoverage.update(sim, true);
+          const nowM = sim.totalMonths || 0;
+          const skelNow = (sim._archivedSkeletonCount || 0) + (sim._builtSkeletonCount || 0);
+          // 严禁在死锁/完工稳态下每帧无脑 force=true 重算 DCEL（此前在 50x 下造成 123ms/帧卡顿！）
+          const needForceZm = (skelNow !== this._lastZeroRefreshSkel) || ((nowM - (this._lastZeroRefreshMonth || -99)) >= 12);
+          if (needForceZm) {
+            this._lastZeroRefreshSkel = skelNow;
+            this._lastZeroRefreshMonth = nowM;
+            if (sim.zoningMap && sim.zoningMap.updateFromSim) {
+              sim.zoningMap.updateFromSim(sim, true);
+              hasZoningData = Boolean(zm && zm.canBuildMinorAt && zm.polygons && zm.polygons.length > 0);
+              zoneCache.clear();
+            }
+            if (sim.skelCoverage && sim.skelCoverage.rebuildFromSim) sim.skelCoverage.rebuildFromSim(sim);
+          }
           if (skelCands.length > 0) {
             addGroup(skelCands[0]);
           } else if (minorCands.length > 0) {
             const validMinor = minorCands.find((g) => isRadiatedBySkel(g, []) && isMinorAllowedByZone(g));
             if (validMinor) {
               addGroup(validMinor);
-            } else if (!isMedieval && this._stallMonths >= 4 && (this._selfHealCount || 0) < 6 && sim.gen && sim.gen._hCfgs && typeof sim._ingestPlanned === 'function') {
-              this._selfHealCount = (this._selfHealCount || 0) + 1;
-              // 自愈：在被锁死的紫色无骨架区域中心补充二级主干+次干闭合种子，打破 0 蓝图死锁！
-              const seedTarget = minorCands[0].mid;
-              sim.gen._hCfgs.major.maxRoads += 20;
-              sim.gen._hCfgs.arterial.maxRoads += 40;
-              sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, true, 'major', true, 0);
-              sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, false, 'major', true, 0);
-              sim.gen._spawnHorizonStream(seedTarget.x + 65, seedTarget.y + 65, true, 'arterial', true, 0);
-              sim.gen._spawnHorizonStream(seedTarget.x - 65, seedTarget.y - 65, false, 'arterial', true, 0);
-              const extraSegs = sim.gen.expandHorizonTo(Math.max(sim.horizonR || 0.90, 0.95), sim.activeCorridors || []);
-              if (extraSegs && extraSegs.length) {
-                sim._ingestPlanned(extraSegs);
-                const newlySkel = extraSegs.filter((es) => es && (es.tier === 'major' || es.tier === 'arterial'));
-                for (const ns of newlySkel.slice(0, 60)) {
-                  ns._batchReleased = true;
-                  ns._ringLocked = false;
+            } else if (!isMedieval && this._stallMonths >= 4 && (this._selfHealCount || 0) < 24 && (nowM - (this._lastSelfHealMonth || -99)) >= 6 && sim.gen && sim.gen._hCfgs && typeof sim._ingestPlanned === 'function') {
+              if (!this._selfHealCells) this._selfHealCells = new Set();
+              // 按 600m 网格分区冷却自愈，突破旧版全局仅 6 次硬上限，确保全图各片区均可独立补种破锁！
+              let healGroup = null;
+              let healKey = null;
+              for (let mi = 0; mi < minorCands.length; mi++) {
+                const mc = minorCands[mi];
+                if (!mc || !mc.mid) continue;
+                const ck = `${Math.floor(mc.mid.x / 600)}_${Math.floor(mc.mid.y / 600)}`;
+                if (!this._selfHealCells.has(ck)) { healGroup = mc; healKey = ck; break; }
+              }
+              if (healGroup) {
+                this._selfHealCells.add(healKey);
+                this._selfHealCount = (this._selfHealCount || 0) + 1;
+                this._lastSelfHealMonth = nowM;
+                const seedTarget = healGroup.mid;
+                sim.gen._hCfgs.major.maxRoads += 16;
+                sim.gen._hCfgs.arterial.maxRoads += 32;
+                sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, true, 'major', true, 0);
+                sim.gen._spawnHorizonStream(seedTarget.x, seedTarget.y, false, 'major', true, 0);
+                sim.gen._spawnHorizonStream(seedTarget.x + 65, seedTarget.y + 65, true, 'arterial', true, 0);
+                sim.gen._spawnHorizonStream(seedTarget.x - 65, seedTarget.y - 65, false, 'arterial', true, 0);
+                const extraSegs = sim.gen.expandHorizonTo(Math.max(sim.horizonR || 0.90, 0.95), sim.activeCorridors || []);
+                if (extraSegs && extraSegs.length) {
+                  sim._ingestPlanned(extraSegs);
+                  const newlySkel = extraSegs.filter((es) => es && (es.tier === 'major' || es.tier === 'arterial'));
+                  for (const ns of newlySkel.slice(0, 60)) {
+                    if (!ns._batchReleased) { ns._batchReleased = true; ns._releasedMonth = sim.totalMonths || 0; }
+                    ns._ringLocked = false;
+                  }
+                  if (newlySkel.length > 0) {
+                    this.microBatchIndex++;
+                    this.currentBatchSegs = newlySkel.slice(0, 60);
+                    this.lastBatchCompletionPct = 0;
+                    return this.currentBatchSegs.length;
+                  }
                 }
-                if (newlySkel.length > 0) {
-                  this.microBatchIndex++;
-                  this.currentBatchSegs = newlySkel.slice(0, 60);
-                  this.lastBatchCompletionPct = 0;
-                  return this.currentBatchSegs.length;
+              }
+            }
+            // [OPEN-14 / OPEN-15] 若已到达终局波前(builtR>=0.88)且经自愈后仍无任何合法可释放骨架/三级路，
+            // 将外缘孤立不可闭合紫段移入非破坏性休眠池 _dormantPlannedSegments（绝不删 plannedSegments，RL1/RL5 零作弊！），
+            // 待区划或骨架变动时自动唤醒，彻底消除 T11 每帧空扫 5,876 段与 1,446 月停滞！
+            if (chosen.length === 0 && !isMedieval && (sim.builtR || 0) >= 0.88 && this._stallMonths >= 6 && sim.activePlannedSegments) {
+              const curEraId = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : '';
+              const healExhausted = (this._selfHealCount || 0) >= 24 || curEraId === 'T11';
+              if (healExhausted) {
+                if (!sim._dormantPlannedSegments) sim._dormantPlannedSegments = [];
+                const sleepSet = new Set();
+                for (let mi = 0; mi < minorCands.length; mi++) {
+                  const segsM = minorCands[mi].segs || [];
+                  for (let si = 0; si < segsM.length; si++) sleepSet.add(segsM[si]);
+                }
+                if (sleepSet.size > 0) {
+                  const actArr = sim.activePlannedSegments;
+                  for (let ai = actArr.length - 1; ai >= 0; ai--) {
+                    if (sleepSet.has(actArr[ai])) {
+                      sim._dormantPlannedSegments.push(actArr[ai]);
+                      actArr[ai] = actArr[actArr.length - 1];
+                      actArr.pop();
+                    }
+                  }
+                  this._dormantWakeSig = `${(zm && zm.version) || 0}|${skelNow}|${sim._cacheEpoch || 0}|${Math.round((sim.builtR || 0) * 100)}`;
                 }
               }
             }
@@ -382,14 +480,14 @@
             }
             s._zoningApprovedAtRelease = true;
           }
-          s._batchReleased = true;
+          if (!s._batchReleased) { s._batchReleased = true; s._releasedMonth = sim.totalMonths || 0; }
           s._ringLocked = false;
           newlyReleased.push(s);
         }
       }
       if (newlyReleased.length === 0 && skelCands.length > 0) {
         for (const s of skelCands[0].segs) {
-          s._batchReleased = true;
+          if (!s._batchReleased) { s._batchReleased = true; s._releasedMonth = sim.totalMonths || 0; }
           s._ringLocked = false;
           newlyReleased.push(s);
         }
@@ -410,6 +508,20 @@
       const unreleasedByRoad = new Map();
       const hub0 = (this.field && this.field.hubs && this.field.hubs[0]) ? this.field.hubs[0] : { x: 0, y: 0 };
       const roadHasBuilt = sim._builtRoadIds || new Set();
+      // [OPEN-14 / OPEN-15] 若区划/骨架/波前有新变化，自动唤醒休眠外缘紫段重新参选
+      if (sim._dormantPlannedSegments && sim._dormantPlannedSegments.length > 0 && sim.activePlannedSegments) {
+        const skelNowW = (sim._archivedSkeletonCount || 0) + (sim._builtSkeletonCount || 0);
+        const curWakeSig = `${(sim.zoningMap && sim.zoningMap.version) || 0}|${skelNowW}|${sim._cacheEpoch || 0}|${Math.round((sim.builtR || 0) * 100)}`;
+        if (curWakeSig !== this._dormantWakeSig) {
+          for (let di = 0; di < sim._dormantPlannedSegments.length; di++) {
+            const ds = sim._dormantPlannedSegments[di];
+            if (ds && ds.state === 'planned') sim.activePlannedSegments.push(ds);
+          }
+          sim._dormantPlannedSegments.length = 0;
+          this._dormantWakeSig = curWakeSig;
+          this._cityBuildoutComplete = false;
+        }
+      }
       const active = sim.activePlannedSegments || sim.plannedSegments || [];
 
       // 计算当前已释放微批次的实际建成率（必须 >= 80% 才允许规划/释放下一微批次蓝图！）
@@ -426,6 +538,21 @@
 
       // 第一遍：清理无效段，并区分已释放段 vs 未释放段（含小镇核心十字路/引脚直通释放）
       const releasedActiveSegs = [];
+      const fld = this.field;
+      const hasDynamicZone = Boolean(
+        (fld && fld.playerPlan && fld.playerPlan.zones && fld.playerPlan.zones.length > 0)
+        || (fld && fld.recon && fld.recon.zones && fld.recon.zones.length > 0)
+      );
+      const pfRef = fld ? fld.playerFactoryRef : null;
+      const pfVer = (pfRef && pfRef.active)
+        ? (((pfRef.phase || 0) << 20) ^ ((pfRef.cx | 0) * 31) ^ ((pfRef.cy | 0) * 131) ^ ((pfRef.width | 0) << 6) ^ (pfRef.newIndustrialZone ? 0x5555 : 0) ^ (pfRef.oldIndustrialZone ? ((pfRef.oldIndustrialZone.width | 0) << 12) : 0))
+        : 0;
+      const tmFeatLen = (fld && fld.terrain && fld.terrain.features) ? fld.terrain.features.length : 0;
+      const bayAct = (fld && fld.terrain && fld.terrain.bayField && fld.terrain.bayField.active) ? 1 : 0;
+      const curPzVer = (pfVer ^ (tmFeatLen * 4099) ^ (bayAct << 28) ^ ((sim._cacheEpoch || 0) * 17) ^ 0x13572468) | 0;
+      const warActive = Boolean(sim && sim.warfare && sim.warfare.active && sim.warfare.isPointFrozenByOccupation);
+      const subs = (!isMedieval && sim.subcenters && sim.subcenters.length) ? sim.subcenters : null;
+      const hub0x = hub0.x, hub0y = hub0.y;
       for (let i = active.length - 1; i >= 0; i--) {
         if (window.PerfStats) window.PerfStats.schedScans++;
         const s = active[i];
@@ -440,11 +567,14 @@
           continue;
         }
         const mx = (s.a.x + s.b.x) * 0.5, my = (s.a.y + s.b.y) * 0.5;
-        if (sim && sim.warfare && sim.warfare.isPointFrozenByOccupation && sim.warfare.isPointFrozenByOccupation(mx, my)) continue;
-        if (this.field.inPlayerZone(mx, my, 4)) {
-          s.state = 'cancelled';
-          active[i] = active[active.length - 1]; active.pop();
-          continue;
+        if (warActive && sim.warfare.isPointFrozenByOccupation(mx, my)) continue;
+        if (hasDynamicZone || s._pzOkVer !== curPzVer) {
+          if (fld.inPlayerZone(mx, my, 4)) {
+            s.state = 'cancelled';
+            active[i] = active[active.length - 1]; active.pop();
+            continue;
+          }
+          if (!hasDynamicZone) s._pzOkVer = curPzVer;
         }
 
         const decision = filterSegmentFn(s, mx, my);
@@ -456,45 +586,59 @@
         if (decision !== 'buildable') continue;
 
         // v10.6.0-r2 防止 T06 远郊小镇联络道一次性 autoRelease 导致蓝色蓝图瞬间冲破 1200 段！
-        const distHub0 = Math.hypot(mx - hub0.x, my - hub0.y);
-        const minorCovOk = (s.tier !== 'minor') || ((!sim.skelCoverage || sim.skelCoverage.getCoverageAt(mx, my) >= 0.40) && (isMedieval || Boolean(sim.zoningMap && sim.zoningMap.canBuildMinorAt && sim.zoningMap.polygons && sim.zoningMap.polygons.length > 0 && sim.zoningMap.canBuildMinorAt(mx, my, sim.field))));
-        const autoRelease = Boolean(minorCovOk && (sim._fastOneShot || s.isTownCoreCross || (s.isTownAccessRoad && distHub0 <= 2400) || (s.road && s.road.isFactoryPinStub)));
-        if (autoRelease) { s._batchReleased = true; if (s.tier === 'minor') s._zoningApprovedAtRelease = true; }
+        // [PERF] 先判轻量 wantAuto 再判 minorCovOk，避免对 99.9% 不自动释放的三级段白跑 25 万次 getPolygonAt！
+        const wantAuto = Boolean(sim._fastOneShot || s.isTownCoreCross || (s.road && s.road.isFactoryPinStub)
+          || (s.isTownAccessRoad && ((mx - hub0x) * (mx - hub0x) + (my - hub0y) * (my - hub0y) <= 2400 * 2400)));
+        if (wantAuto) {
+          const minorCovOk = (s.tier !== 'minor') || ((!sim.skelCoverage || sim.skelCoverage.getCoverageAt(mx, my) >= 0.40) && (isMedieval || Boolean(sim.zoningMap && sim.zoningMap.canBuildMinorAt && sim.zoningMap.polygons && sim.zoningMap.polygons.length > 0 && sim.zoningMap.canBuildMinorAt(mx, my, sim.field))));
+          if (minorCovOk) { if (!s._batchReleased) { s._batchReleased = true; s._releasedMonth = sim.totalMonths || 0; } if (s.tier === 'minor') s._zoningApprovedAtRelease = true; }
+        }
 
         if (!s._batchReleased) {
           s._ringLocked = true;
           let ug = unreleasedByRoad.get(s.road.id);
           if (!ug) {
-            let distToCore = Math.hypot(mx - hub0.x, my - hub0.y);
-            if (!isMedieval && sim.subcenters && sim.subcenters.length) {
-              for (const sc of sim.subcenters) {
-                const dSc = Math.hypot(mx - sc.x, my - sc.y);
-                if (dSc < distToCore) distToCore = dSc;
+            const dx0 = mx - hub0x, dy0 = my - hub0y;
+            let bestD2 = dx0 * dx0 + dy0 * dy0;
+            if (subs) {
+              for (let si = 0; si < subs.length; si++) {
+                const sc = subs[si];
+                const dxs = mx - sc.x, dys = my - sc.y;
+                const d2 = dxs * dxs + dys * dys;
+                if (d2 < bestD2) bestD2 = d2;
               }
             }
             ug = {
               id: s.road.id,
               isMinor: s.tier === 'minor',
               tier: s.tier || 'minor',
-              segs: [],
-              distToCore,
-              mid: { x: mx, y: my },
+              segs: [s],
+              distToCore: Math.sqrt(bestD2),
+              mid: null,
               firstPt: { x: s.a.x, y: s.a.y },
-              lastPt: { x: s.b.x, y: s.b.y },
+              lastPt: null,
             };
             unreleasedByRoad.set(s.road.id, ug);
-          }
-          ug.segs.push(s);
-          ug.lastPt = { x: s.b.x, y: s.b.y };
-          const midSeg = ug.segs[ug.segs.length >> 1];
-          if (midSeg && midSeg.a && midSeg.b) {
-            ug.mid = { x: (midSeg.a.x + midSeg.b.x) * 0.5, y: (midSeg.a.y + midSeg.b.y) * 0.5 };
+          } else {
+            ug.segs.push(s);
           }
           continue;
         }
         s._ringLocked = false;
         releasedActiveSegs.push({ s, mx, my });
       }
+      // 延后按路计算一次 mid / lastPt（仅在需要释放微批次时执行，消除每段重复对象分配！）
+      const finalizeUnreleasedGroups = () => {
+        const arr = [];
+        for (const ug of unreleasedByRoad.values()) {
+          const lastSeg = ug.segs[ug.segs.length - 1];
+          const midSeg = ug.segs[ug.segs.length >> 1];
+          ug.lastPt = { x: lastSeg.b.x, y: lastSeg.b.y };
+          ug.mid = { x: (midSeg.a.x + midSeg.b.x) * 0.5, y: (midSeg.a.y + midSeg.b.y) * 0.5 };
+          arr.push(ug);
+        }
+        return arr;
+      };
 
       // 80% 完工门控 + v9.67.0 防死锁自愈：若已释放可建段为 0 且当前在建工地为 0（如旧批次残段被波前过滤），立即放行下一微批次！
       const curActiveSites = (!sim._fastOneShot && sim.playerFactory && sim.playerFactory.active && sim.playerFactory.activeBuildSites)
@@ -513,7 +657,7 @@
         || (batchRatio >= 0.80 && releasedActiveSegs.length < Math.floor(maxBlueCap * 0.80))
         || (curActiveRoadSites === 0 && releasedActiveSegs.length < maxBlueCap);
       if (!sim._fastOneShot && underBlueCap && needRelease && unreleasedByRoad.size > 0) {
-        const releasedNow = this._releaseNextMicroBatch(sim, isMedieval, Array.from(unreleasedByRoad.values()), hub0);
+        const releasedNow = this._releaseNextMicroBatch(sim, isMedieval, finalizeUnreleasedGroups(), hub0);
         if (releasedNow > 0) {
           for (const s of this.currentBatchSegs) {
             if (s && s.state === 'planned' && s._batchReleased) {
@@ -536,7 +680,8 @@
           continue;
         }
         if (sim._fastOneShot && s._buildSiteQueued) s._buildSiteQueued = false;
-        const mature = sim._fastOneShot || sim.totalMonths === 0 || (sim.totalMonths - (s.plannedMonth || 0)) >= 1;
+        const _relM = (s._releasedMonth !== undefined) ? s._releasedMonth : (s.plannedMonth || 0);
+        const mature = sim._fastOneShot || ((sim.totalMonths || 0) - _relM) >= 1;
 
         let grp = byRoad.get(s.road.id);
         if (!grp) {
@@ -587,8 +732,15 @@
         if (ringLockedCount > 0) {
           this.buildableRoadCount = Math.max(1, ringLockedCount + inProgressRoadIds.size);
         }
-        // P0-2：只有“真的还有道路工地在建”才清零 stall；非道路工地不算。
-        this._stallMonths = (activeRoadSiteCnt > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
+        const curEraIdEnd = (sim.timeline && sim.timeline.current) ? sim.timeline.current.id : '';
+        const allDormantEnd = curEraIdEnd === 'T11' && ringLockedCount === 0 && activeRoadSiteCnt === 0 && inProgressRoadIds.size === 0 && sim._dormantPlannedSegments && sim._dormantPlannedSegments.length > 0;
+        if (allDormantEnd) {
+          this._cityBuildoutComplete = true;
+          this._stallMonths = 0;
+        } else {
+          // P0-2：只有“真的还有道路工地在建”才清零 stall；非道路工地不算。
+          this._stallMonths = (activeRoadSiteCnt > 0 || inProgressRoadIds.size > 0) ? 0 : (this._stallMonths + 1);
+        }
         return { builtStreets: 0, remainingRoads: this.buildableRoadCount };
       }
 

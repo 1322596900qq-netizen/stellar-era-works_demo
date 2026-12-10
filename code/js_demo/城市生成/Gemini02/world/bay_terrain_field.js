@@ -522,6 +522,8 @@
           const i = y * td + x;
           if (comp[i] !== bestCompId) continue;
           const wx = toW(x), wy = toW(y);
+          // [OPEN-06] 统一干地缓冲口径（>=48m > RL7 审计 20m），根治多种子（如 seed=420）资源小镇贴边踩水/山体！
+          if (this.isRoadBlocked(wx, wy, 48)) continue;
           const dM = Math.hypot(wx - bestMain.x, wy - bestMain.y);
           if (dM < 2600 || dM > 6100) continue;
           const cw = this.tCoastW[i];
