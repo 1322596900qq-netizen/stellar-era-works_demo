@@ -1,0 +1,724 @@
+// ============================================================================
+// js/main.js (V1.4)
+// Multi-Scene Medieval Showcase + 36-Asset Compendium:
+//  - Scene 1: classic   (经典中世纪村镇 V1.2 — 保留原初城堡、木栅栏、民居、道路地表与森林)
+//  - Scene 2: walled    (城墙双广场城镇 V1.3 — 双旗城门、方形广场、八辐射喷泉广场、无重叠路网与秋林)
+//  - Scene 3: barcelona (现代中世纪古城 V1.4 — 巴塞罗那围合红瓦庭院街区、白色哥特大教堂、红砖教堂、星形环岛与运河)
+//  - Mode 4:  catalog   (资产图鉴 36 项 — 支持 LOD0/1/2 实时切换、标尺框与线框检查)
+// ============================================================================
+
+(function () {
+  const A = window.MedievalAssets;
+  const container = document.getElementById('viewport');
+
+  // 1. Renderer calibrated for warm matte sRGB + ACESFilmicToneMapping (mobile-optimized)
+  const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 820;
+  const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice || (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.5 : 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.94;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (hudStats) hudStats.textContent = 'WebGL 上下文暂停，正在自动恢复...';
+  }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    if (currentMode === 'catalog') {
+      const res = catalogStage.showAsset(catalogStage.currentId, false);
+      if (res) renderCatalogInfo(res.entry, res.stats);
+    } else {
+      disposeSceneEntry(activeSceneKey);
+      switchScene(activeSceneKey, true);
+    }
+    renderer.render(scene, camera);
+  }, false);
+
+  // 2. Scene & Lighting
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xc8d8e2);
+  scene.fog = new THREE.FogExp2(0xd0dce2, 0.0022);
+
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 1.2, 480);
+  const controller = new A.DioramaCameraController(camera, renderer.domElement);
+
+  const hemiLight = new THREE.HemisphereLight(0xc8e4ff, 0x3b5836, 0.48);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xffe9c6, 1.72);
+  sunLight.position.set(-64, 68, 46);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = isMobileDevice ? 1024 : 2048;
+  sunLight.shadow.mapSize.height = isMobileDevice ? 1024 : 2048;
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 310;
+  sunLight.shadow.camera.left = -115;
+  sunLight.shadow.camera.right = 115;
+  sunLight.shadow.camera.top = 115;
+  sunLight.shadow.camera.bottom = -115;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+
+  const fillLight = new THREE.DirectionalLight(0x6c9cc4, 0.26);
+  fillLight.position.set(44, 28, -36);
+  scene.add(fillLight);
+
+  // 3. Shared Materials
+  const mats = A.createMaterials();
+
+  // 4. Multi-Scene Registry (Lazy-built on first activation & cached)
+  const SCENE_CONFIGS = {
+    classic: {
+      label: '经典村镇 (V1.2)',
+      bg: 0x9ec796,
+      fogColor: 0xa5cb9c,
+      fogDensity: 0.0040,
+      sunPos: [42, 36, 22],
+      shadowExtent: 58,
+      defaultPreset: 'classic_overview',
+      presets: [
+        { id: 'classic_overview', label: '概念全景' },
+        { id: 'classic_castle', label: '城堡特写' },
+        { id: 'classic_road', label: '道路地表' },
+        { id: 'classic_forest', label: 'tree.js森林' },
+        { id: 'classic_watchtower', label: '哨塔近景' },
+        { id: 'orbit', label: '环绕展示' },
+      ],
+      build: () => A.createClassicMedievalTown(mats),
+    },
+    walled: {
+      label: '城墙双广场 (V1.3)',
+      bg: 0xb8c8c6,
+      fogColor: 0xc4d0d2,
+      fogDensity: 0.0026,
+      sunPos: [-56, 54, 42],
+      shadowExtent: 94,
+      defaultPreset: 'gate',
+      presets: [
+        { id: 'gate', label: '城门广场' },
+        { id: 'plaza', label: '圆形喷泉广场' },
+        { id: 'overview', label: '整城俯瞰' },
+        { id: 'gate_close', label: '城门特写' },
+        { id: 'street', label: '石板街巷' },
+        { id: 'orbit', label: '环绕展示' },
+      ],
+      build: () => A.createWalledMedievalTown(mats, { detail: 'medium' }),
+    },
+    barcelona: {
+      label: '现代中世纪小镇 (V2.1)',
+      bg: 0xb4cfc2,
+      fogColor: 0xc2d6cc,
+      fogDensity: 0.00085,
+      sunPos: [-68, 72, 48],
+      shadowExtent: 122,
+      defaultPreset: 'bcn_overview',
+      presets: [
+        { id: 'bcn_overview', label: '曲折小镇俯瞰' },
+        { id: 'bcn_square', label: '市政方尖碑广场' },
+        { id: 'bcn_cathedral', label: '白色哥特大教堂' },
+        { id: 'bcn_street', label: '曲折街巷近景' },
+        { id: 'bcn_canal', label: '运河水岸' },
+        { id: 'orbit', label: '环绕展示' },
+      ],
+      build: () => A.createBarcelonaMedievalCity(mats),
+    },
+  };
+
+  const sceneCache = {}; // key -> { group, updateVehicles?, smokeParticles, flames, flags, stats }
+  const smokeMat = new THREE.MeshStandardMaterial({
+    color: 0xe6e4de, transparent: true, opacity: 0.44, roughness: 1.0, depthWrite: false,
+  });
+  const smokeGeo = new THREE.DodecahedronGeometry(0.42, 0);
+
+  // Spatially-chunked Static Geometry Batcher: merges thousands of small static meshes
+  // by (material, castShadow, receiveShadow, spatialCell) -> cuts DrawCalls 15x-30x!
+  function batchStaticScene(root) {
+    root.updateMatrixWorld(true);
+    const dynamicRoots = new Set();
+    root.traverse((obj) => {
+      if (obj.userData && (obj.userData.isDynamic || obj.userData.isFlame || obj.userData.isFlag)) {
+        dynamicRoots.add(obj);
+      }
+    });
+    function isInsideDynamic(obj) {
+      let cur = obj;
+      while (cur && cur !== root) {
+        if (dynamicRoots.has(cur)) return true;
+        cur = cur.parent;
+      }
+      return false;
+    }
+
+    const buckets = new Map();
+    const origGeos = new Set();
+    const wp = new THREE.Vector3();
+    const CELL = 52;
+
+    root.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      if (isInsideDynamic(obj)) return;
+      if (Array.isArray(obj.material) || !obj.material) return;
+      const geo = obj.geometry;
+      if (!geo || !geo.attributes || !geo.attributes.position) return;
+
+      wp.setFromMatrixPosition(obj.matrixWorld);
+      const cx = Math.floor(wp.x / CELL);
+      const cz = Math.floor(wp.z / CELL);
+      const hasUV = !!(geo.attributes.uv);
+      const key = `${obj.material.uuid}|${obj.castShadow ? 1 : 0}|${obj.receiveShadow ? 1 : 0}|${hasUV ? 1 : 0}|${cx},${cz}`;
+      let list = buckets.get(key);
+      if (!list) {
+        list = [];
+        buckets.set(key, list);
+      }
+      list.push(obj);
+    });
+
+    const batchGroup = new THREE.Group();
+    batchGroup.name = 'StaticBatches';
+    const tmpPos = new THREE.Vector3();
+    const tmpNorm = new THREE.Vector3();
+    const normMat = new THREE.Matrix3();
+
+    buckets.forEach((meshes) => {
+      if (meshes.length < 2) return;
+      const sample = meshes[0];
+      const mat = sample.material;
+      const castShadow = sample.castShadow;
+      const receiveShadow = sample.receiveShadow;
+      const hasUV = !!(sample.geometry.attributes.uv);
+
+      // Chunk into <= 24,000 vertices per merged mesh for optimal 16-bit/GPU performance
+      let chunk = [];
+      let chunkVerts = 0;
+      const chunks = [];
+      for (let i = 0; i < meshes.length; i++) {
+        const g = meshes[i].geometry;
+        const vCount = g.index ? g.index.count : g.attributes.position.count;
+        if (chunk.length > 0 && chunkVerts + vCount > 24000) {
+          chunks.push(chunk);
+          chunk = [];
+          chunkVerts = 0;
+        }
+        chunk.push(meshes[i]);
+        chunkVerts += vCount;
+      }
+      if (chunk.length > 0) chunks.push(chunk);
+
+      chunks.forEach((items) => {
+        if (items.length < 2) return;
+        let totalVerts = 0;
+        const expanded = [];
+        for (let i = 0; i < items.length; i++) {
+          const m = items[i];
+          origGeos.add(m.geometry);
+          const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+          if (!g.attributes.normal) g.computeVertexNormals();
+          const count = g.attributes.position.count;
+          totalVerts += count;
+          expanded.push({ mesh: m, geo: g, count, owned: g !== m.geometry });
+        }
+
+        const posArr = new Float32Array(totalVerts * 3);
+        const normArr = new Float32Array(totalVerts * 3);
+        const uvArr = hasUV ? new Float32Array(totalVerts * 2) : null;
+
+        let offset = 0;
+        for (let i = 0; i < expanded.length; i++) {
+          const { mesh, geo, count, owned } = expanded[i];
+          const mw = mesh.matrixWorld;
+          normMat.getNormalMatrix(mw);
+          const pAttr = geo.attributes.position;
+          const nAttr = geo.attributes.normal;
+          const uAttr = hasUV ? geo.attributes.uv : null;
+
+          for (let v = 0; v < count; v++) {
+            const idx3 = (offset + v) * 3;
+            tmpPos.fromBufferAttribute(pAttr, v).applyMatrix4(mw);
+            posArr[idx3] = tmpPos.x;
+            posArr[idx3 + 1] = tmpPos.y;
+            posArr[idx3 + 2] = tmpPos.z;
+
+            if (nAttr) {
+              tmpNorm.fromBufferAttribute(nAttr, v).applyMatrix3(normMat).normalize();
+              normArr[idx3] = tmpNorm.x;
+              normArr[idx3 + 1] = tmpNorm.y;
+              normArr[idx3 + 2] = tmpNorm.z;
+            } else {
+              normArr[idx3 + 1] = 1;
+            }
+
+            if (uvArr && uAttr) {
+              const idx2 = (offset + v) * 2;
+              uvArr[idx2] = uAttr.getX(v);
+              uvArr[idx2 + 1] = uAttr.getY(v);
+            }
+          }
+          offset += count;
+          if (owned) geo.dispose();
+          if (mesh.parent) mesh.parent.remove(mesh);
+        }
+
+        const merged = new THREE.BufferGeometry();
+        merged.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+        merged.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+        if (uvArr) merged.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+        merged.computeBoundingSphere();
+
+        const bMesh = new THREE.Mesh(merged, mat);
+        bMesh.castShadow = castShadow;
+        bMesh.receiveShadow = receiveShadow;
+        batchGroup.add(bMesh);
+      });
+    });
+
+    origGeos.forEach((g) => {
+      try { g.dispose(); } catch (e) {}
+    });
+    if (batchGroup.children.length > 0) {
+      root.add(batchGroup);
+    }
+  }
+
+  function disposeSceneEntry(key) {
+    const entry = sceneCache[key];
+    if (!entry) return;
+    if (entry.group) {
+      const disposedGeos = new Set();
+      entry.group.traverse((obj) => {
+        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+      });
+      scene.remove(entry.group);
+    }
+    delete sceneCache[key];
+  }
+
+  function ensureSceneBuilt(key) {
+    if (sceneCache[key]) return sceneCache[key];
+    const res = SCENE_CONFIGS[key].build();
+    const grp = res.group;
+    scene.add(grp);
+
+    // Collect animated chimney smoke, lantern flames & flags BEFORE static batching
+    const smokeParticles = [];
+    const flames = [];
+    const flags = [];
+    grp.updateMatrixWorld(true);
+    grp.traverse((obj) => {
+      if (obj.userData && obj.userData.isChimney && smokeParticles.length < 48) {
+        const wp = new THREE.Vector3();
+        obj.getWorldPosition(wp);
+        for (let i = 0; i < 2; i++) {
+          const puff = new THREE.Mesh(smokeGeo, smokeMat);
+          puff.userData.isDynamic = true;
+          grp.add(puff);
+          smokeParticles.push({ mesh: puff, origin: wp.clone(), phase: i * 0.5 + Math.random() * 0.3 });
+        }
+      }
+      if (obj.userData && obj.userData.isFlame) flames.push(obj);
+      if (obj.userData && obj.userData.isFlag) flags.push(obj);
+    });
+
+    batchStaticScene(grp);
+
+    sceneCache[key] = Object.assign({}, res, { smokeParticles, flames, flags });
+    return sceneCache[key];
+  }
+
+  // 5. Asset Compendium Stage (36 items)
+  const catalogStage = new A.AssetCatalogStage(scene, mats, controller);
+
+  // 6. UI Elements & State
+  let currentMode = 'scene'; // 'scene' | 'catalog'
+  let activeSceneKey = 'barcelona';
+  let activeCategory = 'corner';
+
+  const hudStats = document.getElementById('hud-stats');
+  const townBar = document.getElementById('town-bar');
+  const catalogDrawer = document.getElementById('catalog-drawer');
+  const catalogList = document.getElementById('catalog-list');
+  const catalogTabs = document.getElementById('catalog-tabs');
+  const detailInfo = document.getElementById('catalog-info');
+  const treeSeedRow = document.getElementById('tree-seed-row');
+  const cornerControlsGroup = document.getElementById('corner-controls-group');
+  const cornerAngleSlider = document.getElementById('corner-angle-slider');
+  const cornerAngleVal = document.getElementById('corner-angle-val');
+  const cornerAngleBtns = document.querySelectorAll('[data-corner-angle]');
+  const cornerStyleBtns = document.querySelectorAll('[data-corner-style]');
+  const cornerStyleRow = document.getElementById('corner-style-row');
+  const navBtns = document.querySelectorAll('[data-nav]');
+  const lodBtns = document.querySelectorAll('[data-lod]');
+
+  function renderPresetBar(sceneKey, activePresetId) {
+    if (!townBar) return;
+    townBar.innerHTML = '';
+    const cfg = SCENE_CONFIGS[sceneKey];
+    cfg.presets.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.className = 'hud-btn' + (p.id === activePresetId ? ' active' : '');
+      btn.dataset.preset = p.id;
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => {
+        townBar.querySelectorAll('.hud-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        controller.setPreset(p.id);
+      });
+      townBar.appendChild(btn);
+    });
+  }
+
+  function applySceneAtmosphere(cfg) {
+    scene.background.setHex(cfg.bg);
+    scene.fog.color.setHex(cfg.fogColor);
+    scene.fog.density = cfg.fogDensity;
+    sunLight.position.set(cfg.sunPos[0], cfg.sunPos[1], cfg.sunPos[2]);
+    const d = cfg.shadowExtent;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.camera.updateProjectionMatrix();
+  }
+
+  function switchScene(sceneKey, immediate) {
+    if (!SCENE_CONFIGS[sceneKey]) return;
+    currentMode = 'scene';
+    activeSceneKey = sceneKey;
+
+    catalogStage.setVisible(false);
+    Object.keys(sceneCache).forEach((k) => {
+      if (k !== sceneKey) disposeSceneEntry(k);
+    });
+
+    const built = ensureSceneBuilt(sceneKey);
+    built.group.visible = true;
+
+    const cfg = SCENE_CONFIGS[sceneKey];
+    applySceneAtmosphere(cfg);
+
+    if (townBar) townBar.style.display = 'flex';
+    if (catalogDrawer) catalogDrawer.style.display = 'none';
+
+    navBtns.forEach((b) => {
+      b.classList.toggle('active', b.dataset.nav === sceneKey);
+    });
+
+    renderPresetBar(sceneKey, cfg.defaultPreset);
+    controller.setPreset(cfg.defaultPreset);
+    if (immediate) controller.applyImmediate();
+    frameCount = 0;
+  }
+
+  function openCatalog() {
+    currentMode = 'catalog';
+    Object.keys(sceneCache).forEach((k) => {
+      disposeSceneEntry(k);
+    });
+    catalogStage.setVisible(true);
+    scene.background.setHex(0xb8c8c6);
+    scene.fog.color.setHex(0xc4d0d2);
+    scene.fog.density = 0.0012;
+
+    if (townBar) townBar.style.display = 'none';
+    if (catalogDrawer) catalogDrawer.style.display = 'flex';
+
+    navBtns.forEach((b) => {
+      b.classList.toggle('active', b.dataset.nav === 'catalog');
+    });
+
+    const res = catalogStage.showAsset(catalogStage.currentId || 'corner_building_arbitrary', true);
+    renderCatalogInfo(res.entry, res.stats);
+    renderCatalogList();
+  }
+
+  function renderCatalogInfo(entry, stats) {
+    if (!detailInfo || !entry || !stats) return;
+    detailInfo.innerHTML = `
+      <div class="info-title">${entry.name} <span class="info-badge">${catalogStage.detail.toUpperCase()}</span></div>
+      <div class="info-desc">${entry.desc}</div>
+      <div class="info-metrics">
+        <span>三角面 <b>${stats.triangles.toLocaleString()}</b></span>
+        <span>网格 <b>${stats.meshes}</b></span>
+        <span>材质 <b>${stats.materials}</b></span>
+        <span>占地 <b>${stats.width}×${stats.depth}×${stats.height}m</b></span>
+      </div>
+      <div class="info-api">接口: <code>MedievalAssets.${entry.api}</code></div>
+    `;
+    if (treeSeedRow) treeSeedRow.style.display = entry.isTree ? 'flex' : 'none';
+    if (cornerControlsGroup) cornerControlsGroup.style.display = entry.isCorner ? 'flex' : 'none';
+    if (cornerStyleRow) cornerStyleRow.style.display = entry.hasStyleToggle ? 'flex' : 'none';
+    if (entry.isCorner) {
+      if (cornerAngleSlider) cornerAngleSlider.value = String(catalogStage.angleDeg);
+      if (cornerAngleVal) cornerAngleVal.textContent = `${catalogStage.angleDeg}°`;
+      cornerAngleBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.cornerAngle) === catalogStage.angleDeg));
+      cornerStyleBtns.forEach((b) => b.classList.toggle('active', b.dataset.cornerStyle === catalogStage.cornerStyle));
+    }
+  }
+
+  function renderCatalogList() {
+    if (!catalogList) return;
+    catalogList.innerHTML = '';
+    const filtered = activeCategory === 'all'
+      ? catalogStage.entries
+      : catalogStage.entries.filter((e) => e.category === activeCategory);
+
+    filtered.forEach((entry) => {
+      const btn = document.createElement('button');
+      btn.className = 'cat-item' + (entry.id === catalogStage.currentId ? ' active' : '');
+      btn.textContent = entry.name;
+      btn.addEventListener('click', () => {
+        const res = catalogStage.showAsset(entry.id, true);
+        renderCatalogInfo(res.entry, res.stats);
+        renderCatalogList();
+      });
+      catalogList.appendChild(btn);
+    });
+  }
+
+  function initCatalogUI() {
+    if (catalogTabs) {
+      A.CATALOG_CATEGORIES.forEach((cat) => {
+        const b = document.createElement('button');
+        b.className = 'tab-btn' + (cat.id === activeCategory ? ' active' : '');
+        b.textContent = cat.label;
+        b.addEventListener('click', () => {
+          activeCategory = cat.id;
+          catalogTabs.querySelectorAll('.tab-btn').forEach((el) => el.classList.remove('active'));
+          b.classList.add('active');
+          renderCatalogList();
+        });
+        catalogTabs.appendChild(b);
+      });
+    }
+    renderCatalogList();
+  }
+
+  // Nav button listeners
+  navBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.nav;
+      if (target === 'catalog') openCatalog();
+      else switchScene(target, false);
+    });
+  });
+
+  // Catalog LOD & toggle listeners
+  lodBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      lodBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const res = catalogStage.setDetail(btn.dataset.lod);
+      if (res) renderCatalogInfo(res.entry, res.stats);
+    });
+  });
+
+  const btnGrid = document.getElementById('toggle-grid');
+  if (btnGrid) {
+    btnGrid.addEventListener('click', () => {
+      const on = catalogStage.toggleHelpers();
+      btnGrid.classList.toggle('active', on);
+    });
+  }
+
+  const btnWire = document.getElementById('toggle-wireframe');
+  if (btnWire) {
+    btnWire.addEventListener('click', () => {
+      const on = catalogStage.toggleWireframe();
+      btnWire.classList.toggle('active', on);
+    });
+  }
+
+  const btnCatOrbit = document.getElementById('toggle-catalog-orbit');
+  if (btnCatOrbit) {
+    btnCatOrbit.addEventListener('click', () => {
+      controller.autoOrbit = !controller.autoOrbit;
+      btnCatOrbit.classList.toggle('active', controller.autoOrbit);
+    });
+  }
+
+  const btnSeed = document.getElementById('reroll-tree-seed');
+  if (btnSeed) {
+    btnSeed.addEventListener('click', () => {
+      const res = catalogStage.rerollSeed();
+      if (res) renderCatalogInfo(res.entry, res.stats);
+    });
+  }
+
+  // Corner building real-time angle & style listeners
+  function applyCornerUI(opts, reframe) {
+    const res = catalogStage.setCornerOptions(opts, reframe);
+    if (res) renderCatalogInfo(res.entry, res.stats);
+  }
+  if (cornerAngleSlider) {
+    let pendingAngle = null;
+    let angleRafId = 0;
+    let lastRebuildMs = 0;
+    const flushAngle = () => {
+      angleRafId = 0;
+      if (pendingAngle === null) return;
+      const now = performance.now();
+      if (now - lastRebuildMs < 45) {
+        angleRafId = requestAnimationFrame(flushAngle);
+        return;
+      }
+      const ang = pendingAngle;
+      pendingAngle = null;
+      lastRebuildMs = now;
+      applyCornerUI({ angleDeg: ang }, false);
+    };
+    cornerAngleSlider.addEventListener('input', () => {
+      const val = Number(cornerAngleSlider.value);
+      if (cornerAngleVal) cornerAngleVal.textContent = `${val}°`;
+      pendingAngle = val;
+      if (!angleRafId) angleRafId = requestAnimationFrame(flushAngle);
+    });
+    cornerAngleSlider.addEventListener('change', () => {
+      pendingAngle = null;
+      if (angleRafId) { cancelAnimationFrame(angleRafId); angleRafId = 0; }
+      applyCornerUI({ angleDeg: Number(cornerAngleSlider.value) }, false);
+    });
+  }
+  cornerAngleBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyCornerUI({ angleDeg: Number(btn.dataset.cornerAngle) }, true);
+    });
+  });
+  cornerStyleBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyCornerUI({ cornerStyle: btn.dataset.cornerStyle }, false);
+    });
+  });
+
+  initCatalogUI();
+
+  // Boot directly into Scene 3: 现代中世纪小镇 (V2.1) with integrated arbitrary-angle corner buildings & orange roofs
+  switchScene('barcelona', true);
+  controller.applyImmediate();
+
+  // 7. Debug / Automated Verification API
+  window.__MEDIEVAL_3D__ = {
+    scene,
+    camera,
+    renderer,
+    controller,
+    catalogStage,
+    setScene: (key) => {
+      switchScene(key, true);
+      renderer.render(scene, camera);
+    },
+    setMode: (m) => {
+      if (m === 'catalog') openCatalog();
+      else switchScene(activeSceneKey, true);
+      controller.applyImmediate();
+      renderer.render(scene, camera);
+    },
+    setPreset: (name) => {
+      if (townBar) {
+        townBar.querySelectorAll('.hud-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.preset === name);
+        });
+      }
+      controller.setPreset(name);
+      controller.applyImmediate();
+      renderer.render(scene, camera);
+    },
+    inspectAsset: (id, detail) => {
+      if (currentMode !== 'catalog') openCatalog();
+      if (detail) {
+        catalogStage.detail = detail;
+        lodBtns.forEach((b) => b.classList.toggle('active', b.dataset.lod === detail));
+      }
+      const res = catalogStage.showAsset(id, true);
+      renderCatalogInfo(res.entry, res.stats);
+      renderCatalogList();
+      controller.applyImmediate();
+      renderer.render(scene, camera);
+      if (hudStats) {
+        const info = renderer.info.render;
+        hudStats.textContent = `DrawCalls: ${info.calls} · 三角面: ${(info.triangles / 1000).toFixed(1)}k`;
+      }
+      return res;
+    },
+    setCornerOptions: (opts, reframe) => {
+      if (currentMode !== 'catalog') openCatalog();
+      if (!catalogStage.currentEntry || !catalogStage.currentEntry.isCorner) {
+        catalogStage.showAsset('corner_mansard_chamfer', false);
+      }
+      const res = catalogStage.setCornerOptions(opts, reframe !== false);
+      if (res) {
+        renderCatalogInfo(res.entry, res.stats);
+        renderCatalogList();
+      }
+      controller.applyImmediate();
+      renderer.render(scene, camera);
+      return res;
+    },
+    getStats: () => ({
+      mode: currentMode,
+      activeScene: activeSceneKey,
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      catalogCount: catalogStage.entries.length,
+      sceneStats: sceneCache[activeSceneKey] ? sceneCache[activeSceneKey].stats : null,
+    }),
+  };
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // 8. Animation Loop
+  let lastT = performance.now();
+  let frameCount = 0;
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    const t = now * 0.001;
+
+    controller.update(dt);
+
+    if (currentMode === 'scene' && sceneCache[activeSceneKey]) {
+      const cur = sceneCache[activeSceneKey];
+      if (cur.updateVehicles) cur.updateVehicles(t);
+      for (let i = 0; i < cur.smokeParticles.length; i++) {
+        const sp = cur.smokeParticles[i];
+        sp.phase = (sp.phase + dt * 0.28) % 1;
+        const p = sp.phase;
+        sp.mesh.position.set(
+          sp.origin.x + Math.sin(t + i) * 0.35 * p - p * 0.9,
+          sp.origin.y + p * 3.2,
+          sp.origin.z + Math.cos(t + i) * 0.25 * p
+        );
+        sp.mesh.scale.setScalar(0.55 + p * 1.45);
+        sp.mesh.material.opacity = (1 - p) * 0.42;
+      }
+      for (let i = 0; i < cur.flames.length; i++) {
+        const fl = 0.92 + Math.sin(t * 14 + i * 2.1) * 0.14;
+        cur.flames[i].scale.set(0.85 * fl, 1.35 * fl, 0.85 * fl);
+      }
+      for (let i = 0; i < cur.flags.length; i++) {
+        cur.flags[i].rotation.y = Math.sin(t * 3.5 + i) * 0.22;
+      }
+    }
+
+    renderer.render(scene, camera);
+
+    frameCount++;
+    if ((frameCount === 1 || frameCount % 30 === 0) && hudStats) {
+      const info = renderer.info.render;
+      const tag = currentMode === 'catalog' ? '图鉴' : SCENE_CONFIGS[activeSceneKey].label;
+      hudStats.textContent = `${tag} · DrawCalls: ${info.calls} · 三角面: ${(info.triangles / 1000).toFixed(1)}k`;
+    }
+  }
+  requestAnimationFrame(animate);
+})();
