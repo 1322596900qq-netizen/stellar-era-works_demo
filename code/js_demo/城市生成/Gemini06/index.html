@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 · 中世纪三级路网城镇生成器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="town-canvas"></canvas>
+
+    <button id="btn-open-panel" class="panel-toggle" title="展开控制面板">☰ 控制台</button>
+
+    <aside id="control-panel" class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">中世纪城镇生成器 v7.2</div>
+          <div class="panel-sub">无限平原 · 红蓝绿三级路网 · 100% 临路</div>
+        </div>
+        <button id="btn-close-panel" class="icon-btn" title="收起面板">✕</button>
+      </div>
+
+      <!-- Seed & Random Refresh -->
+      <div class="section" style="margin-top: 0; padding-top: 0; border-top: none;">
+        <div class="section-label">
+          <span>种子控制 (支持数字/词组)</span>
+          <span id="lbl-gen-ms">-- ms</span>
+        </div>
+        <div class="seed-row">
+          <input id="input-seed" class="seed-input" type="text" value="2026" placeholder="输入种子如 2026 或 Candlebark" />
+          <button id="btn-apply-seed" class="btn">应用</button>
+        </div>
+        <button id="btn-random-seed" class="btn btn-primary btn-full">🎲 随机刷新城镇 (R)</button>
+        <div id="seed-history" class="history-chips"></div>
+      </div>
+
+      <!-- View Skin -->
+      <div class="section">
+        <div class="section-label"><span>视图模式</span></div>
+        <div class="seg-group" id="skin-group">
+          <button class="seg-btn active" data-skin="parchment">羊皮纸</button>
+          <button class="seg-btn" data-skin="native">无限平原</button>
+          <button class="seg-btn" data-skin="debug">排障视图</button>
+        </div>
+      </div>
+
+      <!-- 3-Tier Roads -->
+      <div class="section">
+        <div class="section-label"><span>三级道路系统 (比原版新增)</span></div>
+        <label class="toggle-row">
+          <span>启用三级巷道 (绿线小巷)</span>
+          <input id="chk-minor-roads" type="checkbox" checked />
+        </label>
+        <div class="seg-group" id="minor-density-group">
+          <button class="seg-btn" data-density="low">小巷 · 少</button>
+          <button class="seg-btn active" data-density="normal">小巷 · 标准</button>
+          <button class="seg-btn" data-density="high">小巷 · 密集</button>
+        </div>
+        <label class="toggle-row" style="margin-top: 8px;">
+          <span>叠加显示红/蓝/绿三级路网</span>
+          <input id="chk-road-overlay" type="checkbox" />
+        </label>
+      </div>
+
+      <!-- Town Scale -->
+      <div class="section">
+        <div class="section-label"><span>城镇规模</span></div>
+        <div class="seg-group" id="size-group">
+          <button class="seg-btn active" data-size="compact">小镇</button>
+          <button class="seg-btn" data-size="standard">标准</button>
+          <button class="seg-btn" data-size="large">大城</button>
+          <button class="seg-btn" data-size="metropolis">都会</button>
+        </div>
+      </div>
+
+      <!-- Progressive Growth & Tools -->
+      <div class="section">
+        <div class="section-label"><span>生长推演与工具</span></div>
+        <div class="btn-row-2">
+          <button id="btn-instant" class="btn">⚡ 一键全城</button>
+          <button id="btn-grow" class="btn">▶ 渐进生长</button>
+        </div>
+        <div class="range-wrap">
+          <input id="slider-progress" type="range" min="0" max="100" value="100" />
+          <span id="lbl-progress" class="range-val">100%</span>
+        </div>
+        <div class="btn-row-2" style="margin-top: 7px;">
+          <button id="btn-reset-cam" class="btn">⌖ 重置视角</button>
+          <button id="btn-export-png" class="btn">⬇ 导出高清图</button>
+        </div>
+      </div>
+
+      <!-- Telemetry & Hard Gate -->
+      <div class="section">
+        <div class="section-label">
+          <span>实时路网与建筑统计</span>
+          <span id="lbl-bldg-total">-- 栋</span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div id="stat-major" class="stat-num c-red">0</div>
+            <div class="stat-lbl">一级红主干</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-arterial" class="stat-num c-blue">0</div>
+            <div class="stat-lbl">二级蓝街路</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-minor" class="stat-num c-green">0</div>
+            <div class="stat-lbl">三级绿巷道</div>
+          </div>
+        </div>
+        <div id="gate-badge" class="gate-pill">硬门禁：压路 0 · 重叠 0 · 畸形片 0</div>
+        <div class="kbd-hint">拖拽平移 · 滚轮缩放 · R 随机 · Space 生长</div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="src/geometry.js"></script>
+  <script src="src/town_generator.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
