@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini06 × Gemini02 跨时代山海地形与张量场融合实验 v2.0</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>星纪工厂 · 跨时代山海张量场实验</h1>
+        <p>Gemini06 v7.2 100% 大都会 × Gemini02 山川/海湾地形与张量场 · 单侧接入即切现代</p>
+      </div>
+
+      <div id="badgeEra" class="era-badge era-medieval">中世纪大都会生长中</div>
+
+      <div class="card">
+        <div class="card-title">地形与种子（非无限平原）</div>
+        <div class="row">
+          <select id="selTerrain">
+            <option value="csl_peninsula">⚓ 海湾半岛山脉 (csl_peninsula)</option>
+            <option value="san_francisco">🌊 旧金山海峡湾 (san_francisco)</option>
+            <option value="greater_bay">🚢 喇叭口海湾山脉 (greater_bay)</option>
+            <option value="inland_hills">🏔 内陆山川湖泊 (inland_hills)</option>
+          </select>
+        </div>
+        <div class="row">
+          <input id="inpSeed" type="number" value="2026" min="1" max="999999" />
+          <button id="btnRandSeed">🎲 随机</button>
+          <button id="btnRebuild" class="btn-primary">重生成</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">工业化触发（30% ~ 100% 任意时刻）</div>
+        <div class="row-between">
+          <span>自动触发进度</span>
+          <strong id="lblTrigger">55%</strong>
+        </div>
+        <input id="rngTrigger" type="range" min="30" max="100" step="1" value="55" />
+        <button id="btnTriggerNow" class="btn-amber" disabled>⚡ 达到 30% 后可随时手动触发</button>
+
+        <div class="row-between" style="margin-top:4px;">
+          <span>工业化后中世纪降速倍率</span>
+          <strong id="lblSlow">0.22x</strong>
+        </div>
+        <input id="rngSlow" type="range" min="0.10" max="0.50" step="0.02" value="0.22" />
+      </div>
+
+      <div class="card">
+        <div class="card-title">演化控制与视角</div>
+        <div class="row">
+          <button id="btnPlay" style="flex:1;">⏸ 暂停</button>
+          <button id="btnSpeed">⏩ 1x</button>
+          <button id="btnFastInd" class="btn-primary">⚡ 快进演进</button>
+        </div>
+        <div class="row">
+          <button id="btnFocusTown" style="flex:1;">🏰 聚焦古镇</button>
+          <button id="btnFocusRegion" style="flex:1;">🗺 全域山海</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">实时指标</div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">中世纪进程</div>
+            <div id="kpiMedPct" class="kpi-val">0%</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">已接管扇区</div>
+            <div id="kpiCaptured" class="kpi-val">0 / 16</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">中世纪建筑</div>
+            <div id="kpiMedBldg" class="kpi-val">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">现代张量场路段</div>
+            <div id="kpiModernSegs" class="kpi-val">0</div>
+          </div>
+          <div class="kpi kpi-wide">
+            <div class="kpi-label">工业化后中世纪慢速新增 / 接管侧冻结</div>
+            <div id="kpiPostMed" class="kpi-val">+0 (冻结 0)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">调试图层与图例</div>
+        <label class="chk-label"><input type="checkbox" id="chkFrontier" checked /> 显示 16 扇区接管边界（绿=中世纪 / 青=切现代）</label>
+        <label class="chk-label"><input type="checkbox" id="chkTensor" /> 显示地形主导张量场方向十字</label>
+        <label class="chk-label"><input type="checkbox" id="chkTierDebug" /> 3 级道路色标调试（主/次/支）</label>
+        <div class="legend" style="margin-top:4px;">
+          <div class="legend-row"><span class="swatch" style="background:#d67047;"></span>中世纪古镇建筑（陶土屋顶）</div>
+          <div class="legend-row"><span class="swatch" style="background:#f2ead8;border:1px solid #8a7859;"></span>中世纪三级路（7.6m / 3.8m / 1.84m）</div>
+          <div class="legend-row"><span class="swatch" style="background:#1e293b;border:1px solid #38bdf8;"></span>现代张量场主/次/支路</div>
+          <div class="legend-row"><span class="swatch" style="background:#06b6d4;"></span>已接入现代道路（该侧锁死古镇·切现代）</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">演化事件日志</div>
+        <div id="eventLog" class="event-log"></div>
+      </div>
+    </aside>
+
+    <main class="viewport">
+      <canvas id="mapCanvas"></canvas>
+      <div class="viewport-hint">左键拖拽平移 · 滚轮缩放 · 蓝圈为古镇-现代张量场接驳口</div>
+    </main>
+  </div>
+
+  <!-- 1. Gemini02 地形与张量场核心（原汁原味迁移） -->
+  <script src="src/vendor_g02/shims.js"></script>
+  <script src="src/vendor_g02/noise.js"></script>
+  <script src="src/vendor_g02/poly_clip.js"></script>
+  <script src="src/vendor_g02/spatial_hash.js"></script>
+  <script src="src/vendor_g02/bay_terrain_field.js"></script>
+  <script src="src/vendor_g02/terrain_manager.js"></script>
+  <script src="src/vendor_g02/tensor.js"></script>
+  <script src="src/vendor_g02/tensor_field.js"></script>
+  <script src="src/vendor_g02/streamlines.js"></script>
+  <script src="src/vendor_g02/road_graph.js"></script>
+
+  <!-- 2. Gemini06 v7.2 中世纪大都会底座 -->
+  <script src="src/medieval/geometry.js"></script>
+  <script src="src/medieval/town_generator.js"></script>
+  <script src="src/medieval/g06_renderer.js"></script>
+
+  <!-- 3. 跨时代融合、单侧前沿接管与渲染 -->
+  <script src="src/cross_era/frontier_capture.js"></script>
+  <script src="src/cross_era/cross_era_sim.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
