@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 Gemini03 × Gemini06 v7.2 × V4.5 统一草地/渐变路网/6层树木LOD (V5.3)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #c2d8cc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    #c3d { width: 100%; height: 100%; display: block; touch-action: none; }
+    .hud-top {
+      position: fixed; top: 12px; left: 12px; z-index: 20;
+      background: rgba(20, 26, 22, 0.78); backdrop-filter: blur(8px);
+      color: #f4efe6; border: 1px solid rgba(255, 228, 180, 0.22);
+      border-radius: 12px; padding: 10px 14px; max-width: 540px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+    }
+    .hud-title { font-size: 14px; font-weight: 700; color: #f6b365; letter-spacing: 0.3px; }
+    .hud-sub { font-size: 11px; color: #cfd8ce; margin-top: 3px; line-height: 1.45; }
+    .hud-stats { font-size: 11px; color: #9ee0a4; margin-top: 5px; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .hud-bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20;
+      display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+      background: rgba(20, 26, 22, 0.80); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 228, 180, 0.20); border-radius: 14px; padding: 8px 10px;
+      max-width: calc(100vw - 24px);
+    }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.08);
+      color: #f3eee5; border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover { background: rgba(246, 179, 101, 0.24); border-color: #f6b365; }
+    .btn.active { background: #d96b38; border-color: #f6b365; color: #fff; font-weight: 600; }
+    .sep { width: 1px; background: rgba(255,255,255,0.16); margin: 2px 2px; }
+  </style>
+</head>
+<body>
+  <canvas id="c3d"></canvas>
+
+  <div class="hud-top">
+    <div class="hud-title">星纪工厂 · Gemini06 v7.2 × 中世纪 V4.5 全栈集成 3D (V5.3)</div>
+    <div class="hud-sub">V4.5 统一草地底座 · 二级主干7.6m石板 ↔ 三级3.8m/四级1.84m渐变土路 · 6层平滑树木LOD0-5</div>
+    <div class="hud-stats" id="hud-stats">正在生成中世纪大都会...</div>
+  </div>
+
+  <div class="hud-bar">
+    <button class="btn" data-preset="compact">小镇 (610栋)</button>
+    <button class="btn" data-preset="large">大城 (1292栋)</button>
+    <button class="btn active" data-preset="metropolis">大都会 (4620栋)</button>
+    <div class="sep"></div>
+    <button class="btn active" data-view="aerial">🛰️ 高空大都会</button>
+    <button class="btn" data-view="junction">🛣️ 石板↔土路交汇</button>
+    <button class="btn" data-view="park">🌳 公园6层树木LOD</button>
+    <button class="btn" data-view="castle">🏰 城堡广场</button>
+    <div class="sep"></div>
+    <button class="btn" id="btn-seed">🎲 换种子</button>
+  </div>
+
+  <!-- Local zero-CDN Three.js -->
+  <script src="vendor/three.min.js"></script>
+  <!-- Untouched Medieval V4.5 Assets (Unified Grass Shader + Gradient Road Network + 6-Tier Tree LOD0-5) -->
+  <script src="vendor/medieval_v45/palette_and_textures.js"></script>
+  <script src="vendor/medieval_v45/terrain_and_roads.js"></script>
+  <script src="vendor/medieval_v45/mega_grassland_20km.js"></script>
+  <script src="vendor/medieval_v45/road_network_builder.js"></script>
+  <script src="vendor/medieval_v45/tree_js_core.js"></script>
+  <script src="vendor/medieval_v45/tree_js_textures.js"></script>
+  <script src="vendor/medieval_v45/tree_js_engine.js"></script>
+  <script src="vendor/medieval_v45/watchtower_builder.js"></script>
+  <script src="vendor/medieval_v45/house_builder.js"></script>
+  <script src="vendor/medieval_v45/castle_and_palisade.js"></script>
+  <script src="vendor/medieval_v45/environment_builder.js"></script>
+  <script src="vendor/medieval_v45/barcelona_medieval_builder.js"></script>
+  <script src="vendor/medieval_v45/corner_building_builder.js"></script>
+  <!-- Untouched Gemini06 v7.2 Algorithm -->
+  <script src="vendor/gemini06/geometry.js"></script>
+  <script src="vendor/gemini06/town_generator.js"></script>
+  <!-- Gemini03 V4.5 Adapter + Gemini06 v7.2 3D Bridge -->
+  <script src="rendering3d/medieval_v45_adapter.js"></script>
+  <script src="rendering3d/gemini06_3d_renderer.js"></script>
+  <script>
+    (function () {
+      try {
+      const app = new window.City3D.Gemini06Town3DApp(document.getElementById('c3d'));
+      const statsEl = document.getElementById('hud-stats');
+
+      function updateHud(a) {
+        const lod = (a.foliage && a.foliage.treeLodCounts) ? a.foliage.treeLodCounts.join('/') : '-';
+        statsEl.textContent =
+          `#${a.seed} ${a.townName} · ${a.placed3DBuildings}栋(${a.v72LandmarksPlaced}地标) · 石板7.6m/土路3.8m&1.84m · 树LOD[${lod}] · ${a.gpu.calls} DC`;
+      }
+
+      const initAudit = app.buildTown({ seed: '2026', sizePreset: 'metropolis' });
+      app.setCameraView('aerial');
+      updateHud(app.getLiveAudit());
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          app.buildTown({ sizePreset: btn.dataset.preset });
+          app.setCameraView('aerial');
+          updateHud(app.getLiveAudit());
+        });
+      });
+
+      document.querySelectorAll('[data-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-view]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          app.setCameraView(btn.dataset.view);
+          updateHud(app.getLiveAudit());
+        });
+      });
+
+      const seeds = ['2026', 'Candlebark', '5120', '7318', '9042', '1337'];
+      let sIdx = 0;
+      document.getElementById('btn-seed').addEventListener('click', () => {
+        sIdx = (sIdx + 1) % seeds.length;
+        app.buildTown({ seed: seeds[sIdx] });
+        app.setCameraView('aerial');
+        updateHud(app.getLiveAudit());
+      });
+
+      window.__G06_3D__ = {
+        app,
+        buildTown: (o) => { const a = app.buildTown(o); updateHud(a); return a; },
+        setCameraView: (v) => { app.setCameraView(v); const a = app.getLiveAudit(); updateHud(a); return a; },
+        setCameraPose: (p, t) => { app.setCameraPose(p, t); return app.getLiveAudit(); },
+        pauseRaf: (v) => { app._pauseRaf = !!v; },
+        getAudit: () => app.getLiveAudit(),
+      };
+      } catch (e) { window.__INIT_ERR = (e && e.stack) ? e.stack : String(e); console.error("INIT_ERR:", window.__INIT_ERR); }
+    })();
+  </script>
+</body>
+</html>
