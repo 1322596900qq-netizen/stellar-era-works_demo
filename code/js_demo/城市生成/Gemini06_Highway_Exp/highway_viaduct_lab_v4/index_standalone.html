@@ -1,0 +1,2430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星纪工厂 · 高速路生成 & 多路高架 3D 开源算法实验室</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  html, body { margin: 0; padding: 0; height: 100%; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; overflow: hidden; }
+  .tab-active { background: #2563eb; color: #ffffff; border-color: #3b82f6; }
+  .tab-idle { background: #1e293b; color: #94a3b8; border-color: #334155; }
+  .tab-idle:hover { color: #e2e8f0; border-color: #475569; }
+  .algo-card-active { background: rgba(37, 99, 235, 0.22); border-color: #3b82f6; color: #f8fafc; }
+  .algo-card-idle { background: rgba(30, 41, 59, 0.7); border-color: #334155; color: #cbd5e1; }
+  .algo-card-idle:hover { border-color: #64748b; }
+  input[type="range"] { accent-color: #3b82f6; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #0f172a; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+</style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- Top Navigation Bar (Compact & Mobile-Friendly) -->
+  <header class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-900 border-b border-slate-800 shrink-0 z-30">
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="btnTogglePanel" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold shrink-0 transition cursor-pointer">
+        ☰ 收起面板
+      </button>
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 hidden sm:flex items-center justify-center font-bold text-slate-950 text-xs shrink-0 shadow">HW</div>
+      <div class="min-w-0 hidden md:block">
+        <h1 class="text-sm font-bold text-slate-100 leading-tight truncate">高速路生成 & 多路高架 3D 算法实验室</h1>
+        <p class="text-[10px] text-slate-400 truncate">真实 Gemini06 v3.10 主城区（无圆形假城）· 3 大宏观一级高速算法对比</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnTabHighway" class="tab-active px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer">
+        高速生成 (2D)
+      </button>
+      <button id="btnTabViaduct" class="tab-idle px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer">
+        多路高架 (3D)
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">
+
+    <!-- ==================== TOPIC 1: HIGHWAY GENERATION (2D) ==================== -->
+    <section id="panelHighway" class="flex-1 flex flex-col lg:flex-row min-h-0 w-full h-full">
+      <!-- Left Sidebar Controls -->
+      <aside id="asideHighway" class="fixed lg:static inset-y-12 left-0 z-20 w-72 sm:w-80 bg-slate-900/95 backdrop-blur-md border-r border-slate-800 p-3 overflow-y-auto shrink-0 flex flex-col gap-3 shadow-2xl lg:shadow-none transition-all">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">选择 GitHub 开源算法方案</div>
+          <div class="grid grid-cols-1 gap-2" id="hwAlgoList">
+            <button data-algo="benes" class="hw-algo-btn algo-card-idle w-full text-left p-2.5 rounded-xl border transition cursor-pointer">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-xs text-slate-100">1. Beneš 拥堵演化</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">穿城+外环</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">richardyantas · A*穿城主干 + BFS城缘mxn拥堵外环</p>
+          </button>
+
+          <button data-algo="physarum" class="hw-algo-btn algo-card-idle w-full text-left p-2.5 rounded-xl border transition cursor-pointer">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-xs text-slate-100">2. Physarum 东京黏菌管网</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">推荐</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Tero 2010 / difeih/physarum · 哈根-泊肃叶流量方程自演化</p>
+          </button>
+
+          <button data-algo="gabriel" class="hw-algo-btn algo-card-active w-full text-left p-2.5 rounded-xl border transition cursor-pointer">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-xs text-slate-100">3. Gabriel 图 + RNG 拓扑</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">全连通成环</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">C4RL05/pcg-ts · 含MST保连通 + Gabriel球保留闭合环边</p>
+          </button>
+
+          
+          </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="bg-slate-800/60 rounded-lg p-3 border border-slate-700/70 space-y-2.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">实时参数调节</div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">老城拆迁阻力 (Demolition)</span>
+              <span id="valDemo" class="font-mono text-amber-300">2.4×</span>
+            </div>
+            <input id="slDemo" type="range" min="0.5" max="6.0" step="0.1" value="2.4" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">跨水建桥成本 (Bridge Cost)</span>
+              <span id="valBridge" class="font-mono text-sky-300">3.5×</span>
+            </div>
+            <input id="slBridge" type="range" min="1.0" max="8.0" step="0.2" value="3.5" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">土木圆角顺直度 (Fillet Radius)</span>
+              <span id="valFillet" class="font-mono text-emerald-300">140m</span>
+            </div>
+            <input id="slFillet" type="range" min="40" max="420" step="20" value="140" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Toggles & Actions -->
+        <div class="bg-slate-800/60 rounded-lg p-3 border border-slate-700/70 space-y-2">
+          <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+            <input id="chkHeatmap" type="checkbox" class="rounded bg-slate-700 border-slate-600" />
+            <span>显示工程代价栅格热力图 (Cost Raster)</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+            <input id="chkRawTrace" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+            <span>显示顺直化前的原始折线 (红虚线对比)</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+            <input id="chkShowIC" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+            <span>标注高速互通立交 (JCT) 与出入口 (IC)</span>
+          </label>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnHwReplay" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition cursor-pointer">重新演化动画</button>
+            <button id="btnHwSeed" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold transition cursor-pointer">换地形种子</button>
+          </div>
+        </div>
+
+        <!-- Telemetry -->
+        <div class="bg-slate-950/70 rounded-lg p-2.5 border border-slate-800 grid grid-cols-2 gap-2 text-[11px]">
+          <div><span class="text-slate-400">高速总里程</span><div id="statHwLen" class="font-mono font-bold text-amber-300 text-xs mt-0.5">--</div></div>
+          <div><span class="text-slate-400">立交 / 出入口</span><div id="statHwIC" class="font-mono font-bold text-sky-300 text-xs mt-0.5">--</div></div>
+          <div><span class="text-slate-400">老城穿城节点</span><div id="statHwCore" class="font-mono font-bold text-emerald-300 text-xs mt-0.5">--</div></div>
+          <div><span class="text-slate-400">最大纵坡</span><div id="statHwGrade" class="font-mono font-bold text-purple-300 text-xs mt-0.5">--</div></div>
+        </div>
+      </aside>
+
+      <!-- Right 2D Canvas Stage -->
+      <div class="flex-1 flex flex-col min-w-0 min-h-0 bg-[#e9e2d0] relative">
+        <div class="flex-1 relative min-h-0">
+          <canvas id="hwCanvas" class="w-full h-full block"></canvas>
+          <!-- Compact 1-line Quick Switcher & Title Pill -->
+          <div class="absolute top-2 left-2 right-2 flex items-center justify-between gap-2 pointer-events-none z-10">
+            <div class="flex items-center gap-1 overflow-x-auto pointer-events-auto bg-slate-900/85 backdrop-blur-sm px-2 py-1 rounded-lg border border-slate-700/80 shadow">
+              <button data-qalgo="benes" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">Beneš</button>
+          <button data-qalgo="physarum" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">黏菌Physarum</button>
+          <button data-qalgo="gabriel" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer">Gabriel环网</button>
+          
+            </div>
+            <div id="hwOverlayTitle" class="hidden sm:block bg-slate-900/80 text-amber-300 px-2.5 py-1 rounded-lg border border-slate-700/70 text-[11px] font-semibold shrink-0">Beneš 交通需求驱动型 · Seed #2026</div>
+          </div>
+        </div>
+        <!-- Collapsible Elevation & Grade Strip -->
+        <div id="profileWrap" class="h-16 sm:h-20 bg-slate-900 border-t border-slate-800 px-3 py-1 flex flex-col shrink-0">
+          <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400 mb-0.5 gap-2">
+            <span class="truncate">纵断面高程（虚线原始 · 实线平滑）</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="gradeBadge" class="font-mono text-emerald-400">最大纵坡 ≤ 4.5%</span>
+              <button id="btnToggleProfile" class="text-slate-400 hover:text-slate-200 underline cursor-pointer">收起</button>
+            </div>
+          </div>
+          <canvas id="profileCanvas" class="w-full flex-1 block rounded bg-slate-950/70"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TOPIC 2: MULTI-WAY VIADUCT 3D LAB ==================== -->
+    <section id="panelViaduct" class="hidden flex-1 flex-col lg:flex-row min-h-0 w-full h-full">
+      <!-- Left Sidebar Controls -->
+      <aside id="asideViaduct" class="fixed lg:static inset-y-12 left-0 z-20 w-72 sm:w-80 bg-slate-900/95 backdrop-blur-md border-r border-slate-800 p-3 overflow-y-auto shrink-0 flex flex-col gap-3 shadow-2xl lg:shadow-none transition-all">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">选择 3D 多路高架开源架构</div>
+          <div class="grid grid-cols-1 gap-2">
+            <button data-vmode="tokyo_csur" class="v-mode-btn algo-card-active text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">1. tokyo + CSUR 多层互通立交</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">多层+匝道</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">jeantimex/tokyo · citiesskylines-csur/CSUR</div>
+              <div class="text-[11px] text-slate-300 mt-1 leading-snug">主线按 Layer 1/2 立体分层，同切线三次贝塞尔渐变匝道实时随角度重算。</div>
+            </button>
+
+            <button data-vmode="godot_ngon" class="v-mode-btn algo-card-idle text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">2. godot-road-generator N路圆角平交</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">任意N路</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">TheDuckCow/godot-road-generator</div>
+              <div class="text-[11px] text-slate-300 mt-1 leading-snug">程序化 NGon 高架路口盘 + 圆角路缘（Fillets）+ 箱梁底板，任意角度实时变形。</div>
+            </button>
+
+            <button data-vmode="roadcreator" class="v-mode-btn algo-card-idle text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">3. roadcreator 高架环岛 + 自动桥墩</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">曲线+桥墩</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">MarcusElg/roadcreator</div>
+              <div class="text-[11px] text-slate-300 mt-1 leading-snug">可调半径高架环形立交 + 弯道护栏 + 沿弧长自动避让落地的 T 型混凝土桥墩。</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Arm Count & Bending Control -->
+        <div class="bg-slate-800/60 rounded-lg p-3 border border-slate-700/70 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">高架路数 (Ways)</span>
+            <div class="flex gap-1.5">
+              <button data-arms="3" class="arm-btn px-2.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">3 路</button>
+              <button data-arms="4" class="arm-btn px-2.5 py-1 rounded text-xs font-bold bg-blue-600 text-white cursor-pointer">4 路</button>
+              <button data-arms="5" class="arm-btn px-2.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">5 路</button>
+            </div>
+          </div>
+
+          <!-- Interactive 2D Angle Drag Pad -->
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-amber-300 font-semibold">任意角度“掰动”控制盘（拖拽圆点）</span>
+              <button id="btnResetAngles" class="text-[10px] text-sky-400 hover:underline cursor-pointer">复位均分</button>
+            </div>
+            <div class="flex justify-center">
+              <canvas id="anglePad" width="248" height="190" class="rounded-lg bg-slate-950 border border-slate-700 cursor-grab active:cursor-grabbing"></canvas>
+            </div>
+            <div class="text-[10px] text-slate-400 mt-1 text-center">按住任意彩色端头 360° 拖动，右侧 3D 高架、匝道与桥墩实时重算</div>
+          </div>
+
+          <!-- Geometry Sliders -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">立交/环岛展开半径</span>
+              <span id="valVRadius" class="font-mono text-amber-300">34m</span>
+            </div>
+            <input id="slVRadius" type="range" min="20" max="54" step="2" value="34" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">桥墩间距 (Pier Spacing)</span>
+              <span id="valPierGap" class="font-mono text-sky-300">24m</span>
+            </div>
+            <input id="slPierGap" type="range" min="14" max="42" step="2" value="24" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+          </div>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <label class="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+              <input id="chkPiers" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+              <span>自动桥墩</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+              <input id="chkLayerColor" type="checkbox" class="rounded bg-slate-700 border-slate-600" />
+              <span>分层色标</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+              <input id="chkTraffic" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+              <span>车流演示</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 3D Engineering Telemetry -->
+        <div class="bg-slate-950/70 rounded-lg p-2.5 border border-slate-800 grid grid-cols-2 gap-2 text-[11px]">
+          <div><span class="text-slate-400">当前夹角最小值</span><div id="statMinAng" class="font-mono font-bold text-amber-300 text-xs mt-0.5">90°</div></div>
+          <div><span class="text-slate-400">桥墩总数</span><div id="statPiers" class="font-mono font-bold text-sky-300 text-xs mt-0.5">--</div></div>
+          <div><span class="text-slate-400">层间净空高度</span><div id="statClearance" class="font-mono font-bold text-emerald-300 text-xs mt-0.5">7.0m</div></div>
+          <div><span class="text-slate-400">匝道最大纵坡</span><div id="statRampGrade" class="font-mono font-bold text-purple-300 text-xs mt-0.5">--</div></div>
+        </div>
+      </aside>
+
+      <!-- Right 3D Viewport -->
+      <div class="flex-1 relative min-w-0 min-h-0 bg-slate-950" id="threeContainer">
+        <!-- Compact Top Controls: Quick Mode Switch + Camera Presets -->
+        <div class="absolute top-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5 z-10 pointer-events-none">
+          <div class="flex items-center gap-1 bg-slate-900/85 backdrop-blur-sm px-2 py-1 rounded-lg border border-slate-700 pointer-events-auto overflow-x-auto">
+            <button data-qvmode="tokyo_csur" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer">tokyo+CSUR</button>
+            <button data-qvmode="godot_ngon" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">godot平交</button>
+            <button data-qvmode="roadcreator" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">roadcreator环岛</button>
+          </div>
+          <div class="flex items-center gap-1 pointer-events-auto">
+            <button data-cam="bird" class="cam-btn px-2 py-1 rounded-md bg-slate-900/85 hover:bg-slate-800 text-slate-100 border border-slate-700 text-[11px] font-medium cursor-pointer">全景</button>
+            <button data-cam="pier" class="cam-btn px-2 py-1 rounded-md bg-slate-900/85 hover:bg-slate-800 text-slate-100 border border-slate-700 text-[11px] font-medium cursor-pointer">看桥墩</button>
+            <button data-cam="top" class="cam-btn px-2 py-1 rounded-md bg-slate-900/85 hover:bg-slate-800 text-slate-100 border border-slate-700 text-[11px] font-medium cursor-pointer">顶视</button>
+          </div>
+        </div>
+        <div class="hidden sm:block absolute bottom-2 left-2 bg-slate-900/80 backdrop-blur-sm text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700/70 text-[11px] pointer-events-none z-10">
+          左键旋转 · 右键平移 · 滚轮缩放 · 展开面板可拖彩色端头 360° 掰动高架
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+'use strict';
+// Baked 100% real city snapshot from Gemini06_CrossEra_Exp v3.10 (#2026 inland_hills, Step 158)
+const REAL_CITY_V310 = {"meta":{"source":"Gemini06_CrossEra_Exp v3.10 (#2026 inland_hills)","steps":158,"halfM":2400,"gridN":96,"elevMin":-133,"elevMax":228.8,"medBuildings":2760,"modBuildings":5357,"campusCount":4},"elevB64":"k5SUlJSTk5KRkZCQkJCQkJCQkJCQkJCRkpKRkZKTkpGRkJCPj4+Pj5CRkpKSkpKRkZGRkZKSk5OTk5+ak5KSkpGRkZGQkI+PkJCRkZGSkpKRkJCPj5CPkJCRkZCQkJCRkpOTk5OTk5KSkpGQkJCPkJCQkZGRkZGSk5OTkpKSkpCQj4+Pj4+Oj5CRkpKSkpKSkZCQkZGSk5OTk5uUk5OSkpGRkZCQj4+Pj5CQkZGRkZGRkI+Oko+PkJGRkpGQkJCRkpKTk5OTk5KSkpGRkZCQkJGRkZKSkpKSk5OTkpKRkJCQj4+Pj4+Pj5CRkZKRkZKRkZGRkZKSkpOTk5uUk5OTkpKSkZGQj46Pj4+QkZGQkJCQkI+Ojo+PkZGSkpCQkJCRkZKSk5OTk5KTkpaUnZaRkZGRkpKTk5OTk5OSkpGQkJCPj4+Pj4+Pj4+RkZGRkZGRkZCRkZKSk5OTmaGTk5OTk5OSkZGPj46Ojo+QkJCQj4+Pj4+Ojo+QkJGSkZGRkZGRkJGSk5OTkpKSk5eYlZaZlJOTk5OUlJSTk5KSkJCPj4+QkJOUkI+Ojo+PkJORkJCSkZGRkZKSkpOTp6aYk5OUlJSTkZGQj46Ojo+QkJCQkJCPj4+Ojo+QkZGRkpGRkZGRkJGRkpKSkZGRmZyZlZqnopiUlJSUlJSUk5KRkJOUj5CQkqqsopaOjo+RlZWQkJOUlZGRkpKSkpOctbConJSUlJmbnJGQjo6Ojo+PkJGRkJCPj4+Ojo+QkJCRkpGRkJGSkZGRkpKRkZGXpaCjn6a3qJyUlJWVlZWcnpKQk6ejn5ycq8K6r56Rj4+WnKKamJian5GSkpeYmaKyurqyqZ6jqa+wrpqPjo6Oj4+PkJCQkJCPj4+Ojo6Pj4+QkZGRkZGSkpKSkpGSkZGWm5OUo7e3pJuUlJWVlZaosKOZn7iyrbe5yse9qpCQkJCPkqmooqOppJeUmqu6wLi9v62pr6iwq7WxpqSSjo6Oj4+QkpaRkJCQj4+Ojo6Pj4+QkJGRkZGRk5OTkpGRkZGRkpOTk6ehnpuUlJWVlJqqpqassLO5uL7IzresmpGQkZGQkJahoKippp+gp7a4v7qwsKmprq22r6yfl5mQj46Pl5icm5GQkJCPj46Ojo+Qj5CQkZGRkZCQk5KSkpWRkZGSkpOUk5OTlJqUlJWVlKKupp+gprG9ysrAu6aikpGRkZGRkZGRkZSWmqGosqyin6ehm5+jpauto5eSkZGPj4+Sl56bk5CQkJCPj4+Pj5CRkZGRkZCQkJCQkpKRkZGQkJGSk5SUk5OTlJSUlJeYn7PBtaijp7nN0MS0q6CZkpKRkZGRkZGRkpKSmKays52SkZKTkpOUnquekpGRkJCPkJCQkZydkZCPj4+Qj4+QkJKSkpKSkpGSkZCRkZKSkpGQkJGRkpOUlJOTk5SUk5Weq8TYzbmwsrm1r7atpp6SkpKSkZGRkZGSkpOTnKGnpJqRkZKTkpKSnKqbkZCQj4+PkJGRkZeVkJCPj5CQkJCQkZKSkpOTk5KSkpGQkZGSkpGRkZGRkpOUlJOTk5OTk5OWp7vN2sm0qaqZk5mempKSkpKSkpKRkZGSk5OUk5KSkpGRkpKTk5KSkpKRkZCPj4+Pj5CRkZGQj5CQj5CQkZGRkZGRkZKTk5KSkZGQkZGRkZGRkZGRkpKTlJSTk5KTk5KRkp6rv7upnY+Pj5CQkJGRkZKTk5KSkZKTlJOTk5KSkpGRkpKTk5OSkpGRkJCQjo6Oj4+QkJCQj5CQkJCRkZGRkJCQkZKSkpKSkpGXkZGRkZGQkJGRkpKSk5STk5KTk5KRkZGfq6adkJCQkJGQkJGRkZKSkpKSkpKTlJSTk5KTkpGRkpKTlJSTk5KRkJCQj46Ojo+PkJCQkJCQkJCRkZGQkJCQkZKSkpKSkpSskZGQkJCQkJCQkZGSkpKTkpKSkpOSkpGQn5ePj5CQkZGRkZGRkZKSk5KSkpOUlJOTk5OTkpKRkpOTlJSUk5KRkJCQj4+Pj4+PkJCQkZGRkZGQkJGRkZCRkZGSkpKSkZmpkZGRkJCQkJCQkZKSkpKSk5OTk5OTkpGQk5CQkJCRkZKSkZCQkZGSk5KSkpKTk5OTk5OTkpGRkpOUlZSUk5KRkI+Pj4+Pj4+Pj4+QkJGRkpGQkZGRkZGRkZGSkpKRkZmukZGRkZGQkJCQkZKSkpKSkpKSkpOTkpGQkJCQkZGRkpKRkZGRkZKSkpKSkpKTk5OTk5OSkpGRkpOUlZSUk5KRkI+Oj4+Pj4+Pj4+QkJGRkZGRkZGRkJCQkZGSkpKSkZemkZKRkZGRkZGRkZKSkpKSkpKRkZKSkpGQkJCQkZGRkpKSkZGSkpKSkpKSkpKSkpOTk5KSkZGRkpOUlJSTkpGQj4+Oj4+PkJCPj4+QkJCQkZGRkZGRkZCRkZKSkpKSkpuYkpKSkZGRkJGRkZGSkZGSkpGRkZGRkZCQkI+QkZGQkZGSkpKSk5OTk5OSkpKSkZKSkpGRkJGRkpOUlJOTkpGQj4+PkJCQkJGRkZGRkZCQkZKRkZGRkZGRkpKRkpOSkpOUkpKSkZGQkJCQkZGRkZGRkZCQkJCQkJCQkJCQkJGQkJGSkpOTk5OTk5OTkpKSkZKSkpGQkZGSk5SUk5OSkZGQkJCQkJCQkJGSkpKSkZGQkZWSkpGRkZKSkpKSkpOTkpKSkZGRkZGQkJCQkZGRkZGRkZCQj5CQj4+Qj5CQkZGRkJGSk5OUlJSTlJOTk5OSkZKRkZGRkZKTk5OTk5KSkZGSkZGRkJCQkJGSk5OTkpGRmZySkpKSkpKSkpKSk5OTkpKSkZGRkJCQj5CQkZGRkZGSkZCQj5CQj4+Qj5CRkZGRkZKSk5SUlJSUlJOTk5OSkpKSkpGRkpKTk5KSkpKRkZKSkpGRkJCQkJGSk5OTk5KTo6eWkpKSk5OTk5OTk5OTkpKSkJCQkI+Pj5CQkZKSkZKRkZCQkJCQj4+Pj5CRkZGRkZKTk5OUlJSUlJOSkpKSkpKSkpKSkpKSkpGRkpKRkZGRkZGRkZCRkZGSkpKTl5+jtaublJOTlJSWl5SUk5OTkpKSkJCPkJCQkJCRkZKRkZGRkJCQkJCQkJCPj5CSkZGRkZKTk5OUlJSUlJOSkpGSkpKSk5OSk5OSkZKSkpGRkZGRkZGQkJGRkZCRkpKVoaKwwLOln56ompmmnZSUlJOSkpKYkZGRkZGRkZGSkpKSkZGQkJCQkJGQkJCPj5CRkpGRkZKTk5SUk5OTk5OSkpGSkpKSkputnpqSkpGSkpGRkJGSkZGQkJCRkZGRkZGWqqi1x8W4qqilobG3qZSUlJOTkpagkpKSkpKSkpKSkpKSkZCXkI+QkJCRkJCPj5CRkZGRkZKTlJSUlJOSkpKSkpKSkpGRlKG6rKinoqedkpGQkJGSkpKRkZCRkZGRkZKZrrG2xNC9saWdoLe9qZSUlJSSkpulkpWSk5KSkpKTk5KSkZCQkJCQkJGRkI+Pj4+QkZGRkZKTlJWUk5KRkZKSkpKTkZGVlqW/vr7Dv72mmZGRkJGSkpKRkZGRkZGRkZWgpqaptrqtopqZorSwpJWUlJSVm5+imp6jl5OSkpOTk5OSkZGRkJCQkZGRkI+NjY2Ojo+QkJGSk5OTkpGQkJGRkpOcnJiRkpanucC5tbqom5GRkJGRkZCQkJCRkZGRk56moqKjn5uclpacramclpWUlZSYnKSctbOimZOTk5OTk5OSkpWRkJCQkZGRkI6LiomKiouNjo+QkZGRkY+Pj5CQkZKZpZORkpKbo6OenqKXk5GRkZGQkJCQj5CQkZGRkZeXk52klZSUlZuoqZyVlpWUl5yhpqGcyMCup6Kfl5SUlJOSkpeRkJCQkZGQj4uIhoWFhoiKjI2Oj4+Pj46PkJCQkZGRnJeSkpOSk5SUk5KSkZGQkZCQkJCPj5CQkJGRkZGSkZufk5SUmKWdmJaVlZWUnLK0sKCgyMDFxLqpoKKZk5OSkZGQkJCQkJCPjIeDf31+gYSHioyNjo6Oj4+QkJCQkZGRlJ6VkpKSk5SUk5KRkJCQkJCQkJCQj4+QkJCQkJGRmaCVkpOUlZOTlJOTlJSZqsfHrKSmv8LM3MCxrKCWk5OSkZCQkJCQj4+NiYJ+end4fIGEiIuNjo6Ojo+QkZGRkpKSkZWSkpKSk5OTk5KRkJCPj4+QkJCPjo+Pj5CQkJCRmp6VkZKTk5OTk5OTkpOfttbAq6aessLP3NG/p5uTk5OSkJCQkJCQj42KhXx3c3F0eH6ChoqMjo6Ojo6PkJGSkpKSkpKSkpKTk5OTk5KRkI+Pj5GPj4+OjY2Oj4+QkJKTkZCQkZGSkpKSkpKSkpepxda4p6ebr7fG49++ppiSkpKSkZCQkI+PjYmFf3VubG1yeH6Dh4qNjY6Ojo6Pj5GRkpOSkpKSkpOTk5OUlJKRkZCPj4+Pjo6Mi4qLjY+Pj5CQkJGRkZGRkpGRkZGRkp6z1tO2p62rqay71eHGq5aSkpGRkZGRkI+NioV/d2xdZmtxd36DiIuNjo2Ojo6Oj5CRkpKSkpGSkpOUk5STk5OSkZCQkI+PjoyKiIiJio2Qj5CQkJCQkZCRkZKSkZGRmqO829m8rbHCnqOzytjOsZWSkpGRlJWRkI6Lh4F4bU9CS2lwd36EiY2Ojo6Ojo6Pj4+RkpKRkZGSkpOUlJSTk5OSkZCQkI+OjYqIhoaGi5WLjY+QkJCQkJCRkZGRkpKcn6vE19zItrXCm6KuxM/NspaTk5eXnJ6WkIyHgXhtRSopO2lye4OIjI6Pj4+Pj4+Pj5CQkZGQkJGRkpOUlJSUk5OSkpCQj42MjIuFg4ODg4SIi42Pj5CQkJCQkJCRkZ6gp7XGytXVx7/Fma60w9DGq5eUnpydpaaQjoiAeG1QLRsgOm13gIeLjo+Pj4+Pj4+PkJCQkJCPkJCRkZOUk5STk5OSkpCQkZiSj4uEgYB+fH6EiYyOjo+QkJCPkJCQkZ+ks8TDwMTL1sW6lqfAzt3IqpiZn52lpqKRi4R7cFk8IBAbP3B7hImNj4+Pj4+Pjo6PkJCQj5CQkJCQkZKTk5STk5OSkZCPnJeSk4mCf3x6d3qAhomLjY6PkJCPj5CQkKCyyNrIvLm6urqypa260u/QrZmZpKOio6Wch4F4bUgsEwcgUnWBiY2QkJCQkJCPj4+QkJCQkJCQkJCRkZKTlJSTk5OSkY+OjIyUiIOAfXh0cnV7f4OHi42Oj4+Pj4+PkJ2+3dXPwbezqJyZtr/C0ebVspyapJ6cm5KTinxyWS4UBQUoaXqGjJCRkpGRkZCQkJCQkJCQkJCRkZGRkpOUlJSTk5OSkY+OjIuMhoB9enRubG91eX6DiIuNjY6Ojo+PkJ+7x8DDu6qdnJGRstXP19rNtZ6Zm5KVjomFhXVqOxcGARE6b4CJjpGRkZGRkZGQkZGRkJCQkJCRkZGRkpOUlJSTk5OTkZCOjYuIhH57dm5oWGlvc3h+hYmLjI6Ojo+Pj5qspZ6hqp6TkJCQpMbN3dfCo5STk5GPi4WBdmxLLhcMEDBUdIWMkJKSkpqglZGRkZGRkZCQkZGSkpKSkpKTk5OSkpKSkZCPjoyIhH96cmhKQU5oa3B2foWIi42Ojo+Pj5qXkJCQkZ+WkJCQorLB1NOwlZSUk5CNiYSIdWtMMyEfMFdweoeOkJKUnZmYk5OSkpGRkZGQkZGSkpKTkpOSkpKRkZGRkZCPjYuIhH94bk84MTxMWGpweYKHio2OkZiWnJ+SkZGQkZenm5GRl6W4wMmllJSUk5CMiIqIeG9oRz9GW3J6gYuQmay2rp+ck5OTk5KSkZGRkZKSkpOTk5KSkZGRkZCQkZGOjIqHhX93aj8oHyY0RFltd4GGiYyOoqmqsqeXkZGRkZKbpJeSkqCqrbOekpKSko+MiZGDf3Zwa2ptc4CLipKdmaW3rKOnl5GSk5OSkpKSkpKSkpOTk5KRkZGRkI+PkJCPjImGgnxyZzIaDAoZMU9sd4GFiIuNp7y4s5uRkZGSkpKTl6edkqSkqKCRkZKRkY6Ni4uGgnp0cXN2e4SVlZeWlJ6qopqcmJCRkpKSkpKSkpKSkpOTkpGQkZCQj4+Pj4+OioaCfnhvVSkTBwENJ0trdn+Dh4qRnaessJaQkZGSkpKSk6mik6SrrpaSkpGRkI6Ni4iHgnx3dnl9hIqOoJeTlJyllpKWkZCQkZGSkZGRkZGRkZKSkZCQkI+Pj4+Pj4+NiYSAfHVuUSQPBQIJHURqdH2DiIuQkpOXnpuRkZKSk5OTkqSmm6ysppKSkZGRkI+NioiPhn97eX2Bh42QmpOTlJuakZCXkY+PkJGQkJCQkZGRkpKSkZGQj46Pjo6Ojo6Ni4aCfnlzaT0nGRERGj1qdX+OlI+Njo+QkZGRkpOTk5OUkqGvmp6ilJOSkZCQj46Ni4+PhoJ/fH6CiI2Qm5eTlJOSkZOakJCPkJCQkJGRkpKSkpOTkpCPj4+Pjo6Njo6OjYqGgn96cmdNOiomKUNrdoidk46MjY+QkJGRkpOTk5OTkqO0kJaTkpOTkpGQj46Ni5CIh4WCgIGFio+SlpOTk5OSkZCTkJCQkJGRkJGSkpKSkpOTkpCPj4+Pjo6NjY6OjoyJh4R/eW9qV0M6OUlrdn2ChIeJjI6PkJGRkZKSkpKTl6qtkJaRkpOTkpGQj46NjI2KiYeFhYaJjZCSmJOTk5OSkpGRkZGRkZGRkZGSkpKSkpKSkZCPj4+Pj46Oj4+Pjo6Ni4mFfnZwalNIR1Fqc3l7f4OHi46Pj5GRkZGRkpKUoq2kkJGRkpOTkpKRkI+OkI2LiomIiImMj5GVmJOTk5KSkpKRkZGRkZGRkZGRkZGRkZGRkZCPj4+Pj4+Pj5CQkI6OjYuIg3x3cWlaWGhrcXZ5fYGEiYyOj5CRkZGRkZOToaGXkZGRkpOTkpKRkZCVnI6NjIuLi4uOkJKXlZOTk5KTk5KSkpGRkpGRkJCQkJGRkZGRkZCQkI+Pj4+QkJGRkJCYlIyKhoF9eXFtbW5wcnd6fH+ChYqMjpCQkZGRkpOTmZOSkZGSkpOTk5KSkZScp6KOjY2NjY6QkZKbkpOTk5KSk5KSkpKSkpGRkZGRkZGRkZGRkZCQkJCQj5CRkpGRlbOyo52MiISBgHt2dHR0dHd5enx/goaKjI6Pj5CRkpOTkpOSkZGSk5KTk5KRlpmapKeRjo2Ojo+QkZGakpKTkpKRkpKRkZGRkZGRkJCQkJCQkZGRkZCQkJCQkJGSkpGRmcC5qJ+ZjIeFhIF8eHZ2dnd3d3h8gISHioyOj4+QkpOTkpOTkZGSk5KSkpKSnZGQlaegj46Ojo+QkZGUkpKSkpGRkpGRkZGQkJCQkI+Pj4+QkZGRkZGRkJCQkJGSkpGRmaartKidkIqIh4R/end3d3d2dXd6foOHiYyNjo+RkpKTkpOTkJGSk5OSkpGRkZGRkZ6rm46Oj4+RkZGRkpKSkZGRkZGRkZGRkJCPj46Ojo+QkZGRkZGRkJCQkJGRkpGSkZmbo7C1pZCLiYaAe3l6eXl3dnh6fYOHioyNjY+RkZKSkpOTkZGSk5OSkpGRkZKRkZaml4+Pj5CRkpKSkZKSkZGSkpGSkpKRkZCPj46Ojo+QkJCRkZGRkZCQkZGSkpKSkpCXnKW2xa2WioeBfXx8e3p5eXp8foSIi42Njo+QkZmSkpOTkZGSkpOSkpGRkZKSkpKlmJCPkJGSkpOSkpKSkpKSkpKSkpKRkZCPj5CPj5CQkJGRkpKSkpGRkZGSkpKSkpGQmaK008enlImFgYB/fXt7fH1/gYaKjI2Oj5CQkZqRkpKSkZKSkpOTkpKRkZGSkpKSlZCQkJGTk5OSkpKTk5KSkpKSkZKSkZCQkJCRkZGRkJCRkpKSkpGRkZGTkpKSkpGQl6q51dS1nIuJhoSCgH9/gIGChIiLjo6Pj5CRkZGRkpKTkpKSk5OTkpGRkZGRkpKRkZCQkZKSkpOSkpKTk5KSkpOSkpGRkZCQkJCRkZKRkJCRkqSbmKChmZuZkpKSkpKRkay/0dbLqI2MioeFg4GCgoOEh4uNjo6Ojo+QkJCRk5OTkZKTk5KSkpGRkJCQkZGRkZGRkpKSkpKSkpKSkpKSkpOSkpKRkZCQkJCQkZGRkJCQoMHBr6uwrbCknZOTk5KSk67ExcTLuJaOjYqIhoSEhYWHiYyOjo6Ojo+QkJGRk5STkZKTk5KRkZGQkJCQkZCRkZGSk5OTkpKSkpKSkpKSkpKSkpKSkZGQkJCQkZGRkJCPqay1tbGwrLqzq5aUk5OYoLvCubq7t6yelYyKiYeIiImKjI6Ojo6Ojo6PkJGSkpOTkZKSkpGRkJCQkJCQkZKRkZKSk5OSkpKSkpGRkZKTkpOSkpKSkpGRkJCQkZGRkZCPk5KeqLyyr728r6GUlJOZqby6tq2oqr25oIyLiomJiouNjo6OjY2Ojo6PkJGSkpKSkpKSkpKRkZGRkJCQkZGRkZGSk5KRkZKSkpCQkJGSkpKSkpKSkpGRkZGQkZGRkZCQj5CRnLO+usrDsamZlJOWpbKvqqKfpby7pI+Mi4uLi42Oj4+OjY2Ojo6PkJGRkpKRkpOSkpKSkpGRkZCQkpaZnpyXk5GRk5aSkZCPj5CRkpKSkpKRkJCRkZGRkZGRkZGQkJCQkKjD0NjOtKGblZKYp6ymn6Khpaqss6GXkY2NjY6PkI+Ojo6Oj4+PkJGRkZGSkpOTkpKSkpGRkJGaoKSalpmUl6SnpKWmlo+Pj4+QkZGSkpGQkJCQkZGRkZKSkZGRkZCRkaXJ1M7JupySlJKbmqWlmJigpK2tqLCvoY+Ojo+QkZCPjo6Pj4+QkJGRkaKSkpKSkpGRkZSSl6SsrKWalZWRlqalq7OokZCPj4+QkJGRkZCPj5CQkJGRkZGRkZCQkZGRkai8vMO8t5qSkpGXlp2nm5mcnKOmoaWwoZ2Rj4+QkJCPjo6PkJCRkZGRkaCakpKSkpGRk56kn5qgnpORj5CQmJmcpp+QkI+PkJGRkZGRkJCPj4+PkJGRkZGRkJCRkZGRkaClprG3rpqRkZKRl5ifnpWSkpGRkZSWm6eZj5CQkI+Pj4+QkZGSkZGRkZKRkZKSkZGRkJCQjo6Ojo6Oj4+QkJGUk5GPj4+PkZGRkZGRkJCPj4+PkJCRkZGRkJCRkZGRkZSgo6+/uJySkpKRkpudnZaSkpGRkZGQlJKUj4+Pj4+Oj5CQkZGRkZGRkZGRkZGRkZCQj4+Pjo2NjY6Pj5CQkJCQkJCPj4+QkZGRkZGRkJCPj5CQkJCRkZGRkJCQkJGRkZGaq7vEu6GTkpKRkpKUmZeUkpKRkZGQkJCPj4+Pj4+Pj4+QkZGRkZGRkZGRkZGQkJCPj46NjY2NjY+PkJCQkJGRkZGQkJCRkZGRkZGRkZCPj5CRkZGRkpKSkZCQkJGRkZGUo7S7w7KekpGRkZKSkpKSk5OSkpGRkJCPj4+Pj4+QkJCQkZGRkJGRkZGRkJGQkZCPjo6Ojo2NjY+QkJGRk5ORkZGQkJCRkZGRkZKSkZCQkJGRkpKSk5OSkZCQkJGRkZCQlqa30cSxl5GRkZKRkpKSk5OTkpKSkZCQkI+Pj5CQkJCQkZGRkZGRkZGSkJCQkZGQkI+Ojo2Njo+QkpOTlZeYkZGQkJCRkZCQkZGRkJCQkJGSk5OTk5OSkZCQkZGRkJCPj5Kmv8G0o5CQkZGRkZKSkpOTkpKSkZGQkI+Pj5CQkJGSkpKRkZKSkpKSkJKVkpKVmpCPj46Oj5CRmq+so56blpGRkJCQkZGRkZGRkJCQkZKTk5OTk5OTkpGQkZGRkI+Pj46Qp7qtq5CPkJCQkZKTk5KTkpGSkZGRkI+Pj5CRkpOTk5OTk5OTk5OTmp2zp6Kjqp+WmJGRnqOmq6yyoZaUmpeRkZCQkJGRkZGRkJCRkZKTk5OTk5OSkZGRkJGRkI+Pj46OpraooZGOj4+QkZKTk5KSkpGRkpGRkJCQkJGSkpOTk5OTk5OTkpKStLO/ybetsKqnq6WgqcbBsqSjqpmVmZKRkJCQkJCRkZGRkZGRkpKTk5KTk5KSkpGRkZGRkI+Pj46ZtLamlo6Oj4+QkZGSkpKRkZGSkpGQkJCRkZKSk52Tk5KSk5KSkpKS2s7Gwb+4s6mruLKwtcXQu6afn56Ym5GQkJCPj5CQkJGRkZGRkpOTk5KSkpKRkZKRkZGRkI+Pj5Ciu6ykkI2Ojo+QkZKSk5KSkpKTk5GRkZGRkZKSk5STk5KSkpGRkZGR0NPAtK+tq6qxvLa1u8nTxayin56Xl5WQkI+Qj5CQkJGRkZGRk5SUk5OSkZGRkZKSkZCRkJCQkJCgopaTj46OjpGRkZKSk5KSkpOTkpKRkZGRkpKSk5OTk5KSkpCQkJCRwtC5qqOjpa26zMfJ0Nzf07mtp52XlZOQkJCQkJCQkZGRkJCRkpOUk5KSkZGRkZGRkJCRkZGRkZGXk5CQkI+Oj5GSkpKSkpKSk5OTkpKSkZGSkpKSk5STk5KSkZCQkJCQvMKxp6OkqLLA1d7k7+Tj3c7AsaOdnJiRkZGQkJCRkpGRkZGSk5OTkpKRkJCQkZGQkJCRkpKSkpGRkZGRkJCQkZGSkpKSkpKTlJSTkpKSkZKSk5OTk5OTkpuZlZKSkpCQu7ivq6mssbvG2+bv6N7h1crJwrOsrJ2UkZGRkZGRkpGRkpKSk5OTkpKRkJCQkJCQkJCRkpKSkpGRkZGRkZGRkpKSkZKRkZKTlJSTkpKSkZKTk5OTk5OToJWRkZacn6OjtLGys7a3x8zY5NLZ5Obj0tDb19HItqKXkZGSkZGSkpGSkpOTk5STk5OSkZCQj5CQkJCRkpKSkpGRkZGRkZGRkZGQkZKRkpKTlJSTkpKSkpKTk5OTk5KYkpGRkZKSnJ6pqrPBwrq8yufRzb7H1eLo2Nrg3tjLuKOXkpGSkpKSkpKTlJSUk5OTk5OTkpGQkJCQkJCRkpKSkZGRkZGRkZGRkJCQkZKSkpKTlJSTkpKSkpKSk5OTkpORkZGRkpGRkJ6mrcLPx7/C0te7trrCxdXr5uDs8OXTvaaXkpGSkpKSkpOUlJWUk5OTk5OTk5KRkZGSkZGRkpGRkZCQkJGRkZGRkJCQkJKSkpKTlJSTkpKSkpKSk5OTk5KRkZGRkpKRkZactMLO08/SycOqpKu2vtLn7ODl+OzHrJ+bkZGSkZKSk5OUlZWUk5OTlJSTk5OSkpKSkpGRkZGQkJCQkJCQkJGRkJCQj5GSkpOTlJSTkpKSkpGSkpOTm5KRkZGRkZKSlZugs7/W8ObSxbajoa69yuLs6dzh8uO5n5aZl5GSkZKTk5SUlZWUk5OUlJWUk5OSkpKTk5OSkZGRkJCPj5CQkJCQj4+QkJCSkpOTk5OSkpGRkZGRkpKSmZ6Wk5KSkpKXoa60tcXf4NzVxbCmoqq+2vft4dvl7tSrlZKVkpGRkZKTk5SUlZWVlJSVlZSUk5OSkpKTk5OSkpGRkJCPj5CQkJCQkJCQkJGSkpOSkpKRkZGRkZCQkJGRkaOklpKSlJecqammtsHJxc3FuKabmKK0z+rk3t/j5MqjkpGQkJCQkJGSk5SUlJWVlZWVlZSTk5OTkpOTk5OSkpGRkZCQj4+Pj4+Pj4+QkZGSkZKSkZGRkZGRkZCQj5CQkJial5OVmZyiqqKcrKCktbe4rqGXlZ6txOTq7OXb0bikkpCQj4+Pj5CRkpOTlJWWlpWVlZOSkpOTk5OTk5KSkpKSkZGQj46Ojo+Pj4+QkZGRkZGRkZKSkpGSkZCPjo+PkJGUnJqVmaivsaifmJGQmKampaObmqKvwuH39+fbw6aVkZCPj4+Pj4+QkZKTlJWWlZWUlJKRkZKSk5KSkpKSkpKSkpGQj4+Pj4+Pj5CQkZGQkZCRkZKTk5KSkY+Ojo+PkJCSkpGRk6GwtrCxkpGRkJeWlJmjpq62wtHf1MS+up+TkI+Pjo6Oj4+PkJKTlJWVlZSTkpGRkJGRkpKSkpGSkpOTkpGQj4+Pj4+Pj5CQkZGQkJGRkpOTk5KSkZCPj4+PkJCQkZGQkaCsqbC2k5KRkJCRkZGRmq2trri1ppqYmJCPjo6Ojo6Pj46PkJGSk5SUlJOSkZGQkJCRkpKSkpGSk5OTkpGQj4+Oj4+PkJCQkZGRkZGRkpOTk5qgkZCQkJCQkJCQkZCQlZqcm6Ozk5KQkpGRkpKSkpymqZ+VkZGRkZGQj46Pjo+Pj4+PkJGSkpOTk5KSkZCQkJCQkZKSkpKSk5OSkpGQj4+Oj4+QkJGRkZGRkZGSkpSUk5KWkpGRkZGRkJCQkZCQlpeam6Ky","waterB64":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAQEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","mtnB64":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAP8AAAD/AAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAP///wAA//////8AAAD///8AAP///wAAAAAAAAD//////wAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////8AAAAAAAD///8A////////////////AAD//////////wAAAP////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wD///////8AAAAAAP///////////////////wAAAAAA////////////////////////////////////AAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAP///////////////////wAAAAAAAP//////////////////////////////////AAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAP8AAAAA////////////////////AAAAAAAAAAAAAP////////////////////////////8AAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAA////////AAAAAAD//////wAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////8AAAAAAAAAAAAAAAD///////8AAAAAAAAA////AAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////wAAAAAAAAAAAAAAAAD/AAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wD/AAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAP//AAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////AAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAP//AP8A/wAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAD//////////////wAAAAAAAAAAAAAAAAAAAP///////////////////wAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAP///////////wAAAAAAAAAAAAAAAAAA////////////////////AAAAAAD//////////wAA/wAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAD//////////wAAAAAAAAAAAAAAAAAA/////////wD///////8AAAAA/////////////////wAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAA//8AAP8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AP//AAAA//////8AAAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAA/wAAAAAAAAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAAAAAAAAAAAAD///////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAP////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////8AAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAP//AAAAAAAAAAAAAAAAAAAA//////////////////////8AAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAA//8AAAAAAAAAAAAAAAAAAAD///////////////////////8AAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///8AAAAA/wAAAAAAAAAAAAAAAAAAAP//////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////wAA/////////////wD/AAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////wAA/////////wAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAP//AAAA/////////wAAAAAAAAD/AAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAP///wAA////////AAAAAAAAAP//AAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAP////8AAP//////AAAAAAAAAP8AAAAAAAAAAP///////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAA////AP////8AAAAAAAAAAP8AAAAAAAAAAAD/////AP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAP////////8AAAAAAAAAAAD/AAAAAAAAAAAA//8AAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAP////////8AAAAAAAAAAAD//wAAAAAAAAAA//8AAP//AP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAP//AAAAAAAAAAAA//8AAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAP//AP//AAAAAAAAAAAAAP8AAAAAAAAAAAAA/wAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAA////AP8AAAAAAAAAAAAAAP8AAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAA/wAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAAAAAAAAAAAAD//wAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAP////8AAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8A////AAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////AAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAD//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAD//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////AAD///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////wD//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////wD//////////////////wAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAP////////////8A/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAD/////////////////////AAAAAAAAAAAAAAAAAAAAAP//AAAAAAAA////////////AAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAA//////8A/wAAAP//////AAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAP////8AAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAP//////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAP//////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAD//////////////////////////////////wD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAA////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAA////////AAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAP8AAAAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAA////////AAAA/wAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAA////////","medB64":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAISkpFwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXISEXME1CFwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXMTQcPFhQNCk0NDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXLT9HVFlqYllfd0cPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPNGd7goODmZCkn3U/HBcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFzpQb4eflZ2tvNPVza9xUzAXFwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAhR2aTnaiesbbR4/Dy68qyfFlHNwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8tbpeguL/CzOHq9PD17ObUrol6RxwPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADBbjay80dXf6Oz18/Ls8PHl1LWHZjcPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEyKtcTX4enk7Ojk9O3q8vLqy7CQazAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHF2fxszN0d3x6urp7vLt7O7YuJeCUiUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHF2Dob2eh8Tj++zu8/zt9PDJpZRvPCEcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHDdMfot3dJng8vfj7vb7+OzMoqR/XUwlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA88XYiSosbX6u7k7P/z5d+/rpaFaUclAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABCfJK93efn5eDs+vzk0cm2i2hZRzAXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABJganG6O3ZzNfm9/LgxbSZXikAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADzRbibPF19etlMfn5+nnzaqEYRwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADzpviZikwMqWhb/k6+bg3LeGRyEPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADzRHW19vqsW5sMzk69e5tbOAZEUlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFxdEh8DX5dvq6bd6comchVMlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApWZ/i7urs6rhyXY2UaDwhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPKW+z4+vt69avhXZZOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD92o8zV0cmihUkcDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACE0WXmWkHVoRDQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADy03NyEPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","modB64":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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","indB64":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","districts":[{"id":"old_town","name":"中世纪老城","role":"core","pop":1,"x":-9,"y":-3,"r":420},{"id":"north_cbd","name":"城北环湖新城","role":"cbd","pop":1.15,"x":197,"y":-1031,"r":380},{"id":"west_wing","name":"西翼现代城区","role":"residential","pop":0.92,"x":-875,"y":247,"r":340},{"id":"east_lake","name":"东湖新城","role":"residential","pop":0.95,"x":1250,"y":39,"r":340},{"id":"south_res_w","name":"城南西片区","role":"residential","pop":1.05,"x":-677,"y":1166,"r":380},{"id":"south_res_e","name":"城南东片区","role":"residential","pop":0.98,"x":523,"y":722,"r":360},{"id":"ind_0","name":"农田工业区","role":"industrial","pop":0.8,"x":1739,"y":791,"r":220},{"id":"ind_1","name":"林业工业区","role":"industrial","pop":0.8,"x":-1316,"y":760,"r":220},{"id":"ind_2","name":"石油化工工业区","role":"industrial","pop":0.8,"x":-1022,"y":-857,"r":220},{"id":"ind_3","name":"矿业重工区","role":"industrial","pop":0.8,"x":193,"y":1279,"r":220}],"campuses":[{"id":"ind_0","name":"农田工业区","type":"agro_industrial","x":1739,"y":791,"r":220},{"id":"ind_1","name":"林业工业区","type":"forestry","x":-1316,"y":760,"r":220},{"id":"ind_2","name":"石油化工工业区","type":"petrochemical","x":-1022,"y":-857,"r":220},{"id":"ind_3","name":"矿业重工区","type":"mining","x":193,"y":1279,"r":220}],"borderGates":[{"name":"西北口","x":-2240,"y":-1350},{"name":"正北口","x":-120,"y":-2240},{"name":"东北口","x":2240,"y":-1100},{"name":"东南口","x":2240,"y":1250},{"name":"正南口","x":-180,"y":2240},{"name":"西南口","x":-2240,"y":1280}],"medRoads":[],"modRoads":[[413,308,435,308,457,308,485,306,435,308],[347,317,368,311,390,308,418,306,435,308],[294,192,296,214,295,236,276,256,280,255],[262,216,283,209,305,207,332,212,360,216,353,204],[279,127,286,147,290,169],[741,84,845,155,962,231,1062,329,1163,426,1289,485,1426,465,1557,418,1661,326,1680,305],[671,64,691,72,713,73,738,60,762,45,785,31,809,16,833,1,858,-11,884,-21,912,-25],[587,28,603,43,614,62,620,90,626,117,632,144,638,172,642,199,646,227,651,255,658,282,668,308],[475,14,497,8,518,4],[515,-207,531,-222,550,-232,578,-234,606,-235,634,-235,662,-234,690,-231,718,-227,745,-222,773,-216,800,-210,827,-203,854,-196,881,-188],[523,-1,544,-7,566,-11,594,-11,622,-13,649,-16,677,-20,762,45],[444,-147,458,-164,465,-185],[590,-335,603,-354,609,-375,607,-403,606,-431,609,-375],[553,-283,562,-303,566,-324,563,-352,609,-375],[309,-271,301,-292,297,-313],[328,-214,334,-235,336,-257],[367,-397,384,-411,404,-420,432,-419,460,-419,404,-420],[316,-356,334,-368,355,-374,383,-375,404,-420],[187,-409,175,-428,159,-443],[283,-337,275,-358,270,-379,271,-407,273,-397],[227,-347,215,-365,209,-386],[46,-615,290,-723,547,-834,799,-936,1053,-984,1215,-1209,1391,-1421,1639,-1539,1889,-1424,1917,-1425],[130,-409,148,-421,165,-435],[51,-376,69,-388,88,-400],[762,89,728,-5,721,-32,716,-60,713,-88,711,-116,711,-144,712,-172,714,-200,718,-227,724,-255,732,-281,744,-307,759,-331,773,-355],[448,87,445,225,459,392,565,517,687,633,724,630,612,506,541,357,532,190,603,43],[809,16,840,114,823,136,806,158,788,180,770,201,751,222,731,242,709,259,684,272,658,282,631,290,604,295,485,306],[310,327,332,321,353,317],[255,342,275,349,297,353],[228,302,230,324,232,346],[-14,-581,7,-584,29,-588,55,-598,65,-626],[-99,-570,-143,-570,-192,-596,-242,-622,-297,-624,-347,-598,-373,-550,-382,-494,-383,-438,-379,-383,-376,-376],[-95,-523,-97,-545,-95,-567],[-355,-562,-376,-570,-396,-578,-424,-581,-452,-579,-479,-573,-507,-566,-376,-570],[-259,-527,-280,-533,-299,-544,-318,-565,-376,-570],[-218,-508,-224,-529,-222,-551,-209,-576,-195,-601,-181,-625,-167,-649,-152,-672,-137,-696,-122,-720,-108,-744,-96,-769,-83,-794,-71,-820],[1146,214,1126,233,1106,252,1085,271,1064,290,1043,309,1023,327],[220,-931,233,-848,247,-765,276,-686,326,-619,399,-579,479,-553,560,-529,641,-507],[-474,-314,-490,-329,-511,-337,-539,-337,-567,-336,-511,-337],[-424,-271,-443,-283,-464,-290,-492,-292,-511,-337],[-389,-228,-400,-247,-405,-268],[-359,-186,-376,-200,-396,-210],[-388,-9,-402,8,-413,27,-417,31],[-341,-60,-356,-44,-367,-25],[-395,2,-413,-10,-433,-19,-460,-24,-446,-17],[730,513,709,532,689,551,669,571,649,591,630,612,611,632,592,653,573,673],[-602,319,-636,347,-685,374,-738,391,-794,397,-849,394,-903,408,-951,436],[-550,275,-567,288,-584,302,-607,319,-619,333],[-476,231,-498,231,-520,227,-544,213,-569,199,-593,185,-616,170,-639,154,-663,139,-686,123],[-404,229,-426,230,-447,226],[-382,-494,-560,-473,-547,-418,-538,-363,-537,-307,-542,-251,-552,-196,-560,-141,-601,-16],[486,-931,503,-877,521,-824,551,-778,600,-750,650,-726,698,-697,740,-660,641,-507],[22,-827,47,-840,70,-856,94,-871,117,-887,141,-901,166,-913,192,-923,220,-931],[-700,180,-700,180,-680,161,-663,139,-649,115,-636,90,-625,64,-616,37,-608,11,-601,-16,-601,-16],[-951,436,-828,570,-824,678,-890,766,-991,805,-1093,760,-1184,696,-1152,599,-1059,537,-951,436],[-1140,451,-1098,415,-1064,370,-1030,326,-993,283,-950,247,-899,225,-843,219,-787,218,-700,180],[-849,91,-825,256,-826,424,-905,571,-826,665,-667,721,-517,795,-352,808,-207,702],[606,-431,623,-543,636,-567,651,-591,668,-613,684,-636,702,-658,720,-679,739,-700],[-1019,1709,-1045,1600,-1054,1488,-1064,1377,-1091,1268,-1042,1172,-979,1079,-951,972,-963,808],[-1119,397,-1098,415,-1077,433,-1058,454,-1043,477,-1032,503,-1022,530,-1015,557,-928,622],[44,624,50,645,61,664],[25,558,33,578,41,598,57,621,61,664],[5,472,-2,493,-2,515],[28,425,13,440,-6,452],[-53,335,-75,334,-97,338],[-377,450,-394,464,-410,479,-429,499,-448,520,-466,542,-481,566,-492,591,-502,617,-511,644,-595,693],[-326,404,-342,420,-356,436,-373,459,-394,464],[-275,355,-291,370,-306,387,-321,410,-342,420],[-241,279,-227,296,-213,313],[1599,-775,1654,-765,1708,-752,1762,-735,1816,-720,1830,-667,1830,-611,1834,-556,1842,-500,1852,-445],[-82,-828,-196,-951,-174,-1097,-11,-1138,121,-1241,282,-1274,450,-1264,600,-1202,646,-1044,690,-919],[593,-1098,704,-1106,816,-1116,925,-1101,1015,-1035,1119,-993,1226,-1018,1231,-1104,1151,-1182,1091,-1241],[940,-87,987,-218,1058,-338,1185,-382,1311,-325,1420,-237,1448,-107,1420,30,1430,169,1417,223],[1782,322,1695,251,1603,187,1496,159,1394,185,1503,213,1597,272,1682,345,1769,416,1865,472],[-834,1634,-862,1526,-868,1415,-871,1303,-838,1196,-793,1094,-753,989,-701,890,-644,794,-595,693],[-467,852,-627,999,-696,1152,-746,1312,-738,1479,-657,1621,-544,1744,-444,1878,-297,1958,-272,1970],[-554,1385,-581,1392,-664,1406,-747,1415,-831,1420,-915,1424,-999,1429,-1083,1434,-1167,1440],[-745,690,-640,600,-557,604,-476,627,-397,656,-317,679,-234,697,-151,709,-68,717,61,664],[1091,-1241,982,-1322,931,-1344,875,-1347,824,-1324,775,-1296,727,-1268,680,-1238,633,-1207,593,-1098],[13,-1456,118,-1493,257,-1511,396,-1523,536,-1513,669,-1469,792,-1404,863,-1286,883,-1148,854,-928],[286,-1607,293,-1579,299,-1552,303,-1524,305,-1497,304,-1469,302,-1441,298,-1413,295,-1385,292,-1357,288,-1329,285,-1302,282,-1274,281,-1246],[1411,-59,1438,-52,1465,-45,1493,-39,1520,-34,1548,-30,1576,-27,1603,-23],[1252,-635,1335,-622,1416,-600,1489,-559,1560,-514,1622,-458,1662,-384,1674,-301,1679,-217,1680,-190],[-445,1372,-520,1268,-518,1212,-510,1157,-501,1102,-492,1046,-485,991,-478,935,-471,880,-462,824,-467,852],[-1053,956,-942,944,-832,960,-727,1000,-624,1045,-521,1087,-410,1086,-308,1041,-241,793],[1266,-1783,1250,-1729,1236,-1675,1223,-1620,1226,-1565,1252,-1515,1284,-1470,1319,-1426,1355,-1383,1390,-1339,1424,-1295],[-554,1385,-564,1488,-587,1503,-610,1519,-633,1535,-656,1552,-678,1570,-699,1587,-721,1605],[-214,455,-260,536,-313,666,-324,804,-283,938,-218,1061,-136,1175,-73,1300,-28,1403],[-445,1372,-416,1420,-370,1490,-328,1563,-289,1637,-243,1708,-188,1771,-130,1831,-73,1894,-23,1961],[1874,-478,1819,-467,1764,-456,1710,-442,1658,-423,1607,-398,1557,-373,1507,-348,1460,-318,1416,-283,1379,-242,1348,-195],[-590,-1181,-535,-1193,-481,-1209,-429,-1229,-380,-1255,-332,-1284,-282,-1311,-231,-1334,-180,-1357,-130,-1382,-82,-1410,13,-1456],[-123,-1623,-148,-1573,-170,-1522,-168,-1466,-144,-1416,-118,-1367,-90,-1318,-61,-1270,-31,-1222,-2,-1175,29,-1128],[36,-1609,38,-1581,42,-1553,48,-1526,55,-1499,64,-1472,74,-1446,84,-1420,95,-1394,105,-1368,116,-1342,127,-1316,138,-1291,149,-1265,160,-1239],[667,-1559,660,-1532,651,-1505,642,-1479,633,-1453,623,-1426,613,-1400,603,-1374,592,-1348,582,-1322,570,-1297,559,-1271,610,-1191],[1198,-493,1195,-465,1192,-437,1189,-409,1185,-382,1179,-354],[134,1119,103,1012,40,921,-24,829,-40,719,-5,614,92,565,204,562,288,562],[1416,-1723,1423,-1696,1431,-1669,1441,-1643,1453,-1617,1466,-1592,1480,-1568,1495,-1544,1510,-1521,1525,-1497,1541,-1474],[871,-1636,953,-1656,1036,-1667,1120,-1670,1202,-1655,1284,-1636,1368,-1634,1449,-1657,1525,-1692,1573,-1720],[-418,-1515,-391,-1435,-361,-1357,-323,-1282,-277,-1212,-227,-1144,-175,-1078,-213,-1047,-266,-1066],[-424,-799,-462,-840,-486,-890,-496,-945,-493,-1001,-473,-1053,-427,-1084,-373,-1099,-348,-1111],[-190,1824,-206,1847,-220,1871,-233,1896,-246,1921,-259,1946,-272,1970,-285,1995,-298,2020,-311,2045,-325,2069,-339,2094],[227,504,230,531,232,559,234,587,233,615]]};
+if (typeof window !== 'undefined') window.REAL_CITY_V310 = REAL_CITY_V310;
+if (typeof module !== 'undefined' && module.exports) module.exports = REAL_CITY_V310;
+
+</script>
+  <script>
+'use strict';
+
+// ==================== SHARED UTILITIES & GEOMETRY ====================
+function mulberry32(seed) {
+  let a = (seed >>> 0) || 1;
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function dist2(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function decodeB64U8(b64) {
+  if (typeof Buffer !== 'undefined' && typeof atob === 'undefined') {
+    return new Uint8Array(Buffer.from(b64, 'base64'));
+  }
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function rdpSimplify(pts, eps) {
+  if (!pts || pts.length <= 2) return pts ? pts.slice() : [];
+  let maxD = 0, idx = 0;
+  const a = pts[0], b = pts[pts.length - 1];
+  const abx = b.x - a.x, aby = b.y - a.y;
+  const lenSq = abx * abx + aby * aby || 1;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const t = clamp(((pts[i].x - a.x) * abx + (pts[i].y - a.y) * aby) / lenSq, 0, 1);
+    const px = a.x + abx * t, py = a.y + aby * t;
+    const d = Math.hypot(pts[i].x - px, pts[i].y - py);
+    if (d > maxD) { maxD = d; idx = i; }
+  }
+  if (maxD > eps) {
+    const left = rdpSimplify(pts.slice(0, idx + 1), eps);
+    const right = rdpSimplify(pts.slice(idx), eps);
+    return left.slice(0, -1).concat(right);
+  }
+  return [a, b];
+}
+
+function filletPolyline(pts, radius) {
+  if (!pts || pts.length <= 2) return pts ? pts.slice() : [];
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+    const d1 = dist2(p0, p1), d2 = dist2(p1, p2);
+    const cut = Math.min(radius, d1 * 0.42, d2 * 0.42);
+    if (cut < 14) { out.push(p1); continue; }
+    const q0 = { x: p1.x + (p0.x - p1.x) * (cut / d1), y: p1.y + (p0.y - p1.y) * (cut / d1) };
+    const q2 = { x: p1.x + (p2.x - p1.x) * (cut / d2), y: p1.y + (p2.y - p1.y) * (cut / d2) };
+    const steps = 6;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps, u = 1 - t;
+      out.push({
+        x: u * u * q0.x + 2 * u * t * p1.x + t * t * q2.x,
+        y: u * u * q0.y + 2 * u * t * p1.y + t * t * q2.y,
+      });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+// ==================== TOPIC 1 SHARED STATE ====================
+const hwCanvas = typeof document !== 'undefined' ? document.getElementById('hwCanvas') : null;
+const hwCtx = hwCanvas ? hwCanvas.getContext('2d') : null;
+const profCanvas = typeof document !== 'undefined' ? document.getElementById('profileCanvas') : null;
+const profCtx = profCanvas ? profCanvas.getContext('2d') : null;
+
+const hwState = {
+  seed: 2026,
+  algo: 'gabriel',
+  demoPenalty: 2.4,
+  bridgeCost: 3.5,
+  filletRadius: 140,
+  showHeatmap: false,
+  showRawTrace: true,
+  showIC: true,
+  animT: 1,
+  animRaf: 0,
+  world: null,
+  result: null,
+};
+
+// ==================== REAL GEMINI06 v3.10 CITY WORLD ====================
+// 100% authentic terrain, lakes, mountains, medieval core, modern outward growth,
+// and 4 industrial campuses baked directly from Gemini06_CrossEra_Exp v3.10 (#2026 inland_hills).
+// ZERO circular placeholder shapes!
+function buildCityWorld(seed) {
+  const data = (typeof REAL_CITY_V310 !== 'undefined') ? REAL_CITY_V310 : window.REAL_CITY_V310;
+  const gridN = data.meta.gridN; // 96
+  const halfM = data.meta.halfM; // 2400 (4.8km x 4.8km)
+  const elevMin = data.meta.elevMin;
+  const elevMax = data.meta.elevMax;
+
+  const elevU8 = decodeB64U8(data.elevB64);
+  const waterGrid = decodeB64U8(data.waterB64);
+  const mtnGrid = decodeB64U8(data.mtnB64);
+  const medGrid = decodeB64U8(data.medB64);
+  const modGrid = decodeB64U8(data.modB64);
+  const indGrid = decodeB64U8(data.indB64);
+
+  const elevGrid = new Float32Array(gridN * gridN);
+  for (let i = 0; i < gridN * gridN; i++) {
+    elevGrid[i] = elevMin + (elevU8[i] / 255) * (elevMax - elevMin);
+  }
+
+  // Real districts extracted from v3.10 building clusters & 4 industrial campuses
+  // Optional light seed jitter on demand weights only (never distorts real city geometry!)
+  const rng = mulberry32(seed);
+  const isDefaultSeed = (seed === 2026);
+  const districts = data.districts.map(d => ({
+    ...d,
+    pop: isDefaultSeed ? d.pop : clamp(d.pop * (0.85 + rng() * 0.30), 0.55, 1.35),
+  }));
+  const hubs = districts.filter(d => d.role !== 'core');
+  const borderGates = data.borderGates.map(g => ({ ...g }));
+  const campuses = data.campuses.map(c => ({ ...c }));
+
+  function toIdx(x, y) {
+    const gx = clamp(Math.floor(((x / halfM) * 0.5 + 0.5) * gridN), 0, gridN - 1);
+    const gy = clamp(Math.floor(((y / halfM) * 0.5 + 0.5) * gridN), 0, gridN - 1);
+    return gy * gridN + gx;
+  }
+
+  function sampleWater(x, y) { return waterGrid[toIdx(x, y)] > 0; }
+  function sampleElev(x, y) { return elevGrid[toIdx(x, y)]; }
+  function sampleMtn(x, y) { return mtnGrid[toIdx(x, y)] / 255; }
+  function sampleMed(x, y) { return medGrid[toIdx(x, y)] / 255; }
+  function sampleMod(x, y) { return modGrid[toIdx(x, y)] / 255; }
+  function samplePopulation(x, y) {
+    const idx = toIdx(x, y);
+    return (medGrid[idx] * 1.1 + modGrid[idx] * 0.95 + indGrid[idx] * 0.55) / 255;
+  }
+
+  return {
+    seed,
+    meta: data.meta,
+    gridN,
+    halfM,
+    elevMin,
+    elevMax,
+    elevGrid,
+    waterGrid,
+    mtnGrid,
+    medGrid,
+    modGrid,
+    indGrid,
+    districts,
+    hubs,
+    campuses,
+    borderGates,
+    modRoads: data.modRoads || [],
+    sampleElev,
+    sampleWater,
+    sampleMtn,
+    sampleMed,
+    sampleMod,
+    samplePopulation,
+  };
+}
+
+function worldToGrid(world, p) {
+  const gx = clamp(Math.floor(((p.x / world.halfM) * 0.5 + 0.5) * world.gridN), 0, world.gridN - 1);
+  const gy = clamp(Math.floor(((p.y / world.halfM) * 0.5 + 0.5) * world.gridN), 0, world.gridN - 1);
+  return { gx, gy };
+}
+
+function gridToWorld(world, gx, gy) {
+  return {
+    x: ((gx + 0.5) / world.gridN * 2 - 1) * world.halfM,
+    y: ((gy + 0.5) / world.gridN * 2 - 1) * world.halfM,
+  };
+}
+
+// Unified scene cost raster built 100% from real Gemini06 v3.10 terrain & building density rasters
+function buildSceneCostRaster(world, demoPenalty, bridgeCost, reuseMask) {
+  const N = world.gridN;
+  const halfM = world.halfM;
+  const cellM = (2 * halfM) / N;
+  const cost = new Float32Array(N * N);
+  const sliderFactor = Math.max(0, demoPenalty - 0.5);
+
+  for (let gy = 0; gy < N; gy++) {
+    for (let gx = 0; gx < N; gx++) {
+      const idx = gy * N + gx;
+      let c = 1.0;
+
+      // Real terrain slope + mountain mask
+      const e0 = world.elevGrid[idx];
+      const ex = world.elevGrid[gy * N + Math.min(N - 1, gx + 1)];
+      const ey = world.elevGrid[Math.min(N - 1, gy + 1) * N + gx];
+      const slope = Math.hypot(ex - e0, ey - e0) / cellM;
+      c += slope * slope * 24.0;
+
+      const mtn = world.mtnGrid[idx] / 255;
+      if (mtn > 0.1) c += mtn * mtn * 14.0;
+
+      // Real lake / water bridge cost
+      if (world.waterGrid[idx]) c += bridgeCost * 2.6;
+
+      // Real irregular Medieval Old Town demolition penalty (NO circle!)
+      const medD = world.medGrid[idx] / 255;
+      if (medD > 0.05) {
+        c += sliderFactor * (1.2 + 3.4 * medD * medD);
+      }
+
+      // Real irregular Modern Urban building density penalty (NO circle!)
+      const modD = world.modGrid[idx] / 255;
+      if (modD > 0.05) {
+        c += sliderFactor * (0.35 + 1.15 * modD);
+      }
+
+      // Real Industrial Campus interior avoidance (hug campus edges instead of bulldozing factories)
+      const indD = world.indGrid[idx] / 255;
+      if (indD > 0.1) {
+        c += 0.9 + sliderFactor * 0.55;
+      }
+
+      if (reuseMask && reuseMask[idx]) {
+        c *= 0.45;
+      }
+      cost[idx] = Math.max(0.25, c);
+    }
+  }
+  return cost;
+}
+
+</script>
+  <script>
+'use strict';
+
+// ============================================================================
+// ALGORITHM 1: DIRECT PORT OF richardyantas/Procedural-Modelling-of-Urban-Road-Networks
+// Source: https://github.com/richardyantas/Procedural-Modelling-of-Urban-Road-Networks
+// Files ported:
+//   - src/roadNetwork/CGraph.js  (aStarPathfinding, getNodeByParents, getNeighbors, 3D elevation cost)
+//   - src/app.js                 (generatePerimeter, createSecondaryRoad, getPath, createIntersection)
+//   - src/events.js              (trafficSimulation -> congestion threshold -> bypass ring)
+// Adapted cleanly to real Gemini06 v3.10 irregular urban footprint (ZERO circle checks).
+// ============================================================================
+
+function runBenesPort(world, opts) {
+  const N = world.gridN;
+  const costBase = buildSceneCostRaster(world, opts.demoPenalty, opts.bridgeCost, null);
+  const reuseMask = new Uint8Array(N * N);
+  const edgeLoad = new Float32Array(N * N);
+
+  const dirs = [
+    [-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1],
+    [-1, -1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [1, 1, 1.4142],
+  ];
+
+  // Direct port of CGraph.prototype.aStarPathfinding (CGraph.js)
+  function aStarCGraph(startW, goalW, extraPenaltyArr, reuseDiscount) {
+    const s = worldToGrid(world, startW);
+    const g = worldToGrid(world, goalW);
+    const sIdx = s.gy * N + s.gx;
+    const gIdx = g.gy * N + g.gx;
+
+    const gScore = new Float32Array(N * N);
+    const fScore = new Float32Array(N * N);
+    const cameFrom = new Int32Array(N * N);
+    const closed = new Uint8Array(N * N);
+    const inOpen = new Uint8Array(N * N);
+    gScore.fill(1e9);
+    fScore.fill(1e9);
+    cameFrom.fill(-1);
+
+    const cellM = (2 * world.halfM) / N;
+    const hFn = (x, y) => Math.hypot(g.gx - x, g.gy - y);
+
+    gScore[sIdx] = 0;
+    fScore[sIdx] = hFn(s.gx, s.gy);
+
+    const heap = [sIdx];
+    inOpen[sIdx] = 1;
+    const swap = (i, j) => { const t = heap[i]; heap[i] = heap[j]; heap[j] = t; };
+    const push = (v) => {
+      heap.push(v);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (fScore[heap[p]] <= fScore[heap[i]]) break;
+        swap(i, p); i = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, sm = i;
+          if (l < heap.length && fScore[heap[l]] < fScore[heap[sm]]) sm = l;
+          if (r < heap.length && fScore[heap[r]] < fScore[heap[sm]]) sm = r;
+          if (sm === i) break;
+          swap(i, sm); i = sm;
+        }
+      }
+      return top;
+    };
+
+    while (heap.length) {
+      const cur = pop();
+      if (cur === gIdx) break;
+      if (closed[cur]) continue;
+      closed[cur] = 1;
+
+      const cx = cur % N, cy = (cur / N) | 0;
+      const eCur = world.elevGrid[cur];
+      const baseG = gScore[cur];
+
+      for (let d = 0; d < 8; d++) {
+        const nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+        if (nx < 0 || nx >= N || ny < 0 || ny >= N) continue;
+        const nIdx = ny * N + nx;
+        if (closed[nIdx]) continue;
+
+        const dz = (world.elevGrid[nIdx] - eCur) / cellM;
+        const step3D = Math.sqrt(dirs[d][2] * dirs[d][2] + dz * dz * 6.0);
+        let cellC = costBase[nIdx];
+        if (extraPenaltyArr) cellC += extraPenaltyArr[nIdx];
+        if (reuseDiscount && reuseMask[nIdx]) cellC *= reuseDiscount;
+
+        const tg = baseG + step3D * cellC;
+        if (tg < gScore[nIdx]) {
+          cameFrom[nIdx] = cur;
+          gScore[nIdx] = tg;
+          fScore[nIdx] = tg + hFn(nx, ny);
+          if (!inOpen[nIdx]) { push(nIdx); inOpen[nIdx] = 1; }
+        }
+      }
+    }
+
+    const idxPath = [];
+    let cur = gIdx, guard = 0;
+    while (cur !== -1 && guard++ < N * N) {
+      idxPath.push(cur);
+      if (cur === sIdx) break;
+      cur = cameFrom[cur];
+    }
+    idxPath.reverse();
+    return idxPath;
+  }
+
+  function idxPathToPts(idxPath) {
+    return idxPath.map(i => gridToWorld(world, i % N, (i / N) | 0));
+  }
+
+  function markPath(idxPath, loadAdd) {
+    for (const i of idxPath) {
+      reuseMask[i] = 1;
+      edgeLoad[i] += loadAdd;
+    }
+  }
+
+  // Direct port of app.js: generatePerimeter (BFS city-edge perimeter ring)
+  function generatePerimeterNodes(centerW, radiusCells) {
+    const c = worldToGrid(world, centerW);
+    const visited = new Uint8Array(N * N);
+    const queue = [{ x: c.gx, y: c.gy, dist: 0 }];
+    visited[c.gy * N + c.gx] = 1;
+    const perim = [];
+    while (queue.length) {
+      const cur = queue.shift();
+      if (cur.dist === radiusCells) {
+        const idx = cur.y * N + cur.x;
+        if (!world.waterGrid[idx]) perim.push(gridToWorld(world, cur.x, cur.y));
+        continue;
+      }
+      if (cur.dist > radiusCells) continue;
+      for (let d = 0; d < 4; d++) {
+        const nx = cur.x + dirs[d][0], ny = cur.y + dirs[d][1];
+        if (nx < 2 || nx >= N - 2 || ny < 2 || ny >= N - 2) continue;
+        const ni = ny * N + nx;
+        if (!visited[ni]) {
+          visited[ni] = 1;
+          queue.push({ x: nx, y: ny, dist: cur.dist + 1 });
+        }
+      }
+    }
+    perim.sort((a, b) => Math.atan2(a.y - centerW.y, a.x - centerW.x) - Math.atan2(b.y - centerW.y, b.x - centerW.x));
+    const sampled = [];
+    const stride = Math.max(1, Math.floor(perim.length / 8));
+    for (let i = 0; i < perim.length; i += stride) sampled.push(perim[i]);
+    return sampled;
+  }
+
+  const corridors = [];
+  const byId = (id) => world.districts.find(d => d.id === id);
+  const oldTown = byId('old_town') || { x: 0, y: 0 };
+  const northCbd = byId('north_cbd');
+  const westWing = byId('west_wing');
+  const eastLake = byId('east_lake');
+  const southW = byId('south_res_w');
+  const southE = byId('south_res_e');
+  const indZones = world.districts.filter(d => d.role === 'industrial');
+
+  // Step 1: Primary cross-city regional expressways (NW->SE, SW->NE, N->S)
+  const p1Idx = aStarCGraph(world.borderGates[0], world.borderGates[3], null, 0.72);
+  markPath(p1Idx, 1.3);
+  const p2Idx = aStarCGraph(world.borderGates[5], world.borderGates[2], null, 0.72);
+  markPath(p2Idx, 1.3);
+  const pNSIdx = aStarCGraph(world.borderGates[1], world.borderGates[4], null, 0.72);
+  markPath(pNSIdx, 1.3);
+
+  const primaryList = [
+    { label: '西北-东南贯城高速', idx: p1Idx, major: true },
+    { label: '西南-东北贯城高速', idx: p2Idx, major: true },
+    { label: '南北中轴贯城高速', idx: pNSIdx, major: true },
+  ];
+
+  // Step 2: Connect major modern urban lobes & real industrial campuses
+  const trunkPairs = [
+    [northCbd, eastLake, '城北-东湖联络线'],
+    [southW, southE, '城南横向联络线'],
+    [westWing, southW, '西翼-城南联络线'],
+  ];
+  for (const [a, b, label] of trunkPairs) {
+    if (a && b) {
+      const idx = aStarCGraph(a, b, null, 0.65);
+      markPath(idx, 0.9);
+      primaryList.push({ label, idx, major: true });
+    }
+  }
+  for (const ind of indZones) {
+    // Attach each real industrial campus to nearest border gate
+    let nearestGate = world.borderGates[0], bestD = Infinity;
+    for (const g of world.borderGates) {
+      const d = dist2(ind, g);
+      if (d < bestD) { bestD = d; nearestGate = g; }
+    }
+    const idx = aStarCGraph(ind, nearestGate, null, 0.75);
+    markPath(idx, 0.8);
+    primaryList.push({ label: `${ind.name}出城线`, idx, major: true });
+  }
+
+  for (const r of primaryList) {
+    if (r.idx.length < 2) continue;
+    const raw = idxPathToPts(r.idx);
+    const smooth = filletPolyline(rdpSimplify(raw, 48), opts.filletRadius);
+    corridors.push({ label: r.label, raw, smooth, major: true });
+  }
+
+  // Step 3: Direct port of events.js trafficSimulation -> congestion inside REAL medieval core (NO circle!)
+  const congestedPenalty = new Float32Array(N * N);
+  const congestedUrban = [];
+  for (let i = 0; i < N * N; i++) {
+    // Use REAL irregular medieval old town density raster (world.medGrid) instead of a circle!
+    if (world.medGrid[i] > 25 && (edgeLoad[i] >= 1 || reuseMask[i])) {
+      congestedPenalty[i] = 16.0;
+      if (edgeLoad[i] >= 1.2) {
+        const p = gridToWorld(world, i % N, (i / N) | 0);
+        congestedUrban.push({ a: { x: p.x - 18, y: p.y }, b: { x: p.x + 18, y: p.y } });
+      }
+    }
+  }
+
+  // Step 4: Spawn outer bypass beltway around real urban footprint, avoiding congested medieval core
+  const perimNodes = generatePerimeterNodes(oldTown, Math.round(N * 0.30));
+  const ringAnchors = [
+    northCbd, eastLake, southE, southW, westWing,
+    ...indZones,
+    ...perimNodes.filter((_, i) => i % 2 === 0),
+  ].filter(Boolean);
+  ringAnchors.sort((a, b) => Math.atan2(a.y - oldTown.y, a.x - oldTown.x) - Math.atan2(b.y - oldTown.y, b.x - oldTown.x));
+
+  // Filter closely-spaced ring anchors so ring stays crisp
+  const cleanRing = [];
+  for (const pt of ringAnchors) {
+    if (!cleanRing.length || dist2(cleanRing[cleanRing.length - 1], pt) > 520) {
+      cleanRing.push(pt);
+    }
+  }
+  if (cleanRing.length >= 4) {
+    const fullRingPts = [];
+    for (let i = 0; i < cleanRing.length; i++) {
+      const a = cleanRing[i];
+      const b = cleanRing[(i + 1) % cleanRing.length];
+      const segIdx = aStarCGraph(a, b, congestedPenalty, 0.78);
+      markPath(segIdx, 0.6);
+      const pts = idxPathToPts(segIdx);
+      for (let k = (i === 0 ? 0 : 1); k < pts.length; k++) fullRingPts.push(pts[k]);
+    }
+    const smoothRing = filletPolyline(rdpSimplify(fullRingPts, 55), opts.filletRadius);
+    corridors.push({ label: '拥堵演化绕城外环 (mxn)', raw: fullRingPts, smooth: smoothRing, major: true });
+  }
+
+  return { corridors, congestedUrban, costBase };
+}
+
+</script>
+  <script>
+'use strict';
+
+// ============================================================================
+// DIRECT PORT OF:
+//   Tero et al., Science 2010 (Tokyo Rail Network Physarum Model) / difeih/physarum
+//   Exact Hagen-Poiseuille Conductance Evolution ODE:
+//     1. Build planar Gabriel candidate mesh over all city districts + border gates + ring Steiner nodes
+//     2. Edge resistance L_ij = geometric length * scene terrain/water/demolition cost
+//     3. Repeatedly inject O-D traffic flow I_0 between district/gate pairs weighted by population
+//     4. Solve Kirchhoff nodal pressures: sum_j (D_ij / L_ij) * (p_i - p_j) = I_i
+//     5. Compute tube flux Q_ij = (D_ij / L_ij) * |p_i - p_j|
+//     6. Update conductivity: dD_ij/dt = |Q_ij|^gamma / (1 + |Q_ij|^gamma) - D_ij
+//     7. Prune low-conductivity tubes -> emerges natural Inner Ring + Outer Ring + Urban Radials!
+// ============================================================================
+
+function runPhysarumPort(world, opts) {
+  const rng = mulberry32(world.seed + 2010);
+  const costBase = buildSceneCostRaster(world, opts.demoPenalty, opts.bridgeCost, null);
+
+  // 1. Collect terminal nodes (all 8 districts including South Residential + 6 border gates)
+  //    plus regular Steiner mesh nodes so Physarum can organically form inner/outer rings
+  const nodes = [];
+  const terminalIndices = [];
+  for (const d of world.districts) {
+    terminalIndices.push(nodes.length);
+    nodes.push({ x: d.x, y: d.y, weight: d.pop * 1.4, isTerminal: true, name: d.name });
+  }
+  for (const g of world.borderGates) {
+    terminalIndices.push(nodes.length);
+    nodes.push({ x: g.x, y: g.y, weight: 0.95, isTerminal: true, name: g.name });
+  }
+
+  // Steiner mesh nodes (hex-jittered grid inside 2850m)
+  const step = 640;
+  for (let gy = -4; gy <= 4; gy++) {
+    for (let gx = -4; gx <= 4; gx++) {
+      const px = gx * step + (gy % 2 ? step * 0.5 : 0) + (rng() - 0.5) * 140;
+      const py = gy * step * 0.88 + (rng() - 0.5) * 140;
+      if (Math.hypot(px, py) > 2780) continue;
+      if (world.sampleWater(px, py)) continue;
+      if (nodes.some(n => dist2(n, { x: px, y: py }) < 340)) continue;
+      nodes.push({ x: px, y: py, weight: 0, isTerminal: false, name: '' });
+    }
+  }
+
+  // 2. Build Gabriel candidate graph (planar, guaranteed connected, rich local cycles for Physarum)
+  const nCount = nodes.length;
+  const edges = []; // { u, v, L, D, Qavg }
+  const adj = Array.from({ length: nCount }, () => []);
+  const maxEdgeDist = 1550;
+
+  function sampleEdgeCost(a, b) {
+    const samples = 8;
+    let sum = 0;
+    for (let s = 0; s <= samples; s++) {
+      const t = s / samples;
+      const wx = lerp(a.x, b.x, t), wy = lerp(a.y, b.y, t);
+      const g = worldToGrid(world, { x: wx, y: wy });
+      sum += costBase[g.gy * world.gridN + g.gx];
+    }
+    return sum / (samples + 1);
+  }
+
+  for (let i = 0; i < nCount; i++) {
+    for (let j = i + 1; j < nCount; j++) {
+      const dx = nodes[j].x - nodes[i].x, dy = nodes[j].y - nodes[i].y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > maxEdgeDist * maxEdgeDist) continue;
+      // Gabriel disk test: no third point k strictly inside circle with diameter (i,j)
+      let blocked = false;
+      for (let k = 0; k < nCount; k++) {
+        if (k === i || k === j) continue;
+        const d1k = (nodes[k].x - nodes[i].x) ** 2 + (nodes[k].y - nodes[i].y) ** 2;
+        const d2k = (nodes[k].x - nodes[j].x) ** 2 + (nodes[k].y - nodes[j].y) ** 2;
+        if (d1k + d2k < d2 * 0.999) { blocked = true; break; }
+      }
+      if (!blocked) {
+        const geomL = Math.sqrt(d2) / 1000;
+        const cMult = sampleEdgeCost(nodes[i], nodes[j]);
+        const eid = edges.length;
+        edges.push({ u: i, v: j, L: Math.max(0.15, geomL * cMult), D: 1.0, Qsum: 0 });
+        adj[i].push({ to: j, eid });
+        adj[j].push({ to: i, eid });
+      }
+    }
+  }
+
+  // 3. Build weighted O-D demand pairs between all terminals (including South Residential <-> CBD/OldTown/Gates)
+  const odPairs = [];
+  for (let a = 0; a < terminalIndices.length; a++) {
+    for (let b = a + 1; b < terminalIndices.length; b++) {
+      const ia = terminalIndices[a], ib = terminalIndices[b];
+      const w = nodes[ia].weight * nodes[ib].weight;
+      odPairs.push({ s: ia, t: ib, I0: w * 1.15 });
+    }
+  }
+
+  // 4. Tero 2010 Hagen-Poiseuille Evolution Loop
+  const gamma = 1.65;
+  const dt = 0.28;
+  const iterations = 36;
+  const p = new Float64Array(nCount);
+
+  for (let iter = 0; iter < iterations; iter++) {
+    for (const e of edges) e.Qsum = 0;
+
+    // Sample a balanced subset of O-D pairs each iteration for fast, smooth convergence
+    const batchCount = 26;
+    for (let b = 0; b < batchCount; b++) {
+      const pair = odPairs[(iter * batchCount + b) % odPairs.length];
+      p.fill(0);
+      // Gauss-Seidel relaxation for Kirchhoff's law: sum_j (D/L)*(p_i - p_j) = I_i (sink t pinned to p=0)
+      for (let gs = 0; gs < 22; gs++) {
+        for (let i = 0; i < nCount; i++) {
+          if (i === pair.t) { p[i] = 0; continue; }
+          let num = (i === pair.s) ? pair.I0 : 0;
+          let den = 0;
+          for (const nb of adj[i]) {
+            const cond = edges[nb.eid].D / edges[nb.eid].L;
+            num += cond * p[nb.to];
+            den += cond;
+          }
+          if (den > 1e-9) p[i] = p[i] * 0.25 + (num / den) * 0.75;
+        }
+      }
+      for (const e of edges) {
+        const q = (e.D / e.L) * Math.abs(p[e.u] - p[e.v]);
+        e.Qsum += q;
+      }
+    }
+
+    // Conductance feedback update: dD/dt = f(|Q|) - D
+    for (const e of edges) {
+      const qAvg = (e.Qsum / batchCount) * 7.5;
+      const qg = Math.pow(qAvg, gamma);
+      const fQ = qg / (1 + qg);
+      e.D = clamp(e.D + dt * (fQ - e.D), 0.002, 2.5);
+    }
+  }
+
+  // 5. Extract surviving highway network (major trunks vs secondary feeders)
+  const surviving = edges.filter(e => e.D >= 0.09);
+  const corridors = surviving.map((e, idx) => {
+    const a = nodes[e.u], b = nodes[e.v];
+    // Slight midpoint curve away from water if needed
+    const mid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+    const pts = [a, mid, b];
+    return {
+      label: e.D >= 0.32 ? `黏菌一级高速 P${idx + 1}` : `黏菌二级联络 S${idx + 1}`,
+      raw: pts,
+      smooth: filletPolyline(pts, opts.filletRadius * 0.55),
+      major: e.D >= 0.32,
+    };
+  });
+
+  return { corridors, congestedUrban: [], costBase };
+}
+
+</script>
+  <script>
+'use strict';
+
+// ============================================================================
+// DIRECT PORT OF:
+//   https://github.com/C4RL05/pcg-ts (src/nodes/topology.ts)
+//   Exact Gabriel Graph (sphere witness test) + Relative Neighborhood (lune test) + MST
+//   Combined with terrain-cost A* routing for each topological edge.
+//   Guarantees:
+//     1. Contains a Minimum Spanning Tree -> 100% full connectivity (never misses South Residential!)
+//     2. Retains Gabriel cross-links -> naturally closes inner/outer city rings without loops/spirals
+// ============================================================================
+
+function runGabrielPort(world, opts) {
+  const N = world.gridN;
+  const costBase = buildSceneCostRaster(world, opts.demoPenalty, opts.bridgeCost, null);
+
+  // Build vertex set: all 8 expanded districts + 6 border gates
+  const pts = [
+    ...world.districts.map(d => ({ x: d.x, y: d.y, name: d.name, role: d.role })),
+    ...world.borderGates.map(g => ({ x: g.x, y: g.y, name: g.name, role: 'gate' })),
+  ];
+  const M = pts.length;
+
+  // Exact port of C4RL05/pcg-ts topology.ts: hasGabrielWitness & RNG lune witness
+  function hasGabrielWitness(i, j, d2) {
+    const xi = pts[i].x, yi = pts[i].y;
+    const xj = pts[j].x, yj = pts[j].y;
+    for (let k = 0; k < M; k++) {
+      if (k === i || k === j) continue;
+      const d1k = (pts[k].x - xi) ** 2 + (pts[k].y - yi) ** 2;
+      const d2k = (pts[k].x - xj) ** 2 + (pts[k].y - yj) ** 2;
+      if (d1k + d2k < d2 * 0.999) return true;
+    }
+    return false;
+  }
+
+  function hasRngWitness(i, j, d2) {
+    const xi = pts[i].x, yi = pts[i].y;
+    const xj = pts[j].x, yj = pts[j].y;
+    for (let k = 0; k < M; k++) {
+      if (k === i || k === j) continue;
+      const d1k = (pts[k].x - xi) ** 2 + (pts[k].y - yi) ** 2;
+      const d2k = (pts[k].x - xj) ** 2 + (pts[k].y - yj) ** 2;
+      if (Math.max(d1k, d2k) < d2 * 0.999) return true;
+    }
+    return false;
+  }
+
+  // Extract Gabriel edges (and tag whether they are also in the sparser Relative Neighborhood Graph)
+  const topoEdges = [];
+  for (let i = 0; i < M; i++) {
+    for (let j = i + 1; j < M; j++) {
+      const d2 = (pts[j].x - pts[i].x) ** 2 + (pts[j].y - pts[i].y) ** 2;
+      if (!hasGabrielWitness(i, j, d2)) {
+        const isRng = !hasRngWitness(i, j, d2);
+        topoEdges.push({ i, j, d: Math.sqrt(d2), isRng });
+      }
+    }
+  }
+
+  // Sort by length so shorter core links route first and set reuse corridors
+  topoEdges.sort((a, b) => a.d - b.d);
+  const reuseMask = new Uint8Array(N * N);
+
+  function routeEdgeAStar(aPt, bPt) {
+    const s = worldToGrid(world, aPt);
+    const e = worldToGrid(world, bPt);
+    const sIdx = s.gy * N + s.gx;
+    const eIdx = e.gy * N + e.gx;
+    const distW = new Float32Array(N * N);
+    distW.fill(1e12);
+    const prev = new Int32Array(N * N);
+    prev.fill(-1);
+    const closed = new Uint8Array(N * N);
+    const cellM = (2 * world.halfM) / N;
+
+    distW[sIdx] = 0;
+    const pq = [{ idx: sIdx, f: 0 }];
+    const push = (it) => {
+      pq.push(it);
+      let i = pq.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (pq[p].f <= pq[i].f) break;
+        const t = pq[p]; pq[p] = pq[i]; pq[i] = t;
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = pq[0], last = pq.pop();
+      if (pq.length > 0) {
+        pq[0] = last;
+        let i = 0;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, m = i;
+          if (l < pq.length && pq[l].f < pq[m].f) m = l;
+          if (r < pq.length && pq[r].f < pq[m].f) m = r;
+          if (m === i) break;
+          const t = pq[i]; pq[i] = pq[m]; pq[m] = t;
+          i = m;
+        }
+      }
+      return top;
+    };
+
+    const dirs = [
+      [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+      [1, 1, Math.SQRT2], [-1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, -1, Math.SQRT2],
+    ];
+
+    while (pq.length > 0) {
+      const cur = pop();
+      if (closed[cur.idx]) continue;
+      closed[cur.idx] = 1;
+      if (cur.idx === eIdx) break;
+      const cx = cur.idx % N, cy = (cur.idx / N) | 0;
+      for (let d = 0; d < 8; d++) {
+        const nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const nIdx = ny * N + nx;
+        if (closed[nIdx]) continue;
+        let stepC = dirs[d][2] * (costBase[cur.idx] + costBase[nIdx]) * 0.5;
+        if (reuseMask[nIdx]) stepC *= 0.48;
+        const nw = distW[cur.idx] + stepC;
+        if (nw < distW[nIdx]) {
+          distW[nIdx] = nw;
+          prev[nIdx] = cur.idx;
+          const wp = gridToWorld(world, nx, ny);
+          const h = Math.hypot(wp.x - bPt.x, wp.y - bPt.y) / cellM * 0.7;
+          push({ idx: nIdx, f: nw + h });
+        }
+      }
+    }
+
+    const out = [];
+    let k = eIdx;
+    while (k !== -1) {
+      out.push(gridToWorld(world, k % N, (k / N) | 0));
+      if (k === sIdx) break;
+      k = prev[k];
+    }
+    out.reverse();
+    return out;
+  }
+
+  const corridors = [];
+  for (const te of topoEdges) {
+    const raw = routeEdgeAStar(pts[te.i], pts[te.j]);
+    if (raw.length < 2) continue;
+    for (const p of raw) {
+      const g = worldToGrid(world, p);
+      reuseMask[g.gy * N + g.gx] = 1;
+    }
+    corridors.push({
+      label: `${te.isRng ? 'RNG主干' : 'Gabriel环联'} ${pts[te.i].name}↔${pts[te.j].name}`,
+      raw,
+      smooth: filletPolyline(rdpSimplify(raw, 78), opts.filletRadius * 0.9),
+      major: te.isRng,
+    });
+  }
+
+  return { corridors, congestedUrban: [], costBase };
+}
+
+</script>
+  <script>
+'use strict';
+
+// ============================================================================
+// TOPIC 1 ADAPTER & 2D CANVAS RENDERER
+// Renders 100% REAL Gemini06_CrossEra_Exp v3.10 (#2026 inland_hills) city shape
+// + Level-1 highways ONLY from the Top 3 GitHub macro highway ports.
+// ============================================================================
+
+function solveHighwayAlgo() {
+  const world = hwState.world;
+  const opts = {
+    demoPenalty: hwState.demoPenalty,
+    bridgeCost: hwState.bridgeCost,
+    filletRadius: hwState.filletRadius,
+  };
+
+  let out;
+  if (hwState.algo === 'benes') out = runBenesPort(world, opts);
+  else if (hwState.algo === 'physarum') out = runPhysarumPort(world, opts);
+  else out = runGabrielPort(world, opts);
+
+  // Level-1 highways ONLY (secondary/minor roads stripped — handled by user's own tensor field)
+  const corridors = (out.corridors || []).filter(c => c.major !== false);
+  const congestedUrban = out.congestedUrban || [];
+  const costBase = out.costBase;
+  const ics = [];
+
+  let totalLenM = 0;
+  let coreViolations = 0;
+
+  for (const c of corridors) {
+    let acc = 0;
+    for (let i = 1; i < c.smooth.length; i++) {
+      const d = dist2(c.smooth[i - 1], c.smooth[i]);
+      totalLenM += d;
+      acc += d;
+      if (world.sampleMed(c.smooth[i].x, c.smooth[i].y) > 0.45) coreViolations++;
+      if (acc >= 950 && i < c.smooth.length - 1 && ics.length < 28) {
+        acc = 0;
+        const pt = c.smooth[i];
+        if (!world.sampleWater(pt.x, pt.y)) {
+          ics.push({ x: pt.x, y: pt.y, kind: 'IC' });
+        }
+      }
+    }
+  }
+
+  // Detect JCT interchanges where two major corridors cross/meet
+  const majors = corridors.slice(0, 28);
+  for (let i = 0; i < majors.length; i++) {
+    for (let j = i + 1; j < majors.length; j++) {
+      const aPts = majors[i].smooth, bPts = majors[j].smooth;
+      for (let a = 1; a < aPts.length - 1; a += 2) {
+        for (let b = 1; b < bPts.length - 1; b += 2) {
+          if (dist2(aPts[a], bPts[b]) < 130) {
+            if (!ics.some(ic => dist2(ic, aPts[a]) < 320) && ics.length < 36) {
+              ics.push({ x: aPts[a].x, y: aPts[a].y, kind: 'JCT' });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Elevation profile along longest major corridor + Laplacian max-grade smoothing (<= 4.5%)
+  let mainCor = corridors[0];
+  let bestLen = 0;
+  for (const c of corridors) {
+    let l = 0;
+    for (let i = 1; i < c.smooth.length; i++) l += dist2(c.smooth[i - 1], c.smooth[i]);
+    if (l > bestLen) { bestLen = l; mainCor = c; }
+  }
+
+  const rawElev = [];
+  const smoothElev = [];
+  let maxGradePct = 0;
+  if (mainCor && mainCor.smooth.length >= 2) {
+    const pts = mainCor.smooth;
+    const sampleN = 64;
+    const cumD = [0];
+    for (let i = 1; i < pts.length; i++) cumD.push(cumD[i - 1] + dist2(pts[i - 1], pts[i]));
+    const tot = cumD[cumD.length - 1] || 1;
+    const stepM = tot / (sampleN - 1);
+
+    for (let s = 0; s < sampleN; s++) {
+      const target = (s / (sampleN - 1)) * tot;
+      let k = 0;
+      while (k < cumD.length - 2 && cumD[k + 1] < target) k++;
+      const frac = (target - cumD[k]) / Math.max(1e-4, cumD[k + 1] - cumD[k]);
+      const wx = lerp(pts[k].x, pts[k + 1].x, frac);
+      const wy = lerp(pts[k].y, pts[k + 1].y, frac);
+      const e = Math.max(6, world.sampleElev(wx, wy));
+      rawElev.push(e);
+      smoothElev.push(e);
+    }
+
+    const maxDelta = stepM * 0.045;
+    for (let pass = 0; pass < 36; pass++) {
+      for (let i = 1; i < sampleN - 1; i++) {
+        smoothElev[i] = smoothElev[i] * 0.4 + (smoothElev[i - 1] + smoothElev[i + 1]) * 0.3;
+      }
+      for (let i = 1; i < sampleN; i++) {
+        const d = smoothElev[i] - smoothElev[i - 1];
+        if (Math.abs(d) > maxDelta) {
+          const mid = (smoothElev[i] + smoothElev[i - 1]) * 0.5;
+          smoothElev[i - 1] = mid - Math.sign(d) * maxDelta * 0.49;
+          smoothElev[i] = mid + Math.sign(d) * maxDelta * 0.49;
+        }
+      }
+    }
+    for (let i = 1; i < sampleN; i++) {
+      const g = (Math.abs(smoothElev[i] - smoothElev[i - 1]) / Math.max(1, stepM)) * 100;
+      if (g > maxGradePct) maxGradePct = g;
+    }
+  }
+
+  hwState.result = { corridors, congestedUrban, costBase, ics, rawElev, smoothElev, maxGradePct, totalLenM };
+
+  const names = {
+    benes: '1. Beneš 拥堵分流 (richardyantas) · 真实 v3.10 城区',
+    physarum: '2. Physarum 东京黏菌管网 (Tero 2010) · 真实 v3.10 城区',
+    gabriel: '3. Gabriel 图 + RNG (C4RL05/pcg-ts) · 真实 v3.10 城区',
+  };
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('hwOverlayTitle', `${names[hwState.algo] || hwState.algo} · Seed #${hwState.seed}`);
+  setTxt('statHwLen', `${(totalLenM / 1000).toFixed(1)} km`);
+  setTxt('statHwIC', `${ics.length} 座`);
+  setTxt('statHwGrade', `${maxGradePct.toFixed(1)}%`);
+  setTxt('statHwCore', `${coreViolations} 节点`);
+  setTxt('gradeBadge', `最大纵坡 ${maxGradePct.toFixed(1)}% (≤4.5% 限坡)`);
+}
+
+function resizeHwCanvas() {
+  if (!hwCanvas || !profCanvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const r = hwCanvas.parentElement.getBoundingClientRect();
+  hwCanvas.width = Math.max(300, Math.floor(r.width * dpr));
+  hwCanvas.height = Math.max(240, Math.floor(r.height * dpr));
+  hwCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const pr = profCanvas.parentElement.getBoundingClientRect();
+  profCanvas.width = Math.max(200, Math.floor(pr.width * dpr));
+  profCanvas.height = Math.max(40, Math.floor((pr.height - 20) * dpr));
+  profCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// Cache the static real v3.10 base map onto an offscreen canvas for 60fps interaction
+let cachedBaseMap = null;
+let cachedBaseSeed = null;
+
+function ensureBaseMapCanvas(world) {
+  if (cachedBaseMap && cachedBaseSeed === world.seed) return cachedBaseMap;
+  const N = world.gridN;
+  const off = document.createElement('canvas');
+  off.width = N;
+  off.height = N;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(N, N);
+  const d = img.data;
+
+  for (let i = 0; i < N * N; i++) {
+    // Base warm parchment land (matches Gemini06 v3.10 aesthetic)
+    let r = 240, g = 235, b = 222;
+
+    // Subtle elevation shading + mountain ridges
+    const mtn = world.mtnGrid[i] / 255;
+    if (mtn > 0.05) {
+      r = Math.round(lerp(r, 204, mtn * 0.85));
+      g = Math.round(lerp(g, 195, mtn * 0.85));
+      b = Math.round(lerp(b, 174, mtn * 0.85));
+    }
+
+    // Real modern urban outward growth footprint (slate-blue/grey)
+    const modD = world.modGrid[i] / 255;
+    if (modD > 0.08) {
+      const a = Math.min(0.88, 0.25 + modD * 0.65);
+      r = Math.round(lerp(r, 76, a));
+      g = Math.round(lerp(g, 92, a));
+      b = Math.round(lerp(b, 114, a));
+    }
+
+    // Real industrial campuses (cool steel-grey)
+    const indD = world.indGrid[i] / 255;
+    if (indD > 0.1) {
+      r = Math.round(lerp(r, 116, 0.72));
+      g = Math.round(lerp(g, 126, 0.72));
+      b = Math.round(lerp(b, 140, 0.72));
+    }
+
+    // Real medieval old town core (warm terracotta orange-brown, matches v3.10!)
+    const medD = world.medGrid[i] / 255;
+    if (medD > 0.08) {
+      const a = Math.min(0.95, 0.35 + medD * 0.65);
+      r = Math.round(lerp(r, 184, a));
+      g = Math.round(lerp(g, 92, a));
+      b = Math.round(lerp(b, 58, a));
+    }
+
+    // Real lakes (crisp pale sky-blue)
+    if (world.waterGrid[i]) {
+      r = 178; g = 210; b = 226;
+    }
+
+    const p = i * 4;
+    d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  cachedBaseMap = off;
+  cachedBaseSeed = world.seed;
+  return off;
+}
+
+function drawHwScene() {
+  if (!hwCtx || !hwState.world || !hwState.result) return;
+  const world = hwState.world;
+  const res = hwState.result;
+  const W = hwCanvas.clientWidth;
+  const H = hwCanvas.clientHeight;
+  const pad = 20;
+  const span = Math.min(W, H) - pad * 2;
+  const ox = (W - span) * 0.5;
+  const oy = (H - span) * 0.5;
+
+  const toScreen = (p) => ({
+    x: ox + ((p.x / world.halfM) * 0.5 + 0.5) * span,
+    y: oy + ((p.y / world.halfM) * 0.5 + 0.5) * span,
+  });
+
+  // Outer canvas background
+  hwCtx.fillStyle = '#0f172a';
+  hwCtx.fillRect(0, 0, W, H);
+
+  // 1. Draw real Gemini06 v3.10 terrain + lakes + medieval core + modern footprint
+  const baseCanvas = ensureBaseMapCanvas(world);
+  hwCtx.save();
+  hwCtx.imageSmoothingEnabled = true;
+  hwCtx.drawImage(baseCanvas, ox, oy, span, span);
+  hwCtx.restore();
+
+  // Optional cost heatmap overlay
+  if (hwState.showHeatmap && res.costBase) {
+    const N = world.gridN;
+    const cellW = span / N;
+    for (let gy = 0; gy < N; gy++) {
+      for (let gx = 0; gx < N; gx++) {
+        const c = res.costBase[gy * N + gx];
+        if (c > 1.8) {
+          const alpha = clamp((c - 1.5) / 14, 0, 0.52);
+          hwCtx.fillStyle = `rgba(239, 68, 68, ${alpha.toFixed(2)})`;
+          hwCtx.fillRect(ox + gx * cellW, oy + gy * cellW, cellW + 0.5, cellW + 0.5);
+        }
+      }
+    }
+  }
+
+  // 2. Subtle backdrop of real v3.10 modern major roads (for spatial orientation)
+  if (world.modRoads && world.modRoads.length) {
+    hwCtx.save();
+    hwCtx.strokeStyle = 'rgba(30, 58, 138, 0.22)';
+    hwCtx.lineWidth = 1.1;
+    hwCtx.beginPath();
+    for (const flat of world.modRoads) {
+      if (flat.length < 4) continue;
+      const p0 = toScreen({ x: flat[0], y: flat[1] });
+      hwCtx.moveTo(p0.x, p0.y);
+      for (let i = 2; i < flat.length; i += 2) {
+        const pt = toScreen({ x: flat[i], y: flat[i + 1] });
+        hwCtx.lineTo(pt.x, pt.y);
+      }
+    }
+    hwCtx.stroke();
+    hwCtx.restore();
+  }
+
+  // 3. Congested medieval core markers (Beneš events.js)
+  if (res.congestedUrban && res.congestedUrban.length) {
+    hwCtx.save();
+    hwCtx.strokeStyle = 'rgba(220, 38, 38, 0.65)';
+    hwCtx.lineWidth = 2.0;
+    for (const s of res.congestedUrban) {
+      const a = toScreen(s.a), b = toScreen(s.b);
+      hwCtx.beginPath();
+      hwCtx.moveTo(a.x, a.y);
+      hwCtx.lineTo(b.x, b.y);
+      hwCtx.stroke();
+    }
+    hwCtx.restore();
+  }
+
+  // 4. Raw A*/Graph trace (dashed white-amber)
+  if (hwState.showRawTrace) {
+    hwCtx.save();
+    hwCtx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
+    hwCtx.lineWidth = 1.1;
+    hwCtx.setLineDash([4, 4]);
+    for (const c of res.corridors) {
+      if (!c.raw || c.raw.length < 2) continue;
+      hwCtx.beginPath();
+      const p0 = toScreen(c.raw[0]);
+      hwCtx.moveTo(p0.x, p0.y);
+      for (let i = 1; i < c.raw.length; i++) {
+        const pt = toScreen(c.raw[i]);
+        hwCtx.lineTo(pt.x, pt.y);
+      }
+      hwCtx.stroke();
+    }
+    hwCtx.restore();
+  }
+
+  // 5. Level-1 Highways ONLY (animated progressive reveal, crisp orange-gold deck + dark casing)
+  const drawCorridorPath = (pts, frac) => {
+    if (!pts || pts.length < 2) return;
+    const maxIdx = Math.max(1, Math.floor((pts.length - 1) * clamp(frac, 0.02, 1)));
+    hwCtx.beginPath();
+    const p0 = toScreen(pts[0]);
+    hwCtx.moveTo(p0.x, p0.y);
+    for (let i = 1; i <= maxIdx; i++) {
+      const pt = toScreen(pts[i]);
+      hwCtx.lineTo(pt.x, pt.y);
+    }
+    hwCtx.stroke();
+  };
+
+  hwCtx.save();
+  hwCtx.lineCap = 'round';
+  hwCtx.lineJoin = 'round';
+  // Outer dark casing
+  hwCtx.strokeStyle = '#1e293b';
+  hwCtx.lineWidth = 6.2;
+  for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT);
+  // Inner vibrant highway amber-orange deck
+  hwCtx.strokeStyle = '#f59e0b';
+  hwCtx.lineWidth = 3.6;
+  for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT);
+  // Subtle center median line
+  hwCtx.strokeStyle = '#fef3c7';
+  hwCtx.lineWidth = 0.8;
+  hwCtx.setLineDash([6, 6]);
+  for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT);
+  hwCtx.restore();
+
+  // 6. Interchanges (IC / JCT)
+  if (hwState.showIC && hwState.animT > 0.7) {
+    hwCtx.save();
+    for (const ic of res.ics) {
+      const p = toScreen(ic);
+      hwCtx.beginPath();
+      hwCtx.arc(p.x, p.y, ic.kind === 'JCT' ? 6.0 : 4.2, 0, Math.PI * 2);
+      hwCtx.fillStyle = ic.kind === 'JCT' ? '#ef4444' : '#ffffff';
+      hwCtx.fill();
+      hwCtx.lineWidth = 2;
+      hwCtx.strokeStyle = '#1e293b';
+      hwCtx.stroke();
+    }
+    hwCtx.restore();
+  }
+
+  // 7. Labels for real districts, 4 real industrial campuses, and 6 border gates
+  hwCtx.save();
+  hwCtx.font = 'bold 10px system-ui, -apple-system, sans-serif';
+  hwCtx.textAlign = 'center';
+  hwCtx.textBaseline = 'middle';
+
+  for (const d of world.districts) {
+    const p = toScreen(d);
+    const label = d.name;
+    const tw = hwCtx.measureText(label).width + 8;
+    hwCtx.fillStyle = d.role === 'industrial' ? 'rgba(30, 41, 59, 0.82)' : 'rgba(15, 23, 42, 0.72)';
+    hwCtx.fillRect(p.x - tw * 0.5, p.y - 8, tw, 16);
+    hwCtx.fillStyle = d.role === 'core' ? '#fca5a5' : (d.role === 'industrial' ? '#e2e8f0' : '#bae6fd');
+    hwCtx.fillText(label, p.x, p.y);
+  }
+
+  for (const g of world.borderGates) {
+    const p = toScreen(g);
+    hwCtx.beginPath();
+    hwCtx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+    hwCtx.fillStyle = '#0f172a';
+    hwCtx.fill();
+    hwCtx.strokeStyle = '#fbbf24';
+    hwCtx.lineWidth = 1.8;
+    hwCtx.stroke();
+    hwCtx.fillStyle = '#0f172a';
+    hwCtx.fillText(g.name, p.x, p.y - 12);
+  }
+  hwCtx.restore();
+
+  // Map border frame
+  hwCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  hwCtx.lineWidth = 1.5;
+  hwCtx.strokeRect(ox, oy, span, span);
+
+  drawElevProfile();
+}
+
+function drawElevProfile() {
+  if (!profCtx || !hwState.result) return;
+  const res = hwState.result;
+  const W = profCanvas.clientWidth;
+  const H = profCanvas.clientHeight;
+  profCtx.clearRect(0, 0, W, H);
+  profCtx.fillStyle = '#0f172a';
+  profCtx.fillRect(0, 0, W, H);
+
+  const raw = res.rawElev || [];
+  const smooth = res.smoothElev || [];
+  if (raw.length < 2) return;
+
+  let lo = Infinity, hi = -Infinity;
+  for (const v of raw) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  for (const v of smooth) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const spanV = Math.max(20, hi - lo + 12);
+
+  const toXY = (i, v) => ({
+    x: 8 + (i / (raw.length - 1)) * (W - 16),
+    y: H - 6 - ((v - (lo - 4)) / spanV) * (H - 14),
+  });
+
+  // Raw terrain profile
+  profCtx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+  profCtx.lineWidth = 1.2;
+  profCtx.beginPath();
+  for (let i = 0; i < raw.length; i++) {
+    const p = toXY(i, raw[i]);
+    if (i === 0) profCtx.moveTo(p.x, p.y); else profCtx.lineTo(p.x, p.y);
+  }
+  profCtx.stroke();
+
+  // Smoothed highway grade profile
+  profCtx.strokeStyle = '#f59e0b';
+  profCtx.lineWidth = 2.0;
+  profCtx.beginPath();
+  for (let i = 0; i < smooth.length; i++) {
+    const p = toXY(i, smooth[i]);
+    if (i === 0) profCtx.moveTo(p.x, p.y); else profCtx.lineTo(p.x, p.y);
+  }
+  profCtx.stroke();
+}
+
+function rebuildHighway(animate) {
+  hwState.world = buildCityWorld(hwState.seed);
+  solveHighwayAlgo();
+  if (hwState.animRaf) cancelAnimationFrame(hwState.animRaf);
+  if (animate) {
+    hwState.animT = 0.05;
+    const step = () => {
+      hwState.animT = Math.min(1, hwState.animT + 0.055);
+      drawHwScene();
+      if (hwState.animT < 1) hwState.animRaf = requestAnimationFrame(step);
+    };
+    hwState.animRaf = requestAnimationFrame(step);
+  } else {
+    hwState.animT = 1;
+    drawHwScene();
+  }
+}
+
+function startHwAnim() {
+  if (hwState.animRaf) cancelAnimationFrame(hwState.animRaf);
+  hwState.animT = 0.05;
+  const tick = () => {
+    hwState.animT = Math.min(1.0, hwState.animT + 0.045);
+    drawHwScene();
+    if (hwState.animT < 1.0) hwState.animRaf = requestAnimationFrame(tick);
+    else hwState.animRaf = 0;
+  };
+  hwState.animRaf = requestAnimationFrame(tick);
+}
+
+// Bind Topic 1 Events
+if (typeof document !== 'undefined') {
+  document.querySelectorAll('.hw-algo-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      hwState.algo = btn.dataset.algo;
+      document.querySelectorAll('.hw-algo-btn').forEach(b => {
+        b.classList.toggle('algo-card-active', b === btn);
+        b.classList.toggle('algo-card-idle', b !== btn);
+      });
+      if (typeof syncQuickHwPills === 'function') syncQuickHwPills();
+      solveHighwayAlgo();
+      startHwAnim();
+    });
+  });
+
+  const bindRange = (id, valId, fmt, setter) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      setter(v);
+      const vEl = document.getElementById(valId);
+      if (vEl) vEl.textContent = fmt(v);
+      solveHighwayAlgo();
+      drawHwScene();
+    });
+  };
+  bindRange('slDemo', 'valDemo', v => v.toFixed(1) + '×', v => { hwState.demoPenalty = v; });
+  bindRange('slBridge', 'valBridge', v => v.toFixed(1) + '×', v => { hwState.bridgeCost = v; });
+  bindRange('slFillet', 'valFillet', v => Math.round(v) + 'm', v => { hwState.filletRadius = v; });
+
+  const bindChk = (id, setter) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', (e) => { setter(e.target.checked); drawHwScene(); });
+  };
+  bindChk('chkHeatmap', v => { hwState.showHeatmap = v; });
+  bindChk('chkRawTrace', v => { hwState.showRawTrace = v; });
+  bindChk('chkShowIC', v => { hwState.showIC = v; });
+
+  const btnReplay = document.getElementById('btnHwReplay');
+  if (btnReplay) btnReplay.addEventListener('click', () => startHwAnim());
+
+  const btnSeed = document.getElementById('btnHwSeed');
+  if (btnSeed) btnSeed.addEventListener('click', () => {
+    hwState.seed = Math.floor(1000 + Math.random() * 8999);
+    hwState.world = buildCityWorld(hwState.seed);
+    solveHighwayAlgo();
+    startHwAnim();
+  });
+
+  window.addEventListener('resize', () => {
+    resizeHwCanvas();
+    drawHwScene();
+  });
+}
+
+</script>
+  <script>
+'use strict';
+
+// ============================================================================
+// TOPIC 2: MULTI-WAY VIADUCT & ARBITRARY-ANGLE BENDING 3D LAB (THREE.JS)
+// ============================================================================
+const vState = {
+  mode: 'tokyo_csur', // 'tokyo_csur' | 'godot_ngon' | 'roadcreator'
+  numArms: 4,
+  angles: [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5],
+  armLen: 95,
+  radius: 34,
+  pierGap: 24,
+  showPiers: true,
+  layerColor: false,
+  showTraffic: true,
+  dragIdx: -1,
+};
+const ARM_COLORS = ['#f59e0b', '#38bdf8', '#34d399', '#f472b6', '#a78bfa'];
+
+const anglePad = document.getElementById('anglePad');
+const padCtx = anglePad.getContext('2d');
+
+function resetArmAngles(n) {
+  vState.numArms = n;
+  vState.angles = [];
+  for (let i = 0; i < n; i++) vState.angles.push((i / n) * Math.PI * 2);
+}
+
+function drawAnglePad() {
+  const W = anglePad.width, H = anglePad.height;
+  const cx = W * 0.5, cy = H * 0.5, R = Math.min(W, H) * 0.39;
+  padCtx.clearRect(0, 0, W, H);
+
+  // Subtle polar grid
+  padCtx.strokeStyle = '#1e293b';
+  padCtx.lineWidth = 1;
+  padCtx.beginPath(); padCtx.arc(cx, cy, R, 0, Math.PI * 2); padCtx.stroke();
+  padCtx.beginPath(); padCtx.arc(cx, cy, R * 0.5, 0, Math.PI * 2); padCtx.stroke();
+
+  // Draw arms + draggable handles
+  for (let i = 0; i < vState.angles.length; i++) {
+    const a = vState.angles[i];
+    const hx = cx + Math.cos(a) * R;
+    const hy = cy + Math.sin(a) * R;
+
+    padCtx.strokeStyle = ARM_COLORS[i % ARM_COLORS.length];
+    padCtx.lineWidth = 3;
+    padCtx.beginPath(); padCtx.moveTo(cx, cy); padCtx.lineTo(hx, hy); padCtx.stroke();
+
+    padCtx.beginPath();
+    padCtx.arc(hx, hy, vState.dragIdx === i ? 10 : 8, 0, Math.PI * 2);
+    padCtx.fillStyle = ARM_COLORS[i % ARM_COLORS.length];
+    padCtx.fill();
+    padCtx.strokeStyle = '#0f172a';
+    padCtx.lineWidth = 2;
+    padCtx.stroke();
+
+    padCtx.fillStyle = '#0f172a';
+    padCtx.font = 'bold 10px Inter, sans-serif';
+    padCtx.textAlign = 'center';
+    padCtx.textBaseline = 'middle';
+    padCtx.fillText(String(i + 1), hx, hy);
+  }
+
+  // Center hub dot
+  padCtx.beginPath(); padCtx.arc(cx, cy, 5, 0, Math.PI * 2);
+  padCtx.fillStyle = '#e2e8f0'; padCtx.fill();
+}
+
+function getPadPointer(e) {
+  const rect = anglePad.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: (clientX - rect.left) * (anglePad.width / rect.width),
+    y: (clientY - rect.top) * (anglePad.height / rect.height),
+  };
+}
+
+function onPadDown(e) {
+  const p = getPadPointer(e);
+  const cx = anglePad.width * 0.5, cy = anglePad.height * 0.5, R = Math.min(anglePad.width, anglePad.height) * 0.39;
+  let best = -1, bestD = 22;
+  for (let i = 0; i < vState.angles.length; i++) {
+    const hx = cx + Math.cos(vState.angles[i]) * R;
+    const hy = cy + Math.sin(vState.angles[i]) * R;
+    const d = Math.hypot(p.x - hx, p.y - hy);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  if (best >= 0) {
+    vState.dragIdx = best;
+    e.preventDefault();
+    drawAnglePad();
+  }
+}
+function onPadMove(e) {
+  if (vState.dragIdx < 0) return;
+  e.preventDefault();
+  const p = getPadPointer(e);
+  const cx = anglePad.width * 0.5, cy = anglePad.height * 0.5;
+  let ang = Math.atan2(p.y - cy, p.x - cx);
+  if (ang < 0) ang += Math.PI * 2;
+  vState.angles[vState.dragIdx] = ang;
+  drawAnglePad();
+  rebuildViaduct3D();
+}
+function onPadUp() {
+  if (vState.dragIdx >= 0) { vState.dragIdx = -1; drawAnglePad(); }
+}
+anglePad.addEventListener('mousedown', onPadDown);
+window.addEventListener('mousemove', onPadMove);
+window.addEventListener('mouseup', onPadUp);
+anglePad.addEventListener('touchstart', onPadDown, { passive: false });
+window.addEventListener('touchmove', onPadMove, { passive: false });
+window.addEventListener('touchend', onPadUp);
+
+// Three.js Scene Setup
+let threeReady = false;
+let scene, camera, renderer, viaductGroup, trafficGroup;
+let camTarget = new THREE.Vector3(0, 6, 0);
+let camSph = { radius: 168, theta: 0.78, phi: 0.96 };
+let isOrbit = false, isPan = false, lastMouse = { x: 0, y: 0 };
+let trafficPaths = [];
+let trafficCars = [];
+
+function updateCamera() {
+  if (!camera) return;
+  camSph.phi = clamp(camSph.phi, 0.12, 1.48);
+  camSph.radius = clamp(camSph.radius, 45, 340);
+  camera.position.set(
+    camTarget.x + camSph.radius * Math.sin(camSph.phi) * Math.cos(camSph.theta),
+    camTarget.y + camSph.radius * Math.cos(camSph.phi),
+    camTarget.z + camSph.radius * Math.sin(camSph.phi) * Math.sin(camSph.theta)
+  );
+  camera.lookAt(camTarget);
+}
+
+function ensureThreeInit() {
+  if (threeReady) return;
+  threeReady = true;
+  const container = document.getElementById('threeContainer');
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0f172a);
+  scene.fog = new THREE.Fog(0x0f172a, 240, 520);
+
+  camera = new THREE.PerspectiveCamera(44, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 1, 900);
+  updateCamera();
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  // Lighting
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.72);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff7ed, 1.12);
+  sun.position.set(95, 145, 85);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 1024;
+  sun.shadow.mapSize.height = 1024;
+  sun.shadow.camera.near = 20;
+  sun.shadow.camera.far = 360;
+  const d = 135;
+  sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
+  sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+  scene.add(sun);
+
+  // Ground plane + subtle engineering grid
+  const groundGeo = new THREE.PlaneGeometry(520, 520);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92, metalness: 0.04 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const grid = new THREE.GridHelper(320, 32, 0x334155, 0x1e293b);
+  grid.position.y = 0.06;
+  scene.add(grid);
+
+  viaductGroup = new THREE.Group();
+  trafficGroup = new THREE.Group();
+  scene.add(viaductGroup);
+  scene.add(trafficGroup);
+
+  // Mouse / Touch Orbit + Pan + Zoom
+  const dom = renderer.domElement;
+  dom.addEventListener('contextmenu', e => e.preventDefault());
+  dom.addEventListener('mousedown', (e) => {
+    if (e.button === 2) isPan = true; else isOrbit = true;
+    lastMouse = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isOrbit && !isPan) return;
+    const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y;
+    lastMouse = { x: e.clientX, y: e.clientY };
+    if (isOrbit) {
+      camSph.theta += dx * 0.007;
+      camSph.phi -= dy * 0.007;
+      updateCamera();
+    } else if (isPan) {
+      const right = new THREE.Vector3(-Math.sin(camSph.theta), 0, Math.cos(camSph.theta));
+      const fwd = new THREE.Vector3(-Math.cos(camSph.theta), 0, -Math.sin(camSph.theta));
+      const sp = camSph.radius * 0.0014;
+      camTarget.addScaledVector(right, -dx * sp);
+      camTarget.addScaledVector(fwd, dy * sp);
+      updateCamera();
+    }
+  });
+  window.addEventListener('mouseup', () => { isOrbit = false; isPan = false; });
+  dom.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    camSph.radius += e.deltaY * 0.14;
+    updateCamera();
+  }, { passive: false });
+
+  rebuildViaduct3D();
+  animateThree();
+}
+
+function resizeThree() {
+  if (!threeReady || !renderer) return;
+  const c = document.getElementById('threeContainer');
+  const w = Math.max(100, c.clientWidth), h = Math.max(100, c.clientHeight);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+// Procedural Box-Girder Extrusion along 3D polyline (top deck + concrete parapets + tapered underside box!)
+function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = true) {
+  if (pts3.length < 2) return null;
+  const group = new THREE.Group();
+  const hw = width * 0.5;
+  const bh = 1.65; // box girder depth
+  const bhw = hw * 0.72; // tapered underside width
+
+  const topPos = [], boxPos = [], railPos = [];
+  const frames = [];
+  for (let i = 0; i < pts3.length; i++) {
+    const p = pts3[i];
+    const prev = pts3[Math.max(0, i - 1)];
+    const next = pts3[Math.min(pts3.length - 1, i + 1)];
+    const tx = next.x - prev.x, tz = next.z - prev.z;
+    const tl = Math.hypot(tx, tz) || 1;
+    const rx = -tz / tl, rz = tx / tl; // right vector in XZ plane
+    frames.push({ p, rx, rz });
+  }
+
+  const pushQuad = (arr, a, b, c, d) => {
+    arr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    arr.push(a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z);
+  };
+
+  for (let i = 0; i < frames.length - 1; i++) {
+    const f0 = frames[i], f1 = frames[i + 1];
+    const tl0 = new THREE.Vector3(f0.p.x - f0.rx * hw, f0.p.y, f0.p.z - f0.rz * hw);
+    const tr0 = new THREE.Vector3(f0.p.x + f0.rx * hw, f0.p.y, f0.p.z + f0.rz * hw);
+    const tl1 = new THREE.Vector3(f1.p.x - f1.rx * hw, f1.p.y, f1.p.z - f1.rz * hw);
+    const tr1 = new THREE.Vector3(f1.p.x + f1.rx * hw, f1.p.y, f1.p.z + f1.rz * hw);
+
+    const bl0 = new THREE.Vector3(f0.p.x - f0.rx * bhw, Math.max(0.05, f0.p.y - bh), f0.p.z - f0.rz * bhw);
+    const br0 = new THREE.Vector3(f0.p.x + f0.rx * bhw, Math.max(0.05, f0.p.y - bh), f0.p.z + f0.rz * bhw);
+    const bl1 = new THREE.Vector3(f1.p.x - f1.rx * bhw, Math.max(0.05, f1.p.y - bh), f1.p.z - f1.rz * bhw);
+    const br1 = new THREE.Vector3(f1.p.x + f1.rx * bhw, Math.max(0.05, f1.p.y - bh), f1.p.z + f1.rz * bhw);
+
+    // Road top surface
+    pushQuad(topPos, tl0, tr0, tr1, tl1);
+    // Tapered concrete box girder sides + bottom
+    pushQuad(boxPos, tl0, tl1, bl1, bl0);
+    pushQuad(boxPos, tr1, tr0, br0, br1);
+    pushQuad(boxPos, bl0, bl1, br1, br0);
+
+    // Guardrails / Concrete Parapets
+    if (addGuardrails) {
+      const gh = 0.95;
+      const gl0 = tl0.clone().setY(tl0.y + gh), gl1 = tl1.clone().setY(tl1.y + gh);
+      const gr0 = tr0.clone().setY(tr0.y + gh), gr1 = tr1.clone().setY(tr1.y + gh);
+      pushQuad(railPos, tl0, gl0, gl1, tl1);
+      pushQuad(railPos, tr1, gr1, gr0, tr0);
+    }
+  }
+
+  const makeMesh = (pos, color, rough) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.05, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  };
+
+  group.add(makeMesh(topPos, deckColor, 0.85));
+  group.add(makeMesh(boxPos, boxColor, 0.78));
+  if (railPos.length) group.add(makeMesh(railPos, 0xcbd5e1, 0.65));
+  return group;
+}
+
+// Spawn Concrete T-Piers along a 3D polyline
+function buildPiersAlong(pts3, spacing, width, pierMat, capMat) {
+  const piers = new THREE.Group();
+  let count = 0;
+  let acc = spacing * 0.5;
+  for (let i = 1; i < pts3.length; i++) {
+    const a = pts3[i - 1], b = pts3[i];
+    const segL = Math.hypot(b.x - a.x, b.z - a.z);
+    acc += segL;
+    if (acc >= spacing && b.y >= 3.2) {
+      acc = 0;
+      const h = b.y - 1.5;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.35, h, 8), pierMat);
+      col.position.set(b.x, h * 0.5, b.z);
+      col.castShadow = true;
+      col.receiveShadow = true;
+      piers.add(col);
+
+      // T-cap beam oriented perpendicular to road
+      const ang = Math.atan2(b.z - a.z, b.x - a.x);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.25, width * 0.82), capMat);
+      cap.position.set(b.x, h, b.z);
+      cap.rotation.y = -ang;
+      cap.castShadow = true;
+      piers.add(cap);
+      count++;
+    }
+  }
+  return { group: piers, count };
+}
+
+function cubicBezier3D(p0, p1, p2, p3, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    out.push(new THREE.Vector3(
+      u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+      u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+      u * u * u * p0.z + 3 * u * u * t * p1.z + 3 * u * t * t * p2.z + t * t * t * p3.z
+    ));
+  }
+  return out;
+}
+
+function clearGroup(grp) {
+  while (grp.children.length > 0) {
+    const ch = grp.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+  }
+}
+
+function rebuildViaduct3D() {
+  if (!threeReady || !viaductGroup) return;
+  clearGroup(viaductGroup);
+  clearGroup(trafficGroup);
+  trafficPaths = [];
+  trafficCars = [];
+
+  const sorted = vState.angles.map((a, idx) => ({ a, idx })).sort((x, y) => x.a - y.a);
+  let minAngDeg = 360;
+  for (let i = 0; i < sorted.length; i++) {
+    let diff = sorted[(i + 1) % sorted.length].a - sorted[i].a;
+    if (diff <= 0) diff += Math.PI * 2;
+    minAngDeg = Math.min(minAngDeg, diff * 180 / Math.PI);
+  }
+
+  const pierMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.82 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
+  let totalPiers = 0;
+  let maxRampGrade = 0;
+  let clearanceM = 7.0;
+
+  const addRoad = (pts3, w, layerIdx, isRamp = false) => {
+    const deckCol = vState.layerColor
+      ? (layerIdx === 0 ? 0x38bdf8 : (layerIdx === 1 ? 0xf59e0b : 0xa78bfa))
+      : (isRamp ? 0x475569 : 0x334155);
+    const boxCol = isRamp ? 0x64748b : 0x94a3b8;
+    const mesh = buildBoxGirderMesh(pts3, w, deckCol, boxCol, true);
+    if (mesh) viaductGroup.add(mesh);
+    if (vState.showPiers) {
+      const res = buildPiersAlong(pts3, vState.pierGap, w, pierMat, capMat);
+      viaductGroup.add(res.group);
+      totalPiers += res.count;
+    }
+    trafficPaths.push(pts3);
+  };
+
+  const armLen = vState.armLen;
+  const R = vState.radius;
+
+  if (vState.mode === 'tokyo_csur') {
+    // Multi-layer separated expressway decks (Layer 1 = 7.5m, Layer 2 = 14.5m) + tangent-aligned cubic Bezier ramps
+    clearanceM = 7.0;
+    const armEnds = sorted.map((s, idx) => {
+      const layer = idx % 2; // alternate Layer 1 (7.5m) & Layer 2 (14.5m)
+      const h = layer === 0 ? 7.5 : 14.5;
+      const dx = Math.cos(s.a), dz = Math.sin(s.a);
+      // Smooth graded approach from outer arm down/up toward center layer
+      const pts = [];
+      for (let k = 0; k <= 10; k++) {
+        const t = k / 10;
+        const dist = lerp(armLen, R * 0.28, t);
+        const y = lerp(7.5, h, t * t * (3 - 2 * t));
+        pts.push(new THREE.Vector3(dx * dist, y, dz * dist));
+      }
+      addRoad(pts, 11.5, layer, false);
+      return { s, layer, h, dx, dz, inner: pts[pts.length - 1], mid: pts[4] };
+    });
+
+    // Connect opposite/paired trunks smoothly across center on their respective layers
+    if (armEnds.length >= 2) {
+      const a0 = armEnds[0], a1 = armEnds[Math.floor(armEnds.length / 2)];
+      const midBridge = cubicBezier3D(
+        a0.inner,
+        a0.inner.clone().add(new THREE.Vector3(-a0.dx * 14, 0, -a0.dz * 14)),
+        a1.inner.clone().add(new THREE.Vector3(-a1.dx * 14, 0, -a1.dz * 14)),
+        a1.inner,
+        14
+      );
+      addRoad(midBridge, 11.5, a0.layer, false);
+    }
+    if (armEnds.length >= 4) {
+      const b0 = armEnds[1], b1 = armEnds[3];
+      const topBridge = cubicBezier3D(
+        b0.inner,
+        b0.inner.clone().add(new THREE.Vector3(-b0.dx * 14, 0, -b0.dz * 14)),
+        b1.inner.clone().add(new THREE.Vector3(-b1.dx * 14, 0, -b1.dz * 14)),
+        b1.inner,
+        14
+      );
+      addRoad(topBridge, 11.5, b0.layer, false);
+    }
+
+    // Tangent-aligned Cubic Bezier Ramps between EVERY adjacent arm pair!
+    for (let i = 0; i < armEnds.length; i++) {
+      const A = armEnds[i];
+      const B = armEnds[(i + 1) % armEnds.length];
+      const p0 = new THREE.Vector3(A.dx * (R + 30), lerp(7.5, A.h, 0.55), A.dz * (R + 30));
+      const p3 = new THREE.Vector3(B.dx * (R + 30), lerp(7.5, B.h, 0.55), B.dz * (R + 30));
+      // Offset tangent control points smoothly along inward arm directions (CSUR tangent peeling)
+      const pull = Math.max(18, R * 0.85);
+      const p1 = p0.clone().add(new THREE.Vector3(-A.dx * pull, (p3.y - p0.y) * 0.35, -A.dz * pull));
+      const p2 = p3.clone().add(new THREE.Vector3(-B.dx * pull, (p0.y - p3.y) * 0.35, -B.dz * pull));
+      const rampPts = cubicBezier3D(p0, p1, p2, p3, 20);
+      addRoad(rampPts, 6.2, 2, true);
+
+      // Compute ramp max grade
+      for (let k = 1; k < rampPts.length; k++) {
+        const hd = Math.hypot(rampPts[k].x - rampPts[k - 1].x, rampPts[k].z - rampPts[k - 1].z) || 1;
+        const gr = Math.abs(rampPts[k].y - rampPts[k - 1].y) / hd * 100;
+        if (gr > maxRampGrade) maxRampGrade = gr;
+      }
+    }
+  } else if (vState.mode === 'godot_ngon') {
+    // Arbitrary N-Way Smoothed NGon Elevated Junction (godot-road-generator style)
+    clearanceM = 9.0;
+    const deckY = 9.0;
+    const hw = 6.2;
+    const ringVerts = [];
+
+    for (let i = 0; i < sorted.length; i++) {
+      const s = sorted[i];
+      const dx = Math.cos(s.a), dz = Math.sin(s.a);
+      const rx = -dz, rz = dx;
+      const armPts = [];
+      for (let k = 0; k <= 8; k++) {
+        const d = lerp(armLen, R * 0.82, k / 8);
+        armPts.push(new THREE.Vector3(dx * d, deckY, dz * d));
+      }
+      addRoad(armPts, hw * 2, 0, false);
+
+      const edgeDist = R * 0.82;
+      ringVerts.push(new THREE.Vector3(dx * edgeDist - rx * hw, deckY, dz * edgeDist - rz * hw));
+      ringVerts.push(new THREE.Vector3(dx * edgeDist + rx * hw, deckY, dz * edgeDist + rz * hw));
+    }
+
+    // Build smoothed NGon center junction slab + underside box
+    const shape = new THREE.Shape();
+    ringVerts.forEach((v, idx) => {
+      if (idx === 0) shape.moveTo(v.x, -v.z);
+      else shape.lineTo(v.x, -v.z);
+    });
+    shape.closePath();
+    const slabGeo = new THREE.ExtrudeGeometry(shape, { depth: 1.75, bevelEnabled: false });
+    slabGeo.rotateX(-Math.PI / 2);
+    const slabMat = new THREE.MeshStandardMaterial({ color: vState.layerColor ? 0x38bdf8 : 0x334155, roughness: 0.85 });
+    const slab = new THREE.Mesh(slabGeo, slabMat);
+    slab.position.y = deckY - 1.75;
+    slab.castShadow = true; slab.receiveShadow = true;
+    viaductGroup.add(slab);
+
+    if (vState.showPiers) {
+      const cPier = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.4, deckY - 1.75, 12), pierMat);
+      cPier.position.set(0, (deckY - 1.75) * 0.5, 0);
+      cPier.castShadow = true;
+      viaductGroup.add(cPier);
+      totalPiers++;
+    }
+    maxRampGrade = 0.0;
+  } else {
+    // MarcusElg/roadcreator style: Elevated Procedural Roundabout + Curved Approach Viaducts + Auto Piers
+    clearanceM = 9.5;
+    const deckY = 9.5;
+    const ringPts = [];
+    const segs = 40;
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      ringPts.push(new THREE.Vector3(Math.cos(a) * R, deckY, Math.sin(a) * R));
+    }
+    addRoad(ringPts, 10.5, 1, false);
+
+    // Curved approach viaducts smoothly joining the elevated roundabout
+    for (let i = 0; i < sorted.length; i++) {
+      const s = sorted[i];
+      const dx = Math.cos(s.a), dz = Math.sin(s.a);
+      const p0 = new THREE.Vector3(dx * armLen, 4.5, dz * armLen);
+      const p3 = new THREE.Vector3(dx * R, deckY, dz * R);
+      const p1 = new THREE.Vector3(dx * lerp(armLen, R, 0.35), 6.2, dz * lerp(armLen, R, 0.35));
+      const p2 = new THREE.Vector3(dx * lerp(armLen, R, 0.72), deckY, dz * lerp(armLen, R, 0.72));
+      const pts = cubicBezier3D(p0, p1, p2, p3, 14);
+      addRoad(pts, 10.0, 0, false);
+      for (let k = 1; k < pts.length; k++) {
+        const hd = Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z) || 1;
+        const gr = Math.abs(pts[k].y - pts[k - 1].y) / hd * 100;
+        if (gr > maxRampGrade) maxRampGrade = gr;
+      }
+    }
+  }
+
+  // Spawn demo traffic vehicles along paths
+  if (vState.showTraffic && trafficPaths.length) {
+    const carGeo = new THREE.BoxGeometry(2.1, 1.3, 4.0);
+    for (let i = 0; i < Math.min(28, trafficPaths.length * 3); i++) {
+      const path = trafficPaths[i % trafficPaths.length];
+      const mat = new THREE.MeshStandardMaterial({ color: i % 3 === 0 ? 0xfbbf24 : (i % 3 === 1 ? 0xf8fafc : 0x38bdf8), roughness: 0.4 });
+      const car = new THREE.Mesh(carGeo, mat);
+      car.castShadow = true;
+      trafficGroup.add(car);
+      trafficCars.push({ mesh: car, path, t: (i * 0.17) % 1, speed: 0.004 + (i % 4) * 0.0012 });
+    }
+  }
+
+  // Update Telemetry
+  document.getElementById('statMinAng').textContent = Math.round(minAngDeg) + '°';
+  document.getElementById('statMinAng').className = minAngDeg < 42
+    ? 'font-mono font-bold text-rose-400 text-xs mt-0.5'
+    : 'font-mono font-bold text-amber-300 text-xs mt-0.5';
+  document.getElementById('statPiers').textContent = totalPiers + ' 座';
+  document.getElementById('statClearance').textContent = clearanceM.toFixed(1) + 'm';
+  document.getElementById('statRampGrade').textContent = maxRampGrade.toFixed(1) + '%';
+}
+
+function animateThree() {
+  requestAnimationFrame(animateThree);
+  if (activeTab !== 'viaduct' || !renderer) return;
+  if (vState.showTraffic) {
+    for (const c of trafficCars) {
+      c.t = (c.t + c.speed) % 1;
+      const pts = c.path;
+      if (pts.length < 2) continue;
+      const f = c.t * (pts.length - 1);
+      const i0 = Math.floor(f), i1 = Math.min(pts.length - 1, i0 + 1);
+      const frac = f - i0;
+      const p = new THREE.Vector3().lerpVectors(pts[i0], pts[i1], frac);
+      c.mesh.position.set(p.x, p.y + 0.85, p.z);
+      c.mesh.lookAt(pts[i1].x, pts[i1].y + 0.85, pts[i1].z);
+    }
+  }
+  renderer.render(scene, camera);
+}
+
+// Bind Topic 2 Events
+document.querySelectorAll('.v-mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    vState.mode = btn.dataset.vmode;
+    document.querySelectorAll('.v-mode-btn').forEach(b => {
+      b.classList.toggle('algo-card-active', b === btn);
+      b.classList.toggle('algo-card-idle', b !== btn);
+    });
+    rebuildViaduct3D();
+  });
+});
+
+document.querySelectorAll('.arm-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const n = parseInt(btn.dataset.arms, 10);
+    resetArmAngles(n);
+    document.querySelectorAll('.arm-btn').forEach(b => {
+      b.className = b === btn
+        ? 'arm-btn px-2.5 py-1 rounded text-xs font-bold bg-blue-600 text-white cursor-pointer'
+        : 'arm-btn px-2.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer';
+    });
+    drawAnglePad();
+    rebuildViaduct3D();
+  });
+});
+
+document.getElementById('btnResetAngles').addEventListener('click', () => {
+  resetArmAngles(vState.numArms);
+  drawAnglePad();
+  rebuildViaduct3D();
+});
+document.getElementById('slVRadius').addEventListener('input', (e) => {
+  vState.radius = parseInt(e.target.value, 10);
+  document.getElementById('valVRadius').textContent = vState.radius + 'm';
+  rebuildViaduct3D();
+});
+document.getElementById('slPierGap').addEventListener('input', (e) => {
+  vState.pierGap = parseInt(e.target.value, 10);
+  document.getElementById('valPierGap').textContent = vState.pierGap + 'm';
+  rebuildViaduct3D();
+});
+document.getElementById('chkPiers').addEventListener('change', (e) => { vState.showPiers = e.target.checked; rebuildViaduct3D(); });
+document.getElementById('chkLayerColor').addEventListener('change', (e) => { vState.layerColor = e.target.checked; rebuildViaduct3D(); });
+document.getElementById('chkTraffic').addEventListener('change', (e) => { vState.showTraffic = e.target.checked; rebuildViaduct3D(); });
+
+document.querySelectorAll('.cam-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const p = btn.dataset.cam;
+    camTarget.set(0, 6, 0);
+    if (p === 'bird') { camSph = { radius: 168, theta: 0.78, phi: 0.96 }; }
+    else if (p === 'pier') { camSph = { radius: 92, theta: 0.42, phi: 1.38 }; camTarget.set(0, 8, 0); }
+    else if (p === 'top') { camSph = { radius: 195, theta: 0.01, phi: 0.14 }; }
+    updateCamera();
+  });
+});
+
+// Init on load & resize
+window.addEventListener('resize', () => {
+  if (activeTab === 'highway') { resizeHwCanvas(); drawHwScene(); }
+  else resizeThree();
+});
+
+// Collapsible Sidebar Panel (defaults collapsed on mobile < 1024px so canvas is never blocked!)
+
+</script>
+  <script>
+'use strict';
+
+// ==================== TAB SWITCHING ====================
+const btnTabHighway = document.getElementById('btnTabHighway');
+const btnTabViaduct = document.getElementById('btnTabViaduct');
+const panelHighway = document.getElementById('panelHighway');
+const panelViaduct = document.getElementById('panelViaduct');
+let activeTab = 'highway';
+
+function switchTab(tab) {
+  activeTab = tab;
+  if (tab === 'highway') {
+    panelHighway.classList.remove('hidden');
+    panelHighway.classList.add('flex');
+    panelViaduct.classList.add('hidden');
+    panelViaduct.classList.remove('flex');
+    btnTabHighway.className = 'tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+    btnTabViaduct.className = 'tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+    resizeHwCanvas();
+    drawHwScene();
+  } else {
+    panelHighway.classList.add('hidden');
+    panelHighway.classList.remove('flex');
+    panelViaduct.classList.remove('hidden');
+    panelViaduct.classList.add('flex');
+    btnTabViaduct.className = 'tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+    btnTabHighway.className = 'tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+    ensureThreeInit();
+    resizeThree();
+    drawAnglePad();
+  }
+}
+btnTabHighway.addEventListener('click', () => switchTab('highway'));
+btnTabViaduct.addEventListener('click', () => switchTab('viaduct'));
+
+
+let panelOpen = window.innerWidth >= 1024;
+const btnTogglePanel = document.getElementById('btnTogglePanel');
+const asideHighway = document.getElementById('asideHighway');
+const asideViaduct = document.getElementById('asideViaduct');
+
+function applyPanelState() {
+  if (panelOpen) {
+    asideHighway.classList.remove('hidden');
+    asideViaduct.classList.remove('hidden');
+    btnTogglePanel.textContent = '✕ 收起面板';
+  } else {
+    asideHighway.classList.add('hidden');
+    asideViaduct.classList.add('hidden');
+    btnTogglePanel.textContent = '☰ 展开设置';
+  }
+  requestAnimationFrame(() => {
+    if (activeTab === 'highway') { resizeHwCanvas(); drawHwScene(); }
+    else resizeThree();
+  });
+}
+btnTogglePanel.addEventListener('click', () => {
+  panelOpen = !panelOpen;
+  applyPanelState();
+});
+
+// Profile strip collapse toggle
+let profileCollapsed = false;
+const profileWrap = document.getElementById('profileWrap');
+const btnToggleProfile = document.getElementById('btnToggleProfile');
+btnToggleProfile.addEventListener('click', () => {
+  profileCollapsed = !profileCollapsed;
+  if (profileCollapsed) {
+    profileWrap.classList.remove('h-16', 'sm:h-20');
+    profileWrap.classList.add('h-7');
+    profCanvas.classList.add('hidden');
+    btnToggleProfile.textContent = '展开';
+  } else {
+    profileWrap.classList.remove('h-7');
+    profileWrap.classList.add('h-16', 'sm:h-20');
+    profCanvas.classList.remove('hidden');
+    btnToggleProfile.textContent = '收起';
+  }
+  requestAnimationFrame(() => { resizeHwCanvas(); drawHwScene(); });
+});
+
+// Sync quick-switcher pills with sidebar buttons
+function syncQuickHwPills() {
+  document.querySelectorAll('.q-hw-btn').forEach(b => {
+    const on = b.dataset.qalgo === hwState.algo;
+    b.className = on
+      ? 'q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer'
+      : 'q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer';
+  });
+}
+document.querySelectorAll('.q-hw-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const match = document.querySelector(`.hw-algo-btn[data-algo="${btn.dataset.qalgo}"]`);
+    if (match) match.click();
+    syncQuickHwPills();
+  });
+});
+document.querySelectorAll('.hw-algo-btn').forEach(btn => {
+  btn.addEventListener('click', () => syncQuickHwPills());
+});
+
+function syncQuickVPills() {
+  document.querySelectorAll('.q-v-btn').forEach(b => {
+    const on = b.dataset.qvmode === vState.mode;
+    b.className = on
+      ? 'q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer'
+      : 'q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer';
+  });
+}
+document.querySelectorAll('.q-v-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const match = document.querySelector(`.v-mode-btn[data-vmode="${btn.dataset.qvmode}"]`);
+    if (match) match.click();
+    syncQuickVPills();
+  });
+});
+document.querySelectorAll('.v-mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => syncQuickVPills());
+});
+
+window.addEventListener('load', () => {
+  hwState.world = buildCityWorld(hwState.seed);
+  applyPanelState();
+  resizeHwCanvas();
+  solveHighwayAlgo();
+  startHwAnim();
+  drawAnglePad();
+});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+'use strict';
+
+// ==================== TAB SWITCHING ====================
+const btnTabHighway = document.getElementById('btnTabHighway');
+const btnTabViaduct = document.getElementById('btnTabViaduct');
+const panelHighway = document.getElementById('panelHighway');
+const panelViaduct = document.getElementById('panelViaduct');
+let activeTab = 'highway';
+
+function switchTab(tab) {
+  activeTab = tab;
+  if (tab === 'highway') {
+    panelHighway.classList.remove('hidden');
+    panelHighway.classList.add('flex');
+    panelViaduct.classList.add('hidden');
+    panelViaduct.classList.remove('flex');
+    btnTabHighway.className = 'tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+    btnTabViaduct.className = 'tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+    resizeHwCanvas();
+    drawHwScene();
+  } else {
+    panelHighway.classList.add('hidden');
+    panelHighway.classList.remove('flex');
+    panelViaduct.classList.remove('hidden');
+    panelViaduct.classList.add('flex');
+    btnTabViaduct.className = 'tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+    btnTabHighway.className = 'tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+    ensureThreeInit();
+    resizeThree();
+    drawAnglePad();
+  }
+}
+btnTabHighway.addEventListener('click', () => switchTab('highway'));
+btnTabViaduct.addEventListener('click', () => switchTab('viaduct'));
+
+
+let panelOpen = window.innerWidth >= 1024;
+const btnTogglePanel = document.getElementById('btnTogglePanel');
+const asideHighway = document.getElementById('asideHighway');
+const asideViaduct = document.getElementById('asideViaduct');
+
+function applyPanelState() {
+  if (panelOpen) {
+    asideHighway.classList.remove('hidden');
+    asideViaduct.classList.remove('hidden');
+    btnTogglePanel.textContent = '✕ 收起面板';
+  } else {
+    asideHighway.classList.add('hidden');
+    asideViaduct.classList.add('hidden');
+    btnTogglePanel.textContent = '☰ 展开设置';
+  }
+  requestAnimationFrame(() => {
+    if (activeTab === 'highway') { resizeHwCanvas(); drawHwScene(); }
+    else resizeThree();
+  });
+}
+btnTogglePanel.addEventListener('click', () => {
+  panelOpen = !panelOpen;
+  applyPanelState();
+});
+
+// Profile strip collapse toggle
+let profileCollapsed = false;
+const profileWrap = document.getElementById('profileWrap');
+const btnToggleProfile = document.getElementById('btnToggleProfile');
+btnToggleProfile.addEventListener('click', () => {
+  profileCollapsed = !profileCollapsed;
+  if (profileCollapsed) {
+    profileWrap.classList.remove('h-16', 'sm:h-20');
+    profileWrap.classList.add('h-7');
+    profCanvas.classList.add('hidden');
+    btnToggleProfile.textContent = '展开';
+  } else {
+    profileWrap.classList.remove('h-7');
+    profileWrap.classList.add('h-16', 'sm:h-20');
+    profCanvas.classList.remove('hidden');
+    btnToggleProfile.textContent = '收起';
+  }
+  requestAnimationFrame(() => { resizeHwCanvas(); drawHwScene(); });
+});
+
+// Sync quick-switcher pills with sidebar buttons
+function syncQuickHwPills() {
+  document.querySelectorAll('.q-hw-btn').forEach(b => {
+    const on = b.dataset.qalgo === hwState.algo;
+    b.className = on
+      ? 'q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer'
+      : 'q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer';
+  });
+}
+document.querySelectorAll('.q-hw-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const match = document.querySelector(`.hw-algo-btn[data-algo="${btn.dataset.qalgo}"]`);
+    if (match) match.click();
+    syncQuickHwPills();
+  });
+});
+document.querySelectorAll('.hw-algo-btn').forEach(btn => {
+  btn.addEventListener('click', () => syncQuickHwPills());
+});
+
+function syncQuickVPills() {
+  document.querySelectorAll('.q-v-btn').forEach(b => {
+    const on = b.dataset.qvmode === vState.mode;
+    b.className = on
+      ? 'q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer'
+      : 'q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer';
+  });
+}
+document.querySelectorAll('.q-v-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const match = document.querySelector(`.v-mode-btn[data-vmode="${btn.dataset.qvmode}"]`);
+    if (match) match.click();
+    syncQuickVPills();
+  });
+});
+document.querySelectorAll('.v-mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => syncQuickVPills());
+});
+
+window.addEventListener('load', () => {
+  hwState.world = buildCityWorld(hwState.seed);
+  applyPanelState();
+  resizeHwCanvas();
+  solveHighwayAlgo();
+  startHwAnim();
+  drawAnglePad();
+});
