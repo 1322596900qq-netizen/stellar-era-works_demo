@@ -41,7 +41,17 @@
       this.bayField = null;
       this.tensorField = null;
       this.streamlines = null;
+      this.highwayRoads = [];
+      this.highwayPlanner = null; // v3.8: 取消强制几何环线与外环高速，回归有机中世纪二级路网演进
       this._finalPruned = false;
+      this.modernParks = [];
+      this.builtModernBuildings = [];
+      this.highwayRoads = [];
+      this.highwayPlanner = null; // v3.8: 取消强制几何环线与外环高速，回归有机中世纪二级路网演进
+      this.modernBldgGen = global.ModernBuildingGenerator ? new global.ModernBuildingGenerator(this.seed) : null;
+      this.builtModernBuildings = [];
+      this.modernParks = [];
+      this._finalBldgsSynced = false;
       this.frontier = new global.FrontierCaptureManager(16);
 
       this.townName = '';
@@ -75,6 +85,7 @@
       this.activeHubIndices = new Set();
       this.modernHubs = [];
 
+
       this.stats = {
         genMs: 0,
         medTotalBuildings: 0,
@@ -86,6 +97,7 @@
         modernArterialRoads: 0,
         modernMinorRoads: 0,
         modernTotalSegments: 0,
+        modernBuildings: 0,
         capturedSectors: 0,
         majorStitches: 0,
         arterialStitches: 0,
@@ -232,7 +244,7 @@
         funnelFarW: 420,
         majorMinD: 0.08,
         arterialMinD: 0.26,
-        minorMinD: 0.40,
+        minorMinD: 0.30,
         sparse3xScale: 2.0,
         sparse4xScale: 2.8,
       };
@@ -254,7 +266,17 @@
       this.frontier.reset();
       this._medBldgCells = new Map();
       this._medCellSize = 36;
-      this.tensorField.isInsideMedievalCore = (wx, wy) => this.isInsideMedievalCore(wx, wy);
+      this.campusGen = global.IndustrialCampusGenerator ? new global.IndustrialCampusGenerator(this.seed) : null;
+      if (this.campusGen) {
+        this.campusGen.planCampuses({
+          bayField: this.bayField,
+          tensorField: this.tensorField,
+          hubs: this.modernHubs,
+        });
+      }
+      this.tensorField.isInsideMedievalCore = (wx, wy, r = 24) =>
+        this.isInsideMedievalCore(wx, wy, r) ||
+        (this.campusGen && this.campusGen.isPointInCampus(wx, wy, 2));
       this.builtMedBlocks = [];
       this.builtMedRoads = [];
       this.builtMedBuildings = [];
@@ -276,6 +298,7 @@
       this.activeHubIndices.clear();
       this.streamlines = null;
 
+      this.modernBldgGen = global.ModernBuildingGenerator ? new global.ModernBuildingGenerator(this.seed) : null;
       this._advanceMedievalTo(0.12);
       this._refreshStats();
       this.stats.genMs = Math.round(performance.now() - t0);
@@ -517,10 +540,9 @@
       this._registerMedievalIntoAllGridOnly(this.builtMedRoads);
       this.frontier.syncMedievalFrontier(this.builtMedRoads, this.builtMedBlocks, this.bayField);
 
-      // 优先激活第 0 个工业枢纽 + 面向该枢纽的首批古镇扇区（单侧率先接管并同级焊接 2/3/4 级道路！）
+      // v3.10 严禁外围空投孤立枢纽：只从面向首工业方向、已连通的古镇外缘路端率先向外生长现代路网！
       if (this.modernHubs.length > 0) {
         const firstHub = this.modernHubs[0];
-        this.streamlines.activateHubHorizon(firstHub);
         this.activeHubIndices.add(0);
 
         const targetSectorId = this.frontier.angleToSector(firstHub.x, firstHub.y);
@@ -532,6 +554,17 @@
             y: Math.sin(sec.angleMid) * Math.max(160, sec.frontierRadius),
           };
         this.frontier.captureSector(targetSectorId, capPt, this.streamlines, this.stepCount, 'initial_industrial_corridor', this.bayField);
+      }
+
+      if (this.highwayPlanner) {
+        this.highwayPlanner.planAll({
+          bayField: this.bayField,
+          frontier: this.frontier,
+          builtMedRoads: this.builtMedRoads,
+          campuses: this.campusGen ? this.campusGen.plannedCampuses : [],
+          hubs: this.modernHubs,
+          isInsideMedievalCore: (x, y, r) => this.isInsideMedievalCore(x, y, r),
+        });
       }
 
       this._refreshStats();
@@ -558,11 +591,10 @@
         // 受控时序推进：现代扩张波前匀速增长（~175步走完 0.03->1.0），告别单帧爆发！
         this.modernWaveT = Math.min(1.0, this.modernWaveT + 0.0044 * speedMul);
 
-        // 随 modernWaveT 错峰激活其余周围工业枢纽（先东、再北、再西，逐步把四周全铺开！）
+        // v3.10 严禁在未连通的郊区空投种子：只随波前依次解锁面向各方向的古镇外缘扇区，100% 从已有路网末端向外延展！
         for (let i = 0; i < this.modernHubs.length; i++) {
           if (!this.activeHubIndices.has(i) && this.modernWaveT >= this.modernHubs[i].startT) {
             const hb = this.modernHubs[i];
-            this.streamlines.activateHubHorizon(hb);
             this.activeHubIndices.add(i);
             // 当新方位工业枢纽激活时，顺便把面向该枢纽的古镇外缘扇区也接通，测试四面八方同级衔接！
             const sid = this.frontier.angleToSector(hb.x, hb.y);
@@ -605,9 +637,40 @@
             this.bayField,
             (x, y, r) => this.isInsideMedievalCore(x, y, r)
           );
-          this.pruneTinyModernIslands();
+          if (this.campusGen) {
+            this.campusGen.syncActiveCampuses({
+              modernWaveT: this.modernWaveT,
+              streamlines: this.streamlines,
+              bayField: this.bayField,
+              isFinalPass: true,
+            });
+          }
+          this.pruneTinyModernIslands(true);
         }
+        if (this.highwayPlanner) {
+          this.highwayPlanner.syncProgress({
+            modernWaveT: this.modernWaveT,
+            streamlines: this.streamlines,
+            highwayRoads: this.highwayRoads,
+            bayField: this.bayField,
+            campuses: this.campusGen ? this.campusGen.plannedCampuses : [],
+            isFinalPass: this._finalPruned,
+          });
+        }
+        this._stampModernRoadBirthSteps();
         this._updateMedievalAsphaltUpgrade();
+        if (this.modernBldgGen) {
+          const isFinal = this._finalPruned && !this._finalBldgsSynced;
+          if (isFinal) {
+            this._finalBldgsSynced = true;
+            this._tagMainConnectedRoads();
+            this._syncModernBuildings(true);
+            this.pruneTinyModernIslands(true);
+          } else if (this.modernStepCount % 2 === 0) {
+            this._tagMainConnectedRoads();
+            this._syncModernBuildings(false);
+          }
+        }
       }
 
       this._refreshStats();
@@ -646,59 +709,195 @@
     /**
      * 清理外围山脚处与主路网完全脱节的微型孤岛碎段（<= 5 段的悬空十字/毛刺）
      */
-    pruneTinyModernIslands() {
-      if (!this.streamlines) return;
-      const lists = [this.streamlines.majorRoads, this.streamlines.arterialRoads, this.streamlines.minorRoads];
+    /**
+     * 拓扑连通性标记：计算每条现代道路是否与主城路网（中世纪古城核相连的最大连通分量）连通。
+     * 建筑生成仅在 _connectedToMain === true 的道路上推进，从源头杜绝游离孤岛路上建房。
+     */
+    _tagMainConnectedRoads() {
+      if (!this.streamlines) return { all: [], isMainRoot: () => false, find: (x) => x };
+      const lists = [this.streamlines.majorRoads, this.streamlines.arterialRoads, this.streamlines.minorRoads, this.highwayRoads || []];
       const all = [];
       for (let li = 0; li < lists.length; li++) {
         for (let i = 0; i < lists[li].length; i++) {
-          all.push({ listIdx: li, road: lists[li][i] });
+          all.push({ listIdx: li, road: lists[li][i], isMed: false });
         }
       }
-      if (!all.length) return;
-      const cell = 28;
+      const modCount = all.length;
+      for (let i = 0; i < this.builtMedRoads.length; i++) {
+        const rd = this.builtMedRoads[i];
+        all.push({
+          listIdx: -1,
+          road: { pts: [{ x: rd.ax, y: rd.ay }, { x: rd.bx, y: rd.by }] },
+          isMed: true,
+        });
+      }
+      if (!all.length) return { all, isMainRoot: () => false, find: (x) => x };
+
+      // 3x3 邻域精确距离联合（dist <= 20m 视为路网连通，彻底消除网格边界漏连）
+      const cell = 24;
       const grid = new Map();
-      const addG = (x, y, idx) => {
-        const k = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+      const addPt = (x, y, idx) => {
+        const gx = Math.floor(x / cell);
+        const gy = Math.floor(y / cell);
+        const k = `${gx},${gy}`;
         let arr = grid.get(k);
         if (!arr) { arr = []; grid.set(k, arr); }
-        arr.push(idx);
+        arr.push({ x, y, idx });
       };
-      for (let i = 0; i < all.length; i++) {
-        const pts = all[i].road.pts;
-        if (!pts) continue;
-        for (let k = 0; k < pts.length; k++) addG(pts[k].x, pts[k].y, i);
-      }
 
       const parent = new Int32Array(all.length);
       for (let i = 0; i < all.length; i++) parent[i] = i;
       const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
       const unite = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
 
-      for (const arr of grid.values()) {
-        for (let i = 1; i < arr.length; i++) unite(arr[0], arr[i]);
+      const linkR2 = 20 * 20;
+      for (let i = 0; i < all.length; i++) {
+        const pts = all[i].road.pts;
+        if (!pts || pts.length < 2) continue;
+        for (let k = 0; k < pts.length; k++) {
+          const px = pts[k].x, py = pts[k].y;
+          const gx = Math.floor(px / cell);
+          const gy = Math.floor(py / cell);
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+              const arr = grid.get(`${gx + dx},${gy + dy}`);
+              if (!arr) continue;
+              for (let j = 0; j < arr.length; j++) {
+                const it = arr[j];
+                const ddx = px - it.x, ddy = py - it.y;
+                if (ddx * ddx + ddy * ddy <= linkR2) {
+                  unite(i, it.idx);
+                }
+              }
+            }
+          }
+          addPt(px, py, i);
+          // 较长路段补中点，防止跨格漏检 T 字路口
+          if (k + 1 < pts.length) {
+            const qx = pts[k + 1].x, qy = pts[k + 1].y;
+            const d = Math.hypot(qx - px, qy - py);
+            if (d > 22) {
+              const steps = Math.min(8, Math.ceil(d / 16));
+              for (let s = 1; s < steps; s++) {
+                const t = s / steps;
+                const mx = px + (qx - px) * t;
+                const my = py + (qy - py) * t;
+                const mgx = Math.floor(mx / cell), mgy = Math.floor(my / cell);
+                for (let dx = -1; dx <= 1; dx++) {
+                  for (let dy = -1; dy <= 1; dy++) {
+                    const arr = grid.get(`${mgx + dx},${mgy + dy}`);
+                    if (!arr) continue;
+                    for (let j = 0; j < arr.length; j++) {
+                      const it = arr[j];
+                      const ddx = mx - it.x, ddy = my - it.y;
+                      if (ddx * ddx + ddy * ddy <= linkR2) unite(i, it.idx);
+                    }
+                  }
+                }
+                addPt(mx, my, i);
+              }
+            }
+          }
+        }
       }
 
-      const compSegs = new Map();
+      // 找到包含中世纪古镇的最大主连通分量
+      const compSize = new Map();
+      const compHasMed = new Map();
       for (let i = 0; i < all.length; i++) {
         const r = find(i);
-        const segs = Math.max(0, (all[i].road.pts ? all[i].road.pts.length : 1) - 1);
-        compSegs.set(r, (compSegs.get(r) || 0) + segs);
+        compSize.set(r, (compSize.get(r) || 0) + 1);
+        if (all[i].isMed) compHasMed.set(r, true);
       }
 
-      const keepFlag = new Uint8Array(all.length);
-      for (let i = 0; i < all.length; i++) {
-        const r = find(i);
-        if ((compSegs.get(r) || 0) >= 12 || all[i].road.isSeamWeld) keepFlag[i] = 1;
+      let mainRoot = -1;
+      let mainSize = -1;
+      for (const [r, sz] of compSize.entries()) {
+        if (compHasMed.get(r) && sz > mainSize) {
+          mainSize = sz;
+          mainRoot = r;
+        }
+      }
+      if (mainRoot < 0) {
+        for (const [r, sz] of compSize.entries()) {
+          if (sz > mainSize) { mainSize = sz; mainRoot = r; }
+        }
       }
 
-      const nextLists = [[], [], []];
-      for (let i = 0; i < all.length; i++) {
-        if (keepFlag[i]) nextLists[all[i].listIdx].push(all[i].road);
+      for (let i = 0; i < modCount; i++) {
+        all[i].road._connectedToMain = (find(i) === mainRoot);
+      }
+      return { all, modCount, mainRoot, find };
+    }
+
+    /**
+     * 严格清理所有未接入主城路网的游离孤岛道路（无论其含 5 段还是 30 段，彻底消除右上角等悬空路！）
+     */
+    pruneTinyModernIslands(strictFinal = true) {
+      if (!this.streamlines) return;
+      const { all, modCount, mainRoot, find } = this._tagMainConnectedRoads();
+      if (!modCount) return;
+
+      const nextLists = [[], [], [], []];
+      for (let i = 0; i < modCount; i++) {
+        const item = all[i];
+        const connected = find(i) === mainRoot;
+        if (connected || (!strictFinal && item.road.isCampusRoad) || item.road.isHighway || item.road.isRingBoulevard) {
+          nextLists[item.listIdx].push(item.road);
+        }
       }
       this.streamlines.majorRoads = nextLists[0];
       this.streamlines.arterialRoads = nextLists[1];
       this.streamlines.minorRoads = nextLists[2];
+      this.highwayRoads = nextLists[3];
+    }
+
+    _stampModernRoadBirthSteps() {
+      if (!this.streamlines) return;
+      const lists = [this.streamlines.majorRoads, this.streamlines.arterialRoads, this.streamlines.minorRoads];
+      for (let li = 0; li < lists.length; li++) {
+        const arr = lists[li];
+        for (let i = 0; i < arr.length; i++) {
+          const rd = arr[i];
+          const segCount = Math.max(0, (rd.pts ? rd.pts.length : 0) - 1);
+          if (!rd._segBornSteps) rd._segBornSteps = [];
+          while (rd._segBornSteps.length < segCount) {
+            rd._segBornSteps.push(this.modernStepCount);
+          }
+        }
+      }
+    }
+
+    _syncModernBuildings(isFinalPass = false) {
+      if (!this.modernBldgGen || !this.streamlines) return;
+      if (this.campusGen) {
+        this.campusGen.syncActiveCampuses({
+          modernWaveT: this.modernWaveT,
+          streamlines: this.streamlines,
+          bayField: this.bayField,
+          isFinalPass,
+        });
+      }
+      this.modernBldgGen.updateIncremental({
+        majorRoads: this.streamlines.majorRoads,
+        arterialRoads: this.streamlines.arterialRoads,
+        minorRoads: this.streamlines.minorRoads,
+        highwayRoads: this.highwayRoads || [],
+        hubs: this.modernHubs,
+        bayField: this.bayField,
+        isInsideMedievalCore: (x, y, r) => this.isInsideMedievalCore(x, y, r),
+        isInsideCampus: (x, y, r) => this.campusGen ? this.campusGen.isPointInCampus(x, y, r) : false,
+        modernWaveT: this.modernWaveT,
+        modernStepCount: this.modernStepCount,
+        isFinalPass,
+      });
+      this.builtModernBuildings = this.modernBldgGen.buildings;
+      this.modernParks = this.modernBldgGen.parks;
+    }
+
+    getVisibleCampuses() {
+      if (!this.industrialized || !this.campusGen) return [];
+      return this.campusGen.getVisibleCampuses(this.modernWaveT);
     }
 
     getAllModernRoads() {
@@ -741,6 +940,7 @@
         countSegs(this.streamlines.arterialRoads);
         countSegs(this.streamlines.minorRoads);
         st.modernTotalSegments = segs;
+        st.modernBuildings = this.builtModernBuildings.length;
       } else {
         st.modernMajorRoads = 0;
         st.modernArterialRoads = 0;

@@ -90,13 +90,18 @@
 
       <div class="card">
         <div class="card-title">调试图层与图例</div>
+        <label class="chk-label"><input type="checkbox" id="chkRoadsOnly" /> 🛣 只看路网（隐藏建筑/公园/农田，清晰检视全城路网拓扑）</label>
         <label class="chk-label"><input type="checkbox" id="chkFrontier" checked /> 显示 16 扇区接管边界（绿=中世纪 / 青=切现代）</label>
         <label class="chk-label"><input type="checkbox" id="chkTensor" /> 显示地形主导张量场方向十字</label>
         <label class="chk-label"><input type="checkbox" id="chkTierDebug" /> 3 级道路色标调试（主/次/支）</label>
         <div class="legend" style="margin-top:4px;">
           <div class="legend-row"><span class="swatch" style="background:#d67047;"></span>中世纪古镇建筑（陶土屋顶）</div>
           <div class="legend-row"><span class="swatch" style="background:#f2ead8;border:1px solid #8a7859;"></span>中世纪三级路（7.6m / 3.8m / 1.84m）</div>
-          <div class="legend-row"><span class="swatch" style="background:#1e293b;border:1px solid #38bdf8;"></span>现代张量场主/次/支路</div>
+          <div class="legend-row"><span class="swatch" style="background:#1e293b;border:1px solid #38bdf8;"></span>现代二级主干（承接老城10放射+交错闭环干道）/ 次 / 支路</div>
+          <div class="legend-row"><span class="swatch" style="background:#5d7385;border:1px solid #25313e;"></span>石油化工工业区（大型储罐群/炼化装置/管廊）</div>
+          <div class="legend-row"><span class="swatch" style="background:#a18760;border:1px solid #5c472c;"></span>矿业重工区（山麓阶梯采矿坑/矿堆/冶炼厂）</div>
+          <div class="legend-row"><span class="swatch" style="background:#8c7258;border:1px solid #423324;"></span>林业工业区（原木板材堆场/锯木烘干棚）</div>
+          <div class="legend-row"><span class="swatch" style="background:#c4d094;border:1px solid #6b7846;"></span>农田工业区（规模机耕农田/玻璃温室/粮仓）</div>
           <div class="legend-row"><span class="swatch" style="background:#06b6d4;"></span>已接入现代道路（该侧锁死古镇·切现代）</div>
         </div>
       </div>
@@ -132,6 +137,9 @@
 
   <!-- 3. 跨时代融合、单侧前沿接管与渲染 -->
   <script src="src/cross_era/frontier_capture.js"></script>
+  <script src="src/cross_era/industrial_campuses.js"></script>
+  <script src="src/cross_era/highway_ring_planner.js"></script>
+  <script src="src/cross_era/modern_buildings.js"></script>
   <script src="src/cross_era/cross_era_sim.js"></script>
   <script src="src/renderer.js"></script>
   <script src="src/app.js"></script>

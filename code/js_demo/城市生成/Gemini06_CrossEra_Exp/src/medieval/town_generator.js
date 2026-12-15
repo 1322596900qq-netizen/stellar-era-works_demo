@@ -893,10 +893,10 @@
           // Reserve >= 3 plaza spokes for Blue secondary avenues (arterial): once 3 distinct plaza entries are used by Red highways,
           // let the 4th highway merge into an existing major entrance (just like Candlebark's North Mire fork!)
           if (usedPlazaEntries && plazaVerts.has(nxt)) {
-            if (usedPlazaEntries.size >= 3 && !usedPlazaEntries.has(nxt)) {
-              stepCost += 240;
-            } else if (usedPlazaEntries.size < 3 && usedPlazaEntries.has(nxt)) {
-              stepCost += 24;
+            if (usedPlazaEntries.size >= 5 && !usedPlazaEntries.has(nxt)) {
+              stepCost += 180;
+            } else if (usedPlazaEntries.size < 5 && usedPlazaEntries.has(nxt)) {
+              stepCost += 28;
             }
           }
           if (cur.prev !== -1) {
@@ -959,8 +959,8 @@
       }
     }
 
-    const numGates = preset === 'metropolis' ? 6 : 4;
-    const minGateSep = preset === 'metropolis' ? 0.50 : 0.72;
+    const numGates = preset === 'metropolis' ? 10 : 6;
+    const minGateSep = preset === 'metropolis' ? 0.36 : 0.56;
     const baseAngle = rng() * Math.PI * 2;
     const gates = [];
     const majorPaths = [];
@@ -996,6 +996,169 @@
           for (let i = 0; i < path.length - 1; i++) {
             const e = edgeMap.get(edgeKey(path[i], path[i + 1]));
             if (e) e.tier = 'major';
+          }
+        }
+      }
+    }
+
+    // Organic Cross-Connecting Major Roads (v3.8):
+    // 当相邻两条发散的二级主干(major)随半径拉开到一定距离后，沿原生 Voronoi 街区边用相同转角惩罚寻路，
+    // 生成“以微曲直连为主、错落交错而非几何圆环”的二级横向联络道！
+    function routeCrossMajor(startVid, endVid) {
+      const pq = [{ vid: startVid, prev: -1, cost: 0 }];
+      const bestCost = new Map();
+      const parent = new Map();
+      bestCost.set(startVid, 0);
+      let reached = -1;
+
+      while (pq.length) {
+        pq.sort((a, b) => a.cost - b.cost);
+        const cur = pq.shift();
+        if (cur.vid === endVid) { reached = cur.vid; break; }
+        const nbs = adj.get(cur.vid);
+        if (!nbs) continue;
+        for (const nxt of nbs) {
+          const e = edgeMap.get(edgeKey(cur.vid, nxt));
+          if (!e || e.isBoundary) continue;
+          if (plazaVerts.has(nxt)) continue;
+          const vNxt = vertices[nxt];
+          const rNxt = Math.hypot(vNxt.x - townCenter.x, vNxt.y - townCenter.y);
+          if (rNxt < 120) continue; // 不回穿城心广场
+
+          let stepCost = dist(vertices[cur.vid], vNxt);
+          // 轻微偏好已有道路走向保持顺直（与放射二级路同源的转角惩罚）
+          if (cur.prev !== -1) {
+            const p0 = vertices[cur.prev], p1 = vertices[cur.vid], p2 = vNxt;
+            const ux = p1.x - p0.x, uy = p1.y - p0.y;
+            const vx = p2.x - p1.x, vy = p2.y - p1.y;
+            const ul = Math.hypot(ux, uy), vl = Math.hypot(vx, vy);
+            if (ul > 1e-4 && vl > 1e-4) {
+              const cosA = (ux * vx + uy * vy) / (ul * vl);
+              stepCost += (1 - cosA) * 26;
+            }
+          }
+          // 稍微抑制复用已有 major，鼓励走出独立清晰的横向连线
+          if (e.tier === 'major') stepCost *= 1.18;
+
+          const nc = cur.cost + stepCost;
+          if (!bestCost.has(nxt) || nc < bestCost.get(nxt)) {
+            bestCost.set(nxt, nc);
+            parent.set(nxt, cur.vid);
+            pq.push({ vid: nxt, prev: cur.vid, cost: nc });
+          }
+        }
+      }
+
+      const path = [];
+      if (reached !== -1) {
+        let cur = reached;
+        while (cur !== undefined) {
+          path.push(cur);
+          if (cur === startVid) break;
+          cur = parent.get(cur);
+        }
+        path.reverse();
+      }
+      return path;
+    }
+
+    if (majorPaths.length >= 3) {
+      // 按门户方位角排序各条放射二级主干
+      const sortedSpokes = majorPaths.map((path, idx) => {
+        const gv = vertices[gates[idx]];
+        return {
+          path,
+          ang: Math.atan2(gv.y - townCenter.y, gv.x - townCenter.x),
+        };
+      }).sort((a, b) => a.ang - b.ang);
+
+      const pickVertNearR = (path, targetR) => {
+        let bestVid = -1, bestDiff = Infinity;
+        for (let k = 0; k < path.length; k++) {
+          const vid = path[k];
+          if (plazaVerts.has(vid)) continue;
+          const v = vertices[vid];
+          const r = Math.hypot(v.x - townCenter.x, v.y - townCenter.y);
+          const diff = Math.abs(r - targetR);
+          if (diff < bestDiff) { bestDiff = diff; bestVid = vid; }
+        }
+        return bestDiff <= 95 ? bestVid : -1;
+      };
+
+      // 按城市实际城门中位半径动态自适应两层错落半径带，不再写死固定米数与过窄的 maxChord 上限
+      const gateRadii = sortedSpokes.map(sp => {
+        const v0 = vertices[sp.path[0]];
+        return Math.hypot(v0.x - townCenter.x, v0.y - townCenter.y);
+      }).sort((a, b) => a - b);
+      const cityR = Math.max(320, gateRadii[Math.floor(gateRadii.length * 0.5)] || 600);
+
+      const bands = preset === 'metropolis'
+        ? [
+            { baseR: cityR * 0.39, jitter: cityR * 0.065, minChord: cityR * 0.16, maxChord: cityR * 1.15, prob: 0.85, maxDetour: 1.52 },
+            { baseR: cityR * 0.63, jitter: cityR * 0.080, minChord: cityR * 0.20, maxChord: cityR * 1.25, prob: 0.82, maxDetour: 1.55 },
+          ]
+        : [
+            { baseR: cityR * 0.46, jitter: cityR * 0.075, minChord: cityR * 0.17, maxChord: cityR * 1.15, prob: 0.82, maxDetour: 1.55 },
+          ];
+
+      const tryConnectSector = (spA, spB, rA, rB, minChord, maxChord, maxDetour) => {
+        const vA = pickVertNearR(spA.path, rA);
+        const vB = pickVertNearR(spB.path, rB);
+        if (vA < 0 || vB < 0 || vA === vB) return false;
+
+        const chord = dist(vertices[vA], vertices[vB]);
+        if (chord < minChord || chord > maxChord) return false;
+
+        const crossPath = routeCrossMajor(vA, vB);
+        if (crossPath.length < 2) return false;
+
+        let pathLen = 0;
+        for (let k = 0; k < crossPath.length - 1; k++) {
+          pathLen += dist(vertices[crossPath[k]], vertices[crossPath[k + 1]]);
+        }
+        if (pathLen > chord * maxDetour) return false;
+
+        for (let k = 0; k < crossPath.length - 1; k++) {
+          const e = edgeMap.get(edgeKey(crossPath[k], crossPath[k + 1]));
+          if (e && !e.isBoundary) e.tier = 'major';
+        }
+        return true;
+      };
+
+      const sectorConnected = new Array(sortedSpokes.length).fill(false);
+
+      // 第一轮：按自适应两档错落半径带生成有机横向二级联络道
+      for (let bi = 0; bi < bands.length; bi++) {
+        const bd = bands[bi];
+        for (let i = 0; i < sortedSpokes.length; i++) {
+          if (rng() > bd.prob) continue;
+          const spA = sortedSpokes[i];
+          const spB = sortedSpokes[(i + 1) % sortedSpokes.length];
+          const rA = bd.baseR + (rng() - 0.5) * bd.jitter * 2;
+          const rB = bd.baseR + (rng() - 0.5) * bd.jitter * 2;
+          if (tryConnectSector(spA, spB, rA, rB, bd.minChord, bd.maxChord, bd.maxDetour)) {
+            sectorConnected[i] = true;
+          }
+        }
+      }
+
+      // 第二轮（闭环保底 Pass）：保证每个非海域隔断的相邻扇区（张角 <= 130°）至少形成 1 条二级联络道，不因随机跳过或宽扇区导致断环
+      const fallbackScales = [0.50, 0.39, 0.62, 0.31];
+      for (let i = 0; i < sortedSpokes.length; i++) {
+        if (sectorConnected[i]) continue;
+        const spA = sortedSpokes[i];
+        const spB = sortedSpokes[(i + 1) % sortedSpokes.length];
+        let dAng = spB.ang - spA.ang;
+        if (dAng <= 0) dAng += Math.PI * 2;
+        if (dAng > (130 * Math.PI) / 180) continue; // 海湾/大片水域阻断时不强行跨海
+
+        for (let fi = 0; fi < fallbackScales.length; fi++) {
+          const base = cityR * fallbackScales[fi];
+          const rA = base + (rng() - 0.5) * cityR * 0.08;
+          const rB = base + (rng() - 0.5) * cityR * 0.08;
+          if (tryConnectSector(spA, spB, rA, rB, cityR * 0.13, cityR * 1.30, 1.65)) {
+            sectorConnected[i] = true;
+            break;
           }
         }
       }

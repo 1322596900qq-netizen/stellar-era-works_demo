@@ -32,6 +32,7 @@
   const chkTensor = document.getElementById('chkTensor');
   const chkFrontier = document.getElementById('chkFrontier');
   const chkTierDebug = document.getElementById('chkTierDebug');
+  const chkRoadsOnly = document.getElementById('chkRoadsOnly');
 
   // KPI refs
   const badgeEra = document.getElementById('badgeEra');
@@ -195,6 +196,12 @@
     renderer.opts.showTierDebug = chkTierDebug.checked;
     renderer.render(sim);
   });
+  if (chkRoadsOnly) {
+    chkRoadsOnly.addEventListener('change', () => {
+      renderer.opts.roadsOnly = chkRoadsOnly.checked;
+      renderer.render(sim);
+    });
+  }
 
   // Pan & Zoom camera controls
   let dragging = false;

@@ -25,6 +25,7 @@
         showFrontierSectors: true,
         showTierDebug: false,
         showHubLabels: true,
+        roadsOnly: false,
       };
 
       this._resize();
@@ -96,8 +97,10 @@
         this._drawTensorOverlay(ctx, sim, s);
       }
 
-      // 3. 100% 复用 Gemini06 v7.2 原版世界坐标系渲染管线（房屋形态/屋顶色阶/真实路宽/农田/公园）
-      if (this._g06Proto) {
+      // 3. 中世纪渲染（常规模式：完整复刻羊皮纸建筑/绿地/农田；只看路网模式：仅用清晰暖棕墨线绘制中世纪三级路网）
+      if (this.opts.roadsOnly) {
+        this._drawMedievalRoadsOnly(ctx, sim, s);
+      } else if (this._g06Proto) {
         const townView = sim.getMedievalTownView();
         const skin = this.opts.showTierDebug ? 'debug' : 'parchment';
         const prog = 1.0; // 过滤已由 sim 按原生 birthT 与单侧接管锁精确完成
@@ -124,6 +127,16 @@
       // 3.5 工业化后中世纪二级/三级道路渐进沥青化铺装（覆盖于红瓦路廊，无缝衔接外部沥青路）
       if (sim.industrialized) {
         this._drawUpgradedMedievalAsphalt(ctx, sim, s);
+      }
+
+      // 3.7 郊区大型工业厂区（围合大院地坪 + 厂房 + 圆形储罐；只看路网模式下仅画淡虚线围墙轮廓）
+      if (sim.industrialized && sim.getVisibleCampuses) {
+        this._drawIndustrialCampuses(ctx, sim, s);
+      }
+
+      // 3.8 现代 2D 概念建筑占地色块（只看路网模式下隐藏）
+      if (!this.opts.roadsOnly && sim.industrialized && sim.builtModernBuildings && sim.builtModernBuildings.length) {
+        this._drawModernBuildings(ctx, sim, s);
       }
 
       // 4. 现代张量场三级路网（工业化后激活，统一现代深色沥青配色）
@@ -277,6 +290,36 @@
       ctx.restore();
     }
 
+    _drawMedievalRoadsOnly(ctx, sim, s) {
+      const roads = sim.builtMedRoads;
+      if (!roads || !roads.length) return;
+      const debug = this.opts.showTierDebug;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const specs = [
+        { tier: 'minor', widthM: 1.9, color: debug ? '#86efac' : '#b89468' },
+        { tier: 'arterial', widthM: 3.8, color: debug ? '#93c5fd' : '#8f6236' },
+        { tier: 'major', widthM: 7.4, color: debug ? '#f87171' : '#5e3b1c' },
+      ];
+      for (const sp of specs) {
+        const wPx = Math.max((sp.tier === 'major' ? 2.2 : (sp.tier === 'arterial' ? 1.4 : 0.9)) * this.dpr, sp.widthM * s);
+        ctx.beginPath();
+        for (let i = 0; i < roads.length; i++) {
+          const rd = roads[i];
+          if (rd.tier !== sp.tier) continue;
+          const p0 = this.worldToScreen(rd.ax, rd.ay);
+          const p1 = this.worldToScreen(rd.bx, rd.by);
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+        }
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = wPx;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     _drawUpgradedMedievalAsphalt(ctx, sim, s) {
       const roads = sim.builtMedRoads;
       if (!roads || !roads.length) return;
@@ -309,6 +352,326 @@
           ctx.lineWidth = wPx;
           ctx.stroke();
         }
+      }
+      ctx.restore();
+    }
+
+    _drawIndustrialCampuses(ctx, sim, s) {
+      const campuses = sim.getVisibleCampuses ? sim.getVisibleCampuses() : [];
+      if (!campuses.length) return;
+      const roadsOnly = !!this.opts.roadsOnly;
+      const sh = Math.max(1.0, 1.3 * this.dpr);
+
+      const drawPoly = (poly, offX = 0, offY = 0) => {
+        ctx.beginPath();
+        const p0 = this.worldToScreen(poly[0].x, poly[0].y);
+        ctx.moveTo(p0.x + offX, p0.y + offY);
+        for (let k = 1; k < poly.length; k++) {
+          const pk = this.worldToScreen(poly[k].x, poly[k].y);
+          ctx.lineTo(pk.x + offX, pk.y + offY);
+        }
+        ctx.closePath();
+      };
+
+      const parcelStyles = {
+        petrochemical:   { fill: 'rgba(208, 210, 202, 0.72)', stroke: 'rgba(71, 85, 105, 0.48)' },
+        mining:          { fill: 'rgba(214, 198, 170, 0.72)', stroke: 'rgba(116, 92, 64, 0.50)' },
+        forestry:        { fill: 'rgba(218, 212, 186, 0.68)', stroke: 'rgba(104, 96, 68, 0.46)' },
+        agro_industrial: { fill: 'rgba(222, 224, 192, 0.55)', stroke: 'rgba(118, 130, 86, 0.44)' },
+      };
+
+      ctx.save();
+      for (let ci = 0; ci < campuses.length; ci++) {
+        const c = campuses[ci];
+        const st = parcelStyles[c.type] || parcelStyles.petrochemical;
+
+        // 1. 分地块错落地坪（无封装大黑框，贴合周边路网自然延伸）
+        for (let pi = 0; pi < (c.parcels || []).length; pi++) {
+          const pr = c.parcels[pi];
+          if (!pr.poly || pr.poly.length < 3) continue;
+          drawPoly(pr.poly);
+          if (roadsOnly) {
+            ctx.save();
+            ctx.setLineDash([4 * this.dpr, 4 * this.dpr]);
+            ctx.strokeStyle = st.stroke;
+            ctx.lineWidth = Math.max(1.0, 1.1 * this.dpr);
+            ctx.stroke();
+            ctx.restore();
+            continue;
+          }
+          ctx.fillStyle = st.fill;
+          ctx.fill();
+          ctx.strokeStyle = st.stroke;
+          ctx.lineWidth = Math.max(0.8, 0.9 * this.dpr);
+          ctx.stroke();
+        }
+        if (roadsOnly) continue;
+
+        // 2. 农田工业区：现代规模化机耕农田与垄沟平行线
+        const cropTones = ['rgba(210, 216, 158, 0.86)', 'rgba(196, 208, 148, 0.86)', 'rgba(220, 212, 162, 0.86)'];
+        for (let fi = 0; fi < (c.cropFields || []).length; fi++) {
+          const cf = c.cropFields[fi];
+          if (!cf.poly || cf.poly.length < 3) continue;
+          drawPoly(cf.poly);
+          ctx.fillStyle = cropTones[(cf.tone || 0) % cropTones.length];
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(116, 126, 74, 0.65)';
+          ctx.lineWidth = Math.max(0.75, 0.85 * this.dpr);
+          ctx.stroke();
+
+          if (cf.furrows && cf.furrows.length) {
+            ctx.beginPath();
+            for (let k = 0; k < cf.furrows.length; k++) {
+              const a = this.worldToScreen(cf.furrows[k][0].x, cf.furrows[k][0].y);
+              const b = this.worldToScreen(cf.furrows[k][1].x, cf.furrows[k][1].y);
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+            }
+            ctx.strokeStyle = 'rgba(124, 134, 78, 0.42)';
+            ctx.lineWidth = Math.max(0.55, 0.65 * this.dpr);
+            ctx.stroke();
+          }
+        }
+
+        // 3. 农田工业区：现代连栋玻璃温室阵列
+        for (let gi = 0; gi < (c.greenhouses || []).length; gi++) {
+          const gh = c.greenhouses[gi];
+          if (!gh.poly || gh.poly.length < 3) continue;
+          drawPoly(gh.poly, sh * 0.6, sh * 0.6);
+          ctx.fillStyle = 'rgba(54, 72, 82, 0.16)';
+          ctx.fill();
+          drawPoly(gh.poly);
+          ctx.fillStyle = 'rgba(186, 210, 218, 0.88)';
+          ctx.fill();
+          ctx.strokeStyle = '#4c6672';
+          ctx.lineWidth = Math.max(0.75, 0.85 * this.dpr);
+          ctx.stroke();
+
+          if (gh.mullions && gh.mullions.length) {
+            ctx.beginPath();
+            for (let k = 0; k < gh.mullions.length; k++) {
+              const a = this.worldToScreen(gh.mullions[k][0].x, gh.mullions[k][0].y);
+              const b = this.worldToScreen(gh.mullions[k][1].x, gh.mullions[k][1].y);
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+            }
+            ctx.strokeStyle = 'rgba(244, 250, 252, 0.65)';
+            ctx.lineWidth = Math.max(0.55, 0.65 * this.dpr);
+            ctx.stroke();
+          }
+        }
+
+        // 4. 矿业区：有机多边形阶梯状露天采矿坑（4 级向内等高台阶）
+        const quarryTones = ['#cdb996', '#b8a07a', '#a18760', '#876d49'];
+        for (let qi = 0; qi < (c.quarries || []).length; qi++) {
+          const qr = c.quarries[qi];
+          for (let ti = 0; ti < (qr.tiers || []).length; ti++) {
+            const ring = qr.tiers[ti];
+            if (!ring || ring.length < 3) continue;
+            drawPoly(ring);
+            ctx.fillStyle = quarryTones[ti % quarryTones.length];
+            ctx.fill();
+            ctx.strokeStyle = '#5c472c';
+            ctx.lineWidth = Math.max(0.8, 0.9 * this.dpr);
+            ctx.stroke();
+          }
+        }
+
+        // 5. 露天堆场（矿石/尾矿堆 + 林业原木板材堆场）
+        for (let yi = 0; yi < (c.yards || []).length; yi++) {
+          const yd = c.yards[yi];
+          if (!yd.poly || yd.poly.length < 3) continue;
+          drawPoly(yd.poly);
+          if (yd.kind === 'ore_pile') {
+            ctx.fillStyle = '#7c7066';
+            ctx.fill();
+            ctx.strokeStyle = '#473e36';
+            ctx.lineWidth = Math.max(0.8, 0.9 * this.dpr);
+            ctx.stroke();
+          } else {
+            // 林业原木/板材堆场
+            ctx.fillStyle = 'rgba(210, 192, 154, 0.85)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(116, 88, 52, 0.65)';
+            ctx.lineWidth = Math.max(0.75, 0.85 * this.dpr);
+            ctx.stroke();
+            if (yd.hatchLines && yd.hatchLines.length) {
+              ctx.beginPath();
+              for (let k = 0; k < yd.hatchLines.length; k++) {
+                const a = this.worldToScreen(yd.hatchLines[k][0].x, yd.hatchLines[k][0].y);
+                const b = this.worldToScreen(yd.hatchLines[k][1].x, yd.hatchLines[k][1].y);
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+              }
+              ctx.strokeStyle = '#8b6238';
+              ctx.lineWidth = Math.max(1.2, 1.5 * this.dpr);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // 6. 管廊与皮带传送带（石化炼化管廊 / 矿业传送带）
+        for (let li = 0; li < (c.linearFeatures || []).length; li++) {
+          const lf = c.linearFeatures[li];
+          if (!lf.pts || lf.pts.length < 2) continue;
+          const a = this.worldToScreen(lf.pts[0].x, lf.pts[0].y);
+          const b = this.worldToScreen(lf.pts[1].x, lf.pts[1].y);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = lf.kind === 'conveyor' ? '#473c33' : '#3a5064';
+          ctx.lineWidth = Math.max(1.4, 2.0 * this.dpr);
+          ctx.stroke();
+        }
+
+        // 7. 各类专业工业厂房（按职能区分 2D 建筑色阶）
+        for (let bi = 0; bi < (c.buildings || []).length; bi++) {
+          const b = c.buildings[bi];
+          if (!b.poly || b.poly.length < 3) continue;
+          drawPoly(b.poly, sh, sh);
+          ctx.fillStyle = 'rgba(40, 48, 58, 0.22)';
+          ctx.fill();
+
+          drawPoly(b.poly);
+          let fill = '#637a8e';
+          let stroke = '#25313e';
+          if (b.zoneType === 'mining') {
+            fill = b.kind === 'smelter_hall' ? '#5e6268' : '#73767a';
+            stroke = '#2b2d30';
+          } else if (b.zoneType === 'forestry') {
+            fill = b.kind === 'sawmill' ? '#8c7258' : '#7b6854';
+            stroke = '#423324';
+          } else if (b.zoneType === 'agro_industrial') {
+            fill = b.kind === 'cold_storage' ? '#8598a4' : '#74848e';
+            stroke = '#2f3d46';
+          } else {
+            const baseL = b.kind === 'refinery_unit' ? 45 : (b.kind === 'warehouse' ? 52 : 58);
+            fill = `hsl(206, 24%, ${Math.round(baseL + (b.shade || 0.5) * 6)}%)`;
+          }
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = Math.max(0.85, 0.95 * this.dpr);
+          ctx.stroke();
+
+          if (b.roofLines && b.roofLines.length) {
+            ctx.beginPath();
+            for (let ri = 0; ri < b.roofLines.length; ri++) {
+              const a = this.worldToScreen(b.roofLines[ri][0].x, b.roofLines[ri][0].y);
+              const d = this.worldToScreen(b.roofLines[ri][1].x, b.roofLines[ri][1].y);
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(d.x, d.y);
+            }
+            ctx.strokeStyle = 'rgba(235, 240, 244, 0.36)';
+            ctx.lineWidth = Math.max(0.6, 0.7 * this.dpr);
+            ctx.stroke();
+          }
+        }
+
+        // 8. 圆形工业储罐 / 球罐 / 冷却塔 / 谷物筒仓 / 矿粉料仓
+        for (let si = 0; si < (c.silos || []).length; si++) {
+          const sl = c.silos[si];
+          const p = this.worldToScreen(sl.x, sl.y);
+          const rPx = Math.max(2.2 * this.dpr, sl.r * s);
+
+          ctx.beginPath();
+          ctx.arc(p.x + sh * 0.65, p.y + sh * 0.65, rPx, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(42, 52, 64, 0.22)';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2);
+          if (sl.kind === 'grain_silo') ctx.fillStyle = '#cfc7b4';
+          else if (sl.kind === 'cooling_tower') ctx.fillStyle = '#8b99a6';
+          else if (sl.kind === 'sphere_tank') ctx.fillStyle = '#b4c2ce';
+          else if (sl.kind === 'ore_silo') ctx.fillStyle = '#847d76';
+          else if (sl.kind === 'woodchip_silo') ctx.fillStyle = '#a89274';
+          else ctx.fillStyle = '#9aaab8';
+          ctx.fill();
+          ctx.strokeStyle = '#2c3947';
+          ctx.lineWidth = Math.max(0.75, 0.85 * this.dpr);
+          ctx.stroke();
+
+          if (rPx >= 3.8) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, rPx * (sl.kind === 'cooling_tower' ? 0.56 : 0.44), 0, Math.PI * 2);
+            ctx.strokeStyle = sl.kind === 'cooling_tower' ? 'rgba(30, 41, 59, 0.75)' : 'rgba(44, 57, 71, 0.42)';
+            ctx.lineWidth = Math.max(0.6, 0.75 * this.dpr);
+            ctx.stroke();
+          }
+        }
+
+        // 9. 林业区外围树丛缓冲
+        for (let ti = 0; ti < (c.trees || []).length; ti++) {
+          const tr = c.trees[ti];
+          const p = this.worldToScreen(tr.x, tr.y);
+          const rPx = Math.max(1.8 * this.dpr, tr.r * s);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(116, 138, 86, 0.86)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(68, 86, 48, 0.65)';
+          ctx.lineWidth = Math.max(0.6, 0.7 * this.dpr);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawModernBuildings(ctx, sim, s) {
+      const parks = sim.modernParks || [];
+      const bldgs = sim.builtModernBuildings || [];
+      ctx.save();
+      // 现代公园绿地
+      for (let i = 0; i < parks.length; i++) {
+        const poly = parks[i].poly;
+        if (!poly || poly.length < 3) continue;
+        ctx.beginPath();
+        const p0 = this.worldToScreen(poly[0].x, poly[0].y);
+        ctx.moveTo(p0.x, p0.y);
+        for (let k = 1; k < poly.length; k++) {
+          const pk = this.worldToScreen(poly[k].x, poly[k].y);
+          ctx.lineTo(pk.x, pk.y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(156, 176, 126, 0.32)';
+        ctx.fill();
+      }
+      // 2D 轻投影
+      ctx.fillStyle = 'rgba(64, 74, 86, 0.18)';
+      const sh = Math.max(0.8, 1.1 * this.dpr);
+      for (let i = 0; i < bldgs.length; i++) {
+        const poly = bldgs[i].poly;
+        if (!poly || poly.length < 3) continue;
+        ctx.beginPath();
+        const p0 = this.worldToScreen(poly[0].x, poly[0].y);
+        ctx.moveTo(p0.x + sh, p0.y + sh);
+        for (let k = 1; k < poly.length; k++) {
+          const pk = this.worldToScreen(poly[k].x, poly[k].y);
+          ctx.lineTo(pk.x + sh, pk.y + sh);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 现代 2D 建筑色块（工业大跨度深蓝灰 / 现代商住浅冷灰）
+      ctx.lineWidth = Math.max(0.65, 0.75 * this.dpr);
+      for (let i = 0; i < bldgs.length; i++) {
+        const b = bldgs[i];
+        const poly = b.poly;
+        if (!poly || poly.length < 3) continue;
+        ctx.beginPath();
+        const p0 = this.worldToScreen(poly[0].x, poly[0].y);
+        ctx.moveTo(p0.x, p0.y);
+        for (let k = 1; k < poly.length; k++) {
+          const pk = this.worldToScreen(poly[k].x, poly[k].y);
+          ctx.lineTo(pk.x, pk.y);
+        }
+        ctx.closePath();
+        const l = Math.round((b.zone === 'industrial' ? 56 : (b.zone === 'commercial' ? 63 : 68)) + (b.shade || 0.5) * 9);
+        ctx.fillStyle = b.zone === 'industrial' ? `hsl(206, 18%, ${l}%)` : `hsl(210, 12%, ${l}%)`;
+        ctx.fill();
+        ctx.strokeStyle = b.zone === 'industrial' ? '#333e4a' : '#4a5562';
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -361,6 +724,41 @@
       drawStreamList(sl.minorRoads, 4.2, debug ? '#4ade80' : '#586575', null);
       drawStreamList(sl.arterialRoads, 7.6, debug ? '#60a5fa' : '#3a4654', debug ? null : 'rgba(218, 224, 232, 0.65)');
       drawStreamList(sl.majorRoads, 12.6, debug ? '#ef4444' : '#252e3a', debug ? null : 'rgba(203, 213, 225, 0.82)');
+
+      // 一级高速公路（全封闭双幅隔离带：深炭外框 + 琥珀金/暖橙路幅 + 中央双实线隔离带）
+      const hwys = sim.highwayRoads || [];
+      if (hwys.length) {
+        const wPx = Math.max(3.6 * this.dpr, 17.5 * s);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const traceHwys = () => {
+          ctx.beginPath();
+          for (let i = 0; i < hwys.length; i++) {
+            const pts = hwys[i].pts;
+            if (!pts || pts.length < 2) continue;
+            const p0 = this.worldToScreen(pts[0].x, pts[0].y);
+            ctx.moveTo(p0.x, p0.y);
+            for (let k = 1; k < pts.length; k++) {
+              const pk = this.worldToScreen(pts[k].x, pts[k].y);
+              ctx.lineTo(pk.x, pk.y);
+            }
+          }
+        };
+        traceHwys();
+        ctx.strokeStyle = '#1e242b';
+        ctx.lineWidth = wPx + 3.0 * this.dpr;
+        ctx.stroke();
+
+        traceHwys();
+        ctx.strokeStyle = debug ? '#f59e0b' : '#d68a38';
+        ctx.lineWidth = wPx;
+        ctx.stroke();
+
+        traceHwys();
+        ctx.strokeStyle = '#f8f3e6';
+        ctx.lineWidth = Math.max(1.0 * this.dpr, 2.0 * s);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -428,6 +826,25 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(tag, p.x, by + 9 * this.dpr);
+      }
+
+      if (sim.industrialized && sim.getVisibleCampuses) {
+        const zones = sim.getVisibleCampuses();
+        ctx.font = `600 ${Math.round(10.5 * this.dpr)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        for (let i = 0; i < zones.length; i++) {
+          const z = zones[i];
+          const p = this.worldToScreen(z.cx, z.cy);
+          const tag = `${z.name} (${z.roadConnections || 0}路接入)`;
+          const tw = ctx.measureText(tag).width;
+          const bx = p.x - tw * 0.5 - 6 * this.dpr;
+          const by = p.y - 9 * this.dpr;
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.82)';
+          ctx.fillRect(bx, by, tw + 12 * this.dpr, 17 * this.dpr);
+          ctx.fillStyle = '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tag, p.x, by + 8.5 * this.dpr);
+        }
       }
 
       ctx.restore();
