@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>上海现代建筑实验 V3.0 · 6级双因子LOD + 2.4km压测场 + 30套资产图鉴</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Top-left HUD（对齐中世纪 V4.3：三模式 + 实时统计 + 可折叠双因子LOD调参） -->
+  <div class="hud-top">
+    <div class="hud-row">
+      <div class="hud-title">上海现代建筑实验 V3.0</div>
+      <button type="button" class="hud-mini-toggle" id="btn-lod-debug">⚙ LOD调参 ▾</button>
+    </div>
+    <div class="mode-switch">
+      <button type="button" class="mode-btn active" data-mode="city">上海沙盘</button>
+      <button type="button" class="mode-btn" data-mode="stress">2.4km压测场</button>
+      <button type="button" class="mode-btn" data-mode="catalog">资产图鉴 (30)</button>
+    </div>
+    <div id="hud-stats">初始化 3D 场景...</div>
+    <div id="hud-lod-dist">L0:0 L1:0 L2:0 L3:0 L4:0 L5:0</div>
+
+    <!-- 可折叠实时双因子 LOD 调试面板 -->
+    <div id="lod-debug-panel" class="lod-debug-panel">
+      <div class="slider-row"><span>LOD0→1 高度</span><input type="range" id="sl-h0" min="20" max="200" step="10" value="80"><b id="val-h0">80m</b></div>
+      <div class="slider-row"><span>LOD1→2 高度</span><input type="range" id="sl-h1" min="80" max="400" step="10" value="180"><b id="val-h1">180m</b></div>
+      <div class="slider-row"><span>LOD2→3 高度</span><input type="range" id="sl-h2" min="180" max="800" step="20" value="360"><b id="val-h2">360m</b></div>
+      <div class="slider-row"><span>LOD3→4 高度</span><input type="range" id="sl-h3" min="360" max="1500" step="30" value="750"><b id="val-h3">750m</b></div>
+      <div class="slider-row"><span>LOD4→5 高度</span><input type="range" id="sl-h4" min="800" max="3000" step="50" value="1800"><b id="val-h4">1800m</b></div>
+      <div class="slider-row"><span>远度倍率</span><input type="range" id="sl-dm" min="1.0" max="3.5" step="0.1" value="1.8"><b id="val-dm">1.8x</b></div>
+      <div class="btn-row" style="margin-top:4px;">
+        <button type="button" class="mini-btn" id="btn-heat-mode">LOD 热力色</button>
+        <button type="button" class="mini-btn" id="btn-lod-reset">重置默认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- City Mode Bottom Bar -->
+  <div class="hud-bar" id="city-bar">
+    <button type="button" class="hud-btn active" data-preset="overview">全景沙盘</button>
+    <button type="button" class="hud-btn" data-preset="lujiazui">陆家嘴·豫园</button>
+    <button type="button" class="hud-btn" data-preset="yuyuan">豫园近景</button>
+    <button type="button" class="hud-btn" data-preset="port">集装箱码头</button>
+    <button type="button" class="hud-btn" data-preset="bridge">跨江斜拉桥</button>
+    <button type="button" class="hud-btn" data-preset="orbit">环绕展示</button>
+  </div>
+
+  <!-- 2.4km Stress-Test Mode Bottom Bar（对齐中世纪 V4.3 6档高度机位） -->
+  <div class="hud-bar" id="stress-bar" style="display:none;">
+    <button type="button" class="hud-btn active" data-spreset="s_lod0">LOD0 (0-80m)</button>
+    <button type="button" class="hud-btn" data-spreset="s_lod1">LOD1 (80-180m)</button>
+    <button type="button" class="hud-btn" data-spreset="s_lod2">LOD2 (180-360m)</button>
+    <button type="button" class="hud-btn" data-spreset="s_lod3">LOD3 (360-750m)</button>
+    <button type="button" class="hud-btn" data-spreset="s_lod4">LOD4 (750-1800m)</button>
+    <button type="button" class="hud-btn" data-spreset="s_lod5">LOD5 (1800m+)</button>
+    <button type="button" class="hud-btn" data-spreset="s_heat">热力色</button>
+    <button type="button" class="hud-btn" data-spreset="s_orbit">环绕展示</button>
+  </div>
+
+  <!-- Asset Compendium Drawer (PC右侧 / 手机底部可折叠) -->
+  <aside id="catalog-drawer">
+    <div class="drawer-head">
+      <div class="panel-label">资产分类与图鉴清单（30 套）</div>
+      <button type="button" class="drawer-collapse-btn" id="drawer-collapse-btn">收起面板 ▾</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="tab-row" id="catalog-tabs"></div>
+      <div id="catalog-list"></div>
+
+      <div class="control-group">
+        <div class="panel-label">细致程度控制（6 级现代建筑 & 道路 LOD 实时切换）</div>
+        <div class="btn-grid-3">
+          <button type="button" class="mini-btn active" data-lod="lod0">LOD0 全量</button>
+          <button type="button" class="mini-btn" data-lod="lod1">LOD1 去微饰</button>
+          <button type="button" class="mini-btn" data-lod="lod2">LOD2 平贴窗</button>
+          <button type="button" class="mini-btn" data-lod="lod3">LOD3 窗带团</button>
+          <button type="button" class="mini-btn" data-lod="lod4">LOD4 双色块</button>
+          <button type="button" class="mini-btn" data-lod="lod5">LOD5 星球块</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="mini-btn active" id="toggle-grid">标尺/占地框</button>
+          <button type="button" class="mini-btn" id="toggle-wireframe">线框拓扑</button>
+          <button type="button" class="mini-btn" id="toggle-catalog-orbit">自动旋转</button>
+        </div>
+      </div>
+
+      <div id="catalog-info"></div>
+    </div>
+  </aside>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/palette_and_materials.js"></script>
+  <script src="js/modern_lod6_builder.js"></script>
+  <script src="js/terrain_and_water.js"></script>
+  <script src="js/asset_library_v2.js"></script>
+  <script src="js/mega_city_lod6_stress.js"></script>
+  <script src="js/city_builder_v2.js"></script>
+  <script src="js/camera_and_gallery_v2.js"></script>
+</body>
+</html>
