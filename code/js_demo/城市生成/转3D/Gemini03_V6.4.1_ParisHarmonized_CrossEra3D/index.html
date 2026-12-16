@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>星纪工厂 Gemini03 V6.4 — 巴黎锌灰融合围合老城 × 上海现代 V2.1 × 3D 湖山</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #141a22; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #f4efe6; }
+    #c3d { width: 100%; height: 100%; display: block; }
+    #hud {
+      position: fixed; top: 14px; left: 14px; z-index: 10;
+      background: rgba(20, 25, 32, 0.80); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 224, 178, 0.22); border-radius: 12px;
+      padding: 11px 15px; max-width: 520px; pointer-events: none;
+    }
+    #hud h1 { font-size: 14px; font-weight: 700; color: #f6c278; letter-spacing: 0.2px; }
+    #hud .sub { font-size: 11px; color: #d8d4cc; margin-top: 3px; }
+    #hud .meta { font-size: 11px; color: #b8c2ce; margin-top: 5px; line-height: 1.45; }
+    #bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      background: rgba(20, 25, 32, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 8px 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    button {
+      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(44, 52, 64, 0.88);
+      color: #eef2f6; border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: rgba(68, 80, 98, 0.95); }
+    button.active { background: #d96b27; border-color: #f6a65a; color: #fff; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <canvas id="c3d"></canvas>
+  <div id="hud">
+    <h1>星纪工厂 V6.4 · 跨时代融合城市（巴黎锌灰融合围合老城 × 3D 湖山 × 上海现代 V2.1）</h1>
+    <div class="sub">老城：四级小巷切分 + 任意角度转角 + 巴黎锌板灰蓝屋顶（保留红/白教堂地标） · 外围：上海 CBD + 中低密 + 工业园</div>
+    <div class="meta" id="hudMeta">正在生成跨时代 3D 城市…</div>
+  </div>
+  <div id="bar">
+    <div class="row">
+      <button data-view="aerial">🏔️ 湖山全景</button>
+      <button data-view="medieval" class="active">⛪ 围合老城</button>
+      <button data-view="transition">🏛️ 新旧交界</button>
+      <button data-view="cbd">🏙️ 中心CBD</button>
+      <button data-view="periphery">🏘️ 远郊低密</button>
+      <button data-view="industrial">🏭 工业园区</button>
+    </div>
+    <div class="row">
+      <button data-arch="inland_hills" class="active">⛰️ 内陆湖山</button>
+      <button data-arch="csl_peninsula">⚓ 半岛海湾</button>
+      <button id="btnSeed">🎲 换种子</button>
+    </div>
+  </div>
+
+  <!-- Three.js -->
+  <script src="vendor/three.min.js"></script>
+
+  <!-- Untouched Gemini06 CrossEra Engine -->
+  <script src="vendor/g06_crossera/vendor_g02/shims.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/noise.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/poly_clip.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/spatial_hash.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/bay_terrain_field.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/terrain_manager.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/tensor.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/tensor_field.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/streamlines.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/road_graph.js"></script>
+  <script src="vendor/g06_crossera/medieval/geometry.js"></script>
+  <script src="vendor/g06_crossera/medieval/town_generator.js"></script>
+  <script src="vendor/g06_crossera/cross_era/frontier_capture.js"></script>
+  <script src="vendor/g06_crossera/cross_era/industrial_campuses.js"></script>
+  <script src="vendor/g06_crossera/cross_era/highway_ring_planner.js"></script>
+  <script src="vendor/g06_crossera/cross_era/modern_buildings.js"></script>
+  <script src="vendor/g06_crossera/cross_era/cross_era_sim.js"></script>
+
+  <!-- Untouched Gemini05 Medieval V4.5 Assets -->
+  <script src="vendor/medieval_v45/palette_and_textures.js"></script>
+  <script src="vendor/medieval_v45/terrain_and_roads.js"></script>
+  <script src="vendor/medieval_v45/mega_grassland_20km.js"></script>
+  <script src="vendor/medieval_v45/tree_js_textures.js"></script>
+  <script src="vendor/medieval_v45/tree_js_core.js"></script>
+  <script src="vendor/medieval_v45/tree_js_engine.js"></script>
+  <script src="vendor/medieval_v45/house_builder.js"></script>
+  <script src="vendor/medieval_v45/corner_building_builder.js"></script>
+  <script src="vendor/medieval_v45/perimeter_block_builder.js"></script>
+  <script src="vendor/medieval_v45/barcelona_medieval_builder.js"></script>
+
+  <!-- Untouched Gemini05 Shanghai Modern V2.1 Assets -->
+  <script src="vendor/shanghai_v21/palette_and_materials.js"></script>
+  <script src="vendor/shanghai_v21/asset_library_v2.js"></script>
+
+  <!-- Gemini03 3D Assembly & Renderer -->
+  <script src="rendering3d/cross_era_3d_renderer.js"></script>
+
+  <script>
+    (function () {
+      const metaEl = document.getElementById('hudMeta');
+      const seeds = [2026, 2048, 3099, 7788];
+      let sIdx = 0;
+
+      function updateHud(a) {
+        if (!a) return;
+        metaEl.textContent =
+          `#${a.seed} [${a.terrainArchetype}] · 高程 ${a.terrain.minElevM.toFixed(1)}m~+${a.terrain.maxElevM.toFixed(1)}m · ` +
+          `巴黎老城${a.medievalBlocks.subBlocks}紧凑子街区(${a.medievalBlocks.parcelsTotal}联排/${a.medievalBlocks.cornerJoints}转角) | ` +
+          `现代${a.buildings.modernTotal}栋(CBD${a.buildings.cbdHigh}+${a.buildings.cbdLandmarks}) · ${a.gpu.calls} DC`;
+      }
+
+      try {
+        const app = new window.City3D.CrossEraTown3DApp(document.getElementById('c3d'));
+        const a0 = app.buildCity({ seed: 2026, terrainArchetype: 'inland_hills', industrialTriggerPct: 50 });
+        app.setCameraView('medieval');
+        updateHud(a0);
+
+        document.querySelectorAll('button[data-view]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('button[data-view]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            app.setCameraView(btn.dataset.view);
+            updateHud(app.getLiveAudit());
+          });
+        });
+
+        document.querySelectorAll('button[data-arch]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('button[data-arch]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            const a = app.buildCity({ terrainArchetype: btn.dataset.arch });
+            app.setCameraView('aerial');
+            updateHud(a);
+          });
+        });
+
+        document.getElementById('btnSeed').addEventListener('click', () => {
+          sIdx = (sIdx + 1) % seeds.length;
+          const a = app.buildCity({ seed: seeds[sIdx] });
+          app.setCameraView('aerial');
+          updateHud(a);
+        });
+
+        window.__CROSS_ERA_3D__ = {
+          app,
+          buildCity: (o) => { const a = app.buildCity(o); updateHud(a); return a; },
+          setCameraView: (v) => { app.setCameraView(v); const a = app.getLiveAudit(); updateHud(a); return a; },
+          setCameraPose: (p, t) => { app.setCameraPose(p, t); return app.getLiveAudit(); },
+        };
+      } catch (e) {
+        window.__INIT_ERR = (e && e.stack) ? e.stack : String(e);
+        console.error('INIT_ERR:', window.__INIT_ERR);
+        metaEl.textContent = '初始化失败: ' + window.__INIT_ERR;
+      }
+    })();
+  </script>
+</body>
+</html>
