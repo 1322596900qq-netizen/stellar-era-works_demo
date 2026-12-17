@@ -525,8 +525,30 @@
     return 0;
   }
 
-  // Generic 6-tier builder for ANY catalog building entry (or custom builderFn)
+  // World LOD (6 tiers, shared with trees) -> building LOD (3 tiers: LOD0/LOD1/LOD2).
+  // Buildings no longer use the old LOD3/LOD4/LOD5 mass/block proxies:
+  //   world 0,1 -> building LOD0 ('high');  world 2,3 -> building LOD1 ('medium');  world 4,5 -> building LOD2 ('low')
+  function worldLodToBuildingLod(worldLod) {
+    const w = Math.max(0, Math.min(5, worldLod | 0));
+    return w <= 1 ? 0 : (w <= 3 ? 1 : 2);
+  }
+  const BUILDING_DETAIL_BY_LOD = ['high', 'medium', 'low'];
+
+  // Generic builder for ANY catalog building entry (or custom builderFn), driven by the 6-tier world LOD
   function buildBuildingEntryLOD(entry, mats, opts) {
+    const worldLod = parseLodIndex(opts && opts.detail);
+    const lod = worldLodToBuildingLod(worldLod);
+    const archId = entry.id || 'house_standard';
+
+    const obj = entry.build(mats, Object.assign({}, opts, { detail: BUILDING_DETAIL_BY_LOD[lod] }));
+    harmonizeLocalRoofMeshes(obj, archId, mats);
+    obj.userData.worldLod = worldLod;
+    obj.userData.buildingLod = lod;
+    return obj;
+  }
+
+  /* Legacy 6-tier building path (LOD2 decimation, LOD3 mass, LOD4/LOD5 color blocks) — kept below for reference, no longer used. */
+  function buildBuildingEntryLOD_legacy6(entry, mats, opts) {
     const lod = parseLodIndex(opts && opts.detail);
     const archId = entry.id || 'house_standard';
 
@@ -631,6 +653,7 @@
     getTheme: () => activeBuildingTheme,
     harmonizeLocalRoofMeshes,
     buildEntryLOD: buildBuildingEntryLOD,
+    worldLodToBuildingLod,
     countTriangles,
     parseLodIndex,
   };
