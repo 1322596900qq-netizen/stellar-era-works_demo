@@ -662,8 +662,8 @@
         return {
           // v10.7.0 对齐 v9.26 清晰二级网格骨架：放开 major/arterial 外延步数与配额、降低 arterial 密度门槛，收紧 minor 防止三级野蛮生长！
           // v10.8.0 均衡层级配比：一/二级形成密区密、疏区疏的闭合网格，三级充实填满每个闭合大格（目标骨架 35%~55%、三级 45%~65%）！
-          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 28, maxSteps: 125, maxRoads: 340, minDensity: 0.10, fringeSteps: 0, snapToHigher: false },
-          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 24, maxSteps: 56, maxRoads: 560, minDensity: 0.22, fringeSteps: 0, snapToHigher: false },
+          major: { tier: 'major', dSep: majorSep, dTest: majorSep * 0.58, stepLen: 28, maxSteps: 185, maxRoads: 680, minDensity: 0.06, fringeSteps: 0, snapToHigher: false },
+          arterial: { tier: 'arterial', dSep: arterialSep, dTest: arterialSep * 0.56, stepLen: 24, maxSteps: 92, maxRoads: 1400, minDensity: 0.12, fringeSteps: 0, snapToHigher: false },
           minor: { tier: 'minor', dSep: minorSep, dTest: minorSep * 0.54, stepLen: 12, maxSteps: 46, maxRoads: 9600, minDensity: 0.14, fringeSteps: 0, snapToHigher: true },
         };
       })();
@@ -1366,13 +1366,14 @@
                 }
               }
 
-              // v2.2 历史古镇核心保护：现代张量场道路抵近古镇边缘时吸附至外缘路网并止步，绝不推土机式穿入红瓦古城区！
+              // v3.11 稀疏外缘无缝吸附
               if (!this.field.isMedieval && this.field.isInsideMedievalCore && tip.step >= 2) {
                 const mxM = (prevPt.x + finalPt.x) * 0.5;
                 const myM = (prevPt.y + finalPt.y) * 0.5;
-                if (this.field.isInsideMedievalCore(finalPt.x, finalPt.y, 24) || this.field.isInsideMedievalCore(mxM, myM, 20)) {
-                  const snapMed = this._hAllGrid.findNearest(prevPt.x, prevPt.y, Math.max(32, cfg.stepLen * 1.8), tip.sid);
-                  if (snapMed && !this.field.isInsideMedievalCore(snapMed.x, snapMed.y, 28)) {
+                if (this.field.isInsideMedievalCore(finalPt.x, finalPt.y, 14) || this.field.isInsideMedievalCore(mxM, myM, 12)) {
+                  const snapMed = this._hAllGrid.findNearest(finalPt.x, finalPt.y, Math.max(38, cfg.stepLen * 2.4), tip.sid)
+                    || this._hAllGrid.findNearest(prevPt.x, prevPt.y, Math.max(44, cfg.stepLen * 2.6), tip.sid);
+                  if (snapMed) {
                     finalPt = { x: snapMed.x, y: snapMed.y, birthT: 99, state: 'planned' };
                     terminate = true;
                   } else {
@@ -1459,7 +1460,7 @@
               const minSepJit = (indProf && indProf.forceMinorSep > 0)
                 ? indProf.forceMinorSep * _p1MinorMul * _townMulMin
                 : (this._hCfgs.minor.dSep * _p1MinorMul * _townMulMin * (doStepJit ? (0.86 + this._pRand() * 0.28) : 1.0));
-              if (allowMinorHere && (tier === 'major' || tier === 'arterial') && tip.distSinceMinorSeed >= minSepJit) {
+              if (allowMinorHere && Math.hypot(finalPt.x, finalPt.y) >= 1780 && (tier === 'major' || tier === 'arterial') && tip.distSinceMinorSeed >= minSepJit) {
                 tip.distSinceMinorSeed = 0;
                 this._hQueues.minor.push({ x: finalPt.x, y: finalPt.y, isMajor: !tip.isMajor, priority: (tip.road.priority || 0) + 0.45 + (doStepJit ? (this._pRand() - 0.5) * 0.14 : 0) });
               }

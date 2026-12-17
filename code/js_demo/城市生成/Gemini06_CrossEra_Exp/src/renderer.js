@@ -619,9 +619,25 @@
     }
 
     _drawModernBuildings(ctx, sim, s) {
+      const plazas = sim.modernPlazas || (sim.modernBldgGen && sim.modernBldgGen.plazas) || [];
       const parks = sim.modernParks || [];
       const bldgs = sim.builtModernBuildings || [];
       ctx.save();
+      // L4 密集城区灰色人行广场铺装层
+      ctx.fillStyle = 'rgba(196, 201, 207, 0.72)';
+      for (let i = 0; i < plazas.length; i++) {
+        const poly = plazas[i].poly;
+        if (!poly || poly.length < 3) continue;
+        ctx.beginPath();
+        const p0 = this.worldToScreen(poly[0].x, poly[0].y);
+        ctx.moveTo(p0.x, p0.y);
+        for (let k = 1; k < poly.length; k++) {
+          const pk = this.worldToScreen(poly[k].x, poly[k].y);
+          ctx.lineTo(pk.x, pk.y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
       // 现代公园绿地
       for (let i = 0; i < parks.length; i++) {
         const poly = parks[i].poly;

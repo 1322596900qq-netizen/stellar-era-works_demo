@@ -35,7 +35,7 @@
       this.terrainArchetype = opts.terrainArchetype || 'csl_peninsula';
       this.industrialTriggerPct = Math.max(30, Math.min(100, opts.industrialTriggerPct ?? 50));
       this.medievalSlowFactor = opts.medievalSlowFactor ?? 0.22;
-      this.worldSizeM = 4800;
+      this.worldSizeM = 6400;
 
       this.terrain = null;
       this.bayField = null;
@@ -45,6 +45,7 @@
       this.highwayPlanner = null; // v3.8: 取消强制几何环线与外环高速，回归有机中世纪二级路网演进
       this._finalPruned = false;
       this.modernParks = [];
+      this.modernPlazas = [];
       this.builtModernBuildings = [];
       this.highwayRoads = [];
       this.highwayPlanner = null; // v3.8: 取消强制几何环线与外环高速，回归有机中世纪二级路网演进
@@ -152,7 +153,7 @@
       this.tensorField._lutHalfSpan = this.worldSizeM * 0.92;
 
       // 主城核 (0, 0)
-      this.tensorField.addHub(0, 0, 920, 1.0, {
+      this.tensorField.addHub(0, 0, 1480, 1.0, {
         role: 'main',
         era: 'main',
         label: isBay ? '历史海湾古城核' : '历史内陆古城核',
@@ -174,7 +175,7 @@
       const tryAddHub = (sx, sy, kind) => {
         if (this.bayField.isRoadBlocked(sx, sy, 30)) return false;
         const d = Math.hypot(sx, sy);
-        if (d < 820 || d > 1900) return false;
+        if (d < 1050 || d > 2350) return false;
         for (const h of this.modernHubs) {
           if (Math.hypot(h.x - sx, h.y - sy) < 760) return false;
         }
@@ -182,14 +183,14 @@
         const hub = {
           x: Math.round(sx),
           y: Math.round(sy),
-          radius: 860,
+          radius: 1320,
           strength: 0.96,
           role: roles[idx % roles.length],
           era: 'modern_far',
           label: hubLabels[idx % hubLabels.length],
           kind: kind || 'inland',
           // 严格错峰时序启动：第 1 枢纽（0.02）先单侧起势，随后第 2/3/4 枢纽在 0.28 / 0.54 / 0.76 依次接棒！
-          startT: idx === 0 ? 0.14 : (idx === 1 ? 0.36 : (idx === 2 ? 0.58 : 0.78)),
+          startT: idx === 0 ? 0.12 : (idx === 1 ? 0.26 : (idx === 2 ? 0.40 : (idx === 3 ? 0.54 : (idx === 4 ? 0.68 : 0.80)))),
           angle: Math.atan2(sy, sx),
         };
         this.tensorField.addHub(hub.x, hub.y, hub.radius, hub.strength, hub);
@@ -198,7 +199,7 @@
       };
 
       // 先从 BFS 连通卫星点沿走廊拉近添加
-      for (let i = 0; i < satSpots.length && this.modernHubs.length < 4; i++) {
+      for (let i = 0; i < satSpots.length && this.modernHubs.length < 6; i++) {
         let sx = satSpots[i].x, sy = satSpots[i].y;
         const rawD = Math.hypot(sx, sy);
         if (rawD > 1750 && this.bayField.landCorridors) {
@@ -225,9 +226,9 @@
       const baseAng = this.modernHubs.length > 0 ? this.modernHubs[0].angle : 0;
       const rngFb = mulberry32(this.seed * 131 + 19);
       const sweepOffsets = [1.05, -1.05, 2.05, -2.05, 2.95, 0.55, -0.55, 1.55, -1.55, 2.55, -2.55];
-      for (let oi = 0; oi < sweepOffsets.length && this.modernHubs.length < 4; oi++) {
+      for (let oi = 0; oi < sweepOffsets.length && this.modernHubs.length < 6; oi++) {
         const ang = baseAng + sweepOffsets[oi] + (rngFb() - 0.5) * 0.22;
-        for (const dist of [1180, 1420, 960, 1650]) {
+        for (const dist of [1480, 1780, 1280, 2050]) {
           const sx = Math.cos(ang) * dist;
           const sy = Math.sin(ang) * dist;
           if (tryAddHub(sx, sy, 'inland')) break;
@@ -235,15 +236,15 @@
       }
 
       this.tensorField.morphParams = {
-        mainRadiusScale: 1.35,
-        mainFalloff: 0.88,
-        satRadiusScale: 1.22,
-        satFalloff: 0.95,
+        mainRadiusScale: 1.95,
+        mainFalloff: 0.72,
+        satRadiusScale: 1.65,
+        satFalloff: 0.76,
         funnelStrength: 0.42,
         funnelNearW: 620,
         funnelFarW: 420,
-        majorMinD: 0.08,
-        arterialMinD: 0.26,
+        majorMinD: 0.04,
+        arterialMinD: 0.14,
         minorMinD: 0.30,
         sparse3xScale: 2.0,
         sparse4xScale: 2.8,
@@ -610,12 +611,12 @@
         const corrs = (this.bayField && this.bayField.landCorridors) || [];
         // 严格限额步进（v2.2 时序控制）：每步定量推进主干/次干/支路，清晰可见道路逐段生长与扇区渐进接管
         const budget = {
-          major: Math.max(3, Math.round(9 * speedMul)),
-          arterial: Math.max(4, Math.round(13 * speedMul)),
-          minor: Math.max(6, Math.round(24 * speedMul)),
-          maxLaunch: Math.max(2, Math.round(4 * speedMul)),
-          tipStepCap: 2,
-          maxRounds: 1,
+          major: Math.max(6, Math.round(18 * speedMul)),
+          arterial: Math.max(10, Math.round(28 * speedMul)),
+          minor: Math.max(12, Math.round(36 * speedMul)),
+          maxLaunch: Math.max(4, Math.round(8 * speedMul)),
+          tipStepCap: 3,
+          maxRounds: 2,
         };
         this.streamlines.expandHorizonTo(this.modernWaveT, corrs, budget);
 
@@ -883,6 +884,9 @@
         arterialRoads: this.streamlines.arterialRoads,
         minorRoads: this.streamlines.minorRoads,
         highwayRoads: this.highwayRoads || [],
+        medRoads: this.builtMedRoads || [],
+        medBuildings: this.builtMedBuildings || [],
+        medBlocks: this.builtMedBlocks || [],
         hubs: this.modernHubs,
         bayField: this.bayField,
         isInsideMedievalCore: (x, y, r) => this.isInsideMedievalCore(x, y, r),
@@ -893,6 +897,7 @@
       });
       this.builtModernBuildings = this.modernBldgGen.buildings;
       this.modernParks = this.modernBldgGen.parks;
+      this.modernPlazas = this.modernBldgGen.plazas || [];
     }
 
     getVisibleCampuses() {

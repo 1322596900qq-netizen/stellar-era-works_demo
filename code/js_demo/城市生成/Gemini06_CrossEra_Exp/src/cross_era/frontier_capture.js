@@ -228,9 +228,21 @@
       const p2y = p1y + by * step0;
       if (bayField && bayField.isRoadBlocked(p2x, p2y, 8)) return false;
 
-      // 防同一位置重复叠罗汉（仅检查同级极近距离，不设宽排斥护城河！）
       const targetGrid = isMajorAxis ? streamlines._hGrids[targetTier].major : streamlines._hGrids[targetTier].minor;
-      const tightSep = targetTier === 'major' ? 42 : (targetTier === 'arterial' ? 26 : 16);
+      const tightSep = targetTier === 'major' ? 42 : (targetTier === 'arterial' ? 24 : 15);
+      const nearMod = targetGrid.findNearest ? targetGrid.findNearest(p2x, p2y, tightSep, -1) : null;
+      if (nearMod) {
+        const sidSnap = streamlines.nextStreamId++;
+        const snapRoad = {
+          id: sidSnap, tier: targetTier, isMajor: isMajorAxis, isStarter: true, isSeamWeld: true, priority: 0,
+          pts: [{ x: tip.x, y: tip.y, birthT: 0, state: 'built' }, { x: p1x, y: p1y, birthT: 0, state: 'built' }, { x: nearMod.x, y: nearMod.y, birthT: 0, state: 'built' }],
+        };
+        if (targetTier === 'major') streamlines.majorRoads.push(snapRoad);
+        else if (targetTier === 'arterial') streamlines.arterialRoads.push(snapRoad);
+        else streamlines.minorRoads.push(snapRoad);
+        this.tierStitches.push({ x: tip.x, y: tip.y, tier: targetTier, sectorId });
+        return true;
+      }
       if (targetGrid.hasNear(p2x, p2y, tightSep)) return false;
 
       const sid = streamlines.nextStreamId++;
@@ -434,7 +446,7 @@
           // 检查该末梢是否已被焊缝接入（18m 内已有现代路点则视为已连通）
           let alreadyConnected = false;
           let bestPt = null;
-          let bestD2 = 145 * 145;
+          let bestD2 = 195 * 195;
 
           for (let mi = 0; mi < modPts.length; mi++) {
             const mp = modPts[mi];
@@ -466,7 +478,7 @@
           if (bayField && (bayField.isRoadBlocked(mx, my, 6) || bayField.isRoadBlocked((tip.x + mx) * 0.5, (tip.y + my) * 0.5, 6))) {
             continue;
           }
-          if (isInsideCoreFn && isInsideCoreFn(mx, my, 16)) {
+          if (isInsideCoreFn && isInsideCoreFn(mx, my, 5.5)) {
             continue;
           }
 

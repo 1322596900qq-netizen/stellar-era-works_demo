@@ -169,6 +169,43 @@
     return cur;
   }
 
+  function safeInsetPolygon(poly, insetM) {
+    if (!poly || poly.length < 3) return [];
+    const origArea = Math.abs(polySignedArea(poly));
+    const conv = insetConvexPolygon(poly, insetM);
+    if (conv.length >= 3 && Math.abs(polySignedArea(conv)) >= origArea * 0.32) {
+      return conv;
+    }
+    // Mitered inward offset fallback for gently concave / curved tensor-field blocks
+    let pts = poly.slice();
+    if (polySignedArea(pts) < 0) pts.reverse();
+    const n = pts.length;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i - 1 + n) % n];
+      const curr = pts[i];
+      const next = pts[(i + 1) % n];
+      const dx1 = curr.x - prev.x, dy1 = curr.y - prev.y;
+      const l1 = Math.hypot(dx1, dy1) || 1;
+      const nx1 = -dy1 / l1, ny1 = dx1 / l1;
+      const dx2 = next.x - curr.x, dy2 = next.y - curr.y;
+      const l2 = Math.hypot(dx2, dy2) || 1;
+      const nx2 = -dy2 / l2, ny2 = dx2 / l2;
+      let bx = nx1 + nx2, by = ny1 + ny2;
+      const bl = Math.hypot(bx, by);
+      if (bl < 1e-4) {
+        out.push({ x: curr.x + nx1 * insetM, y: curr.y + ny1 * insetM });
+      } else {
+        bx /= bl; by /= bl;
+        const cosHalf = Math.max(0.45, bx * nx1 + by * ny1);
+        const dist = Math.min(insetM * 2.1, insetM / cosHalf);
+        out.push({ x: curr.x + bx * dist, y: curr.y + by * dist });
+      }
+    }
+    if (out.length >= 3 && Math.abs(polySignedArea(out)) >= 120) return out;
+    return conv;
+  }
+
   function computeOBB(poly) {
     let bestArea = Infinity;
     let best = null;
@@ -257,6 +294,7 @@
     reset() {
       this.blocks = [];
       this.parks = [];
+      this.plazas = [];
       this.buildings = [];
       this.blockStreetsAdded = 0;
       this._occCell = 28;
@@ -311,6 +349,26 @@
       return false;
     }
 
+    _roadStripHitsOccupancy(p0, p1, halfW = 2.8) {
+      const dx = p1.x - p0.x, dy = p1.y - p0.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-3) return false;
+      const ux = dx / len, uy = dy / len;
+      const nx = -uy * halfW, ny = ux * halfW;
+      // Trim 1.5m from endpoints so T-junctions at the outer street don't false-trigger on opposite-side buildings
+      const trim = Math.min(1.5, len * 0.15);
+      const ax = p0.x + ux * trim, ay = p0.y + uy * trim;
+      const bx = p1.x - ux * trim, by = p1.y - uy * trim;
+      const stripPoly = [
+        { x: ax - nx, y: ay - ny },
+        { x: bx - nx, y: by - ny },
+        { x: bx + nx, y: by + ny },
+        { x: ax + nx, y: ay + ny },
+      ];
+      const bbox = polyBBox(stripPoly);
+      return this._overlapsGrid(this._occGrid, stripPoly, bbox, 0.3);
+    }
+
     _pointInAnyPark(px, py) {
       const cs = this._occCell;
       const gx = Math.floor(px / cs);
@@ -334,6 +392,9 @@
         arterialRoads = [],
         minorRoads = [],
         highwayRoads = [],
+        medRoads = [],
+        medBuildings = [],
+        medBlocks = [],
         hubs = [],
         bayField = null,
         isInsideMedievalCore = null,
@@ -342,6 +403,24 @@
         modernStepCount = 999,
         isFinalPass = false,
       } = opts || {};
+
+      if (!this._medOccCount) this._medOccCount = 0;
+      for (let mi = this._medOccCount; mi < medBuildings.length; mi++) {
+        const mb = medBuildings[mi];
+        if (mb && mb.poly && mb.poly.length >= 3) {
+          this._registerOccupancy(this._occGrid, mb.poly, polyBBox(mb.poly));
+        }
+      }
+      this._medOccCount = medBuildings.length;
+      if (!this._medParkSynced && medBlocks.length > 0) {
+        this._medParkSynced = true;
+        for (let pi = 0; pi < medBlocks.length; pi++) {
+          const blk = medBlocks[pi];
+          if (blk && blk.role === 'park' && blk.poly && blk.poly.length >= 3) {
+            this._registerOccupancy(this._parkGrid, blk.poly, polyBBox(blk.poly));
+          }
+        }
+      }
 
       // 1. 收集全部现代路段
       const rawSegs = [];
@@ -380,13 +459,21 @@
             const d = Math.hypot(b.x - a.x, b.y - a.y);
             if (d < 2.0) continue;
             const segBornStep = segSteps[k] !== undefined ? segSteps[k] : 0;
-            indexSeg({ ax: a.x, ay: a.y, bx: b.x, by: b.y, tier, halfW, segBornStep, roadPtsLen });
+            const effHalfW = rd.roadWidth ? (rd.roadWidth * 0.5) : halfW;
+            indexSeg({ ax: a.x, ay: a.y, bx: b.x, by: b.y, tier, halfW: effHalfW, segBornStep, roadPtsLen, isBlockStreet: !!rd.isBlockStreet });
           }
         }
       };
       pushRoads(majorRoads, 'major', 6.4);
       pushRoads(arterialRoads, 'arterial', 4.1);
       pushRoads(minorRoads, 'minor', 2.4);
+      for (let i = 0; i < medRoads.length; i++) {
+        const rd = medRoads[i];
+        const mx = (rd.ax + rd.bx) * 0.5, my = (rd.ay + rd.by) * 0.5;
+        if (Math.hypot(mx, my) < 190) continue;
+        const hw = rd.tier === 'major' ? 4.4 : (rd.tier === 'arterial' ? 2.8 : 1.6);
+        indexSeg({ ax: rd.ax, ay: rd.ay, bx: rd.bx, by: rd.by, tier: 'med_' + (rd.tier || 'minor'), halfW: hw, segBornStep: 0, roadPtsLen: 2, isMedBorder: true });
+      }
       // 一级高速公路为全封闭隔离通道：注册进碰撞网格（halfW=13m）禁止建筑压占，且不沿高速边直接建商住临街房
       for (let i = 0; i < highwayRoads.length; i++) {
         const pts = highwayRoads[i].pts;
@@ -429,7 +516,7 @@
               if (!arr) continue;
               for (let k = 0; k < arr.length; k++) {
                 const s = rawSegs[arr[k]];
-                if (s.noFrontage) continue;
+                if (s.noFrontage || s.isBlockStreet) continue;
                 const d = Math.sqrt(pointSegDistSq(mx, my, s.ax, s.ay, s.bx, s.by));
                 if (d - s.halfW <= maxSetbackM) return true;
               }
@@ -448,9 +535,9 @@
         }
         const dCore = Math.hypot(cx, cy);
         const rZone = mulberry32(spatialHash(this.seed, cx * 0.05, cy * 0.05, 17))();
-        if (minHubD < 240) return { zone: 'industrial', hub: nearestHub, minHubD };
-        if (dCore < 960 && rZone < 0.45) return { zone: 'commercial', hub: nearestHub, minHubD };
-        return { zone: 'residential', hub: nearestHub, minHubD };
+        if (minHubD < 320) return { zone: 'industrial', hub: nearestHub, minHubD };
+        if (dCore < 1380 && rZone < 0.46) return { zone: 'commercial', hub: nearestHub, minHubD, ring: 'cbd_paris' };
+        return { zone: 'residential', hub: nearestHub, minHubD, ring: dCore < 720 ? 'seam_london' : (dCore < 1820 ? 'slab_moscow' : 'suburb_us') };
       };
 
       const isAreaSettled = (cx, cy, zoneInfo, extraDelay = 0) => {
@@ -458,34 +545,58 @@
         return modernWaveT >= 0.165 + extraDelay * 0.25;
       };
 
-      const tryCommitBuilding = (poly, zone, minGap = 1.2) => {
+      const tryCommitBuilding = (poly, zone, minGap = 1.2, fabricRing = null, allowRetryInset = true) => {
         if (!poly || poly.length < 3) return false;
+        const isDense = fabricRing === 'seam_london' || fabricRing === 'cbd_paris' || fabricRing === 'slab_moscow' || fabricRing === 'industrial';
         const area = Math.abs(polySignedArea(poly));
-        if (area < 95) return false;
+        if (area < (isDense ? 65 : 95)) return false;
         const c = polyCentroid(poly);
         if (bayField && bayField.isRoadBlocked(c.x, c.y, 3)) return false;
-        if (isInsideMedievalCore && isInsideMedievalCore(c.x, c.y, 18)) return false;
+        if (isInsideMedievalCore && isInsideMedievalCore(c.x, c.y, Math.hypot(c.x, c.y) < 230 ? 14 : (isDense ? 1.8 : 3.0))) return false;
         if (isInsideCampus && isInsideCampus(c.x, c.y, 8)) return false;
-        if (hitsAnyRoad(c.x, c.y, 1.8)) return false;
+        if (hitsAnyRoad(c.x, c.y, isDense ? 0.6 : 1.8)) return false;
         if (this._pointInAnyPark(c.x, c.y)) return false;
 
-        // 硬校验：至少有一面直接接入道路（工业允许 11.5m 厂前装卸区，商住 <= 7.8m 退界）
-        const maxSetback = zone === 'industrial' ? 11.5 : 7.8;
+        // 硬校验：至少有一面直接接入道路（密集主城区地块由内部L3支路切分后均临街，允许12m深进深）
+        const maxSetback = zone === 'industrial' ? 11.5 : (fabricRing === 'slab_moscow' ? 16.5 : (isDense ? 12.5 : 8.5));
         if (!hasDirectRoadAccess(poly, maxSetback)) return false;
 
+        const roadEdgePad = isDense ? 0.25 : 0.7;
+        let hitRoadEdge = false;
         for (let i = 0; i < poly.length; i++) {
           const p = poly[i];
           const q = poly[(i + 1) % poly.length];
           const mx = (p.x + q.x) * 0.5, my = (p.y + q.y) * 0.5;
           if (bayField && (bayField.isRoadBlocked(p.x, p.y, 2) || bayField.isRoadBlocked(mx, my, 2))) return false;
-          if (isInsideMedievalCore && (isInsideMedievalCore(p.x, p.y, 13) || isInsideMedievalCore(mx, my, 13))) return false;
+          const medEdgeR = Math.hypot(mx, my) < 230 ? 10 : (isDense ? 1.0 : 2.0);
+          if (isInsideMedievalCore && (isInsideMedievalCore(p.x, p.y, medEdgeR) || isInsideMedievalCore(mx, my, medEdgeR))) return false;
           if (isInsideCampus && (isInsideCampus(p.x, p.y, 4) || isInsideCampus(mx, my, 4))) return false;
-          if (hitsAnyRoad(p.x, p.y, 0.7) || hitsAnyRoad(mx, my, 0.7)) return false;
+          const q1x = p.x * 0.75 + q.x * 0.25, q1y = p.y * 0.75 + q.y * 0.25;
+          const q3x = p.x * 0.25 + q.x * 0.75, q3y = p.y * 0.25 + q.y * 0.75;
+          if (
+            hitsAnyRoad(p.x, p.y, roadEdgePad) ||
+            hitsAnyRoad(mx, my, roadEdgePad) ||
+            hitsAnyRoad(q1x, q1y, roadEdgePad) ||
+            hitsAnyRoad(q3x, q3y, roadEdgePad)
+          ) { hitRoadEdge = true; break; }
           if (this._pointInAnyPark(p.x, p.y)) return false;
+        }
+        if (hitRoadEdge) {
+          if (isDense && allowRetryInset && area > 110) {
+            const shrunk = safeInsetPolygon(poly, 1.0);
+            if (shrunk.length >= 3) return tryCommitBuilding(shrunk, zone, minGap, fabricRing, false);
+          }
+          return false;
         }
 
         const bbox = polyBBox(poly);
-        if (this._overlapsGrid(this._occGrid, poly, bbox, minGap)) return false;
+        if (this._overlapsGrid(this._occGrid, poly, bbox, minGap)) {
+          if (isDense && allowRetryInset && area > 120) {
+            const shrunk = safeInsetPolygon(poly, 0.75);
+            if (shrunk.length >= 3) return tryCommitBuilding(shrunk, zone, minGap, fabricRing, false);
+          }
+          return false;
+        }
 
         const shade = mulberry32(spatialHash(this.seed, c.x, c.y, 99))();
         this._registerOccupancy(this._occGrid, poly, bbox);
@@ -495,6 +606,7 @@
           cy: c.y,
           area,
           zone,
+          ring: fabricRing || zone,
           shade,
           birthWaveT: modernWaveT,
         });
@@ -565,7 +677,7 @@
 
       for (let i = 0; i < rawSegs.length; i++) {
         const s = rawSegs[i];
-        if (s.noFrontage) continue;
+        if (s.noFrontage || s.isBlockStreet) continue;
         const ts = splits[i];
         if (!ts.length) {
           addEdge(getOrAddVert(s.ax, s.ay), getOrAddVert(s.bx, s.by));
@@ -623,199 +735,214 @@
         }
       }
 
-      // 3. 街区内部三级支路细分器：若闭合街区短轴超过双排进深（商住 > 54m / 工业 > 78m），
-      // 自动沿 OBB 长轴切入内部三级支路并两端吸附到外围道路，把大街区拆分为全临街子街区！
-      const splitDeepBlockWithMinorStreets = (poly, zone, depth, rng, outSubBlocks) => {
-        const obb = computeOBB(poly);
-        const area = Math.abs(polySignedArea(poly));
-        if (!obb || area < 400) {
-          outSubBlocks.push(poly);
-          return;
-        }
-        const shortAxis = Math.min(obb.w, obb.h);
-        const longAxis = Math.max(obb.w, obb.h);
-        const maxNoStreetDepth = zone === 'industrial' ? 76 : (zone === 'commercial' ? 56 : 50);
+      // 3 & 4. 「二级张量场宏街区 -> 分区先建建筑 -> 建筑行间自然成三级路」生成器 (v4.0)
+      // - L1/L2 张量场道路优先形成宏观街区；
+      // - 街区内部按 CBD / 高密接缝 / 现代板楼小区 / 工业区 4 种分区规则排布建筑；
+      // - 建筑行间与列间留出的精确通道直接生成为两端接通 L1/L2 的 L3 三级支路（0% 穿楼，且各区路宽/规整度截然不同）；
+      // - 密集主城区剩余边角与退界统一由 L4 灰色人行广场承接。
+      const clipPolyBox = (poly, ux, uy, vx, vy, u0, u1, v0, v1) => {
+        let cur = poly;
+        cur = clipPolyHalfPlane(cur, u0 * ux, u0 * uy, ux, uy);
+        if (cur.length < 3) return [];
+        cur = clipPolyHalfPlane(cur, u1 * ux, u1 * uy, -ux, -uy);
+        if (cur.length < 3) return [];
+        cur = clipPolyHalfPlane(cur, v0 * vx, v0 * vy, vx, vy);
+        if (cur.length < 3) return [];
+        cur = clipPolyHalfPlane(cur, v1 * vx, v1 * vy, -vx, -vy);
+        return cur;
+      };
 
-        if (shortAxis <= maxNoStreetDepth || longAxis < 32 || depth >= 2) {
-          outSubBlocks.push(poly);
-          return;
-        }
-
-        // 沿长轴平行切开短轴中线，使两个子街区都获得新的临街立面
-        const frac = 0.46 + rng() * 0.08;
-        let ox, oy, nx, ny, tx, ty;
-        if (obb.w >= obb.h) {
-          // w 是长轴 (u)，h 是短轴 (v) -> 沿 u 方向修路，切分 v
-          const uMid = (obb.minU + obb.maxU) * 0.5;
-          const vCut = obb.minV + obb.h * frac;
-          ox = uMid * obb.ux + vCut * obb.vx;
-          oy = uMid * obb.uy + vCut * obb.vy;
-          nx = obb.vx; ny = obb.vy;
-          tx = obb.ux; ty = obb.uy;
-        } else {
-          // h 是长轴 (v)，w 是短轴 (u) -> 沿 v 方向修路，切分 u
-          const uCut = obb.minU + obb.w * frac;
-          const vMid = (obb.minV + obb.maxV) * 0.5;
-          ox = uCut * obb.ux + vMid * obb.vx;
-          oy = uCut * obb.uy + vMid * obb.vy;
-          nx = obb.ux; ny = obb.uy;
-          tx = obb.vx; ty = obb.vy;
-        }
-
-        const chord = clipLineToPolyChord(poly, ox, oy, nx, ny, tx, ty);
-        if (!chord) {
-          outSubBlocks.push(poly);
-          return;
-        }
-
+      const emitBlockL3Street = (blockPoly, ox, oy, nx, ny, tx, ty, roadW, roadStyle) => {
+        const chord = clipLineToPolyChord(blockPoly, ox, oy, nx, ny, tx, ty);
+        if (!chord) return false;
         const [p0, p1] = chord;
         const cLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-        // 校验新支路不触水、不穿山、不入中世纪老城与公园、不压已提交建筑
-        let validStreet = cLen >= 22;
+        if (cLen < 16) return false;
         const samples = Math.max(3, Math.ceil(cLen / 12));
-        for (let si = 1; si < samples && validStreet; si++) {
+        for (let si = 1; si < samples; si++) {
           const t = si / samples;
           const sx = p0.x + (p1.x - p0.x) * t;
           const sy = p0.y + (p1.y - p0.y) * t;
-          if (bayField && bayField.isRoadBlocked(sx, sy, 3)) validStreet = false;
-          if (isInsideMedievalCore && isInsideMedievalCore(sx, sy, 18)) validStreet = false;
-          if (this._pointInAnyPark(sx, sy)) validStreet = false;
+          if (bayField && bayField.isRoadBlocked(sx, sy, 2.5)) return false;
+          if (isInsideMedievalCore && isInsideMedievalCore(sx, sy, 14)) return false;
+          if (this._pointInAnyPark(sx, sy)) return false;
         }
+        if (this._roadStripHitsOccupancy(p0, p1, Math.max(2.0, roadW * 0.40))) return false;
 
-        if (!validStreet) {
-          outSubBlocks.push(poly);
-          return;
-        }
-
-        // 将新切出的内部三级支路正式加入现代 minorRoads 并注册进空间哈希！
         const newRoad = {
           pts: [p0, p1],
           tier: 'minor',
           isBlockStreet: true,
+          roadStyle: roadStyle || 'residential',
+          roadWidth: roadW,
           _segBornSteps: [modernStepCount],
         };
         minorRoads.push(newRoad);
         indexSeg({
           ax: p0.x, ay: p0.y, bx: p1.x, by: p1.y,
-          tier: 'minor', halfW: 2.4,
+          tier: 'minor', halfW: roadW * 0.5,
           segBornStep: modernStepCount, roadPtsLen: 4,
         });
         this.blockStreetsAdded++;
-
-        const pA = clipPolyHalfPlane(poly, ox, oy, nx, ny);
-        const pB = clipPolyHalfPlane(poly, ox, oy, -nx, -ny);
-        if (pA.length >= 3) splitDeepBlockWithMinorStreets(pA, zone, depth + 1, rng, outSubBlocks);
-        if (pB.length >= 3) splitDeepBlockWithMinorStreets(pB, zone, depth + 1, rng, outSubBlocks);
+        return true;
       };
 
-      // 4. 对每个已细化到双排进深的子街区执行 OBB 递归切分（并由 tryCommitBuilding 强制校验 100% 临街）
-      const subdivideOBB = (poly, zone, depth, rng, outLots) => {
-        const area = Math.abs(polySignedArea(poly));
-        const minArea = zone === 'industrial' ? 620 : (zone === 'commercial' ? 230 : 130);
-        const maxArea = zone === 'industrial' ? 2100 : (zone === 'commercial' ? 680 : 360);
-        if (area < minArea) return;
+      const populateMacroBlock = (blockPoly, zoneInfo, rng) => {
+        const blkArea = Math.abs(polySignedArea(blockPoly));
+        if (blkArea < 180) return;
+        const bc = polyCentroid(blockPoly);
+        const dCore = Math.hypot(bc.x, bc.y);
+        const zone = zoneInfo.zone;
+        const ring = zoneInfo.ring || (zone === 'industrial' ? 'industrial' : (dCore < 640 ? 'seam_london' : (zone === 'commercial' && dCore < 960 ? 'cbd_paris' : (dCore < 1180 ? 'slab_moscow' : 'suburb_us'))));
+        const isDenseCore = ring === 'seam_london' || ring === 'cbd_paris';
 
-        const obb = computeOBB(poly);
-        if (!obb || obb.w < 9 || obb.h < 9) return;
-
-        const longAxis = Math.max(obb.w, obb.h);
-        const shortAxis = Math.min(obb.w, obb.h);
-        const aspect = longAxis / Math.max(1, shortAxis);
-
-        const stopCond = (area <= maxArea && aspect <= 2.2) || depth >= 7 || longAxis < (zone === 'industrial' ? 28 : 16);
-        if (stopCond) {
-          if (aspect <= 3.8 && shortAxis >= 8) {
-            outLots.push({ poly, obb, area });
-          }
-          return;
-        }
-
-        const splitFrac = 0.45 + rng() * 0.10;
-        let ox, oy, nx, ny;
-        if (obb.w >= obb.h) {
-          const uMid = obb.minU + obb.w * splitFrac;
-          const vMid = (obb.minV + obb.maxV) * 0.5;
-          ox = uMid * obb.ux + vMid * obb.vx;
-          oy = uMid * obb.uy + vMid * obb.vy;
-          nx = obb.ux; ny = obb.uy;
-        } else {
-          const uMid = (obb.minU + obb.maxU) * 0.5;
-          const vMid = obb.minV + obb.h * splitFrac;
-          ox = uMid * obb.ux + vMid * obb.vx;
-          oy = uMid * obb.uy + vMid * obb.vy;
-          nx = obb.vx; ny = obb.vy;
-        }
-
-        const pA = clipPolyHalfPlane(poly, ox, oy, nx, ny);
-        const pB = clipPolyHalfPlane(poly, ox, oy, -nx, -ny);
-        if (pA.length >= 3) subdivideOBB(pA, zone, depth + 1, rng, outLots);
-        if (pB.length >= 3) subdivideOBB(pB, zone, depth + 1, rng, outLots);
-      };
-
-      const populateSubBlock = (subPoly, zone, rng) => {
-        const subArea = Math.abs(polySignedArea(subPoly));
-        if (subArea < 240) return;
-
-        const insetPoly = insetConvexPolygon(subPoly, 3.6);
+        // 避开外围 L1/L2 道路半宽（L2 halfW=4.1m，取 4.4m 内缩刚好齐平人行道边线）
+        const insetAmt = ring === 'suburb_us' ? 4.8 : (ring === 'industrial' ? 5.2 : 4.3);
+        const insetPoly = safeInsetPolygon(blockPoly, insetAmt);
         const insetArea = insetPoly.length >= 3 ? Math.abs(polySignedArea(insetPoly)) : 0;
-        const isConvexHealthy = insetPoly.length >= 3 && insetArea >= subArea * 0.42 && insetArea >= 200;
+        if (insetPoly.length < 3 || insetArea < 110) return;
 
-        if (isConvexHealthy && insetArea > 1500 && insetArea < 14000 && rng() < 0.065) {
+        // 密集主城区与中环板楼小区统一铺设 L4 灰色人行广场基底
+        if (isDenseCore || (ring === 'slab_moscow' && dCore < 1680)) {
+          this.plazas.push({
+            poly: insetPoly, cx: bc.x, cy: bc.y, area: insetArea, ring, birthWaveT: modernWaveT,
+          });
+        }
+
+        // 外围留少量城市公园（不挖空核心接缝带）
+        if (!isDenseCore && ring !== 'industrial' && insetArea > 2600 && insetArea < 15000 && rng() < 0.05) {
           const pBBox = polyBBox(insetPoly);
           if (!this._overlapsGrid(this._occGrid, insetPoly, pBBox, 0.5)) {
-            const pc = polyCentroid(insetPoly);
             this._registerOccupancy(this._parkGrid, insetPoly, pBBox);
-            this.parks.push({ poly: insetPoly, cx: pc.x, cy: pc.y, birthWaveT: modernWaveT });
+            this.parks.push({ poly: insetPoly, cx: bc.x, cy: bc.y, birthWaveT: modernWaveT });
             return;
           }
         }
 
-        if (isConvexHealthy) {
-          const lots = [];
-          subdivideOBB(insetPoly, zone, 0, rng, lots);
-          for (let li = 0; li < lots.length; li++) {
-            const lot = lots[li];
-            const pad = zone === 'industrial' ? 1.8 : 1.05;
-            let bPoly = insetConvexPolygon(lot.poly, pad);
-            if (bPoly.length < 3) continue;
+        const obb = computeOBB(insetPoly);
+        if (!obb || obb.w < 7 || obb.h < 7) return;
 
-            if (zone === 'industrial' || (lot.area > 220 && rng() < 0.78)) {
-              const bObb = computeOBB(bPoly);
-              if (bObb && bObb.area > 0 && Math.abs(polySignedArea(bPoly)) / bObb.area > 0.70) {
-                const rect = obbToRectPoly(bObb, 0.35, 0.35);
-                if (rect) bPoly = rect;
+        // 统一让 u 为宏街区长轴、v 为短轴
+        const alongU = obb.w >= obb.h;
+        const ux = alongU ? obb.ux : obb.vx, uy = alongU ? obb.uy : obb.vy;
+        const vx = alongU ? obb.vx : obb.ux, vy = alongU ? obb.vy : obb.uy;
+        const uMin = alongU ? obb.minU : obb.minV, uMax = alongU ? obb.maxU : obb.maxV;
+        const vMin = alongU ? obb.minV : obb.minU, vMax = alongU ? obb.maxV : obb.maxU;
+        const lenU = uMax - uMin;
+        const lenV = vMax - vMin;
+
+        // === 外环美式郊区独栋：保持疏朗自然间距 ===
+        if (ring === 'suburb_us') {
+          const rowD = 12.0, roadW = 6.0, pitch = rowD * 2 + 6.0 + roadW;
+          const nRows = Math.max(1, Math.floor((lenV + roadW) / pitch));
+          for (let ri = 0; ri < nRows; ri++) {
+            const vStart = vMin + ri * pitch;
+            if (ri > 0) {
+              const vRoad = vStart - roadW * 0.5;
+              const ox = ((uMin + uMax) * 0.5) * ux + vRoad * vx;
+              const oy = ((uMin + uMax) * 0.5) * uy + vRoad * vy;
+              emitBlockL3Street(blockPoly, ox, oy, vx, vy, ux, uy, roadW, 'suburb_us');
+            }
+            for (const subRow of [0, 1]) {
+              const va = vStart + subRow * (rowD + 6.0);
+              const vb = Math.min(vMax, va + rowD);
+              if (vb - va < 8.5) continue;
+              const stepU = 17.5;
+              for (let u = uMin + 1.5; u + 10 <= uMax - 1.5; u += stepU) {
+                const bw = 10.5 + rng() * 3.5;
+                const bPoly = clipPolyBox(insetPoly, ux, uy, vx, vy, u, Math.min(uMax, u + bw), va, vb);
+                if (bPoly.length >= 3) tryCommitBuilding(bPoly, 'residential', 1.8, 'suburb_us');
               }
             }
-            tryCommitBuilding(bPoly, zone, zone === 'industrial' ? 2.0 : 1.15);
           }
-        } else {
-          // 弯曲/凹子街区：仅沿街区外周道路边缘排布（通过 hasDirectRoadAccess 严格过滤无路死建筑）
-          const obb = computeOBB(subPoly);
-          if (obb && obb.w >= 14 && obb.h >= 14) {
-            const cellU = zone === 'industrial' ? 34 : (zone === 'commercial' ? 21 : 16);
-            const cellV = zone === 'industrial' ? 24 : (zone === 'commercial' ? 17 : 13.5);
-            const gap = zone === 'industrial' ? 3.2 : 1.8;
-            for (let u = obb.minU + 4; u + cellU - gap <= obb.maxU - 4; u += cellU) {
-              for (let v = obb.minV + 4; v + cellV - gap <= obb.maxV - 4; v += cellV) {
-                const jU = (rng() - 0.5) * 1.2;
-                const jV = (rng() - 0.5) * 1.0;
-                const bw = (cellU - gap) * (0.86 + rng() * 0.14);
-                const bh = (cellV - gap) * (0.84 + rng() * 0.16);
-                const u0 = u + jU, u1 = u0 + bw;
-                const v0 = v + jV, v1 = v0 + bh;
-                const cu = (u0 + u1) * 0.5, cv = (v0 + v1) * 0.5;
-                const cx = cu * obb.ux + cv * obb.vx;
-                const cy = cu * obb.uy + cv * obb.vy;
-                if (!pointInPoly(cx, cy, subPoly)) continue;
-                const mk = (pu, pv) => ({ x: pu * obb.ux + pv * obb.vx, y: pu * obb.uy + pv * obb.vy });
-                const rect = [mk(u0, v0), mk(u1, v0), mk(u1, v1), mk(u0, v1)];
-                if (
-                  !pointInPoly(rect[0].x, rect[0].y, subPoly) ||
-                  !pointInPoly(rect[1].x, rect[1].y, subPoly) ||
-                  !pointInPoly(rect[2].x, rect[2].y, subPoly) ||
-                  !pointInPoly(rect[3].x, rect[3].y, subPoly)
-                ) continue;
-                tryCommitBuilding(rect, zone, zone === 'industrial' ? 2.0 : 1.15);
+          return;
+        }
+
+        // === 4 种城市核心分区参数（对齐 Gemini02 风格：CBD整洁笔直、接缝/小区紧凑密集、工业区宽直大跨）===
+        const cfg = (ring === 'industrial') ? {
+          doubleRow: false, singleD: 25.0, backGap: 0, roadW: 10.5,
+          lotMin: 34, lotMax: 52, sideGap: 3.6, crossPitch: 115, crossW: 10.0, minG: 0.7,
+        } : (ring === 'cbd_paris') ? {
+          doubleRow: false, singleD: 21.5, backGap: 0, roadW: 8.0,
+          lotMin: 22, lotMax: 34, sideGap: 0.16, crossPitch: 82, crossW: 7.5, minG: 0.08,
+        } : (ring === 'slab_moscow') ? {
+          doubleRow: false, singleD: 12.2, backGap: 0, roadW: 6.8,
+          lotMin: 26, lotMax: 48, sideGap: 2.8, crossPitch: 110, crossW: 6.4, minG: 0.20,
+        } : {
+          // seam_london: 高密紧凑双排贴建（0.12m 共墙缝），行间自然留 5.8m L3 街巷
+          doubleRow: true, singleD: 11.4, backGap: 0.14, roadW: 5.8,
+          lotMin: 13, lotMax: 22, sideGap: 0.14, crossPitch: 88, crossW: 5.6, minG: 0.08,
+        };
+
+        const bandDepth = cfg.doubleRow ? (cfg.singleD * 2 + cfg.backGap) : cfg.singleD;
+        const pitchV = bandDepth + cfg.roadW;
+
+        // 1. 先按建筑行宽自然规划出所有「建筑带 [va, vb]」与「建筑带之间的 L3 道路中心线 vRoad」
+        //    （如果最后剩下一窄条不够放整行建筑，就拉宽各行建筑深度均分吸收，彻底杜绝不可建细条！）
+        const nBands = Math.max(1, Math.floor((lenV + cfg.roadW) / pitchV));
+        const totalRoadsV = (nBands - 1) * cfg.roadW;
+        const actualBandD = (lenV - totalRoadsV) / nBands;
+        const clampedBandD = Math.min(bandDepth * 1.32, actualBandD);
+        const usedV = nBands * clampedBandD + totalRoadsV;
+        const vOffset = vMin + (lenV - usedV) * 0.5;
+
+        // 规划横向正交 L3 穿插路（仅当长轴足够宽时按整齐间距切分，体现 CBD/工业区笔直街格）
+        const nCols = lenU >= cfg.crossPitch * 1.25 ? Math.max(2, Math.round(lenU / cfg.crossPitch)) : 1;
+        const totalRoadsU = (nCols - 1) * cfg.crossW;
+        const colSpanU = (lenU - totalRoadsU) / nCols;
+
+        // 2. 先提交「行间/列间自然通道」为正式 L3 支路（它们严格位于建筑带之外的净空通道，0% 穿楼！）
+        const uCenter = (uMin + uMax) * 0.5;
+        const vCenter = (vMin + vMax) * 0.5;
+        for (let bi = 1; bi < nBands; bi++) {
+          const vRoad = vOffset + bi * clampedBandD + (bi - 0.5) * cfg.roadW;
+          const ox = uCenter * ux + vRoad * vx;
+          const oy = uCenter * uy + vRoad * vy;
+          emitBlockL3Street(blockPoly, ox, oy, vx, vy, ux, uy, cfg.roadW, ring);
+        }
+        for (let ci = 1; ci < nCols; ci++) {
+          const uRoad = uMin + ci * colSpanU + (ci - 0.5) * cfg.crossW;
+          const ox = uRoad * ux + vCenter * vx;
+          const oy = uRoad * uy + vCenter * vy;
+          emitBlockL3Street(blockPoly, ox, oy, ux, uy, vx, vy, cfg.crossW, ring);
+        }
+
+        // 3. 在每个已被 L1/L2/L3 完整围合的建筑带内，按分区尺度直接裁切落位建筑（贴合弯路边界、无缝咬合）
+        for (let bi = 0; bi < nBands; bi++) {
+          const bandV0 = vOffset + bi * (clampedBandD + cfg.roadW);
+          const bandV1 = bandV0 + clampedBandD;
+          const subRows = cfg.doubleRow
+            ? [
+                [bandV0, bandV0 + (clampedBandD - cfg.backGap) * 0.5],
+                [bandV0 + (clampedBandD + cfg.backGap) * 0.5, bandV1],
+              ]
+            : [[bandV0, bandV1]];
+
+          for (let ci = 0; ci < nCols; ci++) {
+            const colU0 = uMin + ci * (colSpanU + cfg.crossW);
+            const colU1 = colU0 + colSpanU;
+
+            for (let sri = 0; sri < subRows.length; sri++) {
+              const [va, vb] = subRows[sri];
+              if (vb - va < 6.2) continue;
+
+              // 把 [colU0, colU1] 切分为若干错落有致的地块宽度
+              let uCur = colU0;
+              while (uCur < colU1 - 6.0) {
+                const rem = colU1 - uCur;
+                let lotW = cfg.lotMin + rng() * (cfg.lotMax - cfg.lotMin);
+                // 如果剩余长度不够再切一栋，直接合并到当前栋，彻底消灭碎边空洞！
+                if (rem < lotW + cfg.lotMin * 0.72) lotW = rem;
+                const u0 = uCur;
+                const u1 = Math.min(colU1, uCur + lotW - cfg.sideGap);
+                uCur += lotW;
+                if (u1 - u0 < 6.0) continue;
+
+                const curb = 0.45;
+                const bPoly = clipPolyBox(insetPoly, ux, uy, vx, vy, u0 + (ci > 0 ? curb : 0), u1 - (ci < nCols - 1 ? curb : 0), va + curb, vb - curb);
+                if (bPoly.length >= 3) {
+                  tryCommitBuilding(bPoly, zone, cfg.minG, ring);
+                }
               }
             }
           }
@@ -829,7 +956,7 @@
         if (this._committedBlockKeys.has(blockKey)) continue;
 
         if (bayField && bayField.isRoadBlocked(bc.x, bc.y, 3)) continue;
-        if (isInsideMedievalCore && isInsideMedievalCore(bc.x, bc.y, 20)) continue;
+        if (isInsideMedievalCore && isInsideMedievalCore(bc.x, bc.y, Math.hypot(bc.x, bc.y) < 230 ? 16 : 4.2)) continue;
         if (isInsideCampus && isInsideCampus(bc.x, bc.y, 10)) continue;
 
         const zoneInfo = classifyZone(bc.x, bc.y);
@@ -837,19 +964,14 @@
 
         this._committedBlockKeys.add(blockKey);
         const rng = mulberry32(spatialHash(this.seed, bc.x, bc.y, 31));
-
-        // 先对过深街区切入内部三级支路，再逐个子街区落位 100% 临街建筑！
-        const subBlocks = [];
-        splitDeepBlockWithMinorStreets(blk.poly, zoneInfo.zone, 0, rng, subBlocks);
-        for (let si = 0; si < subBlocks.length; si++) {
-          populateSubBlock(subBlocks[si], zoneInfo.zone, rng);
-        }
+        populateMacroBlock(blk.poly, zoneInfo, rng);
       }
 
-      // 5. 全路段沿街连续填充（包含刚切出的街区内部三级支路！天然 100% 紧临道路）
-      for (let i = 0; i < rawSegs.length; i++) {
+      // 5. 全路段沿街连续填充（在闭合街区切完内部 L3 支路后再补填未闭合外围路段，杜绝先建房后穿路）
+      if (isFinalPass || modernWaveT >= 0.92) for (let i = 0; i < rawSegs.length; i++) {
         const s = rawSegs[i];
-        if (s.noFrontage) continue;
+        if (s.noFrontage || s.isBlockStreet) continue;
+        if (s.isMedBorder && Math.hypot((s.ax + s.bx) * 0.5, (s.ay + s.by) * 0.5) < 250) continue;
         const dx = s.bx - s.ax, dy = s.by - s.ay;
         const len = Math.hypot(dx, dy);
         if (len < 12) continue;
@@ -864,13 +986,20 @@
           if (modernStepCount - s.segBornStep < minAge) continue;
         }
         const zoneInfo = classifyZone(mx, my);
+        const fRing = s.isMedBorder ? 'seam_london' : (zoneInfo.ring || 'suburb_us');
 
         this._committedSegKeys.add(segKey);
         const rng = mulberry32(spatialHash(this.seed, mx, my, 53));
         const ux = dx / len, uy = dy / len;
         const nx = -uy, ny = ux;
 
-        const stepM = zoneInfo.zone === 'industrial' ? 30 : (zoneInfo.zone === 'commercial' ? 17 : 13);
+        // Ring 1 (伦敦贴建边) & Ring 2 (巴黎CBD): 沿街连续零侧距排屋/骑楼！
+        // Ring 3 (柏林/莫斯科板楼): 长条板楼，保留宽敞绿地节奏！
+        // Ring 4 (美式远郊): 独立小房拉大间距！
+        const stepM = zoneInfo.zone === 'industrial' ? 32
+          : (fRing === 'seam_london' ? 20
+          : (fRing === 'cbd_paris' ? 24
+          : (fRing === 'slab_moscow' ? 46 : 18)));
         const nSlots = Math.max(1, Math.floor(len / stepM));
 
         for (let si = 0; si < nSlots; si++) {
@@ -879,23 +1008,40 @@
           const py = s.ay + dy * t;
 
           for (const side of [-1, 1]) {
-            const bw = zoneInfo.zone === 'industrial'
-              ? (24 + rng() * 14)
-              : (zoneInfo.zone === 'commercial' ? (14 + rng() * 9) : (11 + rng() * 7.5));
-            const bd = zoneInfo.zone === 'industrial'
-              ? (17 + rng() * 9)
-              : (zoneInfo.zone === 'commercial' ? (12 + rng() * 6.5) : (9.5 + rng() * 5.5));
-            const off = s.halfW + 2.2 + bd * 0.5;
+            const isDenseF = fRing === 'seam_london' || fRing === 'cbd_paris';
+            const slotW = len / nSlots;
+            const bw = zoneInfo.zone === 'industrial' ? (24 + rng() * 14)
+              : (fRing === 'seam_london' ? Math.max(10, slotW - 0.14)
+              : (fRing === 'cbd_paris' ? Math.max(12, slotW - 0.14)
+              : (fRing === 'slab_moscow' ? Math.min(44, Math.max(24, slotW * 0.86))
+              : (10.5 + rng() * 4.5))));
+            const bd = zoneInfo.zone === 'industrial' ? (17 + rng() * 9)
+              : (fRing === 'seam_london' ? (12.0 + rng() * 2.5)
+              : (fRing === 'cbd_paris' ? (14.0 + rng() * 3.5)
+              : (fRing === 'slab_moscow' ? (10.5 + rng() * 2.2)
+              : (9.0 + rng() * 3.2))));
+            const setback = isDenseF ? 0.85 : (fRing === 'slab_moscow' ? 2.6 : 2.8);
+            const off = s.halfW + setback + bd * 0.5;
             const cx = px + nx * off * side;
             const cy = py + ny * off * side;
-            const hw = bw * 0.5, hd = bd * 0.5;
-            const rect = [
-              { x: cx - ux * hw - nx * hd, y: cy - uy * hw - ny * hd },
-              { x: cx + ux * hw - nx * hd, y: cy + uy * hw - ny * hd },
-              { x: cx + ux * hw + nx * hd, y: cy + uy * hw + ny * hd },
-              { x: cx - ux * hw + nx * hd, y: cy - uy * hw + ny * hd },
-            ];
-            tryCommitBuilding(rect, zoneInfo.zone, zoneInfo.zone === 'industrial' ? 2.0 : 1.15);
+            const mkRect = (rcx, rcy, rw, rd) => {
+              const hw = rw * 0.5, hd = rd * 0.5;
+              return [
+                { x: rcx - ux * hw - nx * hd, y: rcy - uy * hw - ny * hd },
+                { x: rcx + ux * hw - nx * hd, y: rcy + uy * hw - ny * hd },
+                { x: rcx + ux * hw + nx * hd, y: rcy + uy * hw + ny * hd },
+                { x: rcx - ux * hw + nx * hd, y: rcy - uy * hw + ny * hd },
+              ];
+            };
+            const minG = isDenseF ? 0.10 : (fRing === 'slab_moscow' ? 0.8 : (zoneInfo.zone === 'industrial' ? 2.0 : 1.9));
+            const ok = tryCommitBuilding(mkRect(cx, cy, bw, bd), zoneInfo.zone, minG, fRing);
+            // 密集区若整条贴建受弯角/邻房碰撞，自动拆成左右半幅贴建填缝，杜绝无路白洞！
+            if (!ok && isDenseF && bw >= 14) {
+              const halfW = bw * 0.48;
+              const shift = bw * 0.255;
+              tryCommitBuilding(mkRect(cx - ux * shift, cy - uy * shift, halfW, bd * 0.88), zoneInfo.zone, 0.10, fRing);
+              tryCommitBuilding(mkRect(cx + ux * shift, cy + uy * shift, halfW, bd * 0.88), zoneInfo.zone, 0.10, fRing);
+            }
           }
         }
       }
