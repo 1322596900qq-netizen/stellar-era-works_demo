@@ -300,6 +300,8 @@
       this.streamlines = null;
 
       this.modernBldgGen = global.ModernBuildingGenerator ? new global.ModernBuildingGenerator(this.seed) : null;
+      this.tensorField.isInsideModernBuilding = (wx, wy, pad = 1.5) =>
+        this.modernBldgGen ? this.modernBldgGen.isPointInBuilding(wx, wy, pad) : false;
       this._advanceMedievalTo(0.12);
       this._refreshStats();
       this.stats.genMs = Math.round(performance.now() - t0);
@@ -638,6 +640,7 @@
             this.bayField,
             (x, y, r) => this.isInsideMedievalCore(x, y, r)
           );
+          this._tagMainConnectedRoads();
           if (this.campusGen) {
             this.campusGen.syncActiveCampuses({
               modernWaveT: this.modernWaveT,
@@ -842,8 +845,8 @@
       const nextLists = [[], [], [], []];
       for (let i = 0; i < modCount; i++) {
         const item = all[i];
-        const connected = find(i) === mainRoot;
-        if (connected || (!strictFinal && item.road.isCampusRoad) || item.road.isHighway || item.road.isRingBoulevard) {
+        const ptsLen = item.road && item.road.pts ? item.road.pts.length : 0;
+        if (ptsLen >= 2) {
           nextLists[item.listIdx].push(item.road);
         }
       }

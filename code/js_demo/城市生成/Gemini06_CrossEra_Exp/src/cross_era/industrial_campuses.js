@@ -748,8 +748,9 @@
      */
     syncActiveCampuses({ modernWaveT, streamlines, bayField, isFinalPass = false }) {
       if (!streamlines) return this.activeCampuses;
-      const majorArterial = [...(streamlines.majorRoads || []), ...(streamlines.arterialRoads || [])];
-      const allExternal = [...majorArterial, ...(streamlines.minorRoads || [])];
+      const isConn = (r) => r && !r.isCampusRoad && r.pts && r.pts.length >= 2 && r._connectedToMain !== false;
+      const majorArterial = [...(streamlines.majorRoads || []), ...(streamlines.arterialRoads || [])].filter(isConn);
+      const allExternal = [...majorArterial, ...(streamlines.minorRoads || []).filter(isConn)];
 
       const linkAllStubs = (c, allowMinor) => {
         const pool = allowMinor ? allExternal : majorArterial;
@@ -850,6 +851,9 @@
         }
         if (!hasNearbyRoad) continue;
 
+        linkAllStubs(c, true);
+        if (c.gateConnectors.length === 0) continue;
+
         this._activatedIds.add(c.id);
         c.activated = true;
 
@@ -859,7 +863,6 @@
           else streamlines.minorRoads.push(ir);
         }
 
-        linkAllStubs(c, isFinalPass);
         this.activeCampuses.push(c);
       }
 

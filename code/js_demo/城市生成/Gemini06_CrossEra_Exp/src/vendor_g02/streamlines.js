@@ -1041,6 +1041,8 @@
      * @private
      */
     _pruneTipWhisker(tip) {
+      // 严格单调生长：已提交渲染的路段绝不事后截断回退
+      return;
       const road = tip.road;
       if (!road || road.pts.length < 3) return;
       const pts = road.pts;
@@ -1393,6 +1395,18 @@
                 }
                 if (segHitWater) { tip.alive = false; break; }
               }
+              if (this.field.isInsideModernBuilding) {
+                let hitModBldg = this.field.isInsideModernBuilding(finalPt.x, finalPt.y, 1.5);
+                if (!hitModBldg) {
+                  for (let sf = 0.25; sf <= 0.76; sf += 0.25) {
+                    const sxm = prevPt.x + (finalPt.x - prevPt.x) * sf;
+                    const sym = prevPt.y + (finalPt.y - prevPt.y) * sf;
+                    if (this.field.isInsideModernBuilding(sxm, sym, 1.0)) { hitModBldg = true; break; }
+                  }
+                }
+                if (hitModBldg) { tip.alive = false; break; }
+              }
+              finalPt.state = 'built';
               if (tip.sign === 1) tip.road.pts.push(finalPt);
               else tip.road.pts.unshift(finalPt);
 

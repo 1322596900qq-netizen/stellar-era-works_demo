@@ -304,6 +304,36 @@
       this._committedSegKeys = new Set();
     }
 
+    isPointInBuilding(wx, wy, pad = 1.5) {
+      if (!this._occGrid || this._occGrid.size === 0) return false;
+      const cs = this._occCell || 32;
+      const gx0 = Math.floor((wx - pad) / cs), gx1 = Math.floor((wx + pad) / cs);
+      const gy0 = Math.floor((wy - pad) / cs), gy1 = Math.floor((wy + pad) / cs);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const arr = this._occGrid.get(`${gx},${gy}`);
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const o = arr[i];
+            if (wx < o.bbox.minX - pad || wx > o.bbox.maxX + pad || wy < o.bbox.minY - pad || wy > o.bbox.maxY + pad) continue;
+            if (pointInPoly(wx, wy, o.poly)) return true;
+            if (pad > 0) {
+              const p = o.poly;
+              for (let k = 0; k < p.length; k++) {
+                const a = p[k], b = p[(k + 1) % p.length];
+                const abx = b.x - a.x, aby = b.y - a.y;
+                const abLen2 = abx * abx + aby * aby;
+                const t = abLen2 > 1e-6 ? Math.max(0, Math.min(1, ((wx - a.x) * abx + (wy - a.y) * aby) / abLen2)) : 0;
+                const ddx = wx - (a.x + abx * t), ddy = wy - (a.y + aby * t);
+                if (ddx * ddx + ddy * ddy <= pad * pad) return true;
+              }
+            }
+          }
+        }
+      }
+      return false;
+    }
+
     _registerOccupancy(grid, poly, bbox) {
       const cs = this._occCell;
       const x0 = Math.floor((bbox.minX - 2) / cs);
@@ -729,7 +759,7 @@
           if (!closed || cycle.length < 3 || cycle.length > 34) continue;
           const poly = cycle.map(id => ({ x: verts[id].x, y: verts[id].y }));
           const signedA = polySignedArea(poly);
-          const maxBlockArea = isFinalPass ? 160000 : 120000;
+          const maxBlockArea = 160000;
           if (signedA < 320 || signedA > maxBlockArea) continue;
           rawBlocks.push({ poly, area: signedA });
         }
@@ -967,8 +997,11 @@
         populateMacroBlock(blk.poly, zoneInfo, rng);
       }
 
-      // 5. 全路段沿街连续填充（在闭合街区切完内部 L3 支路后再补填未闭合外围路段，杜绝先建房后穿路）
-      if (isFinalPass || modernWaveT >= 0.92) for (let i = 0; i < rawSegs.length; i++) {
+      // 5. 全路段沿街渐进填充：外围郊区（>=1780m）随路网平滑建房；主城核心（<1780m）等宏街区充分闭合切完 L3 后再补填未闭合残边
+      let step5Processed = 0;
+      const maxStep5Segs = isFinalPass ? Infinity : 55;
+      if (isFinalPass || modernWaveT >= 0.30) for (let i = 0; i < rawSegs.length; i++) {
+        if (step5Processed >= maxStep5Segs) break;
         const s = rawSegs[i];
         if (s.noFrontage || s.isBlockStreet) continue;
         if (s.isMedBorder && Math.hypot((s.ax + s.bx) * 0.5, (s.ay + s.by) * 0.5) < 250) continue;
@@ -982,9 +1015,12 @@
 
         if (!isFinalPass) {
           if (s.roadPtsLen < 2) continue;
-          const minAge = s.tier === 'minor' ? 2 : (s.tier === 'arterial' ? 3 : 4);
+          const distM = Math.hypot(mx, my);
+          if (distM < 1780 && modernWaveT < 0.88) continue;
+          const minAge = distM >= 1780 ? 10 : 18;
           if (modernStepCount - s.segBornStep < minAge) continue;
         }
+        step5Processed++;
         const zoneInfo = classifyZone(mx, my);
         const fRing = s.isMedBorder ? 'seam_london' : (zoneInfo.ring || 'suburb_us');
 
