@@ -267,10 +267,11 @@ window.MedievalAssets = window.MedievalAssets || {};
     transept.position.set(0, 6.65, -2.5);
     g.add(transept);
 
-    const apse = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.4, 11.4, 12), bm.whiteLimestone);
+    const apseSeg = lod === 0 ? 12 : (lod === 1 ? 10 : 8);
+    const apse = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.4, 11.4, apseSeg), bm.whiteLimestone);
     apse.position.set(0, 6.45, -15.2);
     g.add(apse);
-    const apseRoof = new THREE.Mesh(new THREE.ConeGeometry(5.4, 4.2, 12), bm.cathedralRoof);
+    const apseRoof = new THREE.Mesh(new THREE.ConeGeometry(5.4, 4.2, apseSeg), bm.cathedralRoof);
     apseRoof.position.set(0, 14.2, -15.2);
     g.add(apseRoof);
 
@@ -292,11 +293,11 @@ window.MedievalAssets = window.MedievalAssets || {};
       crown.position.set(tx, 22.4, 12.8);
       g.add(crown);
 
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(2.1, 4.8, 5.35), bm.roseGlass);
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(2.1, 4.8, 5.35), bm.roseGlass); arch.userData.lodPart = 'window';
       arch.position.set(tx, 17.8, 12.8);
       g.add(arch);
 
-      if (lod < 2) {
+      {
         [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1]].forEach(([px, pz]) => {
           const pin = new THREE.Mesh(new THREE.ConeGeometry(0.45, 3.2, 4), bm.whiteLimestone);
           pin.position.set(tx + px, 24.4, 12.8 + pz);
@@ -309,25 +310,28 @@ window.MedievalAssets = window.MedievalAssets || {};
     facadeCenter.position.set(0, 8.2, 12.8);
     g.add(facadeCenter);
 
-    const roseRim = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.26, 8, 20), bm.whiteTrim);
+    const roseTube = lod === 0 ? 8 : (lod === 1 ? 5 : 4);
+    const roseRad = lod === 0 ? 20 : (lod === 1 ? 12 : 8);
+    const roseRim = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.26, roseTube, roseRad), bm.whiteTrim);
     roseRim.position.set(0, 11.2, 15.15);
     g.add(roseRim);
-    const roseGlass = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.14, 20), bm.roseGlass);
+    const roseGlass = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.14, roseRad), bm.roseGlass); roseGlass.userData.lodPart = 'window';
     roseGlass.rotation.x = Math.PI * 0.5;
     roseGlass.position.set(0, 11.2, 15.1);
     g.add(roseGlass);
 
     [-3.2, 0, 3.2].forEach((px, idx) => {
       const h = idx === 1 ? 4.4 : 3.4;
-      const portal = new THREE.Mesh(new THREE.BoxGeometry(2.1, h, 0.5), bm.darkSlate);
+      const portal = new THREE.Mesh(new THREE.BoxGeometry(2.1, h, 0.5), bm.darkSlate); portal.userData.lodPart = 'door';
       portal.position.set(px, 0.75 + h * 0.5, 15.2);
       g.add(portal);
     });
 
-    const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.45, 3.5, 8), bm.whiteTrim);
+    const spireSeg = lod === 0 ? 8 : (lod === 1 ? 6 : 4);
+    const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.45, 3.5, spireSeg), bm.whiteTrim);
     spireBase.position.set(0, 17.6, -2.5);
     g.add(spireBase);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.15, 12.5, 8), bm.cathedralRoof);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.15, 12.5, spireSeg), bm.cathedralRoof);
     spire.position.set(0, 25.5, -2.5);
     g.add(spire);
 

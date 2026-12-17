@@ -1238,7 +1238,7 @@ window.MedievalAssets = window.MedievalAssets || {};
     rMesh.receiveShadow = true;
     g.add(rMesh);
 
-    if (lod >= 2) return g;
+    // Keep 100% of shopfronts, windows, doors, awnings & roof dormers across LOD0/LOD1/LOD2!
 
     // 3. Windows, plinths & dormers along Front (+Z) and Back (-Z) facades
     const groundH = 2.35;
@@ -1251,42 +1251,50 @@ window.MedievalAssets = window.MedievalAssets || {};
       if (zSign < 0) f.rotation.y = Math.PI;
       g.add(f);
 
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(length + 0.04, 0.36, 0.12), cm.stonePlinth);
-      plinth.position.set(0, 0.18, 0.03);
-      f.add(plinth);
-      const cornice = new THREE.Mesh(new THREE.BoxGeometry(length + 0.08, 0.14, 0.20), cm.stoneTrim);
-      cornice.position.set(0, H - 0.04, 0.05);
-      f.add(cornice);
+      if (lod <= 1) {
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(length + 0.04, 0.36, 0.12), cm.stonePlinth);
+        plinth.position.set(0, 0.18, 0.03);
+        f.add(plinth);
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(length + 0.08, 0.14, 0.20), cm.stoneTrim);
+        cornice.position.set(0, H - 0.04, 0.05);
+        f.add(cornice);
+      }
 
       if (hasShopfront) {
         const sCount = length > 8.5 ? 2 : 1;
         for (let si = 0; si < sCount; si++) {
           const sx = sCount === 1 ? 0 : (si === 0 ? -length * 0.24 : length * 0.24);
           const sw = 1.9;
-          const sg = new THREE.Mesh(new THREE.BoxGeometry(sw, groundH * 0.56, 0.14), cm.shopDark);
-          sg.position.set(sx, groundH * 0.42, 0.03);
+          const sgGeo = lod === 2 ? new THREE.PlaneGeometry(sw, groundH * 0.56) : new THREE.BoxGeometry(sw, groundH * 0.56, 0.14);
+          const sg = new THREE.Mesh(sgGeo, cm.shopDark);
+          sg.position.set(sx, groundH * 0.42, lod === 2 ? 0.06 : 0.03);
+          sg.userData.lodPart = 'door';
           f.add(sg);
-          if (lod === 0) {
-            const awn = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.2, 0.08, 0.72), cm.awningRed);
-            awn.position.set(sx, groundH - 0.18, 0.32);
-            awn.rotation.x = 0.34;
-            f.add(awn);
-          }
+          const awn = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.2, 0.08, 0.72), cm.awningRed);
+          awn.position.set(sx, groundH - 0.18, 0.32);
+          awn.rotation.x = 0.34;
+          awn.userData.lodPart = 'awning';
+          f.add(awn);
         }
       }
 
-      if (lod === 0) {
+      {
         const bays = Math.max(2, Math.min(5, Math.round((length - 1.2) / 2.0)));
         for (let s = 0; s < stories; s++) {
           if (s === 0 && hasShopfront) continue;
           const wy = s === 0 ? (groundH * 0.50) : (groundH + (s - 1) * upperH + upperH * 0.52);
           for (let b = 0; b < bays; b++) {
             const wx = -length * 0.38 + (b / Math.max(1, bays - 1)) * (length * 0.76);
-            const wf = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.94, 0.09), cm.winFrameLight);
-            wf.position.set(wx, wy, 0.03);
-            f.add(wf);
-            const wp = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.80, 0.11), rand() < 0.25 ? cm.winGlassWarm : cm.winGlassDark);
-            wp.position.set(wx, wy, 0.04);
+            const glassMat = rand() < 0.25 ? cm.winGlassWarm : cm.winGlassDark;
+            if (lod === 0) {
+              const wf = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.94, 0.09), cm.winFrameLight);
+              wf.position.set(wx, wy, 0.03);
+              f.add(wf);
+            }
+            const wpGeo = lod === 2 ? new THREE.PlaneGeometry(0.66, 0.84) : new THREE.BoxGeometry(0.62, 0.80, 0.11);
+            const wp = new THREE.Mesh(wpGeo, glassMat);
+            wp.position.set(wx, wy, lod === 2 ? 0.06 : 0.04);
+            wp.userData.lodPart = 'window';
             f.add(wp);
           }
         }
@@ -1300,25 +1308,33 @@ window.MedievalAssets = window.MedievalAssets || {};
             // Iconic long flat-topped wood/tan shed dormers from Image 1 & 2!
             const dBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 1.55), gableMat);
             dBody.position.set(dx, H + roofH * 0.44, -hd * 0.36);
+            dBody.userData.lodPart = 'dormer';
             f.add(dBody);
-            const dLid = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.12, 1.75), dormerMat || cm.dormerTan);
-            dLid.position.set(dx, H + roofH * 0.44 + 0.34, -hd * 0.36);
-            dLid.rotation.x = 0.24;
+            const dLidGeo = lod === 2 ? new THREE.PlaneGeometry(1.30, 1.75) : new THREE.BoxGeometry(1.30, 0.12, 1.75);
+            const dLid = new THREE.Mesh(dLidGeo, dormerMat || cm.dormerTan);
+            dLid.position.set(dx, H + roofH * 0.44 + (lod === 2 ? 0.39 : 0.34), -hd * 0.36);
+            dLid.rotation.x = lod === 2 ? (-Math.PI * 0.5 + 0.24) : 0.24;
             f.add(dLid);
-            const dWin = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 0.10), cm.winGlassDark);
-            dWin.position.set(dx, H + roofH * 0.44 - 0.02, -hd * 0.36 + 0.76);
+            const dWinGeo = lod === 2 ? new THREE.PlaneGeometry(0.84, 0.42) : new THREE.BoxGeometry(0.84, 0.42, 0.10);
+            const dWin = new THREE.Mesh(dWinGeo, cm.winGlassDark);
+            dWin.position.set(dx, H + roofH * 0.44 - 0.02, -hd * 0.36 + (lod === 2 ? 0.80 : 0.76));
+            dWin.userData.lodPart = 'window';
             f.add(dWin);
           } else {
             // Tight row of classic shed dormers from Image 1 & 2!
             const dBody = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.76, 1.12), gableMat);
             dBody.position.set(dx, H + roofH * 0.36, -hd * 0.24);
+            dBody.userData.lodPart = 'dormer';
             f.add(dBody);
-            const dLid = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.11, 1.26), roofMat);
-            dLid.position.set(dx, H + roofH * 0.36 + 0.36, -hd * 0.24);
-            dLid.rotation.x = 0.22;
+            const dLidGeo = lod === 2 ? new THREE.PlaneGeometry(1.08, 1.26) : new THREE.BoxGeometry(1.08, 0.11, 1.26);
+            const dLid = new THREE.Mesh(dLidGeo, roofMat);
+            dLid.position.set(dx, H + roofH * 0.36 + (lod === 2 ? 0.40 : 0.36), -hd * 0.24);
+            dLid.rotation.x = lod === 2 ? (-Math.PI * 0.5 + 0.22) : 0.22;
             f.add(dLid);
-            const dWin = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.46, 0.10), rand() < 0.3 ? cm.winGlassWarm : cm.winGlassDark);
-            dWin.position.set(dx, H + roofH * 0.36, -hd * 0.24 + 0.54);
+            const dWinGeo = lod === 2 ? new THREE.PlaneGeometry(0.62, 0.46) : new THREE.BoxGeometry(0.62, 0.46, 0.10);
+            const dWin = new THREE.Mesh(dWinGeo, rand() < 0.3 ? cm.winGlassWarm : cm.winGlassDark);
+            dWin.position.set(dx, H + roofH * 0.36, -hd * 0.24 + (lod === 2 ? 0.58 : 0.54));
+            dWin.userData.lodPart = 'window';
             f.add(dWin);
           }
         }
@@ -1329,18 +1345,32 @@ window.MedievalAssets = window.MedievalAssets || {};
     if (showSideB) addFacadeDetails(-1);
 
     // 4. End Gable Windows (at +hl end wall facing street/courtyard!)
-    if (showEndGable && lod === 0) {
+    if (showEndGable) {
       for (let s = 0; s < stories; s++) {
         const wy = s === 0 ? 1.35 : (groundH + (s - 1) * upperH + upperH * 0.52);
         [-hd * 0.42, hd * 0.42].forEach((wz) => {
-          const wp = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.78, 0.60), rand() < 0.25 ? cm.winGlassWarm : cm.winGlassDark);
-          wp.position.set(hl + 0.02, wy, wz);
+          const wpGeo = lod === 2 ? new THREE.PlaneGeometry(0.60, 0.78) : new THREE.BoxGeometry(0.10, 0.78, 0.60);
+          const wp = new THREE.Mesh(wpGeo, rand() < 0.25 ? cm.winGlassWarm : cm.winGlassDark);
+          if (lod === 2) {
+            wp.rotation.y = Math.PI * 0.5;
+            wp.position.set(hl + 0.05, wy, wz);
+          } else {
+            wp.position.set(hl + 0.02, wy, wz);
+          }
+          wp.userData.lodPart = 'window';
           g.add(wp);
         });
       }
-      // Attic gable window
-      const aw = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.62, 0.54), cm.winGlassDark);
-      aw.position.set(hl + 0.02, H + roofH * 0.34, 0);
+      // Attic gable window (100% preserved across LOD0/LOD1/LOD2!)
+      const awGeo = lod === 2 ? new THREE.PlaneGeometry(0.54, 0.62) : new THREE.BoxGeometry(0.10, 0.62, 0.54);
+      const aw = new THREE.Mesh(awGeo, cm.winGlassDark);
+      if (lod === 2) {
+        aw.rotation.y = Math.PI * 0.5;
+        aw.position.set(hl + 0.05, H + roofH * 0.34, 0);
+      } else {
+        aw.position.set(hl + 0.02, H + roofH * 0.34, 0);
+      }
+      aw.userData.lodPart = 'window';
       g.add(aw);
     }
 
@@ -1439,8 +1469,9 @@ window.MedievalAssets = window.MedievalAssets || {};
     crossWing.position.set(crossL * 0.5 - 1.0, 0, 0);
 
     // 3. Tall White Chimney right at the Main/Cross-Wing roof valley junction (signature detail in 图1 & 图2!)
-    if (lod <= 1) {
+    {
       const ch = new THREE.Mesh(new THREE.BoxGeometry(0.54, 2.25, 0.54), cm.whiteChimney);
+      ch.userData.lodPart = 'chimney';
       ch.position.set((isCourtyard ? -1.4 : -0.6) + Math.cos(rad) * 2.2, crossH + crossRoofH + 0.65, -2.4 + Math.sin(rad) * 2.2);
       ch.castShadow = true;
       root.add(ch);

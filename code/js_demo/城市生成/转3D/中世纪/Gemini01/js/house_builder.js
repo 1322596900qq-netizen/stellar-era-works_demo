@@ -14,7 +14,10 @@ window.MedievalAssets = window.MedievalAssets || {};
     wg.rotation.y = rotY;
 
     // Glowing pane recessed inside timber frame
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), mats.windowGlow);
+    const paneGeo = lod === 2 ? new THREE.PlaneGeometry(w, h) : new THREE.BoxGeometry(w, h, 0.08);
+    const pane = new THREE.Mesh(paneGeo, mats.windowGlow);
+    pane.userData.lodPart = 'window';
+    if (lod === 2) pane.position.z = 0.085;
     wg.add(pane);
 
     if (lod <= 1) {
@@ -91,8 +94,16 @@ window.MedievalAssets = window.MedievalAssets || {};
       });
     }
 
-    const dWin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.54), mats.windowGlow);
-    dWin.position.set(side * (dL * 0.5 + 0.02), -0.02, 0);
+    dormer.userData.lodPart = 'dormer';
+    const dWinGeo = lod === 2 ? new THREE.PlaneGeometry(0.54, 0.52) : new THREE.BoxGeometry(0.12, 0.52, 0.54);
+    const dWin = new THREE.Mesh(dWinGeo, mats.windowGlow);
+    if (lod === 2) {
+      dWin.rotation.y = side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      dWin.position.set(side * (dL * 0.5 + 0.05), -0.02, 0);
+    } else {
+      dWin.position.set(side * (dL * 0.5 + 0.02), -0.02, 0);
+    }
+    dWin.userData.lodPart = 'window';
     dormer.add(dWin);
 
     if (lod === 0) {
@@ -148,7 +159,7 @@ window.MedievalAssets = window.MedievalAssets || {};
       slab.rotation.z = -side * slopeAngle;
       parent.add(slab);
 
-      if (lod <= 1) {
+      {
         const eave = new THREE.Mesh(
           new THREE.BoxGeometry(0.22, 0.24, L + overhangZ * 2 + 0.06),
           mats.timberDark
@@ -201,7 +212,7 @@ window.MedievalAssets = window.MedievalAssets || {};
       gable.position.set(0, baseY, gz - 0.09);
       parent.add(gable);
 
-      if (lod <= 1) {
+      {
         const kp = new THREE.Mesh(new THREE.BoxGeometry(0.18, roofH - 0.1, 0.16), mats.timberDark);
         kp.position.set(0, baseY + roofH * 0.5, end * (L * 0.5 + 0.02));
         parent.add(kp);
@@ -229,8 +240,8 @@ window.MedievalAssets = window.MedievalAssets || {};
       });
     }
 
-    // True gable dormers (skipped on LOD2)
-    if (lod <= 1) {
+    // True gable dormers: 100% preserved across LOD0/LOD1/LOD2 (never deleted!)
+    {
       const dormerCount = opts.dormers || 0;
       for (let d = 0; d < dormerCount; d++) {
         const zOff = dormerCount === 1 ? 0 : (d === 0 ? -L * 0.24 : L * 0.24);
@@ -240,12 +251,12 @@ window.MedievalAssets = window.MedievalAssets || {};
     }
 
     // Stepped stone chimney(s)
-    const chimneys = lod === 2 ? Math.min(1, opts.chimneys || 0) : (opts.chimneys || 0);
+    const chimneys = opts.chimneys || 0;
     for (let c = 0; c < chimneys; c++) {
       const cz = chimneys === 1 ? -L * 0.28 : (c === 0 ? -L * 0.32 : L * 0.25);
       const cx = -0.35;
       const chH = roofH + 1.05;
-      const ch = new THREE.Group();
+      const ch = new THREE.Group(); ch.userData.lodPart = 'chimney';
       ch.position.set(cx, baseY + chH * 0.5 - 0.1, cz);
 
       const stack = new THREE.Mesh(new THREE.BoxGeometry(0.76, chH, 0.76), mats.castleStone);
@@ -289,7 +300,7 @@ window.MedievalAssets = window.MedievalAssets || {};
       });
     });
 
-    if (lod === 2) return; // LOD2 keeps clean perimeter beams only
+    // Keep corner & center structural timber posts across LOD0/LOD1/LOD2 so half-timber silhouette never vanishes!
 
     const xPosts = lod === 0 ? [-uW * 0.5, -uW * 0.18, uW * 0.18, uW * 0.5] : [-uW * 0.5, uW * 0.5];
     const zPosts = lod === 0 ? [-uL * 0.5, -uL * 0.17, uL * 0.17, uL * 0.5] : [-uL * 0.5, 0, uL * 0.5];
@@ -395,11 +406,14 @@ window.MedievalAssets = window.MedievalAssets || {};
     });
 
     // Side recessed wooden door with stone doorstep
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.44, 1.06), mats.timberDark);
-    doorFrame.position.set(W * 0.5 + 0.03, 0.72, L * 0.15);
-    group.add(doorFrame);
+    if (lod <= 1) {
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.44, 1.06), mats.timberDark);
+      doorFrame.position.set(W * 0.5 + 0.03, 0.72, L * 0.15);
+      group.add(doorFrame);
+    }
     const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.32, 0.86), mats.timberMid);
     doorPanel.position.set(W * 0.5 + 0.06, 0.68, L * 0.15);
+    doorPanel.userData.lodPart = 'door';
     group.add(doorPanel);
     if (lod === 0) {
       const step = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 1.18), mats.castleStoneTrim);
@@ -451,16 +465,20 @@ window.MedievalAssets = window.MedievalAssets || {};
       group.add(crate);
     }
 
-    if (o.hasAwning && lod <= 1) {
+    if (o.hasAwning) {
       const awning = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.10, 2.25), mats.awningRed);
       awning.position.set(W * 0.5 + 0.75, 1.65, L * 0.15);
       awning.rotation.z = -0.34;
+      awning.userData.lodPart = 'awning';
       group.add(awning);
-      [-0.95, 0.95].forEach((dz) => {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.48, 6), mats.timberDark);
-        pole.position.set(W * 0.5 + 1.4, 0.74, L * 0.15 + dz);
-        group.add(pole);
-      });
+      if (lod <= 1) {
+        const pSegs = lod === 0 ? 6 : 4;
+        [-0.95, 0.95].forEach((dz) => {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.48, pSegs), mats.timberDark);
+          pole.position.set(W * 0.5 + 1.4, 0.74, L * 0.15 + dz);
+          group.add(pole);
+        });
+      }
     }
 
     if (o.hasCourtyard && lod <= 1) {

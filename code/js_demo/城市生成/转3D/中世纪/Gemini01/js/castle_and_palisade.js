@@ -82,7 +82,7 @@ window.MedievalAssets = window.MedievalAssets || {};
   function createCastleTurret(mats, radius, height, roofH, hasFlag, detail) {
     const oDetail = detail || 'high';
     const lod = oDetail === 'low' ? 2 : (oDetail === 'medium' ? 1 : 0);
-    const segs = lod === 2 ? 8 : 12;
+    const segs = lod === 2 ? 8 : (lod === 1 ? 10 : 12);
 
     const g = new THREE.Group();
 
@@ -260,30 +260,30 @@ window.MedievalAssets = window.MedievalAssets || {};
     g.add(cap);
 
     // Recessed oak double doors + iron portcullis bars
-    const doorBack = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.1, 0.35), mats.timberDark);
+    const doorBack = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.1, 0.35), mats.timberDark); doorBack.userData.lodPart = 'door';
     doorBack.position.set(0, 1.55, -0.35);
     g.add(doorBack);
 
-    if (lod <= 1) {
-      for (let i = -2; i <= 2; i++) {
+    {
+      const vIdx = lod === 0 ? [-2, -1, 0, 1, 2] : (lod === 1 ? [-2, 0, 2] : [-1, 1]);
+      vIdx.forEach((i) => {
         const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.1, 0.08), mats.ironDark);
         vBar.position.set(i * 0.42, 1.7, 0.55);
         g.add(vBar);
-      }
-      [1.1, 2.0, 2.8].forEach((hy) => {
+      });
+      const hYs = lod === 0 ? [1.1, 2.0, 2.8] : (lod === 1 ? [1.3, 2.5] : [1.9]);
+      hYs.forEach((hy) => {
         const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.08), mats.ironDark);
         hBar.position.set(0, hy, 0.55);
         g.add(hBar);
       });
     }
 
-    if (lod === 0) {
-      [-1.3, 0, 1.3].forEach((mx) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.6, 0.38), mats.castleStoneTrim);
-        m.position.set(mx, 5.65, 1.15);
-        g.add(m);
-      });
-    }
+    [-1.3, 0, 1.3].forEach((mx) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.6, 0.38), mats.castleStoneTrim);
+      m.position.set(mx, 5.65, 1.15);
+      g.add(m);
+    });
 
     g.scale.setScalar(o.scale);
     return window.MedievalAssets.finalizeAsset(g, {
