@@ -33,7 +33,7 @@
     constructor(opts = {}) {
       this.seed = opts.seed || 2026;
       this.terrainArchetype = opts.terrainArchetype || 'csl_peninsula';
-      this.industrialTriggerPct = Math.max(30, Math.min(100, opts.industrialTriggerPct ?? 50));
+      this.industrialTriggerPct = Math.max(30, Math.min(100, opts.industrialTriggerPct ?? 68));
       this.medievalSlowFactor = opts.medievalSlowFactor ?? 0.22;
       this.worldSizeM = 6400;
 
@@ -153,7 +153,7 @@
       this.tensorField._lutHalfSpan = this.worldSizeM * 0.92;
 
       // 主城核 (0, 0)
-      this.tensorField.addHub(0, 0, 1480, 1.0, {
+      this.tensorField.addHub(0, 0, 920, 0.22, {
         role: 'main',
         era: 'main',
         label: isBay ? '历史海湾古城核' : '历史内陆古城核',
@@ -275,8 +275,8 @@
           hubs: this.modernHubs,
         });
       }
-      this.tensorField.isInsideMedievalCore = (wx, wy, r = 24) =>
-        this.isInsideMedievalCore(wx, wy, r) ||
+      this.tensorField.isInsideMedievalCore = (wx, wy, r = 10) =>
+        this.isInsideMedievalCore(wx, wy, Math.min(r, 11)) ||
         (this.campusGen && this.campusGen.isPointInCampus(wx, wy, 2));
       this.builtMedBlocks = [];
       this.builtMedRoads = [];
@@ -345,6 +345,11 @@
         const b = rawTown.buildings[i];
         const c = polyCentroid(b.poly);
         if (this.bayField.isRoadBlocked(c.x, c.y, 4)) continue;
+        let cornerBlocked = false;
+        for (let pi = 0; pi < b.poly.length; pi++) {
+          if (this.bayField.isRoadBlocked(b.poly[pi].x, b.poly[pi].y, 2)) { cornerBlocked = true; break; }
+        }
+        if (cornerBlocked) continue;
         b.cx = c.x; b.cy = c.y;
         b.sectorId = this.frontier.angleToSector(c.x, c.y);
         b._nativeT = b.birthT !== undefined ? b.birthT : 0.35;
@@ -412,14 +417,15 @@
       arr.push(x, y);
     }
 
-    isInsideMedievalCore(wx, wy, radius = 24) {
+    isInsideMedievalCore(wx, wy, radius = 10) {
       if (!this._medBldgCells || this._medBldgCells.size === 0) return false;
       const cs = this._medCellSize || 36;
       const gx = Math.floor(wx / cs);
       const gy = Math.floor(wy / cs);
       const r2 = radius * radius;
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
+      const span = Math.max(1, Math.ceil(radius / cs));
+      for (let dx = -span; dx <= span; dx++) {
+        for (let dy = -span; dy <= span; dy++) {
           const arr = this._medBldgCells.get(`${gx + dx},${gy + dy}`);
           if (!arr) continue;
           for (let i = 0; i < arr.length; i += 2) {
@@ -585,10 +591,8 @@
           this.triggerIndustrialization();
         }
       } else {
-        if (this._medProgress < 1.0) {
-          const slowDelta = baseMedDelta * this.medievalSlowFactor;
-          this._advanceMedievalTo(Math.min(1.0, this._medProgress + slowDelta));
-        }
+        // v4.6: 工业化一触发立即彻底冻结中世纪建筑扩张（禁止用中世纪房子去填补凹湾/空隙，避免把老城填成圆形大饼！）
+        // 所有老城边缘凹湾与空隙，全部交由现代街道与现代建筑自然补齐。
 
         this.modernStepCount++;
         // 受控时序推进：现代扩张波前匀速增长（~175步走完 0.03->1.0），告别单帧爆发！
@@ -640,6 +644,7 @@
             this.bayField,
             (x, y, r) => this.isInsideMedievalCore(x, y, r)
           );
+          this._connectPerimeterMajorBelt();
           this._tagMainConnectedRoads();
           if (this.campusGen) {
             this.campusGen.syncActiveCampuses({
@@ -695,6 +700,11 @@
       }
       for (let i = 0; i < this.builtMedRoads.length; i++) {
         const rd = this.builtMedRoads[i];
+        if (rd.tier === 'major') {
+          rd.historicTier = 'secondary_arterial'; // 主城区历史原因限宽：二级次干道 (7.6m)
+        } else if (rd.tier === 'arterial') {
+          rd.historicTier = 'historic_local';
+        }
         if (rd.tier !== 'major' && rd.tier !== 'arterial') {
           rd.asphaltT = 0;
           continue;
@@ -717,6 +727,249 @@
      * 拓扑连通性标记：计算每条现代道路是否与主城路网（中世纪古城核相连的最大连通分量）连通。
      * 建筑生成仅在 _connectedToMain === true 的道路上推进，从源头杜绝游离孤岛路上建房。
      */
+    /**
+     * v4.6.1 顺城二级主干有机连通：
+     * 沿老城真实不规则轮廓外侧（不画人工正圆），在现有现代路网（major / arterial / minor）上
+     * 寻找连接各方位径向二级主干出口的最短有机路径，将沿线次干道升级为二级主干道，
+     * 使主城区周围的二级主干道首尾连贯成网，且绝不切穿老城内部或水域/山地。
+     */
+    _connectPerimeterMajorBelt() {
+      if (!this.streamlines || !this.builtMedBuildings || this.builtMedBuildings.length === 0) return;
+      if (this._perimeterBeltConnected) return;
+      this._perimeterBeltConnected = true;
+
+      const cs = 48;
+      const medGrid = new Map();
+      for (let i = 0; i < this.builtMedBuildings.length; i++) {
+        const b = this.builtMedBuildings[i];
+        const gx = Math.floor(b.cx / cs), gy = Math.floor(b.cy / cs);
+        const k = `${gx},${gy}`;
+        if (!medGrid.has(k)) medGrid.set(k, []);
+        medGrid.get(k).push(b);
+      }
+      const distToMed = (x, y) => {
+        const gx = Math.floor(x / cs), gy = Math.floor(y / cs);
+        let bestSq = Infinity;
+        for (let rad = 1; rad <= 10; rad++) {
+          for (let dx = -rad; dx <= rad; dx++) {
+            for (let dy = -rad; dy <= rad; dy++) {
+              if (rad > 1 && Math.abs(dx) < rad && Math.abs(dy) < rad) continue;
+              const arr = medGrid.get(`${gx + dx},${gy + dy}`);
+              if (!arr) continue;
+              for (let i = 0; i < arr.length; i++) {
+                const ddx = x - arr[i].cx, ddy = y - arr[i].cy;
+                const d2 = ddx * ddx + ddy * ddy;
+                if (d2 < bestSq) bestSq = d2;
+              }
+            }
+          }
+          if (bestSq < (rad * cs) * (rad * cs)) break;
+        }
+        return Math.sqrt(bestSq);
+      };
+
+      const snapCs = 18;
+      const nodeGrid = new Map();
+      const nodes = [];
+      const getOrAddNode = (x, y, isMajor) => {
+        const gx = Math.floor(x / snapCs), gy = Math.floor(y / snapCs);
+        let bestIdx = -1, bestD2 = 17 * 17;
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            const arr = nodeGrid.get(`${gx + dx},${gy + dy}`);
+            if (!arr) continue;
+            for (let i = 0; i < arr.length; i++) {
+              const idx = arr[i];
+              const d2 = (nodes[idx].x - x) ** 2 + (nodes[idx].y - y) ** 2;
+              if (d2 < bestD2) { bestD2 = d2; bestIdx = idx; }
+            }
+          }
+        }
+        if (bestIdx >= 0) {
+          if (isMajor) nodes[bestIdx].isMajor = true;
+          return bestIdx;
+        }
+        const idx = nodes.length;
+        const dMed = distToMed(x, y);
+        const ang = (Math.atan2(y, x) + Math.PI * 2) % (Math.PI * 2);
+        nodes.push({ x, y, dMed, ang, isMajor: !!isMajor, adj: [] });
+        const k = `${gx},${gy}`;
+        if (!nodeGrid.has(k)) nodeGrid.set(k, []);
+        nodeGrid.get(k).push(idx);
+        return idx;
+      };
+
+      const addRoadList = (list, tier) => {
+        const isMajor = (tier === 'major');
+        for (let i = 0; i < list.length; i++) {
+          const rd = list[i];
+          if (!rd || !rd.pts || rd.pts.length < 2) continue;
+          let prevIdx = -1;
+          for (let j = 0; j < rd.pts.length; j++) {
+            const p = rd.pts[j];
+            if (Math.hypot(p.x, p.y) > 1400) { prevIdx = -1; continue; }
+            const curIdx = getOrAddNode(p.x, p.y, isMajor);
+            if (prevIdx >= 0 && prevIdx !== curIdx) {
+              const u = nodes[prevIdx], v = nodes[curIdx];
+              const len = Math.hypot(u.x - v.x, u.y - v.y);
+              if (len > 0.5 && len < 160) {
+                const dMed = (u.dMed + v.dMed) * 0.5;
+                u.adj.push({ to: curIdx, len, tier, dMed });
+                v.adj.push({ to: prevIdx, len, tier, dMed });
+              }
+            }
+            prevIdx = curIdx;
+          }
+        }
+      };
+
+      addRoadList(this.streamlines.majorRoads || [], 'major');
+      addRoadList(this.streamlines.arterialRoads || [], 'arterial');
+      addRoadList(this.streamlines.minorRoads || [], 'minor');
+
+      // 在 16 个方位扇区中各选 1 个老城外缘的二级主干锚点（按真实边缘距离 dMed ∈ [24, 340]）
+      const NSEC = 16;
+      const anchors = [];
+      for (let s = 0; s < NSEC; s++) {
+        const a0 = (s / NSEC) * Math.PI * 2;
+        const a1 = ((s + 1) / NSEC) * Math.PI * 2;
+        let bestMajor = -1, bestMajorScore = Infinity;
+        let bestArt = -1, bestArtScore = Infinity;
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          if (n.adj.length === 0) continue;
+          if (n.ang < a0 || n.ang >= a1) continue;
+          if (n.dMed < 24 || n.dMed > 360) continue;
+          const score = Math.abs(n.dMed - 105);
+          if (n.isMajor && score < bestMajorScore) {
+            bestMajorScore = score;
+            bestMajor = i;
+          } else if (!n.isMajor && score < bestArtScore) {
+            bestArtScore = score;
+            bestArt = i;
+          }
+        }
+        const pick = bestMajor >= 0 ? bestMajor : bestArt;
+        if (pick >= 0) anchors.push(pick);
+      }
+      if (anchors.length < 4) return;
+
+      const promotedEdgeKeys = new Set();
+      const promotedPolylines = [];
+
+      const runDijkstra = (startIdx, endIdx) => {
+        const dist = new Float64Array(nodes.length).fill(Infinity);
+        const prev = new Int32Array(nodes.length).fill(-1);
+        const prevTier = new Array(nodes.length);
+        const visited = new Uint8Array(nodes.length);
+        dist[startIdx] = 0;
+        const heap = [[0, startIdx]];
+        const push = (d, u) => {
+          heap.push([d, u]);
+          let i = heap.length - 1;
+          while (i > 0) {
+            const p = (i - 1) >> 1;
+            if (heap[p][0] <= heap[i][0]) break;
+            const tmp = heap[p]; heap[p] = heap[i]; heap[i] = tmp;
+            i = p;
+          }
+        };
+        const pop = () => {
+          const top = heap[0];
+          const last = heap.pop();
+          if (heap.length > 0) {
+            heap[0] = last;
+            let i = 0;
+            while (true) {
+              let l = i * 2 + 1, r = l + 1, m = i;
+              if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+              if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+              if (m === i) break;
+              const tmp = heap[i]; heap[i] = heap[m]; heap[m] = tmp;
+              i = m;
+            }
+          }
+          return top;
+        };
+        while (heap.length > 0) {
+          const [du, u] = pop();
+          if (visited[u]) continue;
+          visited[u] = 1;
+          if (u === endIdx) break;
+          if (du > 4200) break;
+          const adj = nodes[u].adj;
+          for (let i = 0; i < adj.length; i++) {
+            const e = adj[i];
+            if (visited[e.to]) continue;
+            if (e.dMed < 16) continue;
+            const tierMul = e.tier === 'major' ? 0.35 : (e.tier === 'arterial' ? 1.0 : 2.6);
+            let bandMul = 1.0;
+            if (e.dMed < 32) bandMul = 1.7;
+            else if (e.dMed > 250) bandMul = 1.0 + Math.pow((e.dMed - 250) / 130, 2);
+            const nd = du + e.len * tierMul * bandMul;
+            if (nd < dist[e.to]) {
+              dist[e.to] = nd;
+              prev[e.to] = u;
+              prevTier[e.to] = e.tier;
+              push(nd, e.to);
+            }
+          }
+        }
+        if (prev[endIdx] < 0) return null;
+        const path = [];
+        let cur = endIdx;
+        while (cur >= 0) {
+          path.push({ idx: cur, tierFromPrev: prevTier[cur] });
+          if (cur === startIdx) break;
+          cur = prev[cur];
+        }
+        path.reverse();
+        return path;
+      };
+
+      let linkedPairs = 0;
+      for (let k = 0; k < anchors.length; k++) {
+        const a = anchors[k];
+        const b = anchors[(k + 1) % anchors.length];
+        if (a === b) continue;
+        const path = runDijkstra(a, b);
+        if (!path || path.length < 2) continue;
+        linkedPairs++;
+        let curPts = [];
+        const flush = () => {
+          if (curPts.length >= 2) {
+            promotedPolylines.push({
+              pts: curPts,
+              tier: 'major',
+              isPerimeterMajor: true,
+              _connectedToMain: true,
+            });
+          }
+          curPts = [];
+        };
+        for (let i = 1; i < path.length; i++) {
+          const u = path[i - 1].idx, v = path[i].idx;
+          const tier = path[i].tierFromPrev;
+          const ek = u < v ? `${u}-${v}` : `${v}-${u}`;
+          if (tier !== 'major' && !promotedEdgeKeys.has(ek)) {
+            promotedEdgeKeys.add(ek);
+            if (curPts.length === 0) curPts.push({ x: nodes[u].x, y: nodes[u].y });
+            curPts.push({ x: nodes[v].x, y: nodes[v].y });
+          } else {
+            flush();
+          }
+        }
+        flush();
+      }
+
+      for (let i = 0; i < promotedPolylines.length; i++) {
+        this.streamlines.majorRoads.push(promotedPolylines[i]);
+      }
+      this._perimeterMajorAdded = promotedPolylines.length;
+      this._perimeterLinkedPairs = linkedPairs;
+      this._perimeterAnchorCount = anchors.length;
+    }
+
     _tagMainConnectedRoads() {
       if (!this.streamlines) return { all: [], isMainRoot: () => false, find: (x) => x };
       const lists = [this.streamlines.majorRoads, this.streamlines.arterialRoads, this.streamlines.minorRoads, this.highwayRoads || []];
@@ -900,6 +1153,7 @@
       });
       this.builtModernBuildings = this.modernBldgGen.buildings;
       this.modernParks = this.modernBldgGen.parks;
+      this.cbdCenters = this.modernBldgGen.cbdCenters || [];
       this.modernPlazas = this.modernBldgGen.plazas || [];
     }
 

@@ -192,7 +192,8 @@
             const cove1 = Math.exp(-Math.pow((rx + 0.16) / 0.24, 2) - Math.pow((ry + 0.06) / 0.32, 2)) * 0.40;
             const cove2 = Math.exp(-Math.pow((rx - 0.34) / 0.25, 2) - Math.pow((ry - 0.18) / 0.28, 2)) * 0.36;
             const southPen = Math.exp(-Math.pow((rx - 0.18) / 0.36, 2) - Math.pow((ry - 0.52) / 0.34, 2)) * 0.36;
-            cs = diag - cove1 - cove2 + southPen + detail;
+            const westBayRim = smoothstep(-0.56, -0.92, rx0) * 0.62;
+            cs = diag - cove1 - cove2 + southPen - westBayRim + detail;
             if (rx0 < -0.15 && ry0 > 0.05) {
               const islN = noise.fbm(rx0 * 3.8 + 19.4, ry0 * 3.8 - 11.2, 3);
               const islBoost = smoothstep(0.22, 0.46, islN) * 0.56;
@@ -487,25 +488,35 @@
       // 2. 在最大连通平原中寻找黄金主城核（海湾模式贴湾，内陆山水模式居中开阔谷地）
       let bestMain = { x: 0, y: 0, score: -1e9 };
       const isInland = this.archetype === 'inland_hills';
-      for (let y = 14; y < td - 14; y += 3) {
-        for (let x = 14; x < td - 14; x += 3) {
-          const i = y * td + x;
-          if (comp[i] !== bestCompId) continue;
-          const cw = this.tCoastW[i];
-          const mw = this.tMtnW[i];
-          const dCent = Math.hypot(x - td * 0.5, y - td * 0.5) / td;
-          // v8.7 演进模式(centerOnMain)下主城核须留出 ~220m 干陆缓冲（避免中世纪古城核紧贴 0m 水线！）
-          if (opts && opts.centerOnMain && !isInland) {
-            const wx0 = toW(x), wy0 = toW(y);
-            if (this.isRoadBlocked(wx0, wy0, 210)) continue;
-          }
-          const score = isInland
-            ? (-dCent * 9.0 - mw * 2.0 - cw * 1.2)
-            : (Math.min(3.5, cw) * 2.6 - mw * 1.4 - dCent * 4.5);
-          if (score > bestMain.score) {
-            bestMain = { x: Math.round(toW(x)), y: Math.round(toW(y)), score };
+      // v4.5.5 海洋半岛模式主城核优先留足 350m 八方向干陆缓冲（覆盖中世纪老城半径），防止老城区被海岸线齐刷刷截断；若半岛较窄自动降级回退
+      const coastBuffers = (opts && opts.centerOnMain && !isInland) ? [350, 280, 210] : [0];
+      for (const reqBuf of coastBuffers) {
+        for (let y = 14; y < td - 14; y += 3) {
+          for (let x = 14; x < td - 14; x += 3) {
+            const i = y * td + x;
+            if (comp[i] !== bestCompId) continue;
+            const cw = this.tCoastW[i];
+            const mw = this.tMtnW[i];
+            const dCent = Math.hypot(x - td * 0.5, y - td * 0.5) / td;
+            let edgePenalty = 0;
+            if (opts && opts.centerOnMain && !isInland) {
+              const wx0 = toW(x), wy0 = toW(y);
+              if (this.isRoadBlocked(wx0, wy0, reqBuf)) continue;
+              const dBuf = reqBuf * 0.72;
+              if (this.isRoadBlocked(wx0 + dBuf, wy0 + dBuf, 0) || this.isRoadBlocked(wx0 - dBuf, wy0 + dBuf, 0) ||
+                  this.isRoadBlocked(wx0 + dBuf, wy0 - dBuf, 0) || this.isRoadBlocked(wx0 - dBuf, wy0 - dBuf, 0)) continue;
+              const margin = Math.min(x, td - 1 - x, y, td - 1 - y) / td;
+              if (margin < 0.30) edgePenalty = (0.30 - margin) * 24.0;
+            }
+            const score = isInland
+              ? (-dCent * 9.0 - mw * 2.0 - cw * 1.2)
+              : (Math.min(3.5, cw) * 2.6 - mw * 1.4 - dCent * 4.5 - edgePenalty);
+            if (score > bestMain.score) {
+              bestMain = { x: Math.round(toW(x)), y: Math.round(toW(y)), score };
+            }
           }
         }
+        if (bestMain.score > -1e8) break;
       }
       // v9.3 支持玩家手动点选开局地点（customMainRaw 为未平移前的地图世界坐标，保证地形不变仅改开局落点！）
       this._comp = comp;

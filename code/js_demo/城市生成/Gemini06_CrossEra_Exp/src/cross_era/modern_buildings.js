@@ -206,6 +206,64 @@
     return conv;
   }
 
+  function safeInsetPolygonPerEdge(poly, edgeInsets) {
+    if (!poly || poly.length < 3) return [];
+    let pts = poly.slice();
+    let ins = edgeInsets.slice();
+    if (polySignedArea(pts) < 0) {
+      pts.reverse();
+      ins.reverse();
+      // Re-align edge i -> (i+1) after reversing vertex list
+      if (ins.length > 1) ins.push(ins.shift());
+    }
+    const origArea = Math.abs(polySignedArea(pts));
+    const n = pts.length;
+    let conv = pts;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-4) continue;
+      const nx = -dy / len, ny = dx / len;
+      const dM = ins[i] || 4.3;
+      conv = clipPolyHalfPlane(conv, a.x + nx * dM, a.y + ny * dM, nx, ny);
+      if (conv.length < 3) { conv = []; break; }
+    }
+    if (conv.length >= 3 && Math.abs(polySignedArea(conv)) >= origArea * 0.24) {
+      return conv;
+    }
+    // Mitered inward offset fallback with per-edge distances for concave/curved blocks
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i - 1 + n) % n];
+      const curr = pts[i];
+      const next = pts[(i + 1) % n];
+      const d1 = ins[(i - 1 + n) % n] || 4.3;
+      const d2 = ins[i] || 4.3;
+      const dx1 = curr.x - prev.x, dy1 = curr.y - prev.y;
+      const l1 = Math.hypot(dx1, dy1) || 1;
+      const nx1 = -dy1 / l1, ny1 = dx1 / l1;
+      const dx2 = next.x - curr.x, dy2 = next.y - curr.y;
+      const l2 = Math.hypot(dx2, dy2) || 1;
+      const nx2 = -dy2 / l2, ny2 = dx2 / l2;
+      const det = nx1 * ny2 - ny1 * nx2;
+      if (Math.abs(det) < 0.12) {
+        const dAvg = (d1 + d2) * 0.5;
+        out.push({ x: curr.x + nx1 * dAvg, y: curr.y + ny1 * dAvg });
+      } else {
+        // Intersection of the two offset lines: (p - curr)·n1 = d1, (p - curr)·n2 = d2
+        const ox = (d1 * ny2 - d2 * ny1) / det;
+        const oy = (nx1 * d2 - nx2 * d1) / det;
+        const dist = Math.hypot(ox, oy);
+        const maxD = Math.max(d1, d2) * 2.1;
+        const scale = dist > maxD ? (maxD / dist) : 1.0;
+        out.push({ x: curr.x + ox * scale, y: curr.y + oy * scale });
+      }
+    }
+    if (out.length >= 3 && Math.abs(polySignedArea(out)) >= 110) return out;
+    return conv;
+  }
+
   function computeOBB(poly) {
     let bestArea = Infinity;
     let best = null;
@@ -286,8 +344,15 @@
   }
 
   class ModernBuildingGenerator {
-    constructor(seed = 2026) {
+    constructor(seed = 2026, opts = {}) {
       this.seed = seed;
+      this.cbdConfig = {
+        primaryCount: Math.max(0, opts.primaryCount !== undefined ? opts.primaryCount : 1),
+        secondaryCount: Math.max(0, opts.secondaryCount !== undefined ? opts.secondaryCount : 2),
+        primaryQuotaShare: opts.primaryQuotaShare !== undefined ? opts.primaryQuotaShare : 0.58,
+        totalCbdShareCap: opts.totalCbdShareCap !== undefined ? opts.totalCbdShareCap : 0.16,
+        totalCoreShareCap: opts.totalCoreShareCap !== undefined ? opts.totalCoreShareCap : 0.20,
+      };
       this.reset();
     }
 
@@ -296,6 +361,9 @@
       this.parks = [];
       this.plazas = [];
       this.buildings = [];
+      this.cbdCenters = [];
+      this._cbdBldgCount = 0;
+      this._cbdCountsByCore = new Map();
       this.blockStreetsAdded = 0;
       this._occCell = 28;
       this._occGrid = new Map();
@@ -332,6 +400,131 @@
         }
       }
       return false;
+    }
+
+    /**
+     * 多核成片商务区选址（1 主 CBD 核心 + 1~2 次级商务副中心，类似拉德芳斯 / 伦敦金融城+金丝雀码头）：
+     * - 避开中世纪老城、水体、山地与工业枢纽；
+     * - 选址在开阔可建平原，并附带低频平滑有机边界参数，彻底取代每 20m 白噪声撒胡椒面。
+     */
+    _ensureCbdCenters(hubs, bayField, opts = {}) {
+      if (this.cbdCenters && this.cbdCenters.length > 0) return this.cbdCenters;
+      const primaryCount = Math.max(0, opts.primaryCount !== undefined ? opts.primaryCount : (this.cbdConfig ? this.cbdConfig.primaryCount : 1));
+      const secondaryCount = Math.max(0, opts.secondaryCount !== undefined ? opts.secondaryCount : (this.cbdConfig ? this.cbdConfig.secondaryCount : 2));
+      const rng = mulberry32(this.seed * 7919 + 41);
+      const centers = [];
+
+      const opennessScore = (x, y, checkR) => {
+        if (bayField && bayField.isRoadBlocked(x, y, 48)) return -1;
+        let ok = 0;
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          const sx = x + Math.cos(a) * checkR;
+          const sy = y + Math.sin(a) * checkR;
+          if (!bayField || !bayField.isRoadBlocked(sx, sy, 22)) ok++;
+        }
+        return ok;
+      };
+
+      const minDistToHubs = (x, y) => {
+        let best = Infinity;
+        for (let i = 0; i < hubs.length; i++) {
+          const d = Math.hypot(x - hubs[i].x, y - hubs[i].y);
+          if (d < best) best = d;
+        }
+        return best;
+      };
+
+      const baseAng = rng() * Math.PI * 2;
+
+      // 1. 主 CBD 核心（参数化 primaryCount，默认 1 座；r = 740~1020m，半径 ~360m，高开阔度、远离工业区）
+      for (let pi = 0; pi < primaryCount; pi++) {
+        let bestPrimary = null;
+        let bestPScore = -Infinity;
+        for (let ai = 0; ai < 36; ai++) {
+          const ang = baseAng + pi * 2.6 + (ai / 36) * Math.PI * 2;
+          for (const r of [820, 920, 740, 1020]) {
+            const x = Math.cos(ang) * r;
+            const y = Math.sin(ang) * r;
+            const open = opennessScore(x, y, 190);
+            if (open < 6) continue;
+            const hubD = minDistToHubs(x, y);
+            if (hubD < 400) continue;
+            let tooClose = false;
+            for (const c of centers) {
+              if (Math.hypot(x - c.x, y - c.y) < 920) { tooClose = true; break; }
+            }
+            if (tooClose) continue;
+            const score = open * 25 + Math.min(hubD, 900) * 0.12 - Math.abs(r - 860) * 0.08 + rng() * 6;
+            if (score > bestPScore) {
+              bestPScore = score;
+              bestPrimary = {
+                id: pi === 0 ? 'cbd_primary' : `cbd_primary_${pi + 1}`,
+                tier: 'primary',
+                label: pi === 0 ? '主CBD商务核' : `主CBD商务核#${pi + 1}`,
+                x: Math.round(x),
+                y: Math.round(y),
+                radius: 360,
+                p1: rng() * Math.PI * 2,
+                p2: rng() * Math.PI * 2,
+              };
+            }
+          }
+        }
+        if (bestPrimary) centers.push(bestPrimary);
+      }
+
+      // 2. 次级商务副中心（参数化 secondaryCount，默认 2 座；r = 1060~1480m，半径 ~245m，与已有中心间隔 >= 920m）
+      for (let si = 0; si < secondaryCount; si++) {
+        let bestSub = null;
+        let bestSScore = -Infinity;
+        for (let ai = 0; ai < 36; ai++) {
+          const ang = baseAng + 2.1 + si * 2.1 + (ai / 36) * Math.PI * 2;
+          for (const r of [1180, 1340, 1060, 1480]) {
+            const x = Math.cos(ang) * r;
+            const y = Math.sin(ang) * r;
+            const open = opennessScore(x, y, 150);
+            if (open < 5) continue;
+            const hubD = minDistToHubs(x, y);
+            if (hubD < 360) continue;
+            let tooClose = false;
+            for (const c of centers) {
+              if (Math.hypot(x - c.x, y - c.y) < 920) { tooClose = true; break; }
+            }
+            if (tooClose) continue;
+            const score = open * 22 + Math.min(hubD, 850) * 0.10 - Math.abs(r - 1240) * 0.06 + rng() * 6;
+            if (score > bestSScore) {
+              bestSScore = score;
+              bestSub = {
+                id: `cbd_sub_${si + 1}`,
+                tier: 'secondary',
+                label: `副CBD中心#${si + 1}`,
+                x: Math.round(x),
+                y: Math.round(y),
+                radius: 245,
+                p1: rng() * Math.PI * 2,
+                p2: rng() * Math.PI * 2,
+              };
+            }
+          }
+        }
+        if (bestSub) centers.push(bestSub);
+      }
+
+      // 3. 按主/副核加权分配独立配额权重（默认主核 58%，副核均分 42%），防止先被生长波命中的核心吃光全局配额
+      const pActual = centers.filter(c => c.tier === 'primary').length;
+      const sActual = centers.filter(c => c.tier === 'secondary').length;
+      const pShare = (pActual > 0 && sActual > 0)
+        ? (this.cbdConfig ? this.cbdConfig.primaryQuotaShare : 0.58)
+        : (pActual > 0 ? 1.0 : 0.0);
+      const sShare = 1.0 - pShare;
+      for (const c of centers) {
+        const w = c.tier === 'primary' ? (pShare / Math.max(1, pActual)) : (sShare / Math.max(1, sActual));
+        c.quotaWeight = Number(w.toFixed(4));
+      }
+
+      this.cbdCenters = centers;
+      return centers;
     }
 
     _registerOccupancy(grid, poly, bbox) {
@@ -533,6 +726,9 @@
         return false;
       };
 
+      // 临时候选 L3 支路列表（仅在 populateMacroBlock 落位建筑期间用于临街可达性校验，落位后再按真实建筑覆盖裁剪提交，彻底杜绝空白无房支路）
+      let activePlannedL3 = [];
+
       // 核心硬不变量：检查建筑多边形是否至少有一条边直接临近道路（距道路边线 <= maxSetbackM），彻底杜绝四面被包死的无路建筑！
       const hasDirectRoadAccess = (poly, maxSetbackM = 8.5) => {
         const n = poly.length;
@@ -546,15 +742,22 @@
               if (!arr) continue;
               for (let k = 0; k < arr.length; k++) {
                 const s = rawSegs[arr[k]];
-                if (s.noFrontage || s.isBlockStreet) continue;
+                if (s.noFrontage) continue;
                 const d = Math.sqrt(pointSegDistSq(mx, my, s.ax, s.ay, s.bx, s.by));
                 if (d - s.halfW <= maxSetbackM) return true;
               }
             }
           }
+          for (let k = 0; k < activePlannedL3.length; k++) {
+            const pl = activePlannedL3[k];
+            const d = Math.sqrt(pointSegDistSq(mx, my, pl.p0.x, pl.p0.y, pl.p1.x, pl.p1.y));
+            if (d - pl.halfW <= maxSetbackM) return true;
+          }
         }
         return false;
       };
+
+      const cbdCenters = this._ensureCbdCenters(hubs, bayField);
 
       const classifyZone = (cx, cy) => {
         let minHubD = Infinity;
@@ -564,10 +767,57 @@
           if (d < minHubD) { minHubD = d; nearestHub = hubs[i]; }
         }
         const dCore = Math.hypot(cx, cy);
-        const rZone = mulberry32(spatialHash(this.seed, cx * 0.05, cy * 0.05, 17))();
-        if (minHubD < 320) return { zone: 'industrial', hub: nearestHub, minHubD };
-        if (dCore < 1380 && rZone < 0.46) return { zone: 'commercial', hub: nearestHub, minHubD, ring: 'cbd_paris' };
-        return { zone: 'residential', hub: nearestHub, minHubD, ring: dCore < 720 ? 'seam_london' : (dCore < 1820 ? 'slab_moscow' : 'suburb_us') };
+        if (minHubD < 320) {
+          return { zone: 'industrial', hub: nearestHub, minHubD, ring: 'industrial', cbdIntensity: 0 };
+        }
+
+        // 多核成片商务区判定（距离衰减 + 低频平滑有机边界 + 全城人口/建筑比例上限 16%）
+        let bestCbd = null;
+        let bestNormD = Infinity;
+        for (let i = 0; i < cbdCenters.length; i++) {
+          const c = cbdCenters[i];
+          const dx = cx - c.x, dy = cy - c.y;
+          const dist = Math.hypot(dx, dy);
+          const ang = Math.atan2(dy, dx);
+          const effR = c.radius * (1.0 + 0.14 * Math.sin(3 * ang + c.p1) + 0.08 * Math.cos(5 * ang + c.p2));
+          const nd = dist / Math.max(80, effR);
+          if (nd < bestNormD) {
+            bestNormD = nd;
+            bestCbd = c;
+          }
+        }
+
+        if (bestCbd && bestNormD <= 1.0 && dCore >= 420) {
+          const cbdIntensity = Math.max(0.18, Math.min(1.0, 1.0 - bestNormD * 0.78));
+          const totalMod = this.buildings.length;
+          const totalCbdCap = Math.max(380, Math.floor(totalMod * (this.cbdConfig ? this.cbdConfig.totalCbdShareCap : 0.16)));
+          const totalCoreCap = Math.max(520, Math.floor(totalMod * (this.cbdConfig ? this.cbdConfig.totalCoreShareCap : 0.20)));
+          const weight = bestCbd.quotaWeight || (1 / Math.max(1, cbdCenters.length));
+          const coreCap = Math.max(bestCbd.tier === 'primary' ? 220 : 120, Math.floor(totalCbdCap * weight));
+          const coreInnerCap = Math.max(bestCbd.tier === 'primary' ? 300 : 165, Math.floor(totalCoreCap * weight));
+          const coreCount = this._cbdCountsByCore.get(bestCbd.id) || 0;
+          // 分核独立配额：防止先被生长波命中的单个核心吃光全城配额饿死副中心，同时保留内核（cbdIntensity >= 0.52）连片完整
+          const allowCbd = (cbdIntensity >= 0.52 && coreCount < coreInnerCap) || (coreCount < coreCap);
+          if (allowCbd) {
+            return {
+              zone: 'commercial',
+              hub: nearestHub,
+              minHubD,
+              ring: 'cbd_paris',
+              cbdCoreId: bestCbd.id,
+              cbdTier: bestCbd.tier,
+              cbdIntensity: Number(cbdIntensity.toFixed(4)),
+            };
+          }
+        }
+
+        return {
+          zone: 'residential',
+          hub: nearestHub,
+          minHubD,
+          ring: (isInsideMedievalCore && isInsideMedievalCore(cx, cy, 145)) ? 'seam_london' : (dCore < 1820 ? 'slab_moscow' : 'suburb_us'),
+          cbdIntensity: 0,
+        };
       };
 
       const isAreaSettled = (cx, cy, zoneInfo, extraDelay = 0) => {
@@ -575,7 +825,7 @@
         return modernWaveT >= 0.165 + extraDelay * 0.25;
       };
 
-      const tryCommitBuilding = (poly, zone, minGap = 1.2, fabricRing = null, allowRetryInset = true) => {
+      const tryCommitBuilding = (poly, zone, minGap = 1.2, fabricRing = null, allowRetryInset = true, cbdMeta = null) => {
         if (!poly || poly.length < 3) return false;
         const isDense = fabricRing === 'seam_london' || fabricRing === 'cbd_paris' || fabricRing === 'slab_moscow' || fabricRing === 'industrial';
         const area = Math.abs(polySignedArea(poly));
@@ -614,7 +864,11 @@
         if (hitRoadEdge) {
           if (isDense && allowRetryInset && area > 110) {
             const shrunk = safeInsetPolygon(poly, 1.0);
-            if (shrunk.length >= 3) return tryCommitBuilding(shrunk, zone, minGap, fabricRing, false);
+            if (shrunk.length >= 3 && tryCommitBuilding(shrunk, zone, minGap, fabricRing, false, cbdMeta)) return true;
+            if (area > 180) {
+              const shrunk2 = safeInsetPolygon(poly, 2.2);
+              if (shrunk2.length >= 3) return tryCommitBuilding(shrunk2, zone, minGap, fabricRing, false, cbdMeta);
+            }
           }
           return false;
         }
@@ -623,22 +877,52 @@
         if (this._overlapsGrid(this._occGrid, poly, bbox, minGap)) {
           if (isDense && allowRetryInset && area > 120) {
             const shrunk = safeInsetPolygon(poly, 0.75);
-            if (shrunk.length >= 3) return tryCommitBuilding(shrunk, zone, minGap, fabricRing, false);
+            if (shrunk.length >= 3) return tryCommitBuilding(shrunk, zone, minGap, fabricRing, false, cbdMeta);
           }
           return false;
         }
 
         const shade = mulberry32(spatialHash(this.seed, c.x, c.y, 99))();
         this._registerOccupancy(this._occGrid, poly, bbox);
+        const effRing = fabricRing || zone;
+        const isCbd = effRing === 'cbd_paris';
+        const cbdCoreId = isCbd && cbdMeta && cbdMeta.cbdCoreId ? cbdMeta.cbdCoreId : null;
+        const cbdTier = isCbd && cbdMeta && cbdMeta.cbdTier ? cbdMeta.cbdTier : null;
+        let cbdIntensity = 0;
+        if (isCbd) {
+          if (cbdCoreId) {
+            const coreObj = cbdCenters.find(item => item.id === cbdCoreId);
+            if (coreObj) {
+              const dxC = c.x - coreObj.x, dyC = c.y - coreObj.y;
+              const distC = Math.hypot(dxC, dyC);
+              const angC = Math.atan2(dyC, dxC);
+              const effRC = coreObj.radius * (1.0 + 0.14 * Math.sin(3 * angC + coreObj.p1) + 0.08 * Math.cos(5 * angC + coreObj.p2));
+              const ndC = distC / Math.max(80, effRC);
+              cbdIntensity = Number(Math.max(0.18, Math.min(1.0, 1.0 - ndC * 0.78)).toFixed(4));
+            }
+          }
+          if (cbdIntensity <= 0) {
+            cbdIntensity = (cbdMeta && typeof cbdMeta.cbdIntensity === 'number' && cbdMeta.cbdIntensity > 0)
+              ? Number(cbdMeta.cbdIntensity.toFixed(4))
+              : 0.5;
+          }
+          this._cbdBldgCount++;
+          if (cbdCoreId) {
+            this._cbdCountsByCore.set(cbdCoreId, (this._cbdCountsByCore.get(cbdCoreId) || 0) + 1);
+          }
+        }
         this.buildings.push({
           poly,
           cx: c.x,
           cy: c.y,
           area,
           zone,
-          ring: fabricRing || zone,
+          ring: effRing,
           shade,
           birthWaveT: modernWaveT,
+          cbdIntensity,
+          cbdCoreId,
+          cbdTier,
         });
         return true;
       };
@@ -741,7 +1025,7 @@
           const cycle = [];
           let curU = u, curV = v;
           let closed = false;
-          for (let guard = 0; guard < 42; guard++) {
+          for (let guard = 0; guard < 88; guard++) {
             const k = `${curU}>${curV}`;
             if (visitedHE.has(k)) break;
             visitedHE.add(k);
@@ -756,7 +1040,7 @@
             if (curU === u && curV === v) { closed = true; break; }
           }
 
-          if (!closed || cycle.length < 3 || cycle.length > 34) continue;
+          if (!closed || cycle.length < 3 || cycle.length > 80) continue;
           const poly = cycle.map(id => ({ x: verts[id].x, y: verts[id].y }));
           const signedA = polySignedArea(poly);
           const maxBlockArea = 160000;
@@ -794,7 +1078,7 @@
           const sx = p0.x + (p1.x - p0.x) * t;
           const sy = p0.y + (p1.y - p0.y) * t;
           if (bayField && bayField.isRoadBlocked(sx, sy, 2.5)) return false;
-          if (isInsideMedievalCore && isInsideMedievalCore(sx, sy, 14)) return false;
+          if (isInsideMedievalCore && isInsideMedievalCore(sx, sy, 6)) return false;
           if (this._pointInAnyPark(sx, sy)) return false;
         }
         if (this._roadStripHitsOccupancy(p0, p1, Math.max(2.0, roadW * 0.40))) return false;
@@ -826,16 +1110,57 @@
         const ring = zoneInfo.ring || (zone === 'industrial' ? 'industrial' : (dCore < 640 ? 'seam_london' : (zone === 'commercial' && dCore < 960 ? 'cbd_paris' : (dCore < 1180 ? 'slab_moscow' : 'suburb_us'))));
         const isDenseCore = ring === 'seam_london' || ring === 'cbd_paris';
 
-        // 避开外围 L1/L2 道路半宽（L2 halfW=4.1m，取 4.4m 内缩刚好齐平人行道边线）
-        const insetAmt = ring === 'suburb_us' ? 4.8 : (ring === 'industrial' ? 5.2 : 4.3);
-        const insetPoly = safeInsetPolygon(blockPoly, insetAmt);
+        // v4.5.2 按街区每条边实际相邻道路半宽动态退界（L1主干道退7.05m、L2次干道退4.75m、高速退13.8m），根治整列建筑撞主干道被砍空！
+        const baseInset = ring === 'suburb_us' ? 4.8 : (ring === 'industrial' ? 5.2 : 4.3);
+        const edgeInsets = [];
+        for (let ei = 0; ei < blockPoly.length; ei++) {
+          const ea = blockPoly[ei], eb = blockPoly[(ei + 1) % blockPoly.length];
+          let maxHalfW = 0;
+          for (const frac of [0.25, 0.5, 0.75]) {
+            const emx = ea.x + (eb.x - ea.x) * frac;
+            const emy = ea.y + (eb.y - ea.y) * frac;
+            const egx = Math.floor(emx / cell), egy = Math.floor(emy / cell);
+            for (let dx = -1; dx <= 1; dx++) {
+              for (let dy = -1; dy <= 1; dy++) {
+                const arr = segGrid.get(`${egx + dx},${egy + dy}`);
+                if (!arr) continue;
+                for (let k = 0; k < arr.length; k++) {
+                  const s = rawSegs[arr[k]];
+                  if (s.isBlockStreet) continue;
+                  const d2 = pointSegDistSq(emx, emy, s.ax, s.ay, s.bx, s.by);
+                  const thresh = s.halfW + 4.5;
+                  if (d2 <= thresh * thresh && s.halfW > maxHalfW) {
+                    maxHalfW = s.halfW;
+                  }
+                }
+              }
+            }
+          }
+          edgeInsets.push(Math.max(baseInset, maxHalfW + 0.75));
+        }
+        const insetPoly = safeInsetPolygonPerEdge(blockPoly, edgeInsets);
         const insetArea = insetPoly.length >= 3 ? Math.abs(polySignedArea(insetPoly)) : 0;
         if (insetPoly.length < 3 || insetArea < 110) return;
 
-        // 密集主城区与中环板楼小区统一铺设 L4 灰色人行广场基底
-        if (isDenseCore || (ring === 'slab_moscow' && dCore < 1680)) {
+        // v4.5 按分区分层铺设硬质水泥/石材基底（彻底告别住宅区全量铺水泥）：
+        // - cbd_paris（成片商务核）：全街区硬质石材广场基底；
+        // - industrial（工业区）：工业混凝土装卸/堆场硬地；
+        // - seam_london（老城交界住宅）：仅 ~14% 临街商业/枢纽口袋广场铺硬地，其余院落保留自然草地衔接老城；
+        // - slab_moscow（中环板楼小区）：回归草地+绿化中庭基底，仅 ~9% 关键节点设社区硬质小广场；
+        // - suburb_us（低密郊区）：0% 整块水泥，保留纯自然草地庭院。
+        let plazaKind = null;
+        if (ring === 'cbd_paris') {
+          plazaKind = 'cbd_plaza';
+        } else if (ring === 'industrial') {
+          plazaKind = 'industrial_yard';
+        } else if (ring === 'seam_london') {
+          if (insetArea < 4200 && rng() < 0.14) plazaKind = 'pocket_plaza';
+        } else if (ring === 'slab_moscow' && dCore < 1680) {
+          if (insetArea < 5200 && rng() < 0.09) plazaKind = 'civic_plaza';
+        }
+        if (plazaKind) {
           this.plazas.push({
-            poly: insetPoly, cx: bc.x, cy: bc.y, area: insetArea, ring, birthWaveT: modernWaveT,
+            poly: insetPoly, cx: bc.x, cy: bc.y, area: insetArea, ring, kind: plazaKind, birthWaveT: modernWaveT,
           });
         }
 
@@ -921,23 +1246,29 @@
         const totalRoadsU = (nCols - 1) * cfg.crossW;
         const colSpanU = (lenU - totalRoadsU) / nCols;
 
-        // 2. 先提交「行间/列间自然通道」为正式 L3 支路（它们严格位于建筑带之外的净空通道，0% 穿楼！）
+        // 2. 先规划「行间/列间自然通道」候选弦段（暂不落盘，先让建筑带落位，再按实际落位建筑覆盖度裁剪提交，彻底杜绝空地画裸路！）
         const uCenter = (uMin + uMax) * 0.5;
         const vCenter = (vMin + vMax) * 0.5;
+        const plannedChords = [];
+        const planChord = (ox, oy, nx, ny, tx, ty, roadW) => {
+          const chord = clipLineToPolyChord(blockPoly, ox, oy, nx, ny, tx, ty);
+          if (!chord) return;
+          const [p0, p1] = chord;
+          if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 16) return;
+          plannedChords.push({ p0, p1, roadW, halfW: roadW * 0.5 });
+        };
         for (let bi = 1; bi < nBands; bi++) {
           const vRoad = vOffset + bi * clampedBandD + (bi - 0.5) * cfg.roadW;
-          const ox = uCenter * ux + vRoad * vx;
-          const oy = uCenter * uy + vRoad * vy;
-          emitBlockL3Street(blockPoly, ox, oy, vx, vy, ux, uy, cfg.roadW, ring);
+          planChord(uCenter * ux + vRoad * vx, uCenter * uy + vRoad * vy, vx, vy, ux, uy, cfg.roadW);
         }
         for (let ci = 1; ci < nCols; ci++) {
           const uRoad = uMin + ci * colSpanU + (ci - 0.5) * cfg.crossW;
-          const ox = uRoad * ux + vCenter * vx;
-          const oy = uRoad * uy + vCenter * vy;
-          emitBlockL3Street(blockPoly, ox, oy, ux, uy, vx, vy, cfg.crossW, ring);
+          planChord(uRoad * ux + vCenter * vx, uRoad * uy + vCenter * vy, ux, uy, vx, vy, cfg.crossW);
         }
+        activePlannedL3 = plannedChords;
 
-        // 3. 在每个已被 L1/L2/L3 完整围合的建筑带内，按分区尺度直接裁切落位建筑（贴合弯路边界、无缝咬合）
+        // 3. 在每个已被 L1/L2/候选L3 围合的建筑带内，按分区尺度裁切落位建筑（贴合弯路边界、无缝咬合）
+        const bldgStartIdx = this.buildings.length;
         for (let bi = 0; bi < nBands; bi++) {
           const bandV0 = vOffset + bi * (clampedBandD + cfg.roadW);
           const bandV1 = bandV0 + clampedBandD;
@@ -971,11 +1302,71 @@
                 const curb = 0.45;
                 const bPoly = clipPolyBox(insetPoly, ux, uy, vx, vy, u0 + (ci > 0 ? curb : 0), u1 - (ci < nCols - 1 ? curb : 0), va + curb, vb - curb);
                 if (bPoly.length >= 3) {
-                  tryCommitBuilding(bPoly, zone, cfg.minG, ring);
+                  tryCommitBuilding(bPoly, zone, cfg.minG, ring, true, zoneInfo);
                 }
               }
             }
           }
+        }
+        activePlannedL3 = [];
+
+        // 4. 建筑落位完成后，仅对真正有建筑紧邻的有效区段提交 L3 支路（自动裁掉楔形空地上的裸路尾巴！）
+        const blockBldgs = this.buildings.slice(bldgStartIdx);
+        for (let pi = 0; pi < plannedChords.length; pi++) {
+          const ch = plannedChords[pi];
+          const dx = ch.p1.x - ch.p0.x, dy = ch.p1.y - ch.p0.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 16 || blockBldgs.length === 0) continue;
+          const dirX = dx / len, dirY = dy / len;
+          const reach = ch.halfW + Math.max(14, cfg.singleD * 0.85);
+          let minProj = Infinity, maxProj = -Infinity, servedCnt = 0;
+          for (let k = 0; k < blockBldgs.length; k++) {
+            const b = blockBldgs[k];
+            const d2 = pointSegDistSq(b.cx, b.cy, ch.p0.x, ch.p0.y, ch.p1.x, ch.p1.y);
+            if (d2 <= reach * reach) {
+              servedCnt++;
+              // Project building vertices onto the chord so the road spans the full built frontage
+              for (let vi = 0; vi < b.poly.length; vi++) {
+                const pr = (b.poly[vi].x - ch.p0.x) * dirX + (b.poly[vi].y - ch.p0.y) * dirY;
+                if (pr < minProj) minProj = pr;
+                if (pr > maxProj) maxProj = pr;
+              }
+            }
+          }
+          if (servedCnt === 0) continue;
+          // Snap to outer road endpoint if built frontage reaches within 22m of it; otherwise trim empty tail!
+          const s0 = minProj <= 22 ? 0 : Math.max(0, minProj - 2);
+          const s1 = (len - maxProj) <= 22 ? len : Math.min(len, maxProj + 2);
+          if (s1 - s0 < 14) continue;
+          const tp0 = { x: ch.p0.x + dirX * s0, y: ch.p0.y + dirY * s0 };
+          const tp1 = { x: ch.p0.x + dirX * s1, y: ch.p0.y + dirY * s1 };
+          // Validate terrain/occupancy and push trimmed L3 street
+          const tLen = s1 - s0;
+          const samples = Math.max(3, Math.ceil(tLen / 12));
+          let blocked = false;
+          for (let si = 1; si < samples; si++) {
+            const frac = si / samples;
+            const sx = tp0.x + (tp1.x - tp0.x) * frac;
+            const sy = tp0.y + (tp1.y - tp0.y) * frac;
+            if ((bayField && bayField.isRoadBlocked(sx, sy, 2.5)) ||
+                (isInsideMedievalCore && isInsideMedievalCore(sx, sy, 6)) ||
+                this._pointInAnyPark(sx, sy)) { blocked = true; break; }
+          }
+          if (blocked || this._roadStripHitsOccupancy(tp0, tp1, Math.max(2.0, ch.roadW * 0.40))) continue;
+          minorRoads.push({
+            pts: [tp0, tp1],
+            tier: 'minor',
+            isBlockStreet: true,
+            roadStyle: ring || 'residential',
+            roadWidth: ch.roadW,
+            _segBornSteps: [modernStepCount],
+          });
+          indexSeg({
+            ax: tp0.x, ay: tp0.y, bx: tp1.x, by: tp1.y,
+            tier: 'minor', halfW: ch.roadW * 0.5,
+            segBornStep: modernStepCount, roadPtsLen: 4, isBlockStreet: true,
+          });
+          this.blockStreetsAdded++;
         }
       };
 
@@ -1070,13 +1461,14 @@
               ];
             };
             const minG = isDenseF ? 0.10 : (fRing === 'slab_moscow' ? 0.8 : (zoneInfo.zone === 'industrial' ? 2.0 : 1.9));
-            const ok = tryCommitBuilding(mkRect(cx, cy, bw, bd), zoneInfo.zone, minG, fRing);
+            const cbdMeta = fRing === 'cbd_paris' ? zoneInfo : null;
+            const ok = tryCommitBuilding(mkRect(cx, cy, bw, bd), zoneInfo.zone, minG, fRing, true, cbdMeta);
             // 密集区若整条贴建受弯角/邻房碰撞，自动拆成左右半幅贴建填缝，杜绝无路白洞！
             if (!ok && isDenseF && bw >= 14) {
               const halfW = bw * 0.48;
               const shift = bw * 0.255;
-              tryCommitBuilding(mkRect(cx - ux * shift, cy - uy * shift, halfW, bd * 0.88), zoneInfo.zone, 0.10, fRing);
-              tryCommitBuilding(mkRect(cx + ux * shift, cy + uy * shift, halfW, bd * 0.88), zoneInfo.zone, 0.10, fRing);
+              tryCommitBuilding(mkRect(cx - ux * shift, cy - uy * shift, halfW, bd * 0.88), zoneInfo.zone, 0.10, fRing, true, cbdMeta);
+              tryCommitBuilding(mkRect(cx + ux * shift, cy + uy * shift, halfW, bd * 0.88), zoneInfo.zone, 0.10, fRing, true, cbdMeta);
             }
           }
         }
