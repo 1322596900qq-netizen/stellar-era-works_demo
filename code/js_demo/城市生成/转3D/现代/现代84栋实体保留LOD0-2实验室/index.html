@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>现代 84 栋建筑 · 实体保留 LOD0–LOD2 抽稀实验室</title>
+  <title>现代 84 栋建筑 · 实体保留 LOD0–LOD2 抽稀实验室 v2</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -26,11 +26,17 @@
 
     <div class="panel-body">
       <section class="block">
-        <div class="block-title">LOD 层级切换（严格 3 级）</div>
+        <div class="block-title">全库 84 栋实体保留 KPI（零实体删除）</div>
+        <div id="global-kpi" class="kpi-box">正在统计全库 252 个 GLB...</div>
+      </section>
+
+      <section class="block">
+        <div class="block-title">LOD 层级切换（严格 3 级 + 三级并排对比）</div>
         <div id="lod-group" class="btn-row">
           <button class="seg-btn active" data-lod="0">LOD0 原始</button>
           <button class="seg-btn" data-lod="1">LOD1 抽稀</button>
           <button class="seg-btn" data-lod="2">LOD2 远距</button>
+          <button class="seg-btn" data-lod="compare">并排对比</button>
           <button class="seg-btn" data-lod="auto">自动距离</button>
         </div>
       </section>

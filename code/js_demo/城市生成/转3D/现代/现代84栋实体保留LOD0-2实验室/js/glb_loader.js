@@ -37,20 +37,53 @@
       const pbr = m.pbrMetallicRoughness || {};
       const bc = pbr.baseColorFactor || [0.8, 0.8, 0.8, 1.0];
       const em = m.emissiveFactor || [0, 0, 0];
+      const nameLower = (m.name || '').toLowerCase();
+      const roughness = pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : 0.72;
+      const metalness = pbr.metallicFactor !== undefined ? pbr.metallicFactor : 0.15;
+
+      const isGlass = nameLower.includes('glass') || nameLower.includes('water') || nameLower.includes('solar');
+      const isMetal = nameLower.includes('steel') || nameLower.includes('metal') || nameLower.includes('bronze') || nameLower.includes('chrome') || metalness >= 0.55;
+      const isNeon = nameLower.includes('neon') || (em[0] + em[1] + em[2]) > 0.35;
+
+      // glTF 2.0 baseColorFactor & emissiveFactor are ALREADY Linear RGB.
+      // With renderer.outputEncoding = sRGBEncoding + procedural HDR sky PMREM scene.environment,
+      // glass reflects bright daylight sky and silver/bronze metals gleam naturally instead of turning black.
+      let envIntensity = 0.48;
+      let effMetalness = metalness;
+      let effRoughness = roughness;
+      const col = new THREE.Color(bc[0], bc[1], bc[2]);
+
+      if (isGlass) {
+        envIntensity = 1.55;
+        // Architectural curtain-wall & window glass needs subtle sky-reflection boost
+        // so low-luminance linear blue tint reads as crisp daylight glass instead of dark navy.
+        effMetalness = Math.max(metalness, 0.32);
+        effRoughness = Math.min(roughness, 0.14);
+      } else if (isMetal) {
+        envIntensity = 1.18;
+      } else if (isNeon) {
+        envIntensity = 0.35;
+      }
+
       const mat = new THREE.MeshStandardMaterial({
         name: m.name || '',
-        color: new THREE.Color(bc[0], bc[1], bc[2]),
-        roughness: pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : 0.72,
-        metalness: pbr.metallicFactor !== undefined ? pbr.metallicFactor : 0.15,
+        color: col,
+        roughness: effRoughness,
+        metalness: effMetalness,
+        envMapIntensity: envIntensity,
         emissive: new THREE.Color(em[0], em[1], em[2]),
-        emissiveIntensity: (em[0] + em[1] + em[2]) > 0 ? 1.0 : 0.0,
+        emissiveIntensity: (em[0] + em[1] + em[2]) > 0 ? 1.15 : 0.0,
         transparent: m.alphaMode === 'BLEND' || bc[3] < 0.99,
         opacity: bc[3],
         side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
       });
       return mat;
     });
-    const fallbackMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 });
+    const fallbackMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0xcbd5e1).convertSRGBToLinear(),
+      roughness: 0.75,
+      envMapIntensity: 0.45,
+    });
 
     const meshProtos = (gltf.meshes || []).map((meshDef) => {
       const prims = meshDef.primitives.map((p) => {

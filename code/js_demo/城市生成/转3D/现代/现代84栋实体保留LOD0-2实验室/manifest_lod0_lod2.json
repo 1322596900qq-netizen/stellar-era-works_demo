@@ -2,11 +2,15 @@
   "version": "v1.0_entity_preserving_lod",
   "totalBuildings": 84,
   "summary": {
+    "totalBuildings": 84,
     "lod0TotalTris": 135738,
-    "lod1TotalTris": 58656,
-    "lod2TotalTris": 43814,
-    "lod1OverallReductionPct": 56.8,
-    "lod2OverallReductionPct": 67.7
+    "lod1TotalTris": 43922,
+    "lod2TotalTris": 25334,
+    "lod1ReductionPct": 67.6,
+    "lod2ReductionPct": 81.3,
+    "entityRetentionPct": 100.0,
+    "buildingsLod1Ge50": 77,
+    "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
   },
   "assets": [
     {
@@ -27,15 +31,17 @@
       },
       "lod": {
         "lod0Tris": 884,
-        "lod1Tris": 396,
-        "lod2Tris": 346,
-        "lod1ReductionPct": 55.2,
-        "lod2ReductionPct": 60.9,
+        "lod1Tris": 344,
+        "lod2Tris": 212,
+        "lod1ReductionPct": 61.1,
+        "lod2ReductionPct": 76.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 53,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -56,15 +62,17 @@
       },
       "lod": {
         "lod0Tris": 4092,
-        "lod1Tris": 1804,
-        "lod2Tris": 1428,
-        "lod1ReductionPct": 55.9,
-        "lod2ReductionPct": 65.1,
+        "lod1Tris": 1086,
+        "lod2Tris": 656,
+        "lod1ReductionPct": 73.5,
+        "lod2ReductionPct": 84.0,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 134,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -85,15 +93,17 @@
       },
       "lod": {
         "lod0Tris": 4996,
-        "lod1Tris": 2222,
-        "lod2Tris": 1868,
-        "lod1ReductionPct": 55.5,
-        "lod2ReductionPct": 62.6,
+        "lod1Tris": 1408,
+        "lod2Tris": 762,
+        "lod1ReductionPct": 71.8,
+        "lod2ReductionPct": 84.7,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 184,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -114,15 +124,17 @@
       },
       "lod": {
         "lod0Tris": 7252,
-        "lod1Tris": 1908,
-        "lod2Tris": 926,
-        "lod1ReductionPct": 73.7,
-        "lod2ReductionPct": 87.2,
+        "lod1Tris": 1552,
+        "lod2Tris": 649,
+        "lod1ReductionPct": 78.6,
+        "lod2ReductionPct": 91.1,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 35,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -143,15 +155,17 @@
       },
       "lod": {
         "lod0Tris": 1554,
-        "lod1Tris": 858,
-        "lod2Tris": 732,
-        "lod1ReductionPct": 44.8,
-        "lod2ReductionPct": 52.9,
+        "lod1Tris": 502,
+        "lod2Tris": 282,
+        "lod1ReductionPct": 67.7,
+        "lod2ReductionPct": 81.9,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 50,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -172,15 +186,17 @@
       },
       "lod": {
         "lod0Tris": 1180,
-        "lod1Tris": 692,
-        "lod2Tris": 564,
-        "lod1ReductionPct": 41.4,
-        "lod2ReductionPct": 52.2,
+        "lod1Tris": 558,
+        "lod2Tris": 448,
+        "lod1ReductionPct": 52.7,
+        "lod2ReductionPct": 62.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -201,15 +217,17 @@
       },
       "lod": {
         "lod0Tris": 304,
-        "lod1Tris": 184,
-        "lod2Tris": 154,
-        "lod1ReductionPct": 39.5,
-        "lod2ReductionPct": 49.3,
+        "lod1Tris": 148,
+        "lod2Tris": 118,
+        "lod1ReductionPct": 51.3,
+        "lod2ReductionPct": 61.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 24,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -230,15 +248,17 @@
       },
       "lod": {
         "lod0Tris": 1084,
-        "lod1Tris": 572,
-        "lod2Tris": 500,
-        "lod1ReductionPct": 47.2,
-        "lod2ReductionPct": 53.9,
+        "lod1Tris": 394,
+        "lod2Tris": 212,
+        "lod1ReductionPct": 63.7,
+        "lod2ReductionPct": 80.4,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 56,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -259,15 +279,17 @@
       },
       "lod": {
         "lod0Tris": 2124,
-        "lod1Tris": 810,
-        "lod2Tris": 494,
-        "lod1ReductionPct": 61.9,
-        "lod2ReductionPct": 76.7,
+        "lod1Tris": 636,
+        "lod2Tris": 266,
+        "lod1ReductionPct": 70.1,
+        "lod2ReductionPct": 87.5,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -288,15 +310,17 @@
       },
       "lod": {
         "lod0Tris": 688,
-        "lod1Tris": 322,
-        "lod2Tris": 262,
-        "lod1ReductionPct": 53.2,
-        "lod2ReductionPct": 61.9,
+        "lod1Tris": 288,
+        "lod2Tris": 234,
+        "lod1ReductionPct": 58.1,
+        "lod2ReductionPct": 66.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 35,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -317,15 +341,17 @@
       },
       "lod": {
         "lod0Tris": 1560,
-        "lod1Tris": 656,
-        "lod2Tris": 398,
-        "lod1ReductionPct": 57.9,
-        "lod2ReductionPct": 74.5,
+        "lod1Tris": 484,
+        "lod2Tris": 204,
+        "lod1ReductionPct": 69.0,
+        "lod2ReductionPct": 86.9,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 27,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -346,15 +372,17 @@
       },
       "lod": {
         "lod0Tris": 6072,
-        "lod1Tris": 1556,
-        "lod2Tris": 786,
-        "lod1ReductionPct": 74.4,
-        "lod2ReductionPct": 87.1,
+        "lod1Tris": 1324,
+        "lod2Tris": 474,
+        "lod1ReductionPct": 78.2,
+        "lod2ReductionPct": 92.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 62,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -375,15 +403,17 @@
       },
       "lod": {
         "lod0Tris": 708,
-        "lod1Tris": 524,
-        "lod2Tris": 478,
-        "lod1ReductionPct": 26.0,
-        "lod2ReductionPct": 32.5,
+        "lod1Tris": 412,
+        "lod2Tris": 326,
+        "lod1ReductionPct": 41.8,
+        "lod2ReductionPct": 54.0,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 41,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -404,15 +434,17 @@
       },
       "lod": {
         "lod0Tris": 684,
-        "lod1Tris": 346,
-        "lod2Tris": 272,
-        "lod1ReductionPct": 49.4,
-        "lod2ReductionPct": 60.2,
+        "lod1Tris": 267,
+        "lod2Tris": 139,
+        "lod1ReductionPct": 61.0,
+        "lod2ReductionPct": 79.7,
         "distances": [
           0,
           210,
           380
-        ]
+        ],
+        "entityNodes": 36,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -433,15 +465,17 @@
       },
       "lod": {
         "lod0Tris": 760,
-        "lod1Tris": 448,
-        "lod2Tris": 426,
-        "lod1ReductionPct": 41.1,
-        "lod2ReductionPct": 43.9,
+        "lod1Tris": 386,
+        "lod2Tris": 304,
+        "lod1ReductionPct": 49.2,
+        "lod2ReductionPct": 60.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -462,15 +496,17 @@
       },
       "lod": {
         "lod0Tris": 732,
-        "lod1Tris": 500,
-        "lod2Tris": 476,
-        "lod1ReductionPct": 31.7,
-        "lod2ReductionPct": 35.0,
+        "lod1Tris": 450,
+        "lod2Tris": 330,
+        "lod1ReductionPct": 38.5,
+        "lod2ReductionPct": 54.9,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 57,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -491,15 +527,17 @@
       },
       "lod": {
         "lod0Tris": 336,
-        "lod1Tris": 200,
-        "lod2Tris": 166,
-        "lod1ReductionPct": 40.5,
-        "lod2ReductionPct": 50.6,
+        "lod1Tris": 180,
+        "lod2Tris": 146,
+        "lod1ReductionPct": 46.4,
+        "lod2ReductionPct": 56.5,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -520,15 +558,17 @@
       },
       "lod": {
         "lod0Tris": 2748,
-        "lod1Tris": 1068,
-        "lod2Tris": 632,
-        "lod1ReductionPct": 61.1,
-        "lod2ReductionPct": 77.0,
+        "lod1Tris": 882,
+        "lod2Tris": 442,
+        "lod1ReductionPct": 67.9,
+        "lod2ReductionPct": 83.9,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 46,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -549,15 +589,17 @@
       },
       "lod": {
         "lod0Tris": 1100,
-        "lod1Tris": 512,
-        "lod2Tris": 386,
-        "lod1ReductionPct": 53.5,
-        "lod2ReductionPct": 64.9,
+        "lod1Tris": 376,
+        "lod2Tris": 256,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 76.7,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -578,15 +620,17 @@
       },
       "lod": {
         "lod0Tris": 964,
-        "lod1Tris": 560,
-        "lod2Tris": 484,
-        "lod1ReductionPct": 41.9,
-        "lod2ReductionPct": 49.8,
+        "lod1Tris": 350,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 63.7,
+        "lod2ReductionPct": 79.5,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 51,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -607,15 +651,17 @@
       },
       "lod": {
         "lod0Tris": 392,
-        "lod1Tris": 280,
-        "lod2Tris": 272,
-        "lod1ReductionPct": 28.6,
-        "lod2ReductionPct": 30.6,
+        "lod1Tris": 238,
+        "lod2Tris": 202,
+        "lod1ReductionPct": 39.3,
+        "lod2ReductionPct": 48.5,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 30,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -636,15 +682,17 @@
       },
       "lod": {
         "lod0Tris": 464,
-        "lod1Tris": 262,
-        "lod2Tris": 210,
-        "lod1ReductionPct": 43.5,
-        "lod2ReductionPct": 54.7,
+        "lod1Tris": 188,
+        "lod2Tris": 120,
+        "lod1ReductionPct": 59.5,
+        "lod2ReductionPct": 74.1,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -665,15 +713,17 @@
       },
       "lod": {
         "lod0Tris": 1260,
-        "lod1Tris": 514,
-        "lod2Tris": 338,
-        "lod1ReductionPct": 59.2,
-        "lod2ReductionPct": 73.2,
+        "lod1Tris": 466,
+        "lod2Tris": 300,
+        "lod1ReductionPct": 63.0,
+        "lod2ReductionPct": 76.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 34,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -694,15 +744,17 @@
       },
       "lod": {
         "lod0Tris": 6012,
-        "lod1Tris": 1756,
-        "lod2Tris": 832,
-        "lod1ReductionPct": 70.8,
-        "lod2ReductionPct": 86.2,
+        "lod1Tris": 1416,
+        "lod2Tris": 540,
+        "lod1ReductionPct": 76.4,
+        "lod2ReductionPct": 91.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 47,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -723,15 +775,17 @@
       },
       "lod": {
         "lod0Tris": 2132,
-        "lod1Tris": 830,
-        "lod2Tris": 528,
-        "lod1ReductionPct": 61.1,
-        "lod2ReductionPct": 75.2,
+        "lod1Tris": 742,
+        "lod2Tris": 422,
+        "lod1ReductionPct": 65.2,
+        "lod2ReductionPct": 80.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 58,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -752,15 +806,17 @@
       },
       "lod": {
         "lod0Tris": 1864,
-        "lod1Tris": 764,
-        "lod2Tris": 490,
-        "lod1ReductionPct": 59.0,
-        "lod2ReductionPct": 73.7,
+        "lod1Tris": 498,
+        "lod2Tris": 245,
+        "lod1ReductionPct": 73.3,
+        "lod2ReductionPct": 86.9,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 31,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -781,15 +837,17 @@
       },
       "lod": {
         "lod0Tris": 988,
-        "lod1Tris": 404,
-        "lod2Tris": 334,
-        "lod1ReductionPct": 59.1,
-        "lod2ReductionPct": 66.2,
+        "lod1Tris": 324,
+        "lod2Tris": 166,
+        "lod1ReductionPct": 67.2,
+        "lod2ReductionPct": 83.2,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 43,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -810,15 +868,17 @@
       },
       "lod": {
         "lod0Tris": 1292,
-        "lod1Tris": 752,
-        "lod2Tris": 664,
-        "lod1ReductionPct": 41.8,
-        "lod2ReductionPct": 48.6,
+        "lod1Tris": 508,
+        "lod2Tris": 264,
+        "lod1ReductionPct": 60.7,
+        "lod2ReductionPct": 79.6,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 67,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -839,15 +899,17 @@
       },
       "lod": {
         "lod0Tris": 1276,
-        "lod1Tris": 576,
-        "lod2Tris": 396,
-        "lod1ReductionPct": 54.9,
-        "lod2ReductionPct": 69.0,
+        "lod1Tris": 462,
+        "lod2Tris": 310,
+        "lod1ReductionPct": 63.8,
+        "lod2ReductionPct": 75.7,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 42,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -868,15 +930,17 @@
       },
       "lod": {
         "lod0Tris": 900,
-        "lod1Tris": 356,
-        "lod2Tris": 188,
-        "lod1ReductionPct": 60.4,
-        "lod2ReductionPct": 79.1,
+        "lod1Tris": 288,
+        "lod2Tris": 140,
+        "lod1ReductionPct": 68.0,
+        "lod2ReductionPct": 84.4,
         "distances": [
           0,
           210,
           380
-        ]
+        ],
+        "entityNodes": 27,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -897,15 +961,17 @@
       },
       "lod": {
         "lod0Tris": 392,
-        "lod1Tris": 240,
-        "lod2Tris": 230,
-        "lod1ReductionPct": 38.8,
-        "lod2ReductionPct": 41.3,
+        "lod1Tris": 146,
+        "lod2Tris": 84,
+        "lod1ReductionPct": 62.8,
+        "lod2ReductionPct": 78.6,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -926,15 +992,17 @@
       },
       "lod": {
         "lod0Tris": 432,
-        "lod1Tris": 232,
-        "lod2Tris": 198,
-        "lod1ReductionPct": 46.3,
-        "lod2ReductionPct": 54.2,
+        "lod1Tris": 204,
+        "lod2Tris": 156,
+        "lod1ReductionPct": 52.8,
+        "lod2ReductionPct": 63.9,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 26,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -955,15 +1023,17 @@
       },
       "lod": {
         "lod0Tris": 1304,
-        "lod1Tris": 746,
-        "lod2Tris": 670,
-        "lod1ReductionPct": 42.8,
-        "lod2ReductionPct": 48.6,
+        "lod1Tris": 460,
+        "lod2Tris": 293,
+        "lod1ReductionPct": 64.7,
+        "lod2ReductionPct": 77.5,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 73,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -984,15 +1054,17 @@
       },
       "lod": {
         "lod0Tris": 1552,
-        "lod1Tris": 1192,
-        "lod2Tris": 1158,
-        "lod1ReductionPct": 23.2,
-        "lod2ReductionPct": 25.4,
+        "lod1Tris": 650,
+        "lod2Tris": 514,
+        "lod1ReductionPct": 58.1,
+        "lod2ReductionPct": 66.9,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 80,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1013,15 +1085,17 @@
       },
       "lod": {
         "lod0Tris": 3180,
-        "lod1Tris": 1104,
-        "lod2Tris": 832,
-        "lod1ReductionPct": 65.3,
-        "lod2ReductionPct": 73.8,
+        "lod1Tris": 778,
+        "lod2Tris": 476,
+        "lod1ReductionPct": 75.5,
+        "lod2ReductionPct": 85.0,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 105,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1042,15 +1116,17 @@
       },
       "lod": {
         "lod0Tris": 1920,
-        "lod1Tris": 1088,
-        "lod2Tris": 1020,
-        "lod1ReductionPct": 43.3,
-        "lod2ReductionPct": 46.9,
+        "lod1Tris": 636,
+        "lod2Tris": 396,
+        "lod1ReductionPct": 66.9,
+        "lod2ReductionPct": 79.4,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 136,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1071,15 +1147,17 @@
       },
       "lod": {
         "lod0Tris": 732,
-        "lod1Tris": 400,
-        "lod2Tris": 314,
-        "lod1ReductionPct": 45.4,
-        "lod2ReductionPct": 57.1,
+        "lod1Tris": 254,
+        "lod2Tris": 160,
+        "lod1ReductionPct": 65.3,
+        "lod2ReductionPct": 78.1,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1100,15 +1178,17 @@
       },
       "lod": {
         "lod0Tris": 700,
-        "lod1Tris": 420,
-        "lod2Tris": 348,
-        "lod1ReductionPct": 40.0,
-        "lod2ReductionPct": 50.3,
+        "lod1Tris": 266,
+        "lod2Tris": 180,
+        "lod1ReductionPct": 62.0,
+        "lod2ReductionPct": 74.3,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1129,15 +1209,17 @@
       },
       "lod": {
         "lod0Tris": 1096,
-        "lod1Tris": 402,
-        "lod2Tris": 308,
-        "lod1ReductionPct": 63.3,
-        "lod2ReductionPct": 71.9,
+        "lod1Tris": 364,
+        "lod2Tris": 192,
+        "lod1ReductionPct": 66.8,
+        "lod2ReductionPct": 82.5,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 61,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1158,15 +1240,17 @@
       },
       "lod": {
         "lod0Tris": 3720,
-        "lod1Tris": 1476,
-        "lod2Tris": 1190,
-        "lod1ReductionPct": 60.3,
-        "lod2ReductionPct": 68.0,
+        "lod1Tris": 882,
+        "lod2Tris": 464,
+        "lod1ReductionPct": 76.3,
+        "lod2ReductionPct": 87.5,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 128,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1187,15 +1271,17 @@
       },
       "lod": {
         "lod0Tris": 2528,
-        "lod1Tris": 1016,
-        "lod2Tris": 954,
-        "lod1ReductionPct": 59.8,
-        "lod2ReductionPct": 62.3,
+        "lod1Tris": 846,
+        "lod2Tris": 468,
+        "lod1ReductionPct": 66.5,
+        "lod2ReductionPct": 81.5,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 176,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1216,15 +1302,17 @@
       },
       "lod": {
         "lod0Tris": 1572,
-        "lod1Tris": 596,
-        "lod2Tris": 568,
-        "lod1ReductionPct": 62.1,
-        "lod2ReductionPct": 63.9,
+        "lod1Tris": 502,
+        "lod2Tris": 294,
+        "lod1ReductionPct": 68.1,
+        "lod2ReductionPct": 81.3,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 131,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1245,15 +1333,17 @@
       },
       "lod": {
         "lod0Tris": 2004,
-        "lod1Tris": 868,
-        "lod2Tris": 840,
-        "lod1ReductionPct": 56.7,
-        "lod2ReductionPct": 58.1,
+        "lod1Tris": 882,
+        "lod2Tris": 526,
+        "lod1ReductionPct": 56.0,
+        "lod2ReductionPct": 73.8,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 163,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1274,15 +1364,17 @@
       },
       "lod": {
         "lod0Tris": 1372,
-        "lod1Tris": 612,
-        "lod2Tris": 574,
-        "lod1ReductionPct": 55.4,
-        "lod2ReductionPct": 58.2,
+        "lod1Tris": 548,
+        "lod2Tris": 326,
+        "lod1ReductionPct": 60.1,
+        "lod2ReductionPct": 76.2,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 101,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1303,15 +1395,17 @@
       },
       "lod": {
         "lod0Tris": 756,
-        "lod1Tris": 284,
-        "lod2Tris": 242,
-        "lod1ReductionPct": 62.4,
-        "lod2ReductionPct": 68.0,
+        "lod1Tris": 290,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 61.6,
+        "lod2ReductionPct": 73.8,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 63,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1332,15 +1426,17 @@
       },
       "lod": {
         "lod0Tris": 1600,
-        "lod1Tris": 582,
-        "lod2Tris": 366,
-        "lod1ReductionPct": 63.6,
-        "lod2ReductionPct": 77.1,
+        "lod1Tris": 502,
+        "lod2Tris": 283,
+        "lod1ReductionPct": 68.6,
+        "lod2ReductionPct": 82.3,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 52,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1361,15 +1457,17 @@
       },
       "lod": {
         "lod0Tris": 1132,
-        "lod1Tris": 430,
-        "lod2Tris": 252,
-        "lod1ReductionPct": 62.0,
-        "lod2ReductionPct": 77.7,
+        "lod1Tris": 378,
+        "lod2Tris": 186,
+        "lod1ReductionPct": 66.6,
+        "lod2ReductionPct": 83.6,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 29,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1390,15 +1488,17 @@
       },
       "lod": {
         "lod0Tris": 1088,
-        "lod1Tris": 534,
-        "lod2Tris": 394,
-        "lod1ReductionPct": 50.9,
-        "lod2ReductionPct": 63.8,
+        "lod1Tris": 436,
+        "lod2Tris": 258,
+        "lod1ReductionPct": 59.9,
+        "lod2ReductionPct": 76.3,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 31,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1419,15 +1519,17 @@
       },
       "lod": {
         "lod0Tris": 720,
-        "lod1Tris": 548,
-        "lod2Tris": 508,
-        "lod1ReductionPct": 23.9,
-        "lod2ReductionPct": 29.4,
+        "lod1Tris": 458,
+        "lod2Tris": 416,
+        "lod1ReductionPct": 36.4,
+        "lod2ReductionPct": 42.2,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1448,15 +1550,17 @@
       },
       "lod": {
         "lod0Tris": 1600,
-        "lod1Tris": 674,
-        "lod2Tris": 424,
-        "lod1ReductionPct": 57.9,
-        "lod2ReductionPct": 73.5,
+        "lod1Tris": 544,
+        "lod2Tris": 262,
+        "lod1ReductionPct": 66.0,
+        "lod2ReductionPct": 83.6,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1477,15 +1581,17 @@
       },
       "lod": {
         "lod0Tris": 2476,
-        "lod1Tris": 1034,
-        "lod2Tris": 620,
-        "lod1ReductionPct": 58.2,
-        "lod2ReductionPct": 75.0,
+        "lod1Tris": 840,
+        "lod2Tris": 458,
+        "lod1ReductionPct": 66.1,
+        "lod2ReductionPct": 81.5,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 41,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1506,15 +1612,17 @@
       },
       "lod": {
         "lod0Tris": 1676,
-        "lod1Tris": 672,
-        "lod2Tris": 420,
-        "lod1ReductionPct": 59.9,
-        "lod2ReductionPct": 74.9,
+        "lod1Tris": 564,
+        "lod2Tris": 330,
+        "lod1ReductionPct": 66.3,
+        "lod2ReductionPct": 80.3,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1535,15 +1643,17 @@
       },
       "lod": {
         "lod0Tris": 1700,
-        "lod1Tris": 640,
-        "lod2Tris": 406,
-        "lod1ReductionPct": 62.4,
-        "lod2ReductionPct": 76.1,
+        "lod1Tris": 498,
+        "lod2Tris": 256,
+        "lod1ReductionPct": 70.7,
+        "lod2ReductionPct": 84.9,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 27,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1564,15 +1674,17 @@
       },
       "lod": {
         "lod0Tris": 816,
-        "lod1Tris": 480,
-        "lod2Tris": 462,
-        "lod1ReductionPct": 41.2,
-        "lod2ReductionPct": 43.4,
+        "lod1Tris": 326,
+        "lod2Tris": 238,
+        "lod1ReductionPct": 60.0,
+        "lod2ReductionPct": 70.8,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 48,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1593,15 +1705,17 @@
       },
       "lod": {
         "lod0Tris": 652,
-        "lod1Tris": 438,
-        "lod2Tris": 410,
-        "lod1ReductionPct": 32.8,
-        "lod2ReductionPct": 37.1,
+        "lod1Tris": 262,
+        "lod2Tris": 176,
+        "lod1ReductionPct": 59.8,
+        "lod2ReductionPct": 73.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 35,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1622,15 +1736,17 @@
       },
       "lod": {
         "lod0Tris": 1568,
-        "lod1Tris": 600,
-        "lod2Tris": 340,
-        "lod1ReductionPct": 61.7,
-        "lod2ReductionPct": 78.3,
+        "lod1Tris": 480,
+        "lod2Tris": 252,
+        "lod1ReductionPct": 69.4,
+        "lod2ReductionPct": 83.9,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 25,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1651,15 +1767,17 @@
       },
       "lod": {
         "lod0Tris": 852,
-        "lod1Tris": 462,
-        "lod2Tris": 392,
-        "lod1ReductionPct": 45.8,
-        "lod2ReductionPct": 54.0,
+        "lod1Tris": 366,
+        "lod2Tris": 270,
+        "lod1ReductionPct": 57.0,
+        "lod2ReductionPct": 68.3,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 41,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1680,15 +1798,17 @@
       },
       "lod": {
         "lod0Tris": 1120,
-        "lod1Tris": 468,
-        "lod2Tris": 292,
-        "lod1ReductionPct": 58.2,
-        "lod2ReductionPct": 73.9,
+        "lod1Tris": 392,
+        "lod2Tris": 168,
+        "lod1ReductionPct": 65.0,
+        "lod2ReductionPct": 85.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 22,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1709,15 +1829,17 @@
       },
       "lod": {
         "lod0Tris": 744,
-        "lod1Tris": 620,
-        "lod2Tris": 588,
-        "lod1ReductionPct": 16.7,
-        "lod2ReductionPct": 21.0,
+        "lod1Tris": 224,
+        "lod2Tris": 153,
+        "lod1ReductionPct": 69.9,
+        "lod2ReductionPct": 79.4,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1738,15 +1860,17 @@
       },
       "lod": {
         "lod0Tris": 2508,
-        "lod1Tris": 1174,
-        "lod2Tris": 830,
-        "lod1ReductionPct": 53.2,
-        "lod2ReductionPct": 66.9,
+        "lod1Tris": 838,
+        "lod2Tris": 484,
+        "lod1ReductionPct": 66.6,
+        "lod2ReductionPct": 80.7,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1767,15 +1891,17 @@
       },
       "lod": {
         "lod0Tris": 668,
-        "lod1Tris": 464,
-        "lod2Tris": 414,
-        "lod1ReductionPct": 30.5,
-        "lod2ReductionPct": 38.0,
+        "lod1Tris": 334,
+        "lod2Tris": 250,
+        "lod1ReductionPct": 50.0,
+        "lod2ReductionPct": 62.6,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1796,15 +1922,17 @@
       },
       "lod": {
         "lod0Tris": 1192,
-        "lod1Tris": 660,
-        "lod2Tris": 550,
-        "lod1ReductionPct": 44.6,
-        "lod2ReductionPct": 53.9,
+        "lod1Tris": 490,
+        "lod2Tris": 382,
+        "lod1ReductionPct": 58.9,
+        "lod2ReductionPct": 68.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1825,15 +1953,17 @@
       },
       "lod": {
         "lod0Tris": 2098,
-        "lod1Tris": 754,
-        "lod2Tris": 476,
-        "lod1ReductionPct": 64.1,
-        "lod2ReductionPct": 77.3,
+        "lod1Tris": 670,
+        "lod2Tris": 376,
+        "lod1ReductionPct": 68.1,
+        "lod2ReductionPct": 82.1,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1854,15 +1984,17 @@
       },
       "lod": {
         "lod0Tris": 1406,
-        "lod1Tris": 544,
-        "lod2Tris": 370,
-        "lod1ReductionPct": 61.3,
-        "lod2ReductionPct": 73.7,
+        "lod1Tris": 478,
+        "lod2Tris": 272,
+        "lod1ReductionPct": 66.0,
+        "lod2ReductionPct": 80.7,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1883,15 +2015,17 @@
       },
       "lod": {
         "lod0Tris": 624,
-        "lod1Tris": 282,
-        "lod2Tris": 222,
-        "lod1ReductionPct": 54.8,
-        "lod2ReductionPct": 64.4,
+        "lod1Tris": 190,
+        "lod2Tris": 114,
+        "lod1ReductionPct": 69.6,
+        "lod2ReductionPct": 81.7,
         "distances": [
           0,
           250,
           450
-        ]
+        ],
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1912,15 +2046,17 @@
       },
       "lod": {
         "lod0Tris": 2072,
-        "lod1Tris": 868,
-        "lod2Tris": 532,
-        "lod1ReductionPct": 58.1,
-        "lod2ReductionPct": 74.3,
+        "lod1Tris": 718,
+        "lod2Tris": 410,
+        "lod1ReductionPct": 65.3,
+        "lod2ReductionPct": 80.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 42,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1941,15 +2077,17 @@
       },
       "lod": {
         "lod0Tris": 2488,
-        "lod1Tris": 1172,
-        "lod2Tris": 816,
-        "lod1ReductionPct": 52.9,
-        "lod2ReductionPct": 67.2,
+        "lod1Tris": 832,
+        "lod2Tris": 380,
+        "lod1ReductionPct": 66.6,
+        "lod2ReductionPct": 84.7,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 46,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1970,15 +2108,17 @@
       },
       "lod": {
         "lod0Tris": 1368,
-        "lod1Tris": 558,
-        "lod2Tris": 352,
-        "lod1ReductionPct": 59.2,
-        "lod2ReductionPct": 74.3,
+        "lod1Tris": 490,
+        "lod2Tris": 240,
+        "lod1ReductionPct": 64.2,
+        "lod2ReductionPct": 82.5,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 36,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -1999,15 +2139,17 @@
       },
       "lod": {
         "lod0Tris": 1236,
-        "lod1Tris": 452,
-        "lod2Tris": 294,
-        "lod1ReductionPct": 63.4,
-        "lod2ReductionPct": 76.2,
+        "lod1Tris": 366,
+        "lod2Tris": 194,
+        "lod1ReductionPct": 70.4,
+        "lod2ReductionPct": 84.3,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 25,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2028,15 +2170,17 @@
       },
       "lod": {
         "lod0Tris": 532,
-        "lod1Tris": 272,
-        "lod2Tris": 210,
-        "lod1ReductionPct": 48.9,
-        "lod2ReductionPct": 60.5,
+        "lod1Tris": 252,
+        "lod2Tris": 178,
+        "lod1ReductionPct": 52.6,
+        "lod2ReductionPct": 66.5,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2057,15 +2201,17 @@
       },
       "lod": {
         "lod0Tris": 2300,
-        "lod1Tris": 1182,
-        "lod2Tris": 936,
-        "lod1ReductionPct": 48.6,
-        "lod2ReductionPct": 59.3,
+        "lod1Tris": 788,
+        "lod2Tris": 466,
+        "lod1ReductionPct": 65.7,
+        "lod2ReductionPct": 79.7,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 69,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2086,15 +2232,17 @@
       },
       "lod": {
         "lod0Tris": 328,
-        "lod1Tris": 226,
-        "lod2Tris": 204,
-        "lod1ReductionPct": 31.1,
-        "lod2ReductionPct": 37.8,
+        "lod1Tris": 150,
+        "lod2Tris": 124,
+        "lod1ReductionPct": 54.3,
+        "lod2ReductionPct": 62.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2115,15 +2263,17 @@
       },
       "lod": {
         "lod0Tris": 840,
-        "lod1Tris": 776,
-        "lod2Tris": 760,
-        "lod1ReductionPct": 7.6,
-        "lod2ReductionPct": 9.5,
+        "lod1Tris": 292,
+        "lod2Tris": 178,
+        "lod1ReductionPct": 65.2,
+        "lod2ReductionPct": 78.8,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2144,15 +2294,17 @@
       },
       "lod": {
         "lod0Tris": 1264,
-        "lod1Tris": 460,
-        "lod2Tris": 250,
-        "lod1ReductionPct": 63.6,
-        "lod2ReductionPct": 80.2,
+        "lod1Tris": 400,
+        "lod2Tris": 214,
+        "lod1ReductionPct": 68.4,
+        "lod2ReductionPct": 83.1,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 19,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2173,15 +2325,17 @@
       },
       "lod": {
         "lod0Tris": 2868,
-        "lod1Tris": 1128,
-        "lod2Tris": 722,
-        "lod1ReductionPct": 60.7,
-        "lod2ReductionPct": 74.8,
+        "lod1Tris": 804,
+        "lod2Tris": 428,
+        "lod1ReductionPct": 72.0,
+        "lod2ReductionPct": 85.1,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 49,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2202,15 +2356,17 @@
       },
       "lod": {
         "lod0Tris": 532,
-        "lod1Tris": 372,
-        "lod2Tris": 336,
-        "lod1ReductionPct": 30.1,
-        "lod2ReductionPct": 36.8,
+        "lod1Tris": 256,
+        "lod2Tris": 180,
+        "lod1ReductionPct": 51.9,
+        "lod2ReductionPct": 66.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2231,15 +2387,17 @@
       },
       "lod": {
         "lod0Tris": 732,
-        "lod1Tris": 316,
-        "lod2Tris": 226,
-        "lod1ReductionPct": 56.8,
-        "lod2ReductionPct": 69.1,
+        "lod1Tris": 322,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 56.0,
+        "lod2ReductionPct": 73.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 29,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2260,15 +2418,17 @@
       },
       "lod": {
         "lod0Tris": 2448,
-        "lod1Tris": 978,
-        "lod2Tris": 590,
-        "lod1ReductionPct": 60.0,
-        "lod2ReductionPct": 75.9,
+        "lod1Tris": 748,
+        "lod2Tris": 368,
+        "lod1ReductionPct": 69.4,
+        "lod2ReductionPct": 85.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2289,15 +2449,17 @@
       },
       "lod": {
         "lod0Tris": 764,
-        "lod1Tris": 460,
-        "lod2Tris": 414,
-        "lod1ReductionPct": 39.8,
-        "lod2ReductionPct": 45.8,
+        "lod1Tris": 290,
+        "lod2Tris": 214,
+        "lod1ReductionPct": 62.0,
+        "lod2ReductionPct": 72.0,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 37,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2318,15 +2480,17 @@
       },
       "lod": {
         "lod0Tris": 840,
-        "lod1Tris": 460,
-        "lod2Tris": 380,
-        "lod1ReductionPct": 45.2,
-        "lod2ReductionPct": 54.8,
+        "lod1Tris": 356,
+        "lod2Tris": 282,
+        "lod1ReductionPct": 57.6,
+        "lod2ReductionPct": 66.4,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2347,15 +2511,17 @@
       },
       "lod": {
         "lod0Tris": 1160,
-        "lod1Tris": 384,
-        "lod2Tris": 208,
-        "lod1ReductionPct": 66.9,
-        "lod2ReductionPct": 82.1,
+        "lod1Tris": 308,
+        "lod2Tris": 148,
+        "lod1ReductionPct": 73.4,
+        "lod2ReductionPct": 87.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 18,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2376,15 +2542,17 @@
       },
       "lod": {
         "lod0Tris": 956,
-        "lod1Tris": 628,
-        "lod2Tris": 570,
-        "lod1ReductionPct": 34.3,
-        "lod2ReductionPct": 40.4,
+        "lod1Tris": 511,
+        "lod2Tris": 462,
+        "lod1ReductionPct": 46.5,
+        "lod2ReductionPct": 51.7,
         "distances": [
           0,
           320,
           560
-        ]
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2405,15 +2573,17 @@
       },
       "lod": {
         "lod0Tris": 1408,
-        "lod1Tris": 834,
-        "lod2Tris": 756,
-        "lod1ReductionPct": 40.8,
-        "lod2ReductionPct": 46.3,
+        "lod1Tris": 552,
+        "lod2Tris": 392,
+        "lod1ReductionPct": 60.8,
+        "lod2ReductionPct": 72.2,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 61,
+        "entityRetentionPct": 100.0
       }
     },
     {
@@ -2434,15 +2604,17 @@
       },
       "lod": {
         "lod0Tris": 5700,
-        "lod1Tris": 1762,
-        "lod2Tris": 1046,
-        "lod1ReductionPct": 69.1,
-        "lod2ReductionPct": 81.6,
+        "lod1Tris": 1352,
+        "lod2Tris": 600,
+        "lod1ReductionPct": 76.3,
+        "lod2ReductionPct": 89.5,
         "distances": [
           0,
           280,
           500
-        ]
+        ],
+        "entityNodes": 83,
+        "entityRetentionPct": 100.0
       }
     }
   ]

@@ -38,7 +38,7 @@ html, body {
 .fab-btn:hover { background: rgba(30, 41, 59, 0.96); }
 
 .panel {
-  position: fixed; top: 104px; left: 12px; bottom: 12px; width: 330px;
+  position: fixed; top: 126px; left: 12px; bottom: 12px; width: 330px;
   background: rgba(15, 23, 42, 0.9);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(148, 163, 184, 0.22);
@@ -63,7 +63,19 @@ html, body {
 .block-title {
   font-size: 12px; font-weight: 600; color: #94a3b8; margin-bottom: 6px;
 }
-.btn-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 6px; }
+.kpi-box {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 9px;
+  padding: 7px 9px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+.kpi-box b { color: #38bdf8; }
+.kpi-box .ok { color: #4ade80; font-weight: 700; }
+.asset-item-badge.warn { color: #fbbf24; }
+.btn-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 5px; }
 .seg-btn {
   background: rgba(30, 41, 59, 0.85); color: #cbd5e1;
   border: 1px solid rgba(148, 163, 184, 0.22);
