@@ -16,7 +16,7 @@ function runGabrielPort(world, opts) {
 
   // Build vertex set: all 8 expanded districts + 6 border gates
   const pts = [
-    ...world.districts.map(d => ({ x: d.x, y: d.y, name: d.name, role: d.role })),
+    ...world.districts.filter(d => d.role !== 'core').map(d => ({ x: d.x, y: d.y, name: d.name, role: d.role })),
     ...world.borderGates.map(g => ({ x: g.x, y: g.y, name: g.name, role: 'gate' })),
   ];
   const M = pts.length;

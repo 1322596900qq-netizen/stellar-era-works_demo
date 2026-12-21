@@ -19,7 +19,7 @@
       <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 hidden sm:flex items-center justify-center font-bold text-slate-950 text-xs shrink-0 shadow">HW</div>
       <div class="min-w-0 hidden md:block">
         <h1 class="text-sm font-bold text-slate-100 leading-tight truncate">高速路生成 & 多路高架 3D 算法实验室</h1>
-        <p class="text-[10px] text-slate-400 truncate">真实 Gemini06 v3.10 主城区（无圆形假城）· 3 大宏观一级高速算法对比</p>
+        <p class="text-[10px] text-slate-400 truncate">真实 Gemini06 V4.6.1 主城区（无圆形假城）· 3 大宏观高速 + BCB-3DHA* 货运铁路叠合（避山/宏观张量）+ 动态多层高架</p>
       </div>
     </div>
 
@@ -71,6 +71,29 @@
           </div>
         </div>
 
+        <!-- Railway 4-Algorithm Mix-and-Match Selector -->
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90 mb-1.5">选择货运铁路算法（与高速自由搭配）</div>
+          <div class="grid grid-cols-2 gap-1.5" id="railAlgoList">
+            <button data-ralgo="bcb3dha" class="rail-algo-btn algo-card-active text-left p-2 rounded-lg border transition cursor-pointer">
+              <div class="font-semibold text-[11px] text-slate-100">1. BCB_3DHA</div>
+              <div class="text-[10px] text-emerald-300">避山+宏观张量+共线</div>
+            </button>
+            <button data-ralgo="openttd" class="rail-algo-btn algo-card-idle text-left p-2 rounded-lg border transition cursor-pointer">
+              <div class="font-semibold text-[11px] text-slate-100">2. OpenTTD</div>
+              <div class="text-[10px] text-sky-300">12状态A*+强共线</div>
+            </button>
+            <button data-ralgo="hybrid_astar" class="rail-algo-btn algo-card-idle text-left p-2 rounded-lg border transition cursor-pointer">
+              <div class="font-semibold text-[11px] text-slate-100">3. Hybrid A*</div>
+              <div class="text-[10px] text-purple-300">Dubins R=300m 2D</div>
+            </button>
+            <button data-ralgo="terrapath" class="rail-algo-btn algo-card-idle text-left p-2 rounded-lg border transition cursor-pointer">
+              <div class="font-semibold text-[11px] text-slate-100">4. TerraPath</div>
+              <div class="text-[10px] text-amber-300">6邻域gentle限坡</div>
+            </button>
+          </div>
+        </div>
+
         <!-- Sliders -->
         <div class="bg-slate-800/60 rounded-lg p-3 border border-slate-700/70 space-y-2.5">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">实时参数调节</div>
@@ -111,6 +134,14 @@
             <input id="chkShowIC" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
             <span>标注高速互通立交 (JCT) 与出入口 (IC)</span>
           </label>
+          <label class="flex items-center gap-2 text-xs text-amber-200 font-semibold cursor-pointer">
+            <input id="chkShowRail" type="checkbox" checked class="rounded bg-slate-700 border-amber-500" />
+            <span>显示货运资源铁路（1大站+7小站）</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-sky-200 font-semibold cursor-pointer">
+            <input id="chkShowHighway" type="checkbox" checked class="rounded bg-slate-700 border-sky-500" />
+            <span>显示宏观高速公路层</span>
+          </label>
           <div class="grid grid-cols-2 gap-2 pt-1">
             <button id="btnHwReplay" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition cursor-pointer">重新演化动画</button>
             <button id="btnHwSeed" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold transition cursor-pointer">换地形种子</button>
@@ -123,6 +154,7 @@
           <div><span class="text-slate-400">立交 / 出入口</span><div id="statHwIC" class="font-mono font-bold text-sky-300 text-xs mt-0.5">--</div></div>
           <div><span class="text-slate-400">老城穿城节点</span><div id="statHwCore" class="font-mono font-bold text-emerald-300 text-xs mt-0.5">--</div></div>
           <div><span class="text-slate-400">最大纵坡</span><div id="statHwGrade" class="font-mono font-bold text-purple-300 text-xs mt-0.5">--</div></div>
+          <div class="col-span-2 pt-1 border-t border-slate-800"><span class="text-slate-400">货运铁路网 (BCB-3DHA*)</span><div id="statRailKpi" class="font-mono font-bold text-cyan-300 text-[11px] mt-0.5">--</div></div>
         </div>
       </aside>
 
@@ -136,6 +168,11 @@
               <button data-qalgo="benes" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">Beneš</button>
           <button data-qalgo="physarum" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">黏菌Physarum</button>
           <button data-qalgo="gabriel" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer">Gabriel环网</button>
+              <span class="text-slate-600 px-0.5">|</span>
+              <button data-qralgo="bcb3dha" class="q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-600 text-white shrink-0 cursor-pointer">铁:BCB</button>
+              <button data-qralgo="openttd" class="q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">铁:OTTD</button>
+              <button data-qralgo="hybrid_astar" class="q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">铁:Dubins</button>
+              <button data-qralgo="terrapath" class="q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">铁:Terra</button>
           
             </div>
             <div id="hwOverlayTitle" class="hidden sm:block bg-slate-900/80 text-amber-300 px-2.5 py-1 rounded-lg border border-slate-700/70 text-[11px] font-semibold shrink-0">Beneš 交通需求驱动型 · Seed #2026</div>
@@ -162,9 +199,18 @@
         <div>
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">选择 3D 多路高架开源架构</div>
           <div class="grid grid-cols-1 gap-2">
-            <button data-vmode="tokyo_csur" class="v-mode-btn algo-card-active text-left p-2.5 rounded-lg border transition cursor-pointer">
+            <button data-vmode="huangjuewan_dynamic" class="v-mode-btn algo-card-active text-left p-2.5 rounded-lg border transition cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold">1. tokyo + CSUR 多层互通立交</span>
+                <span class="text-xs font-bold">1. 动态多方案互通引擎（0死圆环）</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">4方案+自适应</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">穿心涡轮 · Pinavia外扫 · 定向分流树 · 串联子枢纽</div>
+              <div class="text-[11px] text-slate-300 mt-1 leading-snug">保留4类立交并随360°道路夹角动态变形：锐角自动合流定向Y，大开口自动拆分串联枢纽。</div>
+            </button>
+
+            <button data-vmode="tokyo_csur" class="v-mode-btn algo-card-idle text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">2. tokyo + CSUR 多层互通立交</span>
                 <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">多层+匝道</span>
               </div>
               <div class="text-[11px] text-slate-400 mt-0.5">jeantimex/tokyo · citiesskylines-csur/CSUR</div>
@@ -173,7 +219,7 @@
 
             <button data-vmode="godot_ngon" class="v-mode-btn algo-card-idle text-left p-2.5 rounded-lg border transition cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold">2. godot-road-generator N路圆角平交</span>
+                <span class="text-xs font-bold">3. godot-road-generator N路圆角平交</span>
                 <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">任意N路</span>
               </div>
               <div class="text-[11px] text-slate-400 mt-0.5">TheDuckCow/godot-road-generator</div>
@@ -182,7 +228,7 @@
 
             <button data-vmode="roadcreator" class="v-mode-btn algo-card-idle text-left p-2.5 rounded-lg border transition cursor-pointer">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold">3. roadcreator 高架环岛 + 自动桥墩</span>
+                <span class="text-xs font-bold">4. roadcreator 高架环岛 + 自动桥墩</span>
                 <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">曲线+桥墩</span>
               </div>
               <div class="text-[11px] text-slate-400 mt-0.5">MarcusElg/roadcreator</div>
@@ -193,20 +239,49 @@
 
         <!-- Arm Count & Bending Control -->
         <div class="bg-slate-800/60 rounded-lg p-3 border border-slate-700/70 space-y-2.5">
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-cyan-300 mb-1.5">互通方案（随夹角动态重构支路）</div>
+            <div class="mb-1.5">
+              <button data-istyle="layered_through_v5" class="istyle-btn w-full px-2 py-1.5 rounded text-[11px] font-bold bg-cyan-600 text-white cursor-pointer">最新·多干道分层零圆环（3–8岔任意角度）</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 mb-1.5">
+              <button data-istyle="double_teardrop" class="istyle-btn px-2 py-1.5 rounded text-[11px] font-semibold bg-slate-700/80 text-slate-200 hover:bg-slate-600 cursor-pointer">方案一·320m双水滴</button>
+              <button data-istyle="dynamic_5layer" class="istyle-btn px-2 py-1.5 rounded text-[11px] font-semibold bg-slate-700/80 text-slate-200 hover:bg-slate-600 cursor-pointer">方案二·382m动态5层</button>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              <button data-istyle="auto" class="istyle-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700/80 text-slate-300 hover:bg-slate-600 cursor-pointer">自动适配</button>
+              <button data-istyle="compact_stack" class="istyle-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700/80 text-slate-300 hover:bg-slate-600 cursor-pointer">极紧凑叠层</button>
+              <button data-istyle="turbine" class="istyle-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700/80 text-slate-300 hover:bg-slate-600 cursor-pointer">穿心涡轮</button>
+              <button data-istyle="pinavia" class="istyle-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700/80 text-slate-300 hover:bg-slate-600 cursor-pointer">Pinavia外扫</button>
+              <button data-istyle="directional_tree" class="istyle-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700/80 text-slate-300 hover:bg-slate-600 cursor-pointer">定向分流树</button>
+            </div>
+          </div>
+
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">高架路数 (Ways)</span>
-            <div class="flex gap-1.5">
-              <button data-arms="3" class="arm-btn px-2.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">3 路</button>
-              <button data-arms="4" class="arm-btn px-2.5 py-1 rounded text-xs font-bold bg-blue-600 text-white cursor-pointer">4 路</button>
-              <button data-arms="5" class="arm-btn px-2.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">5 路</button>
+            <div class="flex gap-1">
+              <button data-arms="3" class="arm-btn px-2 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">3 路</button>
+              <button data-arms="4" class="arm-btn px-2 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">4 路</button>
+              <button data-arms="5" class="arm-btn px-1.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">5 路</button>
+              <button data-arms="6" class="arm-btn px-2 py-1 rounded text-xs font-bold bg-blue-600 text-white cursor-pointer">6 路</button>
+              <button data-arms="7" class="arm-btn px-1.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">7 路</button>
+              <button data-arms="8" class="arm-btn px-1.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer">8 路</button>
             </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <button id="btnPresetHuangjuewan" class="flex-1 px-2.5 py-1.5 rounded-lg bg-cyan-600/90 hover:bg-cyan-500 text-white text-xs font-semibold transition cursor-pointer">
+              重庆黄桷湾 6向实景预设
+            </button>
+            <button id="btnResetAngles" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-sky-300 text-xs font-semibold transition cursor-pointer">
+              复位均分
+            </button>
           </div>
 
           <!-- Interactive 2D Angle Drag Pad -->
           <div>
             <div class="flex items-center justify-between text-xs mb-1.5">
               <span class="text-amber-300 font-semibold">任意角度“掰动”控制盘（拖拽圆点）</span>
-              <button id="btnResetAngles" class="text-[10px] text-sky-400 hover:underline cursor-pointer">复位均分</button>
             </div>
             <div class="flex justify-center">
               <canvas id="anglePad" width="248" height="190" class="rounded-lg bg-slate-950 border border-slate-700 cursor-grab active:cursor-grabbing"></canvas>
@@ -218,9 +293,9 @@
           <div>
             <div class="flex justify-between text-xs mb-1">
               <span class="text-slate-300">立交/环岛展开半径</span>
-              <span id="valVRadius" class="font-mono text-amber-300">34m</span>
+              <span id="valVRadius" class="font-mono text-amber-300">38m</span>
             </div>
-            <input id="slVRadius" type="range" min="20" max="54" step="2" value="34" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            <input id="slVRadius" type="range" min="20" max="54" step="2" value="38" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
           </div>
           <div>
             <div class="flex justify-between text-xs mb-1">
@@ -235,6 +310,10 @@
               <span>自动桥墩</span>
             </label>
             <label class="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
+              <input id="chkFlowGuide" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+              <span>导流箭头</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
               <input id="chkLayerColor" type="checkbox" class="rounded bg-slate-700 border-slate-600" />
               <span>分层色标</span>
             </label>
@@ -245,11 +324,43 @@
           </div>
         </div>
 
+        <!-- Interactive 3D Connectivity Inspector (连通图透视) -->
+        <div class="bg-slate-800/75 rounded-lg p-3 border border-emerald-500/40 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">连通图透视 (节点/三轴绿红检查)</span>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button data-cmode="off" class="cmode-btn px-2 py-1 rounded text-[11px] font-bold bg-emerald-600 text-white cursor-pointer">关闭</button>
+            <button data-cmode="node" class="cmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer">单口出入</button>
+            <button data-cmode="axis0" class="cmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer">东西 ⑥↔②</button>
+            <button data-cmode="axis1" class="cmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer">斜轴 ④↔③</button>
+            <button data-cmode="axis2" class="cmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer">南北 ①↔⑤</button>
+          </div>
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] text-slate-400 shrink-0">选节点:</span>
+            <div class="flex gap-1 flex-wrap" id="connPortBtns">
+              <button data-cport="0" class="cport-btn w-6 h-6 rounded-full text-[11px] font-bold bg-slate-700 text-slate-200 hover:bg-emerald-600 cursor-pointer">1</button>
+              <button data-cport="1" class="cport-btn w-6 h-6 rounded-full text-[11px] font-bold bg-slate-700 text-slate-200 hover:bg-emerald-600 cursor-pointer">2</button>
+              <button data-cport="2" class="cport-btn w-6 h-6 rounded-full text-[11px] font-bold bg-slate-700 text-slate-200 hover:bg-emerald-600 cursor-pointer">3</button>
+              <button data-cport="3" class="cport-btn w-6 h-6 rounded-full text-[11px] font-bold bg-slate-700 text-slate-200 hover:bg-emerald-600 cursor-pointer">4</button>
+              <button data-cport="4" class="cport-btn w-6 h-6 rounded-full text-[11px] font-bold bg-slate-700 text-slate-200 hover:bg-emerald-600 cursor-pointer">5</button>
+              <button data-cport="5" class="cport-btn w-6 h-6 rounded-full text-[11px] font-bold bg-emerald-600 text-white cursor-pointer">6</button>
+            </div>
+          </div>
+          <div id="connReadout" class="text-[11px] text-slate-300 bg-slate-950/75 rounded p-2 border border-slate-800 leading-relaxed">
+            点击上方「单口出入」或「三轴」按钮，3D立交将半透明化并高亮 <span class="text-emerald-400 font-bold">绿=出发</span> / <span class="text-rose-400 font-bold">红=驶入(或反向)</span> 实际路径。
+          </div>
+        </div>
+
         <!-- 3D Engineering Telemetry -->
         <div class="bg-slate-950/70 rounded-lg p-2.5 border border-slate-800 grid grid-cols-2 gap-2 text-[11px]">
-          <div><span class="text-slate-400">当前夹角最小值</span><div id="statMinAng" class="font-mono font-bold text-amber-300 text-xs mt-0.5">90°</div></div>
+          <div class="col-span-2 pb-1 border-b border-slate-800/80">
+            <span class="text-slate-400">互通拓扑摘要</span>
+            <div id="statLayerInfo" class="font-mono font-bold text-cyan-300 text-xs mt-0.5">--</div>
+          </div>
+          <div><span class="text-slate-400">当前夹角最小值</span><div id="statMinAng" class="font-mono font-bold text-amber-300 text-xs mt-0.5">--</div></div>
           <div><span class="text-slate-400">桥墩总数</span><div id="statPiers" class="font-mono font-bold text-sky-300 text-xs mt-0.5">--</div></div>
-          <div><span class="text-slate-400">层间净空高度</span><div id="statClearance" class="font-mono font-bold text-emerald-300 text-xs mt-0.5">7.0m</div></div>
+          <div><span class="text-slate-400">层间净空高度</span><div id="statClearance" class="font-mono font-bold text-emerald-300 text-xs mt-0.5">6.2m</div></div>
           <div><span class="text-slate-400">匝道最大纵坡</span><div id="statRampGrade" class="font-mono font-bold text-purple-300 text-xs mt-0.5">--</div></div>
         </div>
       </aside>
@@ -259,7 +370,8 @@
         <!-- Compact Top Controls: Quick Mode Switch + Camera Presets -->
         <div class="absolute top-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5 z-10 pointer-events-none">
           <div class="flex items-center gap-1 bg-slate-900/85 backdrop-blur-sm px-2 py-1 rounded-lg border border-slate-700 pointer-events-auto overflow-x-auto">
-            <button data-qvmode="tokyo_csur" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer">tokyo+CSUR</button>
+            <button data-qvmode="huangjuewan_dynamic" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer">动态多层高架</button>
+            <button data-qvmode="tokyo_csur" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">tokyo+CSUR</button>
             <button data-qvmode="godot_ngon" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">godot平交</button>
             <button data-qvmode="roadcreator" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">roadcreator环岛</button>
           </div>
@@ -277,12 +389,16 @@
 
   </main>
 
-  <script src="js/real_city_v310_data.js"></script>
+  <script src="js/real_city_v461_data.js"></script>
   <script src="js/scene_world.js"></script>
   <script src="js/algo_benes_port.js"></script>
   <script src="js/algo_physarum_port.js"></script>
   <script src="js/algo_gabriel_port.js"></script>
+  <script src="js/algo_rail_bcb3dha.js"></script>
+  <script src="js/algo_rail_suite.js"></script>
   <script src="js/highway_view.js"></script>
+  <script src="js/viaduct_collector_engines.js"></script>
+  <script src="js/viaduct_layered_through_v5.js"></script>
   <script src="js/viaduct_3d.js"></script>
   <script src="js/app.js"></script>
 </body>

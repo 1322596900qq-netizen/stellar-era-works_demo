@@ -83,18 +83,24 @@ const hwState = {
   showHeatmap: false,
   showRawTrace: true,
   showIC: true,
+  showHighway: true,
+  showRail: true,
+  railAlgo: 'bcb3dha',
+  railTunnelPenalty: 35.0,
+  railTensorWeight: 0.16,
+  railResult: null,
   animT: 1,
   animRaf: 0,
   world: null,
   result: null,
 };
 
-// ==================== REAL GEMINI06 v3.10 CITY WORLD ====================
+// ==================== REAL GEMINI06 V4.6.1 CITY WORLD ====================
 // 100% authentic terrain, lakes, mountains, medieval core, modern outward growth,
-// and 4 industrial campuses baked directly from Gemini06_CrossEra_Exp v3.10 (#2026 inland_hills).
+// and 4 industrial campuses baked directly from Gemini06_CrossEra_Exp V4.6.1 (#2026 inland_hills).
 // ZERO circular placeholder shapes!
 function buildCityWorld(seed) {
-  const data = (typeof REAL_CITY_V310 !== 'undefined') ? REAL_CITY_V310 : window.REAL_CITY_V310;
+  const data = (typeof REAL_CITY_V461 !== 'undefined') ? REAL_CITY_V461 : ((typeof window !== 'undefined' && window.REAL_CITY_V461) || (typeof REAL_CITY_V310 !== 'undefined' ? REAL_CITY_V310 : window.REAL_CITY_V310));
   const gridN = data.meta.gridN; // 96
   const halfM = data.meta.halfM; // 2400 (4.8km x 4.8km)
   const elevMin = data.meta.elevMin;
@@ -112,7 +118,7 @@ function buildCityWorld(seed) {
     elevGrid[i] = elevMin + (elevU8[i] / 255) * (elevMax - elevMin);
   }
 
-  // Real districts extracted from v3.10 building clusters & 4 industrial campuses
+  // Real districts extracted from V4.6.1 building clusters & 4 industrial campuses
   // Optional light seed jitter on demand weights only (never distorts real city geometry!)
   const rng = mulberry32(seed);
   const isDefaultSeed = (seed === 2026);
@@ -180,7 +186,7 @@ function gridToWorld(world, gx, gy) {
   };
 }
 
-// Unified scene cost raster built 100% from real Gemini06 v3.10 terrain & building density rasters
+// Unified scene cost raster built 100% from real Gemini06 V4.6.1 terrain & building density rasters
 function buildSceneCostRaster(world, demoPenalty, bridgeCost, reuseMask) {
   const N = world.gridN;
   const halfM = world.halfM;

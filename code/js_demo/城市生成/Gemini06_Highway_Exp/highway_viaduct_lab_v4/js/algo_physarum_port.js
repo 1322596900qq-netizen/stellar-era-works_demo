@@ -22,23 +22,27 @@ function runPhysarumPort(world, opts) {
   const nodes = [];
   const terminalIndices = [];
   for (const d of world.districts) {
+    if (d.role === 'core') continue; // Protect medieval old town core from direct Level-1 highway stabbing
     terminalIndices.push(nodes.length);
     nodes.push({ x: d.x, y: d.y, weight: d.pop * 1.4, isTerminal: true, name: d.name });
   }
   for (const g of world.borderGates) {
     terminalIndices.push(nodes.length);
-    nodes.push({ x: g.x, y: g.y, weight: 0.95, isTerminal: true, name: g.name });
+    nodes.push({ x: g.x, y: g.y, weight: 1.35, isTerminal: true, name: g.name });
   }
 
-  // Steiner mesh nodes (hex-jittered grid inside 2850m)
-  const step = 640;
+  // Steiner mesh nodes (hex-jittered grid scaled dynamically to world.halfM)
+  const mapScale = (world.halfM || 2400) / 2400;
+  const step = Math.round(640 * mapScale);
+  const maxSteinerR = Math.round(2950 * mapScale);
+  const minSteinerGap = Math.round(340 * mapScale);
   for (let gy = -4; gy <= 4; gy++) {
     for (let gx = -4; gx <= 4; gx++) {
-      const px = gx * step + (gy % 2 ? step * 0.5 : 0) + (rng() - 0.5) * 140;
-      const py = gy * step * 0.88 + (rng() - 0.5) * 140;
-      if (Math.hypot(px, py) > 2780) continue;
+      const px = gx * step + (gy % 2 ? step * 0.5 : 0) + (rng() - 0.5) * 140 * mapScale;
+      const py = gy * step * 0.88 + (rng() - 0.5) * 140 * mapScale;
+      if (Math.hypot(px, py) > maxSteinerR) continue;
       if (world.sampleWater(px, py)) continue;
-      if (nodes.some(n => dist2(n, { x: px, y: py }) < 340)) continue;
+      if (nodes.some(n => dist2(n, { x: px, y: py }) < minSteinerGap)) continue;
       nodes.push({ x: px, y: py, weight: 0, isTerminal: false, name: '' });
     }
   }
@@ -47,7 +51,7 @@ function runPhysarumPort(world, opts) {
   const nCount = nodes.length;
   const edges = []; // { u, v, L, D, Qavg }
   const adj = Array.from({ length: nCount }, () => []);
-  const maxEdgeDist = 1550;
+  const maxEdgeDist = Math.round(1950 * mapScale);
 
   function sampleEdgeCost(a, b) {
     const samples = 8;

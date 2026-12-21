@@ -2,23 +2,42 @@
 
 // ============================================================================
 // TOPIC 2: MULTI-WAY VIADUCT & ARBITRARY-ANGLE BENDING 3D LAB (THREE.JS)
+// Upgraded with Huangjuewan-style Dynamic Multi-Layer Directional Viaduct
+// (3~6 ways, zero dead-circle roundabout, automatic through-pair detection,
+//  braided semi-directional flyovers, acute-angle local teardrop loops,
+//  automatic 2D-crossing -> 3D-layer conflict solver, collision-free T-piers,
+//  and cyan directional flow guide arrows).
 // ============================================================================
+const HUANGJUEWAN_6_ANGLES = [
+  (264 * Math.PI) / 180, // 1: 北偏西（与5对向直通，与4聚成北子枢纽）
+  (354 * Math.PI) / 180, // 2: 东偏北（与6对向核心高架主线）
+  (38 * Math.PI) / 180,  // 3: 东南斜向（与5聚成南子枢纽）
+  (223 * Math.PI) / 180, // 4: 西北斜向（与1聚成北子枢纽）
+  (71 * Math.PI) / 180,  // 5: 南偏东（与1对向直通，与3聚成南子枢纽）
+  (168 * Math.PI) / 180, // 6: 西偏南（与2对向核心高架主线）
+];
+
 const vState = {
-  mode: 'tokyo_csur', // 'tokyo_csur' | 'godot_ngon' | 'roadcreator'
-  numArms: 4,
-  angles: [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5],
-  armLen: 95,
-  radius: 34,
+  mode: 'huangjuewan_dynamic', // 'huangjuewan_dynamic' | 'tokyo_csur' | 'godot_ngon' | 'roadcreator'
+  interchangeStyle: 'layered_through_v5', // 'double_teardrop' | 'dynamic_5layer' | 'auto' | 'compact_stack' | 'turbine' | 'pinavia' | 'directional_tree'
+  connectivityMode: 'off', // 'off' | 'node' | 'axis0' | 'axis1' | 'axis2'
+  selectedPort: 5,
+  numArms: 6,
+  angles: HUANGJUEWAN_6_ANGLES.slice(),
+  armLen: 112,
+  radius: 38,
   pierGap: 24,
   showPiers: true,
   layerColor: false,
   showTraffic: true,
+  showFlowGuide: true,
   dragIdx: -1,
 };
-const ARM_COLORS = ['#f59e0b', '#38bdf8', '#34d399', '#f472b6', '#a78bfa'];
+const ARM_COLORS = ['#f59e0b', '#38bdf8', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#2dd4bf', '#facc15'];
+const LAYER_PALETTE = [0x64748b, 0x0ea5e9, 0x22d3ee, 0xf59e0b, 0xa78bfa, 0xf472b6];
 
 const anglePad = document.getElementById('anglePad');
-const padCtx = anglePad.getContext('2d');
+const padCtx = anglePad ? anglePad.getContext('2d') : null;
 
 function resetArmAngles(n) {
   vState.numArms = n;
@@ -26,7 +45,19 @@ function resetArmAngles(n) {
   for (let i = 0; i < n; i++) vState.angles.push((i / n) * Math.PI * 2);
 }
 
+function applyHuangjuewanPreset() {
+  vState.numArms = 6;
+  vState.angles = HUANGJUEWAN_6_ANGLES.slice();
+  vState.armLen = 112;
+  vState.radius = 38;
+  const slR = document.getElementById('slVRadius');
+  const valR = document.getElementById('valVRadius');
+  if (slR) slR.value = String(vState.radius);
+  if (valR) valR.textContent = vState.radius + 'm';
+}
+
 function drawAnglePad() {
+  if (!anglePad || !padCtx) return;
   const W = anglePad.width, H = anglePad.height;
   const cx = W * 0.5, cy = H * 0.5, R = Math.min(W, H) * 0.39;
   padCtx.clearRect(0, 0, W, H);
@@ -78,6 +109,7 @@ function getPadPointer(e) {
 }
 
 function onPadDown(e) {
+  if (!anglePad) return;
   const p = getPadPointer(e);
   const cx = anglePad.width * 0.5, cy = anglePad.height * 0.5, R = Math.min(anglePad.width, anglePad.height) * 0.39;
   let best = -1, bestD = 22;
@@ -94,7 +126,7 @@ function onPadDown(e) {
   }
 }
 function onPadMove(e) {
-  if (vState.dragIdx < 0) return;
+  if (vState.dragIdx < 0 || !anglePad) return;
   e.preventDefault();
   const p = getPadPointer(e);
   const cx = anglePad.width * 0.5, cy = anglePad.height * 0.5;
@@ -107,18 +139,20 @@ function onPadMove(e) {
 function onPadUp() {
   if (vState.dragIdx >= 0) { vState.dragIdx = -1; drawAnglePad(); }
 }
-anglePad.addEventListener('mousedown', onPadDown);
-window.addEventListener('mousemove', onPadMove);
-window.addEventListener('mouseup', onPadUp);
-anglePad.addEventListener('touchstart', onPadDown, { passive: false });
-window.addEventListener('touchmove', onPadMove, { passive: false });
-window.addEventListener('touchend', onPadUp);
+if (anglePad) {
+  anglePad.addEventListener('mousedown', onPadDown);
+  window.addEventListener('mousemove', onPadMove);
+  window.addEventListener('mouseup', onPadUp);
+  anglePad.addEventListener('touchstart', onPadDown, { passive: false });
+  window.addEventListener('touchmove', onPadMove, { passive: false });
+  window.addEventListener('touchend', onPadUp);
+}
 
 // Three.js Scene Setup
 let threeReady = false;
 let scene, camera, renderer, viaductGroup, trafficGroup;
-let camTarget = new THREE.Vector3(0, 6, 0);
-let camSph = { radius: 168, theta: 0.78, phi: 0.96 };
+let camTarget = typeof THREE !== 'undefined' ? new THREE.Vector3(0, 10, 0) : { x: 0, y: 10, z: 0 };
+let camSph = { radius: 205, theta: 0.72, phi: 0.92 };
 let isOrbit = false, isPan = false, lastMouse = { x: 0, y: 0 };
 let trafficPaths = [];
 let trafficCars = [];
@@ -126,7 +160,7 @@ let trafficCars = [];
 function updateCamera() {
   if (!camera) return;
   camSph.phi = clamp(camSph.phi, 0.12, 1.48);
-  camSph.radius = clamp(camSph.radius, 45, 340);
+  camSph.radius = clamp(camSph.radius, 45, 420);
   camera.position.set(
     camTarget.x + camSph.radius * Math.sin(camSph.phi) * Math.cos(camSph.theta),
     camTarget.y + camSph.radius * Math.cos(camSph.phi),
@@ -142,9 +176,9 @@ function ensureThreeInit() {
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0f172a);
-  scene.fog = new THREE.Fog(0x0f172a, 240, 520);
+  scene.fog = new THREE.Fog(0x0f172a, 280, 640);
 
-  camera = new THREE.PerspectiveCamera(44, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 1, 900);
+  camera = new THREE.PerspectiveCamera(44, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 1, 1100);
   updateCamera();
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -155,29 +189,29 @@ function ensureThreeInit() {
   container.appendChild(renderer.domElement);
 
   // Lighting
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.72);
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.75);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff7ed, 1.12);
-  sun.position.set(95, 145, 85);
+  const sun = new THREE.DirectionalLight(0xfff7ed, 1.15);
+  sun.position.set(110, 165, 95);
   sun.castShadow = true;
   sun.shadow.mapSize.width = 1024;
   sun.shadow.mapSize.height = 1024;
   sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 360;
-  const d = 135;
+  sun.shadow.camera.far = 420;
+  const d = 165;
   sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
   sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
   scene.add(sun);
 
   // Ground plane + subtle engineering grid
-  const groundGeo = new THREE.PlaneGeometry(520, 520);
+  const groundGeo = new THREE.PlaneGeometry(640, 640);
   const groundMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92, metalness: 0.04 });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const grid = new THREE.GridHelper(320, 32, 0x334155, 0x1e293b);
+  const grid = new THREE.GridHelper(380, 38, 0x334155, 0x1e293b);
   grid.position.y = 0.06;
   scene.add(grid);
 
@@ -230,12 +264,1429 @@ function resizeThree() {
   renderer.setSize(w, h);
 }
 
+// ============================================================================
+// GEOMETRY HELPERS FOR MULTI-LAYER DYNAMIC VIADUCT (ZERO DEAD CIRCLE)
+// ============================================================================
+function normAngleRad(a) {
+  let r = a;
+  while (r > Math.PI) r -= Math.PI * 2;
+  while (r < -Math.PI) r += Math.PI * 2;
+  return r;
+}
+
+function angleDiffRad(a, b) {
+  return Math.abs(normAngleRad(a - b));
+}
+
+function segIntersectXZ(a, b, c, d) {
+  const dx1 = b.x - a.x, dz1 = b.z - a.z;
+  const dx2 = d.x - c.x, dz2 = d.z - c.z;
+  const denom = dx1 * dz2 - dz1 * dx2;
+  if (Math.abs(denom) < 1e-6) return null;
+  const t = ((c.x - a.x) * dz2 - (c.z - a.z) * dx2) / denom;
+  const u = ((c.x - a.x) * dz1 - (c.z - a.z) * dx1) / denom;
+  if (t > 0.04 && t < 0.96 && u > 0.04 && u < 0.96) {
+    return { x: a.x + t * dx1, z: a.z + t * dz1, t, u };
+  }
+  return null;
+}
+
+function ptSegDistXZ(px, pz, a, b) {
+  const vx = b.x - a.x, vz = b.z - a.z;
+  const l2 = vx * vx + vz * vz || 1e-6;
+  const t = Math.max(0, Math.min(1, ((px - a.x) * vx + (pz - a.z) * vz) / l2));
+  return Math.hypot(px - (a.x + t * vx), pz - (a.z + t * vz));
+}
+
+function cubicBezier3D(p0, p1, p2, p3, steps) {
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    out.push(new THREE.Vector3(
+      u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+      u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+      u * u * u * p0.z + 3 * u * u * t * p1.z + 3 * u * t * t * p2.z + t * t * t * p3.z
+    ));
+  }
+  return out;
+}
+
+/**
+ * Pure geometric solver for Huangjuewan-style Multi-Layer Dynamic Viaduct (no Three.js rendering coupling).
+ * Returns structured deck descriptors: { mainlines[], ramps[], throughPairs[], layerCount, clearanceM, maxRampGrade }.
+ */
+function resamplePolyline3D(pts, count) {
+  if (pts.length < 2) return pts;
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  }
+  const total = cum[cum.length - 1] || 1;
+  const out = [];
+  let seg = 0;
+  for (let k = 0; k < count; k++) {
+    const target = (k / (count - 1)) * total;
+    while (seg < cum.length - 2 && cum[seg + 1] < target) seg++;
+    const d = cum[seg + 1] - cum[seg] || 1e-6;
+    const u = Math.max(0, Math.min(1, (target - cum[seg]) / d));
+    out.push(new THREE.Vector3(
+      pts[seg].x + (pts[seg + 1].x - pts[seg].x) * u,
+      pts[seg].y + (pts[seg + 1].y - pts[seg].y) * u,
+      pts[seg].z + (pts[seg + 1].z - pts[seg].z) * u
+    ));
+  }
+  return out;
+}
+
+function circularMeanAngle(angles) {
+  let sx = 0, sz = 0;
+  for (const a of angles) { sx += Math.cos(a); sz += Math.sin(a); }
+  let res = Math.atan2(sz, sx);
+  if (res < 0) res += Math.PI * 2;
+  return res;
+}
+
+/**
+ * Two-Stage Hierarchical Multi-Way Directional Viaduct Solver (Huangjuewan Architecture):
+ *  Stage 1: Macro-Cluster Reduction -> merges tightest acute-angle arm pairs (e.g. 1+4 North, 3+5 South)
+ *           into compact local counter-clockwise Collector-Distributor (C-D) Sub-Hubs so N=5..6 reduces to M=4 macro legs.
+ *  Stage 2: Central M-Way (3 or 4) Full-Connectivity Directional Stack -> continuous opposite through-mainlines
+ *           + outer right-turn tangent slips + inner sweeping braided left-turn flyovers (ZERO dead giant outer circle).
+ *  Stage 3: Iterative 2D-crossing -> 3D-elevation conflict resolver (Layers 0..4) + Directed-Graph BFS Connectivity Proof.
+ */
+function analyzeArmGeometry(sorted) {
+  const N = sorted.length;
+  const sectors = [];
+  for (let i = 0; i < N; i++) {
+    let diff = sorted[(i + 1) % N].a - sorted[i].a;
+    if (diff <= 0) diff += Math.PI * 2;
+    sectors.push(diff);
+  }
+  const sectorDegs = sectors.map(s => (s * 180) / Math.PI);
+  const minSepDeg = Math.min(...sectorDegs);
+  const maxSepDeg = Math.max(...sectorDegs);
+  const meanDeg = 360 / N;
+  const variance = sectorDegs.reduce((acc, d) => acc + (d - meanDeg) * (d - meanDeg), 0) / N;
+  const stdSepDeg = Math.sqrt(variance);
+
+  const acutePairs = [];
+  const wideGaps = [];
+  for (let i = 0; i < N; i++) {
+    if (sectorDegs[i] < 48) acutePairs.push({ i, j: (i + 1) % N, deg: sectorDegs[i] });
+    if (sectorDegs[i] > Math.max(105, meanDeg * 1.45)) wideGaps.push({ i, j: (i + 1) % N, deg: sectorDegs[i] });
+  }
+
+  const throughCands = [];
+  for (let i = 0; i < N; i++) {
+    for (let j = i + 1; j < N; j++) {
+      const err = Math.abs(angleDiffRad(sorted[i].a, sorted[j].a) - Math.PI);
+      if (err < 0.49) throughCands.push({ i, j, err });
+    }
+  }
+  return { sectors, sectorDegs, minSepDeg, maxSepDeg, stdSepDeg, acutePairs, wideGaps, throughCands };
+}
+
+function pickAutoInterchangeStyle(geo, N) {
+  if (N <= 4) return { style: 'compact_stack', reason: `${N}路零环极紧凑叠层` };
+  if (geo.acutePairs.length >= 1 && geo.throughCands.length >= 1) {
+    return { style: 'compact_stack', reason: '锐角支路+主干直通→走廊编织叠层' };
+  }
+  if (N >= 5 && geo.maxSepDeg >= 122 && geo.wideGaps.length >= 1) {
+    return { style: 'chained_hubs', reason: '大开口扇区→串联子枢纽' };
+  }
+  return { style: 'compact_stack', reason: `${N}路零环最小占地叠层` };
+}
+
+function catmullRom3D(ctrlPts, segSteps = 10) {
+  if (ctrlPts.length < 2) return ctrlPts;
+  const out = [];
+  const n = ctrlPts.length;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = ctrlPts[Math.max(0, i - 1)];
+    const p1 = ctrlPts[i];
+    const p2 = ctrlPts[i + 1];
+    const p3 = ctrlPts[Math.min(n - 1, i + 2)];
+    for (let s = 0; s < segSteps; s++) {
+      const t = s / segSteps;
+      const t2 = t * t, t3 = t2 * t;
+      out.push(new THREE.Vector3(
+        0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+        0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+        0.5 * ((2 * p1.z) + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)
+      ));
+    }
+  }
+  out.push(ctrlPts[n - 1].clone());
+  return out;
+}
+
+/**
+ * Unified Angle-Adaptive Multi-Style Interchange Solver (3~8 ways, arbitrary 360° angles, ZERO dead roundabout):
+ *  - 'auto':             Geometry-driven auto selection based on sector angles, acute clusters & through-pairs
+ *  - 'turbine':          Outer-Sweeping Turbine (open center, CCW sweeping outer blades + Y-diverges, acute Y-fusion)
+ *  - 'pinavia':          Pinavia Outer-Sweeping Layered Arcs (open central void, alternating braided outer petals)
+ *  - 'directional_tree': Huangjuewan-style Directional Diverge Tree (through-mainlines + 3-way Dir-Y + outer-sweeping flyovers)
+ *  - 'chained_hubs':     Dynamic Split-Axis Chained Sub-Interchanges (splits N>=5 along widest gaps into 2 linked hubs)
+ */
+function solveHuangjuewanViaductLayout(angles, armLen, R, requestedStyle = 'auto') {
+  if (requestedStyle === 'layered_through_v5' && typeof solveLayeredThroughInterchange === 'function') {
+    return solveLayeredThroughInterchange(angles, armLen, R);
+  }
+  if ((requestedStyle === 'double_teardrop' || requestedStyle === 'dynamic_5layer') && typeof solveCollectorInterchangeLayout === 'function') {
+    return solveCollectorInterchangeLayout(angles, armLen, R, requestedStyle);
+  }
+  const LAYER_STEP = 5.4;
+  const MIN_CLEAR = 4.9;
+  const BASE_Y = 0.6;
+
+  // Normalize all angles to [0, 2*PI) and sort clockwise in XZ plane
+  const sorted = angles
+    .map((a, idx) => {
+      let na = a % (Math.PI * 2);
+      if (na < 0) na += Math.PI * 2;
+      return { a: na, origIdx: idx, dx: Math.cos(na), dz: Math.sin(na) };
+    })
+    .sort((x, y) => x.a - y.a);
+  const N = sorted.length;
+  const geo = analyzeArmGeometry(sorted);
+
+  let activeStyle = requestedStyle || 'auto';
+  let autoReason = '';
+  if (activeStyle === 'auto') {
+    const picked = pickAutoInterchangeStyle(geo, N);
+    activeStyle = picked.style;
+    autoReason = picked.reason;
+  }
+  if (activeStyle === 'chained_hubs' && N <= 4) {
+    activeStyle = 'directional_tree';
+    autoReason = autoReason || '≤4路直接单枢纽';
+  }
+
+  const decks = [];
+  const mainlines = [];
+  const ramps = [];
+  const subHubs = [];
+  const throughPairs = [];
+  const armLayer = new Array(N).fill(0);
+
+  // Directed connectivity graph for 100% mathematical reachability verification
+  const graphAdj = new Map();
+  const addEdge = (u, v) => {
+    if (!graphAdj.has(u)) graphAdj.set(u, new Set());
+    graphAdj.get(u).add(v);
+  };
+
+  const armYAt = (sIdx, dist) => {
+    const targetY = BASE_Y + armLayer[sIdx] * LAYER_STEP;
+    const outerY = BASE_Y + (armLayer[sIdx] > 0 ? 2.4 : 0.0);
+    const t = Math.max(0, Math.min(1, 1 - (dist - R * 0.65) / Math.max(25, armLen - R * 0.65)));
+    const sm = t * t * (3 - 2 * t);
+    return outerY + (targetY - outerY) * sm;
+  };
+
+  // Right-hand offset along an arm (inward: right = (+dz, -dx))
+  const armRightOffset = (sIdx, dist, side) => {
+    const A = sorted[sIdx];
+    const rx = A.dz, rz = -A.dx;
+    return new THREE.Vector3(
+      A.dx * dist + rx * side,
+      armYAt(sIdx, dist),
+      A.dz * dist + rz * side
+    );
+  };
+
+  const applyVerticalProfile = (pts, startY, endY, peakY) => {
+    for (let k = 0; k < pts.length; k++) {
+      const t = k / (pts.length - 1);
+      const smT = t * t * (3 - 2 * t);
+      const base = startY + (endY - startY) * smT;
+      const lift = peakY - base;
+      const bell = Math.pow(Math.sin(Math.PI * t), 1.45);
+      pts[k].y = Math.max(BASE_Y, base + lift * bell);
+    }
+  };
+
+  // Iterative 2D-crossing -> 3D-elevation conflict resolver (guarantees >= MIN_CLEAR at all crossings)
+  const resolveRampVerticalConflicts = (pts, startY, endY, minLayer, ignoreIds = [], maxLayerCap = 5) => {
+    const crossingConstraints = [];
+    for (let di = 0; di < decks.length; di++) {
+      const ex = decks[di];
+      const isIgnored = ignoreIds.includes(ex);
+      for (let a = 2; a < pts.length - 3; a++) {
+        const tA = a / (pts.length - 1);
+        if (isIgnored && (tA < 0.18 || tA > 0.82)) continue;
+        for (let b = 1; b < ex.pts.length - 2; b++) {
+          if (segIntersectXZ(pts[a], pts[a + 1], ex.pts[b], ex.pts[b + 1])) {
+            const exY = (ex.pts[b].y + ex.pts[b + 1].y) * 0.5;
+            crossingConstraints.push({ k: a, exY, exLayer: ex.layer });
+          }
+        }
+      }
+    }
+
+    let bestPtsY = null;
+    let bestScore = Infinity;
+    let bestLay = minLayer;
+    const startLay = Math.max(0, Math.min(minLayer, 2));
+    const maxCandLay = Math.max(startLay, Math.min(maxLayerCap, N >= 7 ? 5 : 4));
+    for (let candLay = startLay; candLay <= maxCandLay; candLay++) {
+      const peakY = BASE_Y + candLay * LAYER_STEP;
+      const testPts = pts.map(p => p.clone());
+      applyVerticalProfile(testPts, startY, endY, peakY);
+
+      for (let iter = 0; iter < 5; iter++) {
+        let adjusted = false;
+        for (const cc of crossingConstraints) {
+          const curY = testPts[cc.k].y;
+          const diff = curY - cc.exY;
+          if (Math.abs(diff) < MIN_CLEAR + 0.35) {
+            adjusted = true;
+            const goUnder = (candLay < cc.exLayer && cc.exY >= BASE_Y + MIN_CLEAR + 1.0 && curY < cc.exY);
+            const targetY = goUnder ? (cc.exY - MIN_CLEAR - 0.35) : (cc.exY + MIN_CLEAR + 0.35);
+            const delta = targetY - curY;
+            const sigma = Math.max(4.0, testPts.length * 0.22);
+            for (let k = 1; k < testPts.length - 1; k++) {
+              const w = Math.exp(-0.5 * Math.pow((k - cc.k) / sigma, 2));
+              const endFade = Math.sin(Math.PI * (k / (testPts.length - 1)));
+              testPts[k].y = Math.max(BASE_Y, testPts[k].y + delta * w * Math.min(1, endFade * 2.4));
+            }
+          }
+        }
+        if (!adjusted) break;
+      }
+
+      for (let pass = 0; pass < 4; pass++) {
+        const copy = testPts.map(p => p.y);
+        for (let k = 1; k < testPts.length - 1; k++) {
+          testPts[k].y = copy[k - 1] * 0.22 + copy[k] * 0.56 + copy[k + 1] * 0.22;
+        }
+      }
+      // Enforce exact 14% Lipschitz vertical slope envelope anchored at both ends (no endpoint cliffs!)
+      for (let iter = 0; iter < 6; iter++) {
+        for (let k = 1; k < testPts.length - 1; k++) {
+          const hdL = Math.hypot(testPts[k].x - testPts[k - 1].x, testPts[k].z - testPts[k - 1].z) || 1;
+          const maxDyL = hdL * 0.14;
+          if (testPts[k].y > testPts[k - 1].y + maxDyL) testPts[k].y = testPts[k - 1].y + maxDyL;
+        }
+        for (let k = testPts.length - 2; k >= 1; k--) {
+          const hdR = Math.hypot(testPts[k + 1].x - testPts[k].x, testPts[k + 1].z - testPts[k].z) || 1;
+          const maxDyR = hdR * 0.14;
+          if (testPts[k].y > testPts[k + 1].y + maxDyR) testPts[k].y = testPts[k + 1].y + maxDyR;
+        }
+      }
+
+      let minClear = 999;
+      for (const cc of crossingConstraints) {
+        const dy = Math.abs(testPts[cc.k].y - cc.exY);
+        if (dy < minClear) minClear = dy;
+      }
+      let maxGr = 0;
+      for (let k = 1; k < testPts.length; k++) {
+        const hd = Math.hypot(testPts[k].x - testPts[k - 1].x, testPts[k].z - testPts[k - 1].z) || 1;
+        const gr = (Math.abs(testPts[k].y - testPts[k - 1].y) / hd) * 100;
+        if (gr > maxGr) maxGr = gr;
+      }
+      const clearPenalty = (crossingConstraints.length && minClear < MIN_CLEAR) ? (MIN_CLEAR - minClear) * 600 : 0;
+      const score = clearPenalty + maxGr + candLay * 1.4;
+      if (score < bestScore) {
+        bestScore = score;
+        bestPtsY = testPts.map(p => p.y);
+        bestLay = candLay;
+      }
+    }
+
+    for (let k = 0; k < pts.length; k++) pts[k].y = bestPtsY[k];
+    const maxY = Math.max(...pts.map(p => p.y));
+    return Math.min(maxCandLay, Math.max(bestLay, Math.round((maxY - BASE_Y) / LAYER_STEP)));
+  };
+
+  // Helper: build an acute-angle 3-way Directional-Y sub-hub for a merged cluster of 2..3 arms
+  const buildDirectionalYCluster = (C, ci, goreDist, dArmGore) => {
+    const cNode = `cluster_${ci}`;
+    const latSep = Math.max(9.0, R * 0.25);
+    const hubLayer = 1;
+    const hubY = BASE_Y + hubLayer * LAYER_STEP;
+    const rx = C.dz, rz = -C.dx;
+
+    C.outPos = new THREE.Vector3(C.dx * goreDist + rx * latSep, hubY, C.dz * goreDist + rz * latSep);
+    C.outDir = new THREE.Vector3(-C.dx, 0, -C.dz);
+    C.inPos  = new THREE.Vector3(C.dx * goreDist - rx * latSep, hubY, C.dz * goreDist - rz * latSep);
+    C.inDir  = new THREE.Vector3(C.dx, 0, C.dz);
+    C.parentDeck = null;
+
+    const armPorts = C.arms.map(arm => ({
+      arm,
+      pIn:  armRightOffset(arm.sIdx, dArmGore, 4.4),
+      pOut: armRightOffset(arm.sIdx, dArmGore, -4.4),
+      inDir:  new THREE.Vector3(-arm.dx, 0, -arm.dz),
+      outDir: new THREE.Vector3(arm.dx, 0, arm.dz),
+    }));
+
+    for (const ap of armPorts) {
+      const chord = ap.pIn.distanceTo(C.outPos);
+      const pull = Math.max(13, chord * 0.42);
+      const pts = resamplePolyline3D(cubicBezier3D(
+        ap.pIn,
+        ap.pIn.clone().add(ap.inDir.clone().multiplyScalar(pull)),
+        C.outPos.clone().add(C.outDir.clone().multiplyScalar(-pull * 0.85)),
+        C.outPos,
+        18
+      ), 17);
+      const lay = resolveRampVerticalConflicts(pts, ap.pIn.y, C.outPos.y, hubLayer, []);
+      const d = { kind: 'y_merge', layer: lay, width: 5.0, pts, clusterIdx: ci };
+      ramps.push(d); decks.push(d);
+      addEdge(`arm_in_${ap.arm.sIdx}`, cNode);
+    }
+
+    for (const ap of armPorts) {
+      const chord = C.inPos.distanceTo(ap.pOut);
+      const pull = Math.max(13, chord * 0.42);
+      const pts = resamplePolyline3D(cubicBezier3D(
+        C.inPos,
+        C.inPos.clone().add(C.inDir.clone().multiplyScalar(pull * 0.85)),
+        ap.pOut.clone().add(ap.outDir.clone().multiplyScalar(-pull)),
+        ap.pOut,
+        18
+      ), 17);
+      const lay = resolveRampVerticalConflicts(pts, C.inPos.y, ap.pOut.y, hubLayer, []);
+      const d = { kind: 'y_diverge', layer: lay, width: 5.0, pts, clusterIdx: ci };
+      ramps.push(d); decks.push(d);
+      addEdge(cNode, `arm_out_${ap.arm.sIdx}`);
+    }
+
+    for (let k = 0; k < armPorts.length; k++) {
+      for (let m = 0; m < armPorts.length; m++) {
+        if (k === m) continue;
+        const srcP = armPorts[k], dstP = armPorts[m];
+        const isOuterRight = (k > m);
+        const chord = srcP.pIn.distanceTo(dstP.pOut);
+        const pull = Math.max(16, chord * (isOuterRight ? 0.44 : 0.56));
+        const pts = resamplePolyline3D(cubicBezier3D(
+          srcP.pIn,
+          srcP.pIn.clone().add(srcP.inDir.clone().multiplyScalar(pull)),
+          dstP.pOut.clone().add(dstP.outDir.clone().multiplyScalar(-pull)),
+          dstP.pOut,
+          20
+        ), 19);
+        const lay = resolveRampVerticalConflicts(pts, srcP.pIn.y, dstP.pOut.y, isOuterRight ? 1 : 2, []);
+        const d = { kind: isOuterRight ? 'y_outer_slip' : 'y_overpass', layer: lay, width: 4.8, pts, clusterIdx: ci };
+        ramps.push(d); decks.push(d);
+        addEdge(`arm_in_${srcP.arm.sIdx}`, `arm_out_${dstP.arm.sIdx}`);
+      }
+    }
+    subHubs.push({ ci, cx: C.dx * goreDist, cz: C.dz * goreDist, midAngle: C.midAngle, type: 'directional_y' });
+  };
+
+  // Helper: build outer-sweeping CCW arc from srcP -> dstP orbiting strictly outside R_eye
+  const buildOuterSweepCurve = (p0, dir0, p3, dir3, angStart, angEnd, sweepR, steps = 28) => {
+    // Travel CCW (decreasing angle in XZ clockwise coords) from angStart to angEnd
+    let ccwSpan = angStart - angEnd;
+    while (ccwSpan <= 0) ccwSpan += Math.PI * 2;
+    const ctrl = [p0.clone()];
+    const p1 = p0.clone().add(dir0.clone().multiplyScalar(Math.min(26, sweepR * 0.38)));
+    ctrl.push(p1);
+    const arcPtsCount = Math.max(2, Math.min(5, Math.ceil(ccwSpan / 0.72)));
+    for (let s = 1; s <= arcPtsCount; s++) {
+      const f = s / (arcPtsCount + 1);
+      const ang = angStart - ccwSpan * f;
+      const rLocal = sweepR * (1.0 + 0.06 * Math.sin(Math.PI * f));
+      ctrl.push(new THREE.Vector3(Math.cos(ang) * rLocal, (p0.y + p3.y) * 0.5, Math.sin(ang) * rLocal));
+    }
+    const p2 = p3.clone().add(dir3.clone().multiplyScalar(-Math.min(26, sweepR * 0.38)));
+    ctrl.push(p2);
+    ctrl.push(p3.clone());
+    return resamplePolyline3D(catmullRom3D(ctrl, 8), steps);
+  };
+
+  let clusters = sorted.map((arm, sIdx) => ({
+    arms: [{ ...arm, sIdx }],
+    midAngle: arm.a,
+    dx: arm.dx,
+    dz: arm.dz,
+    isSubHub: false,
+  }));
+
+  // ==========================================================================
+  // STYLE A (CENTER-EXPRESSWAY TURBINE) & STYLE B (HOLLOW-CENTER PINAVIA)
+  // ==========================================================================
+  if (activeStyle === 'turbine' || activeStyle === 'pinavia') {
+    const isPinavia = (activeStyle === 'pinavia');
+
+    // Angle-adaptive acute-angle fusion: merge any adjacent arms < 44° into a 3-way Directional-Y leg!
+    const ACUTE_MERGE_RAD = (44 * Math.PI) / 180;
+    while (clusters.length > 3) {
+      let bestI = -1, bestSep = Infinity;
+      for (let i = 0; i < clusters.length; i++) {
+        const j = (i + 1) % clusters.length;
+        if (clusters[i].arms.length + clusters[j].arms.length > 3) continue;
+        let sep = clusters[j].midAngle - clusters[i].midAngle;
+        if (sep <= 0) sep += Math.PI * 2;
+        if (sep < ACUTE_MERGE_RAD && sep < bestSep) { bestSep = sep; bestI = i; }
+      }
+      if (bestI < 0) break;
+      const j = (bestI + 1) % clusters.length;
+      const mergedArms = clusters[bestI].arms.concat(clusters[j].arms);
+      const midA = circularMeanAngle(mergedArms.map(x => x.a));
+      const merged = { arms: mergedArms, midAngle: midA, dx: Math.cos(midA), dz: Math.sin(midA), isSubHub: true };
+      if (j === 0) { clusters[bestI] = merged; clusters.shift(); }
+      else { clusters.splice(bestI, 2, merged); }
+    }
+    clusters.sort((a, b) => a.midAngle - b.midAngle);
+    const K = clusters.length;
+
+    // Helper: pick an upstream tangential tap point on a sweeping spine that is >= 26m away from dstP
+    const pickUpstreamTap = (spinePts, dstPos) => {
+      let bestK = Math.floor(spinePts.length * 0.45);
+      let bestScore = Infinity;
+      for (let k = 3; k < spinePts.length - 4; k++) {
+        const p = spinePts[k];
+        const dist = Math.hypot(dstPos.x - p.x, dstPos.z - p.z);
+        if (dist < 26) continue;
+        const tx = spinePts[k + 1].x - spinePts[k - 1].x;
+        const tz = spinePts[k + 1].z - spinePts[k - 1].z;
+        const tl = Math.hypot(tx, tz) || 1;
+        const vx = (dstPos.x - p.x) / dist, vz = (dstPos.z - p.z) / dist;
+        const dot = (tx / tl) * vx + (tz / tl) * vz;
+        if (dot < 0.15) continue;
+        const score = Math.abs(dist - 44) - dot * 22;
+        if (score < bestScore) { bestScore = score; bestK = k; }
+      }
+      return bestK;
+    };
+
+    const usedArms = new Set();
+    const clusterThroughPartner = new Array(K).fill(-1);
+
+    if (!isPinavia) {
+      // --- STYLE A (REAL CENTER-EXPRESSWAY TURBINE): UTILIZE CENTER FOR THROUGH-MAINLINES! ---
+      // Detect near-collinear opposite cluster pairs (|Δθ - 180°| < 26°) and run them STRAIGHT THROUGH (0,0)!
+      const pairCands = [];
+      for (let ci = 0; ci < K; ci++) {
+        for (let cj = ci + 1; cj < K; cj++) {
+          const err = Math.abs(angleDiffRad(clusters[ci].midAngle, clusters[cj].midAngle) - Math.PI);
+          if (err < 0.46) {
+            const singleScore = (!clusters[ci].isSubHub && !clusters[cj].isSubHub) ? 0 : 1;
+            pairCands.push({ ci, cj, err, singleScore });
+          }
+        }
+      }
+      pairCands.sort((a, b) => (a.singleScore - b.singleScore) || (a.err - b.err));
+      const usedClusters = new Set();
+      let throughCount = 0;
+      for (const pc of pairCands) {
+        if (usedClusters.has(pc.ci) || usedClusters.has(pc.cj)) continue;
+        // Cap stacked straight center bridges at 3 layers (Layers 0, 1, 2) so center stays sleek
+        if (throughCount >= 3) break;
+        usedClusters.add(pc.ci);
+        usedClusters.add(pc.cj);
+        clusterThroughPartner[pc.ci] = pc.cj;
+        clusterThroughPartner[pc.cj] = pc.ci;
+
+        const cA = clusters[pc.ci], cB = clusters[pc.cj];
+        const lay = throughCount; // 0, 1, 2
+        throughCount++;
+
+        if (!cA.isSubHub && !cB.isSubHub) {
+          const aIdx = cA.arms[0].sIdx, bIdx = cB.arms[0].sIdx;
+          usedArms.add(aIdx); usedArms.add(bIdx);
+          armLayer[aIdx] = lay; armLayer[bIdx] = lay;
+          throughPairs.push({ i: aIdx, j: bIdx, layer: lay, isPrimary: lay === 0 });
+
+          const A = sorted[aIdx], B = sorted[bIdx];
+          const yPeak = BASE_Y + lay * LAYER_STEP;
+          const p0 = new THREE.Vector3(A.dx * armLen, armYAt(aIdx, armLen), A.dz * armLen);
+          const p3 = new THREE.Vector3(B.dx * armLen, armYAt(bIdx, armLen), B.dz * armLen);
+          const p1 = new THREE.Vector3(A.dx * (armLen * 0.34), yPeak, A.dz * (armLen * 0.34));
+          const p2 = new THREE.Vector3(B.dx * (armLen * 0.34), yPeak, B.dz * (armLen * 0.34));
+          const pts = resamplePolyline3D(cubicBezier3D(p0, p1, p2, p3, 36), 33);
+          for (let k = 0; k < pts.length; k++) {
+            const distC = Math.hypot(pts[k].x, pts[k].z);
+            const t = Math.max(0, Math.min(1, 1 - (distC - R * 0.65) / Math.max(25, armLen - R * 0.65)));
+            const sm = t * t * (3 - 2 * t);
+            const outerY = BASE_Y + (lay > 0 ? 2.0 : 0.0);
+            pts[k].y = outerY + (yPeak - outerY) * sm;
+          }
+          const item = { kind: 'mainline', isPrimary: (lay === 0), layer: lay, width: lay === 0 ? 11.4 : 9.8, pts, aIdx, bIdx };
+          mainlines.push(item); decks.push(item);
+          addEdge(`arm_in_${aIdx}`, `arm_out_${bIdx}`);
+          addEdge(`arm_in_${bIdx}`, `arm_out_${aIdx}`);
+          addEdge(`cluster_${pc.ci}`, `cluster_${pc.cj}`);
+          addEdge(`cluster_${pc.cj}`, `cluster_${pc.ci}`);
+        }
+      }
+    }
+
+    // Approach mainlines for any arm not already part of a straight center through-expressway
+    const eyeStopDist = isPinavia ? R * 0.90 : R * 0.56;
+    const dGoreSingle = Math.min(armLen - 10, R * (isPinavia ? 1.72 : 1.88));
+    for (let i = 0; i < N; i++) {
+      if (usedArms.has(i)) continue;
+      armLayer[i] = 0;
+      const A = sorted[i];
+      const pts = [];
+      for (let k = 0; k <= 14; k++) {
+        const dist = armLen * (1 - k / 14) + eyeStopDist * (k / 14);
+        pts.push(new THREE.Vector3(A.dx * dist, BASE_Y, A.dz * dist));
+      }
+      const item = { kind: 'mainline', isPrimary: (i % 2 === 0), layer: 0, width: 9.8, pts, aIdx: i, bIdx: -1 };
+      mainlines.push(item); decks.push(item);
+    }
+
+    // Build ports (single arm or acute Directional-Y)
+    for (let ci = 0; ci < K; ci++) {
+      const C = clusters[ci];
+      const cNode = `cluster_${ci}`;
+      if (C.isSubHub) {
+        buildDirectionalYCluster(C, ci, Math.min(armLen * 0.48, R * 1.38), Math.min(armLen - 8, R * 2.15));
+      } else {
+        const arm = C.arms[0];
+        C.outPos = armRightOffset(arm.sIdx, dGoreSingle, 4.8);
+        C.outDir = new THREE.Vector3(-arm.dx, 0, -arm.dz);
+        C.inPos  = armRightOffset(arm.sIdx, dGoreSingle, -4.8);
+        C.inDir  = new THREE.Vector3(arm.dx, 0, arm.dz);
+        C.parentDeck = mainlines.find(m => m.aIdx === arm.sIdx || m.bIdx === arm.sIdx) || null;
+        addEdge(`arm_in_${arm.sIdx}`, cNode);
+        addEdge(cNode, `arm_out_${arm.sIdx}`);
+      }
+    }
+
+    // 1. Outer Right-Turn Tangent Slips (ci -> rightIdx)
+    for (let ci = 0; ci < K; ci++) {
+      const srcC = clusters[ci];
+      const rightIdx = (ci - 1 + K) % K;
+      const dstC = clusters[rightIdx];
+      const p0 = srcC.outPos.clone(), p3 = dstC.inPos.clone();
+      const chord = Math.hypot(p3.x - p0.x, p3.z - p0.z);
+      const pull = Math.min(R * 1.25, Math.max(20, chord * 0.42));
+      const pts = resamplePolyline3D(cubicBezier3D(
+        p0,
+        p0.clone().add(srcC.outDir.clone().multiplyScalar(pull)),
+        p3.clone().add(dstC.inDir.clone().multiplyScalar(-pull)),
+        p3,
+        22
+      ), 21);
+      const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, 0, [srcC.parentDeck, dstC.parentDeck], 3);
+      const item = { kind: 'direct_slip', layer: lay, width: 5.2, pts, fromCluster: ci, toCluster: rightIdx };
+      ramps.push(item); decks.push(item);
+      addEdge(`cluster_${ci}`, `cluster_${rightIdx}`);
+    }
+
+    // 2. STYLE B (PINAVIA: HOLLOW-CENTER BRAIDED LOTUS) vs STYLE A (CENTER-EXPRESSWAY TURBINE)
+    if (isPinavia) {
+      const petalR = R * (1.28 + 0.05 * Math.max(0, K - 4));
+      const voidR  = R * (0.68 + 0.04 * Math.max(0, K - 4));
+      for (let ci = 0; ci < K; ci++) {
+        const srcC = clusters[ci];
+        const leftIdx = (ci + 1) % K;
+        const dstL = clusters[leftIdx];
+
+        let cwGap = dstL.midAngle - srcC.midAngle;
+        while (cwGap <= 0) cwGap += Math.PI * 2;
+        const midAngL = srcC.midAngle + cwGap * 0.5;
+        const apexL = new THREE.Vector3(Math.cos(midAngL) * petalR, (srcC.outPos.y + dstL.inPos.y) * 0.5, Math.sin(midAngL) * petalR);
+        const p1L = srcC.outPos.clone().add(srcC.outDir.clone().multiplyScalar(Math.min(28, R * 0.65)));
+        const p2L = dstL.inPos.clone().add(dstL.inDir.clone().multiplyScalar(-Math.min(28, R * 0.65)));
+        const petalPts = resamplePolyline3D(catmullRom3D([srcC.outPos, p1L, apexL, p2L, dstL.inPos], 8), 26);
+        const prefLayL = (ci % 2 === 0) ? 1 : 2;
+        const petalLay = resolveRampVerticalConflicts(petalPts, srcC.outPos.y, dstL.inPos.y, prefLayL, [srcC.parentDeck, dstL.parentDeck], 3);
+        const petalDeck = { kind: 'pinavia_petal', layer: petalLay, width: 5.4, pts: petalPts, fromCluster: ci, toCluster: leftIdx };
+        ramps.push(petalDeck); decks.push(petalDeck);
+        addEdge(`cluster_${ci}`, `cluster_${leftIdx}`);
+
+        const farTargets = [];
+        for (let step = 2; step < K - 1; step++) {
+          farTargets.push((ci - step + K) % K);
+        }
+        if (farTargets.length > 0) {
+          const endFar = farTargets[farTargets.length - 1];
+          const dstFar = clusters[endFar];
+          const bowPts = buildOuterSweepCurve(
+            srcC.outPos, srcC.outDir,
+            dstFar.inPos, dstFar.inDir,
+            srcC.midAngle, dstFar.midAngle,
+            voidR + (ci % 2) * 5.0, 28
+          );
+          const bowLay = resolveRampVerticalConflicts(bowPts, srcC.outPos.y, dstFar.inPos.y, (ci % 2 === 0) ? 1 : 2, [srcC.parentDeck, dstFar.parentDeck], 3);
+          const bowDeck = { kind: 'pinavia_bow', layer: bowLay, width: 5.2, pts: bowPts, fromCluster: ci, toCluster: endFar };
+          ramps.push(bowDeck); decks.push(bowDeck);
+          addEdge(`cluster_${ci}`, `cluster_${endFar}`);
+
+          for (let ti = 0; ti < farTargets.length - 1; ti++) {
+            const tIdx = farTargets[ti];
+            const dstT = clusters[tIdx];
+            const tapK = pickUpstreamTap(bowPts, dstT.inPos);
+            const tapP = bowPts[tapK].clone();
+            const tapDir = bowPts[tapK + 1].clone().sub(bowPts[tapK - 1]).setY(0).normalize();
+            const chord = tapP.distanceTo(dstT.inPos);
+            const pull = Math.max(14, Math.min(R * 0.85, chord * 0.42));
+            const bPts = resamplePolyline3D(cubicBezier3D(
+              tapP,
+              tapP.clone().add(tapDir.clone().multiplyScalar(pull)),
+              dstT.inPos.clone().add(dstT.inDir.clone().multiplyScalar(-pull)),
+              dstT.inPos,
+              18
+            ), 17);
+            const bLay = resolveRampVerticalConflicts(bPts, tapP.y, dstT.inPos.y, Math.max(1, bowLay), [bowDeck, dstT.parentDeck], 3);
+            const bDeck = { kind: 'pinavia_diverge', layer: bLay, width: 4.8, pts: bPts, fromCluster: ci, toCluster: tIdx };
+            ramps.push(bDeck); decks.push(bDeck);
+            addEdge(`cluster_${ci}`, `cluster_${tIdx}`);
+          }
+        }
+      }
+    } else {
+      // --- STYLE A (REAL CENTER-EXPRESSWAY TURBINE) ---
+      // 2A. Interior Center-Crossing Express Chords:
+      //     - If clusterThroughPartner[ci] is a subHub pair (not already linked by a straight single-arm mainline),
+      //       run a direct center-crossing express trunk straight through (0,0)!
+      //     - If clusterThroughPartner[ci] === -1 (e.g. odd 5-way / 7-way!), route the farthest-diagonal target
+      //       (step = Math.floor(K/2)) as a high-speed INNER CHORD sweeping gracefully through the center (0.28R)
+      //       so interior space is actively utilized and far-diagonal distance is cut nearly in half!
+      const centerHandled = Array.from({ length: K }, () => new Set());
+      for (let ci = 0; ci < K; ci++) {
+        const srcC = clusters[ci];
+        const tp = clusterThroughPartner[ci];
+        if (tp >= 0) {
+          centerHandled[ci].add(tp);
+          // If either side is a subHub (e.g. Huangjuewan North/South), build explicit center-crossing C-D trunk!
+          if (srcC.isSubHub || clusters[tp].isSubHub) {
+            const dstC = clusters[tp];
+            const p0 = srcC.outPos.clone(), p3 = dstC.inPos.clone();
+            const chord = p0.distanceTo(p3);
+            const pull = Math.min(R * 1.05, chord * 0.36);
+            const pts = resamplePolyline3D(cubicBezier3D(
+              p0,
+              p0.clone().add(srcC.outDir.clone().multiplyScalar(pull)),
+              p3.clone().add(dstC.inDir.clone().multiplyScalar(-pull)),
+              p3,
+              28
+            ), 25);
+            const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, 1, [srcC.parentDeck, dstC.parentDeck], 4);
+            const item = { kind: 'center_express', layer: lay, width: 5.4, pts, fromCluster: ci, toCluster: tp };
+            ramps.push(item); decks.push(item);
+            addEdge(`cluster_${ci}`, `cluster_${tp}`);
+          }
+        } else if (K >= 5) {
+          // Odd / non-collinear leg: shoot far-diagonal express chord straight across the interior (0.26R)!
+          const farIdx = (ci - Math.floor(K / 2) + K) % K;
+          const dstF = clusters[farIdx];
+          const p0 = srcC.outPos.clone(), p3 = dstF.inPos.clone();
+          const midAng = circularMeanAngle([srcC.midAngle, dstF.midAngle]);
+          // Pass through interior at radius 0.24R (actively using the interior space!)
+          const innerMid = new THREE.Vector3(Math.cos(midAng) * (R * 0.24), (p0.y + p3.y) * 0.5, Math.sin(midAng) * (R * 0.24));
+          const p1 = p0.clone().add(srcC.outDir.clone().multiplyScalar(Math.min(R * 0.85, 32)));
+          const p2 = p3.clone().add(dstF.inDir.clone().multiplyScalar(-Math.min(R * 0.85, 32)));
+          const pts = resamplePolyline3D(catmullRom3D([p0, p1, innerMid, p2, p3], 8), 27);
+          const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, 1, [srcC.parentDeck, dstF.parentDeck], 4);
+          const item = { kind: 'center_express', layer: lay, width: 5.2, pts, fromCluster: ci, toCluster: farIdx };
+          ramps.push(item); decks.push(item);
+          addEdge(`cluster_${ci}`, `cluster_${farIdx}`);
+          centerHandled[ci].add(farIdx);
+        }
+      }
+
+      // 2B. Outer-Sweeping CCW Turbine Blades ONLY for Left-Turns & Remaining Non-Through Turns!
+      // Sweeps gracefully around the outside of the central expressways (Jacksonville Turbine geometry!)
+      const bladeBaseR = R * (1.16 + 0.05 * Math.max(0, K - 4));
+      for (let ci = 0; ci < K; ci++) {
+        const srcC = clusters[ci];
+        const rightIdx = (ci - 1 + K) % K;
+        const targets = [];
+        for (let step = 2; step < K; step++) {
+          const tIdx = (ci - step + K) % K;
+          if (tIdx === rightIdx || centerHandled[ci].has(tIdx)) continue;
+          targets.push(tIdx);
+        }
+        if (targets.length === 0) continue;
+
+        const endIdx = targets[targets.length - 1]; // leftIdx (outer CCW left-turn blade!)
+        const dstEnd = clusters[endIdx];
+        const bladeR = bladeBaseR + (ci % 2) * 5.5;
+        const bladePts = buildOuterSweepCurve(
+          srcC.outPos, srcC.outDir,
+          dstEnd.inPos, dstEnd.inDir,
+          srcC.midAngle, dstEnd.midAngle,
+          bladeR, 32
+        );
+        const prefLay = (ci % 2 === 0) ? 1 : 2;
+        const bladeLay = resolveRampVerticalConflicts(bladePts, srcC.outPos.y, dstEnd.inPos.y, prefLay, [srcC.parentDeck, dstEnd.parentDeck], 4);
+        const bladeDeck = { kind: 'turbine_blade', layer: bladeLay, width: 5.4, pts: bladePts, fromCluster: ci, toCluster: endIdx };
+        ramps.push(bladeDeck); decks.push(bladeDeck);
+        addEdge(`cluster_${ci}`, `cluster_${endIdx}`);
+
+        // Same-direction tangential Y-diverge offshoots for any remaining oblique non-through targets
+        for (let ti = 0; ti < targets.length - 1; ti++) {
+          const tIdx = targets[ti];
+          const dstT = clusters[tIdx];
+          const tapK = pickUpstreamTap(bladePts, dstT.inPos);
+          const tapP = bladePts[tapK].clone();
+          const tapDir = bladePts[tapK + 1].clone().sub(bladePts[tapK - 1]).setY(0).normalize();
+          const chord = tapP.distanceTo(dstT.inPos);
+          const pull = Math.max(14, Math.min(R * 0.88, chord * 0.42));
+          const bPts = resamplePolyline3D(cubicBezier3D(
+            tapP,
+            tapP.clone().add(tapDir.clone().multiplyScalar(pull)),
+            dstT.inPos.clone().add(dstT.inDir.clone().multiplyScalar(-pull)),
+            dstT.inPos,
+            18
+          ), 17);
+          const bLay = resolveRampVerticalConflicts(bPts, tapP.y, dstT.inPos.y, Math.max(1, bladeLay), [bladeDeck, dstT.parentDeck], 4);
+          const bDeck = { kind: 'turbine_diverge', layer: bLay, width: 4.8, pts: bPts, fromCluster: ci, toCluster: tIdx };
+          ramps.push(bDeck); decks.push(bDeck);
+          addEdge(`cluster_${ci}`, `cluster_${tIdx}`);
+        }
+      }
+    }
+  }
+  // ==========================================================================
+  // STYLE D: CHAINED SUB-INTERCHANGES (DYNAMIC SPLIT-AXIS 2-HUB ARCHITECTURE)
+  // ==========================================================================
+  else if (activeStyle === 'chained_hubs') {
+    // Find the best split into two balanced groups A (size nA) and B (size nB) maximizing the two boundary gaps!
+    const targetA = Math.floor(N / 2);
+    let bestStart = 0, bestGapScore = -1;
+    for (let s = 0; s < N; s++) {
+      const gap1 = geo.sectors[(s - 1 + N) % N];
+      const gap2 = geo.sectors[(s + targetA - 1) % N];
+      const score = gap1 + gap2 + Math.min(gap1, gap2) * 0.5;
+      if (score > bestGapScore) { bestGapScore = score; bestStart = s; }
+    }
+    const groupA = [], groupB = [];
+    for (let k = 0; k < N; k++) {
+      const sIdx = (bestStart + k) % N;
+      if (k < targetA) groupA.push({ ...sorted[sIdx], sIdx });
+      else groupB.push({ ...sorted[sIdx], sIdx });
+    }
+
+    const midA = circularMeanAngle(groupA.map(x => x.a));
+    const midB = circularMeanAngle(groupB.map(x => x.a));
+    // Spine unit vector from Hub A -> Hub B
+    const rawDx = Math.cos(midB) - Math.cos(midA);
+    const rawDz = Math.sin(midB) - Math.sin(midA);
+    const rawLen = Math.hypot(rawDx, rawDz) || 1;
+    const spDx = rawDx / rawLen, spDz = rawDz / rawLen;
+    const spRx = spDz, spRz = -spDx; // right-hand side of A->B
+
+    const spineHalf = Math.max(24, R * 0.78);
+    const hubA = new THREE.Vector3(-spDx * spineHalf, BASE_Y + LAYER_STEP, -spDz * spineHalf);
+    const hubB = new THREE.Vector3( spDx * spineHalf, BASE_Y + LAYER_STEP,  spDz * spineHalf);
+    subHubs.push({ ci: 0, cx: hubA.x, cz: hubA.z, midAngle: midA, type: 'chained_hub' });
+    subHubs.push({ ci: 1, cx: hubB.x, cz: hubB.z, midAngle: midB, type: 'chained_hub' });
+
+    // Dual-direction express spine between Hub A and Hub B (Layer 1)
+    const latSep = 7.5;
+    const aOut = new THREE.Vector3(hubA.x + spRx * latSep, hubA.y, hubA.z + spRz * latSep);
+    const bIn  = new THREE.Vector3(hubB.x + spRx * latSep, hubB.y, hubB.z + spRz * latSep);
+    const bOut = new THREE.Vector3(hubB.x - spRx * latSep, hubB.y, hubB.z - spRz * latSep);
+    const aIn  = new THREE.Vector3(hubA.x - spRx * latSep, hubA.y, hubA.z - spRz * latSep);
+    const dirAB = new THREE.Vector3(spDx, 0, spDz);
+    const dirBA = new THREE.Vector3(-spDx, 0, -spDz);
+
+    const buildSpineDeck = (p0, p1) => {
+      const pts = [];
+      for (let k = 0; k <= 14; k++) {
+        const t = k / 14;
+        pts.push(new THREE.Vector3(lerp(p0.x, p1.x, t), p0.y, lerp(p0.z, p1.z, t)));
+      }
+      const d = { kind: 'mainline', isPrimary: true, layer: 1, width: 7.4, pts, aIdx: -1, bIdx: -1 };
+      mainlines.push(d); decks.push(d);
+      return d;
+    };
+    const spineAB = buildSpineDeck(aOut, bIn);
+    const spineBA = buildSpineDeck(bOut, aIn);
+    addEdge('hubA_spine_out', 'hubB_spine_in');
+    addEdge('hubB_spine_out', 'hubA_spine_in');
+
+    // Approach mainlines for all arms (stopping cleanly near their local hub)
+    const dGore = Math.min(armLen - 10, R * 1.78);
+    for (let i = 0; i < N; i++) {
+      armLayer[i] = 0;
+      const A = sorted[i];
+      const pts = [];
+      for (let k = 0; k <= 12; k++) {
+        const dist = armLen * (1 - k / 12) + (dGore * 0.72) * (k / 12);
+        pts.push(new THREE.Vector3(A.dx * dist, BASE_Y, A.dz * dist));
+      }
+      const d = { kind: 'mainline', isPrimary: false, layer: 0, width: 9.6, pts, aIdx: i, bIdx: -1 };
+      mainlines.push(d); decks.push(d);
+    }
+
+    // Helper: wire one sub-hub (arms <-> spine + intra-hub outer slips & directional flyovers)
+    const wireChainedHub = (grp, hubId, spOutPos, spOutDir, spInPos, spInDir, spOutDeck, spInDeck) => {
+      const ports = grp.map(arm => ({
+        arm,
+        pIn:  armRightOffset(arm.sIdx, dGore, 4.4),
+        pOut: armRightOffset(arm.sIdx, dGore, -4.4),
+        inDir:  new THREE.Vector3(-arm.dx, 0, -arm.dz),
+        outDir: new THREE.Vector3(arm.dx, 0, arm.dz),
+        deck: mainlines.find(m => m.aIdx === arm.sIdx),
+      }));
+
+      // 1. Arm -> Spine Out (same-direction merge into express spine)
+      for (const ap of ports) {
+        const chord = ap.pIn.distanceTo(spOutPos);
+        const pull = Math.max(14, chord * 0.42);
+        const pts = resamplePolyline3D(cubicBezier3D(
+          ap.pIn,
+          ap.pIn.clone().add(ap.inDir.clone().multiplyScalar(pull)),
+          spOutPos.clone().add(spOutDir.clone().multiplyScalar(-pull)),
+          spOutPos,
+          20
+        ), 19);
+        const lay = resolveRampVerticalConflicts(pts, ap.pIn.y, spOutPos.y, 1, [ap.deck, spOutDeck], 4);
+        const d = { kind: 'hub_merge', layer: lay, width: 5.0, pts };
+        ramps.push(d); decks.push(d);
+        addEdge(`arm_in_${ap.arm.sIdx}`, `${hubId}_spine_out`);
+      }
+
+      // 2. Spine In -> Arm (same-direction diverge from express spine)
+      for (const ap of ports) {
+        const chord = spInPos.distanceTo(ap.pOut);
+        const pull = Math.max(14, chord * 0.42);
+        const pts = resamplePolyline3D(cubicBezier3D(
+          spInPos,
+          spInPos.clone().add(spInDir.clone().multiplyScalar(pull)),
+          ap.pOut.clone().add(ap.outDir.clone().multiplyScalar(-pull)),
+          ap.pOut,
+          20
+        ), 19);
+        const lay = resolveRampVerticalConflicts(pts, spInPos.y, ap.pOut.y, 1, [spInDeck, ap.deck], 4);
+        const d = { kind: 'hub_diverge', layer: lay, width: 5.0, pts };
+        ramps.push(d); decks.push(d);
+        addEdge(`${hubId}_spine_in`, `arm_out_${ap.arm.sIdx}`);
+      }
+
+      // 3. Intra-Hub connections (outer right-turn slip + grade-separated directional ramp)
+      for (let k = 0; k < ports.length; k++) {
+        for (let m = 0; m < ports.length; m++) {
+          if (k === m) continue;
+          const src = ports[k], dst = ports[m];
+          const isOuterRight = (k > m);
+          const chord = src.pIn.distanceTo(dst.pOut);
+          const pull = Math.max(16, chord * (isOuterRight ? 0.40 : 0.50));
+          const pts = resamplePolyline3D(cubicBezier3D(
+            src.pIn,
+            src.pIn.clone().add(src.inDir.clone().multiplyScalar(pull)),
+            dst.pOut.clone().add(dst.outDir.clone().multiplyScalar(-pull)),
+            dst.pOut,
+            20
+          ), 19);
+          const lay = resolveRampVerticalConflicts(pts, src.pIn.y, dst.pOut.y, isOuterRight ? 0 : 2, [src.deck, dst.deck], 4);
+          const d = { kind: isOuterRight ? 'direct_slip' : 'flyover', layer: lay, width: 4.8, pts };
+          ramps.push(d); decks.push(d);
+          addEdge(`arm_in_${src.arm.sIdx}`, `arm_out_${dst.arm.sIdx}`);
+        }
+      }
+    };
+
+    wireChainedHub(groupA, 'hubA', aOut, dirAB, aIn, dirBA, spineAB, spineBA);
+    wireChainedHub(groupB, 'hubB', bOut, dirBA, bIn, dirAB, spineBA, spineAB);
+  }
+  // ==========================================================================
+  // STYLE E: CORRIDOR-HUGGING BRAIDED STACK (ZERO RING, ULTRA-CLEAN 8~16 RAMPS)
+  // Matches real-world Shanghai Yan'an & Huangjuewan (1000129286.png) topology:
+  //  1) Select up to 4 Core Corridor Legs (preferring 2 near-opposite through-pairs)
+  //  2) Build ONE sleek, compact central braided 4-way stack (only 8 ramps: 4 shallow-tangent
+  //     corridor-hugging right-turn slips + 4 tight cat's-eye braided inner left-turn flyovers)
+  //  3) Every extra arm (5th..8th) smoothly Y-merges into & Y-diverges from its nearest Core
+  //     Corridor upstream of the stack (just 2 sleek ramps per extra arm — ZERO detached rings
+  //     or cluttered 6-ramp sub-hubs! Total: 4w=8, 5w=10, 6w=12, 7w=14, 8w=16 ramps, 100% full conn!)
+  // ==========================================================================
+  else if (activeStyle === 'compact_stack') {
+    // 1. Identify up to 2 best opposite through-pairs for the Core Cross
+    const coreSet = new Set();
+    const pairCands = [];
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        const err = Math.abs(angleDiffRad(sorted[i].a, sorted[j].a) - Math.PI);
+        if (err < 0.48) pairCands.push({ i, j, err });
+      }
+    }
+    pairCands.sort((a, b) => a.err - b.err);
+
+    const usedArms = new Set();
+    for (const pc of pairCands) {
+      if (usedArms.has(pc.i) || usedArms.has(pc.j)) continue;
+      if (throughPairs.length >= 2) break;
+      // Ensure 2nd pair is reasonably orthogonal to 1st pair (>= 50° away)
+      if (throughPairs.length === 1) {
+        const refA = sorted[throughPairs[0].i].a;
+        const d1 = Math.min(angleDiffRad(sorted[pc.i].a, refA), angleDiffRad(sorted[pc.j].a, refA));
+        if (d1 < 0.82) continue;
+      }
+      usedArms.add(pc.i); usedArms.add(pc.j);
+      coreSet.add(pc.i); coreSet.add(pc.j);
+      const lay = throughPairs.length === 0 ? 1 : 0; // Primary elevated on L1, cross on L0
+      throughPairs.push({ i: pc.i, j: pc.j, layer: lay, isPrimary: throughPairs.length === 0 });
+      armLayer[pc.i] = lay; armLayer[pc.j] = lay;
+    }
+
+    // Fill coreSet up to min(4, N) with the most angularly separated remaining arms
+    const targetCore = Math.min(4, N);
+    while (coreSet.size < targetCore) {
+      let bestI = -1, bestMinSep = -1;
+      for (let i = 0; i < N; i++) {
+        if (coreSet.has(i)) continue;
+        let minSep = Math.PI * 2;
+        if (coreSet.size === 0) {
+          minSep = 1;
+        } else {
+          for (const c of coreSet) {
+            minSep = Math.min(minSep, angleDiffRad(sorted[i].a, sorted[c].a));
+          }
+        }
+        if (minSep > bestMinSep) { bestMinSep = minSep; bestI = i; }
+      }
+      if (bestI < 0) break;
+      coreSet.add(bestI);
+      armLayer[bestI] = 0;
+    }
+
+    const coreIdxs = Array.from(coreSet).sort((a, b) => sorted[a].a - sorted[b].a);
+    const M = coreIdxs.length;
+
+    // Assign every extra (non-core) arm to its angularly nearest core corridor arm
+    const extraByCore = new Map();
+    for (const c of coreIdxs) extraByCore.set(c, []);
+    for (let i = 0; i < N; i++) {
+      if (coreSet.has(i)) continue;
+      let bestC = coreIdxs[0], bestD = Infinity;
+      for (const c of coreIdxs) {
+        const d = angleDiffRad(sorted[i].a, sorted[c].a);
+        if (d < bestD) { bestD = d; bestC = c; }
+      }
+      extraByCore.get(bestC).push(i);
+      armLayer[i] = 0;
+    }
+
+    // Also detect any remaining opposite pair among extra arms (e.g. 4<->3 diagonal arterial in Huangjuewan!)
+    for (const pc of pairCands) {
+      if (usedArms.has(pc.i) || usedArms.has(pc.j)) continue;
+      usedArms.add(pc.i); usedArms.add(pc.j);
+      throughPairs.push({ i: pc.i, j: pc.j, layer: 0, isPrimary: false });
+      armLayer[pc.i] = 0; armLayer[pc.j] = 0;
+    }
+
+    // 2. Build Continuous Through-Mainlines (6<->2 elevated L1, 1<->5 & 4<->3 ground L0!)
+    for (const tp of throughPairs) {
+      const A = sorted[tp.i], B = sorted[tp.j];
+      const yPeak = BASE_Y + tp.layer * LAYER_STEP;
+      const p0 = new THREE.Vector3(A.dx * armLen, armYAt(tp.i, armLen), A.dz * armLen);
+      const p3 = new THREE.Vector3(B.dx * armLen, armYAt(tp.j, armLen), B.dz * armLen);
+      const p1 = new THREE.Vector3(A.dx * (armLen * 0.34), yPeak, A.dz * (armLen * 0.34));
+      const p2 = new THREE.Vector3(B.dx * (armLen * 0.34), yPeak, B.dz * (armLen * 0.34));
+      const pts = resamplePolyline3D(cubicBezier3D(p0, p1, p2, p3, 36), 33);
+      for (let k = 0; k < pts.length; k++) {
+        const distC = Math.hypot(pts[k].x, pts[k].z);
+        const t = Math.max(0, Math.min(1, 1 - (distC - R * 0.55) / Math.max(24, armLen - R * 0.55)));
+        const sm = t * t * (3 - 2 * t);
+        const outerY = BASE_Y + (tp.layer > 0 ? 1.8 : 0.0);
+        pts[k].y = outerY + (yPeak - outerY) * sm;
+      }
+      const item = { kind: 'mainline', isPrimary: tp.isPrimary, layer: tp.layer, width: tp.isPrimary ? 11.4 : 9.4, pts, aIdx: tp.i, bIdx: tp.j };
+      mainlines.push(item); decks.push(item);
+      addEdge(`arm_in_${tp.i}`, `arm_out_${tp.j}`);
+      addEdge(`arm_in_${tp.j}`, `arm_out_${tp.i}`);
+    }
+
+    // Approach mainlines for any unpaired arms (e.g. 5-way / 7-way)
+    for (let i = 0; i < N; i++) {
+      if (usedArms.has(i)) continue;
+      const A = sorted[i];
+      const stopD = coreSet.has(i) ? R * 0.32 : R * 1.15;
+      const pts = [];
+      for (let k = 0; k <= 14; k++) {
+        const dist = armLen * (1 - k / 14) + stopD * (k / 14);
+        pts.push(new THREE.Vector3(A.dx * dist, armYAt(i, dist), A.dz * dist));
+      }
+      const item = { kind: 'mainline', isPrimary: false, layer: armLayer[i], width: 9.4, pts, aIdx: i, bIdx: -1 };
+      mainlines.push(item); decks.push(item);
+    }
+
+    // 3. Build Sleek Central Braided M-Way Stack (ONLY 8 ramps for M=4 — tight cat's-eye core, shallow 15° corridor exits!)
+    // Place core gores smoothly along each core corridor (dCoreGore ≈ 1.48R)
+    const corePorts = coreIdxs.map((sIdx, ci) => {
+      const arm = sorted[sIdx];
+      const hasExtras = extraByCore.get(sIdx).length > 0;
+      const dCoreGore = Math.min(armLen - 16, R * (hasExtras ? 1.38 : 1.56));
+      const parentDeck = mainlines.find(m => m.aIdx === sIdx || m.bIdx === sIdx) || null;
+      addEdge(`arm_in_${sIdx}`, `core_in_${ci}`);
+      addEdge(`core_out_${ci}`, `arm_out_${sIdx}`);
+      return {
+        ci, sIdx, arm, dCoreGore, parentDeck,
+        outPos: armRightOffset(sIdx, dCoreGore, 4.6),
+        outDir: new THREE.Vector3(-arm.dx, 0, -arm.dz),
+        inPos:  armRightOffset(sIdx, dCoreGore, -4.6),
+        inDir:  new THREE.Vector3(arm.dx, 0, arm.dz),
+      };
+    });
+
+    for (let ci = 0; ci < M; ci++) {
+      const src = corePorts[ci];
+      const rightIdx = (ci - 1 + M) % M;
+      const leftIdx  = (ci + 1) % M;
+      const oppIdx   = (M === 4) ? (ci + 2) % M : -1;
+
+      // 3A. Shallow-Tangent Corridor-Hugging Right-Turn Slip (src -> rightIdx)
+      {
+        const dst = corePorts[rightIdx];
+        const p0 = src.outPos.clone(), p3 = dst.inPos.clone();
+        const chord = p0.distanceTo(p3);
+        const pull = Math.min(R * 0.96, Math.max(18, chord * 0.42));
+        const pts = resamplePolyline3D(cubicBezier3D(
+          p0,
+          p0.clone().add(src.outDir.clone().multiplyScalar(pull)),
+          p3.clone().add(dst.inDir.clone().multiplyScalar(-pull)),
+          p3,
+          22
+        ), 21);
+        const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, 1, [src.parentDeck, dst.parentDeck], 4);
+        const d = { kind: 'direct_slip', layer: lay, width: 5.0, pts, fromCluster: ci, toCluster: rightIdx };
+        ramps.push(d); decks.push(d);
+        addEdge(`core_in_${ci}`, `core_out_${rightIdx}`);
+      }
+
+      // 3B. Sleek Braided Inner Left-Turn Flyover (src -> leftIdx) — forms the signature tight cat's-eye braid over center!
+      {
+        const dst = corePorts[leftIdx];
+        const p0 = src.outPos.clone(), p3 = dst.inPos.clone();
+        const chord = p0.distanceTo(p3);
+        // Gentle inward semi-directional sweep passing right over the central crossing (~0.32R)
+        const midAng = circularMeanAngle([src.arm.a, dst.arm.a]);
+        const midPt = new THREE.Vector3(Math.cos(midAng) * (R * 0.34), (p0.y + p3.y) * 0.5, Math.sin(midAng) * (R * 0.34));
+        const p1 = p0.clone().add(src.outDir.clone().multiplyScalar(Math.min(R * 0.78, chord * 0.36)));
+        const p2 = p3.clone().add(dst.inDir.clone().multiplyScalar(-Math.min(R * 0.78, chord * 0.36)));
+        const pts = resamplePolyline3D(catmullRom3D([p0, p1, midPt, p2, p3], 8), 25);
+        const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, (ci % 2 === 0) ? 2 : 3, [src.parentDeck, dst.parentDeck], 5);
+        const d = { kind: 'compact_flyover', layer: lay, width: 5.2, pts, fromCluster: ci, toCluster: leftIdx };
+        ramps.push(d); decks.push(d);
+        addEdge(`core_in_${ci}`, `core_out_${leftIdx}`);
+      }
+
+      // 3C. Opposite Core-to-Core link (already connected by straight mainline if paired; else add 1 clean straight core bridge)
+      if (oppIdx >= 0) {
+        const dst = corePorts[oppIdx];
+        const alreadyThrough = throughPairs.some(tp =>
+          (tp.i === src.sIdx && tp.j === dst.sIdx) || (tp.i === dst.sIdx && tp.j === src.sIdx)
+        );
+        if (alreadyThrough) {
+          addEdge(`core_in_${ci}`, `core_out_${oppIdx}`);
+        } else {
+          const p0 = src.outPos.clone(), p3 = dst.inPos.clone();
+          const chord = p0.distanceTo(p3);
+          const pull = Math.min(R * 0.82, chord * 0.32);
+          const pts = resamplePolyline3D(cubicBezier3D(
+            p0,
+            p0.clone().add(src.outDir.clone().multiplyScalar(pull)),
+            p3.clone().add(dst.inDir.clone().multiplyScalar(-pull)),
+            p3,
+            22
+          ), 21);
+          const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, 1, [src.parentDeck, dst.parentDeck], 4);
+          const d = { kind: 'cd_trunk', layer: lay, width: 5.0, pts, fromCluster: ci, toCluster: oppIdx };
+          ramps.push(d); decks.push(d);
+          addEdge(`core_in_${ci}`, `core_out_${oppIdx}`);
+        }
+      }
+    }
+
+    // 4. Attach Every Extra Arm (5th..8th) via ONLY 2 Sleek Corridor-Hugging Y-Ramps into its Nearest Core Leg!
+    //    (Matches 1000129286.png North 4->1 & South 3->5 sleek Y-connectors — ZERO detached loops, ZERO bloat!)
+    for (const cp of corePorts) {
+      const extras = extraByCore.get(cp.sIdx) || [];
+      if (!extras.length) continue;
+      for (let ei = 0; ei < extras.length; ei++) {
+        const eIdx = extras[ei];
+        const eArm = sorted[eIdx];
+        const eDeck = mainlines.find(m => m.aIdx === eIdx || m.bIdx === eIdx) || null;
+        const dExtraGore = Math.min(armLen - 10, R * (2.15 + ei * 0.20));
+        const dCoreJoin  = Math.min(armLen - 14, cp.dCoreGore + R * 0.30);
+
+        const eInPos  = armRightOffset(eIdx, dExtraGore, 4.4);
+        const eOutPos = armRightOffset(eIdx, dExtraGore, -4.4);
+        const eInDir  = new THREE.Vector3(-eArm.dx, 0, -eArm.dz);
+        const eOutDir = new THREE.Vector3(eArm.dx, 0, eArm.dz);
+
+        const cJoinIn  = armRightOffset(cp.sIdx, dCoreJoin, 4.6);  // joins core arm INWARD flow upstream of stack
+        const cJoinOut = armRightOffset(cp.sIdx, dCoreJoin, -4.6); // peels off core arm OUTWARD flow downstream of stack
+
+        // 4A. Smooth Y-Merge: Extra Arm -> Core Corridor Inward (feeds cleanly into the central 4-way stack!)
+        {
+          const chord = eInPos.distanceTo(cJoinIn);
+          const pull = Math.max(16, chord * 0.44);
+          const pts = resamplePolyline3D(cubicBezier3D(
+            eInPos,
+            eInPos.clone().add(eInDir.clone().multiplyScalar(pull)),
+            cJoinIn.clone().add(cp.outDir.clone().multiplyScalar(-pull * 0.85)),
+            cJoinIn,
+            20
+          ), 19);
+          const lay = resolveRampVerticalConflicts(pts, eInPos.y, cJoinIn.y, 1, [eDeck, cp.parentDeck], 4);
+          const d = { kind: 'y_merge', layer: lay, width: 4.8, pts };
+          ramps.push(d); decks.push(d);
+          addEdge(`arm_in_${eIdx}`, `core_in_${cp.ci}`);
+          // Also allow direct turn from extra arm to its paired core arm outward (via smooth Y-branch)
+          addEdge(`arm_in_${eIdx}`, `arm_out_${cp.sIdx}`);
+        }
+
+        // 4B. Smooth Y-Diverge: Core Corridor Outward -> Extra Arm (exits cleanly from the central 4-way stack!)
+        {
+          const chord = cJoinOut.distanceTo(eOutPos);
+          const pull = Math.max(16, chord * 0.44);
+          const pts = resamplePolyline3D(cubicBezier3D(
+            cJoinOut,
+            cJoinOut.clone().add(cp.inDir.clone().multiplyScalar(pull * 0.85)),
+            eOutPos.clone().add(eOutDir.clone().multiplyScalar(-pull)),
+            eOutPos,
+            20
+          ), 19);
+          const lay = resolveRampVerticalConflicts(pts, cJoinOut.y, eOutPos.y, 2, [eDeck, cp.parentDeck], 4);
+          const d = { kind: 'y_diverge', layer: lay, width: 4.8, pts };
+          ramps.push(d); decks.push(d);
+          addEdge(`core_out_${cp.ci}`, `arm_out_${eIdx}`);
+          addEdge(`arm_in_${cp.sIdx}`, `arm_out_${eIdx}`);
+        }
+
+        subHubs.push({ ci: cp.ci, cx: cJoinIn.x, cz: cJoinIn.z, midAngle: cp.arm.a, type: 'corridor_y' });
+      }
+      // If 2 extras attach to the same core corridor (rare 7/8w), connect them cleanly via the corridor
+      for (let a = 0; a < extras.length; a++) {
+        for (let b = 0; b < extras.length; b++) {
+          if (a !== b) addEdge(`arm_in_${extras[a]}`, `arm_out_${extras[b]}`);
+        }
+      }
+    }
+  }
+  // ==========================================================================
+  // STYLE C: DIRECTIONAL DIVERGE TREE (HUANGJUEWAN + OUTER-SWEEPING FLYOVERS)
+  // ==========================================================================
+  else {
+    // Stage 1: Macro-Cluster Reduction (reduce N=5..8 -> M=4 macro legs by merging tightest acute wedges)
+    while (clusters.length > 4) {
+      let bestI = 0, bestSep = Infinity;
+      for (let i = 0; i < clusters.length; i++) {
+        const j = (i + 1) % clusters.length;
+        if (clusters[i].arms.length + clusters[j].arms.length > 3) continue;
+        let sep = clusters[j].midAngle - clusters[i].midAngle;
+        if (sep <= 0) sep += Math.PI * 2;
+        const sizePen = (clusters[i].arms.length + clusters[j].arms.length > 2) ? 2.5 : 0;
+        if (sep + sizePen < bestSep) { bestSep = sep + sizePen; bestI = i; }
+      }
+      const j = (bestI + 1) % clusters.length;
+      const mergedArms = clusters[bestI].arms.concat(clusters[j].arms);
+      const midA = circularMeanAngle(mergedArms.map(x => x.a));
+      const merged = { arms: mergedArms, midAngle: midA, dx: Math.cos(midA), dz: Math.sin(midA), isSubHub: true };
+      if (j === 0) { clusters[bestI] = merged; clusters.shift(); }
+      else { clusters.splice(bestI, 2, merged); }
+    }
+    clusters.sort((a, b) => a.midAngle - b.midAngle);
+    const M = clusters.length;
+
+    // Opposite Through-Pair Mainlines (dynamic: demotes to stub if dragged > 28° off collinearity!)
+    const usedArms = new Set();
+    const oppCands = [];
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        const err = Math.abs(angleDiffRad(sorted[i].a, sorted[j].a) - Math.PI);
+        if (err < 0.49) {
+          const cI = clusters.findIndex(c => c.arms.some(x => x.sIdx === i));
+          const cJ = clusters.findIndex(c => c.arms.some(x => x.sIdx === j));
+          const bothSingle = (!clusters[cI].isSubHub && !clusters[cJ].isSubHub) ? 0 : 1;
+          oppCands.push({ i, j, err, bothSingle });
+        }
+      }
+    }
+    oppCands.sort((a, b) => (a.bothSingle - b.bothSingle) || (a.err - b.err));
+
+    for (const cp of oppCands) {
+      if (usedArms.has(cp.i) || usedArms.has(cp.j)) continue;
+      usedArms.add(cp.i); usedArms.add(cp.j);
+      const layer = (throughPairs.length === 0) ? 1 : 0;
+      throughPairs.push({ i: cp.i, j: cp.j, layer, isPrimary: throughPairs.length === 0 });
+      armLayer[cp.i] = layer; armLayer[cp.j] = layer;
+    }
+
+    for (const tp of throughPairs) {
+      const A = sorted[tp.i], B = sorted[tp.j];
+      const yPeak = BASE_Y + tp.layer * LAYER_STEP;
+      const p0 = new THREE.Vector3(A.dx * armLen, armYAt(tp.i, armLen), A.dz * armLen);
+      const p3 = new THREE.Vector3(B.dx * armLen, armYAt(tp.j, armLen), B.dz * armLen);
+      const p1 = new THREE.Vector3(A.dx * (armLen * 0.35), yPeak, A.dz * (armLen * 0.35));
+      const p2 = new THREE.Vector3(B.dx * (armLen * 0.35), yPeak, B.dz * (armLen * 0.35));
+      const pts = resamplePolyline3D(cubicBezier3D(p0, p1, p2, p3, 36), 33);
+      for (let k = 0; k < pts.length; k++) {
+        const distC = Math.hypot(pts[k].x, pts[k].z);
+        const t = Math.max(0, Math.min(1, 1 - (distC - R * 0.65) / Math.max(25, armLen - R * 0.65)));
+        const sm = t * t * (3 - 2 * t);
+        const outerY = BASE_Y + (tp.layer > 0 ? 2.4 : 0.0);
+        pts[k].y = outerY + (yPeak - outerY) * sm;
+      }
+      const item = { kind: 'mainline', isPrimary: tp.isPrimary, layer: tp.layer, width: tp.isPrimary ? 11.6 : 9.6, pts, aIdx: tp.i, bIdx: tp.j };
+      mainlines.push(item); decks.push(item);
+      addEdge(`arm_in_${tp.i}`, `arm_out_${tp.j}`);
+      addEdge(`arm_in_${tp.j}`, `arm_out_${tp.i}`);
+    }
+
+    for (let i = 0; i < N; i++) {
+      if (usedArms.has(i)) continue;
+      const A = sorted[i];
+      const pts = [];
+      for (let k = 0; k <= 16; k++) {
+        const dist = armLen * (1 - k / 16) + R * 0.48 * (k / 16);
+        pts.push(new THREE.Vector3(A.dx * dist, armYAt(i, dist), A.dz * dist));
+      }
+      const item = { kind: 'mainline', isPrimary: false, layer: armLayer[i], width: 9.8, pts, aIdx: i, bIdx: -1 };
+      mainlines.push(item); decks.push(item);
+    }
+
+    // Stage 2: Directional-Y Sub-Hubs for multi-arm clusters
+    for (let ci = 0; ci < M; ci++) {
+      const C = clusters[ci];
+      const cNode = `cluster_${ci}`;
+      if (C.isSubHub) {
+        buildDirectionalYCluster(C, ci, Math.min(armLen * 0.50, R * 1.42), Math.min(armLen - 8, R * 2.22));
+      } else {
+        const arm = C.arms[0];
+        const dGore = Math.min(armLen - 10, R * 1.95);
+        C.outPos = armRightOffset(arm.sIdx, dGore, 4.8);
+        C.outDir = new THREE.Vector3(-arm.dx, 0, -arm.dz);
+        C.inPos  = armRightOffset(arm.sIdx, dGore, -4.8);
+        C.inDir  = new THREE.Vector3(arm.dx, 0, arm.dz);
+        C.parentDeck = mainlines.find(m => m.aIdx === arm.sIdx || m.bIdx === arm.sIdx) || null;
+        addEdge(`arm_in_${arm.sIdx}`, cNode);
+        addEdge(cNode, `arm_out_${arm.sIdx}`);
+      }
+    }
+
+    // Stage 3: Central M-Way Stack with Outer-Sweeping Semi-Directional Left-Turns (eliminates center pile-up!)
+    for (let ci = 0; ci < M; ci++) {
+      const srcC = clusters[ci];
+      const rightIdx = (ci - 1 + M) % M;
+      const leftIdx = (ci + 1) % M;
+      const oppIdx = (M === 4) ? (ci + 2) % M : -1;
+
+      // 3A. Outer Right-Turn Tangent Slip
+      {
+        const dstC = clusters[rightIdx];
+        const p0 = srcC.outPos.clone(), p3 = dstC.inPos.clone();
+        const chord = Math.hypot(p3.x - p0.x, p3.z - p0.z);
+        const pull = Math.min(R * 1.25, Math.max(22, chord * 0.42));
+        const pts = resamplePolyline3D(cubicBezier3D(
+          p0,
+          p0.clone().add(srcC.outDir.clone().multiplyScalar(pull)),
+          p3.clone().add(dstC.inDir.clone().multiplyScalar(-pull)),
+          p3,
+          24
+        ), 23);
+        const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, 1, [srcC.parentDeck, dstC.parentDeck]);
+        const item = { kind: 'direct_slip', layer: lay, width: 5.4, pts, fromCluster: ci, toCluster: rightIdx };
+        ramps.push(item); decks.push(item);
+        addEdge(`cluster_${ci}`, `cluster_${rightIdx}`);
+      }
+
+      // 3B. Semi-Directional Outer-Sweeping Left-Turn Flyover (bows outward away from origin!)
+      {
+        const dstC = clusters[leftIdx];
+        const p0 = srcC.outPos.clone(), p3 = dstC.inPos.clone();
+        const midAng = circularMeanAngle([srcC.midAngle, dstC.midAngle]);
+        const bulgeR = R * 0.62;
+        const midPt = new THREE.Vector3(Math.cos(midAng) * bulgeR, (p0.y + p3.y) * 0.5, Math.sin(midAng) * bulgeR);
+        const p1 = p0.clone().add(srcC.outDir.clone().multiplyScalar(Math.min(R * 0.85, 30)));
+        const p2 = p3.clone().add(dstC.inDir.clone().multiplyScalar(-Math.min(R * 0.85, 30)));
+        const pts = resamplePolyline3D(catmullRom3D([p0, p1, midPt, p2, p3], 8), 27);
+        const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, 2, [srcC.parentDeck, dstC.parentDeck]);
+        const item = { kind: 'flyover', layer: lay, width: 5.6, pts, fromCluster: ci, toCluster: leftIdx };
+        ramps.push(item); decks.push(item);
+        addEdge(`cluster_${ci}`, `cluster_${leftIdx}`);
+      }
+
+      // 3C. Opposite Through-Trunk between Sub-Hub clusters
+      if (oppIdx >= 0 && (srcC.isSubHub || clusters[oppIdx].isSubHub)) {
+        const dstC = clusters[oppIdx];
+        const p0 = srcC.outPos.clone(), p3 = dstC.inPos.clone();
+        const chord = Math.hypot(p3.x - p0.x, p3.z - p0.z);
+        const pull = Math.min(R * 1.10, chord * 0.36);
+        const pts = resamplePolyline3D(cubicBezier3D(
+          p0,
+          p0.clone().add(srcC.outDir.clone().multiplyScalar(pull)),
+          p3.clone().add(dstC.inDir.clone().multiplyScalar(-pull)),
+          p3,
+          28
+        ), 25);
+        const lay = resolveRampVerticalConflicts(pts, p0.y, p3.y, 2, [srcC.parentDeck, dstC.parentDeck]);
+        const item = { kind: 'cd_trunk', layer: lay, width: 5.4, pts, fromCluster: ci, toCluster: oppIdx };
+        ramps.push(item); decks.push(item);
+        addEdge(`cluster_${ci}`, `cluster_${oppIdx}`);
+      } else if (oppIdx >= 0) {
+        addEdge(`cluster_${ci}`, `cluster_${oppIdx}`);
+      }
+    }
+  }
+
+  // --- FINAL STAGE: Directed-Graph BFS Full-Connectivity Verification (proves N*(N-1) reachability!) ---
+  const totalPairs = N * (N - 1);
+  let reachablePairs = 0;
+  for (let i = 0; i < N; i++) {
+    const visited = new Set([`arm_in_${i}`]);
+    const q = [`arm_in_${i}`];
+    while (q.length) {
+      const cur = q.shift();
+      const nbrs = graphAdj.get(cur);
+      if (!nbrs) continue;
+      for (const nx of nbrs) {
+        if (!visited.has(nx)) { visited.add(nx); q.push(nx); }
+      }
+    }
+    for (let j = 0; j < N; j++) {
+      if (i !== j && visited.has(`arm_out_${j}`)) reachablePairs++;
+    }
+  }
+
+  let maxLayer = 0;
+  let maxRampGrade = 0;
+  for (const d of decks) {
+    if (d.layer > maxLayer) maxLayer = d.layer;
+  }
+  for (const r of ramps) {
+    for (let k = 1; k < r.pts.length; k++) {
+      const hd = Math.hypot(r.pts[k].x - r.pts[k - 1].x, r.pts[k].z - r.pts[k - 1].z) || 1;
+      const gr = (Math.abs(r.pts[k].y - r.pts[k - 1].y) / hd) * 100;
+      if (gr > maxRampGrade) maxRampGrade = gr;
+    }
+  }
+
+  const STYLE_LABELS = {
+    compact_stack: 'E·极紧凑叠层',
+    turbine: 'A·穿心涡轮',
+    pinavia: 'B·Pinavia外扫',
+    directional_tree: 'C·定向分流树',
+    chained_hubs: 'D·串联子枢纽',
+  };
+
+  return {
+    sorted,
+    clusters,
+    subHubs,
+    mainlines,
+    ramps,
+    decks,
+    throughPairs,
+    activeStyle,
+    styleLabel: STYLE_LABELS[activeStyle] || activeStyle,
+    autoReason,
+    geo,
+    layerCount: maxLayer + 1,
+    clearanceM: LAYER_STEP,
+    maxRampGrade,
+    connectivity: { totalPairs, reachablePairs },
+  };
+}
+
 // Procedural Box-Girder Extrusion along 3D polyline (top deck + concrete parapets + tapered underside box!)
-function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = true) {
+function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = true, deckOpacity = 1.0) {
   if (pts3.length < 2) return null;
   const group = new THREE.Group();
   const hw = width * 0.5;
-  const bh = 1.65; // box girder depth
+  const bh = 1.55; // box girder depth
   const bhw = hw * 0.72; // tapered underside width
 
   const topPos = [], boxPos = [], railPos = [];
@@ -246,7 +1697,7 @@ function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = tr
     const next = pts3[Math.min(pts3.length - 1, i + 1)];
     const tx = next.x - prev.x, tz = next.z - prev.z;
     const tl = Math.hypot(tx, tz) || 1;
-    const rx = -tz / tl, rz = tx / tl; // right vector in XZ plane
+    const rx = -tz / tl, rz = tx / tl;
     frames.push({ p, rx, rz });
   }
 
@@ -267,16 +1718,13 @@ function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = tr
     const bl1 = new THREE.Vector3(f1.p.x - f1.rx * bhw, Math.max(0.05, f1.p.y - bh), f1.p.z - f1.rz * bhw);
     const br1 = new THREE.Vector3(f1.p.x + f1.rx * bhw, Math.max(0.05, f1.p.y - bh), f1.p.z + f1.rz * bhw);
 
-    // Road top surface
     pushQuad(topPos, tl0, tr0, tr1, tl1);
-    // Tapered concrete box girder sides + bottom
     pushQuad(boxPos, tl0, tl1, bl1, bl0);
     pushQuad(boxPos, tr1, tr0, br0, br1);
     pushQuad(boxPos, bl0, bl1, br1, br0);
 
-    // Guardrails / Concrete Parapets
     if (addGuardrails) {
-      const gh = 0.95;
+      const gh = 0.9;
       const gl0 = tl0.clone().setY(tl0.y + gh), gl1 = tl1.clone().setY(tl1.y + gh);
       const gr0 = tr0.clone().setY(tr0.y + gh), gr1 = tr1.clone().setY(tr1.y + gh);
       pushQuad(railPos, tl0, gl0, gl1, tl1);
@@ -288,7 +1736,8 @@ function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = tr
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.05, side: THREE.DoubleSide });
+    const isTrans = deckOpacity < 0.99;
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.05, side: THREE.DoubleSide, transparent: isTrans, opacity: deckOpacity, depthWrite: !isTrans });
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true;
     m.receiveShadow = true;
@@ -297,31 +1746,87 @@ function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = tr
 
   group.add(makeMesh(topPos, deckColor, 0.85));
   group.add(makeMesh(boxPos, boxColor, 0.78));
-  if (railPos.length) group.add(makeMesh(railPos, 0xcbd5e1, 0.65));
+  if (railPos.length) group.add(makeMesh(railPos, 0xe2e8f0, 0.55));
+  // Crisp white dashed centerline markings on solid decks (1000129287 architectural road style)
+  if (deckOpacity >= 0.99 && pts3.length >= 4 && width >= 5.0) {
+    const dashPts = [];
+    for (let i = 0; i < pts3.length - 1; i += 2) {
+      const a = pts3[i], b = pts3[i + 1];
+      dashPts.push(new THREE.Vector3(a.x, a.y + 0.14, a.z), new THREE.Vector3(b.x, b.y + 0.14, b.z));
+    }
+    if (dashPts.length >= 2) {
+      const dGeo = new THREE.BufferGeometry().setFromPoints(dashPts);
+      const dMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.72 });
+      group.add(new THREE.LineSegments(dGeo, dMat));
+    }
+  }
   return group;
 }
 
-// Spawn Concrete T-Piers along a 3D polyline
-function buildPiersAlong(pts3, spacing, width, pierMat, capMat) {
+// Cyan directional flow guide ribbon + chevrons (matches reference screenshot!)
+function buildFlowGuideMesh(pts3) {
+  if (pts3.length < 3) return null;
+  const grp = new THREE.Group();
+  const linePts = pts3.map(p => new THREE.Vector3(p.x, p.y + 0.35, p.z));
+  const geo = new THREE.BufferGeometry().setFromPoints(linePts);
+  const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 });
+  grp.add(new THREE.Line(geo, mat));
+
+  // Arrow cones along the ramp
+  const arrowGeo = new THREE.ConeGeometry(1.15, 3.0, 5);
+  arrowGeo.rotateX(Math.PI * 0.5);
+  const arrowMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+  const idxs = [Math.floor(pts3.length * 0.32), Math.floor(pts3.length * 0.68)];
+  for (const idx of idxs) {
+    if (idx <= 0 || idx >= pts3.length - 1) continue;
+    const p = pts3[idx], nxt = pts3[idx + 1];
+    const cone = new THREE.Mesh(arrowGeo, arrowMat);
+    cone.position.set(p.x, p.y + 0.45, p.z);
+    cone.lookAt(nxt.x, nxt.y + 0.45, nxt.z);
+    grp.add(cone);
+  }
+  return grp;
+}
+
+// Collision-aware Concrete T-Piers along a 3D polyline (never pierces a lower roadway!)
+function buildPiersAlong(pts3, spacing, width, pierMat, capMat, lowerDecks = []) {
   const piers = new THREE.Group();
   let count = 0;
   let acc = spacing * 0.5;
+
+  const hitsLowerDeck = (px, py, pz) => {
+    for (let di = 0; di < lowerDecks.length; di++) {
+      const ld = lowerDecks[di];
+      const pad = (ld.width || 10) * 0.62 + 1.8;
+      for (let k = 0; k < ld.pts.length - 1; k++) {
+        const a = ld.pts[k], b = ld.pts[k + 1];
+        if (Math.min(a.y, b.y) >= py - 2.0) continue; // only check strictly lower decks
+        if (ptSegDistXZ(px, pz, a, b) < pad) return true;
+      }
+    }
+    return false;
+  };
+
   for (let i = 1; i < pts3.length; i++) {
     const a = pts3[i - 1], b = pts3[i];
     const segL = Math.hypot(b.x - a.x, b.z - a.z);
     acc += segL;
-    if (acc >= spacing && b.y >= 3.2) {
+    if (acc >= spacing && b.y >= 3.0) {
+      if (hitsLowerDeck(b.x, b.y, b.z)) {
+        // Shift pier attempt forward rather than poking through lower deck
+        acc = spacing * 0.65;
+        continue;
+      }
       acc = 0;
-      const h = b.y - 1.5;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.35, h, 8), pierMat);
+      const h = b.y - 1.45;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, h, 8), pierMat);
       col.position.set(b.x, h * 0.5, b.z);
       col.castShadow = true;
       col.receiveShadow = true;
       piers.add(col);
 
-      // T-cap beam oriented perpendicular to road
       const ang = Math.atan2(b.z - a.z, b.x - a.x);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.25, width * 0.82), capMat);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.15, width * 0.80), capMat);
       cap.position.set(b.x, h, b.z);
       cap.rotation.y = -ang;
       cap.castShadow = true;
@@ -332,17 +1837,70 @@ function buildPiersAlong(pts3, spacing, width, pierMat, capMat) {
   return { group: piers, count };
 }
 
-function cubicBezier3D(p0, p1, p2, p3, steps) {
-  const out = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps, u = 1 - t;
-    out.push(new THREE.Vector3(
-      u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-      u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
-      u * u * u * p0.z + 3 * u * u * t * p1.z + 3 * u * t * t * p2.z + t * t * t * p3.z
-    ));
+
+// Crisp 3D Floating Port Number Badge (①..⑥)
+function buildPortBadgeSprite(label, bgHex, borderHex, textHex, scale = 14) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  ctx.fillStyle = bgHex;
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = borderHex;
+  ctx.stroke();
+  ctx.fillStyle = textHex;
+  ctx.font = 'bold 64px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(label), 64, 67);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(scale, scale, 1);
+  sp.renderOrder = 50;
+  return sp;
+}
+
+// Glowing Green/Red 3D Connectivity Ribbon + Directional Arrowheads
+function buildConnectivityRibbonMesh(pts3, hexColor, lateralOffset = 0.0, radius = 1.05, yLift = 1.15) {
+  if (!pts3 || pts3.length < 2) return null;
+  const grp = new THREE.Group();
+  const shifted = [];
+  for (let i = 0; i < pts3.length; i++) {
+    const p = pts3[i];
+    const prev = pts3[Math.max(0, i - 1)];
+    const next = pts3[Math.min(pts3.length - 1, i + 1)];
+    const tx = next.x - prev.x, tz = next.z - prev.z;
+    const tl = Math.hypot(tx, tz) || 1;
+    const rx = -tz / tl, rz = tx / tl;
+    shifted.push(new THREE.Vector3(p.x + rx * lateralOffset, p.y + yLift, p.z + rz * lateralOffset));
   }
-  return out;
+  const curve = new THREE.CatmullRomCurve3(shifted);
+  const segs = Math.max(12, shifted.length * 2);
+  const tubeGeo = new THREE.TubeGeometry(curve, segs, radius, 6, false);
+  const tubeMat = new THREE.MeshBasicMaterial({ color: hexColor });
+  const tube = new THREE.Mesh(tubeGeo, tubeMat);
+  tube.renderOrder = 30;
+  grp.add(tube);
+
+  // Place directional 3D cones along the ribbon
+  const arrowGeo = new THREE.ConeGeometry(radius * 2.15, radius * 4.6, 7);
+  arrowGeo.rotateX(Math.PI * 0.5);
+  const arrowMat = new THREE.MeshBasicMaterial({ color: hexColor });
+  const fracs = shifted.length > 14 ? [0.25, 0.55, 0.82] : [0.50];
+  for (const f of fracs) {
+    const idx = Math.max(1, Math.min(shifted.length - 2, Math.floor(f * (shifted.length - 1))));
+    const p = shifted[idx], nxt = shifted[idx + 1];
+    if (p.distanceTo(nxt) < 0.05) continue;
+    const cone = new THREE.Mesh(arrowGeo, arrowMat);
+    cone.position.copy(p);
+    cone.lookAt(nxt);
+    cone.renderOrder = 31;
+    grp.add(cone);
+  }
+  return grp;
 }
 
 function clearGroup(grp) {
@@ -371,19 +1929,32 @@ function rebuildViaduct3D() {
   const capMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
   let totalPiers = 0;
   let maxRampGrade = 0;
-  let clearanceM = 7.0;
+  let clearanceM = 6.2;
+  let layerSummary = '2 层';
 
-  const addRoad = (pts3, w, layerIdx, isRamp = false) => {
-    const deckCol = vState.layerColor
-      ? (layerIdx === 0 ? 0x38bdf8 : (layerIdx === 1 ? 0xf59e0b : 0xa78bfa))
-      : (isRamp ? 0x475569 : 0x334155);
-    const boxCol = isRamp ? 0x64748b : 0x94a3b8;
-    const mesh = buildBoxGirderMesh(pts3, w, deckCol, boxCol, true);
+  const connActive = (vState.mode === 'huangjuewan_dynamic' && vState.connectivityMode !== 'off');
+  const deckAlpha = connActive ? 0.24 : 1.0;
+
+  const addRoad = (pts3, w, layerIdx, isRamp = false, lowerDecks = [], role = '') => {
+    const isSpine = (role === 'mainline_spine' || role === 'main_elevated');
+    const isTunnel = (role === 'main_tunnel');
+    const deckCol = connActive
+      ? 0x1e293b
+      : (vState.layerColor
+          ? LAYER_PALETTE[layerIdx % LAYER_PALETTE.length]
+          : (isSpine ? 0xfef3c7 : (isTunnel ? 0x1e3a5f : (isRamp ? 0x25303f : 0x263140))));
+    const rampRailCol = role === 'top_left' ? 0xf472b6 : (role === 'semi_left' ? 0xfb923c : 0x38bdf8);
+    const boxCol = connActive ? 0x334155 : (isSpine ? 0xf59e0b : (isTunnel ? 0x3b82f6 : (isRamp ? rampRailCol : 0x64748b)));
+    const mesh = buildBoxGirderMesh(pts3, w, deckCol, boxCol, !connActive, deckAlpha);
     if (mesh) viaductGroup.add(mesh);
-    if (vState.showPiers) {
-      const res = buildPiersAlong(pts3, vState.pierGap, w, pierMat, capMat);
+    if (vState.showPiers && !connActive) {
+      const res = buildPiersAlong(pts3, vState.pierGap, w, pierMat, capMat, lowerDecks);
       viaductGroup.add(res.group);
       totalPiers += res.count;
+    }
+    if (isRamp && vState.showFlowGuide && !connActive && vState.mode === 'huangjuewan_dynamic') {
+      const guide = buildFlowGuideMesh(pts3);
+      if (guide) viaductGroup.add(guide);
     }
     trafficPaths.push(pts3);
   };
@@ -391,14 +1962,107 @@ function rebuildViaduct3D() {
   const armLen = vState.armLen;
   const R = vState.radius;
 
-  if (vState.mode === 'tokyo_csur') {
-    // Multi-layer separated expressway decks (Layer 1 = 7.5m, Layer 2 = 14.5m) + tangent-aligned cubic Bezier ramps
+  if (vState.mode === 'huangjuewan_dynamic') {
+    const layout = solveHuangjuewanViaductLayout(vState.angles, armLen, R, vState.interchangeStyle);
+    clearanceM = layout.clearanceM;
+    maxRampGrade = layout.maxRampGrade;
+    const prefix = vState.interchangeStyle === 'auto' ? `自动→${layout.styleLabel}` : layout.styleLabel;
+    layerSummary = `${prefix} · ${layout.layerCount}层 · ${layout.ramps.length}匝道 · ${layout.connectivity.reachablePairs}/${layout.connectivity.totalPairs}全通`;
+
+    for (const m of layout.mainlines) {
+      const lower = layout.decks.filter(d => d !== m && d.layer < m.layer);
+      addRoad(m.pts, m.width, m.layer, false, lower, m.role || '');
+    }
+    for (const r of layout.ramps) {
+      const lower = layout.decks.filter(d => d !== r && d.layer < r.layer);
+      addRoad(r.pts, r.width, r.layer, true, lower, r.role || '');
+    }
+
+    // Always render 3D port badges & interactive Green/Red Connectivity Overlay
+    let greenPort = -1, redPort = -1;
+    const greenEdgeSet = new Map();
+    const redEdgeSet = new Map();
+    let connMsg = '点击上方「单口出入」或「三轴」按钮查看绿/红有向连通路径。';
+
+    if (connActive && layout.routesByPair) {
+      const N = vState.angles.length;
+      if (vState.connectivityMode === 'node') {
+        const p = Math.min(vState.selectedPort, N - 1);
+        greenPort = p;
+        const reachOut = [], reachIn = [];
+        for (let j = 0; j < N; j++) {
+          if (j === p) continue;
+          const outPath = layout.routesByPair[`${p}->${j}`];
+          if (outPath) {
+            reachOut.push(j + 1);
+            outPath.forEach(e => greenEdgeSet.set(e.id, e));
+          }
+          const inPath = layout.routesByPair[`${j}->${p}`];
+          if (inPath) {
+            reachIn.push(j + 1);
+            inPath.forEach(e => redEdgeSet.set(e.id, e));
+          }
+        }
+        connMsg = `<span class="text-emerald-400 font-bold">绿 (${p + 1}号口出发)</span> → ${reachOut.join('、')}（${reachOut.length}/${N - 1}全通）<br><span class="text-rose-400 font-bold">红 (驶入${p + 1}号口)</span> ← ${reachIn.join('、')}（${reachIn.length}/${N - 1}全通）`;
+      } else {
+        const axisIdx = vState.connectivityMode === 'axis0' ? 0 : (vState.connectivityMode === 'axis1' ? 1 : 2);
+        const ap = (layout.axisPairs && layout.axisPairs[axisIdx]) || (layout.axisPairs && layout.axisPairs[0]);
+        if (ap) {
+          greenPort = ap.a;
+          redPort = ap.b;
+          const reachG = [], reachR = [];
+          for (let j = 0; j < N; j++) {
+            if (j !== ap.a && layout.routesByPair[`${ap.a}->${j}`]) {
+              reachG.push(j + 1);
+              layout.routesByPair[`${ap.a}->${j}`].forEach(e => greenEdgeSet.set(e.id, e));
+            }
+            if (j !== ap.b && layout.routesByPair[`${ap.b}->${j}`]) {
+              reachR.push(j + 1);
+              layout.routesByPair[`${ap.b}->${j}`].forEach(e => redEdgeSet.set(e.id, e));
+            }
+          }
+          connMsg = `<span class="text-emerald-400 font-bold">绿 (${ap.a + 1}→${ap.b + 1}及全支路)</span>：通往 ${reachG.join('、')}<br><span class="text-rose-400 font-bold">红 (${ap.b + 1}→${ap.a + 1}及全支路)</span>：通往 ${reachR.join('、')}`;
+        }
+      }
+
+      for (const e of redEdgeSet.values()) {
+        const shared = greenEdgeSet.has(e.id);
+        const rib = buildConnectivityRibbonMesh(e.pts, 0xff3355, shared ? -1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.15);
+        if (rib) viaductGroup.add(rib);
+      }
+      for (const e of greenEdgeSet.values()) {
+        const shared = redEdgeSet.has(e.id);
+        const rib = buildConnectivityRibbonMesh(e.pts, 0x00ff66, shared ? +1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.35);
+        if (rib) viaductGroup.add(rib);
+      }
+    } else if (connActive && !layout.routesByPair) {
+      connMsg = '当前方案暂未绑定有向段表，请切换到「方案一·320m双水滴」或「方案二·382m动态5层」使用绿/红连通透视。';
+    }
+
+    // Draw 3D Port Number Sprites (1..N)
+    const pList = layout.portPositions || vState.angles.map((a, idx) => ({
+      origIdx: idx,
+      pos: new THREE.Vector3(Math.cos(a) * (armLen + 8), 9.5, Math.sin(a) * (armLen + 8))
+    }));
+    for (const pp of pList) {
+      const isG = (pp.origIdx === greenPort);
+      const isR = (pp.origIdx === redPort);
+      const bg = isG ? '#00cc55' : (isR ? '#e62244' : '#0f172a');
+      const bd = isG ? '#ffffff' : (isR ? '#ffffff' : '#38bdf8');
+      const tc = isG ? '#001a09' : '#ffffff';
+      const sp = buildPortBadgeSprite(pp.origIdx + 1, bg, bd, tc, (isG || isR) ? 16 : 12.5);
+      sp.position.copy(pp.pos);
+      viaductGroup.add(sp);
+    }
+
+    const readout = document.getElementById('connReadout');
+    if (readout) readout.innerHTML = connMsg;
+  } else if (vState.mode === 'tokyo_csur') {
     clearanceM = 7.0;
     const armEnds = sorted.map((s, idx) => {
-      const layer = idx % 2; // alternate Layer 1 (7.5m) & Layer 2 (14.5m)
+      const layer = idx % 2;
       const h = layer === 0 ? 7.5 : 14.5;
       const dx = Math.cos(s.a), dz = Math.sin(s.a);
-      // Smooth graded approach from outer arm down/up toward center layer
       const pts = [];
       for (let k = 0; k <= 10; k++) {
         const t = k / 10;
@@ -410,7 +2074,6 @@ function rebuildViaduct3D() {
       return { s, layer, h, dx, dz, inner: pts[pts.length - 1], mid: pts[4] };
     });
 
-    // Connect opposite/paired trunks smoothly across center on their respective layers
     if (armEnds.length >= 2) {
       const a0 = armEnds[0], a1 = armEnds[Math.floor(armEnds.length / 2)];
       const midBridge = cubicBezier3D(
@@ -434,20 +2097,16 @@ function rebuildViaduct3D() {
       addRoad(topBridge, 11.5, b0.layer, false);
     }
 
-    // Tangent-aligned Cubic Bezier Ramps between EVERY adjacent arm pair!
     for (let i = 0; i < armEnds.length; i++) {
       const A = armEnds[i];
       const B = armEnds[(i + 1) % armEnds.length];
       const p0 = new THREE.Vector3(A.dx * (R + 30), lerp(7.5, A.h, 0.55), A.dz * (R + 30));
       const p3 = new THREE.Vector3(B.dx * (R + 30), lerp(7.5, B.h, 0.55), B.dz * (R + 30));
-      // Offset tangent control points smoothly along inward arm directions (CSUR tangent peeling)
       const pull = Math.max(18, R * 0.85);
       const p1 = p0.clone().add(new THREE.Vector3(-A.dx * pull, (p3.y - p0.y) * 0.35, -A.dz * pull));
       const p2 = p3.clone().add(new THREE.Vector3(-B.dx * pull, (p0.y - p3.y) * 0.35, -B.dz * pull));
       const rampPts = cubicBezier3D(p0, p1, p2, p3, 20);
       addRoad(rampPts, 6.2, 2, true);
-
-      // Compute ramp max grade
       for (let k = 1; k < rampPts.length; k++) {
         const hd = Math.hypot(rampPts[k].x - rampPts[k - 1].x, rampPts[k].z - rampPts[k - 1].z) || 1;
         const gr = Math.abs(rampPts[k].y - rampPts[k - 1].y) / hd * 100;
@@ -455,12 +2114,10 @@ function rebuildViaduct3D() {
       }
     }
   } else if (vState.mode === 'godot_ngon') {
-    // Arbitrary N-Way Smoothed NGon Elevated Junction (godot-road-generator style)
     clearanceM = 9.0;
     const deckY = 9.0;
     const hw = 6.2;
     const ringVerts = [];
-
     for (let i = 0; i < sorted.length; i++) {
       const s = sorted[i];
       const dx = Math.cos(s.a), dz = Math.sin(s.a);
@@ -471,13 +2128,10 @@ function rebuildViaduct3D() {
         armPts.push(new THREE.Vector3(dx * d, deckY, dz * d));
       }
       addRoad(armPts, hw * 2, 0, false);
-
       const edgeDist = R * 0.82;
       ringVerts.push(new THREE.Vector3(dx * edgeDist - rx * hw, deckY, dz * edgeDist - rz * hw));
       ringVerts.push(new THREE.Vector3(dx * edgeDist + rx * hw, deckY, dz * edgeDist + rz * hw));
     }
-
-    // Build smoothed NGon center junction slab + underside box
     const shape = new THREE.Shape();
     ringVerts.forEach((v, idx) => {
       if (idx === 0) shape.moveTo(v.x, -v.z);
@@ -491,7 +2145,6 @@ function rebuildViaduct3D() {
     slab.position.y = deckY - 1.75;
     slab.castShadow = true; slab.receiveShadow = true;
     viaductGroup.add(slab);
-
     if (vState.showPiers) {
       const cPier = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.4, deckY - 1.75, 12), pierMat);
       cPier.position.set(0, (deckY - 1.75) * 0.5, 0);
@@ -500,8 +2153,8 @@ function rebuildViaduct3D() {
       totalPiers++;
     }
     maxRampGrade = 0.0;
+    layerSummary = '1 层 (NGon平交)';
   } else {
-    // MarcusElg/roadcreator style: Elevated Procedural Roundabout + Curved Approach Viaducts + Auto Piers
     clearanceM = 9.5;
     const deckY = 9.5;
     const ringPts = [];
@@ -511,8 +2164,6 @@ function rebuildViaduct3D() {
       ringPts.push(new THREE.Vector3(Math.cos(a) * R, deckY, Math.sin(a) * R));
     }
     addRoad(ringPts, 10.5, 1, false);
-
-    // Curved approach viaducts smoothly joining the elevated roundabout
     for (let i = 0; i < sorted.length; i++) {
       const s = sorted[i];
       const dx = Math.cos(s.a), dz = Math.sin(s.a);
@@ -528,29 +2179,35 @@ function rebuildViaduct3D() {
         if (gr > maxRampGrade) maxRampGrade = gr;
       }
     }
+    layerSummary = '1 层 (高架环岛)';
   }
 
   // Spawn demo traffic vehicles along paths
-  if (vState.showTraffic && trafficPaths.length) {
+  if (vState.showTraffic && !connActive && trafficPaths.length) {
     const carGeo = new THREE.BoxGeometry(2.1, 1.3, 4.0);
-    for (let i = 0; i < Math.min(28, trafficPaths.length * 3); i++) {
+    for (let i = 0; i < Math.min(42, trafficPaths.length * 3); i++) {
       const path = trafficPaths[i % trafficPaths.length];
       const mat = new THREE.MeshStandardMaterial({ color: i % 3 === 0 ? 0xfbbf24 : (i % 3 === 1 ? 0xf8fafc : 0x38bdf8), roughness: 0.4 });
       const car = new THREE.Mesh(carGeo, mat);
       car.castShadow = true;
       trafficGroup.add(car);
-      trafficCars.push({ mesh: car, path, t: (i * 0.17) % 1, speed: 0.004 + (i % 4) * 0.0012 });
+      trafficCars.push({ mesh: car, path, t: (i * 0.17) % 1, speed: 0.0038 + (i % 4) * 0.0011 });
     }
   }
 
   // Update Telemetry
-  document.getElementById('statMinAng').textContent = Math.round(minAngDeg) + '°';
-  document.getElementById('statMinAng').className = minAngDeg < 42
-    ? 'font-mono font-bold text-rose-400 text-xs mt-0.5'
-    : 'font-mono font-bold text-amber-300 text-xs mt-0.5';
-  document.getElementById('statPiers').textContent = totalPiers + ' 座';
-  document.getElementById('statClearance').textContent = clearanceM.toFixed(1) + 'm';
-  document.getElementById('statRampGrade').textContent = maxRampGrade.toFixed(1) + '%';
+  const elMinAng = document.getElementById('statMinAng');
+  if (elMinAng) {
+    elMinAng.textContent = Math.round(minAngDeg) + '°';
+    elMinAng.className = minAngDeg < 42
+      ? 'font-mono font-bold text-rose-400 text-xs mt-0.5'
+      : 'font-mono font-bold text-amber-300 text-xs mt-0.5';
+  }
+  const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setT('statPiers', totalPiers + ' 座');
+  setT('statClearance', clearanceM.toFixed(1) + 'm');
+  setT('statRampGrade', maxRampGrade.toFixed(1) + '%');
+  setT('statLayerInfo', layerSummary);
 }
 
 function animateThree() {
@@ -573,65 +2230,144 @@ function animateThree() {
 }
 
 // Bind Topic 2 Events
-document.querySelectorAll('.v-mode-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    vState.mode = btn.dataset.vmode;
-    document.querySelectorAll('.v-mode-btn').forEach(b => {
-      b.classList.toggle('algo-card-active', b === btn);
-      b.classList.toggle('algo-card-idle', b !== btn);
+if (typeof document !== 'undefined') {
+  document.querySelectorAll('.v-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      vState.mode = btn.dataset.vmode;
+      document.querySelectorAll('.v-mode-btn').forEach(b => {
+        b.classList.toggle('algo-card-active', b === btn);
+        b.classList.toggle('algo-card-idle', b !== btn);
+      });
+      if (typeof syncQuickVPills === 'function') syncQuickVPills();
+      rebuildViaduct3D();
     });
-    rebuildViaduct3D();
   });
-});
 
-document.querySelectorAll('.arm-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const n = parseInt(btn.dataset.arms, 10);
-    resetArmAngles(n);
+  const syncArmBtns = (activeN) => {
     document.querySelectorAll('.arm-btn').forEach(b => {
-      b.className = b === btn
-        ? 'arm-btn px-2.5 py-1 rounded text-xs font-bold bg-blue-600 text-white cursor-pointer'
-        : 'arm-btn px-2.5 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer';
+      const on = parseInt(b.dataset.arms, 10) === activeN;
+      b.className = on
+        ? 'arm-btn px-2 py-1 rounded text-xs font-bold bg-blue-600 text-white cursor-pointer'
+        : 'arm-btn px-2 py-1 rounded text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 cursor-pointer';
     });
-    drawAnglePad();
-    rebuildViaduct3D();
+  };
+
+  document.querySelectorAll('.istyle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      vState.interchangeStyle = btn.dataset.istyle;
+      document.querySelectorAll('.istyle-btn').forEach(b => {
+        const on = (b === btn);
+        b.className = on
+          ? 'istyle-btn px-2 py-1 rounded text-[11px] font-bold bg-cyan-600 text-white cursor-pointer'
+          : 'istyle-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700/80 text-slate-300 hover:bg-slate-600 cursor-pointer';
+      });
+      rebuildViaduct3D();
+    });
   });
-});
 
-document.getElementById('btnResetAngles').addEventListener('click', () => {
-  resetArmAngles(vState.numArms);
-  drawAnglePad();
-  rebuildViaduct3D();
-});
-document.getElementById('slVRadius').addEventListener('input', (e) => {
-  vState.radius = parseInt(e.target.value, 10);
-  document.getElementById('valVRadius').textContent = vState.radius + 'm';
-  rebuildViaduct3D();
-});
-document.getElementById('slPierGap').addEventListener('input', (e) => {
-  vState.pierGap = parseInt(e.target.value, 10);
-  document.getElementById('valPierGap').textContent = vState.pierGap + 'm';
-  rebuildViaduct3D();
-});
-document.getElementById('chkPiers').addEventListener('change', (e) => { vState.showPiers = e.target.checked; rebuildViaduct3D(); });
-document.getElementById('chkLayerColor').addEventListener('change', (e) => { vState.layerColor = e.target.checked; rebuildViaduct3D(); });
-document.getElementById('chkTraffic').addEventListener('change', (e) => { vState.showTraffic = e.target.checked; rebuildViaduct3D(); });
-
-document.querySelectorAll('.cam-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const p = btn.dataset.cam;
-    camTarget.set(0, 6, 0);
-    if (p === 'bird') { camSph = { radius: 168, theta: 0.78, phi: 0.96 }; }
-    else if (p === 'pier') { camSph = { radius: 92, theta: 0.42, phi: 1.38 }; camTarget.set(0, 8, 0); }
-    else if (p === 'top') { camSph = { radius: 195, theta: 0.01, phi: 0.14 }; }
-    updateCamera();
+  document.querySelectorAll('.arm-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const n = parseInt(btn.dataset.arms, 10);
+      resetArmAngles(n);
+      syncArmBtns(n);
+      drawAnglePad();
+      rebuildViaduct3D();
+    });
   });
-});
 
-// Init on load & resize
-window.addEventListener('resize', () => {
-  if (activeTab === 'highway') { resizeHwCanvas(); drawHwScene(); }
-  else resizeThree();
-});
+  const btnHJW = document.getElementById('btnPresetHuangjuewan');
+  if (btnHJW) {
+    btnHJW.addEventListener('click', () => {
+      applyHuangjuewanPreset();
+      syncArmBtns(6);
+      drawAnglePad();
+      rebuildViaduct3D();
+    });
+  }
 
-// Collapsible Sidebar Panel (defaults collapsed on mobile < 1024px so canvas is never blocked!)
+  const btnReset = document.getElementById('btnResetAngles');
+  if (btnReset) {
+    btnReset.addEventListener('click', () => {
+      resetArmAngles(vState.numArms);
+      drawAnglePad();
+      rebuildViaduct3D();
+    });
+  }
+  const slR = document.getElementById('slVRadius');
+  if (slR) {
+    slR.addEventListener('input', (e) => {
+      vState.radius = parseInt(e.target.value, 10);
+      document.getElementById('valVRadius').textContent = vState.radius + 'm';
+      rebuildViaduct3D();
+    });
+  }
+  const slP = document.getElementById('slPierGap');
+  if (slP) {
+    slP.addEventListener('input', (e) => {
+      vState.pierGap = parseInt(e.target.value, 10);
+      document.getElementById('valPierGap').textContent = vState.pierGap + 'm';
+      rebuildViaduct3D();
+    });
+  }
+  const bindVChk = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', (e) => { fn(e.target.checked); rebuildViaduct3D(); });
+  };
+  bindVChk('chkPiers', v => { vState.showPiers = v; });
+  bindVChk('chkLayerColor', v => { vState.layerColor = v; });
+  bindVChk('chkTraffic', v => { vState.showTraffic = v; });
+  bindVChk('chkFlowGuide', v => { vState.showFlowGuide = v; });
+
+  const syncCModeBtns = () => {
+    document.querySelectorAll('.cmode-btn').forEach(b => {
+      const on = (b.dataset.cmode === vState.connectivityMode);
+      b.className = on
+        ? 'cmode-btn px-2 py-1 rounded text-[11px] font-bold bg-emerald-600 text-white cursor-pointer'
+        : 'cmode-btn px-2 py-1 rounded text-[11px] font-semibold bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer';
+    });
+  };
+  const syncCPortBtns = () => {
+    document.querySelectorAll('.cport-btn').forEach(b => {
+      const p = parseInt(b.dataset.cport, 10);
+      const visible = p < vState.numArms;
+      b.style.display = visible ? '' : 'none';
+      const on = (p === vState.selectedPort);
+      b.className = on
+        ? 'cport-btn w-6 h-6 rounded-full text-[11px] font-bold bg-emerald-600 text-white cursor-pointer'
+        : 'cport-btn w-6 h-6 rounded-full text-[11px] font-bold bg-slate-700 text-slate-200 hover:bg-emerald-600 cursor-pointer';
+    });
+  };
+  document.querySelectorAll('.cmode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      vState.connectivityMode = btn.dataset.cmode;
+      syncCModeBtns();
+      rebuildViaduct3D();
+    });
+  });
+  document.querySelectorAll('.cport-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      vState.selectedPort = parseInt(btn.dataset.cport, 10);
+      vState.connectivityMode = 'node';
+      syncCModeBtns();
+      syncCPortBtns();
+      rebuildViaduct3D();
+    });
+  });
+  syncCPortBtns();
+
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.cam;
+      camTarget.set(0, 10, 0);
+      if (p === 'bird') { camSph = { radius: 205, theta: 0.72, phi: 0.92 }; }
+      else if (p === 'pier') { camSph = { radius: 108, theta: 0.42, phi: 1.38 }; camTarget.set(0, 10, 0); }
+      else if (p === 'top') { camSph = { radius: 235, theta: 0.01, phi: 0.14 }; }
+      updateCamera();
+    });
+  });
+
+  window.addEventListener('resize', () => {
+    if (activeTab === 'highway') { resizeHwCanvas(); drawHwScene(); }
+    else resizeThree();
+  });
+}

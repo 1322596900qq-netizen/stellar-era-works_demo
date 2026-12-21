@@ -125,4 +125,38 @@ window.addEventListener('load', () => {
   solveHighwayAlgo();
   startHwAnim();
   drawAnglePad();
+
+  // Optional URL query deep-link support (e.g. ?tab=viaduct&style=dynamic_5layer&cam=top&cmode=node&cport=5)
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('tab') === 'viaduct') {
+      if (qp.get('panel') === '0') { panelOpen = false; applyPanelState(); }
+      switchTab('viaduct');
+      const st = qp.get('style');
+      if (st) {
+        const b = document.querySelector(`.istyle-btn[data-istyle="${st}"]`);
+        if (b) b.click();
+      }
+      const cm = qp.get('cmode');
+      const cp = qp.get('cport');
+      if (cp !== null) {
+        const pb = document.querySelector(`.cport-btn[data-cport="${cp}"]`);
+        if (pb) pb.click();
+      }
+      if (cm) {
+        const mb = document.querySelector(`.cmode-btn[data-cmode="${cm}"]`);
+        if (mb) mb.click();
+      }
+      const lc = qp.get('layerColor');
+      if (lc === '1') {
+        const chk = document.getElementById('chkLayerColor');
+        if (chk && !chk.checked) chk.click();
+      }
+      const cam = qp.get('cam');
+      if (cam) {
+        const cb = document.querySelector(`.cam-btn[data-cam="${cam}"]`);
+        if (cb) cb.click();
+      }
+    }
+  } catch (err) {}
 });

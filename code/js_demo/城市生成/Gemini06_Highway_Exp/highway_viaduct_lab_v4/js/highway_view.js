@@ -2,7 +2,7 @@
 
 // ============================================================================
 // TOPIC 1 ADAPTER & 2D CANVAS RENDERER
-// Renders 100% REAL Gemini06_CrossEra_Exp v3.10 (#2026 inland_hills) city shape
+// Renders 100% REAL Gemini06_CrossEra_Exp V4.6.1 (#2026 inland_hills) city shape
 // + Level-1 highways ONLY from the Top 3 GitHub macro highway ports.
 // ============================================================================
 
@@ -18,6 +18,21 @@ function solveHighwayAlgo() {
   if (hwState.algo === 'benes') out = runBenesPort(world, opts);
   else if (hwState.algo === 'physarum') out = runPhysarumPort(world, opts);
   else out = runGabrielPort(world, opts);
+
+  // Co-solve Resource Freight Railway (1 Large Hub + 7 Small Stations, mountain-avoid + macro tensor)
+  if (typeof runResourceRailBCB3DHA === 'function') {
+    hwState.railResult = (typeof runRailAlgoById === 'function' ? runRailAlgoById(hwState.railAlgo || 'bcb3dha', world, {
+      tunnelPenalty: hwState.railTunnelPenalty || 35.0,
+      tensorWeight: typeof hwState.railTensorWeight === 'number' ? hwState.railTensorWeight : 0.16,
+    }) : runResourceRailBCB3DHA(world));
+    if (typeof document !== 'undefined') {
+      const rk = hwState.railResult.kpis;
+      const elR = document.getElementById('statRailKpi');
+      if (elR) {
+        elR.textContent = `${rk.connectedTowns}/${rk.totalTowns}全通 · ${rk.totalRouteKm}km(净${rk.uniqueCorridorKm}km) · 坡≤${rk.maxGradePct}% · 隧${rk.tunnelKm}km`;
+      }
+    }
+  }
 
   // Level-1 highways ONLY (secondary/minor roads stripped — handled by user's own tensor field)
   const corridors = (out.corridors || []).filter(c => c.major !== false);
@@ -42,6 +57,22 @@ function solveHighwayAlgo() {
           ics.push({ x: pt.x, y: pt.y, kind: 'IC' });
         }
       }
+    }
+  }
+
+  // Detect JCT interchanges where 3+ corridors meet at shared endpoints (graph-based algos)
+  const epClusters = [];
+  for (const c of corridors) {
+    if (!c.smooth || c.smooth.length < 2) continue;
+    for (const pt of [c.smooth[0], c.smooth[c.smooth.length - 1]]) {
+      let hit = epClusters.find(cl => dist2(cl, pt) < 120);
+      if (hit) hit.deg++;
+      else epClusters.push({ x: pt.x, y: pt.y, deg: 1 });
+    }
+  }
+  for (const cl of epClusters) {
+    if (cl.deg >= 3 && !world.sampleWater(cl.x, cl.y) && !ics.some(ic => dist2(ic, cl) < 320) && ics.length < 36) {
+      ics.push({ x: cl.x, y: cl.y, kind: 'JCT' });
     }
   }
 
@@ -117,9 +148,9 @@ function solveHighwayAlgo() {
   hwState.result = { corridors, congestedUrban, costBase, ics, rawElev, smoothElev, maxGradePct, totalLenM };
 
   const names = {
-    benes: '1. Beneš 拥堵分流 (richardyantas) · 真实 v3.10 城区',
-    physarum: '2. Physarum 东京黏菌管网 (Tero 2010) · 真实 v3.10 城区',
-    gabriel: '3. Gabriel 图 + RNG (C4RL05/pcg-ts) · 真实 v3.10 城区',
+    benes: '1. Beneš 拥堵分流 (richardyantas) · 真实 V4.6.1 城区',
+    physarum: '2. Physarum 东京黏菌管网 (Tero 2010) · 真实 V4.6.1 城区',
+    gabriel: '3. Gabriel 图 + RNG (C4RL05/pcg-ts) · 真实 V4.6.1 城区',
   };
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   setTxt('hwOverlayTitle', `${names[hwState.algo] || hwState.algo} · Seed #${hwState.seed}`);
@@ -144,7 +175,7 @@ function resizeHwCanvas() {
   profCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-// Cache the static real v3.10 base map onto an offscreen canvas for 60fps interaction
+// Cache the static real V4.6.1 base map onto an offscreen canvas for 60fps interaction
 let cachedBaseMap = null;
 let cachedBaseSeed = null;
 
@@ -159,7 +190,7 @@ function ensureBaseMapCanvas(world) {
   const d = img.data;
 
   for (let i = 0; i < N * N; i++) {
-    // Base warm parchment land (matches Gemini06 v3.10 aesthetic)
+    // Base warm parchment land (matches Gemini06 V4.6.1 aesthetic)
     let r = 240, g = 235, b = 222;
 
     // Subtle elevation shading + mountain ridges
@@ -187,7 +218,7 @@ function ensureBaseMapCanvas(world) {
       b = Math.round(lerp(b, 140, 0.72));
     }
 
-    // Real medieval old town core (warm terracotta orange-brown, matches v3.10!)
+    // Real medieval old town core (warm terracotta orange-brown, matches V4.6.1!)
     const medD = world.medGrid[i] / 255;
     if (medD > 0.08) {
       const a = Math.min(0.95, 0.35 + medD * 0.65);
@@ -230,7 +261,7 @@ function drawHwScene() {
   hwCtx.fillStyle = '#0f172a';
   hwCtx.fillRect(0, 0, W, H);
 
-  // 1. Draw real Gemini06 v3.10 terrain + lakes + medieval core + modern footprint
+  // 1. Draw real Gemini06 V4.6.1 terrain + lakes + medieval core + modern footprint
   const baseCanvas = ensureBaseMapCanvas(world);
   hwCtx.save();
   hwCtx.imageSmoothingEnabled = true;
@@ -253,7 +284,7 @@ function drawHwScene() {
     }
   }
 
-  // 2. Subtle backdrop of real v3.10 modern major roads (for spatial orientation)
+  // 2. Subtle backdrop of real V4.6.1 modern major roads (for spatial orientation)
   if (world.modRoads && world.modRoads.length) {
     hwCtx.save();
     hwCtx.strokeStyle = 'rgba(30, 58, 138, 0.22)';
@@ -327,20 +358,20 @@ function drawHwScene() {
   // Outer dark casing
   hwCtx.strokeStyle = '#1e293b';
   hwCtx.lineWidth = 6.2;
-  for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT);
+  if (hwState.showHighway !== false) { for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT); }
   // Inner vibrant highway amber-orange deck
   hwCtx.strokeStyle = '#f59e0b';
   hwCtx.lineWidth = 3.6;
-  for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT);
+  if (hwState.showHighway !== false) { for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT); }
   // Subtle center median line
   hwCtx.strokeStyle = '#fef3c7';
   hwCtx.lineWidth = 0.8;
   hwCtx.setLineDash([6, 6]);
-  for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT);
+  if (hwState.showHighway !== false) { for (const c of res.corridors) drawCorridorPath(c.smooth, hwState.animT); }
   hwCtx.restore();
 
   // 6. Interchanges (IC / JCT)
-  if (hwState.showIC && hwState.animT > 0.7) {
+  if (hwState.showHighway !== false && hwState.showIC && hwState.animT > 0.7) {
     hwCtx.save();
     for (const ic of res.ics) {
       const p = toScreen(ic);
@@ -351,6 +382,67 @@ function drawHwScene() {
       hwCtx.lineWidth = 2;
       hwCtx.strokeStyle = '#1e293b';
       hwCtx.stroke();
+    }
+    hwCtx.restore();
+  }
+
+  // 6.5 Resource Freight Railway Overlay (1 Large Central Hub + 7 Small Stations)
+  if (hwState.showRail && hwState.railResult) {
+    const rail = hwState.railResult;
+    const scaleM = span / (2 * world.halfM);
+    hwCtx.save();
+    for (const line of rail.lines) {
+      if (!line.connected || !line.points || line.points.length < 2) continue;
+      const isHeavy = line.category === 'heavy_resource';
+      const col = isHeavy ? '#f97316' : '#65a30d';
+      hwCtx.lineCap = 'round';
+      hwCtx.lineJoin = 'round';
+      // Ballast casing
+      hwCtx.beginPath();
+      line.points.forEach((pt, idx) => {
+        const p = toScreen(pt);
+        if (idx === 0) hwCtx.moveTo(p.x, p.y); else hwCtx.lineTo(p.x, p.y);
+      });
+      hwCtx.strokeStyle = '#0f172a';
+      hwCtx.lineWidth = 4.6;
+      hwCtx.stroke();
+      // Main rail line
+      hwCtx.strokeStyle = col;
+      hwCtx.lineWidth = 2.4;
+      hwCtx.stroke();
+      // Sleeper ticks
+      hwCtx.setLineDash([2.5, 4.5]);
+      hwCtx.strokeStyle = '#fef3c7';
+      hwCtx.lineWidth = 1.0;
+      hwCtx.stroke();
+      hwCtx.setLineDash([]);
+    }
+    // Large Central Hub (6-track seam station)
+    const hub = rail.centralHub;
+    const hp = toScreen(hub);
+    hwCtx.save();
+    hwCtx.translate(hp.x, hp.y);
+    hwCtx.rotate(hub.angle);
+    const hL = Math.max(18, hub.lengthM * scaleM), hW = Math.max(8, hub.widthM * scaleM);
+    hwCtx.fillStyle = '#7f1d1d';
+    hwCtx.strokeStyle = '#fbbf24';
+    hwCtx.lineWidth = 2;
+    hwCtx.fillRect(-hL / 2, -hW / 2, hL, hW);
+    hwCtx.strokeRect(-hL / 2, -hW / 2, hL, hW);
+    hwCtx.restore();
+    // 7 Small Stations
+    for (const st of rail.townStations) {
+      const sp = toScreen(st);
+      hwCtx.save();
+      hwCtx.translate(sp.x, sp.y);
+      hwCtx.rotate(st.angle);
+      const sL = Math.max(10, st.lengthM * scaleM), sW = Math.max(4.5, st.widthM * scaleM);
+      hwCtx.fillStyle = st.category === 'heavy_resource' ? '#0284c7' : '#65a30d';
+      hwCtx.strokeStyle = '#ffffff';
+      hwCtx.lineWidth = 1.2;
+      hwCtx.fillRect(-sL / 2, -sW / 2, sL, sW);
+      hwCtx.strokeRect(-sL / 2, -sW / 2, sL, sW);
+      hwCtx.restore();
     }
     hwCtx.restore();
   }
@@ -506,6 +598,38 @@ if (typeof document !== 'undefined') {
   bindChk('chkHeatmap', v => { hwState.showHeatmap = v; });
   bindChk('chkRawTrace', v => { hwState.showRawTrace = v; });
   bindChk('chkShowIC', v => { hwState.showIC = v; });
+  bindChk('chkShowRail', v => { hwState.showRail = v; });
+  bindChk('chkShowHighway', v => { hwState.showHighway = v; });
+
+  const syncRailBtns = () => {
+    document.querySelectorAll('.rail-algo-btn').forEach(b => {
+      const on = b.dataset.ralgo === hwState.railAlgo;
+      b.classList.toggle('algo-card-active', on);
+      b.classList.toggle('algo-card-idle', !on);
+    });
+    document.querySelectorAll('.q-rail-btn').forEach(b => {
+      const on = b.dataset.qralgo === hwState.railAlgo;
+      b.className = on
+        ? 'q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-600 text-white shrink-0 cursor-pointer'
+        : 'q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer';
+    });
+  };
+  document.querySelectorAll('.rail-algo-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      hwState.railAlgo = btn.dataset.ralgo;
+      syncRailBtns();
+      solveHighwayAlgo();
+      drawHwScene();
+    });
+  });
+  document.querySelectorAll('.q-rail-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      hwState.railAlgo = btn.dataset.qralgo;
+      syncRailBtns();
+      solveHighwayAlgo();
+      drawHwScene();
+    });
+  });
 
   const btnReplay = document.getElementById('btnHwReplay');
   if (btnReplay) btnReplay.addEventListener('click', () => startHwAnim());
