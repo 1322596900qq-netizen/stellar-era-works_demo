@@ -142,6 +142,10 @@
             <input id="chkShowHighway" type="checkbox" checked class="rounded bg-slate-700 border-sky-500" />
             <span>显示宏观高速公路层</span>
           </label>
+          <label class="flex items-center gap-2 text-xs text-emerald-300 font-semibold cursor-pointer">
+            <input id="chkPreventOverlap" type="checkbox" checked class="rounded bg-slate-700 border-emerald-500" />
+            <span>公铁互不重叠（避站场·避压轨·自动上跨）</span>
+          </label>
           <div class="grid grid-cols-2 gap-2 pt-1">
             <button id="btnHwReplay" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition cursor-pointer">重新演化动画</button>
             <button id="btnHwSeed" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold transition cursor-pointer">换地形种子</button>
@@ -155,6 +159,7 @@
           <div><span class="text-slate-400">老城穿城节点</span><div id="statHwCore" class="font-mono font-bold text-emerald-300 text-xs mt-0.5">--</div></div>
           <div><span class="text-slate-400">最大纵坡</span><div id="statHwGrade" class="font-mono font-bold text-purple-300 text-xs mt-0.5">--</div></div>
           <div class="col-span-2 pt-1 border-t border-slate-800"><span class="text-slate-400">货运铁路网 (BCB-3DHA*)</span><div id="statRailKpi" class="font-mono font-bold text-cyan-300 text-[11px] mt-0.5">--</div></div>
+          <div class="col-span-2 pt-1 border-t border-slate-800"><span class="text-slate-400">公铁防重叠校验 (Non-Overlap)</span><div id="statOverlapKpi" class="font-mono font-bold text-emerald-300 text-[11px] mt-0.5">--</div></div>
         </div>
       </aside>
 
@@ -396,6 +401,7 @@
   <script src="js/algo_gabriel_port.js"></script>
   <script src="js/algo_rail_bcb3dha.js"></script>
   <script src="js/algo_rail_suite.js"></script>
+  <script src="js/corridor_nonoverlap.js"></script>
   <script src="js/highway_view.js"></script>
   <script src="js/viaduct_collector_engines.js"></script>
   <script src="js/viaduct_layered_through_v5.js"></script>

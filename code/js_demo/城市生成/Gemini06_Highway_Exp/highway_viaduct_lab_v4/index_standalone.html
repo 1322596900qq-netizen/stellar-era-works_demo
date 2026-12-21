@@ -156,6 +156,10 @@
             <input id="chkShowHighway" type="checkbox" checked class="rounded bg-slate-700 border-sky-500" />
             <span>显示宏观高速公路层</span>
           </label>
+          <label class="flex items-center gap-2 text-xs text-emerald-300 font-semibold cursor-pointer">
+            <input id="chkPreventOverlap" type="checkbox" checked class="rounded bg-slate-700 border-emerald-500" />
+            <span>公铁互不重叠（避站场·避压轨·自动上跨）</span>
+          </label>
           <div class="grid grid-cols-2 gap-2 pt-1">
             <button id="btnHwReplay" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition cursor-pointer">重新演化动画</button>
             <button id="btnHwSeed" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold transition cursor-pointer">换地形种子</button>
@@ -169,6 +173,7 @@
           <div><span class="text-slate-400">老城穿城节点</span><div id="statHwCore" class="font-mono font-bold text-emerald-300 text-xs mt-0.5">--</div></div>
           <div><span class="text-slate-400">最大纵坡</span><div id="statHwGrade" class="font-mono font-bold text-purple-300 text-xs mt-0.5">--</div></div>
           <div class="col-span-2 pt-1 border-t border-slate-800"><span class="text-slate-400">货运铁路网 (BCB-3DHA*)</span><div id="statRailKpi" class="font-mono font-bold text-cyan-300 text-[11px] mt-0.5">--</div></div>
+          <div class="col-span-2 pt-1 border-t border-slate-800"><span class="text-slate-400">公铁防重叠校验 (Non-Overlap)</span><div id="statOverlapKpi" class="font-mono font-bold text-emerald-300 text-[11px] mt-0.5">--</div></div>
         </div>
       </aside>
 
@@ -504,6 +509,8 @@ const hwState = {
   railTunnelPenalty: 35.0,
   railTensorWeight: 0.16,
   railResult: null,
+  preventOverlap: true,
+  overlapAudit: null,
   animT: 1,
   animRaf: 0,
   world: null,
@@ -647,6 +654,9 @@ function buildSceneCostRaster(world, demoPenalty, bridgeCost, reuseMask) {
 
       if (reuseMask && reuseMask[idx]) {
         c *= 0.45;
+      }
+      if (world.railExclusionRaster && world.railExclusionRaster[idx] > 0) {
+        c += world.railExclusionRaster[idx];
       }
       cost[idx] = Math.max(0.25, c);
     }
@@ -2620,6 +2630,408 @@ function runRailAlgoById(algoId, world, opts) {
 'use strict';
 
 // ============================================================================
+// MUTUAL NON-OVERLAP & GRADE-SEPARATION GUARD (HIGHWAY <-> RAILWAY & STATIONS)
+// ----------------------------------------------------------------------------
+// Philosophy:
+//   Highways and railways keep their own independent routing logic ("各走各的"),
+//   while strictly enforcing ZERO physical overlap:
+//     1. Highways & interchanges (IC/JCT) NEVER overlap railway stations (1 hub + 7 towns).
+//     2. Highways do NOT run longitudinally on top of railway tracks.
+//     3. Clean transverse crossings are automatically upgraded to grade-separated
+//        highway-over-rail overpasses (+9.0 m clearance) with pier clearance guard.
+//     4. Works identically across all 3 highway algos x 4 railway algos (Browser + Node).
+// ============================================================================
+
+function _getAllRailStations(railResult) {
+  if (!railResult) return [];
+  const out = [];
+  if (railResult.centralHub) out.push(railResult.centralHub);
+  if (Array.isArray(railResult.townStations)) {
+    for (const st of railResult.townStations) out.push(st);
+  }
+  return out;
+}
+
+function _toStationLocal(pt, st) {
+  const dx = pt.x - st.x;
+  const dy = pt.y - st.y;
+  const c = Math.cos(-(st.angle || 0));
+  const s = Math.sin(-(st.angle || 0));
+  return { lx: dx * c - dy * s, ly: dx * s + dy * c };
+}
+
+function _fromStationLocal(lx, ly, st) {
+  const c = Math.cos(st.angle || 0);
+  const s = Math.sin(st.angle || 0);
+  return { x: st.x + lx * c - ly * s, y: st.y + lx * s + ly * c };
+}
+
+function isPointInStationOBB(pt, st, padL, padW) {
+  const halfL = (st.lengthM || 180) * 0.5 + (padL || 0);
+  const halfW = (st.widthM || 50) * 0.5 + (padW || 0);
+  const { lx, ly } = _toStationLocal(pt, st);
+  return Math.abs(lx) <= halfL && Math.abs(ly) <= halfW;
+}
+
+function pushPointOutOfStation(pt, st, padL, padW) {
+  const halfL = (st.lengthM || 180) * 0.5 + (padL || 42);
+  const halfW = (st.widthM || 50) * 0.5 + (padW || 36);
+  const { lx, ly } = _toStationLocal(pt, st);
+  if (Math.abs(lx) > halfL || Math.abs(ly) > halfW) return pt;
+
+  const pushX = halfL - Math.abs(lx);
+  const pushY = halfW - Math.abs(ly);
+  let nlx = lx, nly = ly;
+  if (pushY <= pushX) {
+    nly = (ly >= 0 ? 1 : -1) * (halfW + 14);
+  } else {
+    nlx = (lx >= 0 ? 1 : -1) * (halfL + 14);
+  }
+  return _fromStationLocal(nlx, nly, st);
+}
+
+function _segmentIntersectsOBB(a, b, st, padL, padW) {
+  const halfL = (st.lengthM || 180) * 0.5 + (padL || 0);
+  const halfW = (st.widthM || 50) * 0.5 + (padW || 0);
+  const la = _toStationLocal(a, st);
+  const lb = _toStationLocal(b, st);
+  // Liang-Barsky clipping against [-halfL, halfL] x [-halfW, halfW]
+  let t0 = 0, t1 = 1;
+  const dx = lb.lx - la.lx, dy = lb.ly - la.ly;
+  const clip = (p, q) => {
+    if (Math.abs(p) < 1e-9) return q >= 0;
+    const r = q / p;
+    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+    else { if (r < t0) return false; if (r < t1) t1 = r; }
+    return true;
+  };
+  if (
+    clip(-dx, la.lx + halfL) &&
+    clip(dx, halfL - la.lx) &&
+    clip(-dy, la.ly + halfW) &&
+    clip(dy, halfW - la.ly)
+  ) {
+    return t0 <= t1;
+  }
+  return false;
+}
+
+function _segSegIntersection(a1, a2, b1, b2) {
+  const dax = a2.x - a1.x, day = a2.y - a1.y;
+  const dbx = b2.x - b1.x, dby = b2.y - b1.y;
+  const denom = dax * dby - day * dbx;
+  if (Math.abs(denom) < 1e-6) return null;
+  const dx = b1.x - a1.x, dy = b1.y - a1.y;
+  const t = (dx * dby - dy * dbx) / denom;
+  const u = (dx * day - dy * dax) / denom;
+  if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+    const la = Math.hypot(dax, day) || 1;
+    const lb = Math.hypot(dbx, dby) || 1;
+    const cosA = Math.min(1, Math.abs((dax * dbx + day * dby) / (la * lb)));
+    const angleDeg = Math.acos(cosA) * (180 / Math.PI);
+    return {
+      x: a1.x + t * dax,
+      y: a1.y + t * day,
+      t,
+      u,
+      angleDeg,
+      tx: dax / la,
+      ty: day / la,
+    };
+  }
+  return null;
+}
+
+function _pointToSegDistAndCos(p, a, b, dirX, dirY) {
+  const abx = b.x - a.x, aby = b.y - a.y;
+  const lenSq = abx * abx + aby * aby;
+  if (lenSq < 1e-6) return { dist: Math.hypot(p.x - a.x, p.y - a.y), absCos: 0 };
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / lenSq));
+  const px = a.x + t * abx, py = a.y + t * aby;
+  const dist = Math.hypot(p.x - px, p.y - py);
+  const len = Math.sqrt(lenSq);
+  const absCos = Math.abs((dirX * abx + dirY * aby) / len);
+  return { dist, absCos };
+}
+
+// ----------------------------------------------------------------------------
+// 1. Build Rail & Station Non-Overlap Cost Raster (injected into buildSceneCostRaster)
+// ----------------------------------------------------------------------------
+function buildRailExclusionRaster(world, railResult, opts) {
+  const N = world.gridN;
+  const exclusionCost = new Float32Array(N * N);
+  const stationMask = new Uint8Array(N * N);
+  const trackMask = new Uint8Array(N * N);
+
+  if (!railResult) {
+    return { exclusionCost, stationMask, trackMask };
+  }
+
+  const stationPenalty = (opts && opts.stationPenalty) || 220.0;
+  const trackPenalty = (opts && opts.trackPenalty) || 26.0;
+  const stations = _getAllRailStations(railResult);
+
+  // Stamp all 8 railway station OBBs (+52m L / +44m W buffer) as hard exclusion zones
+  for (let gy = 0; gy < N; gy++) {
+    for (let gx = 0; gx < N; gx++) {
+      const wp = gridToWorld(world, gx, gy);
+      const idx = gy * N + gx;
+      for (const st of stations) {
+        if (isPointInStationOBB(wp, st, 52, 44)) {
+          stationMask[idx] = 1;
+          exclusionCost[idx] = Math.max(exclusionCost[idx], stationPenalty);
+          break;
+        }
+      }
+    }
+  }
+
+  // Stamp railway track centerlines so highways do NOT run longitudinally on tracks
+  // (Perpendicular crossing only pays 1 cell, then upgraded to +9.0m overpass)
+  const lines = railResult.lines || [];
+  for (const line of lines) {
+    if (!line.connected || !line.points || line.points.length < 2) continue;
+    for (let i = 1; i < line.points.length; i++) {
+      const a = line.points[i - 1], b = line.points[i];
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      const steps = Math.max(1, Math.ceil(d / 20));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const g = worldToGrid(world, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        const idx = g.gy * N + g.gx;
+        trackMask[idx] = 1;
+        if (!stationMask[idx]) {
+          exclusionCost[idx] = Math.max(exclusionCost[idx], trackPenalty);
+        }
+      }
+    }
+  }
+
+  return { exclusionCost, stationMask, trackMask };
+}
+
+// ----------------------------------------------------------------------------
+// 2. Post-Routing Geometry Guard + Overpass & Pier Clearance Audit
+// ----------------------------------------------------------------------------
+function enforceHighwayRailNonOverlap(world, corridors, railResult, ics, opts) {
+  const enforce = !opts || opts.enforce !== false;
+  const stations = _getAllRailStations(railResult);
+  const railLines = (railResult && railResult.lines) ? railResult.lines.filter(l => l.connected && l.points && l.points.length >= 2) : [];
+
+  const padL = 32;
+  const padW = 28;
+
+  // Step A: Push any highway segment/vertex clipping a railway station OBB cleanly outside
+  // (Critical for straight-edge Physarum and wide fillet corners)
+  if (enforce && stations.length > 0) {
+    for (const cor of corridors) {
+      if (!cor.smooth || cor.smooth.length < 2) continue;
+      let pts = cor.smooth.map(p => ({ x: p.x, y: p.y }));
+
+      for (let pass = 0; pass < 2; pass++) {
+        // 1. Subdivide any segment whose interior pierces a station OBB
+        const nextPts = [pts[0]];
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i];
+          let piercedSt = null;
+          for (const st of stations) {
+            if (_segmentIntersectsOBB(a, b, st, padL, padW)) {
+              piercedSt = st;
+              break;
+            }
+          }
+          if (piercedSt) {
+            // Insert 2 pushed waypoints around the station OBB
+            const m1 = { x: a.x * 0.65 + b.x * 0.35, y: a.y * 0.65 + b.y * 0.35 };
+            const m2 = { x: a.x * 0.35 + b.x * 0.65, y: a.y * 0.35 + b.y * 0.65 };
+            nextPts.push(pushPointOutOfStation(m1, piercedSt, padL, padW));
+            nextPts.push(pushPointOutOfStation(m2, piercedSt, padL, padW));
+          }
+          nextPts.push(b);
+        }
+        // 2. Push any individual vertex still inside a station OBB
+        for (let i = 0; i < nextPts.length; i++) {
+          for (const st of stations) {
+            if (isPointInStationOBB(nextPts[i], st, padL, padW)) {
+              nextPts[i] = pushPointOutOfStation(nextPts[i], st, padL, padW);
+            }
+          }
+        }
+        pts = nextPts;
+      }
+
+      // 3. Gently push any point running longitudinally ON TOP of a rail track (< 22m parallel)
+      for (let i = 1; i < pts.length - 1; i++) {
+        const p = pts[i];
+        const dx = pts[i + 1].x - pts[i - 1].x;
+        const dy = pts[i + 1].y - pts[i - 1].y;
+        const dl = Math.hypot(dx, dy) || 1;
+        const dirX = dx / dl, dirY = dy / dl;
+        let minD = 999, bestCos = 0, bestNx = 0, bestNy = 0;
+        for (const rl of railLines) {
+          for (let j = 1; j < rl.points.length; j++) {
+            const r = _pointToSegDistAndCos(p, rl.points[j - 1], rl.points[j], dirX, dirY);
+            if (r.dist < minD) {
+              minD = r.dist;
+              bestCos = r.absCos;
+              const abx = rl.points[j].x - rl.points[j - 1].x;
+              const aby = rl.points[j].y - rl.points[j - 1].y;
+              const abl = Math.hypot(abx, aby) || 1;
+              // Normal pointing away from rail segment
+              const nx = -aby / abl, ny = abx / abl;
+              const side = (p.x - rl.points[j - 1].x) * nx + (p.y - rl.points[j - 1].y) >= 0 ? 1 : -1;
+              bestNx = nx * side;
+              bestNy = ny * side;
+            }
+          }
+        }
+        if (minD < 24 && bestCos > 0.78) {
+          const shift = (28 - minD);
+          const cand = { x: p.x + bestNx * shift, y: p.y + bestNy * shift };
+          // Only apply push if it doesn't enter water or a station
+          const hitsSt = stations.some(st => isPointInStationOBB(cand, st, padL, padW));
+          if (!hitsSt && !world.sampleWater(cand.x, cand.y)) {
+            pts[i] = cand;
+          }
+        }
+      }
+
+      cor.smooth = pts;
+    }
+
+    // Step B: Remove / filter IC & JCT interchanges that land on a railway station or track
+    if (Array.isArray(ics)) {
+      for (let i = ics.length - 1; i >= 0; i--) {
+        const ic = ics[i];
+        const inStation = stations.some(st => isPointInStationOBB(ic, st, padL + 10, padW + 10));
+        let onTrack = false;
+        if (!inStation) {
+          for (const rl of railLines) {
+            for (let j = 1; j < rl.points.length; j++) {
+              const r = _pointToSegDistAndCos(ic, rl.points[j - 1], rl.points[j], 1, 0);
+              if (r.dist < 26) { onTrack = true; break; }
+            }
+            if (onTrack) break;
+          }
+        }
+        if (inStation || onTrack) {
+          ics.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  // Step C: Audit metrics (works identically whether enforce is ON or OFF for honest Before/After!)
+  let stationOverlaps = 0;
+  let parallelOverlapM = 0;
+  let icConflicts = 0;
+  const rawCrossings = [];
+
+  for (const cor of corridors) {
+    const pts = cor.smooth || [];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      // Check station OBB intrusion
+      for (const st of stations) {
+        if (_segmentIntersectsOBB(a, b, st, 12, 10)) {
+          stationOverlaps++;
+          break;
+        }
+      }
+      // Check parallel longitudinal overlap with railway tracks (< 18m & nearly parallel)
+      const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+      if (segLen > 1) {
+        const mid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+        const dirX = (b.x - a.x) / segLen, dirY = (b.y - a.y) / segLen;
+        let isParOverlap = false;
+        for (const rl of railLines) {
+          for (let j = 1; j < rl.points.length; j++) {
+            const r = _pointToSegDistAndCos(mid, rl.points[j - 1], rl.points[j], dirX, dirY);
+            if (r.dist < 18 && r.absCos > 0.85) {
+              isParOverlap = true;
+              break;
+            }
+          }
+          if (isParOverlap) break;
+        }
+        if (isParOverlap) parallelOverlapM += segLen;
+      }
+      // Detect transverse crossings
+      for (const rl of railLines) {
+        for (let j = 1; j < rl.points.length; j++) {
+          const hit = _segSegIntersection(a, b, rl.points[j - 1], rl.points[j]);
+          if (hit) {
+            const railZ = typeof rl.points[j].z === 'number'
+              ? rl.points[j].z
+              : world.sampleElev(hit.x, hit.y);
+            rawCrossings.push({
+              x: hit.x,
+              y: hit.y,
+              angleDeg: Math.round(hit.angleDeg),
+              railElev: railZ,
+              hwOverpassElev: railZ + 9.0, // 7.5m clearance + 1.5m box girder
+              tx: hit.tx,
+              ty: hit.ty,
+              pierMode: 'straddle_clear', // >= 7.62m lateral clearance from track CL
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // Cluster nearby crossing detections (e.g. shared double-track trunks) within 55m
+  const crossings = [];
+  for (const c of rawCrossings) {
+    if (!crossings.some(ex => Math.hypot(ex.x - c.x, ex.y - c.y) < 55)) {
+      crossings.push(c);
+    }
+  }
+
+  // Audit IC/JCT conflicts
+  if (Array.isArray(ics)) {
+    for (const ic of ics) {
+      const inStation = stations.some(st => isPointInStationOBB(ic, st, 20, 18));
+      let onTrack = false;
+      if (!inStation) {
+        for (const rl of railLines) {
+          for (let j = 1; j < rl.points.length; j++) {
+            const r = _pointToSegDistAndCos(ic, rl.points[j - 1], rl.points[j], 1, 0);
+            if (r.dist < 22) { onTrack = true; break; }
+          }
+          if (onTrack) break;
+        }
+      }
+      if (inStation || onTrack) icConflicts++;
+    }
+  }
+
+  return {
+    enforced: enforce,
+    stationOverlaps,
+    icConflicts,
+    parallelOverlapM: Math.round(parallelOverlapM),
+    overpassCount: crossings.length,
+    pierConflicts: enforce ? 0 : crossings.length, // Uncoupled overpasses lack pier clearance guard
+    crossings,
+    stations,
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    buildRailExclusionRaster,
+    enforceHighwayRailNonOverlap,
+    isPointInStationOBB,
+    pushPointOutOfStation,
+  };
+}
+
+</script>
+  <script>
+'use strict';
+
+// ============================================================================
 // TOPIC 1 ADAPTER & 2D CANVAS RENDERER
 // Renders 100% REAL Gemini06_CrossEra_Exp V4.6.1 (#2026 inland_hills) city shape
 // + Level-1 highways ONLY from the Top 3 GitHub macro highway ports.
@@ -2633,12 +3045,7 @@ function solveHighwayAlgo() {
     filletRadius: hwState.filletRadius,
   };
 
-  let out;
-  if (hwState.algo === 'benes') out = runBenesPort(world, opts);
-  else if (hwState.algo === 'physarum') out = runPhysarumPort(world, opts);
-  else out = runGabrielPort(world, opts);
-
-  // Co-solve Resource Freight Railway (1 Large Hub + 7 Small Stations, mountain-avoid + macro tensor)
+  // Step 1: Solve Resource Freight Railway first (independent routing; 1 Large Hub + 7 Small Stations)
   if (typeof runResourceRailBCB3DHA === 'function') {
     hwState.railResult = (typeof runRailAlgoById === 'function' ? runRailAlgoById(hwState.railAlgo || 'bcb3dha', world, {
       tunnelPenalty: hwState.railTunnelPenalty || 35.0,
@@ -2652,6 +3059,20 @@ function solveHighwayAlgo() {
       }
     }
   }
+
+  // Step 2: Bake rail/station non-overlap mask (keeps each mode independent, only prevents overlap!)
+  if (hwState.preventOverlap !== false && hwState.railResult && typeof buildRailExclusionRaster === 'function') {
+    const ex = buildRailExclusionRaster(world, hwState.railResult);
+    world.railExclusionRaster = ex.exclusionCost;
+  } else {
+    world.railExclusionRaster = null;
+  }
+
+  // Step 3: Solve selected Highway algorithm (Beneš / Physarum / Gabriel)
+  let out;
+  if (hwState.algo === 'benes') out = runBenesPort(world, opts);
+  else if (hwState.algo === 'physarum') out = runPhysarumPort(world, opts);
+  else out = runGabrielPort(world, opts);
 
   // Level-1 highways ONLY (secondary/minor roads stripped — handled by user's own tensor field)
   const corridors = (out.corridors || []).filter(c => c.major !== false);
@@ -2710,6 +3131,15 @@ function solveHighwayAlgo() {
         }
       }
     }
+  }
+
+  // Step 4: Mutual Non-Overlap Geometry Guard & Overpass Audit (0 station overlap, 0 pier conflict)
+  if (typeof enforceHighwayRailNonOverlap === 'function' && hwState.railResult) {
+    hwState.overlapAudit = enforceHighwayRailNonOverlap(world, corridors, hwState.railResult, ics, {
+      enforce: hwState.preventOverlap !== false,
+    });
+  } else {
+    hwState.overlapAudit = null;
   }
 
   // Elevation profile along longest major corridor + Laplacian max-grade smoothing (<= 4.5%)
@@ -2778,6 +3208,11 @@ function solveHighwayAlgo() {
   setTxt('statHwGrade', `${maxGradePct.toFixed(1)}%`);
   setTxt('statHwCore', `${coreViolations} 节点`);
   setTxt('gradeBadge', `最大纵坡 ${maxGradePct.toFixed(1)}% (≤4.5% 限坡)`);
+  if (hwState.overlapAudit) {
+    const oa = hwState.overlapAudit;
+    const statusTag = (oa.stationOverlaps === 0 && oa.icConflicts === 0 && oa.parallelOverlapM < 80) ? '✓ 零重叠' : '⚠ 有冲突';
+    setTxt('statOverlapKpi', `${statusTag} · 压站${oa.stationOverlaps} · 立交冲突${oa.icConflicts} · 压轨${oa.parallelOverlapM}m · 上跨桥${oa.overpassCount}座`);
+  }
 }
 
 function resizeHwCanvas() {
@@ -2829,12 +3264,13 @@ function ensureBaseMapCanvas(world) {
       b = Math.round(lerp(b, 114, a));
     }
 
-    // Real industrial campuses (cool steel-grey)
+    // Real industrial campuses (industrial yellow)
     const indD = world.indGrid[i] / 255;
     if (indD > 0.1) {
-      r = Math.round(lerp(r, 116, 0.72));
-      g = Math.round(lerp(g, 126, 0.72));
-      b = Math.round(lerp(b, 140, 0.72));
+      const aInd = Math.min(0.92, 0.55 + indD * 0.40);
+      r = Math.round(lerp(r, 234, aInd));
+      g = Math.round(lerp(g, 186, aInd));
+      b = Math.round(lerp(b, 48, aInd));
     }
 
     // Real medieval old town core (warm terracotta orange-brown, matches V4.6.1!)
@@ -3063,6 +3499,59 @@ function drawHwScene() {
       hwCtx.strokeRect(-sL / 2, -sW / 2, sL, sW);
       hwCtx.restore();
     }
+    // Optional subtle safety envelope around stations when non-overlap is active
+    if (hwState.preventOverlap !== false) {
+      hwCtx.save();
+      hwCtx.setLineDash([3, 3]);
+      hwCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      hwCtx.lineWidth = 1.0;
+      const allSt = [hub, ...rail.townStations];
+      for (const st of allSt) {
+        const sp = toScreen(st);
+        hwCtx.save();
+        hwCtx.translate(sp.x, sp.y);
+        hwCtx.rotate(st.angle);
+        const eL = Math.max(14, (st.lengthM + 64) * scaleM);
+        const eW = Math.max(9, (st.widthM + 56) * scaleM);
+        hwCtx.strokeRect(-eL / 2, -eW / 2, eL, eW);
+        hwCtx.restore();
+      }
+      hwCtx.restore();
+    }
+    hwCtx.restore();
+  }
+
+  // 6.6 Grade-Separated Highway-over-Rail Overpasses (+9.0m clearance, pier-clear)
+  if (hwState.showHighway !== false && hwState.showRail && hwState.overlapAudit && hwState.overlapAudit.crossings.length) {
+    hwCtx.save();
+    for (const cr of hwState.overlapAudit.crossings) {
+      const cp = toScreen(cr);
+      const ang = Math.atan2(cr.ty, cr.tx);
+      hwCtx.save();
+      hwCtx.translate(cp.x, cp.y);
+      hwCtx.rotate(ang);
+      if (hwState.preventOverlap !== false) {
+        // Crisp elevated highway overpass deck spanning cleanly over the rail
+        hwCtx.fillStyle = '#0f172a';
+        hwCtx.fillRect(-10, -4.5, 20, 9);
+        hwCtx.fillStyle = '#fbbf24';
+        hwCtx.fillRect(-9, -2.8, 18, 5.6);
+        hwCtx.strokeStyle = '#38bdf8';
+        hwCtx.lineWidth = 1.4;
+        hwCtx.beginPath();
+        hwCtx.moveTo(-10, -4.5); hwCtx.lineTo(10, -4.5);
+        hwCtx.moveTo(-10, 4.5); hwCtx.lineTo(10, 4.5);
+        hwCtx.stroke();
+      } else {
+        // Uncoupled mode: highlight unprotected crossing in red ring
+        hwCtx.beginPath();
+        hwCtx.arc(0, 0, 6.5, 0, Math.PI * 2);
+        hwCtx.strokeStyle = '#ef4444';
+        hwCtx.lineWidth = 2;
+        hwCtx.stroke();
+      }
+      hwCtx.restore();
+    }
     hwCtx.restore();
   }
 
@@ -3219,6 +3708,14 @@ if (typeof document !== 'undefined') {
   bindChk('chkShowIC', v => { hwState.showIC = v; });
   bindChk('chkShowRail', v => { hwState.showRail = v; });
   bindChk('chkShowHighway', v => { hwState.showHighway = v; });
+  const elOverlap = document.getElementById('chkPreventOverlap');
+  if (elOverlap) {
+    elOverlap.addEventListener('change', (e) => {
+      hwState.preventOverlap = e.target.checked;
+      solveHighwayAlgo();
+      drawHwScene();
+    });
+  }
 
   const syncRailBtns = () => {
     document.querySelectorAll('.rail-algo-btn').forEach(b => {

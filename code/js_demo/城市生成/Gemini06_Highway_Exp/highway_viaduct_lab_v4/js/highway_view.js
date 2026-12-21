@@ -14,12 +14,7 @@ function solveHighwayAlgo() {
     filletRadius: hwState.filletRadius,
   };
 
-  let out;
-  if (hwState.algo === 'benes') out = runBenesPort(world, opts);
-  else if (hwState.algo === 'physarum') out = runPhysarumPort(world, opts);
-  else out = runGabrielPort(world, opts);
-
-  // Co-solve Resource Freight Railway (1 Large Hub + 7 Small Stations, mountain-avoid + macro tensor)
+  // Step 1: Solve Resource Freight Railway first (independent routing; 1 Large Hub + 7 Small Stations)
   if (typeof runResourceRailBCB3DHA === 'function') {
     hwState.railResult = (typeof runRailAlgoById === 'function' ? runRailAlgoById(hwState.railAlgo || 'bcb3dha', world, {
       tunnelPenalty: hwState.railTunnelPenalty || 35.0,
@@ -33,6 +28,20 @@ function solveHighwayAlgo() {
       }
     }
   }
+
+  // Step 2: Bake rail/station non-overlap mask (keeps each mode independent, only prevents overlap!)
+  if (hwState.preventOverlap !== false && hwState.railResult && typeof buildRailExclusionRaster === 'function') {
+    const ex = buildRailExclusionRaster(world, hwState.railResult);
+    world.railExclusionRaster = ex.exclusionCost;
+  } else {
+    world.railExclusionRaster = null;
+  }
+
+  // Step 3: Solve selected Highway algorithm (Beneš / Physarum / Gabriel)
+  let out;
+  if (hwState.algo === 'benes') out = runBenesPort(world, opts);
+  else if (hwState.algo === 'physarum') out = runPhysarumPort(world, opts);
+  else out = runGabrielPort(world, opts);
 
   // Level-1 highways ONLY (secondary/minor roads stripped — handled by user's own tensor field)
   const corridors = (out.corridors || []).filter(c => c.major !== false);
@@ -91,6 +100,15 @@ function solveHighwayAlgo() {
         }
       }
     }
+  }
+
+  // Step 4: Mutual Non-Overlap Geometry Guard & Overpass Audit (0 station overlap, 0 pier conflict)
+  if (typeof enforceHighwayRailNonOverlap === 'function' && hwState.railResult) {
+    hwState.overlapAudit = enforceHighwayRailNonOverlap(world, corridors, hwState.railResult, ics, {
+      enforce: hwState.preventOverlap !== false,
+    });
+  } else {
+    hwState.overlapAudit = null;
   }
 
   // Elevation profile along longest major corridor + Laplacian max-grade smoothing (<= 4.5%)
@@ -159,6 +177,11 @@ function solveHighwayAlgo() {
   setTxt('statHwGrade', `${maxGradePct.toFixed(1)}%`);
   setTxt('statHwCore', `${coreViolations} 节点`);
   setTxt('gradeBadge', `最大纵坡 ${maxGradePct.toFixed(1)}% (≤4.5% 限坡)`);
+  if (hwState.overlapAudit) {
+    const oa = hwState.overlapAudit;
+    const statusTag = (oa.stationOverlaps === 0 && oa.icConflicts === 0 && oa.parallelOverlapM < 80) ? '✓ 零重叠' : '⚠ 有冲突';
+    setTxt('statOverlapKpi', `${statusTag} · 压站${oa.stationOverlaps} · 立交冲突${oa.icConflicts} · 压轨${oa.parallelOverlapM}m · 上跨桥${oa.overpassCount}座`);
+  }
 }
 
 function resizeHwCanvas() {
@@ -210,12 +233,13 @@ function ensureBaseMapCanvas(world) {
       b = Math.round(lerp(b, 114, a));
     }
 
-    // Real industrial campuses (cool steel-grey)
+    // Real industrial campuses (industrial yellow)
     const indD = world.indGrid[i] / 255;
     if (indD > 0.1) {
-      r = Math.round(lerp(r, 116, 0.72));
-      g = Math.round(lerp(g, 126, 0.72));
-      b = Math.round(lerp(b, 140, 0.72));
+      const aInd = Math.min(0.92, 0.55 + indD * 0.40);
+      r = Math.round(lerp(r, 234, aInd));
+      g = Math.round(lerp(g, 186, aInd));
+      b = Math.round(lerp(b, 48, aInd));
     }
 
     // Real medieval old town core (warm terracotta orange-brown, matches V4.6.1!)
@@ -444,6 +468,59 @@ function drawHwScene() {
       hwCtx.strokeRect(-sL / 2, -sW / 2, sL, sW);
       hwCtx.restore();
     }
+    // Optional subtle safety envelope around stations when non-overlap is active
+    if (hwState.preventOverlap !== false) {
+      hwCtx.save();
+      hwCtx.setLineDash([3, 3]);
+      hwCtx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      hwCtx.lineWidth = 1.0;
+      const allSt = [hub, ...rail.townStations];
+      for (const st of allSt) {
+        const sp = toScreen(st);
+        hwCtx.save();
+        hwCtx.translate(sp.x, sp.y);
+        hwCtx.rotate(st.angle);
+        const eL = Math.max(14, (st.lengthM + 64) * scaleM);
+        const eW = Math.max(9, (st.widthM + 56) * scaleM);
+        hwCtx.strokeRect(-eL / 2, -eW / 2, eL, eW);
+        hwCtx.restore();
+      }
+      hwCtx.restore();
+    }
+    hwCtx.restore();
+  }
+
+  // 6.6 Grade-Separated Highway-over-Rail Overpasses (+9.0m clearance, pier-clear)
+  if (hwState.showHighway !== false && hwState.showRail && hwState.overlapAudit && hwState.overlapAudit.crossings.length) {
+    hwCtx.save();
+    for (const cr of hwState.overlapAudit.crossings) {
+      const cp = toScreen(cr);
+      const ang = Math.atan2(cr.ty, cr.tx);
+      hwCtx.save();
+      hwCtx.translate(cp.x, cp.y);
+      hwCtx.rotate(ang);
+      if (hwState.preventOverlap !== false) {
+        // Crisp elevated highway overpass deck spanning cleanly over the rail
+        hwCtx.fillStyle = '#0f172a';
+        hwCtx.fillRect(-10, -4.5, 20, 9);
+        hwCtx.fillStyle = '#fbbf24';
+        hwCtx.fillRect(-9, -2.8, 18, 5.6);
+        hwCtx.strokeStyle = '#38bdf8';
+        hwCtx.lineWidth = 1.4;
+        hwCtx.beginPath();
+        hwCtx.moveTo(-10, -4.5); hwCtx.lineTo(10, -4.5);
+        hwCtx.moveTo(-10, 4.5); hwCtx.lineTo(10, 4.5);
+        hwCtx.stroke();
+      } else {
+        // Uncoupled mode: highlight unprotected crossing in red ring
+        hwCtx.beginPath();
+        hwCtx.arc(0, 0, 6.5, 0, Math.PI * 2);
+        hwCtx.strokeStyle = '#ef4444';
+        hwCtx.lineWidth = 2;
+        hwCtx.stroke();
+      }
+      hwCtx.restore();
+    }
     hwCtx.restore();
   }
 
@@ -600,6 +677,14 @@ if (typeof document !== 'undefined') {
   bindChk('chkShowIC', v => { hwState.showIC = v; });
   bindChk('chkShowRail', v => { hwState.showRail = v; });
   bindChk('chkShowHighway', v => { hwState.showHighway = v; });
+  const elOverlap = document.getElementById('chkPreventOverlap');
+  if (elOverlap) {
+    elOverlap.addEventListener('change', (e) => {
+      hwState.preventOverlap = e.target.checked;
+      solveHighwayAlgo();
+      drawHwScene();
+    });
+  }
 
   const syncRailBtns = () => {
     document.querySelectorAll('.rail-algo-btn').forEach(b => {

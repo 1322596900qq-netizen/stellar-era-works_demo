@@ -89,6 +89,8 @@ const hwState = {
   railTunnelPenalty: 35.0,
   railTensorWeight: 0.16,
   railResult: null,
+  preventOverlap: true,
+  overlapAudit: null,
   animT: 1,
   animRaf: 0,
   world: null,
@@ -232,6 +234,9 @@ function buildSceneCostRaster(world, demoPenalty, bridgeCost, reuseMask) {
 
       if (reuseMask && reuseMask[idx]) {
         c *= 0.45;
+      }
+      if (world.railExclusionRaster && world.railExclusionRaster[idx] > 0) {
+        c += world.railExclusionRaster[idx];
       }
       cost[idx] = Math.max(0.25, c);
     }
