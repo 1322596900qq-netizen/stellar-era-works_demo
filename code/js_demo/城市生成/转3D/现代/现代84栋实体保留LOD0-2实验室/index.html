@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>现代 84 栋建筑 · 实体保留 LOD0–LOD2 抽稀实验室</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <div id="top-hud">
+    <div class="hud-card">
+      <div class="hud-title">现代 84 栋建筑 · 实体保留 LOD0–LOD2 实验室</div>
+      <div id="hud-building-name" class="hud-sub">正在加载资产清单...</div>
+      <div id="hud-metrics" class="hud-metrics">--</div>
+    </div>
+    <button id="btn-toggle-ui" class="fab-btn" type="button">隐藏UI</button>
+  </div>
+
+  <aside id="side-panel" class="panel">
+    <div class="panel-header">
+      <span>建筑与 LOD 控制面板</span>
+      <button id="btn-collapse-panel" class="mini-btn" type="button">收起</button>
+    </div>
+
+    <div class="panel-body">
+      <section class="block">
+        <div class="block-title">LOD 层级切换（严格 3 级）</div>
+        <div id="lod-group" class="btn-row">
+          <button class="seg-btn active" data-lod="0">LOD0 原始</button>
+          <button class="seg-btn" data-lod="1">LOD1 抽稀</button>
+          <button class="seg-btn" data-lod="2">LOD2 远距</button>
+          <button class="seg-btn" data-lod="auto">自动距离</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="block-title">视角与光照预设</div>
+        <div id="cam-group" class="btn-row">
+          <button class="seg-btn active" data-cam="iso">3/4 立体</button>
+          <button class="seg-btn" data-cam="roof">72° 俯视屋顶</button>
+          <button class="seg-btn" data-cam="street">低角平视</button>
+        </div>
+        <div id="light-group" class="btn-row" style="margin-top:6px">
+          <button class="seg-btn active" data-light="day">白昼</button>
+          <button class="seg-btn" data-light="dusk">黄昏</button>
+          <button class="seg-btn" id="btn-spin" data-spin="0">环绕展示</button>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="block-title">分类筛选（84 栋全量）</div>
+        <div id="cat-filters" class="chip-grid"></div>
+      </section>
+
+      <section class="block list-block">
+        <div class="block-title">建筑列表 <span id="list-count"></span></div>
+        <div id="asset-list" class="asset-list"></div>
+      </section>
+    </div>
+  </aside>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/glb_loader.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

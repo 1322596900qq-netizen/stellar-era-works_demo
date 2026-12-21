@@ -1,0 +1,48 @@
+# Industrial Specialized: Modern Agri-Tech Grain Silos & Hydroponic Glasshouse (~28m x 20m x 22m)
+# 4 Corrugated galvanized grain silos connected by elevated headhouse & auger catwalk + sleek Venlo pitched-glass smart greenhouse & produce depot!
+
+# === CONCRETE FARMSTEAD APRON (0 - 0.4m) ===
+base_pad = box(28.4, 20.4, 0.40, z0=0) | mat("stone_plaza", color=(0.62, 0.63, 0.64), roughness=0.82) | group("agri/base")
+
+# === CLUSTER OF 4 GALVANIZED STEEL GRAIN SILOS + ELEVATOR HEADHOUSE (West Zone, X = -12..-2) ===
+_silo_cyl = cyl(2.65, 13.8, segs=24, z0=0.40) | mat("steel_silver", color=(0.76, 0.79, 0.83), metallic=0.82, roughness=0.30)
+_silo_cap = cone(2.80, 0.28, 2.6, segs=24, z0=14.2) | mat("steel_silver", color=(0.80, 0.83, 0.87), metallic=0.84, roughness=0.28)
+_silo_band = pipe(2.74, 2.62, 0.25, segs=24, z0=0) | mat("steel_dark", color=(0.24, 0.26, 0.30), metallic=0.80, roughness=0.34)
+
+silos_body = inst(_silo_cyl, at=[(-9.6, 4.6, 0), (-3.8, 4.6, 0), (-9.6, -1.6, 0), (-3.8, -1.6, 0)], group="agri/silos", name="sb")
+silos_caps = inst(_silo_cap, at=[(-9.6, 4.6, 0), (-3.8, 4.6, 0), (-9.6, -1.6, 0), (-3.8, -1.6, 0)], group="agri/silos", name="sc")
+silos_bands = inst(_silo_band, at=[(-9.6, 4.6, 5.2), (-9.6, 4.6, 10.2), (-3.8, 4.6, 5.2), (-3.8, 4.6, 10.2), (-9.6, -1.6, 5.2), (-9.6, -1.6, 10.2), (-3.8, -1.6, 5.2), (-3.8, -1.6, 10.2)], group="agri/silos", name="sbd")
+
+# Central Grain Bucket-Elevator Headhouse Tower rising to Z=22.4m!
+elev_tower = box(3.2, 3.2, 21.6, z0=0.40) | move(-6.7, -7.2, 0) | mat("metal_corrugated", color=(0.56, 0.60, 0.64), metallic=0.64, roughness=0.40) | group("agri/elevator")
+elev_stripe = box(3.4, 3.4, 0.95, z0=19.8) | move(-6.7, -7.2, 0) | mat("foliage_green", color=(0.18, 0.56, 0.32), roughness=0.44) | group("agri/elevator")
+
+# Overhead Steel Auger Catwalk Bridge & Gravity Chutes feeding all 4 Grain Silos!
+auger_bridge = box(1.8, 13.8, 1.6, z0=16.8) | move(-6.7, -0.6, 0) | mat("steel_silver", color=(0.74, 0.77, 0.81), metallic=0.84, roughness=0.28) | group("agri/elevator")
+chute1 = tube([(-6.7, 4.6, 17.5), (-9.6, 4.6, 16.5)], r=0.26) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("agri/elevator")
+chute2 = tube([(-6.7, 4.6, 17.5), (-3.8, 4.6, 16.5)], r=0.26) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("agri/elevator")
+chute3 = tube([(-6.7, -1.6, 17.5), (-9.6, -1.6, 16.5)], r=0.26) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("agri/elevator")
+chute4 = tube([(-6.7, -1.6, 17.5), (-3.8, -1.6, 16.5)], r=0.26) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("agri/elevator")
+
+# === MODERN VENLO SMART HYDROPONIC GLASSHOUSE (East Zone, X = +1..+13, Y = -2..+9) ===
+gh_plinth = box(12.2, 10.6, 1.15, z0=0.40) | move(7.0, 3.6, 0) | mat("concrete_arch", color=(0.80, 0.81, 0.82), roughness=0.72) | group("agri/greenhouse")
+gh_walls = box(11.8, 10.2, 3.4, z0=1.55) | move(7.0, 3.6, 0) | mat("glass_skylight", color=(0.48, 0.72, 0.82), metallic=0.12, roughness=0.06, alpha=0.76) | group("agri/greenhouse")
+
+# 3 Iconic Venlo Pitched Triangular Glass Greenhouse Roof Ridges!
+_venlo_glass = extrude2d([(-1.95, 0), (1.95, 0), (0, 2.0)], -5.1, 5.1) | rot(90, 0, 0) | mat("glass_skylight", color=(0.50, 0.74, 0.84), metallic=0.14, roughness=0.06, alpha=0.76)
+venlo_roofs = inst(_venlo_glass, at=[(3.05, 3.6, 4.95), (7.0, 3.6, 4.95), (10.95, 3.6, 4.95)], group="agri/greenhouse", name="vr")
+
+# Crisp white aluminum greenhouse structural mullions & roof ridge beams
+_gh_mul = box(0.16, 0.20, 3.4, z0=1.55) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.50)
+gh_muls_f = inst(_gh_mul, at=[(1.2 + i*1.93, 8.75, 0) for i in range(7)], group="agri/greenhouse", name="gmf")
+_gh_ridge = box(0.18, 10.4, 0.22, z0=6.92) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.50)
+gh_ridges = inst(_gh_ridge, at=[(3.05, 3.6, 0), (7.0, 3.6, 0), (10.95, 3.6, 0)], group="agri/greenhouse", name="grdg")
+
+# Lush interior hydroponic vertical crop rows visible right through the glasshouse!
+_crop_row = box(1.2, 8.2, 1.6, z0=1.6) | mat("foliage_green", color=(0.24, 0.62, 0.28), roughness=0.82)
+crop_rows = inst(_crop_row, at=[(3.2, 3.6, 0), (5.8, 3.6, 0), (8.4, 3.6, 0), (10.8, 3.6, 0)], group="agri/crops", name="crp")
+
+# Cold-Storage Produce Packing Barn & Loading Bay (South-East)
+pack_hall = box(11.6, 6.2, 4.8, z0=0.40) | move(7.0, -5.6, 0) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.58) | group("agri/packing")
+pack_stripe = box(11.8, 6.4, 0.65, z0=4.2) | move(7.0, -5.6, 0) | mat("foliage_green", color=(0.18, 0.56, 0.32), roughness=0.44) | group("agri/packing")
+pack_dock = box(5.4, 0.28, 3.2, z0=0.95) | move(7.0, -8.72, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.80, roughness=0.30) | group("agri/packing")

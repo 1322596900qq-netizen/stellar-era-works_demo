@@ -1,28 +1,27 @@
-# 上海现代建筑实验 V2.1（城市沙盘 + 30 套资产图鉴）
+# 上海现代建筑实验 V3.1（前4级保窗 6 级双因子 LOD + 2.4km 压测场 + 30 套资产图鉴）
 
-面向《星纪工厂》「城市生成 → 转3D → 现代」的 3D 资产与风格化实验工程，视觉色彩与精细度对标 `建设v7.1`（`sRGBEncoding` + `ACESFilmicToneMapping` 哑光黏土基准），图鉴交互 1:1 对齐 `中世纪建筑实验V1.1`。
+面向《星纪工厂》“城市生成 → 转3D → 现代”阶段的 6 级渐进式 LOD 抽稀实验工程，对齐中世纪 V4.3（`building_lod6_builder.js`）的 `max(heightLod, distLod)` 双因子判定与实时 InstancedMesh 分级池架构，并严格落实**“前 4 级（LOD0–LOD3）必须保留窗户等基本立面特征”**的美术验收要求。
 
-## 快速运行
+## 6 级渐进抽稀设计（前 4 级完整保窗）
 
-- **手机端直开**：直接点击打开 `index_standalone.html`（已内联全部 CSS / JS / Three.js，兼容安卓 `content://` 离线运行）。
-- **PC / 本地开发**：用任意静态服务器或浏览器打开 `index.html`；修改源码后执行 `node build_standalone.js` 即可重新生成 `index_standalone.html`。
+- **LOD0 全量精模 (`0–80m`)**：完整 3D 窗格 + 窗台线 + 层间腰线 + 阳台栏杆 + 屋顶 HVAC/天线 + 道路细部。
+- **LOD1 去微饰 (`80–180m`)**：仅剔除窗台板与屋顶空调冷机/风扇/天线；**所有独立窗格无损转为 2 面外向单面片**，视觉 100% 保留每扇冷暖窗户，面数直降 ~79%。
+- **LOD2 平贴窗 (`180–360m`)**：剔除层间腰线与细小栏杆，**完整保留全部独立窗格（2 面片）**与屋顶/门面特征，切换无贴图线性色对齐哑光材质，消除摩尔纹且零跳色。
+- **LOD3 窗带团 (`360–750m`)**：自动将同层同立面独立窗格合并为**连续水平玻璃窗带（每层每面仅 2 面）**，同时保留底层落地橱窗/门头与退台轮廓，远中景仍清晰呈现现代建筑楼层与窗户特征。
+- **LOD4 双色块 (`750–1800m`)**：按建筑/地标/道路原型重建双色特征剪影体块（24~64 面）。
+- **LOD5 星球块 (`1800m+`)**：无底面 8 面墙 + 2~4 面顶盖（10~12 面），支撑星球视距数万栋渲染。
 
-## 目录结构
+## 实测数据（无头 Chrome 验收，0 控制台报错）
 
-- `index.html` / `index_standalone.html` / `build_standalone.js`
-- `css/style.css` — 桌面端右侧图鉴抽屉 + 手机竖屏可折叠底部抽屉样式
-- `js/palette_and_materials.js` — 哑光黏土/幕墙玻璃/沥青道路程序化材质库
-- `js/terrain_and_water.js` — 黄浦江 S 弯水体与地形底座
-- `js/asset_library_v2.js` — 30 套精细资产（`低密现代 5` / `中高密现代 6` / `道路系统 6` / `地标与设施 9` / `载具与植被 4`），内置 `LOD0/LOD1/LOD2`
-- `js/city_builder_v2.js` — 上海城市微缩沙盘 `InstancedMesh` 合批装配
-- `js/camera_and_gallery_v2.js` — 城市全景与资产图鉴双模式控制器
-- `vendor/three.min.js` — 本地离线 Three.js
-
-## 资产调用接口
-
-```js
-const { catalog, byId } = window.Diorama3D.buildAssetCatalog();
-// 例如获取 1F 便利店精模 / 四车道沥青主干道标准 LOD1：
-const shopGeo = byId['low_1f_shop'].lods.high.geo;
-const roadGeo = byId['road_asphalt_4lane'].lods.medium.geo;
-```
+- **退台现代公寓楼 (`mod_stepped_apt`) 6 级面数**：
+  - `LOD0 全量`: 2,380 tris（194 部件，100%）
+  - `LOD1 去微饰`: 506 tris（113 部件，21.3%，全窗保留）
+  - `LOD2 平贴窗`: 278 tris（94 部件，11.7%，全窗保留）
+  - `LOD3 窗带团`: 102 tris（36 部件，4.3%，6 层水平窗带保留）
+  - `LOD4 双色块`: 36 tris（3 部件，1.5%）
+  - `LOD5 星球块`: 10 tris（2 部件，0.4%，压缩率 **99.6%**）
+- **2.4km 压测场（2,073 栋现代建筑 + 陆家嘴核心四件套）**：
+  - 近景 `49m`：68 DrawCalls / 372.0k 三角面
+  - 中景 `275m`：54 DrawCalls / 252.9k 三角面
+  - 高空 `567m`：46 DrawCalls / 146.7k 三角面
+  - 星球视距 `2,198m`：37 DrawCalls / **25.5k** 三角面

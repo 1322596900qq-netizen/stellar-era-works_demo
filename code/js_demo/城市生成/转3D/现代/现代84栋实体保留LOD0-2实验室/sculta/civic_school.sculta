@@ -1,0 +1,38 @@
+# Civic Public Service Landmark: Modern Urban High School & Campus (~34m x 26m x 16m)
+# L-shaped warm brick & glass classroom wings, glazed library atrium, iconic entrance clock tower, rooftop solar & campus sports court!
+
+campus_pad = box(34.8, 26.8, 0.30, z0=0) | mat("stone_plaza", color=(0.64, 0.66, 0.69), roughness=0.78) | group("school/base")
+
+# === CAMPUS SPORTS BASKETBALL COURT & LAWN (South-East Quadrant) ===
+sports_court = box(14.8, 10.6, 0.12, z0=0.30) | move(8.2, 5.8, 0) | mat("terracotta_panel", color=(0.74, 0.34, 0.24), roughness=0.78) | group("school/court")
+court_inner = box(12.2, 8.2, 0.14, z0=0.30) | move(8.2, 5.8, 0) | mat("industrial_blue", color=(0.18, 0.44, 0.68), roughness=0.78) | group("school/court")
+hoop_posts = inst(cyl(0.12, 3.2, segs=8, z0=0.42) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.82, roughness=0.30), at=[(2.2, 5.8, 0), (14.2, 5.8, 0)], group="school/court", name="hp")
+backboards = inst(box(0.12, 1.8, 1.15, z0=2.85) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52), at=[(2.4, 5.8, 0), (14.0, 5.8, 0)], group="school/court", name="bb")
+
+# === L-SHAPED 3-STORY WARM BRICK & GLASS CLASSROOM WINGS (0.30m .. 11.4m) ===
+_l_pts = [(-16.2, -12.2), (16.2, -12.2), (16.2, -2.4), (-3.8, -2.4), (-3.8, 12.2), (-16.2, 12.2)]
+school_body = extrude2d(_l_pts, 0.30, 11.2) | mat("brick_warm", color=(0.68, 0.38, 0.28), roughness=0.80) | group("school/wings")
+school_belt1 = extrude2d([(-16.5, -12.5), (16.5, -12.5), (16.5, -2.1), (-3.5, -2.1), (-3.5, 12.5), (-16.5, 12.5)], 3.85, 4.22) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70) | group("school/wings")
+school_belt2 = extrude2d([(-16.5, -12.5), (16.5, -12.5), (16.5, -2.1), (-3.5, -2.1), (-3.5, 12.5), (-16.5, 12.5)], 7.45, 7.82) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70) | group("school/wings")
+school_cornice = extrude2d([(-16.6, -12.6), (16.6, -12.6), (16.6, -2.0), (-3.4, -2.0), (-3.4, 12.6), (-16.6, 12.6)], 11.1, 11.7) | mat("stone_limestone", color=(0.86, 0.83, 0.77), roughness=0.68) | group("school/wings")
+
+# Wide Sunlit Classroom Ribbon Windows across all 3 stories!
+_cwin_f = box(3.6, 0.24, 2.35, z0=0) | mat("glass_office", color=(0.22, 0.38, 0.52), metallic=0.18, roughness=0.07, emissive=(0.18, 0.16, 0.12))
+_xs_n = [1.2, 6.4, 11.6]
+wins_court_n = inst(_cwin_f, at=[(x, -2.38, 1.05) for x in _xs_n] + [(x, -2.38, 4.65) for x in _xs_n] + [(x, -2.38, 8.25) for x in _xs_n], group="school/wins", name="wcn")
+wins_back = inst(_cwin_f, at=[(-11.2 + i*5.6, -12.22, 1.05) for i in range(5)] + [(-11.2 + i*5.6, -12.22, 4.65) for i in range(5)] + [(-11.2 + i*5.6, -12.22, 8.25) for i in range(5)], group="school/wins", name="wbk")
+
+_cwin_s = box(0.24, 3.6, 2.35, z0=0) | mat("glass_office", color=(0.22, 0.38, 0.52), metallic=0.18, roughness=0.07, emissive=(0.18, 0.16, 0.12))
+wins_east = inst(_cwin_s, at=[(-3.78, 2.6, 1.05), (-3.78, 8.0, 1.05), (-3.78, 2.6, 4.65), (-3.78, 8.0, 4.65), (-3.78, 2.6, 8.25), (-3.78, 8.0, 8.25)], group="school/wins", name="we")
+
+# Glazed Central Library Atrium & Entrance Clock Tower anchoring the L-corner!
+atrium_box = box(7.4, 7.4, 10.6, z0=0.30) | move(-3.8, -2.4, 0) | mat("glass_retail", color=(0.28, 0.48, 0.62), roughness=0.06, emissive=(0.22, 0.20, 0.14)) | group("school/atrium")
+clock_tower = box(4.6, 4.6, 16.4, z0=0.30) | move(-3.8, -2.4, 0) | mat("stone_limestone", color=(0.86, 0.83, 0.77), roughness=0.68) | group("school/tower")
+clock_cap = cone(3.3, 0.15, 3.2, segs=4, z0=16.7) | rot(0, 0, 45) | move(-3.8, -2.4, 0) | mat("concrete_dark", color=(0.24, 0.27, 0.32), roughness=0.60) | group("school/tower")
+clock_face_f = cyl(1.15, 0.24, segs=16) | rot(90, 0, 0) | move(-3.8, -0.05, 14.2) | mat("neon_white", color=(0.98, 0.98, 0.95), emissive=(0.90, 0.90, 0.86), roughness=0.2) | group("school/tower")
+clock_face_e = cyl(1.15, 0.24, segs=16) | rot(0, 90, 0) | move(-1.45, -2.4, 14.2) | mat("neon_white", color=(0.98, 0.98, 0.95), emissive=(0.90, 0.90, 0.86), roughness=0.2) | group("school/tower")
+
+# Rooftop Educational Solar Array + Campus Shade Trees!
+solars = inst(box(2.4, 1.5, 0.08) | rot(16, 0, 0) | mat("solar_panel", color=(0.08, 0.14, 0.28), metallic=0.65, roughness=0.18), at=[(2.0 + i*3.2, -7.2, 12.1) for i in range(4)], group="school/roof", name="sol")
+trunks = inst(cyl(0.16, 2.0, segs=8, z0=0.30) | mat("wood_cedar", color=(0.44, 0.28, 0.18), roughness=0.84), at=[(0.4, 10.6, 0), (6.4, 12.0, 0), (14.8, 12.0, 0)], group="school/trees", name="tr")
+crowns = inst(icosphere(1.35, subdiv=1) | mat("foliage_green", color=(0.24, 0.52, 0.24), roughness=0.84), at=[(0.4, 10.6, 3.2), (6.4, 12.0, 3.2), (14.8, 12.0, 3.2)], group="school/trees", name="cr")

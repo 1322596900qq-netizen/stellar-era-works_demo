@@ -1,0 +1,47 @@
+# Tech Tree Player Asset (e3_world_model / e4_swarm): Autonomous Robotic & Drone Swarm Megafactory (~38m x 28m x 22m)
+# Chamfered dark-titanium & white ceramic smart-factory, twin glazed robotic carousel towers, rooftop 4-pad drone launch & recharge deck with docked cargo drones!
+
+base_pad = box(38.6, 28.6, 0.45, z0=0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.84) | group("omnic/base")
+
+# === CHAMFERED SMART-FACTORY BODY (Center X=0, Y=+2) ===
+main_body = loft([
+  (0.45, [(-15.5, -9.0), (15.5, -9.0), (17.5, -7.0), (17.5, 9.0), (-17.5, 9.0), (-17.5, -7.0)]),
+  (12.2, [(-15.0, -8.5), (15.0, -8.5), (17.0, -6.5), (17.0, 8.5), (-17.0, 8.5), (-17.0, -6.5)]),
+]) | move(0, 2.0, 0) | mat("steel_dark", color=(0.18, 0.20, 0.25), metallic=0.82, roughness=0.28) | group("omnic/body")
+
+# Ceramic-White Architectural Armor Shells & Chamfer-Hugging Luminous Cyan/Magenta Data Ribbons!
+armor_w = box(10.8, 17.8, 10.8, z0=1.2) | move(-9.5, 2.0, 0) | mat("concrete_arch", color=(0.88, 0.90, 0.93), roughness=0.46) | group("omnic/body")
+armor_e = box(10.8, 17.8, 10.8, z0=1.2) | move(9.5, 2.0, 0) | mat("concrete_arch", color=(0.88, 0.90, 0.93), roughness=0.46) | group("omnic/body")
+_rib_pts = [(-15.5, -9.15), (15.5, -9.15), (17.65, -7.0), (17.65, 9.15), (-17.65, 9.15), (-17.65, -7.0)]
+ribbon_cyan = extrude2d(_rib_pts, 0, 0.42) | move(0, 2.0, 9.4) | mat("neon_cyan", color=(0.16, 0.94, 1.0), emissive=(0.16, 0.94, 1.0), roughness=0.14) | group("omnic/body")
+ribbon_mag = extrude2d(_rib_pts, 0, 0.32) | move(0, 2.0, 3.4) | mat("neon_magenta", color=(1.0, 0.20, 0.72), emissive=(1.0, 0.16, 0.68), roughness=0.14) | group("omnic/body")
+
+# === TWIN GLAZED ROBOTIC CAROUSEL TOWERS (North-East & North-West, H=21.5m!) ===
+_ctower = cyl(3.4, 20.8, segs=16, z0=0.45) | mat("glass_office", color=(0.12, 0.26, 0.42), metallic=0.74, roughness=0.12)
+_cring = pipe(3.75, 3.30, 0.55, segs=16, z0=0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.86, roughness=0.24)
+_ccap = cyl(3.85, 0.90, segs=16, z0=21.25) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28)
+carousel_towers = inst(_ctower, at=[(-13.8, 7.6, 0), (13.8, 7.6, 0)], group="omnic/towers", name="ct")
+carousel_caps = inst(_ccap, at=[(-13.8, 7.6, 0), (13.8, 7.6, 0)], group="omnic/towers", name="cc")
+carousel_rings = inst(_cring, at=[(-13.8, 7.6, z) for z in [6.0, 11.5, 16.8]] + [(13.8, 7.6, z) for z in [6.0, 11.5, 16.8]], group="omnic/towers", name="cr")
+
+# === ROOFTOP 4-PAD AUTONOMOUS DRONE SWARM LAUNCH & RECHARGE DECK (Z=12.2m!) ===
+_dpad = cyl(2.8, 0.45, segs=16, z0=12.2) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.78)
+_dring = pipe(2.85, 2.55, 0.20, segs=16, z0=12.60) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.14)
+drone_pads = inst(_dpad, at=[(-6.2, -1.6, 0), (6.2, -1.6, 0), (-6.2, 5.6, 0), (6.2, 5.6, 0)], group="omnic/deck", name="dp")
+drone_rings = inst(_dring, at=[(-6.2, -1.6, 0), (6.2, -1.6, 0), (-6.2, 5.6, 0), (6.2, 5.6, 0)], group="omnic/deck", name="dr")
+
+# Stylized Quad-Rotor Autonomous Cargo Drones docked on 3 Pads + 1 hovering mid-takeoff!
+_dbody = box(1.8, 1.4, 0.55, z0=0) | mat("plaster_white", color=(0.94, 0.96, 0.98), roughness=0.30)
+_darm1 = box(3.2, 0.22, 0.16, z0=0.22) | rot(0, 0, 45) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.26)
+_darm2 = box(3.2, 0.22, 0.16, z0=0.22) | rot(0, 0, -45) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.26)
+drone_bodies = inst(_dbody, at=[(-6.2, -1.6, 12.95), (6.2, -1.6, 12.95), (-6.2, 5.6, 12.95), (6.2, 5.6, 16.4)], group="omnic/drones", name="db")
+drone_arms1 = inst(_darm1, at=[(-6.2, -1.6, 12.95), (6.2, -1.6, 12.95), (-6.2, 5.6, 12.95), (6.2, 5.6, 16.4)], group="omnic/drones", name="da1")
+drone_arms2 = inst(_darm2, at=[(-6.2, -1.6, 12.95), (6.2, -1.6, 12.95), (-6.2, 5.6, 12.95), (6.2, 5.6, 16.4)], group="omnic/drones", name="da2")
+
+# === AUTONOMOUS AGV TUNNEL PORTAL & HOLOGRAPHIC DISPATCH ARCH (South Apron Y=-9.8) ===
+agv_arch_cols = inst(box(0.85, 1.2, 6.2, z0=0.45) | mat("concrete_arch", color=(0.86, 0.88, 0.90), roughness=0.54), at=[(-7.2, -10.8, 0), (7.2, -10.8, 0)], group="omnic/agv", name="ac")
+agv_arch_top = box(15.6, 1.4, 1.1, z0=6.65) | move(0, -10.8, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28) | group("omnic/agv")
+agv_holo = box(13.6, 0.22, 1.6, z0=7.8) | move(0, -10.8, 0) | mat("billboard_cyber", color=(0.16, 0.88, 1.0), emissive=(0.12, 0.82, 0.98), roughness=0.14) | group("omnic/agv")
+# Autonomous AGV shuttles gliding out of the bay!
+_agv = box(3.0, 1.8, 0.72, z0=0.55) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.36)
+agvs = inst(_agv, at=[(-3.6, -10.8, 0), (3.6, -10.8, 0)], group="omnic/agv", name="ag")

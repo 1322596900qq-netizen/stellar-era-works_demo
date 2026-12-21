@@ -1,0 +1,35 @@
+# Tech Tree Player Asset (e3_oil): Crude Oil Pumpjack & Wellhead Manifold (~18m x 12m x 11m)
+# Iconic nodding-donkey horsehead beam pump on A-frame Samson post, rotary counterweight crank, wellhead Christmas tree valve, field separator tank & crude manifold!
+
+well_pad = box(18.4, 12.4, 0.35, z0=0) | mat("concrete_dark", color=(0.30, 0.32, 0.35), roughness=0.88) | group("pumpjack/base")
+
+# Heavy steel skid foundation bed
+skid_l = box(10.6, 0.65, 0.65, z0=0.35) | move(-1.4, -1.6, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.30) | group("pumpjack/skid")
+skid_r = box(10.6, 0.65, 0.65, z0=0.35) | move(-1.4, 1.6, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.30) | group("pumpjack/skid")
+
+# === ICONIC A-FRAME SAMSON POST, WALKING BEAM & HORSEHEAD ===
+post_fl = tube([(-1.2, -1.5, 0.8), (-1.2, -0.4, 6.2)], r=0.22) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.40, roughness=0.40) | group("pumpjack/frame")
+post_fr = tube([(-1.2, 1.5, 0.8), (-1.2, 0.4, 6.2)], r=0.22) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.40, roughness=0.40) | group("pumpjack/frame")
+post_bl = tube([(-3.6, -1.5, 0.8), (-1.2, -0.4, 6.2)], r=0.22) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.40, roughness=0.40) | group("pumpjack/frame")
+post_br = tube([(-3.6, 1.5, 0.8), (-1.2, 0.4, 6.2)], r=0.22) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.40, roughness=0.40) | group("pumpjack/frame")
+
+# Tilted Walking Beam I-Girder & Sculpted Curved Horsehead!
+walking_beam = box(8.6, 0.65, 0.95) | rot(0, -14, 0) | move(-1.4, 0, 6.6) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.44, roughness=0.38) | group("pumpjack/beam")
+horsehead = extrude2d([(0, -1.8), (1.35, -1.4), (1.85, 0), (1.45, 1.6), (0, 2.0)], -0.48, 0.48) | rot(90, 0, 0) | move(2.5, 0, 7.65) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.42, roughness=0.38) | group("pumpjack/beam")
+
+# Polished Rod & Wellhead Christmas-Tree Valve Assembly (East)
+well_rod = cyl(0.10, 6.4, segs=8, z0=1.2) | move(4.1, 0, 0) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.92, roughness=0.18) | group("pumpjack/well")
+wellhead = cyl(0.55, 1.8, segs=12, z0=0.35) | move(4.1, 0, 0) | mat("industrial_red", color=(0.80, 0.20, 0.16), roughness=0.38) | group("pumpjack/well")
+
+# Gearbox, Electric Drive Motor, Rotary Counterweight Crank & Pitman Arms (West)
+gearbox = box(2.4, 2.0, 2.6, z0=0.8) | move(-5.2, 0, 0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.34) | group("pumpjack/drive")
+motor = cyl(0.75, 1.8, segs=12, axis="x") | move(-7.4, 0, 1.65) | mat("industrial_blue", color=(0.16, 0.40, 0.68), metallic=0.45, roughness=0.38) | group("pumpjack/drive")
+crank_l = box(2.8, 0.35, 1.45) | rot(0, 25, 0) | move(-5.2, -1.4, 2.4) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.30) | group("pumpjack/drive")
+crank_r = box(2.8, 0.35, 1.45) | rot(0, 25, 0) | move(-5.2, 1.4, 2.4) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.30) | group("pumpjack/drive")
+pitman_l = tube([(-5.2, -1.4, 2.4), (-5.2, -0.5, 5.5)], r=0.12) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.88, roughness=0.22) | group("pumpjack/drive")
+pitman_r = tube([(-5.2, 1.4, 2.4), (-5.2, 0.5, 5.5)], r=0.12) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.88, roughness=0.22) | group("pumpjack/drive")
+
+# Field Oil-Gas Separator Drum & Crude Manifold Pipe (North-East)
+sep_tank = cyl(1.25, 5.2, segs=14, axis="x") | move(4.8, 4.2, 2.4) | mat("plaster_white", color=(0.90, 0.90, 0.88), roughness=0.52) | group("pumpjack/sep")
+sep_legs = inst(box(0.35, 1.8, 1.6, z0=0.35) | mat("concrete_arch", color=(0.72, 0.74, 0.76), roughness=0.78), at=[(3.2, 4.2, 0), (6.4, 4.2, 0)], group="pumpjack/sep", name="sl")
+well_pipe = tube([(4.1, 0, 1.4), (4.1, 4.2, 1.4), (4.1, 4.2, 2.4)], r=0.20) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40) | group("pumpjack/sep")

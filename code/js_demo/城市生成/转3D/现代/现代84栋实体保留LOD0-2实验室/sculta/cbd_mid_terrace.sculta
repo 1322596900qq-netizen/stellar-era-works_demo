@@ -1,0 +1,99 @@
+# CBD Mid-Density Terraced Tech Office (~22m x 18m x 36m)
+# Stepped architectural concrete & bronze-fin office with green sky-terraces, colonnade lobby & rooftop mechanical screen
+
+# === GROUND PLAZA & PODIUM COLONNADE (0 - 5.2m) ===
+plaza_plinth = box(22.4, 18.4, 0.4, z0=0) | bevel("top_rim", 0.12) | mat("stone_plaza", color=(0.62, 0.64, 0.67), roughness=0.75) | group("cbd_mid/plinth")
+entry_steps = box(10.0, 2.2, 0.35, z0=0) | move(0, 8.9, 0) | mat("stone_limestone", color=(0.78, 0.75, 0.70), roughness=0.72) | group("cbd_mid/plinth")
+
+# Recessed double-height lobby glass box
+lobby_glass = box(18.6, 14.2, 4.8, z0=0.4) | mat("glass_retail", color=(0.28, 0.44, 0.56), metallic=0.15, roughness=0.06, emissive=(0.14, 0.16, 0.18)) | group("cbd_mid/lobby")
+
+# Ground floor perimeter colonnade columns
+_col = box(0.65, 0.65, 4.8, z0=0.4) | bevel("vertical", 0.08) | mat("stone_limestone", color=(0.82, 0.79, 0.73), roughness=0.68)
+cols_front = inst(_col, at=[(-9.6 + i*3.2, 8.2, 0) for i in range(7)], group="cbd_mid/cols", name="col_f")
+cols_back = inst(_col, at=[(-9.6 + i*3.2, -8.2, 0) for i in range(7)], group="cbd_mid/cols", name="col_b")
+cols_left = inst(_col, at=[(-9.6, -5.4 + i*2.7, 0) for i in range(5)], group="cbd_mid/cols", name="col_l")
+cols_right = inst(_col, at=[(9.6, -5.4 + i*2.7, 0) for i in range(5)], group="cbd_mid/cols", name="col_r")
+
+# Grand cantilevered steel-and-glass entrance canopy (Front +Y)
+canopy_frame = box(10.8, 3.6, 0.32, z0=4.6) | move(0, 9.8, 0) | bevel("outer_rim", 0.06) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.84, roughness=0.26) | group("cbd_mid/canopy")
+canopy_soffit = box(10.2, 3.0, 0.12, z0=4.54) | move(0, 9.8, 0) | mat("neon_amber", color=(1.0, 0.80, 0.42), emissive=(0.95, 0.72, 0.30), roughness=0.25) | group("cbd_mid/canopy")
+_tie_rod = cyl(0.06, 2.8, segs=12) | rot(42, 0, 0) | mat("steel_silver", color=(0.76, 0.79, 0.83), metallic=0.9, roughness=0.2)
+canopy_rods = inst(_tie_rod, at=[(-4.4, 9.7, 5.9), (4.4, 9.7, 5.9)], group="cbd_mid/canopy", name="tie")
+
+# Lobby mullion dividers
+_lmul = box(0.14, 0.22, 4.8, z0=0.4) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.82, roughness=0.26)
+lobby_mullions = inst(_lmul, at=[(-8.0 + i*1.6, 7.15, 0) for i in range(11)], group="cbd_mid/lobby", name="lmul")
+
+# Podium cornice slab
+podium_slab = box(21.2, 17.6, 0.65, z0=5.2) | bevel("outer_rim", 0.08) | mat("concrete_arch", color=(0.78, 0.79, 0.81), roughness=0.72) | group("cbd_mid/slabs")
+
+# === LOWER TOWER BLOCK: FLOORS 2-5 (5.85m - 19.45m, 4 floors @ 3.4m) ===
+lower_glass = box(19.6, 15.8, 13.4, z0=5.85) | mat("glass_office", color=(0.16, 0.31, 0.45), metallic=0.25, roughness=0.08) | group("cbd_mid/lower_core")
+
+# Horizontal spandrel floor slabs
+_slab_lo = box(20.8, 17.0, 0.48, z0=0) | bevel("outer_rim", 0.06) | mat("concrete_arch", color=(0.79, 0.80, 0.82), roughness=0.72)
+slabs_lo = inst(_slab_lo, at=[(0, 0, 5.85 + 3.4*(i+1) - 0.48) for i in range(4)], group="cbd_mid/slabs", name="slab_lo")
+
+# Deep vertical bronze sun-shading architectural fins on Front/Back & Sides
+_fin_lo_fb = box(0.18, 0.62, 13.4, z0=5.85) | mat("metal_bronze", color=(0.68, 0.54, 0.38), metallic=0.82, roughness=0.28)
+fins_lo_f = inst(_fin_lo_fb, at=[(-9.6 + i*1.6, 8.15, 0) for i in range(13)], group="cbd_mid/fins", name="fin_lof")
+fins_lo_b = inst(_fin_lo_fb, at=[(-9.6 + i*1.6, -8.15, 0) for i in range(13)], group="cbd_mid/fins", name="fin_lob")
+
+_fin_lo_lr = box(0.62, 0.18, 13.4, z0=5.85) | mat("metal_bronze", color=(0.68, 0.54, 0.38), metallic=0.82, roughness=0.28)
+fins_lo_l = inst(_fin_lo_lr, at=[(-10.05, -7.2 + i*1.8, 0) for i in range(9)], group="cbd_mid/fins", name="fin_lol")
+fins_lo_r = inst(_fin_lo_lr, at=[(10.05, -7.2 + i*1.8, 0) for i in range(9)], group="cbd_mid/fins", name="fin_lor")
+
+# Corner structural mega-piers (Lower block)
+_pier_lo = box(1.1, 1.1, 13.6, z0=5.85) | mat("stone_limestone", color=(0.82, 0.79, 0.74), roughness=0.70)
+piers_lo = inst(_pier_lo, at=[(-9.9, 8.0, 0), (9.9, 8.0, 0), (-9.9, -8.0, 0), (9.9, -8.0, 0)], group="cbd_mid/piers", name="pier_lo")
+
+# === TERRACE 1 (Z=19.45m) — GREEN SKY-TERRACE ON SOUTH/EAST STEP ===
+terrace1_deck = box(20.4, 5.2, 0.2, z0=19.45) | move(0, 5.6, 0) | mat("wood_cedar", color=(0.60, 0.39, 0.24), roughness=0.66) | group("cbd_mid/terrace1")
+terrace1_rail_f = box(20.6, 0.12, 1.15, z0=19.45) | move(0, 8.35, 0) | mat("glass_railing", color=(0.50, 0.70, 0.80), roughness=0.08, alpha=0.72) | group("cbd_mid/terrace1")
+terrace1_rail_cap = box(20.7, 0.18, 0.08, z0=20.60) | move(0, 8.35, 0) | mat("steel_dark", color=(0.16, 0.18, 0.21), metallic=0.85, roughness=0.25) | group("cbd_mid/terrace1")
+terrace1_planter = box(18.0, 1.4, 0.65, z0=19.65) | move(0, 7.2, 0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.80) | group("cbd_mid/terrace1")
+_bush = icosphere(0.75, subdiv=2) | scale(1.2, 0.9, 0.85) | mat("foliage_green", color=(0.24, 0.50, 0.24), roughness=0.82)
+terrace1_plants = inst(_bush, at=[(-7.2 + i*2.4, 7.2, 20.5) for i in range(7)], group="cbd_mid/terrace1", name="bush1")
+
+# === UPPER STEPPED TOWER: FLOORS 6-9 (19.45m - 33.05m, shifted back -2.4m in Y, -1.6m in X) ===
+upper_glass = box(16.4, 11.4, 13.4, z0=19.45) | move(-1.6, -2.2, 0) | mat("glass_office", color=(0.15, 0.30, 0.44), metallic=0.25, roughness=0.08) | group("cbd_mid/upper_core")
+_slab_hi = box(17.6, 12.6, 0.48, z0=0) | bevel("outer_rim", 0.06) | mat("concrete_arch", color=(0.80, 0.81, 0.83), roughness=0.72)
+slabs_hi = inst(_slab_hi, at=[(-1.6, -2.2, 19.45 + 3.4*(i+1) - 0.48) for i in range(4)], group="cbd_mid/slabs", name="slab_hi")
+
+# Upper tower vertical dark anodized aluminum mullions
+_fin_hi_fb = box(0.16, 0.55, 13.4, z0=19.45) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.85, roughness=0.25)
+fins_hi_f = inst(_fin_hi_fb, at=[(-9.6 + i*1.6, 3.78, 0) for i in range(11)], group="cbd_mid/fins", name="fin_hif")
+fins_hi_b = inst(_fin_hi_fb, at=[(-9.6 + i*1.6, -8.18, 0) for i in range(11)], group="cbd_mid/fins", name="fin_hib")
+
+_fin_hi_lr = box(0.55, 0.16, 13.4, z0=19.45) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.85, roughness=0.25)
+fins_hi_l = inst(_fin_hi_lr, at=[(-10.08, -7.2 + i*1.8, 0) for i in range(7)], group="cbd_mid/fins", name="fin_hil")
+fins_hi_r = inst(_fin_hi_lr, at=[(6.88, -7.2 + i*1.8, 0) for i in range(7)], group="cbd_mid/fins", name="fin_hir")
+
+# Side Terrace 2 (+X side at Z=19.45m)
+terrace2_rail_r = box(0.12, 16.0, 1.15, z0=19.45) | move(10.25, 0.2, 0) | mat("glass_railing", color=(0.50, 0.70, 0.80), roughness=0.08, alpha=0.72) | group("cbd_mid/terrace2")
+terrace2_pergola_posts = inst(box(0.22, 0.22, 2.8, z0=19.45) | mat("steel_dark", color=(0.16, 0.18, 0.21), metallic=0.85, roughness=0.25), at=[(7.4, -5.5, 0), (9.8, -5.5, 0), (7.4, 2.5, 0), (9.8, 2.5, 0)], group="cbd_mid/terrace2", name="p_post")
+_perg_slat = box(2.6, 0.18, 0.16, z0=22.25) | mat("wood_cedar", color=(0.62, 0.40, 0.24), roughness=0.65)
+terrace2_slats = inst(_perg_slat, at=[(8.6, -5.4 + i*0.8, 0) for i in range(11)], group="cbd_mid/terrace2", name="p_slat")
+
+# === CROWN PARAPET, ROOFTOP MECHANICAL PENTHOUSE & SOLAR ARRAY (33.05m - 37.2m) ===
+roof_deck = box(16.8, 11.8, 0.2, z0=33.05) | move(-1.6, -2.2, 0) | mat("roof_membrane", color=(0.33, 0.35, 0.38), roughness=0.88) | group("cbd_mid/roof")
+parapet_n = box(17.6, 0.45, 1.15, z0=33.05) | move(-1.6, 3.87, 0) | mat("concrete_arch", color=(0.80, 0.81, 0.83), roughness=0.72) | group("cbd_mid/roof")
+parapet_s = box(17.6, 0.45, 1.15, z0=33.05) | move(-1.6, -8.27, 0) | mat("concrete_arch", color=(0.80, 0.81, 0.83), roughness=0.72) | group("cbd_mid/roof")
+parapet_w = box(0.45, 11.7, 1.15, z0=33.05) | move(-10.17, -2.2, 0) | mat("concrete_arch", color=(0.80, 0.81, 0.83), roughness=0.72) | group("cbd_mid/roof")
+parapet_e = box(0.45, 11.7, 1.15, z0=33.05) | move(6.97, -2.2, 0) | mat("concrete_arch", color=(0.80, 0.81, 0.83), roughness=0.72) | group("cbd_mid/roof")
+
+# Glowing crown LED accent trim
+crown_led_f = box(17.7, 0.14, 0.22, z0=33.85) | move(-1.6, 4.14, 0) | mat("neon_white", color=(0.95, 0.98, 1.0), emissive=(0.90, 0.95, 1.0), roughness=0.2) | group("cbd_mid/crown_led")
+crown_led_b = box(17.7, 0.14, 0.22, z0=33.85) | move(-1.6, -8.54, 0) | mat("neon_white", color=(0.95, 0.98, 1.0), emissive=(0.90, 0.95, 1.0), roughness=0.2) | group("cbd_mid/crown_led")
+
+# Mechanical penthouse & louver screen
+mech_core = box(8.4, 5.2, 3.2, z0=33.25) | move(-4.0, -3.6, 0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.78) | group("cbd_mid/mech")
+_louver = box(8.6, 0.12, 0.22, z0=0) | mat("steel_silver", color=(0.74, 0.77, 0.81), metallic=0.85, roughness=0.28)
+mech_louvers = inst(_louver, at=[(-4.0, -0.92, 33.6 + i*0.42) for i in range(6)], group="cbd_mid/mech", name="louver")
+
+# Rooftop HVAC chillers & solar panels
+_hvac = box(1.8, 1.4, 1.1, z0=33.25) | bevel("top_rim", 0.08) | mat("steel_silver", color=(0.72, 0.75, 0.78), metallic=0.75, roughness=0.35)
+hvacs = inst(_hvac, at=[(2.8, -4.8, 0), (5.0, -4.8, 0)], group="cbd_mid/mech", name="hvac")
+_solar = box(2.4, 1.5, 0.08, z0=0) | rot(18, 0, 0) | mat("solar_panel", color=(0.08, 0.14, 0.28), metallic=0.65, roughness=0.18)
+solars = inst(_solar, at=[(-5.5 + i*2.9, 1.2, 33.75) for i in range(4)], group="cbd_mid/mech", name="solar")

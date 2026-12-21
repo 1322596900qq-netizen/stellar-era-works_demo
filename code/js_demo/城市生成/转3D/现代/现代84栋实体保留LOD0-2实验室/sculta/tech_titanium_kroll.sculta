@@ -1,0 +1,39 @@
+# Tech Tree Player Asset (e3_titanium): TiO2 Chlorination & Kroll Vacuum-Arc Titanium Alloy Smelter (~36m x 24m x 24m)
+# Decoupled cleanly from steel blast furnaces! Fluidized-bed chlorinator tower, twin TiCl4 distillation columns, high-bay Kroll vacuum-retort furnace hall with 4 top bell domes & argon cryo sphere!
+
+base_pad = box(36.6, 24.6, 0.45, z0=0) | mat("concrete_dark", color=(0.26, 0.28, 0.32), roughness=0.88) | group("titanium/base")
+
+# === HIGH-BAY KROLL VACUUM REDUCTION RETORT FURNACE HALL (West-Center X=-5.5, Y=+2.0) ===
+kroll_hall = box(18.6, 15.6, 11.4, z0=0.45) | move(-5.5, 2.0, 0) | mat("metal_corrugated", color=(0.44, 0.48, 0.54), metallic=0.68, roughness=0.38) | group("titanium/kroll")
+kroll_band = box(19.0, 16.0, 1.05, z0=10.4) | move(-5.5, 2.0, 0) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38) | group("titanium/kroll")
+
+# 4 Iconic Protruding Kroll Vacuum-Retort Bell Furnace Domes rising through the Roof!
+_retort = cyl(1.75, 4.2, segs=14, z0=11.85) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.88, roughness=0.22)
+_rdome = sphere(1.75, segs=14, rings=8) | mat("steel_dark", color=(0.22, 0.24, 0.28), metallic=0.84, roughness=0.28)
+retorts = inst(_retort, at=[(-11.2, 2.0, 0), (-7.4, 2.0, 0), (-3.6, 2.0, 0), (0.2, 2.0, 0)], group="titanium/retorts", name="rt")
+retort_domes = inst(_rdome, at=[(-11.2, 2.0, 16.05), (-7.4, 2.0, 16.05), (-3.6, 2.0, 16.05), (0.2, 2.0, 16.05)], group="titanium/retorts", name="rd")
+
+# Overhead Vacuum Crucible Hoist Rail spanning above the 4 Retort Bells!
+hoist_cols = inst(box(0.45, 0.45, 7.2, z0=11.85) | mat("industrial_red", color=(0.82, 0.22, 0.16), roughness=0.38), at=[(-13.8, 2.0, 0), (2.8, 2.0, 0)], group="titanium/retorts", name="hc")
+hoist_beam = box(17.6, 0.95, 0.95, z0=18.6) | move(-5.5, 2.0, 0) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38) | group("titanium/retorts")
+
+# === FLUIDIZED-BED CHLORINATOR & TWIN TiCl4 DISTILLATION COLUMNS (East Zone X=+10.5, Y=+3.0) ===
+chlor_tower = cyl(2.4, 15.8, segs=16, z0=0.45) | move(7.8, 3.0, 0) | mat("steel_dark", color=(0.24, 0.26, 0.30), metallic=0.80, roughness=0.34) | group("titanium/chlor")
+chlor_ring = pipe(2.65, 2.35, 0.85, segs=16, z0=12.4) | move(7.8, 3.0, 0) | mat("industrial_red", color=(0.84, 0.22, 0.16), roughness=0.38) | group("titanium/chlor")
+_ticol = cyl(1.35, 21.8, segs=16, z0=0.45) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.86, roughness=0.22)
+_tiring = pipe(1.60, 1.30, 0.55, segs=16, z0=0) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38)
+ticl4_cols = inst(_ticol, at=[(13.4, 0.4, 0), (13.4, 5.6, 0)], group="titanium/chlor", name="tc")
+ticl4_rings = inst(_tiring, at=[(13.4, 0.4, 8.0), (13.4, 0.4, 15.5), (13.4, 5.6, 8.0), (13.4, 5.6, 15.5)], group="titanium/chlor", name="tr")
+# Elevated TiCl4 Vapor Transfer Pipe connecting Distillation Columns -> Kroll Retort Hall!
+ticl4_pipe = tube([(13.4, 3.0, 10.2), (7.8, 3.0, 10.2), (3.8, 3.0, 10.2)], r=0.42) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38) | group("titanium/pipes")
+
+# === VACUUM-ARC REMELTING (VAR) TITANIUM INGOT ANNEX & PRESSURIZED ARGON SPHERE (South) ===
+var_annex = box(14.0, 6.2, 6.6, z0=0.45) | move(-7.8, -8.8, 0) | mat("concrete_arch", color=(0.76, 0.79, 0.82), roughness=0.70) | group("titanium/var")
+# Shimmering Machined Aerospace Titanium Billets staged outside VAR Annex!
+_billet = cyl(0.58, 3.2, segs=12, axis="x") | mat("steel_silver", color=(0.86, 0.90, 0.94), metallic=0.94, roughness=0.14)
+billets = inst(_billet, at=[(2.2, -9.8, 1.05), (2.2, -8.2, 1.05), (2.2, -6.6, 1.05)], group="titanium/var", name="tb")
+
+# Pressurized Argon Shield-Gas Sphere & Fume Scrubber Stack (South-East)
+argon_sph = sphere(2.8, segs=14, rings=8) | move(11.6, -8.2, 4.4) | mat("industrial_blue", color=(0.14, 0.44, 0.78), roughness=0.34) | group("titanium/argon")
+argon_legs = inst(cyl(0.24, 4.0, segs=8, z0=0.45) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.84, roughness=0.28), at=[(11.6 + 2.2*cos(i*pi/2), -8.2 + 2.2*sin(i*pi/2), 0) for i in range(4)], group="titanium/argon", name="al")
+scrubber_stack = cyl(0.85, 23.0, segs=12, z0=0.45) | move(15.8, -3.2, 0) | mat("steel_dark", color=(0.22, 0.24, 0.28), metallic=0.80, roughness=0.34) | group("titanium/chlor")

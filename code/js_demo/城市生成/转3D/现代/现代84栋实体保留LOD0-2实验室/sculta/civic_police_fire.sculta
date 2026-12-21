@@ -1,0 +1,31 @@
+# Civic Public Service Landmark: Integrated Metropolitan Police & Fire Emergency Hub (~28m x 18m x 17m)
+# 3 wide red-framed glass fire-engine bays, hose/drill tower, blue-accented glazed police command wing, glowing red/blue emergency lightbars & rooftop comms mast!
+
+apron = box(28.8, 18.8, 0.30, z0=0) | mat("stone_plaza", color=(0.60, 0.62, 0.66), roughness=0.78) | group("emerg/base")
+
+# === WEST FIRE STATION GARAGE WING (X = -13.6 .. +1.6) ===
+fire_hall = box(15.2, 13.6, 8.6, z0=0.30) | move(-6.0, -1.2, 0) | mat("brick_warm", color=(0.66, 0.34, 0.26), roughness=0.80) | group("emerg/fire")
+fire_band = box(15.6, 14.0, 0.75, z0=8.4) | move(-6.0, -1.2, 0) | mat("industrial_red", color=(0.84, 0.18, 0.16), roughness=0.36) | group("emerg/fire")
+
+# 3 Wide Glazed Overhead Fire-Engine Apparatus Doors (+Y Front)
+_bay_fr = box(4.0, 0.36, 4.8, z0=0.30) | mat("industrial_red", color=(0.84, 0.18, 0.16), roughness=0.36)
+_bay_gl = box(3.4, 0.20, 4.3, z0=0.45) | mat("glass_retail", color=(0.30, 0.44, 0.56), roughness=0.06, emissive=(0.24, 0.20, 0.14))
+bay_frames = inst(_bay_fr, at=[(-10.8, 5.65, 0), (-6.0, 5.65, 0), (-1.2, 5.65, 0)], group="emerg/fire", name="bf")
+bay_glasses = inst(_bay_gl, at=[(-10.8, 5.76, 0), (-6.0, 5.76, 0), (-1.2, 5.76, 0)], group="emerg/fire", name="bg")
+
+# Upper Fire Crew Quarters Windows + Red Emergency Beacon Strip
+crew_wins = inst(box(3.4, 0.24, 2.0, z0=5.8) | mat("glass_residential", color=(0.20, 0.30, 0.40), roughness=0.08, emissive=(0.18, 0.15, 0.10)), at=[(-10.8, 5.62, 0), (-6.0, 5.62, 0), (-1.2, 5.62, 0)], group="emerg/fire", name="cw")
+fire_beacon = box(14.8, 0.26, 0.32, z0=9.15) | move(-6.0, 5.82, 0) | mat("neon_magenta", color=(1.0, 0.14, 0.18), emissive=(1.0, 0.12, 0.16), roughness=0.16) | group("emerg/fire")
+
+# Tall Brick & Steel Fire Drill / Hose-Drying Tower (Rear-West Corner)
+drill_tower = box(4.4, 4.4, 16.4, z0=0.30) | move(-11.4, -5.8, 0) | mat("concrete_arch", color=(0.76, 0.78, 0.81), roughness=0.74) | group("emerg/tower")
+drill_wins = inst(box(2.2, 0.24, 1.4, z0=0) | mat("glass_office", color=(0.20, 0.36, 0.48), roughness=0.08), at=[(-11.4, -3.58, 9.6), (-11.4, -3.58, 12.4), (-11.4, -3.58, 14.8)], group="emerg/tower", name="dw")
+drill_cap = box(4.8, 4.8, 0.45, z0=16.7) | move(-11.4, -5.8, 0) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.26) | group("emerg/tower")
+comms_mast = cyl(0.10, 4.4, segs=8, z0=17.15) | move(-11.4, -5.8, 0) | mat("steel_silver", color=(0.82, 0.85, 0.90), metallic=0.90, roughness=0.20) | group("emerg/tower")
+
+# === EAST POLICE PRECINCT COMMAND WING (X = +1.6 .. +13.6) ===
+police_body = box(12.2, 13.6, 11.4, z0=0.30) | move(7.7, -1.2, 0) | mat("concrete_arch", color=(0.80, 0.82, 0.85), roughness=0.70) | group("emerg/police")
+police_glass = box(10.6, 0.32, 8.8, z0=1.2) | move(7.7, 5.62, 0) | mat("glass_office", color=(0.16, 0.32, 0.48), metallic=0.24, roughness=0.07) | group("emerg/police")
+police_band = box(12.6, 14.0, 0.78, z0=11.0) | move(7.7, -1.2, 0) | mat("industrial_blue", color=(0.12, 0.38, 0.76), roughness=0.36) | group("emerg/police")
+police_beacon = box(12.0, 0.28, 0.34, z0=11.78) | move(7.7, 5.82, 0) | mat("neon_cyan", color=(0.16, 0.82, 1.0), emissive=(0.14, 0.78, 1.0), roughness=0.16) | group("emerg/police")
+police_canopy = box(7.6, 2.6, 0.32, z0=4.2) | move(7.7, 6.9, 0) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.86, roughness=0.24) | group("emerg/police")

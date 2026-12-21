@@ -1,0 +1,32 @@
+# Tech Tree Player Asset (e3_uranium): Uranium Conversion & Gas Centrifuge Enrichment Cascade (~34m x 22m x 17m)
+# Fortified windowless cleanroom cascade hall, rooftop HEPA ventilation banks, UF6 yellow-shielded cylinder storage yard, substation & radiation monitor stack!
+
+base_pad = box(34.6, 22.6, 0.40, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.86) | group("centrifuge/base")
+
+# === HIGH-SECURITY REINFORCED GAS CENTRIFUGE CASCADE HALL (North Half, X=-15..+8, Y=+3) ===
+hall_body = box(23.6, 12.6, 9.6, z0=0.40) | move(-3.5, 3.2, 0) | mat("concrete_arch", color=(0.76, 0.78, 0.81), roughness=0.76) | group("centrifuge/hall")
+hall_band = box(24.0, 13.0, 0.95, z0=8.6) | move(-3.5, 3.2, 0) | mat("industrial_yellow", color=(0.92, 0.72, 0.12), roughness=0.38) | group("centrifuge/hall")
+hall_led = box(24.2, 13.2, 0.24, z0=9.65) | move(-3.5, 3.2, 0) | mat("neon_amber", color=(1.0, 0.78, 0.22), emissive=(0.98, 0.72, 0.18), roughness=0.20) | group("centrifuge/hall")
+
+# Thick Vertical Precast Security Rib Buttresses along Cascade Hall
+_rib = box(0.65, 0.72, 9.6, z0=0.40) | mat("concrete_dark", color=(0.30, 0.32, 0.36), roughness=0.80)
+ribs = inst(_rib, at=[(-14.6 + i*3.7, 9.65, 0) for i in range(7)] + [(-14.6 + i*3.7, -3.25, 0) for i in range(7)], group="centrifuge/hall", name="rb")
+
+# Rooftop Cleanroom HEPA Filtration & Cascade Cooling Units
+_hepa = box(3.4, 2.8, 2.2, z0=10.0) | mat("steel_silver", color=(0.74, 0.78, 0.82), metallic=0.78, roughness=0.32)
+hepas = inst(_hepa, at=[(-10.5, 3.2, 0), (-5.5, 3.2, 0), (-0.5, 3.2, 0), (4.5, 3.2, 0)], group="centrifuge/roof", name="hp")
+hepa_duct = box(18.6, 1.2, 1.0, z0=10.4) | move(-3.0, 6.2, 0) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.82, roughness=0.28) | group("centrifuge/roof")
+
+# === UF6 CONVERSION & RADIATION MONITOR STACK (East Annex, X=+12) ===
+conv_annex = box(6.8, 12.2, 7.6, z0=0.40) | move(12.2, 3.2, 0) | mat("metal_corrugated", color=(0.54, 0.58, 0.62), metallic=0.60, roughness=0.44) | group("centrifuge/conv")
+mon_stack = cone(0.85, 0.42, 16.8, segs=12, z0=0.40) | move(13.8, -5.6, 0) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.52) | group("centrifuge/conv")
+mon_band = cyl(0.62, 1.8, segs=12, z0=12.6) | move(13.8, -5.6, 0) | mat("industrial_yellow", color=(0.94, 0.72, 0.14), roughness=0.38) | group("centrifuge/conv")
+
+# === SECURE UF6 CYLINDER STORAGE YARD (South Apron) ===
+yard_curb = box(22.4, 6.4, 0.55, z0=0.40) | move(-3.5, -7.2, 0) | mat("concrete_arch", color=(0.70, 0.72, 0.75), roughness=0.82) | group("centrifuge/yard")
+_uf6 = cyl(0.72, 3.6, segs=12, axis="x") | mat("industrial_yellow", color=(0.94, 0.74, 0.14), metallic=0.38, roughness=0.38)
+uf6_cyls = inst(_uf6, at=[(-11.2 + i*4.4, -6.0, 1.65) for i in range(4)] + [(-11.2 + i*4.4, -8.4, 1.65) for i in range(4)], group="centrifuge/yard", name="uf")
+
+# Security Guard Gatehouse & Dedicated High-Voltage Transformer Bay
+guard_box = box(4.6, 3.8, 3.4, z0=0.40) | move(8.6, -7.8, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.78) | group("centrifuge/yard")
+guard_win = box(3.2, 0.22, 1.3, z0=1.8) | move(8.6, -9.72, 0) | mat("glass_office", color=(0.22, 0.40, 0.54), roughness=0.08, emissive=(0.18, 0.22, 0.24)) | group("centrifuge/yard")

@@ -1,0 +1,57 @@
+# Industrial Specialized: Mining Ore Crusher, Inclined Conveyor & Hopper Silos (~28m x 20m x 23m)
+# Heavy corrugated crusher hall, dust cyclone extractors, steel-truss inclined conveyor bridge feeding twin elevated ore silos over truck/rail loading bay!
+
+# === HEAVY QUARRY CONCRETE APRON & ORE STOCKPILE (0 - 0.5m) ===
+base_pad = box(28.4, 20.4, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.32), roughness=0.88) | group("mining/base")
+
+# Dark crushed ore stockpile mound next to intake hopper
+ore_pile = cone(4.6, 0.4, 3.4, segs=14, z0=0.45) | move(-9.6, -6.2, 0) | mat("concrete_dark", color=(0.20, 0.19, 0.20), roughness=0.92) | group("mining/ore")
+
+# === PRIMARY CRUSHER & SCREENING HOUSE (West Zone, X = -12..-2, Y = +1..+9) ===
+crusher_hall = box(10.6, 8.8, 9.4, z0=0.45) | move(-7.4, 4.4, 0) | mat("metal_corrugated", color=(0.50, 0.54, 0.58), metallic=0.58, roughness=0.48) | group("mining/crusher")
+crusher_roof = loft([
+  (9.85, [(-13.0, -0.2), (-1.8, -0.2), (-1.8, 9.0), (-13.0, 9.0)]),
+  (11.6, [(-13.0, 2.8), (-1.8, 2.8), (-1.8, 6.0), (-13.0, 6.0)])
+]) | mat("metal_rust", color=(0.54, 0.32, 0.22), metallic=0.46, roughness=0.64) | group("mining/crusher")
+
+# External dark structural I-beam buttresses along crusher hall
+_butt = box(0.38, 0.55, 9.4, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.30)
+buttresses = inst(_butt, at=[(-12.2 + i*2.4, 8.92, 0) for i in range(5)], group="mining/crusher", name="but")
+
+# Elevated Crusher Screening Tower rising above main roof!
+screen_tower = box(5.4, 5.4, 6.8, z0=9.85) | move(-5.2, 4.4, 0) | mat("metal_corrugated", color=(0.44, 0.48, 0.52), metallic=0.62, roughness=0.45) | group("mining/crusher")
+screen_stripe = box(5.6, 5.6, 0.75, z0=15.4) | move(-5.2, 4.4, 0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40) | group("mining/crusher")
+
+# Twin Industrial Dust-Collector Cyclones + Exhaust Stack on side!
+_cyc_top = cyl(1.15, 2.8, segs=18, z0=0) | mat("steel_silver", color=(0.72, 0.75, 0.79), metallic=0.80, roughness=0.30)
+_cyc_bot = cone(0.25, 1.15, 2.4, segs=18, z0=-2.4) | mat("steel_silver", color=(0.72, 0.75, 0.79), metallic=0.80, roughness=0.30)
+cyc_tops = inst(_cyc_top, at=[(-11.4, -1.4, 6.2), (-8.6, -1.4, 6.2)], group="mining/cyclones", name="ctop")
+cyc_bots = inst(_cyc_bot, at=[(-11.4, -1.4, 6.2), (-8.6, -1.4, 6.2)], group="mining/cyclones", name="cbot")
+exhaust_stack = cyl(0.65, 18.0, segs=16, z0=0.45) | move(-12.6, 2.4, 0) | mat("metal_rust", color=(0.50, 0.30, 0.22), metallic=0.48, roughness=0.62) | group("mining/cyclones")
+
+# === DRAMATIC INCLINED STEEL-TRUSS CONVEYOR GALLERY (bridging Crusher -> Silos!) ===
+# Running from (-4.5, 4.4, 12.0) climbing up to (+7.8, 4.4, 20.6)!
+conv_tube = box(14.8, 2.3, 2.2) | rot(0, -32, 0) | move(1.6, 4.4, 16.2) | mat("industrial_yellow", color=(0.90, 0.66, 0.14), metallic=0.40, roughness=0.42) | group("mining/conveyor")
+conv_belt = box(15.2, 1.5, 0.32) | rot(0, -32, 0) | move(1.6, 4.4, 15.2) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.28) | group("mining/conveyor")
+
+# Steel trestle A-frame support tower holding conveyor mid-span
+trestle_l = box(0.45, 0.45, 15.4, z0=0.45) | move(1.2, 3.0, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28) | group("mining/conveyor")
+trestle_r = box(0.45, 0.45, 15.4, z0=0.45) | move(1.2, 5.8, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28) | group("mining/conveyor")
+trestle_x = box(0.45, 3.2, 0.45, z0=8.0) | move(1.2, 4.4, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28) | group("mining/conveyor")
+
+# === TWIN ELEVATED CONCRETE ORE LOADING SILOS OVER DRIVE-THROUGH BAY (East Zone, X = +8) ===
+# Massive drive-through concrete portal piers allowing dump trucks / ore trains underneath!
+_spier = box(1.2, 1.2, 6.2, z0=0.45) | mat("concrete_arch", color=(0.72, 0.74, 0.76), roughness=0.80)
+silo_piers = inst(_spier, at=[(4.6, 7.6, 0), (11.2, 7.6, 0), (4.6, 1.2, 0), (11.2, 1.2, 0), (4.6, -5.2, 0), (11.2, -5.2, 0)], group="mining/silos", name="sp")
+
+silo_deck = box(8.2, 14.8, 0.85, z0=6.65) | move(7.9, 1.2, 0) | mat("concrete_arch", color=(0.74, 0.76, 0.78), roughness=0.78) | group("mining/silos")
+
+# Twin towering cylindrical ore silos + funnel discharge hoppers underneath!
+silo1 = cyl(3.4, 12.2, segs=24, z0=7.5) | move(7.9, 4.4, 0) | mat("concrete_arch", color=(0.76, 0.77, 0.79), roughness=0.78) | group("mining/silos")
+silo2 = cyl(3.4, 12.2, segs=24, z0=7.5) | move(7.9, -2.2, 0) | mat("concrete_arch", color=(0.76, 0.77, 0.79), roughness=0.78) | group("mining/silos")
+hopper1 = cone(0.9, 3.0, 2.4, segs=20, z0=4.3) | move(7.9, 4.4, 0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.34) | group("mining/silos")
+hopper2 = cone(0.9, 3.0, 2.4, segs=20, z0=4.3) | move(7.9, -2.2, 0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.34) | group("mining/silos")
+
+# Elevated Headhouse spanning both silos (receives inclined conveyor!)
+headhouse = box(6.8, 12.8, 3.8, z0=19.7) | move(7.9, 1.1, 0) | mat("metal_corrugated", color=(0.52, 0.56, 0.60), metallic=0.60, roughness=0.45) | group("mining/silos")
+head_beacon = sphere(0.28, segs=12) | move(7.9, 4.4, 24.0) | mat("neon_magenta", color=(1.0, 0.20, 0.25), emissive=(1.0, 0.18, 0.22), roughness=0.18) | group("mining/silos")

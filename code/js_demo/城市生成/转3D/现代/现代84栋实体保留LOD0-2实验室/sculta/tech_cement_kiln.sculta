@@ -1,0 +1,33 @@
+# Tech Tree Player Asset (e2_build3): Rotary Cement Kiln & 5-Stage Cyclone Preheater Tower (~34m x 18m x 27m)
+# Towering preheater cyclone frame, massive inclined rotating steel kiln drum on concrete roller piers, clinker cooler hall & twin concrete cement silos!
+
+base_pad = box(34.6, 18.6, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.33), roughness=0.88) | group("cement/base")
+
+# === 5-STAGE CYCLONE PREHEATER TOWER (West End, X = -12.6, Z = 0.45 .. 26.8m!) ===
+pre_cols = inst(box(0.55, 0.55, 25.8, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(-15.4, -3.4, 0), (-9.8, -3.4, 0), (-15.4, 3.4, 0), (-9.8, 3.4, 0)], group="cement/preheater", name="pc")
+_pdeck = box(6.2, 7.4, 0.34, z0=0) | mat("concrete_arch", color=(0.74, 0.76, 0.78), roughness=0.78)
+pre_decks = inst(_pdeck, at=[(-12.6, 0, 5.4 + i*4.8) for i in range(5)], group="cement/preheater", name="pd")
+
+# Stacked Preheater Cyclone Vessels inside the Steel Tower!
+_cyc = cyl(1.45, 2.8, segs=14, z0=0) | mat("metal_corrugated", color=(0.56, 0.60, 0.64), metallic=0.64, roughness=0.42)
+pre_cycs = inst(_cyc, at=[(-13.8, -1.2, 6.2 + i*4.8) for i in range(4)] + [(-11.4, 1.2, 8.6 + i*4.8) for i in range(4)], group="cement/preheater", name="cy")
+pre_head = box(6.4, 7.6, 2.6, z0=24.8) | move(-12.6, 0, 0) | mat("metal_corrugated", color=(0.50, 0.54, 0.58), metallic=0.62, roughness=0.44) | group("cement/preheater")
+
+# === MASSIVE INCLINED ROTATING STEEL CEMENT KILN DRUM (X = -10 .. +8) ===
+kiln_drum = cyl(1.95, 19.6, segs=18, axis="x") | rot(0, 4, 0) | move(-0.6, 0, 4.8) | mat("steel_silver", color=(0.70, 0.73, 0.77), metallic=0.78, roughness=0.34) | group("cement/kiln")
+# Heavy Steel Riding Tyre Rings & Red-Hot Burning Zone Band!
+_tyre = pipe(2.28, 1.92, 0.85, segs=18, axis="x") | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.86, roughness=0.28)
+tyres = inst(_tyre, at=[(-6.2, 0, 5.2), (-0.6, 0, 4.8), (4.8, 0, 4.4)], group="cement/kiln", name="ty")
+burn_band = pipe(2.04, 1.92, 3.8, segs=18, axis="x") | rot(0, 4, 0) | move(3.2, 0, 4.55) | mat("metal_rust", color=(0.64, 0.30, 0.20), metallic=0.52, roughness=0.52) | group("cement/kiln")
+
+# Concrete Roller Support Piers under the Rotary Kiln
+_pier = box(2.0, 5.2, 3.1, z0=0.45) | mat("concrete_arch", color=(0.74, 0.76, 0.78), roughness=0.80)
+kiln_piers = inst(_pier, at=[(-6.2, 0, 0), (-0.6, 0, 0), (4.8, 0, 0)], group="cement/kiln", name="kp")
+
+# === CLINKER COOLER HOUSE & TWIN CONCRETE CEMENT SILOS (East End, X = +9 .. +15) ===
+cooler_hall = box(6.4, 8.6, 6.8, z0=0.45) | move(9.4, 0, 0) | mat("metal_corrugated", color=(0.50, 0.54, 0.58), metallic=0.60, roughness=0.46) | group("cement/cooler")
+silo1 = cyl(2.8, 16.5, segs=18, z0=0.45) | move(13.6, 4.4, 0) | mat("concrete_arch", color=(0.78, 0.80, 0.82), roughness=0.76) | group("cement/silos")
+silo2 = cyl(2.8, 16.5, segs=18, z0=0.45) | move(13.6, -4.4, 0) | mat("concrete_arch", color=(0.78, 0.80, 0.82), roughness=0.76) | group("cement/silos")
+silo_bridge = box(3.4, 12.6, 2.2, z0=16.95) | move(13.6, 0, 0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.32) | group("cement/silos")
+silo_stripe = pipe(2.88, 2.78, 0.85, segs=18, z0=14.8) | move(13.6, 4.4, 0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40) | group("cement/silos")
+silo_stripe2 = pipe(2.88, 2.78, 0.85, segs=18, z0=14.8) | move(13.6, -4.4, 0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40) | group("cement/silos")

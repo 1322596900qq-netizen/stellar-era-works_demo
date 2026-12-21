@@ -1,0 +1,31 @@
+# Tech Tree Player Asset (e3_city_recycle / e4_water_cycle): Municipal Water & Sewage Treatment Plant (~32m x 24m x 13m)
+# Twin large circular concrete radial clarifier settling basins with skimmer bridges, rectangular biological aeration tanks, twin futuristic egg-shaped anaerobic digesters & filtration house!
+
+base_pad = box(32.4, 24.4, 0.35, z0=0) | mat("stone_plaza", color=(0.58, 0.60, 0.64), roughness=0.82) | group("water_trt/base")
+
+# === TWIN LARGE CIRCULAR RADIAL CLARIFIER SETTLING BASINS (West Half) ===
+_cwall = pipe(5.4, 4.9, 1.85, segs=22, z0=0.35) | mat("concrete_arch", color=(0.76, 0.78, 0.80), roughness=0.76)
+_cwat = cyl(4.95, 1.50, segs=22, z0=0.45) | mat("water_pool", color=(0.14, 0.56, 0.72), roughness=0.06)
+_chub = cyl(0.95, 2.2, segs=12, z0=0.35) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.78)
+_cbridge = box(10.6, 0.95, 0.32, z0=2.25) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.84, roughness=0.28)
+
+cwalls = inst(_cwall, at=[(-9.2, 5.6, 0), (-9.2, -5.8, 0)], group="water_trt/clarifiers", name="cw")
+cwaters = inst(_cwat, at=[(-9.2, 5.6, 0), (-9.2, -5.8, 0)], group="water_trt/clarifiers", name="cwt")
+chubs = inst(_chub, at=[(-9.2, 5.6, 0), (-9.2, -5.8, 0)], group="water_trt/clarifiers", name="ch")
+cbridges = inst(_cbridge, at=[(-9.2, 5.6, 0), (-9.2, -5.8, 0)], rot=[(0, 0, 25), (0, 0, -40)], group="water_trt/clarifiers", name="cb")
+
+# === BIOLOGICAL AERATION BASINS (Center) ===
+aer_wall = box(9.4, 15.6, 1.85, z0=0.35) | move(1.6, 1.4, 0) | mat("concrete_arch", color=(0.74, 0.76, 0.78), roughness=0.78) | group("water_trt/aeration")
+aer_water1 = box(3.6, 14.2, 0.24, z0=2.02) | move(-0.4, 1.4, 0) | mat("water_pool", color=(0.18, 0.64, 0.76), roughness=0.08) | group("water_trt/aeration")
+aer_water2 = box(3.6, 14.2, 0.24, z0=2.02) | move(3.6, 1.4, 0) | mat("water_pool", color=(0.18, 0.64, 0.76), roughness=0.08) | group("water_trt/aeration")
+
+# === ICONIC TWIN ANAEROBIC EGG-SHAPED SLUDGE DIGESTERS (East-North — sculpted via revolve!) ===
+egg_prof = [(1.6, 0.35), (3.1, 3.2), (3.5, 6.2), (2.9, 9.4), (1.7, 11.8), (0.85, 12.6), (0, 12.6), (0, 0.35)]
+_egg = revolve(egg_prof, segs=18) | mat("steel_silver", color=(0.80, 0.83, 0.87), metallic=0.82, roughness=0.26)
+digesters = inst(_egg, at=[(11.2, 7.2, 0), (11.2, -0.4, 0)], group="water_trt/digesters", name="dg")
+egg_bridge = box(1.8, 9.2, 0.45, z0=12.4) | move(11.2, 3.4, 0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40) | group("water_trt/digesters")
+
+# Filtration Control Pump House (South-East)
+ctrl_house = box(15.2, 6.2, 5.4, z0=0.35) | move(6.8, -8.4, 0) | mat("plaster_white", color=(0.92, 0.93, 0.94), roughness=0.58) | group("water_trt/ctrl")
+ctrl_band = box(15.5, 6.5, 0.62, z0=4.8) | move(6.8, -8.4, 0) | mat("foliage_green", color=(0.18, 0.60, 0.36), roughness=0.40) | group("water_trt/ctrl")
+ctrl_win = box(10.4, 0.24, 2.0, z0=2.0) | move(6.8, -11.52, 0) | mat("glass_office", color=(0.20, 0.40, 0.56), roughness=0.08, emissive=(0.18, 0.22, 0.24)) | group("water_trt/ctrl")

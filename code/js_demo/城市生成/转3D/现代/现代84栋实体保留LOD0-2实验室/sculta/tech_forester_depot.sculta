@@ -1,0 +1,27 @@
+# Tech Tree Player Asset (e1_wood / e4_forest): Forester Sapling Nursery & Biomass Depot (~24m x 18m x 11m)
+# Addresses designer's persistent_delta_data note ("胡林人小屋/育苗站")! Timber forester lodge, glass sapling nursery beds, young pine rows & biomass pellet silo!
+
+yard_pad = box(24.4, 18.4, 0.30, z0=0) | mat("foliage_green", color=(0.28, 0.52, 0.25), roughness=0.86) | group("forester/base")
+work_apron = box(12.2, 16.8, 0.34, z0=0) | move(-5.4, 0, 0) | mat("stone_plaza", color=(0.58, 0.57, 0.54), roughness=0.84) | group("forester/base")
+
+# === TIMBER-FRAME FORESTER LODGE & EQUIPMENT SHED (North-West) ===
+lodge_body = box(9.4, 6.8, 4.2, z0=0.34) | move(-6.0, 4.2, 0) | mat("wood_cedar", color=(0.58, 0.38, 0.22), roughness=0.72) | group("forester/lodge")
+lodge_roof = extrude2d([(-4.0, 0), (4.0, 0), (0, 2.4)], -5.2, 5.2) | rot(90, 0, 90) | move(-6.0, 4.2, 4.54) | mat("foliage_green", color=(0.18, 0.44, 0.26), roughness=0.70) | group("forester/lodge")
+lodge_win = box(5.4, 0.24, 1.75, z0=1.6) | move(-6.0, 7.62, 0) | mat("glass_residential", color=(0.22, 0.34, 0.42), roughness=0.08, emissive=(0.20, 0.16, 0.09)) | group("forester/lodge")
+
+# Biomass Wood-Pellet Hopper Silo & Timber Chipper Shed (South-West)
+pellet_silo = cyl(2.0, 8.2, segs=16, z0=0.34) | move(-8.6, -4.4, 0) | mat("steel_silver", color=(0.76, 0.79, 0.82), metallic=0.80, roughness=0.30) | group("forester/silo")
+pellet_cap = cone(2.15, 0.22, 1.8, segs=16, z0=8.54) | move(-8.6, -4.4, 0) | mat("foliage_green", color=(0.18, 0.52, 0.30), roughness=0.44) | group("forester/silo")
+log_stack = inst(cyl(0.32, 4.2, segs=8, axis="x") | mat("metal_rust", color=(0.48, 0.30, 0.18), roughness=0.84), at=[(-3.2, -5.6, 0.66), (-3.2, -4.9, 0.66), (-3.2, -4.2, 0.66), (-3.2, -5.25, 1.22), (-3.2, -4.55, 1.22)], group="forester/logs", name="lg")
+
+# === GLASSHOUSE SAPLING NURSERY & REPLANTING PINE SEEDLING BEDS (East Half!) ===
+nursery_base = box(9.8, 6.2, 0.85, z0=0.30) | move(6.2, 4.4, 0) | mat("stone_limestone", color=(0.80, 0.78, 0.74), roughness=0.72) | group("forester/nursery")
+nursery_gl = box(9.4, 5.8, 2.4, z0=1.15) | move(6.2, 4.4, 0) | mat("glass_skylight", color=(0.48, 0.72, 0.82), roughness=0.06, alpha=0.76) | group("forester/nursery")
+nursery_roof = extrude2d([(-3.0, 0), (3.0, 0), (0, 1.75)], -4.8, 4.8) | rot(90, 0, 90) | move(6.2, 4.4, 3.55) | mat("glass_skylight", color=(0.50, 0.74, 0.84), roughness=0.06, alpha=0.76) | group("forester/nursery")
+
+# Raised Wooden Sapling Planter Beds with Rows of Young Pine Saplings Ready for Replanting!
+_bed = box(9.6, 1.8, 0.45, z0=0.30) | mat("wood_cedar", color=(0.58, 0.38, 0.22), roughness=0.74)
+beds = inst(_bed, at=[(6.2, -1.6, 0), (6.2, -4.4, 0), (6.2, -7.2, 0)], group="forester/beds", name="bd")
+_sap = cone(0.55, 0.06, 1.55, segs=7, z0=0.75) | mat("foliage_green", color=(0.22, 0.58, 0.28), roughness=0.82)
+_sxs = [2.6, 4.4, 6.2, 8.0, 9.8]
+saplings = inst(_sap, at=[(x, -1.6, 0) for x in _sxs] + [(x, -4.4, 0) for x in _sxs] + [(x, -7.2, 0) for x in _sxs], group="forester/beds", name="sp")

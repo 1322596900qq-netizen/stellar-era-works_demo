@@ -1,0 +1,29 @@
+# Tech Tree Player Asset (e3_desal): Thermal MSF & RO Seawater Desalination Plant (~30m x 20m x 14m)
+# Seawater intake pump house, 3 parallel Multi-Stage Flash horizontal evaporator trains, RO membrane filtration hall, brine collector & freshwater reservoir tank!
+
+base_pad = box(30.4, 20.4, 0.40, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.84) | group("desal/base")
+
+# === 3 PARALLEL MULTI-STAGE FLASH (MSF) EVAPORATOR VESSEL TRAINS (North Half) ===
+_evap = cyl(1.65, 15.6, segs=16, axis="x") | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.86, roughness=0.24)
+_evap_band = pipe(1.75, 1.62, 0.65, segs=16, axis="x") | mat("industrial_blue", color=(0.14, 0.48, 0.78), roughness=0.38)
+evaps = inst(_evap, at=[(-4.6, 6.8, 2.8), (-4.6, 2.6, 2.8), (-4.6, -1.6, 2.8)], group="desal/msf", name="ev")
+evap_bands = inst(_evap_band, at=[(-9.0, 6.8, 2.8), (-0.2, 6.8, 2.8), (-9.0, 2.6, 2.8), (-0.2, 2.6, 2.8), (-9.0, -1.6, 2.8), (-0.2, -1.6, 2.8)], group="desal/msf", name="eb")
+evap_legs = inst(box(0.55, 12.2, 2.0, z0=0.40) | mat("concrete_arch", color=(0.72, 0.74, 0.77), roughness=0.78), at=[(-10.2, 2.6, 0), (-4.6, 2.6, 0), (1.0, 2.6, 0)], group="desal/msf", name="el")
+
+# Steam De-aerator Column & Brine Concentrator Stack (North-West)
+deaerator = cyl(1.35, 11.4, segs=14, z0=0.40) | move(-13.4, 6.4, 0) | mat("plaster_white", color=(0.92, 0.93, 0.95), roughness=0.48) | group("desal/msf")
+vent_stack = cyl(0.58, 13.8, segs=12, z0=0.40) | move(-13.4, 2.2, 0) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.84, roughness=0.26) | group("desal/msf")
+
+# === REVERSE OSMOSIS (RO) HIGH-PRESSURE FILTRATION HALL (South-West) ===
+ro_hall = box(16.6, 6.4, 6.2, z0=0.40) | move(-5.4, -6.6, 0) | mat("concrete_arch", color=(0.82, 0.85, 0.88), roughness=0.68) | group("desal/ro")
+ro_stripe = box(16.9, 6.7, 0.72, z0=5.6) | move(-5.4, -6.6, 0) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.16, 0.88, 1.0), roughness=0.18) | group("desal/ro")
+ro_wins = inst(box(2.8, 0.22, 2.2, z0=2.6) | mat("glass_office", color=(0.20, 0.42, 0.58), roughness=0.08, emissive=(0.16, 0.22, 0.26)), at=[(-10.6, -9.82, 0), (-5.4, -9.82, 0), (-0.2, -9.82, 0)], group="desal/ro", name="rw")
+
+# === LARGE POTABLE FRESHWATER RESERVOIR & SEAWATER INTAKE PUMP STATION (East Zone) ===
+fresh_tank = cyl(5.2, 8.6, segs=20, z0=0.40) | move(9.4, 3.2, 0) | mat("plaster_white", color=(0.93, 0.94, 0.96), roughness=0.48) | group("desal/tank")
+fresh_band = pipe(5.30, 5.18, 1.1, segs=20, z0=7.2) | move(9.4, 3.2, 0) | mat("industrial_blue", color=(0.14, 0.50, 0.82), roughness=0.38) | group("desal/tank")
+fresh_roof = cone(5.3, 0.3, 1.4, segs=20, z0=9.0) | move(9.4, 3.2, 0) | mat("steel_silver", color=(0.80, 0.83, 0.87), metallic=0.80, roughness=0.30) | group("desal/tank")
+
+# Blue & Silver Overhead Water Header Pipelines connecting Evaporators -> Freshwater Tank!
+water_pipe = tube([(3.2, 2.6, 4.4), (9.4, 3.2, 4.4)], r=0.45) | mat("industrial_blue", color=(0.14, 0.50, 0.82), roughness=0.38) | group("desal/pipes")
+brine_tank = cyl(2.6, 6.2, segs=16, z0=0.40) | move(10.6, -6.4, 0) | mat("steel_silver", color=(0.74, 0.78, 0.82), metallic=0.78, roughness=0.32) | group("desal/tank")

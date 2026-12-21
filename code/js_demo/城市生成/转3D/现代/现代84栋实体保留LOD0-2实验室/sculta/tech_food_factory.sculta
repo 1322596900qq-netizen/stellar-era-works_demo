@@ -1,0 +1,26 @@
+# Tech Tree Player Asset (e3_food_proc): Automated Modern Food & Cold-Chain Processing Plant (~28m x 20m x 15m)
+# Hygienic white insulated processing hall, gleaming stainless pasteurization silos, rooftop ammonia refrigeration condensers & refrigerated truck loading docks!
+
+base_pad = box(28.4, 20.4, 0.38, z0=0) | mat("stone_plaza", color=(0.62, 0.64, 0.67), roughness=0.80) | group("food/base")
+
+# Hygienic White Food Processing & Cold-Storage Main Hall (Center-West)
+main_hall = box(20.4, 15.6, 8.8, z0=0.38) | move(-3.2, 1.4, 0) | mat("plaster_white", color=(0.94, 0.94, 0.93), roughness=0.54) | group("food/hall")
+hall_band = box(20.8, 16.0, 0.88, z0=7.8) | move(-3.2, 1.4, 0) | mat("foliage_green", color=(0.18, 0.60, 0.34), roughness=0.38) | group("food/hall")
+hall_band2 = box(20.8, 16.0, 0.34, z0=8.82) | move(-3.2, 1.4, 0) | mat("industrial_yellow", color=(0.94, 0.72, 0.14), roughness=0.38) | group("food/hall")
+
+# 3 Insulated Refrigerated Reefer Truck Loading Docks on South Face
+_rdock = box(3.2, 0.36, 3.8, z0=1.0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.78, roughness=0.34)
+rdocks = inst(_rdock, at=[(-9.4, -6.45, 0), (-3.8, -6.45, 0), (1.8, -6.45, 0)], group="food/docks", name="rd")
+dock_can = box(16.6, 2.4, 0.30, z0=5.2) | move(-3.8, -7.6, 0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.84, roughness=0.26) | group("food/docks")
+
+# 4 Gleaming Stainless-Steel Dairy / Grain-Syrup Pasteurization Silos (East Side!)
+_ssilo = cyl(1.75, 12.6, segs=16, z0=0.38) | mat("steel_silver", color=(0.84, 0.87, 0.91), metallic=0.92, roughness=0.18)
+_sdome = sphere(1.75, segs=12, rings=8) | mat("steel_silver", color=(0.84, 0.87, 0.91), metallic=0.92, roughness=0.18)
+ssilos = inst(_ssilo, at=[(9.6, 5.8, 0), (9.6, 1.6, 0), (9.6, -2.6, 0), (9.6, -6.8, 0)], group="food/silos", name="ss")
+sdomes = inst(_sdome, at=[(9.6, 5.8, 12.98), (9.6, 1.6, 12.98), (9.6, -2.6, 12.98), (9.6, -6.8, 12.98)], group="food/silos", name="sd")
+silo_pipe = cyl(0.32, 13.6, segs=10, axis="y") | move(9.6, -0.5, 11.4) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.90, roughness=0.20) | group("food/silos")
+
+# Rooftop Cold-Chain Ammonia Refrigeration Condenser Bank & Clean skylights
+_cond = box(3.2, 2.2, 1.8, z0=9.18) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.80, roughness=0.30)
+conds = inst(_cond, at=[(-9.2, 4.6, 0), (-4.4, 4.6, 0), (0.4, 4.6, 0)], group="food/roof", name="cn")
+skylights = inst(box(4.8, 2.0, 0.75, z0=9.18) | bevel("top_rim", 0.25) | mat("glass_skylight", color=(0.44, 0.68, 0.80), roughness=0.06), at=[(-7.2, -1.8, 0), (0.8, -1.8, 0)], group="food/roof", name="sk")

@@ -1,0 +1,46 @@
+# Tier-2 Transitional 4F Contemporary Stepped Townhouse Row (~18m x 13m x 15.2m)
+# Alternating warm cedar & pale plaster bay volumes, recessed ground carports, loggia balconies & rooftop terrace pergolas
+
+base_pad = box(18.6, 13.4, 0.26, z0=0) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.76) | group("m_row/base")
+
+# Ground floor dark concrete base with 3 recessed carport & entrance bays
+gf_mass = box(17.8, 10.6, 3.3, z0=0.26) | move(0, -0.4, 0) | mat("concrete_dark", color=(0.26, 0.28, 0.33), roughness=0.78) | group("m_row/gf")
+_garage = box(3.4, 0.22, 2.55, z0=0.26) | mat("wood_cedar", color=(0.56, 0.37, 0.22), roughness=0.68)
+garages = inst(_garage, at=[(-6.0, 4.92, 0), (0, 4.92, 0), (6.0, 4.92, 0)], group="m_row/gf", name="gar")
+_edoor = box(1.2, 0.24, 2.5, z0=0.26) | mat("glass_retail", color=(0.30, 0.44, 0.54), roughness=0.08, emissive=(0.20, 0.16, 0.10))
+edoors = inst(_edoor, at=[(-3.3, 4.92, 0), (2.7, 4.92, 0), (8.2, 4.92, 0)], group="m_row/gf", name="ed")
+
+# 3 Rhythmic Interlocking 3-Story Upper Townhouse Volumes (2F - 4F: 3.56m .. 13.0m)
+unit_w = box(5.8, 11.4, 9.4, z0=3.56) | move(-6.0, -0.1, 0) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.64) | group("m_row/units")
+unit_c = box(5.8, 10.8, 9.4, z0=3.56) | move(0, -0.4, 0) | mat("stone_limestone", color=(0.82, 0.78, 0.72), roughness=0.70) | group("m_row/units")
+unit_e = box(5.8, 11.4, 9.4, z0=3.56) | move(6.0, -0.1, 0) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.64) | group("m_row/units")
+
+# Cedar vertical accent bays & recessed dark-framed floor-to-ceiling glazing!
+_cedar_bay = box(1.8, 0.35, 9.0, z0=3.75) | mat("wood_cedar", color=(0.62, 0.40, 0.24), roughness=0.65)
+cedar_accents = inst(_cedar_bay, at=[(-4.0, 5.55, 0), (2.0, 4.95, 0), (8.0, 5.55, 0)], group="m_row/facade", name="ca")
+
+_win = box(3.0, 0.26, 2.35, z0=0) | mat("glass_residential", color=(0.19, 0.29, 0.39), metallic=0.16, roughness=0.08, emissive=(0.18, 0.14, 0.08))
+wins_f = inst(_win, at=[
+  (-6.8, 5.62, 4.15), (0.0, 5.02, 4.15), (5.2, 5.62, 4.15),
+  (-6.8, 5.62, 7.25), (0.0, 5.02, 7.25), (5.2, 5.62, 7.25),
+  (-6.8, 5.62, 10.35), (0.0, 5.02, 10.35), (5.2, 5.62, 10.35)
+], group="m_row/wins", name="wf")
+wins_b = inst(_win, at=[
+  (-6.0, -5.82, 4.15), (0, -5.82, 4.15), (6.0, -5.82, 4.15),
+  (-6.0, -5.82, 7.25), (0, -5.82, 7.25), (6.0, -5.82, 7.25),
+  (-6.0, -5.82, 10.35), (0, -5.82, 10.35), (6.0, -5.82, 10.35)
+], group="m_row/wins", name="wb")
+
+# Protruding modern balconies with glass railings
+_bslab = box(3.6, 1.4, 0.22, z0=0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.76)
+_brail = box(3.5, 0.08, 1.0, z0=0.22) | move(0, 0.65, 0) | mat("glass_railing", color=(0.48, 0.68, 0.78), roughness=0.08, alpha=0.70)
+b_slabs = inst(_bslab, at=[(-6.8, 6.1, 7.05), (0, 5.6, 10.15), (5.2, 6.1, 7.05)], group="m_row/balc", name="bs")
+b_rails = inst(_brail, at=[(-6.8, 6.1, 7.05), (0, 5.6, 10.15), (5.2, 6.1, 7.05)], group="m_row/balc", name="br")
+
+# === ROOFTOP TERRACE, PRIVACY SCREENS, PERGOLA & SOLAR ===
+roof_cap = box(18.0, 11.6, 0.38, z0=12.96) | move(0, -0.1, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.78) | group("m_row/roof")
+roof_rail_f = box(17.6, 0.10, 1.05, z0=13.34) | move(0, 5.45, 0) | mat("glass_railing", color=(0.48, 0.68, 0.78), roughness=0.08, alpha=0.70) | group("m_row/roof")
+perg_posts = inst(box(0.18, 0.18, 2.3, z0=13.34) | mat("steel_dark", color=(0.16, 0.18, 0.21), metallic=0.84, roughness=0.26), at=[(-7.8, 1.2, 0), (-4.2, 1.2, 0), (-7.8, 4.6, 0), (-4.2, 4.6, 0), (4.2, 1.2, 0), (7.8, 1.2, 0), (4.2, 4.6, 0), (7.8, 4.6, 0)], group="m_row/roof", name="pp")
+_pslat = box(3.8, 0.14, 0.14, z0=15.58) | mat("wood_cedar", color=(0.62, 0.40, 0.24), roughness=0.64)
+perg_slats = inst(_pslat, at=[(-6.0, 1.4 + i*0.62, 0) for i in range(6)] + [(6.0, 1.4 + i*0.62, 0) for i in range(6)], group="m_row/roof", name="psl")
+solars = inst(box(2.0, 1.3, 0.07) | rot(16, 0, 0) | mat("solar_panel", color=(0.08, 0.14, 0.28), metallic=0.65, roughness=0.18), at=[(-6.0, -3.2, 13.7), (0, -3.2, 13.7), (6.0, -3.2, 13.7)], group="m_row/roof", name="sol")

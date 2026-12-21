@@ -1,0 +1,63 @@
+# Tech Tree Player Asset (e3_plane / e3_aviation): Wide-Span Arched Aerospace Assembly Hangar & Control Tower (~44m x 32m x 24m)
+# Monumental steel-ribbed barrel-vault hangar, retracted giant doors, swept-wing twin-jet airliner rolling onto the tarmac & cantilevered flight-test ATC control tower!
+
+base_pad = box(44.6, 32.6, 0.45, z0=0) | mat("concrete_dark", color=(0.30, 0.32, 0.36), roughness=0.86) | group("hangar/base")
+
+# === WIDE-SPAN BARREL-VAULT AEROSPACE HANGAR (North-West X=-4.0, Y=+4.5) ===
+# Side structural support halls flanking the wide open aircraft bay
+side_west = box(3.4, 21.0, 10.2, z0=0.45) | move(-18.8, 4.5, 0) | mat("concrete_arch", color=(0.82, 0.84, 0.87), roughness=0.68) | group("hangar/shell")
+side_east = box(3.4, 21.0, 10.2, z0=0.45) | move(10.8, 4.5, 0) | mat("concrete_arch", color=(0.82, 0.84, 0.87), roughness=0.68) | group("hangar/shell")
+back_wall = box(28.0, 1.2, 10.2, z0=0.45) | move(-4.0, 14.3, 0) | mat("metal_corrugated", color=(0.56, 0.60, 0.65), metallic=0.60, roughness=0.42) | group("hangar/shell")
+back_tympanum_pts = [
+  (-14.0, 10.0), (-12.2, 13.0), (-8.3, 15.4), (-3.0, 16.6), (3.0, 16.6), (8.3, 15.4), (12.2, 13.0), (14.0, 10.0)
+]
+back_tympanum = extrude2d(back_tympanum_pts, 0, 1.2) | rot(90, 0, 0) | move(-4.0, 15.0, 0) | mat("metal_corrugated", color=(0.52, 0.56, 0.61), metallic=0.62, roughness=0.42) | group("hangar/shell")
+
+# Sculpted Arched Barrel-Vault Roof via extrude2d rotated into Y-axis span!
+arch_shell_pts = [
+  (-15.5, 10.0), (-13.5, 13.6), (-9.2, 16.4), (-3.4, 17.8), (3.4, 17.8), (9.2, 16.4), (13.5, 13.6), (15.5, 10.0),
+  (13.9, 10.0), (12.1, 13.0), (8.2, 15.4), (3.0, 16.6), (-3.0, 16.6), (-8.2, 15.4), (-12.1, 13.0), (-13.9, 10.0)
+]
+vault_roof = extrude2d(arch_shell_pts, 0, 21.4) | rot(90, 0, 0) | move(-4.0, 15.2, 0) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.76, roughness=0.30) | group("hangar/vault")
+
+# 5 Exposed Structural Arch Truss Ribs across the Barrel Vault
+arch_rib_pts = [
+  (-16.0, 10.0), (-13.9, 14.0), (-9.5, 16.9), (-3.5, 18.4), (3.5, 18.4), (9.5, 16.9), (13.9, 14.0), (16.0, 10.0),
+  (14.8, 10.0), (12.9, 13.4), (8.8, 16.0), (3.2, 17.3), (-3.2, 17.3), (-8.8, 16.0), (-12.9, 13.4), (-14.8, 10.0)
+]
+_rib = extrude2d(arch_rib_pts, 0, 0.85) | rot(90, 0, 0) | mat("industrial_blue", color=(0.14, 0.42, 0.76), roughness=0.38)
+vault_ribs = inst(_rib, at=[(-4.0, y, 0) for y in [-5.4, -0.2, 5.0, 10.2, 15.2]], group="hangar/vault", name="vr")
+
+# Retracted Multi-Leaf Sliding Hangar Blast Doors flanking the Open Mouth!
+door_w = box(5.4, 0.95, 10.2, z0=0.45) | move(-14.6, -5.6, 0) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38) | group("hangar/doors")
+door_e = box(5.4, 0.95, 10.2, z0=0.45) | move(6.6, -5.6, 0) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38) | group("hangar/doors")
+hangar_glow = box(22.0, 0.45, 0.35, z0=10.2) | move(-4.0, -5.7, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("hangar/doors")
+
+# === SWEPT-WING TWIN-JET COMMERCIAL AIRLINER EMERGING FROM HANGAR (Centered X=-4.0, Y=-4.5) ===
+# Fuselage pointing South (-Y) onto the Tarmac Apron!
+fuselage = cyl(1.45, 16.5, segs=16, axis="y") | move(-4.0, -3.5, 3.2) | mat("plaster_white", color=(0.95, 0.96, 0.98), roughness=0.26) | group("hangar/jet")
+nose_cone = cone(1.45, 0.25, 3.8, segs=16, z0=0) | rot(90, 0, 0) | move(-4.0, -11.6, 3.2) | mat("plaster_white", color=(0.95, 0.96, 0.98), roughness=0.26) | group("hangar/jet")
+tail_cone = cone(1.45, 0.32, 4.2, segs=16, z0=0) | rot(-90, 0, 0) | move(-4.0, 4.6, 3.2) | mat("plaster_white", color=(0.95, 0.96, 0.98), roughness=0.26) | group("hangar/jet")
+
+# Swept Main Wings (Left & Right via clean swept extrude2d!)
+wing_l = extrude2d([(0.0, -2.0), (0.0, 2.0), (-10.8, 5.2), (-10.8, 3.8)], 0, 0.38) | move(-4.0, -4.6, 2.45) | mat("steel_silver", color=(0.82, 0.85, 0.89), metallic=0.72, roughness=0.26) | group("hangar/jet")
+wing_r = extrude2d([(0.0, -2.0), (0.0, 2.0), (10.8, 5.2), (10.8, 3.8)], 0, 0.38) | move(-4.0, -4.6, 2.45) | mat("steel_silver", color=(0.82, 0.85, 0.89), metallic=0.72, roughness=0.26) | group("hangar/jet")
+
+# Vertical Tail Fin & Horizontal Stabilizers
+tail_fin = extrude2d([(0.0, 0.0), (4.0, 0.0), (5.4, 4.4), (3.4, 4.4)], 0, 0.36) | rot(90, 0, 90) | move(-4.18, 2.6, 4.2) | mat("industrial_blue", color=(0.14, 0.42, 0.78), roughness=0.32) | group("hangar/jet")
+hstab = extrude2d([(-4.0, 2.0), (4.0, 2.0), (3.6, 0.8), (-3.6, 0.8)], 0, 0.28) | move(-4.0, 5.0, 3.4) | mat("steel_silver", color=(0.82, 0.85, 0.89), metallic=0.72, roughness=0.26) | group("hangar/jet")
+
+# Twin Underwing Turbofan Nacelles & Landing Gear Struts
+_eng = cyl(0.72, 2.6, segs=12, axis="y") | mat("steel_dark", color=(0.24, 0.28, 0.34), metallic=0.84, roughness=0.24)
+jet_engines = inst(_eng, at=[(-7.8, -4.2, 1.9), (-0.2, -4.2, 1.9)], group="hangar/jet", name="je")
+gear_struts = inst(cyl(0.20, 2.2, segs=8, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(-4.0, -10.5, 0), (-6.2, -3.2, 0), (-1.8, -3.2, 0)], group="hangar/jet", name="lg")
+
+# === FLIGHT-TEST ATC CONTROL TOWER & RADOME (East Wing X=+17.5, Y=-3.0, H=24.5m!) ===
+atc_shaft = box(4.8, 4.8, 17.5, z0=0.45) | move(17.5, -3.0, 0) | mat("concrete_arch", color=(0.84, 0.86, 0.88), roughness=0.66) | group("hangar/atc")
+atc_neck = box(3.6, 3.6, 1.8, z0=17.95) | move(17.5, -3.0, 0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.30) | group("hangar/atc")
+atc_cab = loft([
+  (19.75, [(-2.6, -2.6), (2.6, -2.6), (2.6, 2.6), (-2.6, 2.6)]),
+  (22.65, [(-3.6, -3.6), (3.6, -3.6), (3.6, 3.6), (-3.6, 3.6)]),
+]) | move(17.5, -3.0, 0) | mat("glass_office", color=(0.14, 0.30, 0.46), metallic=0.76, roughness=0.10) | group("hangar/atc")
+atc_roof = box(7.8, 7.8, 0.75, z0=22.65) | move(17.5, -3.0, 0) | mat("concrete_arch", color=(0.86, 0.88, 0.90), roughness=0.58) | group("hangar/atc")
+atc_radome = sphere(1.25, segs=12, rings=8) | move(17.5, -3.0, 24.4) | mat("plaster_white", color=(0.95, 0.96, 0.98), roughness=0.30) | group("hangar/atc")

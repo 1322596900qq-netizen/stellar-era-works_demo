@@ -1,0 +1,49 @@
+# Central Park Modern Lakeside Waterfront Pavilion & Amphitheater (~14m x 12m x 6.8m)
+# Floating sculpted timber-and-steel roof canopy, stepped granite seating amphitheater, slatted cedar screen & warm evening under-eave glow
+
+# === STEPPED WATERFRONT GRANITE AMPHITHEATER DECK (0 - 1.3m) ===
+deck_step1 = box(14.4, 12.2, 0.42, z0=0) | bevel("top_rim", 0.08) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.76) | group("pavilion/deck")
+deck_step2 = box(12.2, 9.6, 0.42, z0=0.42) | move(0, -0.8, 0) | bevel("top_rim", 0.06) | mat("stone_limestone", color=(0.82, 0.79, 0.73), roughness=0.72) | group("pavilion/deck")
+deck_wood = box(10.8, 7.8, 0.16, z0=0.84) | move(0, -1.0, 0) | mat("wood_cedar", color=(0.64, 0.42, 0.25), roughness=0.65) | group("pavilion/deck")
+
+# Curved front lakeside stone seating tiers (+Y)
+seat_tier1 = box(12.6, 1.1, 0.45, z0=0.42) | move(0, 4.8, 0) | mat("wood_cedar", color=(0.62, 0.40, 0.24), roughness=0.66) | group("pavilion/deck")
+
+# === SLENDER PAIRED ARCHITECTURAL STEEL COLUMNS & CEDAR SHADE SCREEN ===
+_col = cyl(0.18, 4.4, segs=12, z0=0) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.86, roughness=0.24)
+cols = inst(_col, at=[
+  (-5.0, -4.2, 1.0), (-4.4, -4.2, 1.0),
+  (4.4, -4.2, 1.0), (5.0, -4.2, 1.0),
+  (-5.0, 2.2, 1.0), (5.0, 2.2, 1.0)
+], group="pavilion/cols", name="pcol")
+
+# Sculptural vertical cedar slat windbreak wall along back (-Y)
+_slat = box(0.14, 0.34, 4.35, z0=1.0) | mat("wood_cedar", color=(0.62, 0.39, 0.22), roughness=0.64)
+back_slats = inst(_slat, at=[(-4.0 + i*0.50, -4.2, 0) for i in range(17)], group="pavilion/screen", name="bslat")
+
+# Warm recessed café/info counter niche nestled in center back
+counter_base = box(3.6, 1.2, 1.15, z0=1.0) | move(0, -2.6, 0) | mat("concrete_dark", color=(0.26, 0.28, 0.32), roughness=0.76) | group("pavilion/niche")
+counter_top = box(3.8, 1.4, 0.12, z0=2.15) | move(0, -2.6, 0) | mat("stone_limestone", color=(0.86, 0.84, 0.79), roughness=0.65) | group("pavilion/niche")
+
+# === FLOATING SCULPTURAL CANTILEVERED PAVILION ROOF (5.35m - 6.85m) ===
+# Tapered origami-edged floating wing roof!
+roof_wing = loft([
+  (5.35, [(-6.8, -5.6), (6.8, -5.6), (7.4, 4.8), (-7.4, 4.8)]),
+  (5.95, [(-7.4, -6.0), (7.4, -6.0), (8.2, 5.6), (-8.2, 5.6)]),
+  (6.55, [(-5.6, -4.4), (5.6, -4.4), (6.0, 4.2), (-6.0, 4.2)])
+]) | mat("plaster_white", color=(0.94, 0.93, 0.91), roughness=0.56) | group("pavilion/roof")
+
+# Warm cedar acoustic ceiling underside + golden linear ambient LED cove!
+roof_soffit = box(13.2, 9.8, 0.16, z0=5.22) | move(0, -0.4, 0) | mat("wood_cedar", color=(0.64, 0.42, 0.24), roughness=0.64) | group("pavilion/roof")
+eave_led_f = box(14.8, 0.18, 0.14, z0=5.82) | move(0, 5.45, 0) | mat("neon_amber", color=(1.0, 0.78, 0.36), emissive=(0.98, 0.74, 0.30), roughness=0.2) | group("pavilion/roof")
+eave_led_b = box(13.8, 0.18, 0.14, z0=5.82) | move(0, -5.85, 0) | mat("neon_amber", color=(1.0, 0.78, 0.36), emissive=(0.98, 0.74, 0.30), roughness=0.2) | group("pavilion/roof")
+
+# Central open rectangular skylight oculus frame
+oculus_frame = box(5.4, 3.4, 0.42, z0=6.45) | move(0, -0.2, 0) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.86, roughness=0.24) | group("pavilion/roof")
+oculus_glass = box(4.9, 2.9, 0.16, z0=6.78) | move(0, -0.2, 0) | mat("glass_skylight", color=(0.44, 0.68, 0.80), metallic=0.14, roughness=0.06) | group("pavilion/roof")
+
+# Modern park bollard lamps flanking amphitheater steps
+_bpost = cyl(0.12, 0.95, segs=12, z0=0) | mat("steel_dark", color=(0.16, 0.18, 0.21), metallic=0.84, roughness=0.26)
+_bhead = cyl(0.11, 0.22, segs=12, z0=0) | mat("neon_amber", color=(1.0, 0.82, 0.42), emissive=(1.0, 0.78, 0.34), roughness=0.2)
+bollards_p = inst(_bpost, at=[(-6.4, 5.4, 0.42), (6.4, 5.4, 0.42), (-6.4, -5.4, 0.42), (6.4, -5.4, 0.42)], group="pavilion/lamps", name="bp")
+bollards_h = inst(_bhead, at=[(-6.4, 5.4, 1.37), (6.4, 5.4, 1.37), (-6.4, -5.4, 1.37), (6.4, -5.4, 1.37)], group="pavilion/lamps", name="bh")

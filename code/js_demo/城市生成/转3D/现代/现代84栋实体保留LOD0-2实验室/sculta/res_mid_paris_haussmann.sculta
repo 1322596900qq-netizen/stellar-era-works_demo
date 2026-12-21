@@ -1,0 +1,63 @@
+# Tier-3 Mid-Density 6F Paris Haussmann Boulevard Block (~24m x 16m x 22.8m)
+# Iconic Parisian Lutetian ashlar limestone facade, rusticated ground retail arcades, 2F & 5F continuous wrought-iron balconies (balcon filant), French windows & zinc Mansard roof with dormers!
+
+base_pad = box(24.6, 16.6, 0.30, z0=0) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.76) | group("paris/base")
+
+# === RUSTICATED GROUND FLOOR & MEZZANINE SHOPS (0.30m - 5.2m) ===
+gf_stone = box(23.6, 15.2, 4.9, z0=0.30) | mat("stone_limestone", color=(0.80, 0.77, 0.70), roughness=0.72) | group("paris/gf")
+_gf_win = box(2.6, 0.26, 3.6, z0=0.65) | mat("glass_retail", color=(0.30, 0.44, 0.54), metallic=0.14, roughness=0.06, emissive=(0.24, 0.20, 0.12))
+gf_wins_f = inst(_gf_win, at=[(-9.0 + i*3.6, 7.62, 0) for i in range(6)], group="paris/gf", name="gwf")
+gf_wins_b = inst(_gf_win, at=[(-9.0 + i*3.6, -7.62, 0) for i in range(6)], group="paris/gf", name="gwb")
+
+# Grand central wooden carriage porte-cochère arch entrance
+porte = box(2.8, 0.32, 3.8, z0=0.30) | move(0, 7.64, 0) | mat("wood_cedar", color=(0.40, 0.24, 0.15), roughness=0.64) | group("paris/gf")
+
+# === NOBLE FLOORS 2F - 5F IN CREAM LUTETIAN LIMESTONE (5.2m - 18.6m) ===
+main_body = box(23.6, 15.2, 13.4, z0=5.2) | mat("stone_limestone", color=(0.86, 0.82, 0.74), roughness=0.68) | group("paris/body")
+
+# Classic Horizontal Molded Cornice Stringcourses + Continuous 2F & 5F Balcon Filant!
+belt_2f = box(24.8, 16.4, 0.38, z0=5.20) | bevel("outer_rim", 0.08) | mat("stone_limestone", color=(0.88, 0.85, 0.78), roughness=0.66) | group("paris/cornices")
+rail_2f_f = box(24.6, 0.09, 1.05, z0=5.58) | move(0, 8.12, 0) | mat("steel_dark", color=(0.14, 0.16, 0.19), metallic=0.84, roughness=0.28) | group("paris/cornices")
+rail_2f_b = box(24.6, 0.09, 1.05, z0=5.58) | move(0, -8.12, 0) | mat("steel_dark", color=(0.14, 0.16, 0.19), metallic=0.84, roughness=0.28) | group("paris/cornices")
+
+belt_5f = box(24.8, 16.4, 0.38, z0=15.0) | bevel("outer_rim", 0.08) | mat("stone_limestone", color=(0.88, 0.85, 0.78), roughness=0.66) | group("paris/cornices")
+rail_5f_f = box(24.6, 0.09, 1.05, z0=15.38) | move(0, 8.12, 0) | mat("steel_dark", color=(0.14, 0.16, 0.19), metallic=0.84, roughness=0.28) | group("paris/cornices")
+rail_5f_b = box(24.6, 0.09, 1.05, z0=15.38) | move(0, -8.12, 0) | mat("steel_dark", color=(0.14, 0.16, 0.19), metallic=0.84, roughness=0.28) | group("paris/cornices")
+
+top_cornice = box(24.6, 16.2, 0.58, z0=18.35) | bevel("outer_rim", 0.10) | mat("stone_limestone", color=(0.88, 0.85, 0.78), roughness=0.66) | group("paris/cornices")
+
+# Tall Parisian French Casement Windows with Molded Stone Pediments (7 bays x 4 floors front & back!)
+_fwin = box(1.55, 0.24, 2.35, z0=0) | mat("glass_residential", color=(0.19, 0.29, 0.39), metallic=0.16, roughness=0.08, emissive=(0.18, 0.15, 0.09))
+_fped = box(1.85, 0.34, 0.26, z0=0) | mat("stone_limestone", color=(0.89, 0.86, 0.80), roughness=0.64)
+_xs7 = [-9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6]
+_wf_pts = [(x, 7.62, 5.75) for x in _xs7] + [(x, 7.62, 9.0) for x in _xs7] + [(x, 7.62, 12.25) for x in _xs7] + [(x, 7.62, 15.5) for x in _xs7]
+_wb_pts = [(x, -7.62, 5.75) for x in _xs7] + [(x, -7.62, 9.0) for x in _xs7] + [(x, -7.62, 12.25) for x in _xs7] + [(x, -7.62, 15.5) for x in _xs7]
+_pf_pts = [(x, 7.68, 8.11) for x in _xs7] + [(x, 7.68, 11.36) for x in _xs7] + [(x, 7.68, 14.61) for x in _xs7] + [(x, 7.68, 17.86) for x in _xs7]
+wins_f = inst(_fwin, at=_wf_pts, group="paris/wins", name="wf")
+wins_b = inst(_fwin, at=_wb_pts, group="paris/wins", name="wb")
+peds_f = inst(_fped, at=_pf_pts, group="paris/wins", name="pf")
+
+# Side elevation windows (4 bays x 4 floors)
+_swin = box(0.24, 1.55, 2.35, z0=0) | mat("glass_residential", color=(0.19, 0.29, 0.39), metallic=0.16, roughness=0.08, emissive=(0.16, 0.14, 0.08))
+_ys4 = [-5.1, -1.7, 1.7, 5.1]
+_wsl = [(-11.82, y, 5.75) for y in _ys4] + [(-11.82, y, 9.0) for y in _ys4] + [(-11.82, y, 12.25) for y in _ys4] + [(-11.82, y, 15.5) for y in _ys4]
+_wsr = [(11.82, y, 5.75) for y in _ys4] + [(11.82, y, 9.0) for y in _ys4] + [(11.82, y, 12.25) for y in _ys4] + [(11.82, y, 15.5) for y in _ys4]
+wins_s = inst(_swin, at=_wsl + _wsr, group="paris/wins", name="ws")
+
+# === ICONIC SLOPED BLUE-GREY ZINC MANSARD ROOF (6F ATTIC) WITH DORMERS & CHIMNEYS ===
+mansard = loft([
+  (18.93, [(-11.9, -7.7), (11.9, -7.7), (11.9, 7.7), (-11.9, 7.7)]),
+  (22.15, [(-10.2, -5.8), (10.2, -5.8), (10.2, 5.8), (-10.2, 5.8)])
+]) | mat("concrete_dark", color=(0.30, 0.34, 0.40), metallic=0.45, roughness=0.48) | group("paris/roof")
+
+roof_cap = box(20.6, 11.8, 0.25, z0=22.15) | mat("steel_silver", color=(0.56, 0.60, 0.66), metallic=0.52, roughness=0.46) | group("paris/roof")
+
+# Mansard dormer windows along front & back
+_dorm = box(1.65, 1.4, 2.05, z0=19.25) | mat("stone_limestone", color=(0.86, 0.83, 0.77), roughness=0.68)
+_dwin = box(1.25, 0.24, 1.55, z0=19.45) | mat("glass_residential", color=(0.20, 0.30, 0.40), metallic=0.16, roughness=0.08, emissive=(0.19, 0.15, 0.09))
+dormers_f = inst(_dorm, at=[(x, 6.75, 0) for x in [-9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6]], group="paris/roof", name="dmf")
+dwins_f = inst(_dwin, at=[(x, 7.46, 0) for x in [-9.6, -6.4, -3.2, 0, 3.2, 6.4, 9.6]], group="paris/roof", name="dwf")
+dormers_b = inst(_dorm, at=[(x, -6.75, 0) for x in [-6.4, 0, 6.4]], group="paris/roof", name="dmb")
+
+# Terracotta Parisian chimney stacks crowning the roof ridge
+chimneys = inst(box(1.4, 0.9, 1.85, z0=22.4) | mat("brick_warm", color=(0.66, 0.40, 0.30), roughness=0.82), at=[(-7.6, -2.8, 0), (0, -2.8, 0), (7.6, -2.8, 0), (-7.6, 2.8, 0), (7.6, 2.8, 0)], group="paris/roof", name="ch")

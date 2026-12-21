@@ -47,8 +47,9 @@
       const fy = yStart + f * floorH + floorH * 0.52;
       // 层间水平腰线
       if (opts.withLedge !== false) {
-        parts.push({ geo: box(w + 0.14, 0.12, d + 0.14, cx, yStart + f * floorH, cz), color: ledgeCol });
+        parts.push({ geo: box(w + 0.14, 0.12, d + 0.14, cx, yStart + f * floorH, cz), color: ledgeCol, role: 'ledge' });
       }
+      const bandBase = `${cx.toFixed(1)}_${cz.toFixed(1)}_${f}`;
       // 前后立面窗格 (+Z / -Z)
       const stepW = (w * 0.84) / Math.max(1, colsW);
       const winW = stepW * 0.62;
@@ -57,9 +58,10 @@
         for (const sz of [-1, 1]) {
           const wz = cz + sz * (d * 0.5 + 0.04);
           const isWarm = ((f * 7 + c * 3 + (sz > 0 ? 1 : 0)) % 5 === 0);
-          parts.push({ geo: box(winW, winH, 0.08, wx, fy, wz), color: isWarm ? warmGlass : glassCol });
+          const face = sz > 0 ? 'pz' : 'nz';
+          parts.push({ geo: box(winW, winH, 0.08, wx, fy, wz), color: isWarm ? warmGlass : glassCol, role: 'window', face, bandKey: `${bandBase}_${face}` });
           // 窗台板
-          parts.push({ geo: box(winW + 0.10, 0.09, 0.16, wx, fy - winH * 0.54, wz + sz * 0.03), color: frameCol });
+          parts.push({ geo: box(winW + 0.10, 0.09, 0.16, wx, fy - winH * 0.54, wz + sz * 0.03), color: frameCol, role: 'sill' });
         }
       }
       // 左右立面窗格 (+X / -X)
@@ -70,8 +72,9 @@
         for (const sx of [-1, 1]) {
           const wx = cx + sx * (w * 0.5 + 0.04);
           const isWarm = ((f * 5 + c * 11 + (sx > 0 ? 2 : 0)) % 6 === 0);
-          parts.push({ geo: box(0.08, winH, winD, wx, fy, wz), color: isWarm ? warmGlass : glassCol });
-          parts.push({ geo: box(0.16, 0.09, winD + 0.10, wx + sx * 0.03, fy - winH * 0.54, wz), color: frameCol });
+          const face = sx > 0 ? 'px' : 'nx';
+          parts.push({ geo: box(0.08, winH, winD, wx, fy, wz), color: isWarm ? warmGlass : glassCol, role: 'window', face, bandKey: `${bandBase}_${face}` });
+          parts.push({ geo: box(0.16, 0.09, winD + 0.10, wx + sx * 0.03, fy - winH * 0.54, wz), color: frameCol, role: 'sill' });
         }
       }
     }
@@ -106,11 +109,11 @@
     for (let i = 0; i < 2; i++) {
       const hx = cx + w * 0.22;
       const hz = cz - d * 0.16 + i * (d * 0.32);
-      parts.push({ geo: box(w * 0.18, 0.42, d * 0.20, hx, yTop + 0.21, hz), color: hvacCol });
-      parts.push({ geo: cyl(w * 0.06, w * 0.06, 0.10, 8, hx, yTop + 0.44, hz), color: pipeCol });
+      parts.push({ geo: box(w * 0.18, 0.42, d * 0.20, hx, yTop + 0.21, hz), color: hvacCol, role: 'micro' });
+      parts.push({ geo: cyl(w * 0.06, w * 0.06, 0.10, 8, hx, yTop + 0.44, hz), color: pipeCol, role: 'micro' });
     }
     if (opts.withAntenna) {
-      parts.push({ geo: cyl(0.03, 0.06, 1.8, 6, cx - w * 0.16, yTop + mh + 0.9, cz - d * 0.12), color: pipeCol });
+      parts.push({ geo: cyl(0.03, 0.06, 1.8, 6, cx - w * 0.16, yTop + mh + 0.9, cz - d * 0.12), color: pipeCol, role: 'micro' });
     }
   }
 
@@ -121,25 +124,8 @@
     const { srgb, mergeColoredParts } = window.Diorama3D;
     const catalog = [];
 
-    const partMetric = (g) => {
-      if (!g.boundingBox) g.computeBoundingBox();
-      const s = new THREE.Vector3();
-      g.boundingBox.getSize(s);
-      return (s.x + 0.05) * (s.y + 0.05) * (s.z + 0.05);
-    };
-    const countTris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
-
     const register = (id, name, category, dims, details, parts, matKey = 'cityClay', cityScale = 1.0) => {
-      const geoHigh = mergeColoredParts(parts);
-      const ranked = parts.map((item, idx) => ({ item, idx, vol: partMetric(item.geo) }));
-      const byVol = ranked.slice().sort((a, b) => b.vol - a.vol);
-      const medKeep = new Set(byVol.slice(0, Math.max(3, Math.ceil(parts.length * 0.55))).map(x => x.idx));
-      const lowKeep = new Set(byVol.slice(0, Math.max(2, Math.ceil(parts.length * 0.24))).map(x => x.idx));
-      const medParts = parts.filter((_, idx) => medKeep.has(idx));
-      const lowParts = parts.filter((_, idx) => lowKeep.has(idx));
-      const geoMed = mergeColoredParts(medParts);
-      const geoLow = mergeColoredParts(lowParts);
-
+      const lods = window.Diorama3D.ModernLOD6.buildSixTierLODs(id, category, parts, matKey);
       catalog.push({
         id,
         name,
@@ -147,12 +133,8 @@
         dims,
         details,
         partCount: parts.length,
-        geo: geoHigh,
-        lods: {
-          high: { geo: geoHigh, partCount: parts.length, triangles: Math.round(countTris(geoHigh)) },
-          medium: { geo: geoMed, partCount: medParts.length, triangles: Math.round(countTris(geoMed)) },
-          low: { geo: geoLow, partCount: lowParts.length, triangles: Math.round(countTris(geoLow)) },
-        },
+        geo: lods.lod0.geo,
+        lods,
         matKey,
         cityScale,
       });

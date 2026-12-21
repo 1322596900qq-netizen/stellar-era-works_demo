@@ -1,0 +1,40 @@
+# Tech Tree Player Asset (e3_med): Sterile Organic Pharmaceutical & Bio-Reactor Plant (~34m x 24m x 18m)
+# Decoupled cleanly from chip fabs! Clinical white-ceramic cleanroom lab, glazed R&D synthesis atrium, 6 polished stainless conical bio-fermenter reactors with catwalk & vaccine cold-chain bay!
+
+base_pad = box(34.6, 24.6, 0.45, z0=0) | mat("concrete_dark", color=(0.30, 0.32, 0.36), roughness=0.84) | group("pharma/base")
+
+# === CLINICAL WHITE-CERAMIC STERILE CLEANROOM & R&D SYNTHESIS WING (West Zone X=-6.5, Y=+2) ===
+clean_lab = box(18.4, 16.4, 10.6, z0=0.45) | move(-6.5, 2.0, 0) | mat("plaster_white", color=(0.94, 0.95, 0.97), roughness=0.40) | group("pharma/lab")
+lab_trim = box(18.8, 16.8, 0.85, z0=10.6) | move(-6.5, 2.0, 0) | mat("industrial_blue", color=(0.12, 0.48, 0.78), roughness=0.34) | group("pharma/lab")
+lab_hygiene = box(18.9, 16.9, 0.28, z0=10.1) | move(-6.5, 2.0, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.14) | group("pharma/lab")
+
+# Glazed R&D Synthesis Atrium protruding on South-West corner!
+atrium_gl = box(10.6, 5.2, 8.6, z0=0.45) | move(-10.2, -7.8, 0) | mat("glass_office", color=(0.16, 0.34, 0.48), metallic=0.72, roughness=0.12) | group("pharma/atrium")
+atrium_roof = box(11.2, 5.8, 0.65, z0=9.05) | move(-10.2, -7.8, 0) | mat("plaster_white", color=(0.94, 0.95, 0.97), roughness=0.38) | group("pharma/atrium")
+# Medical Cross Roof Emblem on Cleanroom Penthouse!
+penthouse = box(9.8, 7.6, 3.2, z0=11.05) | move(-6.5, 2.0, 0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.80, roughness=0.28) | group("pharma/roof")
+med_cross_a = box(3.4, 1.0, 0.25, z0=14.25) | move(-6.5, 2.0, 0) | mat("industrial_red", color=(0.88, 0.18, 0.18), roughness=0.32) | group("pharma/roof")
+med_cross_b = box(1.0, 3.4, 0.25, z0=14.25) | move(-6.5, 2.0, 0) | mat("industrial_red", color=(0.88, 0.18, 0.18), roughness=0.32) | group("pharma/roof")
+# HEPA Air Handling Units & Sterile Exhaust Stack
+_hepa = box(3.2, 2.2, 1.8, z0=11.05) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.82, roughness=0.26)
+hepas = inst(_hepa, at=[(-13.4, 6.2, 0), (-13.4, -2.2, 0)], group="pharma/roof", name="hp")
+
+# === OUTDOOR BATTERY OF 6 POLISHED STAINLESS BIO-FERMENTER REACTOR VESSELS (East Zone X=+7..+15, Y=+2) ===
+_ferm_cyl = cyl(1.75, 8.8, segs=16, z0=3.4) | mat("steel_silver", color=(0.84, 0.87, 0.91), metallic=0.90, roughness=0.18)
+_ferm_cone = cone(0.42, 1.75, 2.2, segs=16, z0=1.2) | mat("steel_silver", color=(0.84, 0.87, 0.91), metallic=0.90, roughness=0.18)
+_ferm_dome = sphere(1.75, segs=14, rings=8) | mat("steel_silver", color=(0.84, 0.87, 0.91), metallic=0.90, roughness=0.18)
+_ferm_leg = cyl(0.18, 3.4, segs=8, z0=0.45) | mat("steel_dark", color=(0.22, 0.24, 0.28), metallic=0.84, roughness=0.28)
+ferm_pts = [(7.4, -3.2, 0), (13.4, -3.2, 0), (7.4, 2.0, 0), (13.4, 2.0, 0), (7.4, 7.2, 0), (13.4, 7.2, 0)]
+ferm_cyls = inst(_ferm_cyl, at=ferm_pts, group="pharma/reactors", name="fc")
+ferm_cones = inst(_ferm_cone, at=ferm_pts, group="pharma/reactors", name="fn")
+ferm_domes = inst(_ferm_dome, at=[(x, y, 12.2) for (x, y, _) in ferm_pts], group="pharma/reactors", name="fd")
+ferm_legs = inst(_ferm_leg, at=[(x + 1.35, y, 0) for (x, y, _) in ferm_pts] + [(x - 1.35, y, 0) for (x, y, _) in ferm_pts], group="pharma/reactors", name="fl")
+
+# Elevated Stainless Sanitary Catwalk & Process Piping Manifold linking Reactors -> Cleanroom!
+catwalk = box(10.2, 14.4, 0.35, z0=9.4) | move(10.4, 2.0, 0) | mat("steel_dark", color=(0.24, 0.26, 0.30), metallic=0.80, roughness=0.34) | group("pharma/reactors")
+bio_pipe_1 = tube([(2.6, 2.0, 10.6), (13.4, 2.0, 10.6)], r=0.32) | mat("steel_silver", color=(0.86, 0.89, 0.93), metallic=0.92, roughness=0.16) | group("pharma/pipes")
+bio_pipe_2 = tube([(10.4, -3.2, 10.6), (10.4, 7.2, 10.6)], r=0.32) | mat("steel_silver", color=(0.86, 0.89, 0.93), metallic=0.92, roughness=0.16) | group("pharma/pipes")
+
+# Refrigerated Vaccine & Cold-Chain Dispatch Bay (South-East)
+cold_bay = box(11.6, 5.2, 5.8, z0=0.45) | move(8.6, -8.8, 0) | mat("concrete_arch", color=(0.86, 0.89, 0.92), roughness=0.52) | group("pharma/cold")
+cold_glow = box(11.8, 5.4, 0.30, z0=5.8) | move(8.6, -8.8, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.14) | group("pharma/cold")

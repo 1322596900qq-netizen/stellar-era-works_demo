@@ -1,0 +1,40 @@
+# Civic Public Service Landmark: Modern Metropolitan Arena & Sports Stadium (~48m x 38m x 22m)
+# Sculptural elliptical bowl with glowing perimeter LED curtain fins, sweeping tension-ring roof shell, sunken lush green football pitch, tiered grandstands & 4 floodlight pylons!
+
+# === STADIUM PLAZA BASE & SUNKEN GREEN SPORTS PITCH ===
+plaza_pad = box(48.8, 38.8, 0.40, z0=0) | mat("stone_plaza", color=(0.60, 0.62, 0.66), roughness=0.76) | group("stadium/base")
+pitch_green = box(26.4, 17.6, 0.22, z0=0.40) | mat("foliage_green", color=(0.24, 0.58, 0.26), roughness=0.84) | group("stadium/pitch")
+pitch_line_c = box(0.24, 17.4, 0.04, z0=0.62) | mat("plaster_white", color=(0.95, 0.95, 0.95), roughness=0.50) | group("stadium/pitch")
+pitch_circle = pipe(3.2, 2.95, 0.04, segs=16, z0=0.62) | mat("plaster_white", color=(0.95, 0.95, 0.95), roughness=0.50) | group("stadium/pitch")
+
+# === ELLIPTICAL STADIUM BOWL & TIERED GRANDSTANDS ===
+def ellip(rx, ry) = [(rx*cos(i*2*pi/24), ry*sin(i*2*pi/24)) for i in range(24)]
+
+# Outer sculpted architectural shell (with hollow interior opening for the open-air pitch!)
+outer_shell = extrude2d(ellip(23.2, 18.2), 0.40, 14.2, holes=[ellip(14.8, 10.6)]) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.58) | group("stadium/bowl")
+
+# Tiered spectator seating steps descending toward the green pitch!
+tier_1 = extrude2d(ellip(18.6, 13.8), 0.40, 4.4, holes=[ellip(15.2, 10.8)]) | mat("industrial_blue", color=(0.18, 0.42, 0.72), roughness=0.68) | group("stadium/seating")
+tier_2 = extrude2d(ellip(21.4, 16.4), 4.4, 9.6, holes=[ellip(17.6, 12.8)]) | mat("industrial_blue", color=(0.14, 0.36, 0.64), roughness=0.68) | group("stadium/seating")
+
+# Dramatic Glowing Stadium Perimeter LED Ribbon + Vertical Architectural Facade Ribs!
+led_ribbon = extrude2d(ellip(23.5, 18.5), 11.4, 12.4, holes=[ellip(22.9, 17.9)]) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.18, 0.92, 1.0), roughness=0.16) | group("stadium/facade")
+led_ribbon2 = extrude2d(ellip(23.4, 18.4), 5.6, 6.2, holes=[ellip(22.9, 17.9)]) | mat("neon_magenta", color=(1.0, 0.22, 0.65), emissive=(1.0, 0.20, 0.62), roughness=0.16) | group("stadium/facade")
+
+_srib = box(0.45, 1.15, 14.0, z0=0.40) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.86, roughness=0.24)
+facade_ribs = inst(_srib, at=[(23.3*cos(i*2*pi/24), 18.3*sin(i*2*pi/24), 0) for i in range(24)], rot=[(0, 0, i*15 + 90) for i in range(24)], group="stadium/facade", name="sr")
+
+# === SWEEPING CANTILEVERED TRANSLUCENT CANOPY ROOF RING (Z = 14.2m .. 17.8m) ===
+roof_outer = extrude2d(ellip(24.2, 19.2), 14.2, 15.6, holes=[ellip(13.6, 9.4)]) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52) | group("stadium/roof")
+roof_glass = extrude2d(ellip(18.0, 13.6), 15.6, 16.0, holes=[ellip(13.4, 9.2)]) | mat("glass_skylight", color=(0.44, 0.68, 0.82), roughness=0.06, alpha=0.76) | group("stadium/roof")
+
+# Iconic Twin Sweeping Steel Structural Arch Trusses Spanning the Stadium Roof!
+_arch_s = [(21.0*cos(i*pi/14), 7.8*sin(i*pi/14)) for i in range(15)] + [(20.1*cos((14-i)*pi/14), 7.0*sin((14-i)*pi/14)) for i in range(15)]
+arch_n = extrude2d(_arch_s, -0.45, 0.45) | rot(90, 0, 0) | move(0, 10.6, 14.8) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.90, roughness=0.20) | group("stadium/arches")
+arch_s = extrude2d(_arch_s, -0.45, 0.45) | rot(90, 0, 0) | move(0, -10.6, 14.8) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.90, roughness=0.20) | group("stadium/arches")
+
+# 4 Corner Stadium Floodlight Towers with Glowing Light Arrays!
+_ftow = box(0.95, 0.95, 22.8, z0=0.40) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.86, roughness=0.26)
+_fhead = box(3.6, 0.55, 2.2, z0=21.2) | mat("neon_white", color=(1.0, 0.99, 0.96), emissive=(0.96, 0.96, 0.92), roughness=0.16)
+flood_poles = inst(_ftow, at=[(-19.5, 14.5, 0), (19.5, 14.5, 0), (-19.5, -14.5, 0), (19.5, -14.5, 0)], group="stadium/lights", name="fp")
+flood_heads = inst(_fhead, at=[(-19.5, 14.5, 0), (19.5, 14.5, 0), (-19.5, -14.5, 0), (19.5, -14.5, 0)], rot=[(0, 0, -35), (0, 0, 35), (0, 0, 35), (0, 0, -35)], group="stadium/lights", name="fh")

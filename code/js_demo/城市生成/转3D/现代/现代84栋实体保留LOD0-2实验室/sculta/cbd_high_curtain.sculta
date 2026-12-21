@@ -1,0 +1,81 @@
+# CBD High-Density Neo-Modern Curtain Wall Tower (~24m x 24m x 76m)
+# Chamfered octagonal glass skyscraper with crisp mullion fins, recessed glowing sky-lobby, tapered crown, helipad & twin telemetry spires
+
+# === BASE PLAZA & GRAND PODIUM (0 - 8.6m) ===
+plaza_base = box(24.8, 24.8, 0.5, z0=0) | bevel("top_rim", 0.15) | mat("stone_plaza", color=(0.60, 0.62, 0.66), roughness=0.75) | group("cbd_high/plaza")
+
+_p_pts = [(-11.0, -8.4), (-8.4, -11.0), (8.4, -11.0), (11.0, -8.4), (11.0, 8.4), (8.4, 11.0), (-8.4, 11.0), (-11.0, 8.4)]
+podium_glass = extrude2d(_p_pts, 0.5, 7.8) | mat("glass_retail", color=(0.24, 0.42, 0.54), metallic=0.2, roughness=0.06, emissive=(0.14, 0.18, 0.22)) | group("cbd_high/podium")
+podium_cap = extrude2d([(-11.8, -9.0), (-9.0, -11.8), (9.0, -11.8), (11.8, -9.0), (11.8, 9.0), (9.0, 11.8), (-9.0, 11.8), (-11.8, 9.0)], 7.8, 8.6) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.75) | group("cbd_high/podium")
+
+# Podium perimeter colonnade columns (z0=0 so grounded cleanly at z=0.5!)
+_pcol = cyl(0.38, 7.3, segs=16, z0=0) | mat("steel_silver", color=(0.76, 0.79, 0.83), metallic=0.88, roughness=0.22)
+pcols_f = inst(_pcol, at=[(-7.2 + i*3.6, 11.3, 0.5) for i in range(5)], group="cbd_high/podium_cols", name="pcf")
+pcols_b = inst(_pcol, at=[(-7.2 + i*3.6, -11.3, 0.5) for i in range(5)], group="cbd_high/podium_cols", name="pcb")
+pcols_l = inst(_pcol, at=[(-11.3, -7.2 + i*3.6, 0.5) for i in range(5)], group="cbd_high/podium_cols", name="pcl")
+pcols_r = inst(_pcol, at=[(11.3, -7.2 + i*3.6, 0.5) for i in range(5)], group="cbd_high/podium_cols", name="pcr")
+
+entry_canopy = box(11.6, 4.4, 0.36, z0=5.4) | move(0, 12.6, 0) | bevel("outer_rim", 0.08) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.85, roughness=0.24) | group("cbd_high/canopy")
+entry_glow = box(10.8, 3.6, 0.10, z0=5.34) | move(0, 12.6, 0) | mat("neon_cyan", color=(0.25, 0.88, 1.0), emissive=(0.20, 0.85, 1.0), roughness=0.2) | group("cbd_high/canopy")
+
+# === LOWER SHAFT (Z = 8.6m - 37.4m, 8 floors @ 3.6m) ===
+_lo_pts = [(-9.8, -7.4), (-7.4, -9.8), (7.4, -9.8), (9.8, -7.4), (9.8, 7.4), (7.4, 9.8), (-7.4, 9.8), (-9.8, 7.4)]
+shaft_lo_glass = extrude2d(_lo_pts, 8.6, 37.35) | mat("glass_office", color=(0.14, 0.28, 0.44), metallic=0.28, roughness=0.07) | group("cbd_high/shaft_lo")
+
+_sp_lo_pts = [(-10.15, -7.65), (-7.65, -10.15), (7.65, -10.15), (10.15, -7.65), (10.15, 7.65), (7.65, 10.15), (-7.65, 10.15), (-10.15, 7.65)]
+_sp_lo = extrude2d(_sp_lo_pts, 0, 0.52) | mat("steel_silver", color=(0.72, 0.76, 0.82), metallic=0.84, roughness=0.26)
+spandrels_lo = inst(_sp_lo, at=[(0, 0, 8.6 + 3.6*(i+1) - 0.52) for i in range(8)], group="cbd_high/spandrels", name="splo")
+
+_vfin_lo_fb = box(0.22, 0.72, 28.8, z0=8.6) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.85, roughness=0.26)
+vfins_lo_f = inst(_vfin_lo_fb, at=[(-6.4 + i*1.6, 10.0, 0) for i in range(9)], group="cbd_high/fins", name="vlo_f")
+vfins_lo_b = inst(_vfin_lo_fb, at=[(-6.4 + i*1.6, -10.0, 0) for i in range(9)], group="cbd_high/fins", name="vlo_b")
+
+_vfin_lo_lr = box(0.72, 0.22, 28.8, z0=8.6) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.85, roughness=0.26)
+vfins_lo_l = inst(_vfin_lo_lr, at=[(-10.0, -6.4 + i*1.6, 0) for i in range(9)], group="cbd_high/fins", name="vlo_l")
+vfins_lo_r = inst(_vfin_lo_lr, at=[(10.0, -6.4 + i*1.6, 0) for i in range(9)], group="cbd_high/fins", name="vlo_r")
+
+_mcol_lo = box(0.95, 0.95, 28.8, z0=8.6) | rot(0, 0, 45) | mat("steel_silver", color=(0.78, 0.81, 0.86), metallic=0.88, roughness=0.22)
+mcols_lo = inst(_mcol_lo, at=[(-8.8, -8.8, 0), (8.8, -8.8, 0), (8.8, 8.8, 0), (-8.8, 8.8, 0)], group="cbd_high/mcols", name="mclo")
+
+# === RECESSED SKY-LOBBY REFUGE FLOOR (Z = 37.4m - 41.2m) ===
+skylobby_core = extrude2d([(-8.0, -6.0), (-6.0, -8.0), (6.0, -8.0), (8.0, -6.0), (8.0, 6.0), (6.0, 8.0), (-6.0, 8.0), (-8.0, 6.0)], 37.4, 41.2) | mat("glass_retail", color=(0.30, 0.48, 0.62), metallic=0.2, roughness=0.06, emissive=(0.18, 0.22, 0.28)) | group("cbd_high/skylobby")
+skylobby_ring = extrude2d([(-10.1, -7.6), (-7.6, -10.1), (7.6, -10.1), (10.1, -7.6), (10.1, 7.6), (7.6, 10.1), (-7.6, 10.1), (-10.1, 7.6)], 37.4, 37.75) | mat("neon_cyan", color=(0.20, 0.88, 1.0), emissive=(0.18, 0.85, 1.0), roughness=0.2) | group("cbd_high/skylobby")
+_sl_col = cyl(0.36, 3.8, segs=12, z0=0) | mat("steel_silver", color=(0.80, 0.83, 0.88), metallic=0.9, roughness=0.2)
+skylobby_cols = inst(_sl_col, at=[(-8.7, -8.7, 37.4), (8.7, -8.7, 37.4), (8.7, 8.7, 37.4), (-8.7, 8.7, 37.4), (0, 9.6, 37.4), (0, -9.6, 37.4), (9.6, 0, 37.4), (-9.6, 0, 37.4)], group="cbd_high/skylobby", name="slc")
+
+# === UPPER SETBACK SHAFT (Z = 41.2m - 63.6m, 6 floors @ 3.6m) ===
+_hi_pts = [(-8.6, -6.4), (-6.4, -8.6), (6.4, -8.6), (8.6, -6.4), (8.6, 6.4), (6.4, 8.6), (-6.4, 8.6), (-8.6, 6.4)]
+shaft_hi_glass = extrude2d(_hi_pts, 41.2, 63.55) | mat("glass_office", color=(0.16, 0.34, 0.50), metallic=0.30, roughness=0.06) | group("cbd_high/shaft_hi")
+
+_sp_hi_pts = [(-8.95, -6.65), (-6.65, -8.95), (6.65, -8.95), (8.95, -6.65), (8.95, 6.65), (6.65, 8.95), (-6.65, 8.95), (-8.95, 6.65)]
+_sp_hi = extrude2d(_sp_hi_pts, 0, 0.48) | mat("steel_silver", color=(0.75, 0.79, 0.84), metallic=0.86, roughness=0.24)
+spandrels_hi = inst(_sp_hi, at=[(0, 0, 41.2 + 3.6*(i+1) - 0.48) for i in range(6)], group="cbd_high/spandrels", name="sphi")
+
+_vfin_hi_fb = box(0.20, 0.65, 22.4, z0=41.2) | mat("metal_bronze", color=(0.72, 0.58, 0.40), metallic=0.84, roughness=0.26)
+vfins_hi_f = inst(_vfin_hi_fb, at=[(-5.6 + i*1.6, 8.82, 0) for i in range(8)], group="cbd_high/fins", name="vhi_f")
+vfins_hi_b = inst(_vfin_hi_fb, at=[(-5.6 + i*1.6, -8.82, 0) for i in range(8)], group="cbd_high/fins", name="vhi_b")
+_vfin_hi_lr = box(0.65, 0.20, 22.4, z0=41.2) | mat("metal_bronze", color=(0.72, 0.58, 0.40), metallic=0.84, roughness=0.26)
+vfins_hi_l = inst(_vfin_hi_lr, at=[(-8.82, -5.6 + i*1.6, 0) for i in range(8)], group="cbd_high/fins", name="vhi_l")
+vfins_hi_r = inst(_vfin_hi_lr, at=[(8.82, -5.6 + i*1.6, 0) for i in range(8)], group="cbd_high/fins", name="vhi_r")
+
+# === SCULPTURAL CROWN, GLOWING RING, HELIPAD & TWIN MASTS ===
+crown_shell = loft([
+  (63.6, [(-8.8, -6.6), (-6.6, -8.8), (6.6, -8.8), (8.8, -6.6), (8.8, 6.6), (6.6, 8.8), (-6.6, 8.8), (-8.8, 6.6)]),
+  (68.2, [(-7.4, -5.5), (-5.5, -7.4), (5.5, -7.4), (7.4, -5.5), (7.4, 5.5), (5.5, 7.4), (-5.5, 7.4), (-7.4, 5.5)])
+]) | mat("steel_dark", color=(0.15, 0.18, 0.23), metallic=0.86, roughness=0.24) | group("cbd_high/crown")
+
+crown_led_band = loft([
+  (67.9, [(-7.55, -5.65), (-5.65, -7.55), (5.65, -7.55), (7.55, -5.65), (7.55, 5.65), (5.65, 7.55), (-5.65, 7.55), (-7.55, 5.65)]),
+  (68.45, [(-7.42, -5.55), (-5.55, -7.42), (5.55, -7.42), (7.42, -5.55), (7.42, 5.55), (5.55, 7.42), (-5.55, 7.42), (-7.42, 5.55)])
+]) | mat("neon_cyan", color=(0.20, 0.92, 1.0), emissive=(0.18, 0.90, 1.0), roughness=0.2) | group("cbd_high/crown")
+
+helipad_ped = cyl(5.5, 0.55, segs=24, z0=68.2) | mat("concrete_dark", color=(0.26, 0.28, 0.32), roughness=0.78) | group("cbd_high/helipad")
+helipad_ring = pipe(5.2, 4.8, 0.12, z0=68.75) | mat("industrial_yellow", color=(0.94, 0.72, 0.14), roughness=0.4) | group("cbd_high/helipad")
+helipad_h1 = box(0.45, 3.6, 0.08, z0=68.76) | move(-1.3, 0, 0) | mat("industrial_yellow", color=(0.94, 0.72, 0.14), roughness=0.4) | group("cbd_high/helipad")
+helipad_h2 = box(0.45, 3.6, 0.08, z0=68.76) | move(1.3, 0, 0) | mat("industrial_yellow", color=(0.94, 0.72, 0.14), roughness=0.4) | group("cbd_high/helipad")
+helipad_h3 = box(2.6, 0.45, 0.08, z0=68.76) | mat("industrial_yellow", color=(0.94, 0.72, 0.14), roughness=0.4) | group("cbd_high/helipad")
+
+mast1 = cone(0.32, 0.06, 8.2, segs=12, z0=68.2) | move(-5.2, -5.2, 0) | mat("steel_silver", color=(0.82, 0.85, 0.90), metallic=0.92, roughness=0.18) | group("cbd_high/masts")
+mast2 = cone(0.26, 0.05, 6.4, segs=12, z0=68.2) | move(5.2, -5.2, 0) | mat("steel_silver", color=(0.82, 0.85, 0.90), metallic=0.92, roughness=0.18) | group("cbd_high/masts")
+beacon1 = sphere(0.22, segs=12) | move(-5.2, -5.2, 76.5) | mat("neon_magenta", color=(1.0, 0.2, 0.35), emissive=(1.0, 0.18, 0.30), roughness=0.2) | group("cbd_high/masts")
+beacon2 = sphere(0.18, segs=12) | move(5.2, -5.2, 74.7) | mat("neon_magenta", color=(1.0, 0.2, 0.35), emissive=(1.0, 0.18, 0.30), roughness=0.2) | group("cbd_high/masts")

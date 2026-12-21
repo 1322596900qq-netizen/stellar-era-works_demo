@@ -1,0 +1,34 @@
+# Tech Tree Player Asset (e2_boiler / e2_power1): Coal/Oil Thermal Power Plant & HV Substation (~34m x 24m x 36m)
+# Towering steel-clad boiler house with inclined coal conveyor, stepped turbine generator hall, electrostatic precipitator, twin red-and-white striped smokestacks & HV switchyard!
+
+base_pad = box(34.6, 24.6, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.86) | group("thermal/base")
+
+# === MASSIVE BOILER HOUSE & STEAM GENERATOR TOWER (Center-West) ===
+boiler_house = box(16.6, 13.8, 17.6, z0=0.45) | move(-6.4, 2.8, 0) | mat("metal_corrugated", color=(0.48, 0.52, 0.56), metallic=0.62, roughness=0.44) | group("thermal/boiler")
+boiler_band = box(17.0, 14.2, 1.1, z0=16.2) | move(-6.4, 2.8, 0) | mat("industrial_red", color=(0.80, 0.22, 0.16), roughness=0.40) | group("thermal/boiler")
+boiler_butts = inst(box(0.55, 0.65, 17.6, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(-14.2 + i*3.9, 9.85, 0) for i in range(5)], group="thermal/boiler", name="bb")
+
+# Stepped Steam Turbine-Generator Hall (South of Boiler House)
+turbine_hall = box(16.6, 8.6, 10.6, z0=0.45) | move(-6.4, -7.2, 0) | mat("brick_warm", color=(0.62, 0.36, 0.28), roughness=0.80) | group("thermal/turbine")
+turbine_wins = inst(box(2.4, 0.24, 5.2, z0=3.6) | mat("glass_office", color=(0.20, 0.36, 0.48), roughness=0.08, emissive=(0.18, 0.16, 0.12)), at=[(-12.0 + i*3.7, -11.52, 0) for i in range(4)], group="thermal/turbine", name="tw")
+
+# Inclined Coal Feed Conveyor Belt rising into Boiler Bunkers (West)
+coal_conv = box(11.4, 2.0, 1.8) | rot(0, -36, 0) | move(-15.2, 2.8, 10.6) | mat("industrial_yellow", color=(0.90, 0.66, 0.14), roughness=0.42) | group("thermal/coal")
+
+# === ELECTROSTATIC PRECIPITATOR & TWIN RED-AND-WHITE STRIPED SMOKESTACKS (East) ===
+precip = box(8.6, 11.4, 9.6, z0=0.45) | move(6.4, 3.2, 0) | mat("steel_silver", color=(0.72, 0.75, 0.79), metallic=0.76, roughness=0.34) | group("thermal/stacks")
+
+_stk = cone(1.65, 0.85, 34.8, segs=16, z0=0.45) | mat("concrete_arch", color=(0.78, 0.80, 0.82), roughness=0.74)
+_sband_r = cyl(1.25, 3.2, segs=16, z0=23.0) | mat("industrial_red", color=(0.84, 0.20, 0.16), roughness=0.40)
+_sband_w = cyl(1.12, 3.2, segs=16, z0=26.2) | mat("plaster_white", color=(0.93, 0.93, 0.91), roughness=0.48)
+_sband_r2 = cyl(1.00, 3.2, segs=16, z0=29.4) | mat("industrial_red", color=(0.84, 0.20, 0.16), roughness=0.40)
+stacks = inst(_stk, at=[(13.8, 6.2, 0), (13.8, -0.4, 0)], group="thermal/stacks", name="st")
+sbr1 = inst(_sband_r, at=[(13.8, 6.2, 0), (13.8, -0.4, 0)], group="thermal/stacks", name="sr1")
+sbw = inst(_sband_w, at=[(13.8, 6.2, 0), (13.8, -0.4, 0)], group="thermal/stacks", name="sw")
+sbr2 = inst(_sband_r2, at=[(13.8, 6.2, 0), (13.8, -0.4, 0)], group="thermal/stacks", name="sr2")
+
+# === HIGH-VOLTAGE TRANSFORMER & SUBSTATION GANTRY YARD (South-East) ===
+_hv_tx = box(3.2, 2.4, 3.4, z0=0.45) | mat("steel_silver", color=(0.74, 0.78, 0.82), metallic=0.80, roughness=0.30)
+hv_txs = inst(_hv_tx, at=[(5.6, -7.8, 0), (10.6, -7.8, 0)], group="thermal/hv", name="tx")
+hv_towers = inst(box(0.38, 0.38, 9.6, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(3.6, -10.8, 0), (8.2, -10.8, 0), (12.8, -10.8, 0)], group="thermal/hv", name="ht")
+hv_cross = box(10.6, 0.38, 0.45, z0=9.4) | move(8.2, -10.8, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28) | group("thermal/hv")

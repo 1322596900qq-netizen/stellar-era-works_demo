@@ -1,0 +1,67 @@
+# Unique Transport Landmark: Ship-to-Shore (STS) Container Gantry Crane (~18m x 40m x 34m)
+# Iconic port red-and-white portal bogies, massive A-frame box-girder legs, cantilevered ocean boom, tension stay cables, trolley cab & suspended shipping container!
+
+# === QUAY RAIL BOGIES & LOWER PORTAL FRAME (0 - 11m) ===
+# 4 Heavy rail-mounted bogie trucks running along X quay rails (Y=-8 landside, Y=+8 waterside)
+_bogie = box(4.8, 1.6, 1.35, z0=0) | bevel("top_rim", 0.15) | mat("concrete_dark", color=(0.22, 0.24, 0.28), roughness=0.72)
+bogies = inst(_bogie, at=[(-6.8, -7.8, 0), (6.8, -7.8, 0), (-6.8, 7.8, 0), (6.8, 7.8, 0)], group="crane/bogies", name="bog")
+
+# Steel portal sill beams connecting paired bogies along X
+sill_land = box(16.6, 1.3, 1.25, z0=1.35) | move(0, -7.8, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.40, roughness=0.38) | group("crane/portal")
+sill_sea = box(16.6, 1.3, 1.25, z0=1.35) | move(0, 7.8, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.40, roughness=0.38) | group("crane/portal")
+
+# Massive 4 main vertical-tapered box-girder portal legs (rising to Z=22m!)
+_leg = box(1.4, 1.4, 20.6, z0=2.6) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.42, roughness=0.36)
+legs = inst(_leg, at=[(-6.6, -7.8, 0), (6.6, -7.8, 0), (-6.6, 7.8, 0), (6.6, 7.8, 0)], group="crane/legs", name="leg")
+
+# Portal horizontal cross-tie beams at Z=11.5m (truck clearance height!) & Z=21.8m
+tie_lo_l = box(1.2, 15.6, 1.2, z0=11.4) | move(-6.6, 0, 0) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.52) | group("crane/portal")
+tie_lo_r = box(1.2, 15.6, 1.2, z0=11.4) | move(6.6, 0, 0) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.52) | group("crane/portal")
+tie_hi_l = box(1.4, 16.4, 1.5, z0=21.6) | move(-6.6, 0, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.42, roughness=0.36) | group("crane/portal")
+tie_hi_r = box(1.4, 16.4, 1.5, z0=21.6) | move(6.6, 0, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.42, roughness=0.36) | group("crane/portal")
+cross_land = box(13.8, 1.2, 1.2, z0=11.4) | move(0, -7.8, 0) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.52) | group("crane/portal")
+cross_sea = box(13.8, 1.2, 1.2, z0=11.4) | move(0, 7.8, 0) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.52) | group("crane/portal")
+
+# === UPPER A-FRAME APEX TOWER & MACHINERY HOUSE (22m - 34m) ===
+# Sloping A-frame upper legs converging to Z=34m apex beam!
+aframe_l1 = tube([(-6.6, -7.8, 22.8), (-6.6, 2.2, 33.8)], r=0.55) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.50) | group("crane/aframe")
+aframe_l2 = tube([(-6.6, 7.8, 22.8), (-6.6, 2.2, 33.8)], r=0.55) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.50) | group("crane/aframe")
+aframe_r1 = tube([(6.6, -7.8, 22.8), (6.6, 2.2, 33.8)], r=0.55) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.50) | group("crane/aframe")
+aframe_r2 = tube([(6.6, 7.8, 22.8), (6.6, 2.2, 33.8)], r=0.55) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.50) | group("crane/aframe")
+apex_beam = box(15.2, 1.4, 1.4, z0=33.2) | move(0, 2.2, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.42, roughness=0.36) | group("crane/aframe")
+
+# Elevated Winch Machinery House (white industrial corrugated enclosure atop portal!)
+mach_house = box(11.6, 9.2, 4.2, z0=23.0) | move(0, -1.8, 0) | bevel("top_rim", 0.12) | mat("plaster_white", color=(0.91, 0.91, 0.89), roughness=0.58) | group("crane/machinery")
+mach_stripe = box(11.8, 9.4, 0.65, z0=25.8) | move(0, -1.8, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.40, roughness=0.38) | group("crane/machinery")
+
+# === MASSIVE CANTILEVERED OCEAN BOOM GIRDER (Y = -15.5m landside .. +24.5m waterside!) ===
+boom_l = box(1.15, 40.0, 1.75, z0=21.2) | move(-3.4, 4.5, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.42, roughness=0.36) | group("crane/boom")
+boom_r = box(1.15, 40.0, 1.75, z0=21.2) | move(3.4, 4.5, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.42, roughness=0.36) | group("crane/boom")
+_boom_tie = box(6.8, 0.65, 0.65, z0=22.4) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.50)
+boom_ties = inst(_boom_tie, at=[(0, -14.0 + i*4.2, 0) for i in range(10)], group="crane/boom", name="btie")
+
+# Diagonal High-Tensile Steel Forestay & Backstay Cables from Apex to Boom!
+stay_f1 = tube([(-6.4, 2.2, 33.8), (-3.4, 22.8, 22.8)], r=0.16) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.90, roughness=0.22) | group("crane/cables")
+stay_f2 = tube([(6.4, 2.2, 33.8), (3.4, 22.8, 22.8)], r=0.16) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.90, roughness=0.22) | group("crane/cables")
+stay_m1 = tube([(-6.4, 2.2, 33.8), (-3.4, 14.0, 22.8)], r=0.14) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.90, roughness=0.22) | group("crane/cables")
+stay_m2 = tube([(6.4, 2.2, 33.8), (3.4, 14.0, 22.8)], r=0.14) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.90, roughness=0.22) | group("crane/cables")
+stay_b1 = tube([(-6.4, 2.2, 33.8), (-3.4, -14.2, 22.8)], r=0.18) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.90, roughness=0.22) | group("crane/cables")
+stay_b2 = tube([(6.4, 2.2, 33.8), (3.4, -14.2, 22.8)], r=0.18) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.90, roughness=0.22) | group("crane/cables")
+
+# === TRAVELING TROLLEY, OPERATOR CAB & SUSPENDED 40FT SHIPPING CONTAINER ===
+trolley = box(7.8, 3.8, 1.1, z0=20.1) | move(0, 15.5, 0) | mat("industrial_yellow", color=(0.94, 0.70, 0.14), metallic=0.38, roughness=0.38) | group("crane/trolley")
+op_cab = box(2.4, 2.8, 2.0, z0=18.2) | move(0, 15.5, 0) | mat("glass_office", color=(0.18, 0.36, 0.50), metallic=0.24, roughness=0.08, emissive=(0.16, 0.22, 0.26)) | group("crane/trolley")
+
+# 4 Vertical hoist cables lowering down to yellow container spreader!
+_hoist = cyl(0.08, 6.2, segs=8, z0=0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.88, roughness=0.26)
+hoist_cables = inst(_hoist, at=[(-2.8, 14.4, 13.9), (2.8, 14.4, 13.9), (-2.8, 16.6, 13.9), (2.8, 16.6, 13.9)], group="crane/spreader", name="hc")
+
+spreader = box(12.2, 2.6, 0.72, z0=13.2) | move(0, 15.5, 0) | mat("industrial_yellow", color=(0.94, 0.70, 0.14), metallic=0.38, roughness=0.38) | group("crane/spreader")
+
+# Suspended 40ft Ribbed Blue Maritime ISO Container!
+container_body = box(12.0, 2.44, 2.6, z0=10.55) | move(0, 15.5, 0) | mat("industrial_blue", color=(0.14, 0.40, 0.68), metallic=0.36, roughness=0.42) | group("crane/container")
+_crib = box(0.24, 2.54, 2.3, z0=10.7) | mat("industrial_blue", color=(0.11, 0.34, 0.60), metallic=0.38, roughness=0.44)
+container_ribs = inst(_crib, at=[(-5.4 + i*1.08, 15.5, 0) for i in range(11)], group="crane/container", name="crib")
+
+# Aviation red warning beacon atop apex
+beacon = sphere(0.32, segs=12) | move(0, 2.2, 35.0) | mat("neon_magenta", color=(1.0, 0.18, 0.24), emissive=(1.0, 0.16, 0.22), roughness=0.18) | group("crane/aframe")

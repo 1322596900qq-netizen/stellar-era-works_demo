@@ -1,0 +1,40 @@
+# Tier-4 High-Density 20F Modern European Point Residential Tower (~20m x 20m x 64m)
+# Slender chamfered point tower with ground colonnade, cantilevered corner winter-gardens, alternating champagne-gold privacy louvers & glowing crown lantern
+
+base_pad = box(20.8, 20.8, 0.40, z0=0) | mat("stone_plaza", color=(0.62, 0.64, 0.67), roughness=0.76) | group("pt_res/base")
+
+# Ground Colonnade Lobby (0.40m .. 5.8m)
+_oct_p = [(-9.4, -7.2), (-7.2, -9.4), (7.2, -9.4), (9.4, -7.2), (9.4, 7.2), (7.2, 9.4), (-7.2, 9.4), (-9.4, 7.2)]
+podium_glass = extrude2d([(-7.8, -6.0), (-6.0, -7.8), (6.0, -7.8), (7.8, -6.0), (7.8, 6.0), (6.0, 7.8), (-6.0, 7.8), (-7.8, 6.0)], 0.40, 5.2) | mat("glass_retail", color=(0.26, 0.42, 0.54), roughness=0.06, emissive=(0.20, 0.16, 0.10)) | group("pt_res/podium")
+podium_cap = extrude2d(_oct_p, 5.2, 5.85) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.68) | group("pt_res/podium")
+
+_pcol = cyl(0.36, 4.8, segs=10, z0=0.40) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.68)
+pcols = inst(_pcol, at=[(-7.0, 8.8, 0), (0, 9.0, 0), (7.0, 8.8, 0), (-7.0, -8.8, 0), (0, -9.0, 0), (7.0, -8.8, 0), (-9.0, 0, 0), (9.0, 0, 0)], group="pt_res/podium", name="pc")
+
+# === MAIN 18-FLOOR SLENDER CHAMFERED POINT TOWER (5.85m .. 59.85m, 18 floors @ 3.0m) ===
+_oct_core = [(-7.4, -5.2), (-5.2, -7.4), (5.2, -7.4), (7.4, -5.2), (7.4, 5.2), (5.2, 7.4), (-5.2, 7.4), (-7.4, 5.2)]
+tower_glass = extrude2d(_oct_core, 5.85, 59.70) | mat("glass_residential", color=(0.18, 0.29, 0.40), metallic=0.22, roughness=0.08) | group("pt_res/shaft")
+
+# Crisp champagne-white floor rings every floor!
+_oct_slab = [(-8.1, -5.7), (-5.7, -8.1), (5.7, -8.1), (8.1, -5.7), (8.1, 5.7), (5.7, 8.1), (-5.7, 8.1), (-8.1, 5.7)]
+_fslab = extrude2d(_oct_slab, 0, 0.32) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.62)
+fslabs = inst(_fslab, at=[(0, 0, 5.85 + 3.0*(i+1) - 0.32) for i in range(18)], group="pt_res/slabs", name="fs")
+
+# Protruding vertical bronze-gold architectural fins framing each facade
+_bfin_fb = box(0.20, 0.65, 54.0, z0=5.85) | mat("metal_bronze", color=(0.72, 0.56, 0.38), metallic=0.84, roughness=0.26)
+bfins_f = inst(_bfin_fb, at=[(-4.4 + i*2.2, 7.75, 0) for i in range(5)], group="pt_res/fins", name="bff")
+bfins_b = inst(_bfin_fb, at=[(-4.4 + i*2.2, -7.75, 0) for i in range(5)], group="pt_res/fins", name="bfb")
+_bfin_lr = box(0.65, 0.20, 54.0, z0=5.85) | mat("metal_bronze", color=(0.72, 0.56, 0.38), metallic=0.84, roughness=0.26)
+bfins_l = inst(_bfin_lr, at=[(-7.75, -4.4 + i*2.2, 0) for i in range(5)], group="pt_res/fins", name="bfl")
+bfins_r = inst(_bfin_lr, at=[(7.75, -4.4 + i*2.2, 0) for i in range(5)], group="pt_res/fins", name="bfr")
+
+# Corner protruding glass winter-garden loggias (every 3 floors!)
+_wg = box(2.4, 2.4, 2.65, z0=0) | rot(0, 0, 45) | mat("glass_railing", color=(0.48, 0.70, 0.80), roughness=0.08, alpha=0.68)
+wgs = inst(_wg, at=[(-6.6, 6.6, 8.85 + i*9.0) for i in range(6)] + [(6.6, 6.6, 11.85 + i*9.0) for i in range(5)] + [(6.6, -6.6, 8.85 + i*9.0) for i in range(6)] + [(-6.6, -6.6, 11.85 + i*9.0) for i in range(5)], group="pt_res/wintergardens", name="wg")
+
+# === ILLUMINATED ARCHITECTURAL PENTHOUSE LANTERN CROWN (59.85m .. 65.5m) ===
+crown_glass = extrude2d([(-5.8, -4.1), (-4.1, -5.8), (4.1, -5.8), (5.8, -4.1), (5.8, 4.1), (4.1, 5.8), (-4.1, 5.8), (-5.8, 4.1)], 59.85, 63.8) | mat("glass_retail", color=(0.28, 0.46, 0.60), roughness=0.06, emissive=(0.20, 0.18, 0.12)) | group("pt_res/crown")
+crown_ring = extrude2d([(-7.4, -5.2), (-5.2, -7.4), (5.2, -7.4), (7.4, -5.2), (7.4, 5.2), (5.2, 7.4), (-5.2, 7.4), (-7.4, 5.2)], 63.8, 64.5) | mat("plaster_white", color=(0.94, 0.93, 0.91), roughness=0.60) | group("pt_res/crown")
+crown_led = extrude2d([(-7.6, -5.35), (-5.35, -7.6), (5.35, -7.6), (7.6, -5.35), (7.6, 5.35), (5.35, 7.6), (-5.35, 7.6), (-7.6, 5.35)], 64.05, 64.30) | mat("neon_amber", color=(1.0, 0.80, 0.38), emissive=(0.96, 0.74, 0.30), roughness=0.2) | group("pt_res/crown")
+crown_cols = inst(box(0.42, 0.42, 3.95, z0=59.85) | mat("metal_bronze", color=(0.72, 0.56, 0.38), metallic=0.84, roughness=0.26), at=[(-6.0, 5.6, 0), (6.0, 5.6, 0), (6.0, -5.6, 0), (-6.0, -5.6, 0)], group="pt_res/crown", name="cc")
+spire = cyl(0.10, 4.5, segs=8, z0=64.5) | mat("steel_silver", color=(0.82, 0.85, 0.89), metallic=0.90, roughness=0.20) | group("pt_res/crown")

@@ -1,0 +1,46 @@
+# Tech Tree Player Asset (e3_crack): Catalytic & Steam Cracking Furnace Complex (~32m x 22m x 32m)
+# Row of radiant pyrolysis cracking furnaces with twin exhaust stacks, massive quench & ethylene fractionation columns, compressor deck, spherical olefin tanks & overhead pipe rack!
+
+base_pad = box(32.6, 22.6, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.86) | group("cracker/base")
+
+# === BANK OF 3 RADIANT STEAM PYROLYSIS CRACKING FURNACES (North-West, X = -13..+1, Y = +5) ===
+_furn_box = box(3.8, 6.2, 8.8, z0=2.2) | mat("metal_corrugated", color=(0.54, 0.58, 0.62), metallic=0.62, roughness=0.44)
+_furn_hood = loft([
+  (11.0, [(-1.9, -3.1), (1.9, -3.1), (1.9, 3.1), (-1.9, 3.1)]),
+  (14.2, [(-1.1, -1.6), (1.1, -1.6), (1.1, 1.6), (-1.1, 1.6)])
+]) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.34)
+_furn_stk = cyl(0.72, 12.6, segs=12, z0=14.2) | mat("steel_silver", color=(0.74, 0.78, 0.82), metallic=0.82, roughness=0.28)
+furnaces = inst(_furn_box, at=[(-11.2, 5.2, 0), (-6.2, 5.2, 0), (-1.2, 5.2, 0)], group="cracker/furnaces", name="fb")
+f_hoods = inst(_furn_hood, at=[(-11.2, 5.2, 0), (-6.2, 5.2, 0), (-1.2, 5.2, 0)], group="cracker/furnaces", name="fh")
+f_stacks = inst(_furn_stk, at=[(-11.2, 5.2, 0), (-6.2, 5.2, 0), (-1.2, 5.2, 0)], group="cracker/furnaces", name="fs")
+f_legs = inst(box(0.45, 5.8, 2.2, z0=0.45) | mat("concrete_arch", color=(0.70, 0.72, 0.75), roughness=0.80), at=[(-12.8, 5.2, 0), (-9.6, 5.2, 0), (-7.8, 5.2, 0), (-4.6, 5.2, 0), (-2.8, 5.2, 0), (0.4, 5.2, 0)], group="cracker/furnaces", name="fl")
+
+# Glowing thermal inspection windows on furnace firebox walls
+fglows = inst(box(2.4, 0.16, 1.1, z0=4.2) | mat("neon_amber", color=(1.0, 0.50, 0.14), emissive=(1.0, 0.46, 0.10), roughness=0.2), at=[(-11.2, 8.32, 0), (-6.2, 8.32, 0), (-1.2, 8.32, 0)], group="cracker/furnaces", name="fg")
+
+# === QUENCH & ETHYLENE/PROPYLENE FRACTIONATION COLUMNS (East Process Tower Deck) ===
+col_quench = cyl(2.2, 27.6, segs=18, z0=0.45) | move(7.6, 5.2, 0) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("cracker/towers")
+col_quench_top = sphere(2.2, segs=14, rings=8) | move(7.6, 5.2, 28.05) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("cracker/towers")
+col_eth = cyl(1.65, 29.8, segs=16, z0=0.45) | move(12.8, 4.8, 0) | mat("plaster_white", color=(0.91, 0.91, 0.89), roughness=0.48) | group("cracker/towers")
+col_eth_top = sphere(1.65, segs=14, rings=8) | move(12.8, 4.8, 30.25) | mat("plaster_white", color=(0.91, 0.91, 0.89), roughness=0.48) | group("cracker/towers")
+
+# Circular maintenance platforms & yellow handrails around cracking columns
+_ring = pipe(3.15, 2.22, 0.18, segs=18, z0=0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40)
+rings = inst(_ring, at=[(7.6, 5.2, 10.0), (7.6, 5.2, 18.0), (7.6, 5.2, 25.5)], group="cracker/towers", name="rg")
+rings2 = inst(pipe(2.55, 1.68, 0.18, segs=16, z0=0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40), at=[(12.8, 4.8, 12.0), (12.8, 4.8, 22.0), (12.8, 4.8, 28.5)], group="cracker/towers", name="rg2")
+
+# === CENTRAL MULTI-TIER OVERHEAD STEEL PIPE RACK & CRACKED-GAS COMPRESSOR HOUSE ===
+_prack = box(0.35, 3.6, 6.2, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28)
+pracks = inst(_prack, at=[(-11.0 + i*5.5, -0.4, 0) for i in range(5)], group="cracker/pipes", name="pr")
+pipe_1 = cyl(0.36, 26.8, segs=10, axis="x") | move(0, -1.2, 5.4) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("cracker/pipes")
+pipe_2 = cyl(0.32, 26.8, segs=10, axis="x") | move(0, -0.2, 5.4) | mat("industrial_red", color=(0.82, 0.22, 0.16), roughness=0.38) | group("cracker/pipes")
+pipe_3 = cyl(0.28, 26.8, segs=10, axis="x") | move(0, 0.8, 5.4) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.38) | group("cracker/pipes")
+
+# Cracked-Gas Compressor Hall (South-West) + Twin Olefin Pressure Spheres (South-East)
+comp_hall = box(12.4, 7.6, 6.4, z0=0.45) | move(-8.4, -6.4, 0) | mat("concrete_arch", color=(0.76, 0.78, 0.81), roughness=0.74) | group("cracker/comp")
+comp_stripe = box(12.7, 7.9, 0.72, z0=5.6) | move(-8.4, -6.4, 0) | mat("industrial_blue", color=(0.14, 0.42, 0.72), roughness=0.38) | group("cracker/comp")
+
+_sph = sphere(3.2, segs=18, rings=12) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.46)
+_sleg = cyl(0.26, 4.6, segs=8, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.82, roughness=0.28)
+spheres = inst(_sph, at=[(4.6, -6.4, 5.2), (11.8, -6.4, 5.2)], group="cracker/spheres", name="sp")
+slegs = inst(_sleg, at=[(4.6 + 2.8*cos(i*pi/2), -6.4 + 2.8*sin(i*pi/2), 0) for i in range(4)] + [(11.8 + 2.8*cos(i*pi/2), -6.4 + 2.8*sin(i*pi/2), 0) for i in range(4)], group="cracker/spheres", name="slg")

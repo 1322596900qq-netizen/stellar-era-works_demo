@@ -1,0 +1,44 @@
+# Tech Tree Player Asset (e4_fusion / e4_build4): Era 4 Superconducting Tokamak Fusion Power Core (~44m x 34m x 28m)
+# Sculpted cylindrical-domed Tokamak Reactor Hall with 12 external radial superconducting cryo-buttress ribs, plasma-cyan toroidal skylight crown, cryo-helium spheres & MHD turbine wing!
+
+base_pad = box(44.6, 34.6, 0.50, z0=0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.84) | group("fusion/base")
+
+# === MONUMENTAL SUPERCONDUCTING TOKAMAK REACTOR DOME (West-Center X=-7.0, Y=+1.5) ===
+tok_plinth = cyl(13.2, 4.4, segs=24, z0=0.50) | move(-7.0, 1.5, 0) | mat("steel_dark", color=(0.18, 0.20, 0.25), metallic=0.82, roughness=0.30) | group("fusion/reactor")
+tok_drum = cyl(11.6, 12.8, segs=24, z0=4.90) | move(-7.0, 1.5, 0) | mat("concrete_arch", color=(0.86, 0.88, 0.91), roughness=0.54) | group("fusion/reactor")
+
+# Sculpted Stepped Fusion Dome with Recessed Glowing Plasma-Cyan Toroidal Core Crown!
+tok_dome_prof = [
+  (0, 17.7), (11.6, 17.7), (10.6, 21.6), (8.2, 24.4), (5.2, 25.8),
+  (4.4, 25.8), (3.8, 23.6), (0, 23.6)
+]
+tok_dome = revolve(tok_dome_prof, segs=24) | move(-7.0, 1.5, 0) | mat("concrete_arch", color=(0.88, 0.90, 0.93), roughness=0.46) | group("fusion/reactor")
+plasma_crown = pipe(4.65, 3.65, 1.8, segs=24, z0=24.4) | move(-7.0, 1.5, 0) | mat("neon_cyan", color=(0.16, 0.94, 1.0), emissive=(0.16, 0.94, 1.0), roughness=0.12) | group("fusion/reactor")
+plasma_core_cap = cyl(3.65, 0.85, segs=24, z0=23.7) | move(-7.0, 1.5, 0) | mat("glass_skylight", color=(0.18, 0.66, 0.96), metallic=0.65, roughness=0.12) | group("fusion/reactor")
+equator_plasma = pipe(12.05, 11.55, 0.72, segs=24, z0=11.0) | move(-7.0, 1.5, 0) | mat("neon_cyan", color=(0.16, 0.94, 1.0), emissive=(0.16, 0.94, 1.0), roughness=0.12) | group("fusion/reactor")
+upper_ring = pipe(12.10, 11.50, 0.85, segs=24, z0=17.1) | move(-7.0, 1.5, 0) | mat("steel_dark", color=(0.18, 0.20, 0.25), metallic=0.84, roughness=0.26) | group("fusion/reactor")
+
+# 12 External Radial Superconducting Cryo-Buttress Fins embracing the Tokamak Dome!
+_rib_fin = extrude2d([(0.0, 0.0), (2.4, 0.0), (1.8, 13.5), (0.0, 18.2), (-0.4, 18.2), (-0.4, 0.0)], 0.72) | rot(90, 0, 0) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.84, roughness=0.24)
+tok_fins = inst(_rib_fin, at=[(-7.0 + 11.4*cos(i*pi/6), 1.5 + 11.4*sin(i*pi/6), 4.6) for i in range(12)], rot=[(0, 0, i*30) for i in range(12)], group="fusion/reactor", name="tf")
+
+# === HIGH-EFFICIENCY MHD / SUPERCRITICAL STEAM GENERATOR HALL (East Zone X=+13.5, Y=+4.0) ===
+gen_hall = box(14.8, 17.6, 12.6, z0=0.50) | move(13.5, 4.0, 0) | mat("steel_dark", color=(0.20, 0.22, 0.27), metallic=0.80, roughness=0.30) | group("fusion/gen")
+gen_roof_armor = box(15.2, 18.0, 1.2, z0=13.10) | move(13.5, 4.0, 0) | mat("concrete_arch", color=(0.86, 0.88, 0.91), roughness=0.52) | group("fusion/gen")
+gen_glow = box(15.3, 18.1, 0.35, z0=12.4) | move(13.5, 4.0, 0) | mat("neon_cyan", color=(0.16, 0.94, 1.0), emissive=(0.16, 0.94, 1.0), roughness=0.14) | group("fusion/gen")
+
+# Heavy Superconducting Busbar & Tritium-Blanket Coolant Conduits connecting Tokamak -> Generator Hall!
+conduit_n = tube([(3.6, 4.5, 9.6), (7.0, 4.5, 9.6)], r=0.85) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.88, roughness=0.20) | group("fusion/conduits")
+conduit_s = tube([(3.6, -1.5, 9.6), (7.0, -1.5, 9.6)], r=0.85) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.88, roughness=0.20) | group("fusion/conduits")
+
+# === LIQUID HELIUM CRYOGENIC SPHERES & SLEEK HEAT-REJECTION COOLING RINGS (South-East) ===
+_he_sph = sphere(2.8, segs=14, rings=8) | mat("plaster_white", color=(0.94, 0.96, 0.98), roughness=0.24)
+he_spheres = inst(_he_sph, at=[(10.2, -10.8, 4.2), (17.2, -10.8, 4.2)], group="fusion/cryo", name="hs")
+_he_leg = cyl(0.24, 3.8, segs=8, z0=0.50) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.84, roughness=0.28)
+he_legs = inst(_he_leg, at=[(10.2 + 2.2*cos(i*pi/2), -10.8 + 2.2*sin(i*pi/2), 0) for i in range(4)] + [(17.2 + 2.2*cos(i*pi/2), -10.8 + 2.2*sin(i*pi/2), 0) for i in range(4)], group="fusion/cryo", name="hl")
+
+# Sleek Rooftop Radiant Heat-Rejection Ring Arrays on Generator Hall!
+_cool_ring = pipe(3.0, 2.2, 1.8, segs=16, z0=14.3) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.84, roughness=0.24)
+_cool_glow = cyl(2.2, 0.30, segs=16, z0=15.6) | mat("neon_cyan", color=(0.16, 0.94, 1.0), emissive=(0.16, 0.94, 1.0), roughness=0.14)
+cool_rings = inst(_cool_ring, at=[(13.5, 0.0, 0), (13.5, 8.0, 0)], group="fusion/gen", name="cr")
+cool_glows = inst(_cool_glow, at=[(13.5, 0.0, 0), (13.5, 8.0, 0)], group="fusion/gen", name="cg")

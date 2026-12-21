@@ -1,0 +1,31 @@
+# Tech Tree Player Asset (e2_libattery / e3_solar): Utility Solar PV Tracker Farm & Lithium BESS Substation (~32m x 24m x 9m)
+# 16 angled utility-scale solar PV tracker arrays, 6 modular containerized Lithium BESS storage batteries with glowing cyan charge strips & grid inverter substation!
+
+base_pad = box(32.4, 24.4, 0.30, z0=0) | mat("stone_plaza", color=(0.56, 0.58, 0.60), roughness=0.84) | group("solar/base")
+
+# === 4 ROWS x 4 COLUMNS OF ANGLED UTILITY SOLAR PV TRACKER ARRAYS (North & West) ===
+_pv_post = cyl(0.14, 1.85, segs=8, z0=0.30) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.84, roughness=0.28)
+_pv_panel = box(5.4, 3.2, 0.12) | rot(24, 0, 0) | mat("solar_panel", color=(0.08, 0.16, 0.34), metallic=0.72, roughness=0.16)
+_pv_frame = box(5.6, 3.4, 0.08) | rot(24, 0, 0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.86, roughness=0.24)
+
+_pxs = [-12.0, -5.6, 0.8, 7.2]
+_pv_pts_post = [(x, 8.6, 0) for x in _pxs] + [(x, 3.6, 0) for x in _pxs] + [(x, -1.4, 0) for x in _pxs]
+_pv_pts_pan = [(x, 8.6, 2.25) for x in _pxs] + [(x, 3.6, 2.25) for x in _pxs] + [(x, -1.4, 2.25) for x in _pxs]
+pv_posts = inst(_pv_post, at=_pv_pts_post, group="solar/pv", name="pp")
+pv_panels = inst(_pv_panel, at=_pv_pts_pan, group="solar/pv", name="pn")
+pv_frames = inst(_pv_frame, at=[(x, y, z - 0.06) for (x, y, z) in _pv_pts_pan], group="solar/pv", name="pf")
+
+# === CONTAINERIZED LITHIUM BATTERY ENERGY STORAGE SYSTEM — BESS (South Row) ===
+_bess = box(5.2, 2.4, 2.8, z0=0.30) | mat("plaster_white", color=(0.92, 0.94, 0.95), roughness=0.52)
+_bess_led = box(4.6, 0.14, 0.24, z0=2.65) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16)
+_bess_fan = box(1.2, 1.4, 0.45, z0=3.10) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.32)
+
+bess_boxes = inst(_bess, at=[(-11.8, -8.4, 0), (-5.6, -8.4, 0), (0.6, -8.4, 0), (6.8, -8.4, 0)], group="solar/bess", name="bx")
+bess_leds = inst(_bess_led, at=[(-11.8, -9.62, 0), (-5.6, -9.62, 0), (0.6, -9.62, 0), (6.8, -9.62, 0)], group="solar/bess", name="bl")
+bess_fans = inst(_bess_fan, at=[(-11.8, -8.4, 0), (-5.6, -8.4, 0), (0.6, -8.4, 0), (6.8, -8.4, 0)], group="solar/bess", name="bf")
+
+# === GRID INVERTER & STEP-UP SUBSTATION HOUSE (East Strip) ===
+sub_house = box(4.8, 12.6, 4.4, z0=0.30) | move(13.0, 2.2, 0) | mat("concrete_arch", color=(0.80, 0.82, 0.85), roughness=0.72) | group("solar/sub")
+sub_stripe = box(5.0, 12.8, 0.55, z0=4.0) | move(13.0, 2.2, 0) | mat("foliage_green", color=(0.18, 0.62, 0.36), roughness=0.38) | group("solar/sub")
+hv_gantry = inst(box(0.32, 0.32, 8.2, z0=0.30) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(11.6, -8.4, 0), (14.8, -8.4, 0)], group="solar/sub", name="hg")
+hv_bar = box(3.8, 0.32, 0.36, z0=8.2) | move(13.2, -8.4, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28) | group("solar/sub")

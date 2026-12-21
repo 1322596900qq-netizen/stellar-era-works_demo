@@ -1,0 +1,37 @@
+# Commercial Hero: Shibuya 109 / Ginza Flagship Cylindrical Neon Department Store (~26m x 20m x 36m)
+# Iconic cylindrical glass-and-LED corner drum tower, triple-height glass atrium, oversized wraparound LED crown screen & massive glowing vertical blade pylons!
+
+base_pad = box(26.6, 20.6, 0.35, z0=0) | mat("stone_plaza", color=(0.60, 0.62, 0.66), roughness=0.76) | group("dept/base")
+
+# Main department store body (set back from the iconic front-right cylindrical corner drum!)
+main_body = box(22.4, 17.6, 27.6, z0=0.35) | move(-1.6, -1.0, 0) | mat("stone_limestone", color=(0.84, 0.82, 0.78), roughness=0.66) | group("dept/body")
+atrium_glass = box(14.6, 0.36, 25.0, z0=0.55) | move(-4.6, 7.82, 0) | mat("glass_retail", color=(0.28, 0.46, 0.60), metallic=0.18, roughness=0.06, emissive=(0.22, 0.20, 0.16)) | group("dept/body")
+
+# Horizontal bronze retail tier bands wrapping main store
+_tband = box(23.0, 18.2, 0.46, z0=0) | mat("metal_bronze", color=(0.72, 0.56, 0.38), metallic=0.84, roughness=0.26)
+tbands = inst(_tband, at=[(-1.6, -1.0, 5.8 + i*4.4) for i in range(6)], group="dept/body", name="tb")
+
+# === ICONIC SHIBUYA-STYLE CYLINDRICAL GLASS & LED CORNER DRUM (X=+8.4, Y=+5.4, Z=0.35..34.8m!) ===
+drum_glass = cyl(5.6, 27.8, segs=20, z0=0.35) | move(8.0, 5.2, 0) | mat("glass_office", color=(0.18, 0.36, 0.52), metallic=0.26, roughness=0.06) | group("dept/drum")
+_dring = pipe(5.95, 5.55, 0.48, segs=20, z0=0) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.90, roughness=0.20)
+drum_rings = inst(_dring, at=[(8.0, 5.2, 5.8 + i*4.4) for i in range(6)], group="dept/drum", name="drg")
+
+# Glowing Curved Wraparound LED Crown Billboard crowning the cylindrical drum!
+drum_crown_bb = cyl(5.88, 6.4, segs=20, z0=28.2) | move(8.0, 5.2, 0) | mat("billboard_cyber", color=(0.20, 0.88, 1.0), emissive=(0.20, 0.88, 1.0), roughness=0.14) | group("dept/drum")
+drum_cap = cyl(6.15, 0.65, segs=20, z0=34.6) | move(8.0, 5.2, 0) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("dept/drum")
+drum_led_top = pipe(6.22, 6.02, 0.32, segs=20, z0=34.8) | move(8.0, 5.2, 0) | mat("neon_magenta", color=(1.0, 0.22, 0.66), emissive=(1.0, 0.20, 0.64), roughness=0.16) | group("dept/drum")
+
+# Giant Front-Left Mega-Screen + Oversized Glowing Vertical Flagship Blade Sign!
+bb_front_fr = box(12.2, 0.65, 11.4, z0=10.6) | move(-5.2, 8.2, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("dept/signs")
+bb_front_sc = box(11.4, 0.20, 10.6, z0=11.0) | move(-5.2, 8.56, 0) | mat("billboard_warm", color=(1.0, 0.44, 0.24), emissive=(1.0, 0.42, 0.22), roughness=0.14) | group("dept/signs")
+
+blade_fr = box(0.45, 3.0, 22.0, z0=6.2) | move(-13.4, 7.6, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("dept/signs")
+blade_gl = box(0.54, 2.4, 21.0, z0=6.7) | move(-13.4, 7.6, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("dept/signs")
+
+# Side-West Long Neon Display Screen
+bb_west_fr = box(0.65, 13.4, 9.6, z0=10.6) | move(-13.1, -1.4, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("dept/signs")
+bb_west_sc = box(0.20, 12.6, 8.8, z0=11.0) | move(-13.46, -1.4, 0) | mat("billboard_lime", color=(0.35, 0.96, 0.54), emissive=(0.30, 0.94, 0.50), roughness=0.14) | group("dept/signs")
+
+# Rooftop Skylight & Mechanical Penthouse
+roof_pad = box(21.6, 16.8, 0.20, z0=27.95) | move(-1.6, -1.0, 0) | mat("roof_membrane", color=(0.34, 0.36, 0.39), roughness=0.88) | group("dept/roof")
+roof_skylight = box(10.4, 6.8, 1.8, z0=28.15) | bevel("top_rim", 0.5) | move(-3.6, -1.0, 0) | mat("glass_skylight", color=(0.44, 0.68, 0.80), roughness=0.06) | group("dept/roof")

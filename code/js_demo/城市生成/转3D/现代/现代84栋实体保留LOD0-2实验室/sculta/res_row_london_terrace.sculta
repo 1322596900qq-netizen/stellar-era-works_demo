@@ -1,0 +1,54 @@
+# Tier-2 Transitional 3F London Georgian/Victorian Brick Terrace Row (~18m x 12m x 13.5m)
+# 3 rhythmic attached townhouses, white stucco raised ground base, entry steps, tall sash windows, white lintels, mansard zinc roof & dormers
+
+# === PAVED FRONT AREAWAY, STEPS & BASEMENT PLINTH ===
+base_pad = box(18.4, 12.6, 0.28, z0=0) | mat("stone_plaza", color=(0.62, 0.64, 0.67), roughness=0.78) | group("terrace/base")
+rail_posts = inst(box(0.12, 0.12, 1.15, z0=0.28) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.84, roughness=0.28), at=[(-8.6 + i*1.72, 6.0, 0) for i in range(11)], group="terrace/base", name="rp")
+rail_bar = box(17.4, 0.10, 0.08, z0=1.38) | move(0, 6.0, 0) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.84, roughness=0.28) | group("terrace/base")
+
+# 3 raised stone entry porticos & steps
+_portico_step = box(2.4, 1.5, 0.45, z0=0.28) | mat("stone_limestone", color=(0.82, 0.80, 0.75), roughness=0.72)
+_portico_cap = box(2.6, 1.4, 0.34, z0=3.55) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.64)
+_portico_col = cyl(0.16, 2.85, segs=10, z0=0.73) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.64)
+p_steps = inst(_portico_step, at=[(-7.2, 5.2, 0), (-1.2, 5.2, 0), (4.8, 5.2, 0)], group="terrace/entry", name="ps")
+p_caps = inst(_portico_cap, at=[(-7.2, 5.2, 0), (-1.2, 5.2, 0), (4.8, 5.2, 0)], group="terrace/entry", name="pc")
+p_cols = inst(_portico_col, at=[(-8.2, 5.7, 0), (-6.2, 5.7, 0), (-2.2, 5.7, 0), (-0.2, 5.7, 0), (3.8, 5.7, 0), (5.8, 5.7, 0)], group="terrace/entry", name="pcol")
+
+# === MAIN 3-STORY TERRACE MASSING (GF white stucco + 2F/3F London brick) ===
+gf_stucco = box(18.0, 9.2, 3.65, z0=0.28) | move(0, -0.2, 0) | mat("plaster_white", color=(0.91, 0.89, 0.85), roughness=0.66) | group("terrace/body")
+belt_1 = box(18.3, 9.5, 0.32, z0=3.93) | move(0, -0.2, 0) | mat("stone_limestone", color=(0.85, 0.82, 0.77), roughness=0.68) | group("terrace/body")
+upper_brick = box(18.0, 9.2, 6.2, z0=4.25) | move(0, -0.2, 0) | mat("brick_warm", color=(0.66, 0.38, 0.28), roughness=0.82) | group("terrace/body")
+cornice_top = box(18.6, 9.8, 0.48, z0=10.45) | move(0, -0.2, 0) | bevel("outer_rim", 0.08) | mat("stone_limestone", color=(0.86, 0.83, 0.78), roughness=0.68) | group("terrace/body")
+
+# Rhythmic Tall Georgian Sash Windows + White Lintels & Sills (3 floors x 6 bays front & back!)
+_swin = box(1.35, 0.24, 2.05, z0=0) | mat("glass_residential", color=(0.18, 0.28, 0.38), metallic=0.16, roughness=0.08, emissive=(0.17, 0.14, 0.08))
+_slin = box(1.62, 0.32, 0.22, z0=0) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.64)
+_ssill = box(1.56, 0.30, 0.14, z0=0) | mat("stone_limestone", color=(0.85, 0.82, 0.77), roughness=0.68)
+
+# Front windows (GF beside doors + 2F + 3F full 6-bay rhythm!)
+_xs6 = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5]
+wins_f_gf = inst(_swin, at=[(-4.5, 4.42, 1.35), (1.5, 4.42, 1.35), (7.5, 4.42, 1.35)], group="terrace/wins", name="wfg")
+wins_f_2f = inst(_swin, at=[(x, 4.42, 4.85) for x in _xs6], group="terrace/wins", name="wf2")
+wins_f_3f = inst(_swin, at=[(x, 4.42, 7.85) for x in _xs6], group="terrace/wins", name="wf3")
+lintels_f = inst(_slin, at=[(x, 4.48, 6.92) for x in _xs6] + [(x, 4.48, 9.92) for x in _xs6], group="terrace/wins", name="lnf")
+sills_f = inst(_ssill, at=[(x, 4.48, 4.72) for x in _xs6] + [(x, 4.48, 7.72) for x in _xs6], group="terrace/wins", name="slf")
+
+# Continuous 2F wrought-iron Piano Nobile balcony railing
+balc_slab = box(18.2, 0.95, 0.18, z0=4.22) | move(0, 4.85, 0) | mat("stone_limestone", color=(0.84, 0.81, 0.76), roughness=0.70) | group("terrace/balcony")
+balc_rail = box(18.1, 0.08, 0.95, z0=4.40) | move(0, 5.26, 0) | mat("steel_dark", color=(0.14, 0.16, 0.19), metallic=0.84, roughness=0.28) | group("terrace/balcony")
+
+# Back windows (3 floors x 6 bays)
+wins_b = inst(_swin, at=[(x, -4.82, 1.35) for x in _xs6] + [(x, -4.82, 4.85) for x in _xs6] + [(x, -4.82, 7.85) for x in _xs6], group="terrace/wins", name="wb")
+
+# === DARK ZINC MANSARD ATTIC ROOF WITH DORMERS & BRICK PARTY-WALL CHIMNEYS ===
+mansard = loft([
+  (10.93, [(-9.0, -4.8), (9.0, -4.8), (9.0, 4.4), (-9.0, 4.4)]),
+  (13.25, [(-7.8, -3.5), (7.8, -3.5), (7.8, 3.1), (-7.8, 3.1)])
+]) | mat("concrete_dark", color=(0.24, 0.27, 0.32), metallic=0.35, roughness=0.58) | group("terrace/roof")
+
+_dorm = box(1.5, 1.3, 1.75, z0=11.1) | mat("plaster_white", color=(0.91, 0.90, 0.87), roughness=0.66)
+_dwin = box(1.15, 0.22, 1.35, z0=11.25) | mat("glass_residential", color=(0.20, 0.30, 0.39), metallic=0.14, roughness=0.08, emissive=(0.18, 0.14, 0.08))
+dormers = inst(_dorm, at=[(-6.0, 3.75, 0), (-1.8, 3.75, 0), (1.8, 3.75, 0), (6.0, 3.75, 0)], group="terrace/roof", name="dm")
+dorm_wins = inst(_dwin, at=[(-6.0, 4.42, 0), (-1.8, 4.42, 0), (1.8, 4.42, 0), (6.0, 4.42, 0)], group="terrace/roof", name="dw")
+
+chimneys = inst(box(1.1, 1.6, 2.2, z0=12.4) | mat("brick_warm", color=(0.64, 0.38, 0.28), roughness=0.84), at=[(-8.4, -0.2, 0), (-2.6, -0.2, 0), (3.4, -0.2, 0), (8.4, -0.2, 0)], group="terrace/roof", name="ch")

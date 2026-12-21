@@ -1,0 +1,64 @@
+# Commercial High-Density Flagship Shopping Mall (~32m x 26m x 26m)
+# Sweeping curved atrium entrance, architectural ribbon louvers, giant wraparound 3D LED billboards & vaulted rooftop glass skylight
+
+# === GRAND ENTRY PLAZA & STEPPED PODIUM (0 - 1.0m) ===
+plaza_base = box(33.0, 27.0, 0.45, z0=0) | bevel("top_rim", 0.14) | mat("stone_plaza", color=(0.62, 0.64, 0.68), roughness=0.75) | group("mall/plaza")
+
+# === MAIN COMMERCIAL MASSING: 2 TIERED INTERLOCKING VOLUMES (0.45m - 20.8m) ===
+# Lower grand retail podium (3 floors, 13.5m tall) with chamfered front corners
+_p_pts = [(-15.6, -12.4), (15.6, -12.4), (15.6, 8.6), (11.6, 12.4), (-11.6, 12.4), (-15.6, 8.6)]
+mall_lower = extrude2d(_p_pts, 0.45, 13.8) | mat("stone_limestone", color=(0.82, 0.80, 0.76), roughness=0.68) | group("mall/lower")
+
+# Recessed sweeping grand entrance glass atrium (Front +Y)
+atrium_glass = box(14.8, 3.6, 12.8, z0=0.45) | move(0, 11.2, 0) | mat("glass_retail", color=(0.28, 0.48, 0.62), metallic=0.18, roughness=0.06, emissive=(0.24, 0.22, 0.16)) | group("mall/atrium")
+
+# Dramatic arched structural steel entrance portal ribs!
+_arib = arc_tube(center=(0, 13.1, 0.45), rx=7.6, rz=11.4, start=0, end=180, r=0.30) | mat("steel_silver", color=(0.80, 0.83, 0.88), metallic=0.90, roughness=0.20)
+atrium_arches = inst(_arib, at=[(0, -1.2 + i*0.9, 0) for i in range(4)], group="mall/atrium", name="aarch")
+
+# Cantilevered marquee canopy & glowing welcome strip
+entry_canopy = box(16.8, 4.2, 0.42, z0=5.6) | move(0, 13.8, 0) | bevel("outer_rim", 0.08) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("mall/atrium")
+entry_glow = box(16.2, 0.20, 0.30, z0=5.65) | move(0, 15.92, 0) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.18, 0.92, 1.0), roughness=0.18) | group("mall/atrium")
+
+# Architectural Horizontal Louver Ribbons wrapping the Mall facade!
+_rib_pts = [(-16.1, -12.8), (16.1, -12.8), (16.1, 8.8), (11.9, 12.8), (-11.9, 12.8), (-16.1, 8.8)]
+_ribbon = extrude2d(_rib_pts, 0, 0.46) | mat("metal_bronze", color=(0.72, 0.57, 0.39), metallic=0.84, roughness=0.26)
+facade_ribbons = inst(_ribbon, at=[(0, 0, 4.8), (0, 0, 9.2), (0, 0, 13.6)], group="mall/ribbons", name="rib")
+
+# === GIANT WRAPAROUND 3D DIGITAL LED BILLBOARDS (Cyberpunk / Shibuya Flagship Mall!) ===
+# Left-Front Chamfer Mega-Billboard
+bb1_frame = box(6.4, 0.45, 7.6, z0=5.4) | rot(0, 0, 44) | move(-13.8, 10.7, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("mall/billboards")
+bb1_screen = box(5.9, 0.16, 7.0, z0=5.7) | rot(0, 0, 44) | move(-14.0, 10.9, 0) | mat("billboard_cyber", color=(0.18, 0.82, 0.98), emissive=(0.20, 0.80, 1.0), roughness=0.15) | group("mall/billboards")
+
+# Right-Front Chamfer Mega-Billboard
+bb2_frame = box(6.4, 0.45, 7.6, z0=5.4) | rot(0, 0, -44) | move(13.8, 10.7, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("mall/billboards")
+bb2_screen = box(5.9, 0.16, 7.0, z0=5.7) | rot(0, 0, -44) | move(14.0, 10.9, 0) | mat("billboard_warm", color=(0.98, 0.44, 0.24), emissive=(0.98, 0.42, 0.22), roughness=0.15) | group("mall/billboards")
+
+# Side-Wall Long Digital Ribbon Screen (East +X)
+bb3_frame = box(0.45, 13.6, 5.2, z0=6.4) | move(15.9, -2.0, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("mall/billboards")
+bb3_screen = box(0.16, 13.0, 4.6, z0=6.7) | move(16.12, -2.0, 0) | mat("billboard_lime", color=(0.35, 0.95, 0.55), emissive=(0.30, 0.92, 0.50), roughness=0.15) | group("mall/billboards")
+
+# === UPPER CINEMA / DINING TIER (13.8m - 20.8m) ===
+upper_tier = box(26.4, 20.6, 7.0, z0=13.8) | move(0, -1.2, 0) | bevel("vertical", 1.8, segs=2) | mat("glass_office", color=(0.18, 0.34, 0.48), metallic=0.25, roughness=0.07) | group("mall/upper")
+upper_cap = box(27.2, 21.4, 0.72, z0=20.6) | move(0, -1.2, 0) | bevel("vertical", 1.9, segs=2) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.62) | group("mall/upper")
+upper_led = box(27.5, 21.7, 0.22, z0=20.85) | move(0, -1.2, 0) | bevel("vertical", 1.9, segs=2) | mat("neon_magenta", color=(1.0, 0.22, 0.65), emissive=(1.0, 0.20, 0.62), roughness=0.18) | group("mall/upper")
+
+# Upper tier vertical architectural louvers (Front & Back)
+_ufin = box(0.22, 0.58, 6.8, z0=13.8) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.62)
+ufins_f = inst(_ufin, at=[(-10.8 + i*1.8, 9.25, 0) for i in range(13)], group="mall/upper", name="ufin_f")
+ufins_b = inst(_ufin, at=[(-10.8 + i*1.8, -11.65, 0) for i in range(13)], group="mall/upper", name="ufin_b")
+
+# === ROOFTOP BARREL-VAULTED ATRIUM SKYLIGHT & PYLON (21.3m - 27.6m) ===
+skylight_vault = cyl(5.6, 16.4, segs=24, axis="x") | bisect(normal=(0, 0, -1), offset=0) | move(0, -1.2, 21.2) | mat("glass_skylight", color=(0.40, 0.66, 0.80), metallic=0.16, roughness=0.06, emissive=(0.14, 0.20, 0.26)) | group("mall/skylight")
+
+_sk_rib = arc_tube(center=(0, 0, 0), rx=5.75, rz=5.75, start=0, end=180, r=0.22) | rot(0, 0, 90) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.90, roughness=0.20)
+skylight_ribs = inst(_sk_rib, at=[(-8.0 + i*2.0, -1.2, 21.2) for i in range(9)], group="mall/skylight", name="skrib")
+
+# Side & Back ground-level retail showcase glazing
+side_glass_e = box(0.32, 16.0, 4.0, z0=0.55) | move(15.56, -2.0, 0) | mat("glass_retail", color=(0.30, 0.46, 0.58), metallic=0.16, roughness=0.06, emissive=(0.20, 0.18, 0.12)) | group("mall/lower")
+side_glass_w = box(0.32, 16.0, 4.0, z0=0.55) | move(-15.56, -2.0, 0) | mat("glass_retail", color=(0.30, 0.46, 0.58), metallic=0.16, roughness=0.06, emissive=(0.20, 0.18, 0.12)) | group("mall/lower")
+back_glass = box(22.0, 0.32, 4.0, z0=0.55) | move(0, -12.36, 0) | mat("glass_retail", color=(0.30, 0.46, 0.58), metallic=0.16, roughness=0.06, emissive=(0.18, 0.16, 0.12)) | group("mall/lower")
+
+# Rooftop illuminated flagship signage crown pylon
+pylon_frame = box(10.6, 0.55, 3.6, z0=21.3) | move(0, 8.2, 0) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("mall/pylon")
+pylon_glow = box(9.8, 0.22, 2.8, z0=21.7) | move(0, 8.45, 0) | mat("billboard_cyber", color=(0.20, 0.88, 1.0), emissive=(0.20, 0.88, 1.0), roughness=0.15) | group("mall/pylon")

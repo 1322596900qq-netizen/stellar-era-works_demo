@@ -1,0 +1,47 @@
+# Central Park Botanical Glass Conservatory (~24m x 16m x 16.5m)
+# Polycount-balanced LOD0: clean faceted vaulted steel-ribbed glasshouse, octagonal cupola dome & interior palms
+
+terrace_base = box(24.4, 16.4, 0.45, z0=0) | bevel("top_rim", 0.10) | mat("stone_plaza", color=(0.66, 0.67, 0.69), roughness=0.76) | group("conservatory/base")
+plinth_wall = box(22.0, 12.2, 1.45, z0=0.45) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70) | group("conservatory/base")
+plinth_cap = box(22.5, 12.7, 0.22, z0=1.90) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.62) | group("conservatory/base")
+
+step1 = box(7.4, 2.2, 0.35, z0=0.45) | move(0, 7.0, 0) | mat("stone_limestone", color=(0.82, 0.79, 0.74), roughness=0.72) | group("conservatory/entry")
+step2 = box(6.6, 1.4, 0.35, z0=0.80) | move(0, 6.6, 0) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.72) | group("conservatory/entry")
+
+nave_walls = box(21.4, 11.4, 3.6, z0=2.12) | mat("glass_skylight", color=(0.44, 0.68, 0.78), metallic=0.14, roughness=0.06, alpha=0.80) | group("conservatory/nave")
+nave_vault = cyl(5.6, 21.4, segs=16, axis="x") | bisect(normal=(0, 0, -1), offset=0) | scale(1.0, 1.0, 0.82) | move(0, 0, 5.72) | mat("glass_skylight", color=(0.46, 0.70, 0.82), metallic=0.14, roughness=0.06, alpha=0.78) | group("conservatory/nave")
+
+# Clean extruded architectural steel arch ribs (crisp silhouette, 5x leaner mesh!)
+_narch = [(5.85*cos(i*pi/10), 4.82*sin(i*pi/10)) for i in range(11)] + [(5.56*cos((10-i)*pi/10), 4.54*sin((10-i)*pi/10)) for i in range(11)]
+_nrib = extrude2d(_narch, -0.14, 0.14) | rot(90, 0, 90) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52)
+nave_ribs = inst(_nrib, at=[(-10.5 + i*2.1, 0, 5.72) for i in range(11)], group="conservatory/ribs", name="nrib")
+
+_wmul = box(0.22, 0.26, 3.7, z0=2.12) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52)
+wall_muls_f = inst(_wmul, at=[(-10.5 + i*2.1, 5.75, 0) for i in range(11)], group="conservatory/ribs", name="wmf")
+wall_muls_b = inst(_wmul, at=[(-10.5 + i*2.1, -5.75, 0) for i in range(11)], group="conservatory/ribs", name="wmb")
+
+eave_ring_f = box(21.8, 0.34, 0.28, z0=5.60) | move(0, 5.78, 0) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52) | group("conservatory/ribs")
+eave_ring_b = box(21.8, 0.34, 0.28, z0=5.60) | move(0, -5.78, 0) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52) | group("conservatory/ribs")
+
+_oct = [(-4.8, -2.0), (-2.0, -4.8), (2.0, -4.8), (4.8, -2.0), (4.8, 2.0), (2.0, 4.8), (-2.0, 4.8), (-4.8, 2.0)]
+cupola_drum = extrude2d(_oct, 5.8, 10.6) | mat("glass_skylight", color=(0.48, 0.72, 0.84), metallic=0.14, roughness=0.06, emissive=(0.14, 0.20, 0.22)) | group("conservatory/dome")
+cupola_belt = extrude2d([(-5.1, -2.15), (-2.15, -5.1), (2.15, -5.1), (5.1, -2.15), (5.1, 2.15), (2.15, 5.1), (-2.15, 5.1), (-5.1, 2.15)], 10.4, 10.85) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52) | group("conservatory/dome")
+
+dome_glass = loft([
+  (10.85, [(-4.8, -2.0), (-2.0, -4.8), (2.0, -4.8), (4.8, -2.0), (4.8, 2.0), (2.0, 4.8), (-2.0, 4.8), (-4.8, 2.0)]),
+  (12.6, [(-3.4, -1.4), (-1.4, -3.4), (1.4, -3.4), (3.4, -1.4), (3.4, 1.4), (1.4, 3.4), (-1.4, 3.4), (-3.4, 1.4)]),
+  (13.8, [(-1.4, -0.6), (-0.6, -1.4), (0.6, -1.4), (1.4, -0.6), (1.4, 0.6), (0.6, 1.4), (-0.6, 1.4), (-1.4, 0.6)])
+]) | mat("glass_skylight", color=(0.50, 0.74, 0.86), metallic=0.16, roughness=0.06, emissive=(0.16, 0.22, 0.24)) | group("conservatory/dome")
+
+cupola_lantern = cyl(1.25, 1.1, segs=12, z0=13.75) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.50) | group("conservatory/dome")
+cupola_spire = cone(1.38, 0.08, 1.85, segs=12, z0=14.85) | mat("metal_bronze", color=(0.72, 0.58, 0.38), metallic=0.84, roughness=0.26) | group("conservatory/dome")
+
+vest_box = box(6.0, 3.2, 4.4, z0=1.15) | move(0, 6.2, 0) | mat("glass_retail", color=(0.36, 0.56, 0.68), metallic=0.14, roughness=0.06, emissive=(0.20, 0.22, 0.16)) | group("conservatory/entry")
+_varch = [(3.28*cos(i*pi/10), 2.28*sin(i*pi/10)) for i in range(11)] + [(2.98*cos((10-i)*pi/10), 1.98*sin((10-i)*pi/10)) for i in range(11)]
+vest_arch = extrude2d(_varch, -0.20, 0.20) | rot(90, 0, 0) | move(0, 7.8, 5.5) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52) | group("conservatory/entry")
+vest_cols = inst(cyl(0.24, 4.4, segs=10, z0=0) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.52), at=[(-3.0, 7.8, 1.15), (3.0, 7.8, 1.15)], group="conservatory/entry", name="vcol")
+
+_pbox = box(2.4, 1.6, 0.85, z0=0.45) | mat("stone_limestone", color=(0.82, 0.79, 0.74), roughness=0.72)
+_pbush = icosphere(0.95, subdiv=1) | scale(1.25, 0.95, 1.05) | mat("foliage_green", color=(0.24, 0.52, 0.24), roughness=0.82)
+planters = inst(_pbox, at=[(-7.8, 7.1, 0), (7.8, 7.1, 0)], group="conservatory/flora", name="plnt")
+bushes = inst(_pbush, at=[(-7.8, 7.1, 1.75), (7.8, 7.1, 1.75), (-5.2, 0, 3.5), (0, 0, 5.0), (5.2, 0, 3.5)], group="conservatory/flora", name="bush")

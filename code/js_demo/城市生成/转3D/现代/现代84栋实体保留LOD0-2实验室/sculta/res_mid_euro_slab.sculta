@@ -1,0 +1,42 @@
+# Tier-3 Mid-Density 7F Contemporary European Citizens' Slab Block (~26m x 14m x 24.5m)
+# Everyday liveable European urban apartment slab: cream precast & brick banded facade, glazed central stairwell, protruding loggia balconies & zinc setback penthouse
+
+base_pad = box(26.6, 14.8, 0.30, z0=0) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.76) | group("eslab/base")
+
+# Ground floor brick neighborhood base with recessed residential entry lobby & bike shelter
+gf_base = box(25.6, 13.4, 3.6, z0=0.30) | mat("brick_warm", color=(0.62, 0.37, 0.28), roughness=0.82) | group("eslab/gf")
+lobby_glass = box(5.4, 0.30, 3.0, z0=0.45) | move(0, 6.72, 0) | mat("glass_retail", color=(0.30, 0.44, 0.54), roughness=0.06, emissive=(0.20, 0.16, 0.10)) | group("eslab/gf")
+lobby_canopy = box(6.2, 2.0, 0.24, z0=3.55) | move(0, 7.6, 0) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.84, roughness=0.26) | group("eslab/gf")
+
+# Main 6-floor apartment slab (3.9m - 22.5m, 6 floors @ 3.1m)
+slab_core = box(25.6, 13.2, 18.6, z0=3.9) | mat("plaster_white", color=(0.91, 0.90, 0.87), roughness=0.66) | group("eslab/body")
+
+# Warm terracotta horizontal floor-slab string bands
+_band = box(26.0, 13.6, 0.32, z0=0) | mat("terracotta_panel", color=(0.74, 0.50, 0.36), roughness=0.70)
+bands = inst(_band, at=[(0, 0, 3.9 + 3.1*i) for i in range(7)], group="eslab/body", name="bd")
+
+# Glazed projecting vertical central stairwell core!
+stair_core = box(3.6, 0.75, 19.2, z0=3.9) | move(0, 6.78, 0) | mat("glass_office", color=(0.20, 0.36, 0.48), metallic=0.22, roughness=0.08, emissive=(0.16, 0.18, 0.18)) | group("eslab/stair")
+stair_frame_l = box(0.28, 0.92, 19.2, z0=3.9) | move(-1.85, 6.78, 0) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.26) | group("eslab/stair")
+stair_frame_r = box(0.28, 0.92, 19.2, z0=3.9) | move(1.85, 6.78, 0) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.26) | group("eslab/stair")
+
+# Rhythmic apartment windows & cantilevered family balconies on left & right wings!
+_win = box(2.6, 0.24, 1.95, z0=0) | mat("glass_residential", color=(0.19, 0.29, 0.39), metallic=0.16, roughness=0.08, emissive=(0.17, 0.14, 0.08))
+_xs = [-10.0, -5.6, 5.6, 10.0]
+_xsb = [-10.0, -5.6, 0, 5.6, 10.0]
+wins_f = inst(_win, at=[(x, 6.62, 4.55) for x in _xs] + [(x, 6.62, 7.65) for x in _xs] + [(x, 6.62, 10.75) for x in _xs] + [(x, 6.62, 13.85) for x in _xs] + [(x, 6.62, 16.95) for x in _xs] + [(x, 6.62, 20.05) for x in _xs], group="eslab/wins", name="wf")
+wins_b = inst(_win, at=[(x, -6.62, 4.55) for x in _xsb] + [(x, -6.62, 7.65) for x in _xsb] + [(x, -6.62, 10.75) for x in _xsb] + [(x, -6.62, 13.85) for x in _xsb] + [(x, -6.62, 16.95) for x in _xsb] + [(x, -6.62, 20.05) for x in _xsb], group="eslab/wins", name="wb")
+
+_bslab = box(4.2, 1.55, 0.22, z0=0) | mat("concrete_arch", color=(0.82, 0.83, 0.85), roughness=0.72)
+_brail = box(4.1, 0.08, 1.0, z0=0.22) | move(0, 0.72, 0) | mat("glass_railing", color=(0.48, 0.68, 0.78), roughness=0.08, alpha=0.68)
+_bcap = box(4.18, 0.12, 0.07, z0=1.22) | move(0, 0.72, 0) | mat("steel_dark", color=(0.16, 0.18, 0.21), metallic=0.84, roughness=0.26)
+balc_pts = [(-10.0, 7.25, 3.9 + 3.1*i) for i in range(6)] + [(10.0, 7.25, 3.9 + 3.1*i) for i in range(6)] + [(-5.6, 7.25, 7.0 + 6.2*i) for i in range(3)] + [(5.6, 7.25, 7.0 + 6.2*i) for i in range(3)]
+bslabs = inst(_bslab, at=balc_pts, group="eslab/balc", name="bs")
+brails = inst(_brail, at=balc_pts, group="eslab/balc", name="br")
+bcaps = inst(_bcap, at=balc_pts, group="eslab/balc", name="bc")
+
+# Setback zinc 7F attic penthouse + solar array
+attic_box = box(21.4, 9.6, 2.8, z0=22.5) | mat("concrete_dark", color=(0.28, 0.31, 0.36), metallic=0.38, roughness=0.52) | group("eslab/roof")
+attic_win = box(17.6, 0.26, 2.0, z0=22.9) | move(0, 4.82, 0) | mat("glass_residential", color=(0.20, 0.30, 0.40), roughness=0.08, emissive=(0.18, 0.15, 0.09)) | group("eslab/roof")
+attic_roof = box(22.2, 10.4, 0.35, z0=25.3) | mat("concrete_dark", color=(0.24, 0.27, 0.32), roughness=0.62) | group("eslab/roof")
+solars = inst(box(2.4, 1.4, 0.07) | rot(16, 0, 0) | mat("solar_panel", color=(0.08, 0.14, 0.28), metallic=0.65, roughness=0.18), at=[(-7.2 + i*3.6, 0, 26.0) for i in range(5)], group="eslab/roof", name="sol")

@@ -1,0 +1,26 @@
+# Early-Stage Semi-Open Fabrication, Carpentry & Metalwork Yard (~20m x 14m x 9m)
+# Timber-and-steel lean-to shed, brick forge chimney, outdoor lumber/steel racks, covered fabrication bays & yard fencing!
+
+yard = box(20.4, 14.4, 0.30, z0=0) | mat("stone_plaza", color=(0.58, 0.57, 0.55), roughness=0.86) | group("fab_yard/base")
+
+# Half-enclosed brick forge/workshop core with tall smoke chimney (West side)
+forge_room = box(7.8, 8.6, 4.6, z0=0.30) | move(-5.4, -1.8, 0) | mat("brick_warm", color=(0.64, 0.36, 0.26), roughness=0.84) | group("fab_yard/forge")
+forge_door = box(2.8, 0.24, 3.2, z0=0.30) | move(-5.4, 2.52, 0) | mat("concrete_dark", color=(0.18, 0.20, 0.24), roughness=0.85) | group("fab_yard/forge")
+chimney = box(1.5, 1.5, 9.2, z0=0.30) | move(-8.4, -5.2, 0) | mat("brick_warm", color=(0.58, 0.32, 0.24), roughness=0.86) | group("fab_yard/forge")
+chimney_cap = box(1.85, 1.85, 0.35, z0=9.5) | move(-8.4, -5.2, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.80) | group("fab_yard/forge")
+
+# Wide Semi-Open Timber-Truss Fabrication Lean-To Canopy extending East!
+_post = box(0.32, 0.32, 4.8, z0=0.30) | mat("wood_cedar", color=(0.54, 0.35, 0.20), roughness=0.72)
+posts = inst(_post, at=[(0.4, 2.4, 0), (4.8, 2.4, 0), (9.0, 2.4, 0), (0.4, -5.8, 0), (4.8, -5.8, 0), (9.0, -5.8, 0)], group="fab_yard/canopy", name="p")
+lean_roof = box(18.8, 9.6, 0.26) | rot(9, 0, 0) | move(0.2, -1.8, 5.45) | mat("metal_rust", color=(0.54, 0.32, 0.22), metallic=0.46, roughness=0.64) | group("fab_yard/canopy")
+
+# Material Storage Racks: Stacked Sawn Planks & Rolled Steel Bars in Front Apron!
+_timber = box(4.2, 1.3, 0.85, z0=0) | mat("wood_cedar", color=(0.74, 0.54, 0.30), roughness=0.66)
+timbers = inst(_timber, at=[(2.8, -2.6, 0.35), (2.8, -2.6, 1.28), (7.2, -2.6, 0.35)], group="fab_yard/stock", name="tm")
+_steel_bar = cyl(0.24, 4.6, segs=8, axis="x") | mat("steel_silver", color=(0.68, 0.72, 0.76), metallic=0.84, roughness=0.32)
+steel_bars = inst(_steel_bar, at=[(4.8, 4.6, 0.56), (4.8, 5.2, 0.56), (4.8, 4.9, 1.02)], group="fab_yard/stock", name="sb")
+
+# Perimeter low timber/corrugated yard fence
+fence_b = box(19.8, 0.24, 1.6, z0=0.30) | move(0, -6.9, 0) | mat("wood_cedar", color=(0.50, 0.34, 0.22), roughness=0.76) | group("fab_yard/fence")
+fence_r = box(0.24, 13.6, 1.6, z0=0.30) | move(9.8, 0, 0) | mat("wood_cedar", color=(0.50, 0.34, 0.22), roughness=0.76) | group("fab_yard/fence")
+work_lamp = sphere(0.26, segs=8) | move(4.8, -1.6, 4.6) | mat("neon_amber", color=(1.0, 0.78, 0.34), emissive=(0.95, 0.72, 0.26), roughness=0.2) | group("fab_yard/canopy")

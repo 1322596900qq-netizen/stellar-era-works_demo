@@ -1,0 +1,46 @@
+# Industrial High-Density: High-Tech Automated Factory & Logistics Distribution Hub (~30m x 22m x 16m)
+# Sleek clean-tech white & charcoal precast facility with 4 recessed truck loading docks, cantilevered glazed R&D office wing, sawtooth skylight bays, solar farm & twin cooling towers!
+
+# === CONCRETE FREIGHT APRON & DOCK RAMP (0 - 0.45m) ===
+apron = box(30.6, 22.6, 0.40, z0=0) | mat("stone_plaza", color=(0.58, 0.60, 0.63), roughness=0.82) | group("logistics/base")
+
+# === MAIN AUTOMATED WAREHOUSE & MANUFACTURING HALL (X = -14..+8, Y = -10..+9) ===
+main_hall = box(22.4, 18.8, 10.6, z0=0.40) | move(-3.0, -0.4, 0) | mat("concrete_arch", color=(0.82, 0.84, 0.86), roughness=0.68) | group("logistics/hall")
+hall_band = box(22.8, 19.2, 0.85, z0=9.6) | move(-3.0, -0.4, 0) | mat("industrial_blue", color=(0.14, 0.42, 0.72), metallic=0.38, roughness=0.36) | group("logistics/hall")
+hall_led = box(23.0, 19.4, 0.22, z0=10.45) | move(-3.0, -0.4, 0) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.18, 0.92, 1.0), roughness=0.18) | group("logistics/hall")
+
+# 4 Recessed Truck Loading Docks along Front (+Y) with Overhead Protective Canopy & Yellow Dock Bumpers!
+_dock_door = box(3.4, 0.28, 4.2, z0=1.2) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.80, roughness=0.32)
+_dock_pad = box(3.8, 0.55, 0.85, z0=0.40) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.82)
+_dock_bump = box(0.24, 0.45, 0.85, z0=0.65) | mat("industrial_yellow", color=(0.94, 0.72, 0.14), roughness=0.42)
+dock_doors = inst(_dock_door, at=[(-11.4 + i*5.2, 9.02, 0) for i in range(4)], group="logistics/docks", name="dd")
+dock_pads = inst(_dock_pad, at=[(-11.4 + i*5.2, 9.25, 0) for i in range(4)], group="logistics/docks", name="dp")
+dock_bumpers = inst(_dock_bump, at=[(-13.3 + i*5.2, 9.45, 0) for i in range(4)] + [(-9.5 + i*5.2, 9.45, 0) for i in range(4)], group="logistics/docks", name="db")
+
+dock_canopy = box(21.6, 2.8, 0.32, z0=5.8) | move(-3.2, 10.4, 0) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.86, roughness=0.24) | group("logistics/docks")
+
+# === CANTILEVERED GLASS R&D COMMAND OFFICE WING (East Side, X = +8..+15) ===
+office_base = box(6.8, 12.6, 4.4, z0=0.40) | move(11.0, 2.2, 0) | mat("concrete_dark", color=(0.22, 0.24, 0.28), roughness=0.76) | group("logistics/office")
+office_glass = box(7.8, 14.8, 7.6, z0=4.8) | move(11.4, 2.2, 0) | bevel("vertical", 0.45) | mat("glass_office", color=(0.16, 0.34, 0.50), metallic=0.28, roughness=0.06) | group("logistics/office")
+office_cap = box(8.4, 15.4, 0.65, z0=12.4) | move(11.4, 2.2, 0) | bevel("outer_rim", 0.08) | mat("plaster_white", color=(0.93, 0.93, 0.91), roughness=0.56) | group("logistics/office")
+
+# Architectural vertical louvers wrapping the cantilevered R&D wing
+_ofin = box(0.45, 0.16, 7.5, z0=4.8) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.88, roughness=0.22)
+office_fins = inst(_ofin, at=[(15.35, -4.2 + i*1.6, 0) for i in range(9)], group="logistics/office", name="ofin")
+
+# === ROOFTOP SKYLIGHT MONITORS, PHOTOVOLTAIC SOLAR FARM & TWIN COOLING TOWERS ===
+roof_pad = box(21.8, 18.2, 0.18, z0=10.95) | move(-3.0, -0.4, 0) | mat("roof_membrane", color=(0.34, 0.36, 0.40), roughness=0.88) | group("logistics/roof")
+
+# 3 Long Rooftop Glass Skylight Monitors
+_mon = box(16.4, 1.8, 1.25, z0=11.12) | bevel("top_rim", 0.35) | mat("glass_skylight", color=(0.42, 0.66, 0.80), metallic=0.16, roughness=0.06)
+skylights = inst(_mon, at=[(-3.0, -5.6, 0), (-3.0, -0.4, 0), (-3.0, 4.8, 0)], group="logistics/roof", name="mon")
+
+# Rooftop Clean-Tech Solar Panel Array!
+_rsol = box(2.6, 1.5, 0.08, z0=0) | rot(16, 0, 0) | mat("solar_panel", color=(0.08, 0.14, 0.28), metallic=0.68, roughness=0.18)
+roof_solars = inst(_rsol, at=[(-10.2 + i*3.2, -3.0, 11.65) for i in range(5)] + [(-10.2 + i*3.2, 2.2, 11.65) for i in range(5)], group="logistics/roof", name="rsol")
+
+# Twin Industrial Evaporative Cooling Towers (South-East Mechanical Yard)
+_ctower_b = box(3.6, 3.6, 3.2, z0=0.40) | mat("steel_silver", color=(0.72, 0.75, 0.79), metallic=0.76, roughness=0.34)
+_ctower_f = pipe(1.35, 1.05, 1.15, segs=20, z0=3.60) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28)
+ct_bases = inst(_ctower_b, at=[(11.0, -7.8, 0), (11.0, -3.6, 0)], group="logistics/cooling", name="ctb")
+ct_fans = inst(_ctower_f, at=[(11.0, -7.8, 0), (11.0, -3.6, 0)], group="logistics/cooling", name="ctf")

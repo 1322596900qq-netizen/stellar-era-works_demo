@@ -1,0 +1,64 @@
+# Tech Tree Player Asset (e3_rocket): Orbital Rocket Vehicle Assembly Building & Launch Pad (~46m x 34m x 52m)
+# Monumental ribbed VAB hangar, crawlerway deck, flame-trench launch table, staged heavy-lift orbital rocket, 46m steel umbilical launch tower & LOX/LH2 cryo spheres!
+
+base_pad = box(46.6, 34.6, 0.50, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.86) | group("rocket/base")
+
+# === COLOSSAL VERTICAL ASSEMBLY BUILDING (VAB, West Zone X=-13, Y=+2) ===
+vab_core = box(16.8, 22.4, 34.0, z0=0.50) | move(-13.2, 2.0, 0) | mat("concrete_arch", color=(0.82, 0.84, 0.87), roughness=0.68) | group("rocket/vab")
+vab_low = box(14.0, 12.0, 16.5, z0=0.50) | move(-13.2, -10.8, 0) | mat("concrete_arch", color=(0.76, 0.79, 0.82), roughness=0.72) | group("rocket/vab")
+vab_crown = box(17.4, 23.0, 1.4, z0=34.50) | move(-13.2, 2.0, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.82, roughness=0.30) | group("rocket/vab")
+vab_stripe = box(17.2, 22.8, 2.2, z0=28.0) | move(-13.2, 2.0, 0) | mat("industrial_blue", color=(0.12, 0.38, 0.72), roughness=0.38) | group("rocket/vab")
+vab_beacon = box(17.3, 22.9, 0.35, z0=30.3) | move(-13.2, 2.0, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("rocket/vab")
+
+# Vertical aerospace structural ribs on VAB exterior
+_vrib = box(0.55, 0.65, 33.8, z0=0.50) | mat("concrete_dark", color=(0.42, 0.45, 0.49), roughness=0.72)
+vribs = inst(_vrib, at=[(-13.2 + x, 13.3, 0) for x in [-7.2, -3.6, 0.0, 3.6, 7.2]] + [(-21.7, 2.0 + y, 0) for y in [-8.4, -4.2, 0.0, 4.2, 8.4]], group="rocket/vab", name="vr")
+
+# Colossal High-Bay Sliding Rocket Blast Door facing East toward the Launch Pad!
+vab_door_frame = box(0.75, 11.4, 28.5, z0=0.50) | move(-4.75, 2.0, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28) | group("rocket/vab")
+vab_door_bay = box(0.50, 9.6, 26.8, z0=0.50) | move(-4.60, 2.0, 0) | mat("glass_office", color=(0.12, 0.22, 0.34), metallic=0.65, roughness=0.16) | group("rocket/vab")
+vab_door_trim = box(0.62, 10.6, 0.95, z0=27.5) | move(-4.62, 2.0, 0) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38) | group("rocket/vab")
+
+# Crawlerway heavy concrete roadway connecting VAB to Launch Pad
+crawlerway = box(19.0, 9.6, 0.25, z0=0.50) | move(4.2, 2.0, 0) | mat("stone_plaza", color=(0.56, 0.58, 0.60), roughness=0.84) | group("rocket/pad")
+
+# === RAISED FLAME-TRENCH LAUNCH TABLE (East Zone X=+12.5, Y=+2.0) ===
+pad_deck = box(14.8, 16.4, 4.2, z0=0.50) | move(12.5, 2.0, 0) | mat("concrete_dark", color=(0.34, 0.36, 0.40), roughness=0.84) | group("rocket/pad")
+pad_ramp = loft([
+  (0.5, [(-2.6, -4.5), (2.6, -4.5), (2.6, 4.5), (-2.6, 4.5)]),
+  (4.7, [(0.8, -4.5), (2.6, -4.5), (2.6, 4.5), (0.8, 4.5)]),
+]) | move(2.7, 2.0, 0) | mat("concrete_dark", color=(0.36, 0.38, 0.42), roughness=0.84) | group("rocket/pad")
+flame_trench_glow = box(6.4, 4.6, 0.40, z0=4.55) | move(12.5, 2.0, 0) | mat("steel_dark", color=(0.14, 0.16, 0.18), metallic=0.80, roughness=0.36) | group("rocket/pad")
+pad_holddowns = inst(box(1.1, 1.1, 2.4, z0=4.70) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38), at=[(10.2, -0.3, 0), (14.8, -0.3, 0), (10.2, 4.3, 0), (14.8, 4.3, 0)], group="rocket/pad", name="hd")
+
+# === MULTI-STAGE HEAVY-LIFT ORBITAL ROCKET STANDING ON PAD (Z=5.5..48.5m!) ===
+rkt_nozzle = cone(2.0, 1.35, 2.2, segs=16, z0=4.70) | move(12.5, 2.0, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.88, roughness=0.22) | group("rocket/vehicle")
+rkt_stage1 = cyl(1.95, 20.5, segs=18, z0=6.90) | move(12.5, 2.0, 0) | mat("plaster_white", color=(0.94, 0.95, 0.97), roughness=0.32) | group("rocket/vehicle")
+rkt_inter = cyl(1.98, 2.6, segs=18, z0=27.40) | move(12.5, 2.0, 0) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.72, roughness=0.30) | group("rocket/vehicle")
+rkt_stage2 = cyl(1.95, 8.6, segs=18, z0=30.00) | move(12.5, 2.0, 0) | mat("plaster_white", color=(0.94, 0.95, 0.97), roughness=0.32) | group("rocket/vehicle")
+rkt_fairing_base = cone(1.95, 2.35, 2.4, segs=18, z0=38.60) | move(12.5, 2.0, 0) | mat("plaster_white", color=(0.96, 0.97, 0.99), roughness=0.28) | group("rocket/vehicle")
+rkt_fairing_mid = cyl(2.35, 5.2, segs=18, z0=41.00) | move(12.5, 2.0, 0) | mat("plaster_white", color=(0.96, 0.97, 0.99), roughness=0.28) | group("rocket/vehicle")
+rkt_fairing_tip = cone(2.35, 0.22, 5.2, segs=18, z0=46.20) | move(12.5, 2.0, 0) | mat("plaster_white", color=(0.96, 0.97, 0.99), roughness=0.28) | group("rocket/vehicle")
+
+# Twin Side Liquid Rocket Boosters (SRB/LRB flanking East/West of Core!)
+_booster_body = cyl(1.15, 16.8, segs=14, z0=6.60) | mat("terracotta_panel", color=(0.82, 0.44, 0.18), roughness=0.40)
+_booster_cone = cone(1.15, 0.18, 3.4, segs=14, z0=23.40) | mat("plaster_white", color=(0.94, 0.95, 0.97), roughness=0.32)
+boosters = inst(_booster_body, at=[(12.5, -1.25, 0), (12.5, 5.25, 0)], group="rocket/vehicle", name="bb")
+booster_cones = inst(_booster_cone, at=[(12.5, -1.25, 0), (12.5, 5.25, 0)], group="rocket/vehicle", name="bc")
+
+# === 46m STEEL LATTICE UMBILICAL LAUNCH SERVICE TOWER (X=+18.4, Y=+2.0) ===
+_tcol = box(0.42, 0.42, 43.0, z0=4.70) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.48, roughness=0.38)
+tower_cols = inst(_tcol, at=[(16.6, -0.2, 0), (19.6, -0.2, 0), (16.6, 4.2, 0), (19.6, 4.2, 0)], group="rocket/tower", name="tc")
+_tplat = box(3.8, 5.0, 0.35, z0=0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.32)
+tower_plats = inst(_tplat, at=[(18.1, 2.0, z) for z in [11.5, 19.5, 27.5, 35.5, 43.5, 47.7]], group="rocket/tower", name="tp")
+_arm = box(5.4, 0.85, 0.85, z0=0) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.82, roughness=0.28)
+swing_arms = inst(_arm, at=[(15.2, 2.0, z) for z in [16.5, 27.8, 36.2, 42.0]], group="rocket/tower", name="sa")
+tower_mast = cyl(0.18, 5.8, segs=8, z0=47.9) | move(18.1, 2.0, 0) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.86, roughness=0.24) | group("rocket/tower")
+tower_beacon = sphere(0.45, segs=10, rings=6) | move(18.1, 2.0, 53.7) | mat("neon_magenta", color=(1.0, 0.20, 0.26), emissive=(1.0, 0.16, 0.22), roughness=0.16) | group("rocket/tower")
+
+# === TWIN CRYOGENIC LOX / LH2 STORAGE SPHERES & INSULATED FUEL PIPELINE (South-East) ===
+_cryo_sph = sphere(3.4, segs=16, rings=10) | mat("plaster_white", color=(0.94, 0.96, 0.98), roughness=0.26)
+cryo_spheres = inst(_cryo_sph, at=[(4.8, -11.4, 5.4), (13.4, -11.4, 5.4)], group="rocket/cryo", name="cs")
+_cryo_leg = cyl(0.28, 5.2, segs=8, z0=0.50) | mat("steel_dark", color=(0.22, 0.24, 0.28), metallic=0.82, roughness=0.30)
+cryo_legs = inst(_cryo_leg, at=[(4.8 + 2.8*cos(i*pi/3), -11.4 + 2.8*sin(i*pi/3), 0) for i in range(6)] + [(13.4 + 2.8*cos(i*pi/3), -11.4 + 2.8*sin(i*pi/3), 0) for i in range(6)], group="rocket/cryo", name="cl")
+cryo_pipe = tube([(4.8, -11.4, 2.4), (13.4, -11.4, 2.4), (13.4, -5.8, 2.4), (13.4, -5.8, 4.9)], r=0.36) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.88, roughness=0.20) | group("rocket/cryo")

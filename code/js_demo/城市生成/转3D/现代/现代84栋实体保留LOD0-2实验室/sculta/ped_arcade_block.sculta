@@ -1,0 +1,53 @@
+# Pedestrian Street Covered Shopping Arcade Block (~22m x 14m x 16m)
+# Deep glazed pedestrian colonnade with arched steel-and-glass rain canopy, boutique storefronts, 2F dining terrace & hanging lanterns
+
+# === GRANITE PEDESTRIAN WALKWAY & ARCADE COLONNADE (0 - 5.2m) ===
+walkway_pad = box(22.6, 14.8, 0.30, z0=0) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.75) | group("arcade/base")
+
+# Recessed boutique ground-floor shops (set back 3.4m to form wide sheltered pedestrian arcade!)
+shop_core = box(21.4, 9.6, 5.58, z0=0.30) | move(0, -1.8, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.76) | group("arcade/shops")
+_shop_win = box(3.8, 0.26, 3.6, z0=0.75) | mat("glass_retail", color=(0.34, 0.48, 0.58), metallic=0.14, roughness=0.06, emissive=(0.28, 0.22, 0.14))
+shop_wins = inst(_shop_win, at=[(-7.8 + i*5.2, 3.02, 0) for i in range(4)], group="arcade/shops", name="swin")
+_shop_sign = box(3.6, 0.16, 0.55, z0=4.45) | mat("neon_amber", color=(1.0, 0.78, 0.36), emissive=(0.96, 0.72, 0.28), roughness=0.2)
+shop_signs = inst(_shop_sign, at=[(-7.8 + i*5.2, 3.10, 0) for i in range(4)], group="arcade/shops", name="ssign")
+
+# Front Limestone Arcade Colonnade Columns along pedestrian street edge (+Y)
+_acol = box(0.68, 0.68, 4.9, z0=0.30) | bevel("vertical", 0.08) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70)
+arcade_cols = inst(_acol, at=[(-10.2 + i*3.4, 6.4, 0) for i in range(7)], group="arcade/colonnade", name="acol")
+arcade_beam = box(21.8, 0.92, 0.68, z0=5.20) | move(0, 6.4, 0) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70) | group("arcade/colonnade")
+
+# Translucent Glass & Steel Ribbed Rain Canopy bridging arcade!
+canopy_glass = box(21.2, 3.8, 0.12, z0=5.35) | move(0, 4.8, 0) | mat("glass_skylight", color=(0.45, 0.68, 0.80), metallic=0.12, roughness=0.06, alpha=0.80) | group("arcade/canopy")
+_crib = box(0.18, 4.2, 0.26, z0=5.22) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.86, roughness=0.24)
+canopy_ribs = inst(_crib, at=[(-10.2 + i*3.4, 4.8, 0) for i in range(7)], group="arcade/canopy", name="crib")
+
+# Hanging warm glowing street lanterns under the arcade colonnade!
+_lcord = cyl(0.04, 0.85, segs=8, z0=0) | mat("steel_dark", color=(0.14, 0.16, 0.18), metallic=0.85, roughness=0.25)
+_lbulb = cyl(0.24, 0.42, segs=14, z0=0) | mat("neon_amber", color=(1.0, 0.80, 0.38), emissive=(1.0, 0.76, 0.30), roughness=0.2)
+lantern_cords = inst(_lcord, at=[(-8.5 + i*3.4, 5.2, 4.4) for i in range(6)], group="arcade/lanterns", name="lcrd")
+lantern_bulbs = inst(_lbulb, at=[(-8.5 + i*3.4, 5.2, 4.0) for i in range(6)], group="arcade/lanterns", name="lblb")
+
+# === SECOND-FLOOR OPEN DINING TERRACE & UPPER BOUTIQUE FLOORS (5.88m - 15.6m) ===
+terrace_slab = box(22.0, 14.2, 0.42, z0=5.88) | move(0, 0, 0) | bevel("outer_rim", 0.06) | mat("stone_limestone", color=(0.83, 0.80, 0.74), roughness=0.70) | group("arcade/upper")
+terrace_wood = box(21.2, 3.6, 0.12, z0=6.30) | move(0, 4.8, 0) | mat("wood_cedar", color=(0.64, 0.42, 0.25), roughness=0.65) | group("arcade/upper")
+terrace_rail = box(21.4, 0.10, 1.05, z0=6.30) | move(0, 6.82, 0) | mat("glass_railing", color=(0.48, 0.68, 0.78), roughness=0.08, alpha=0.72) | group("arcade/upper")
+terrace_cap = box(21.5, 0.14, 0.07, z0=7.35) | move(0, 6.82, 0) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.84, roughness=0.26) | group("arcade/upper")
+
+# Upper 2-floor terracotta & limestone boutique massing (set back behind 2F dining terrace!)
+upper_body = box(21.2, 9.8, 8.6, z0=6.30) | move(0, -1.8, 0) | mat("terracotta_panel", color=(0.76, 0.52, 0.38), roughness=0.70) | group("arcade/upper")
+
+# Large arched-feel tall studio windows on 2F & 3F with bronze frames
+_uwin = box(3.2, 0.28, 3.0, z0=0) | mat("glass_residential", color=(0.20, 0.30, 0.40), metallic=0.16, roughness=0.08, emissive=(0.18, 0.15, 0.10))
+uwins_2f = inst(_uwin, at=[(-7.8 + i*5.2, 3.12, 6.95) for i in range(4)], group="arcade/upper", name="uw2")
+uwins_3f = inst(_uwin, at=[(-7.8 + i*5.2, 3.12, 11.05) for i in range(4)], group="arcade/upper", name="uw3")
+uwins_b2 = inst(_uwin, at=[(-7.8 + i*5.2, -6.72, 6.95) for i in range(4)], group="arcade/upper", name="uwb2")
+uwins_b3 = inst(_uwin, at=[(-7.8 + i*5.2, -6.72, 11.05) for i in range(4)], group="arcade/upper", name="uwb3")
+
+# Vertical bronze architectural pilasters framing bays
+_pil = box(0.45, 0.48, 8.6, z0=6.30) | mat("metal_bronze", color=(0.70, 0.56, 0.38), metallic=0.84, roughness=0.26)
+pilasters = inst(_pil, at=[(-10.4 + i*5.2, 3.15, 0) for i in range(5)], group="arcade/upper", name="pil")
+
+# Cornice roof, skylight & mechanical screen
+roof_cornice = box(22.0, 10.6, 0.62, z0=14.90) | move(0, -1.8, 0) | bevel("outer_rim", 0.08) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70) | group("arcade/roof")
+roof_pad = box(20.6, 9.2, 0.18, z0=15.38) | move(0, -1.8, 0) | mat("roof_membrane", color=(0.34, 0.36, 0.39), roughness=0.88) | group("arcade/roof")
+roof_skylight = box(8.8, 3.4, 0.85, z0=15.56) | bevel("top_rim", 0.30) | move(0, -1.8, 0) | mat("glass_skylight", color=(0.42, 0.66, 0.78), metallic=0.14, roughness=0.06) | group("arcade/roof")

@@ -1,0 +1,75 @@
+# Unique Landmark: Grand Modern Central Rail Station (~40m x 26m x 19m)
+# Inspired by Transport Fever 2/3 & Berlin/Rotterdam modern rail hubs
+# Monumental cantilevered glass-and-limestone front concourse hall + sweeping twin-arch vaulted steel-and-glass train shed over dual platforms!
+
+# === STATION FORECOURT PLAZA & RAIL TRACKBED PLATFORMS (0 - 1.3m) ===
+# Ground concrete slab (X spans -20..+20 rail axis; Y=+4..+13 concourse plaza; Y=-12..+4 train shed tracks!)
+base_slab = box(40.4, 26.4, 0.35, z0=0) | mat("stone_plaza", color=(0.60, 0.62, 0.66), roughness=0.78) | group("station/base")
+
+# Recessed dark trackbed gravel channels (2 track pairs running along X!)
+trackbed = box(40.0, 15.6, 0.14, z0=0.35) | move(0, -4.6, 0) | mat("concrete_dark", color=(0.24, 0.25, 0.28), roughness=0.88) | group("station/tracks")
+
+# 3 Elevated Concrete Passenger Platforms with Yellow Safety Tactile Strips!
+plat_n = box(39.6, 3.4, 1.05, z0=0.35) | move(0, 1.5, 0) | mat("stone_limestone", color=(0.76, 0.75, 0.72), roughness=0.74) | group("station/platforms")
+plat_mid = box(39.6, 3.6, 1.05, z0=0.35) | move(0, -4.6, 0) | mat("stone_limestone", color=(0.76, 0.75, 0.72), roughness=0.74) | group("station/platforms")
+plat_s = box(39.6, 3.0, 1.05, z0=0.35) | move(0, -10.8, 0) | mat("stone_limestone", color=(0.76, 0.75, 0.72), roughness=0.74) | group("station/platforms")
+
+# Safety yellow platform edge stripes
+_stripe = box(39.4, 0.22, 0.06, z0=1.40) | mat("industrial_yellow", color=(0.94, 0.74, 0.16), roughness=0.45)
+stripes = inst(_stripe, at=[(0, -0.05, 0), (0, -2.95, 0), (0, -6.25, 0), (0, -9.45, 0)], group="station/platforms", name="strp")
+
+# Steel rail tracks (4 pairs = 8 steel rails along X!)
+_rail = box(40.2, 0.10, 0.18, z0=0.49) | mat("steel_silver", color=(0.62, 0.65, 0.70), metallic=0.88, roughness=0.30)
+rails = inst(_rail, at=[(0, -0.95, 0), (0, -2.15, 0), (0, -7.15, 0), (0, -8.35, 0)], group="station/tracks", name="rail")
+
+# === FRONT GRAND CONCOURSE HALL (Y = +3.2m .. +11.6m, Z = 0.35m .. 14.5m) ===
+concourse_glass = box(32.4, 7.6, 12.2, z0=0.35) | move(0, 7.2, 0) | mat("glass_retail", color=(0.24, 0.44, 0.58), metallic=0.20, roughness=0.06, emissive=(0.20, 0.22, 0.18)) | group("station/concourse")
+
+# Flanking monumental limestone terminal towers (West & East ends of concourse)
+tower_w = box(5.4, 8.6, 14.8, z0=0.35) | move(-17.0, 7.2, 0) | bevel("vertical", 0.35) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.68) | group("station/concourse")
+tower_e = box(5.4, 8.6, 14.8, z0=0.35) | move(17.0, 7.2, 0) | bevel("vertical", 0.35) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.68) | group("station/concourse")
+
+# Concourse vertical structural steel mullions
+_cmul = box(0.28, 0.55, 12.2, z0=0.35) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.86, roughness=0.24)
+concourse_muls = inst(_cmul, at=[(-13.5 + i*3.0, 11.05, 0) for i in range(10)], group="station/concourse", name="cmul")
+
+# Dramatic Sweeping Cantilevered Concourse Roof Canopy (Rotterdam Centraal inspired!)
+concourse_roof = loft([
+  (12.55, [(-19.8, 3.0), (19.8, 3.0), (19.8, 12.6), (-19.8, 12.6)]),
+  (14.8, [(-20.4, 3.0), (20.4, 3.0), (20.4, 15.2), (-20.4, 15.2)]),
+  (16.2, [(-18.2, 3.4), (18.2, 3.4), (18.2, 11.4), (-18.2, 11.4)])
+]) | mat("steel_silver", color=(0.78, 0.82, 0.87), metallic=0.88, roughness=0.22) | group("station/concourse")
+
+# Warm cedar ceiling under concourse overhang + glowing central station digital clock/signage header!
+concourse_soffit = box(38.0, 4.2, 0.20, z0=12.42) | move(0, 12.6, 0) | mat("wood_cedar", color=(0.64, 0.42, 0.24), roughness=0.64) | group("station/concourse")
+station_sign_box = box(14.2, 0.45, 1.85, z0=12.65) | move(0, 14.85, 0) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("station/concourse")
+station_sign_glow = box(13.2, 0.16, 1.15, z0=13.0) | move(0, 15.08, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("station/concourse")
+
+# Grand Classic-Modern Circular Station Clock centered above entrance!
+clock_rim = cyl(1.45, 0.35, segs=24) | rot(90, 0, 0) | move(0, 11.35, 9.8) | mat("metal_bronze", color=(0.74, 0.58, 0.36), metallic=0.86, roughness=0.24) | group("station/concourse")
+clock_face = cyl(1.22, 0.40, segs=24) | rot(90, 0, 0) | move(0, 11.38, 9.8) | mat("neon_white", color=(0.98, 0.98, 0.96), emissive=(0.90, 0.92, 0.95), roughness=0.2) | group("station/concourse")
+
+# === SWEEPING VAULTED STEEL-AND-GLASS TRAIN SHED OVER PLATFORMS (Y = -12.4 .. +3.2, Z = 1.4 .. 18.8m!) ===
+# Massive arched glazed barrel roof spanning all tracks & platforms!
+shed_glass = cyl(7.8, 37.6, segs=28, axis="x") | bisect(normal=(0, 0, -1), offset=0) | scale(1.0, 1.0, 1.15) | move(0, -4.6, 9.2) | mat("glass_skylight", color=(0.40, 0.65, 0.78), metallic=0.16, roughness=0.06, alpha=0.76) | group("station/shed")
+
+# 11 Structural Steel Rib Trusses marching down the 38m train shed!
+_srib = arc_tube(center=(0, 0, 0), rx=8.05, rz=9.25, start=0, end=180, r=0.28) | rot(0, 0, 90) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.88, roughness=0.24)
+shed_ribs = inst(_srib, at=[(-18.5 + i*3.7, -4.6, 9.2) for i in range(11)], group="station/shed", name="srib")
+
+# Longitudinal horizontal steel purlin beams tying the arches together!
+_purlin = box(38.4, 0.32, 0.32, z0=0) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.88, roughness=0.24)
+shed_purlins = inst(_purlin, at=[(0, -12.6, 9.2), (0, 3.4, 9.2), (0, -4.6, 18.5), (0, -10.2, 15.6), (0, 1.0, 15.6)], group="station/shed", name="purl")
+
+# Heavy Vertical Steel Support Columns anchoring the train shed along North & South platform edges!
+_scol = box(0.55, 0.55, 8.85, z0=0.35) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.88, roughness=0.24)
+shed_cols_s = inst(_scol, at=[(-18.5 + i*3.7, -12.4, 0) for i in range(11)], group="station/shed", name="scs")
+shed_cols_n = inst(_scol, at=[(-18.5 + i*3.7, 3.2, 0) for i in range(11)], group="station/shed", name="scn")
+
+# Suspended glowing platform departure boards with hanger rods up to the vaulted ceiling!
+_pboard = box(3.2, 0.32, 0.85, z0=5.8) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24)
+_pglow = box(2.8, 0.36, 0.55, z0=5.95) | mat("neon_amber", color=(1.0, 0.78, 0.32), emissive=(1.0, 0.74, 0.24), roughness=0.18)
+_phang = cyl(0.06, 11.8, segs=8, z0=6.65) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.86, roughness=0.26)
+pboards = inst(_pboard, at=[(-10.0, -4.6, 0), (0, -4.6, 0), (10.0, -4.6, 0)], group="station/platforms", name="pb")
+pglows = inst(_pglow, at=[(-10.0, -4.6, 0), (0, -4.6, 0), (10.0, -4.6, 0)], group="station/platforms", name="pg")
+phangs = inst(_phang, at=[(-11.2, -4.6, 0), (-8.8, -4.6, 0), (-1.2, -4.6, 0), (1.2, -4.6, 0), (8.8, -4.6, 0), (11.2, -4.6, 0)], group="station/platforms", name="ph")

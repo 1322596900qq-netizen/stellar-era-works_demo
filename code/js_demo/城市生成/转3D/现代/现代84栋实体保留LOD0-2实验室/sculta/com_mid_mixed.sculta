@@ -1,0 +1,54 @@
+# Commercial Mid-Density Mixed-Use Retail & Boutique Office Block (~20m x 16m x 23m)
+# Double-height flagship retail base, vertical bronze facade framing, projecting glass bay windows, neon vertical blade sign & rooftop lounge
+
+# === PLINTH & DOUBLE-HEIGHT FLAGSHIP RETAIL BASE (0 - 6.4m) ===
+plinth = box(20.4, 16.4, 0.35, z0=0) | mat("stone_plaza", color=(0.62, 0.64, 0.67), roughness=0.76) | group("com_mid/plinth")
+retail_glass = box(18.2, 14.2, 5.6, z0=0.35) | mat("glass_retail", color=(0.30, 0.46, 0.58), metallic=0.16, roughness=0.06, emissive=(0.24, 0.20, 0.14)) | group("com_mid/retail")
+
+# Perimeter dark granite retail piers framing shop bays
+_rpier = box(0.95, 0.95, 5.8, z0=0.35) | mat("concrete_dark", color=(0.22, 0.24, 0.28), roughness=0.74)
+rpiers_f = inst(_rpier, at=[(-9.2 + i*4.6, 7.4, 0) for i in range(5)], group="com_mid/retail", name="rpf")
+rpiers_b = inst(_rpier, at=[(-9.2 + i*4.6, -7.4, 0) for i in range(5)], group="com_mid/retail", name="rpb")
+
+# Continuous illuminated retail signage band & overhanging canopy
+canopy = box(20.2, 2.6, 0.34, z0=4.6) | move(0, 8.4, 0) | bevel("outer_rim", 0.06) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.85, roughness=0.24) | group("com_mid/canopy")
+sign_band = box(19.8, 0.24, 0.95, z0=5.35) | move(0, 7.82, 0) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.85, roughness=0.25) | group("com_mid/sign")
+sign_led_1 = box(7.4, 0.14, 0.56, z0=5.55) | move(-4.6, 7.96, 0) | mat("neon_cyan", color=(0.18, 0.90, 1.0), emissive=(0.18, 0.90, 1.0), roughness=0.2) | group("com_mid/sign")
+sign_led_2 = box(7.4, 0.14, 0.56, z0=5.55) | move(4.6, 7.96, 0) | mat("neon_magenta", color=(1.0, 0.22, 0.62), emissive=(1.0, 0.20, 0.60), roughness=0.2) | group("com_mid/sign")
+
+podium_slab = box(20.0, 16.0, 0.55, z0=6.15) | bevel("outer_rim", 0.08) | mat("stone_limestone", color=(0.82, 0.79, 0.73), roughness=0.70) | group("com_mid/slabs")
+
+# === UPPER COMMERCIAL FLOORS (6.7m - 19.9m, 4 floors @ 3.3m) ===
+upper_core = box(19.0, 15.0, 13.2, z0=6.7) | mat("terracotta_panel", color=(0.76, 0.56, 0.42), roughness=0.68) | group("com_mid/upper")
+
+# Protruding modern dark-framed glass bay windows (3 dramatic vertical bays on Front!)
+_bay_box = box(4.6, 1.1, 12.6, z0=7.0) | mat("glass_office", color=(0.16, 0.31, 0.46), metallic=0.24, roughness=0.07)
+bays_f = inst(_bay_box, at=[(-6.2, 7.65, 0), (0, 7.65, 0), (6.2, 7.65, 0)], group="com_mid/bays", name="bayf")
+bays_b = inst(_bay_box, at=[(-6.2, -7.65, 0), (0, -7.65, 0), (6.2, -7.65, 0)], group="com_mid/bays", name="bayb")
+
+# Horizontal bronze spandrel bars wrapping protruding bays
+_bay_bar = box(18.4, 0.35, 0.34, z0=0) | mat("metal_bronze", color=(0.70, 0.56, 0.38), metallic=0.84, roughness=0.26)
+bay_bars_f = inst(_bay_bar, at=[(0, 8.22, 6.7 + 3.3*(i+1) - 0.34) for i in range(4)], group="com_mid/bays", name="bbf")
+bay_bars_b = inst(_bay_bar, at=[(0, -8.22, 6.7 + 3.3*(i+1) - 0.34) for i in range(4)], group="com_mid/bays", name="bbb")
+
+# Vertical dark steel mullions dividing each glass bay
+_bmul = box(0.14, 0.32, 12.8, z0=6.9) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.85, roughness=0.25)
+bmuls_f = inst(_bmul, at=[(-7.7, 8.15, 0), (-6.2, 8.15, 0), (-4.7, 8.15, 0), (-1.5, 8.15, 0), (0, 8.15, 0), (1.5, 8.15, 0), (4.7, 8.15, 0), (6.2, 8.15, 0), (7.7, 8.15, 0)], group="com_mid/bays", name="bmf")
+
+# Side window ribbons
+_swin = box(0.28, 3.2, 12.4, z0=7.0) | mat("glass_office", color=(0.16, 0.31, 0.46), metallic=0.24, roughness=0.07)
+swins_l = inst(_swin, at=[(-9.52, -3.6, 0), (-9.52, 3.6, 0)], group="com_mid/bays", name="swl")
+swins_r = inst(_swin, at=[(9.52, -3.6, 0), (9.52, 3.6, 0)], group="com_mid/bays", name="swr")
+
+# ICONIC VERTICAL NEON COMMERCIAL BLADE SIGN on Front-Right Corner!
+blade_frame = box(0.32, 1.85, 11.4, z0=7.8) | move(9.85, 8.4, 0) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("com_mid/blade")
+blade_glow_l = box(0.08, 1.45, 10.6, z0=8.2) | move(9.66, 8.4, 0) | mat("neon_magenta", color=(1.0, 0.22, 0.65), emissive=(1.0, 0.20, 0.62), roughness=0.18) | group("com_mid/blade")
+blade_glow_r = box(0.08, 1.45, 10.6, z0=8.2) | move(10.04, 8.4, 0) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.16, 0.90, 1.0), roughness=0.18) | group("com_mid/blade")
+blade_braces = inst(box(0.18, 1.2, 0.18, z0=0) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.84, roughness=0.26), at=[(9.6, 7.6, 9.2), (9.6, 7.6, 13.5), (9.6, 7.6, 17.8)], group="com_mid/blade", name="bbr")
+
+# === CORNICE, ROOFTOP CAFÉ LOUNGE & SKYLIGHT (19.9m - 23.4m) ===
+roof_cornice = box(20.2, 16.2, 0.65, z0=19.9) | bevel("outer_rim", 0.10) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70) | group("com_mid/roof")
+roof_pad = box(18.6, 14.6, 0.20, z0=20.4) | mat("roof_membrane", color=(0.34, 0.36, 0.39), roughness=0.88) | group("com_mid/roof")
+lounge_pav = box(9.2, 6.2, 2.8, z0=20.6) | move(-3.2, -2.4, 0) | mat("glass_retail", color=(0.28, 0.44, 0.56), metallic=0.15, roughness=0.06, emissive=(0.16, 0.14, 0.10)) | group("com_mid/roof")
+lounge_cap = box(10.2, 7.2, 0.32, z0=23.4) | move(-3.2, -2.4, 0) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.84, roughness=0.26) | group("com_mid/roof")
+rooftop_hvac = inst(box(1.8, 1.4, 1.1, z0=20.6) | mat("steel_silver", color=(0.74, 0.77, 0.81), metallic=0.76, roughness=0.34), at=[(4.6, -3.2, 0), (7.0, -3.2, 0)], group="com_mid/roof", name="rhv")

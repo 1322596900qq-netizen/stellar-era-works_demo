@@ -1,0 +1,46 @@
+# Tech Tree Player Asset (e3_car / e3_mine2): Tier-2 Automated EV & Vehicle Gigafactory (~42m x 28m x 16.5m)
+# Sleek Gigafactory final assembly hall, elevated Paint & E-Coat curing annex with triple thermal-oxidizer stacks, overhead body skybridges & finished EV dispatch lot!
+
+base_pad = box(42.6, 28.6, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.86) | group("auto/base")
+
+# === MAIN GIGAFACTORY FINAL ASSEMBLY HALL (North-West X=-5.5, Y=+4.2) ===
+main_hall = box(28.6, 15.8, 10.6, z0=0.45) | move(-5.5, 4.2, 0) | mat("concrete_arch", color=(0.86, 0.88, 0.90), roughness=0.62) | group("auto/main")
+main_trim = box(29.0, 16.2, 0.85, z0=10.4) | move(-5.5, 4.2, 0) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.28) | group("auto/main")
+main_glow = box(29.1, 16.3, 0.32, z0=9.9) | move(-5.5, 4.2, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("auto/main")
+
+# Dramatic Glass Engineering & Showroom Ribbon on South Facade
+showroom_gl = box(18.0, 0.55, 6.4, z0=2.2) | move(-10.2, -3.72, 0) | mat("glass_office", color=(0.14, 0.28, 0.44), metallic=0.72, roughness=0.12) | group("auto/main")
+_mull = box(0.24, 0.72, 6.8, z0=2.0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.84, roughness=0.24)
+mulls = inst(_mull, at=[(-18.2 + i*3.2, -3.78, 0) for i in range(6)], group="auto/main", name="ml")
+
+# Rooftop Linear Skylight Monitors & Solar Array Strips
+_sky = box(22.0, 2.2, 1.4, z0=11.05) | mat("glass_skylight", color=(0.24, 0.50, 0.68), metallic=0.55, roughness=0.14)
+skylights = inst(_sky, at=[(-5.5, 1.2, 0), (-5.5, 7.2, 0)], group="auto/roof", name="sk")
+_hvac = box(3.2, 2.4, 1.6, z0=11.05) | mat("steel_silver", color=(0.74, 0.78, 0.82), metallic=0.78, roughness=0.30)
+hvacs = inst(_hvac, at=[(-14.5, 4.2, 0), (-5.5, 4.2, 0), (3.5, 4.2, 0)], group="auto/roof", name="hv")
+
+# === ELEVATED PAINT SHOP & E-COAT CURING WING (East Zone X=+14.5, Y=+4.2) ===
+paint_wing = box(9.8, 15.6, 13.4, z0=0.45) | move(14.8, 4.2, 0) | mat("metal_corrugated", color=(0.56, 0.60, 0.65), metallic=0.60, roughness=0.40) | group("auto/paint")
+paint_band = box(10.1, 15.9, 1.1, z0=12.4) | move(14.8, 4.2, 0) | mat("industrial_red", color=(0.84, 0.22, 0.16), roughness=0.36) | group("auto/paint")
+# Twin Enclosed Automated Car-Body Conveyor Skybridges linking Paint -> Assembly!
+_bridge = box(3.6, 3.2, 2.8, z0=6.4) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.80, roughness=0.28)
+bridges = inst(_bridge, at=[(9.4, 1.2, 0), (9.4, 7.2, 0)], group="auto/paint", name="br")
+# Triple Paint Thermal-Oxidizer Exhaust Stacks on Paint Roof
+_pstack = cyl(0.55, 5.2, segs=10, z0=13.85) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.84, roughness=0.26)
+paint_stacks = inst(_pstack, at=[(14.8, 0.6, 0), (14.8, 4.2, 0), (14.8, 7.8, 0)], group="auto/paint", name="ps")
+
+# === FINISHED EV DISPATCH APRON, STYLIZED VEHICLES & FAST-CHARGE ARCHES (South Y=-8.5) ===
+# Stylized newly rolled-off vehicles lined up on inspection lanes!
+_car_low = box(3.8, 1.75, 0.72, z0=0.65) | mat("industrial_blue", color=(0.14, 0.46, 0.82), metallic=0.65, roughness=0.26)
+_car_cab = box(2.1, 1.55, 0.62, z0=1.35) | mat("glass_office", color=(0.12, 0.24, 0.36), metallic=0.72, roughness=0.14)
+cars_body = inst(_car_low, at=[(-14.0 + i*4.6, -7.8, 0) for i in range(6)] + [(-14.0 + i*4.6, -11.4, 0) for i in range(6)], group="auto/vehicles", name="cb")
+cars_cab = inst(_car_cab, at=[(-14.2 + i*4.6, -7.8, 0) for i in range(6)] + [(-14.2 + i*4.6, -11.4, 0) for i in range(6)], group="auto/vehicles", name="cc")
+
+# Illuminated EV Quality-Check & Charging Gantry Arch over Dispatch Lane!
+gantry_cols = inst(box(0.45, 0.45, 5.2, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(-16.8, -9.6, 0), (11.6, -9.6, 0)], group="auto/dispatch", name="gc")
+gantry_beam = box(29.2, 1.2, 0.85, z0=5.35) | move(-2.6, -9.6, 0) | mat("concrete_arch", color=(0.86, 0.88, 0.90), roughness=0.54) | group("auto/dispatch")
+gantry_led = box(28.6, 1.32, 0.24, z0=5.42) | move(-2.6, -9.6, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("auto/dispatch")
+
+# Double Truck Parts Receiving Dock (South-East)
+dock_roof = box(8.4, 6.2, 0.42, z0=5.6) | move(15.6, -7.6, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.82, roughness=0.30) | group("auto/dock")
+dock_posts = inst(box(0.32, 0.32, 5.2, z0=0.45) | mat("industrial_yellow", color=(0.94, 0.68, 0.14), roughness=0.38), at=[(11.8, -10.4, 0), (19.4, -10.4, 0)], group="auto/dock", name="dp")

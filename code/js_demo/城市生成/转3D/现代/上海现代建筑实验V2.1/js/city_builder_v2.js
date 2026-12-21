@@ -129,7 +129,7 @@
     add(makeBox(w >= d ? ridgeLen : 0.32, 0.28, w >= d ? 0.32 : ridgeLen, 0, 0.55 + wallH + roofH + 0.04, 0), ridgeCol);
   }
 
-  function buildCityV2(cityRoot, terrain, mats, catalog) {
+  function buildCityV2(cityRoot, terrain, mats, catalog, flatMats) {
     const { srgb, mergeColoredParts } = window.Diorama3D;
     const byId = catalog.byId;
     const yBase = terrain.topY;
@@ -731,26 +731,21 @@
       }
     }
 
+    const lodItemsByArch = {};
     for (const id of modIds) {
       const arr = buckets[id];
       if (!arr.length) continue;
-      const im = new THREE.InstancedMesh(byId[id].geo, mats.cityClay, arr.length);
-      for (let i = 0; i < arr.length; i++) {
-        const b = arr[i];
+      lodItemsByArch[id] = arr.map((b) => {
         dummy.position.set(b.x, b.y, b.z);
         dummy.rotation.set(0, b.yaw, 0);
         dummy.scale.set(b.sx, b.sy, b.sz);
         dummy.updateMatrix();
-        im.setMatrixAt(i, dummy.matrix);
-        im.setColorAt(i, b.tint);
-      }
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      im.castShadow = true;
-      im.receiveShadow = true;
-      fabricGroup.add(im);
+        return { x: b.x, y: b.y, z: b.z, matrix: dummy.matrix.clone(), tint: b.tint };
+      });
       stats.buildings += arr.length;
     }
+    const fm = flatMats || window.Diorama3D.ModernLOD6.createFlatMaterials(mats);
+    stats.lodManager = window.Diorama3D.createDynamicLOD6Manager(fabricGroup, lodItemsByArch, byId, mats, fm);
 
     // 多层次黏土景观树（复用 tree_cluster，豫园外环 + 滨江绿带 + 北方生态岛）
     const trees = [];

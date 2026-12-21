@@ -1,0 +1,75 @@
+# Unique Maritime Asset: Modern Container Feeder Vessel (~14m x 46m x 15m)
+# Sleek lofted flared steel hull with bulbous bow, red waterline boot-top, stern navigation bridge with winged decks, funnel & colorful tiered container stacks!
+
+# === SCULPTED LOFTED MARITIME HULL (Y = -23m stern .. +23m bow, Z = 0m waterline .. 4.8m deck!) ===
+# Lower red anti-fouling boot-top hull (0m - 1.4m)
+hull_lower = loft([
+  (0.0, [(-5.4, -21.0), (5.4, -21.0), (6.0, -14.0), (6.0, 11.0), (3.4, 18.0), (0.0, 22.0), (-3.4, 18.0), (-6.0, 11.0), (-6.0, -14.0)]),
+  (1.5, [(-6.0, -21.8), (6.0, -21.8), (6.6, -14.0), (6.6, 11.5), (4.0, 18.8), (0.0, 23.0), (-4.0, 18.8), (-6.6, 11.5), (-6.6, -14.0)])
+]) | mat("industrial_red", color=(0.74, 0.20, 0.16), metallic=0.32, roughness=0.48) | group("ship/hull")
+
+# Upper dark navy steel freeboard hull (1.5m - 4.8m) flaring smoothly outward at bow!
+hull_upper = loft([
+  (1.5, [(-6.0, -21.8), (6.0, -21.8), (6.6, -14.0), (6.6, 11.5), (4.0, 18.8), (0.0, 23.0), (-4.0, 18.8), (-6.6, 11.5), (-6.6, -14.0)]),
+  (4.8, [(-6.4, -22.2), (6.4, -22.2), (7.0, -13.5), (7.0, 12.2), (4.8, 19.6), (0.0, 24.0), (-4.8, 19.6), (-7.0, 12.2), (-7.0, -13.5)])
+]) | mat("concrete_dark", color=(0.14, 0.18, 0.24), metallic=0.45, roughness=0.42) | group("ship/hull")
+
+# Bulbous bow nose just breaking the waterline
+bulb_bow = sphere(1.35, segs=16) | scale(0.85, 1.8, 0.72) | move(0, 22.8, 0.9) | mat("industrial_red", color=(0.74, 0.20, 0.16), metallic=0.32, roughness=0.48) | group("ship/hull")
+
+# Cargo deck coaming & raised forecastle bow deck
+cargo_deck = box(12.8, 28.0, 0.35, z0=4.8) | move(0, 1.5, 0) | mat("metal_rust", color=(0.46, 0.32, 0.26), roughness=0.68) | group("ship/deck")
+bow_deck = loft([
+  (4.8, [(-6.6, 14.5), (6.6, 14.5), (4.8, 19.6), (0.0, 24.0), (-4.8, 19.6)]),
+  (6.2, [(-6.2, 15.0), (6.2, 15.0), (4.5, 19.8), (0.0, 23.8), (-4.5, 19.8)])
+]) | mat("plaster_white", color=(0.90, 0.90, 0.88), roughness=0.58) | group("ship/deck")
+
+# === STERN WHITE NAVIGATION SUPERSTRUCTURE & WINGED BRIDGE (Y = -20.5m .. -13.2m, Z = 4.8m .. 15.5m) ===
+super_base = box(11.6, 6.8, 5.4, z0=4.8) | move(0, -16.8, 0) | mat("plaster_white", color=(0.93, 0.93, 0.91), roughness=0.52) | group("ship/bridge")
+super_mid = box(9.8, 5.4, 2.8, z0=10.2) | move(0, -16.6, 0) | mat("plaster_white", color=(0.93, 0.93, 0.91), roughness=0.52) | group("ship/bridge")
+
+# Wide overhanging Navigation Bridge Wings spanning full ship beam!
+bridge_wings = box(15.2, 2.8, 2.2, z0=12.6) | move(0, -15.6, 0) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.50) | group("ship/bridge")
+bridge_glass = box(13.8, 3.0, 1.15, z0=13.2) | move(0, -15.5, 0) | mat("glass_office", color=(0.14, 0.28, 0.42), metallic=0.28, roughness=0.06, emissive=(0.16, 0.22, 0.26)) | group("ship/bridge")
+bridge_roof = box(15.6, 3.2, 0.35, z0=14.8) | move(0, -15.6, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.80, roughness=0.28) | group("ship/bridge")
+
+# Ship Funnel (Exhaust Stack) + Radar Communication Mast!
+funnel_body = loft([
+  (10.2, [(-1.4, -20.2), (1.4, -20.2), (1.4, -18.2), (-1.4, -18.2)]),
+  (15.6, [(-1.0, -20.8), (1.0, -20.8), (1.0, -19.2), (-1.0, -19.2)])
+]) | mat("industrial_red", color=(0.82, 0.22, 0.16), metallic=0.38, roughness=0.40) | group("ship/bridge")
+funnel_cap = box(2.1, 1.7, 0.55, z0=15.6) | move(0, -20.0, 0) | mat("concrete_dark", color=(0.16, 0.18, 0.20), roughness=0.72) | group("ship/bridge")
+
+radar_mast = cone(0.28, 0.08, 4.6, segs=12, z0=15.15) | move(0, -15.6, 0) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.90, roughness=0.20) | group("ship/bridge")
+radar_bar = box(3.4, 0.18, 0.24, z0=17.8) | move(0, -15.6, 0) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.48) | group("ship/bridge")
+
+# === COLORFUL TIERED DECK SHIPPING CONTAINER STACKS (3 Bays x 4 Rows x 2-3 High!) ===
+_c_blue = box(2.45, 7.6, 2.55, z0=0) | mat("industrial_blue", color=(0.14, 0.40, 0.68), metallic=0.36, roughness=0.42)
+_c_red = box(2.45, 7.6, 2.55, z0=0) | mat("industrial_red", color=(0.80, 0.24, 0.18), metallic=0.36, roughness=0.42)
+_c_yel = box(2.45, 7.6, 2.55, z0=0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.34, roughness=0.42)
+_c_grn = box(2.45, 7.6, 2.55, z0=0) | mat("foliage_green", color=(0.16, 0.52, 0.36), metallic=0.34, roughness=0.44)
+
+# Bay 1 (Aft, Y=-7.5), Bay 2 (Mid, Y=+1.0), Bay 3 (Fwd, Y=+9.5)
+cont_blue = inst(_c_blue, at=[
+  (-4.2, -7.5, 5.15), (1.4, -7.5, 5.15), (-1.4, -7.5, 7.75), (4.2, -7.5, 7.75),
+  (-4.2, 1.0, 5.15), (4.2, 1.0, 5.15), (1.4, 1.0, 7.75), (-1.4, 1.0, 10.35),
+  (-1.4, 9.5, 5.15), (1.4, 9.5, 7.75)
+], group="ship/cargo", name="cb")
+
+cont_red = inst(_c_red, at=[
+  (-1.4, -7.5, 5.15), (4.2, -7.5, 5.15), (-4.2, -7.5, 7.75), (1.4, -7.5, 10.35),
+  (1.4, 1.0, 5.15), (-1.4, 1.0, 7.75), (4.2, 1.0, 7.75),
+  (4.2, 9.5, 5.15), (-4.2, 9.5, 5.15)
+], group="ship/cargo", name="cr")
+
+cont_yel = inst(_c_yel, at=[
+  (1.4, -7.5, 7.75), (-1.4, -7.5, 10.35),
+  (-1.4, 1.0, 5.15), (-4.2, 1.0, 7.75), (1.4, 1.0, 10.35),
+  (1.4, 9.5, 5.15), (-1.4, 9.5, 7.75)
+], group="ship/cargo", name="cy")
+
+cont_grn = inst(_c_grn, at=[
+  (-4.2, -7.5, 10.35), (4.2, -7.5, 10.35),
+  (-4.2, 1.0, 10.35),
+  (-4.2, 9.5, 7.75), (4.2, 9.5, 7.75)
+], group="ship/cargo", name="cg")

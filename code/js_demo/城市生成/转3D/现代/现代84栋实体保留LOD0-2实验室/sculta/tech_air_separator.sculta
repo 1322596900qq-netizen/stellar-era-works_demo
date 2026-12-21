@@ -1,0 +1,36 @@
+# Tech Tree Player Asset (e3_airsep): Cryogenic Air Separation Unit — ASU (~26m x 20m x 27m)
+# Towering insulated white cryogenic Cold Box distillation tower, twin vertical vacuum-insulated LOX/LN2 bullet tanks, finned vaporizer banks & air intake compressor house!
+
+base_pad = box(26.4, 20.4, 0.40, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.84) | group("asu/base")
+
+# === ICONIC INSULATED CRYOGENIC "COLD BOX" RECTANGULAR TOWER (Center-West, Z = 0.40 .. 26.8m!) ===
+coldbox = box(6.8, 6.4, 25.8, z0=0.40) | move(-4.6, 2.2, 0) | mat("plaster_white", color=(0.93, 0.94, 0.96), roughness=0.48) | group("asu/coldbox")
+cb_stripe1 = box(7.1, 6.7, 1.2, z0=22.4) | move(-4.6, 2.2, 0) | mat("industrial_blue", color=(0.12, 0.48, 0.82), roughness=0.34) | group("asu/coldbox")
+cb_led = box(7.2, 6.8, 0.32, z0=23.65) | move(-4.6, 2.2, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("asu/coldbox")
+
+# Vertical steel stiffening ribs & maintenance ladder cage on Cold Box
+_cb_rib = box(0.28, 0.42, 25.8, z0=0.40) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.86, roughness=0.24)
+cb_ribs = inst(_cb_rib, at=[(-7.2, 5.45, 0), (-4.6, 5.45, 0), (-2.0, 5.45, 0), (-7.2, -1.05, 0), (-4.6, -1.05, 0), (-2.0, -1.05, 0)], group="asu/coldbox", name="cbr")
+
+# Molecular Sieve Adsorber Vessels & Air Pre-Cooler Tower beside Cold Box
+precool = cyl(1.65, 13.5, segs=16, z0=0.40) | move(-10.4, 4.2, 0) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.86, roughness=0.24) | group("asu/adsorbers")
+sieve1 = cyl(1.35, 6.8, segs=14, axis="x") | move(-10.0, -1.8, 2.4) | mat("steel_silver", color=(0.80, 0.83, 0.87), metallic=0.86, roughness=0.24) | group("asu/adsorbers")
+sieve2 = cyl(1.35, 6.8, segs=14, axis="x") | move(-10.0, -5.2, 2.4) | mat("steel_silver", color=(0.80, 0.83, 0.87), metallic=0.86, roughness=0.24) | group("asu/adsorbers")
+
+# === TWIN VERTICAL VACUUM-INSULATED LOX / LN2 CRYOGENIC STORAGE BULLETS (East Zone) ===
+_cryo = cyl(2.45, 15.2, segs=18, z0=2.2) | mat("plaster_white", color=(0.94, 0.95, 0.97), roughness=0.42)
+_cdome = sphere(2.45, segs=14, rings=8) | mat("plaster_white", color=(0.94, 0.95, 0.97), roughness=0.42)
+_cskirt = cyl(2.48, 2.0, segs=18, z0=0.40) | mat("industrial_blue", color=(0.14, 0.44, 0.76), roughness=0.38)
+cryo_tanks = inst(_cryo, at=[(5.6, 4.6, 0), (10.8, 4.6, 0)], group="asu/tanks", name="ct")
+cryo_domes = inst(_cdome, at=[(5.6, 4.6, 17.4), (10.8, 4.6, 17.4)], group="asu/tanks", name="cd")
+cryo_skirts = inst(_cskirt, at=[(5.6, 4.6, 0), (10.8, 4.6, 0)], group="asu/tanks", name="cs")
+
+# Overhead Frost-White Cryogenic Transfer Lines connecting Cold Box -> LOX/LN2 Tanks!
+cryo_pipe1 = tube([(-1.2, 3.6, 11.4), (5.6, 4.6, 11.4)], r=0.34) | mat("plaster_white", color=(0.92, 0.96, 1.0), roughness=0.36) | group("asu/pipes")
+cryo_pipe2 = tube([(-1.2, 1.2, 9.6), (10.8, 4.6, 9.6)], r=0.30) | mat("plaster_white", color=(0.92, 0.96, 1.0), roughness=0.36) | group("asu/pipes")
+
+# Finned Ambient Cryogenic Vaporizer Heat-Exchanger Rack (South-East) + Air Compressor Hall (South)
+_vap = box(0.32, 4.6, 6.2, z0=0.40) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.88, roughness=0.22)
+vaporizers = inst(_vap, at=[(5.2 + i*1.15, -5.2, 0) for i in range(6)], group="asu/vap", name="vp")
+comp_bldg = box(10.6, 6.2, 5.6, z0=0.40) | move(-2.4, -6.2, 0) | mat("concrete_arch", color=(0.76, 0.78, 0.82), roughness=0.72) | group("asu/comp")
+intake_filter = box(3.6, 2.4, 3.4, z0=6.0) | move(-5.4, -6.2, 0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.80, roughness=0.32) | group("asu/comp")

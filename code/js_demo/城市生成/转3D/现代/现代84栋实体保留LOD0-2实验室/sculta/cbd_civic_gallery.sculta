@@ -1,0 +1,48 @@
+# CBD Unique Cultural & Financial Civic Gallery (~28m x 22m x 19m)
+# Sweeping cantilevered white roof pavilion, V-strut steel columns, reflecting pool, cedar soffit & sleek ribbed skylight lantern
+
+# === STEPPED GRANITE PLAZA & REFLECTING POOL (0 - 0.9m) ===
+plaza_step1 = box(26.4, 22.4, 0.45, z0=0) | bevel("top_rim", 0.1) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.76) | group("civic/plaza")
+plaza_step2 = box(24.0, 19.6, 0.45, z0=0.45) | bevel("top_rim", 0.08) | mat("stone_limestone", color=(0.82, 0.79, 0.73), roughness=0.70) | group("civic/plaza")
+pool_rim = box(21.0, 4.2, 0.35, z0=0.45) | move(0, 8.6, 0) | mat("concrete_dark", color=(0.26, 0.28, 0.32), roughness=0.78) | group("civic/plaza")
+pool_water = box(20.2, 3.4, 0.16, z0=0.68) | move(0, 8.6, 0) | mat("water_pool", color=(0.14, 0.52, 0.68), roughness=0.06) | group("civic/plaza")
+entry_bridge = box(5.4, 4.4, 0.22, z0=0.72) | move(0, 8.6, 0) | mat("wood_cedar", color=(0.62, 0.42, 0.26), roughness=0.65) | group("civic/plaza")
+
+# === MAIN GALLERY HALL ===
+hall_glass = extrude2d([(-10.2, -7.2), (10.2, -7.2), (11.2, 5.2), (-11.2, 5.2)], 0.9, 12.2) | mat("glass_retail", color=(0.24, 0.42, 0.55), metallic=0.18, roughness=0.06, emissive=(0.14, 0.18, 0.22)) | group("civic/hall")
+
+_wfin = box(0.26, 1.05, 11.3, z0=0.9) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.65)
+front_fins = inst(_wfin, at=[(-10.4 + i*1.6, 5.3, 0) for i in range(14)], group="civic/fins", name="ffin")
+back_fins = inst(_wfin, at=[(-9.6 + i*1.6, -7.3, 0) for i in range(13)], group="civic/fins", name="bfin")
+
+wing_w = box(4.6, 13.4, 9.6, z0=2.6) | move(-9.8, -1.0, 0) | bevel("outer_rim", 0.18) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70) | group("civic/wings")
+wing_e = box(4.6, 13.4, 9.6, z0=2.6) | move(9.8, -1.0, 0) | bevel("outer_rim", 0.18) | mat("stone_limestone", color=(0.84, 0.81, 0.75), roughness=0.70) | group("civic/wings")
+
+# Grounded V-Strut structural steel columns supporting front cantilever (z0=0 + rot around base!)
+_vcol1 = cyl(0.26, 11.4, segs=12, z0=0) | rot(0, 9, 0) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.86, roughness=0.25)
+_vcol2 = cyl(0.26, 11.4, segs=12, z0=0) | rot(0, -9, 0) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.86, roughness=0.25)
+vcols_a = inst(_vcol1, at=[(-6.0, 6.4, 0.9), (0, 6.4, 0.9), (6.0, 6.4, 0.9)], group="civic/cols", name="vca")
+vcols_b = inst(_vcol2, at=[(-6.0, 6.4, 0.9), (0, 6.4, 0.9), (6.0, 6.4, 0.9)], group="civic/cols", name="vcb")
+
+# === SWEEPING CANTILEVERED ROOF SHELL (12.2m - 15.2m) ===
+roof_shell = loft([
+  (12.2, [(-12.6, -8.8), (12.6, -8.8), (13.6, 8.2), (-13.6, 8.2)]),
+  (13.6, [(-13.4, -9.2), (13.4, -9.2), (14.6, 9.6), (-14.6, 9.6)]),
+  (15.2, [(-11.2, -7.6), (11.2, -7.6), (12.0, 7.6), (-12.0, 7.6)])
+]) | mat("plaster_white", color=(0.94, 0.94, 0.92), roughness=0.58) | group("civic/roof")
+
+roof_soffit = box(25.2, 16.8, 0.25, z0=12.05) | move(0, 0.2, 0) | mat("wood_cedar", color=(0.64, 0.42, 0.24), roughness=0.62) | group("civic/roof")
+roof_led_edge = box(27.0, 0.24, 0.22, z0=13.5) | move(0, 9.55, 0) | mat("neon_amber", color=(1.0, 0.78, 0.36), emissive=(0.95, 0.72, 0.28), roughness=0.2) | group("civic/roof")
+
+# Central tapered skylight lantern with precision-fitted lofted steel ribs!
+lantern_frame = loft([
+  (15.1, [(-7.2, -4.4), (7.2, -4.4), (7.2, 4.4), (-7.2, 4.4)]),
+  (18.2, [(-4.8, -2.6), (4.8, -2.6), (4.8, 2.6), (-4.8, 2.6)])
+]) | mat("glass_skylight", color=(0.42, 0.66, 0.78), metallic=0.15, roughness=0.06, emissive=(0.14, 0.20, 0.26)) | group("civic/lantern")
+
+_lrib = loft([
+  (15.1, [(-0.14, -4.65), (0.14, -4.65), (0.14, 4.65), (-0.14, 4.65)]),
+  (18.35, [(-0.14, -2.75), (0.14, -2.75), (0.14, 2.75), (-0.14, 2.75)])
+]) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.86, roughness=0.25)
+lantern_ribs = inst(_lrib, at=[(-6.0 + i*2.0, 0, 0) for i in range(7)], group="civic/lantern", name="lrib")
+lantern_cap = box(9.8, 5.4, 0.26, z0=18.2) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.86, roughness=0.25) | group("civic/lantern")

@@ -1,0 +1,29 @@
+# Pedestrian Street Landmark: Times Square TKTS Glowing Red Glass Steps & Event Pavilion (~18m x 16m x 8.5m)
+# Iconic NYC Times Square translucent glowing ruby-red staircase amphitheater rising over a sleek ticket & visitor pavilion!
+
+plaza_pad = box(18.6, 16.6, 0.30, z0=0) | mat("stone_plaza", color=(0.56, 0.58, 0.62), roughness=0.76) | group("tkts/base")
+
+# Sleek dark glazed ticket pavilion nestled underneath the rising red glass wedge!
+pav_core = box(13.4, 5.4, 3.0, z0=0.30) | move(0, -4.7, 0) | mat("glass_retail", color=(0.24, 0.40, 0.52), roughness=0.06, emissive=(0.20, 0.18, 0.16)) | group("tkts/pavilion")
+pav_wall_l = box(0.45, 13.8, 5.2, z0=0.30) | move(-7.2, 0.2, 0) | mat("glass_railing", color=(0.50, 0.72, 0.84), roughness=0.08, alpha=0.68) | group("tkts/pavilion")
+pav_wall_r = box(0.45, 13.8, 5.2, z0=0.30) | move(7.2, 0.2, 0) | mat("glass_railing", color=(0.50, 0.72, 0.84), roughness=0.08, alpha=0.68) | group("tkts/pavilion")
+
+# === 14 ICONIC GLOWING RUBY-RED STEPPED GLASS STAIRCASE TIERS RISING TOWARD -Y ===
+# Each riser glows ruby-red/magenta like NYC Times Square TKTS!
+_step = box(13.8, 0.95, 0.42, z0=0) | mat("neon_magenta", color=(0.94, 0.14, 0.28), emissive=(0.90, 0.10, 0.24), roughness=0.22)
+steps = inst(_step, at=[(0, 6.2 - i*0.92, 0.30 + i*0.36) for i in range(14)], group="tkts/steps", name="st")
+
+# Structural dark glass/steel side cheek wedge supporting the stairs
+wedge_l = extrude2d([(-6.8, 0), (6.6, 0), (-6.8, 5.2)], -0.22, 0.22) | rot(90, 0, 90) | move(-7.0, 0, 0.30) | mat("industrial_red", color=(0.86, 0.16, 0.22), roughness=0.30) | group("tkts/steps")
+wedge_r = extrude2d([(-6.8, 0), (6.6, 0), (-6.8, 5.2)], -0.22, 0.22) | rot(90, 0, 90) | move(7.0, 0, 0.30) | mat("industrial_red", color=(0.86, 0.16, 0.22), roughness=0.30) | group("tkts/steps")
+
+# Top Viewing Platform Deck + Safety Glass Parapet + Giant Event Info Screen on Back (-Y)
+top_deck = box(14.4, 2.2, 0.30, z0=5.34) | move(0, -6.5, 0) | mat("industrial_red", color=(0.86, 0.16, 0.22), roughness=0.32) | group("tkts/top")
+top_rail = box(14.4, 0.12, 1.15, z0=5.64) | move(0, -7.52, 0) | mat("glass_railing", color=(0.52, 0.72, 0.84), roughness=0.08, alpha=0.68) | group("tkts/top")
+
+# Rear Ticket Booth Illuminated Digital Marquee Board (facing -Y)
+back_board_fr = box(12.2, 0.45, 3.4, z0=1.2) | move(0, -7.65, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("tkts/sign")
+back_board_sc = box(11.4, 0.18, 2.7, z0=1.55) | move(0, -7.90, 0) | mat("billboard_cyber", color=(0.18, 0.88, 1.0), emissive=(0.18, 0.88, 1.0), roughness=0.14) | group("tkts/sign")
+
+# Illuminated Plaza Bollards flanking the Steps
+bollards = inst(cyl(0.14, 1.05, segs=8, z0=0.30) | mat("neon_amber", color=(1.0, 0.78, 0.32), emissive=(1.0, 0.74, 0.26), roughness=0.2), at=[(-8.2, 7.2, 0), (8.2, 7.2, 0), (-8.2, -7.2, 0), (8.2, -7.2, 0)], group="tkts/lamps", name="bl")

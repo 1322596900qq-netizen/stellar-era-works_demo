@@ -1,0 +1,64 @@
+# Industrial Specialized: Petroleum Oil Refinery & Cracker Complex (~28m x 22m x 32m)
+# Fractional distillation towers with circular catwalk rings, overhead steel pipe rack, spherical LPG Horton sphere, cylindrical crude tanks, control bunker & glowing flare stack!
+
+# === CONCRETE CONTAINMENT PAD & BUND WALLS (0 - 0.5m) ===
+base_pad = box(28.4, 22.4, 0.45, z0=0) | mat("concrete_dark", color=(0.30, 0.32, 0.35), roughness=0.84) | group("oil/base")
+bund_wall = box(13.2, 19.6, 0.85, z0=0.45) | move(6.8, 0, 0) | mat("concrete_arch", color=(0.68, 0.70, 0.73), roughness=0.80) | group("oil/base")
+bund_inner = box(12.4, 18.8, 0.90, z0=0.45) | move(6.8, 0, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.29), roughness=0.86) | group("oil/base")
+
+# === FRACTIONAL DISTILLATION CRACKING TOWERS (West Process Zone, X = -10..-3) ===
+# Primary Tall Distillation Column (Z = 0.45m .. 26.5m)
+col_main_base = cyl(2.1, 3.2, segs=24, z0=0.45) | move(-8.6, 4.4, 0) | mat("concrete_arch", color=(0.70, 0.72, 0.75), roughness=0.78) | group("oil/towers")
+col_main = cyl(1.75, 21.6, segs=24, z0=3.65) | move(-8.6, 4.4, 0) | mat("steel_silver", color=(0.76, 0.79, 0.83), metallic=0.86, roughness=0.26) | group("oil/towers")
+col_main_dome = sphere(1.75, segs=24) | move(-8.6, 4.4, 25.25) | mat("steel_silver", color=(0.76, 0.79, 0.83), metallic=0.86, roughness=0.26) | group("oil/towers")
+
+# Circular safety-yellow catwalk maintenance platforms around primary column!
+_catring = pipe(2.75, 1.80, 0.16, segs=24, z0=0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.35, roughness=0.40)
+_catrail = pipe(2.74, 2.66, 0.95, segs=24, z0=0.16) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.80, roughness=0.30)
+cat_rings = inst(_catring, at=[(-8.6, 4.4, 9.5), (-8.6, 4.4, 15.5), (-8.6, 4.4, 21.5)], group="oil/towers", name="crg")
+cat_rails = inst(_catrail, at=[(-8.6, 4.4, 9.5), (-8.6, 4.4, 15.5), (-8.6, 4.4, 21.5)], group="oil/towers", name="crl")
+
+# Secondary Catalytic Cracking Column
+col_sec = cyl(1.35, 18.2, segs=20, z0=0.45) | move(-4.2, 5.2, 0) | mat("steel_silver", color=(0.72, 0.75, 0.79), metallic=0.84, roughness=0.28) | group("oil/towers")
+col_sec_dome = sphere(1.35, segs=20) | move(-4.2, 5.2, 18.65) | mat("steel_silver", color=(0.72, 0.75, 0.79), metallic=0.84, roughness=0.28) | group("oil/towers")
+col_sec_rings = inst(pipe(2.15, 1.38, 0.16, segs=20, z0=0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40), at=[(-4.2, 5.2, 8.2), (-4.2, 5.2, 14.2)], group="oil/towers", name="scr")
+
+# Process Steel Structural Frame Gantry surrounding distillation towers
+_gcol = box(0.42, 0.42, 16.0, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28)
+gantry_cols = inst(_gcol, at=[(-11.8, 1.2, 0), (-11.8, 7.6, 0), (-1.4, 1.2, 0), (-1.4, 7.6, 0)], group="oil/gantry", name="gc")
+gantry_deck1 = box(11.0, 6.8, 0.28, z0=8.0) | move(-6.6, 4.4, 0) | mat("metal_corrugated", color=(0.48, 0.52, 0.56), metallic=0.65, roughness=0.42) | group("oil/gantry")
+gantry_deck2 = box(11.0, 6.8, 0.28, z0=15.4) | move(-6.6, 4.4, 0) | mat("metal_corrugated", color=(0.48, 0.52, 0.56), metallic=0.65, roughness=0.42) | group("oil/gantry")
+
+# === SPHERICAL LPG HORTON PRESSURE TANK (South-West Quadrant) ===
+lpg_sphere = sphere(3.6, segs=28, rings=18) | move(-8.2, -5.2, 5.6) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.46) | group("oil/lpg")
+lpg_equator = torus(3.68, 0.16, segs=28, rings=10) | move(-8.2, -5.2, 5.6) | mat("industrial_red", color=(0.82, 0.22, 0.16), roughness=0.38) | group("oil/lpg")
+_lpg_leg = cyl(0.28, 5.2, segs=12, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.82, roughness=0.28)
+lpg_legs = inst(_lpg_leg, at=[(-8.2 + 3.45*cos(i*pi/3), -5.2 + 3.45*sin(i*pi/3), 0) for i in range(6)], group="oil/lpg", name="llg")
+
+# === TWIN LARGE CYLINDRICAL FLOATING-ROOF CRUDE OIL STORAGE TANKS (East Bund Zone) ===
+tank1 = cyl(4.4, 8.6, segs=28, z0=0.45) | move(6.8, 4.6, 0) | mat("plaster_white", color=(0.90, 0.91, 0.90), roughness=0.52) | group("oil/tanks")
+tank1_band = pipe(4.48, 4.38, 0.85, segs=28, z0=7.6) | move(6.8, 4.6, 0) | mat("industrial_blue", color=(0.16, 0.40, 0.66), roughness=0.42) | group("oil/tanks")
+tank1_roof = cone(4.5, 0.2, 1.2, segs=28, z0=9.05) | move(6.8, 4.6, 0) | mat("steel_silver", color=(0.76, 0.79, 0.82), metallic=0.78, roughness=0.32) | group("oil/tanks")
+
+tank2 = cyl(4.4, 8.6, segs=28, z0=0.45) | move(6.8, -4.8, 0) | mat("plaster_white", color=(0.90, 0.91, 0.90), roughness=0.52) | group("oil/tanks")
+tank2_band = pipe(4.48, 4.38, 0.85, segs=28, z0=7.6) | move(6.8, -4.8, 0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.42) | group("oil/tanks")
+tank2_roof = cone(4.5, 0.2, 1.2, segs=28, z0=9.05) | move(6.8, -4.8, 0) | mat("steel_silver", color=(0.76, 0.79, 0.82), metallic=0.78, roughness=0.32) | group("oil/tanks")
+
+# === INTERCONNECTING OVERHEAD INDUSTRIAL PIPELINE BRIDGE (tube!) ===
+pipe_a = tube([(-8.6, 4.4, 14.5), (-8.6, 0.0, 14.5), (-0.8, 0.0, 6.2), (6.8, 0.0, 6.2), (6.8, 4.6, 6.2)], r=0.34) | mat("steel_silver", color=(0.74, 0.77, 0.81), metallic=0.86, roughness=0.26) | group("oil/pipes")
+pipe_b = tube([(-4.2, 5.2, 11.2), (-1.2, 0.8, 5.4), (6.8, 0.8, 5.4), (6.8, -4.8, 5.4)], r=0.28) | mat("industrial_red", color=(0.82, 0.24, 0.18), metallic=0.45, roughness=0.38) | group("oil/pipes")
+pipe_c = tube([(-8.2, -5.2, 9.2), (-2.4, -5.2, 5.2), (2.4, -4.8, 5.2)], r=0.26) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.40, roughness=0.38) | group("oil/pipes")
+
+# Pipe rack H-frame supports
+_prack = box(0.32, 2.2, 5.8, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28)
+pipe_supports = inst(_prack, at=[(-1.0, 0.2, 0), (1.8, 0.2, 0)], group="oil/pipes", name="psup")
+
+# === TALL FLARE STACK WITH GLOWING PILOT FLAME (North-West Corner) ===
+flare_mast = cone(0.72, 0.26, 29.5, segs=16, z0=0.45) | move(-12.4, -8.8, 0) | mat("steel_dark", color=(0.22, 0.24, 0.28), metallic=0.80, roughness=0.32) | group("oil/flare")
+flare_band1 = cyl(0.54, 2.2, segs=16, z0=16.0) | move(-12.4, -8.8, 0) | mat("industrial_red", color=(0.84, 0.22, 0.16), roughness=0.40) | group("oil/flare")
+flare_band2 = cyl(0.42, 2.2, segs=16, z0=22.0) | move(-12.4, -8.8, 0) | mat("plaster_white", color=(0.92, 0.92, 0.90), roughness=0.48) | group("oil/flare")
+flare_flame = cone(0.68, 0.04, 2.6, segs=12, z0=29.9) | move(-12.4, -8.8, 0) | mat("neon_amber", color=(1.0, 0.62, 0.12), emissive=(1.0, 0.56, 0.08), roughness=0.15) | group("oil/flare")
+
+# Control Room Bunker (South-Center)
+ctrl_bldg = box(6.2, 4.4, 3.8, z0=0.45) | move(-2.0, -7.8, 0) | mat("concrete_arch", color=(0.74, 0.76, 0.78), roughness=0.76) | group("oil/control")
+ctrl_win = box(4.6, 0.24, 1.35, z0=2.1) | move(-2.0, -5.58, 0) | mat("glass_office", color=(0.20, 0.36, 0.48), metallic=0.22, roughness=0.08, emissive=(0.18, 0.24, 0.26)) | group("oil/control")

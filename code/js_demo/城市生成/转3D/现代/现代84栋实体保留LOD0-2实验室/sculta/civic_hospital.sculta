@@ -1,0 +1,42 @@
+# Civic Public Service Landmark: Modern Municipal General Hospital (~34m x 26m x 27m)
+# Clean white-and-glass medical complex, cantilevered Emergency ambulance canopy with glowing red cross emblem, healing sky-terrace & rooftop medical H helipad!
+
+base_pad = box(34.6, 26.6, 0.35, z0=0) | mat("stone_plaza", color=(0.66, 0.68, 0.71), roughness=0.76) | group("hospital/base")
+
+# === DIAGNOSTIC & EMERGENCY PODIUM (0.35m .. 8.8m) ===
+podium_body = box(32.8, 22.4, 8.2, z0=0.35) | move(0, -1.2, 0) | mat("plaster_white", color=(0.94, 0.94, 0.93), roughness=0.58) | group("hospital/podium")
+podium_glass = box(28.0, 0.30, 5.4, z0=1.4) | move(0, 10.02, 0) | mat("glass_retail", color=(0.28, 0.48, 0.62), roughness=0.06, emissive=(0.20, 0.22, 0.22)) | group("hospital/podium")
+podium_cap = box(33.4, 23.0, 0.55, z0=8.55) | move(0, -1.2, 0) | mat("concrete_arch", color=(0.82, 0.84, 0.87), roughness=0.68) | group("hospital/podium")
+
+# Cantilevered Ambulance Emergency Entrance Canopy (+Y Front-Right) + Iconic Red Cross Beacon!
+er_canopy = box(11.6, 4.6, 0.45, z0=4.8) | move(7.6, 11.8, 0) | mat("plaster_white", color=(0.94, 0.94, 0.93), roughness=0.56) | group("hospital/er")
+er_stripe = box(11.8, 4.8, 0.26, z0=5.12) | move(7.6, 11.8, 0) | mat("industrial_red", color=(0.86, 0.16, 0.16), roughness=0.34) | group("hospital/er")
+er_cols = inst(cyl(0.28, 4.45, segs=10, z0=0.35) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.88, roughness=0.22), at=[(2.4, 13.4, 0), (12.8, 13.4, 0)], group="hospital/er", name="erc")
+
+# Iconic Glowing Medical Red Cross Emblem mounted high on the clinical tower!
+cross_v = box(1.2, 0.36, 4.2, z0=18.2) | move(0, 7.65, 0) | mat("neon_magenta", color=(0.98, 0.14, 0.18), emissive=(0.98, 0.12, 0.16), roughness=0.18) | group("hospital/cross")
+cross_h = box(4.2, 0.36, 1.2, z0=19.7) | move(0, 7.65, 0) | mat("neon_magenta", color=(0.98, 0.14, 0.18), emissive=(0.98, 0.12, 0.16), roughness=0.18) | group("hospital/cross")
+
+# === MAIN INPATIENT CLINICAL WARD TOWER (9.1m .. 25.1m, 5 clinical floors @ 3.2m) ===
+ward_glass = box(28.4, 15.0, 15.8, z0=9.1) | move(0, -0.2, 0) | mat("glass_office", color=(0.20, 0.38, 0.54), metallic=0.22, roughness=0.07) | group("hospital/tower")
+_wslab = box(29.4, 16.0, 0.48, z0=0) | mat("plaster_white", color=(0.94, 0.94, 0.93), roughness=0.58)
+wslabs = inst(_wslab, at=[(0, -0.2, 9.1 + 3.2*(i+1) - 0.48) for i in range(5)], group="hospital/tower", name="ws")
+
+# Crisp white sun-shading clinical louver fins along inpatient windows
+_wfin = box(0.22, 0.62, 15.8, z0=9.1) | mat("plaster_white", color=(0.94, 0.94, 0.93), roughness=0.58)
+wfins_f = inst(_wfin, at=[(-12.6 + i*2.1, 7.62, 0) for i in range(13)], group="hospital/tower", name="wff")
+wfins_b = inst(_wfin, at=[(-12.6 + i*2.1, -8.02, 0) for i in range(13)], group="hospital/tower", name="wfb")
+
+# Healing Roof Garden Terrace on Front Podium Ledge
+garden_rail = box(32.0, 0.10, 1.1, z0=9.1) | move(0, 10.15, 0) | mat("glass_railing", color=(0.48, 0.70, 0.80), roughness=0.08, alpha=0.68) | group("hospital/garden")
+garden_trees = inst(icosphere(0.95, subdiv=1) | mat("foliage_green", color=(0.24, 0.52, 0.24), roughness=0.84), at=[(-12.0, 8.8, 10.0), (-6.0, 8.8, 10.0), (6.0, 8.8, 10.0), (12.0, 8.8, 10.0)], group="hospital/garden", name="gt")
+
+# === ROOFTOP MEDICAL HELIPAD DECK & MECHANICAL CORE (25.1m .. 28.4m) ===
+roof_pad = box(28.8, 15.4, 0.22, z0=25.05) | move(0, -0.2, 0) | mat("roof_membrane", color=(0.34, 0.36, 0.40), roughness=0.88) | group("hospital/roof")
+heli_ped = cyl(5.6, 0.85, segs=20, z0=25.27) | move(6.8, -0.2, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.76) | group("hospital/heli")
+heli_ring = pipe(5.2, 4.75, 0.12, segs=20, z0=26.12) | move(6.8, -0.2, 0) | mat("industrial_red", color=(0.86, 0.16, 0.16), roughness=0.38) | group("hospital/heli")
+heli_h1 = box(0.45, 3.6, 0.08, z0=26.12) | move(5.5, -0.2, 0) | mat("plaster_white", color=(0.95, 0.95, 0.95), roughness=0.45) | group("hospital/heli")
+heli_h2 = box(0.45, 3.6, 0.08, z0=26.12) | move(8.1, -0.2, 0) | mat("plaster_white", color=(0.95, 0.95, 0.95), roughness=0.45) | group("hospital/heli")
+heli_h3 = box(2.6, 0.45, 0.08, z0=26.12) | move(6.8, -0.2, 0) | mat("plaster_white", color=(0.95, 0.95, 0.95), roughness=0.45) | group("hospital/heli")
+
+mech_house = box(10.4, 7.6, 3.0, z0=25.27) | move(-7.4, -0.2, 0) | mat("concrete_arch", color=(0.80, 0.82, 0.85), roughness=0.72) | group("hospital/roof")

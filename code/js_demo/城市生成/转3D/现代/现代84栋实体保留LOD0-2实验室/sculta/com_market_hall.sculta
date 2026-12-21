@@ -1,0 +1,36 @@
+# Commercial Hero: Modern Covered Food & Retail Market Hall (~26m x 18m x 14.5m)
+# Industrial-chic warm brick & arched steel-and-glass hall, oversized glowing gable neon sign, clerestory skylight monitor & outdoor street market café!
+
+base_pad = box(26.6, 18.8, 0.30, z0=0) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.76) | group("market/base")
+
+# Warm Brick Market Hall Perimeter Walls with Large Glowing Arched-Feel Storefront Windows
+hall_body = box(24.6, 14.4, 7.6, z0=0.30) | move(0, -1.0, 0) | mat("brick_warm", color=(0.66, 0.37, 0.28), roughness=0.82) | group("market/hall")
+_mwin = box(3.6, 0.28, 4.8, z0=0.95) | mat("glass_retail", color=(0.34, 0.48, 0.58), roughness=0.06, emissive=(0.26, 0.21, 0.14))
+mwins_f = inst(_mwin, at=[(-9.0, 6.22, 0), (-4.5, 6.22, 0), (4.5, 6.22, 0), (9.0, 6.22, 0)], group="market/hall", name="mwf")
+mwins_b = inst(_mwin, at=[(-9.0, -8.22, 0), (-4.5, -8.22, 0), (0, -8.22, 0), (4.5, -8.22, 0), (9.0, -8.22, 0)], group="market/hall", name="mwb")
+
+# Grand Double-Height Glazed Front Market Portal (+Y)
+portal_gl = box(5.4, 0.32, 6.4, z0=0.35) | move(0, 6.25, 0) | mat("glass_retail", color=(0.36, 0.52, 0.62), roughness=0.06, emissive=(0.30, 0.24, 0.16)) | group("market/hall")
+portal_canopy = box(16.8, 2.8, 0.28, z0=5.4) | move(0, 7.6, 0) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.86, roughness=0.24) | group("market/hall")
+
+# Pitched Steel Roof + Raised Glazed Clerestory Skylight Monitor!
+roof_main = extrude2d([(-7.8, 0), (7.8, 0), (0, 4.2)], -12.8, 12.8) | rot(90, 0, 90) | move(0, -1.0, 7.9) | mat("concrete_dark", color=(0.24, 0.27, 0.32), metallic=0.42, roughness=0.52) | group("market/roof")
+clerestory_gl = box(21.6, 3.8, 2.2, z0=10.8) | move(0, -1.0, 0) | mat("glass_skylight", color=(0.44, 0.68, 0.80), roughness=0.06, emissive=(0.18, 0.18, 0.14)) | group("market/roof")
+clerestory_cap = box(22.4, 4.4, 0.35, z0=13.0) | move(0, -1.0, 0) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.86, roughness=0.24) | group("market/roof")
+
+# External structural steel portal buttresses
+_butt = box(0.45, 0.62, 7.6, z0=0.30) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.86, roughness=0.24)
+butts = inst(_butt, at=[(-11.8 + i*4.72, 6.32, 0) for i in range(6)] + [(-11.8 + i*4.72, -8.32, 0) for i in range(6)], group="market/hall", name="bt")
+
+# OVERSIZED GLOWING MARKET HALL ROOFTOP SIGNBOARD!
+sign_posts = inst(box(0.32, 0.32, 4.4, z0=7.9) | mat("steel_dark", color=(0.15, 0.17, 0.20), metallic=0.86, roughness=0.24), at=[(-6.0, 6.4, 0), (0, 6.4, 0), (6.0, 6.4, 0)], group="market/sign", name="sp")
+sign_fr = box(14.8, 0.55, 3.4, z0=8.8) | move(0, 6.55, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("market/sign")
+sign_gl = box(14.0, 0.20, 2.7, z0=9.15) | move(0, 6.84, 0) | mat("billboard_warm", color=(1.0, 0.46, 0.22), emissive=(1.0, 0.42, 0.20), roughness=0.14) | group("market/sign")
+
+# Outdoor Street Market Café Umbrellas & Bistro Tables along Front Plaza (+Y)
+_utop = cone(1.35, 0.12, 0.65, segs=8, z0=2.35) | mat("terracotta_panel", color=(0.78, 0.32, 0.22), roughness=0.65)
+_upole = cyl(0.06, 2.35, segs=8, z0=0.30) | mat("steel_dark", color=(0.16, 0.18, 0.21), metallic=0.84, roughness=0.28)
+_utbl = cyl(0.55, 0.08, segs=10, z0=1.05) | mat("wood_cedar", color=(0.64, 0.42, 0.24), roughness=0.64)
+um_tops = inst(_utop, at=[(-8.4, 8.0, 0), (-4.4, 8.0, 0), (4.4, 8.0, 0), (8.4, 8.0, 0)], group="market/cafe", name="ut")
+um_poles = inst(_upole, at=[(-8.4, 8.0, 0), (-4.4, 8.0, 0), (4.4, 8.0, 0), (8.4, 8.0, 0)], group="market/cafe", name="up")
+um_tbls = inst(_utbl, at=[(-8.4, 8.0, 0), (-4.4, 8.0, 0), (4.4, 8.0, 0), (8.4, 8.0, 0)], group="market/cafe", name="ub")

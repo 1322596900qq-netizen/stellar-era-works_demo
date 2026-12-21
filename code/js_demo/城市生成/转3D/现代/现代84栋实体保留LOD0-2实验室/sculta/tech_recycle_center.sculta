@@ -1,0 +1,26 @@
+# Tech Tree Player Asset (e3_city_recycle): Automated Urban Recycling & Waste-to-Energy Center (~30m x 22m x 20m)
+# Enclosed truck tipping hall, elevated optical-sorting conveyor gallery, material recovery silos, compacted bale yard & eco-clean scrubber stack!
+
+base_pad = box(30.4, 22.4, 0.40, z0=0) | mat("stone_plaza", color=(0.58, 0.60, 0.63), roughness=0.84) | group("recycle/base")
+
+# === ENCLOSED RECEIVING & OPTICAL-SORTING FACILITY (North-West) ===
+sort_hall = box(18.6, 13.4, 9.8, z0=0.40) | move(-4.6, 2.8, 0) | mat("concrete_arch", color=(0.78, 0.80, 0.82), roughness=0.72) | group("recycle/hall")
+sort_band = box(19.0, 13.8, 0.95, z0=8.8) | move(-4.6, 2.8, 0) | mat("foliage_green", color=(0.18, 0.62, 0.36), roughness=0.38) | group("recycle/hall")
+sort_skylight = box(14.8, 3.2, 1.4, z0=10.2) | bevel("top_rim", 0.35) | move(-4.6, 2.8, 0) | mat("glass_skylight", color=(0.44, 0.68, 0.80), roughness=0.06) | group("recycle/hall")
+
+# 3 Truck Tipping Bays on South Face with Overhead Canopy
+bay_doors = inst(box(3.4, 0.24, 4.2, z0=0.40) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.82, roughness=0.30), at=[(-9.8, -3.92, 0), (-4.6, -3.92, 0), (0.6, -3.92, 0)], group="recycle/hall", name="bd")
+bay_canopy = box(15.8, 2.6, 0.32, z0=5.0) | move(-4.6, -5.2, 0) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.26) | group("recycle/hall")
+
+# === WASTE-TO-ENERGY CLEAN FLUE SCRUBBER & RECOVERY SILOS (East Zone) ===
+wte_block = box(8.6, 11.4, 12.6, z0=0.40) | move(9.8, 2.8, 0) | mat("metal_corrugated", color=(0.54, 0.58, 0.62), metallic=0.60, roughness=0.44) | group("recycle/wte")
+eco_stack = cone(1.05, 0.52, 20.0, segs=14, z0=0.40) | move(12.2, 6.2, 0) | mat("plaster_white", color=(0.92, 0.93, 0.92), roughness=0.50) | group("recycle/wte")
+eco_ring = cyl(0.75, 1.8, segs=14, z0=16.2) | move(12.2, 6.2, 0) | mat("foliage_green", color=(0.18, 0.62, 0.36), roughness=0.38) | group("recycle/wte")
+
+# Twin Sorted-Pellet & Scrap Silos (South-East) + Compacted Bale Stacks (South-West)!
+silos = inst(cyl(2.1, 11.4, segs=16, z0=0.40) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.82, roughness=0.28), at=[(7.4, -6.8, 0), (12.2, -6.8, 0)], group="recycle/silos", name="sl")
+silo_caps = inst(cone(2.2, 0.25, 1.6, segs=16, z0=11.8) | mat("foliage_green", color=(0.18, 0.62, 0.36), roughness=0.40), at=[(7.4, -6.8, 0), (12.2, -6.8, 0)], group="recycle/silos", name="sc")
+_bale_b = box(1.8, 1.4, 1.2, z0=0) | mat("industrial_blue", color=(0.18, 0.48, 0.76), roughness=0.65)
+_bale_y = box(1.8, 1.4, 1.2, z0=0) | mat("wood_cedar", color=(0.72, 0.56, 0.34), roughness=0.72)
+bales_b = inst(_bale_b, at=[(-11.4, -8.2, 0.40), (-9.4, -8.2, 0.40), (-10.4, -8.2, 1.62)], group="recycle/yard", name="bb")
+bales_y = inst(_bale_y, at=[(-6.2, -8.2, 0.40), (-4.2, -8.2, 0.40), (-5.2, -8.2, 1.62)], group="recycle/yard", name="by")

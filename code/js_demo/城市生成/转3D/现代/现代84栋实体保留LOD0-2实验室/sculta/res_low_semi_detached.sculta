@@ -1,0 +1,47 @@
+# Tier-1 Low-Density 2F London Semi-Detached Twin House (~16m x 14m x 9.6m)
+# Classic London stock brick + white stucco ground bay windows, twin pitched gables, front lawn & low garden wall
+
+# === FRONT/REAR YARD LAWN & TWIN DRIVE/PATHS ===
+yard_curb = box(16.6, 14.6, 0.20, z0=0) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.78) | group("semi/yard")
+yard_lawn = box(16.0, 14.0, 0.24, z0=0) | mat("foliage_green", color=(0.27, 0.53, 0.25), roughness=0.86) | group("semi/yard")
+path_l = box(1.5, 4.4, 0.08, z0=0.24) | move(-2.4, 4.8, 0) | mat("stone_limestone", color=(0.78, 0.76, 0.72), roughness=0.76) | group("semi/yard")
+path_r = box(1.5, 4.4, 0.08, z0=0.24) | move(2.4, 4.8, 0) | mat("stone_limestone", color=(0.78, 0.76, 0.72), roughness=0.76) | group("semi/yard")
+
+# Low front London brick garden wall & hedges
+wall_f1 = box(4.6, 0.30, 0.75, z0=0.24) | move(-5.7, 6.8, 0) | mat("brick_warm", color=(0.64, 0.42, 0.30), roughness=0.84) | group("semi/yard")
+wall_f2 = box(2.8, 0.30, 0.75, z0=0.24) | move(0, 6.8, 0) | mat("brick_warm", color=(0.64, 0.42, 0.30), roughness=0.84) | group("semi/yard")
+wall_f3 = box(4.6, 0.30, 0.75, z0=0.24) | move(5.7, 6.8, 0) | mat("brick_warm", color=(0.64, 0.42, 0.30), roughness=0.84) | group("semi/yard")
+hedge = box(15.2, 0.65, 0.85, z0=0.24) | move(0, -6.5, 0) | mat("foliage_green", color=(0.20, 0.46, 0.22), roughness=0.86) | group("semi/yard")
+
+# === MAIN 2-STORY SEMI-DETACHED BODY (0.24m - 6.6m) ===
+gf_stucco = box(12.4, 7.6, 3.15, z0=0.24) | move(0, -0.4, 0) | mat("plaster_white", color=(0.91, 0.89, 0.85), roughness=0.68) | group("semi/body")
+belt_trim = box(12.7, 7.9, 0.24, z0=3.39) | move(0, -0.4, 0) | mat("stone_limestone", color=(0.85, 0.82, 0.76), roughness=0.68) | group("semi/body")
+uf_brick = box(12.4, 7.6, 3.05, z0=3.63) | move(0, -0.4, 0) | mat("brick_warm", color=(0.68, 0.44, 0.32), roughness=0.82) | group("semi/body")
+
+# Classic Protruding Double-Story Polygonal Bay Windows (Left & Right twin homes!)
+_bay_pts = [(-2.0, 0), (2.0, 0), (1.3, 1.3), (-1.3, 1.3)]
+bay_l = extrude2d(_bay_pts, 0.24, 6.55) | move(-3.9, 3.4, 0) | mat("plaster_white", color=(0.92, 0.90, 0.86), roughness=0.66) | group("semi/bays")
+bay_r = extrude2d(_bay_pts, 0.24, 6.55) | move(3.9, 3.4, 0) | mat("plaster_white", color=(0.92, 0.90, 0.86), roughness=0.66) | group("semi/bays")
+
+# Bay window glazing (GF & 2F)
+_bwin = box(2.2, 0.24, 1.85, z0=0) | mat("glass_residential", color=(0.20, 0.30, 0.39), metallic=0.14, roughness=0.08, emissive=(0.18, 0.14, 0.08))
+bay_wins = inst(_bwin, at=[(-3.9, 4.65, 1.15), (-3.9, 4.65, 4.25), (3.9, 4.65, 1.15), (3.9, 4.65, 4.25)], group="semi/bays", name="bw")
+
+# Paired Arched Front Porch Canopies & Doors (Center-Left & Center-Right)
+porch_cap = box(4.6, 1.4, 0.22, z0=3.15) | move(0, 4.0, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.76) | group("semi/porch")
+doors = inst(box(1.05, 0.20, 2.35, z0=0.45) | mat("wood_cedar", color=(0.45, 0.26, 0.16), roughness=0.62), at=[(-1.1, 3.42, 0), (1.1, 3.42, 0)], group="semi/porch", name="dr")
+center_wins_2f = inst(box(1.25, 0.22, 1.75, z0=4.3) | mat("glass_residential", color=(0.20, 0.30, 0.39), metallic=0.14, roughness=0.08, emissive=(0.16, 0.14, 0.08)), at=[(-1.1, 3.42, 0), (1.1, 3.42, 0)], group="semi/body", name="cw2")
+back_wins = inst(box(1.5, 0.22, 1.75, z0=0) | mat("glass_residential", color=(0.20, 0.30, 0.39), metallic=0.14, roughness=0.08, emissive=(0.15, 0.13, 0.08)), at=[(-3.8, -4.22, 1.15), (0, -4.22, 1.15), (3.8, -4.22, 1.15), (-3.8, -4.22, 4.25), (3.8, -4.22, 4.25)], group="semi/body", name="bkw")
+
+# === SLATE PITCHED MAIN ROOF, TWIN FRONT GABLES & CHIMNEY STACKS ===
+main_roof = extrude2d([(-4.4, 0), (4.4, 0), (0, 2.85)], -6.7, 6.7) | rot(90, 0, 90) | move(0, -0.4, 6.68) | mat("concrete_dark", color=(0.24, 0.26, 0.31), roughness=0.78) | group("semi/roof")
+_fgable = extrude2d([(-2.3, 0), (2.3, 0), (0, 2.2)], -2.2, 2.2) | rot(90, 0, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.31), roughness=0.78)
+front_gables = inst(_fgable, at=[(-3.9, 2.8, 6.65), (3.9, 2.8, 6.65)], group="semi/roof", name="fg")
+
+# Twin brick chimney stacks with terracotta pots
+chimneys = inst(box(1.2, 0.9, 3.4, z0=6.68) | mat("brick_warm", color=(0.64, 0.38, 0.28), roughness=0.84), at=[(-5.4, -1.2, 0), (5.4, -1.2, 0)], group="semi/roof", name="ch")
+pots = inst(cyl(0.16, 0.55, segs=8, z0=10.08) | mat("terracotta_panel", color=(0.74, 0.38, 0.24), roughness=0.72), at=[(-5.65, -1.2, 0), (-5.15, -1.2, 0), (5.15, -1.2, 0), (5.65, -1.2, 0)], group="semi/roof", name="pt")
+
+# Garden corner trees
+trunks = inst(cyl(0.15, 1.8, segs=8, z0=0.24) | mat("wood_cedar", color=(0.44, 0.28, 0.18), roughness=0.84), at=[(-6.8, 5.2, 0), (6.8, -5.0, 0)], group="semi/yard", name="tr")
+crowns = inst(icosphere(1.25, subdiv=1) | mat("foliage_green", color=(0.22, 0.50, 0.24), roughness=0.84), at=[(-6.8, 5.2, 2.8), (6.8, -5.0, 2.8)], group="semi/yard", name="cr")

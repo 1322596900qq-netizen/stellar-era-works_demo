@@ -1,0 +1,27 @@
+# Tech Tree Player Asset (e3_fast_breeder): Spent Fuel Reprocessing & Sodium Fast Breeder Complex (~34m x 24m x 25m)
+# Heavily shielded hot-cell reprocessing canyon, sodium-cooled fast breeder containment dome, twin sodium heat-exchanger loops & dry-cask concrete storage apron!
+
+base_pad = box(34.6, 24.6, 0.45, z0=0) | mat("concrete_dark", color=(0.26, 0.28, 0.32), roughness=0.86) | group("fbr/base")
+
+# === SHIELDED HOT-CELL SPENT FUEL REPROCESSING CANYON (West Wing) ===
+canyon = box(14.6, 17.8, 13.8, z0=0.45) | move(-8.6, 1.2, 0) | mat("concrete_arch", color=(0.74, 0.76, 0.79), roughness=0.78) | group("fbr/canyon")
+canyon_cap = box(15.2, 18.4, 0.95, z0=14.25) | move(-8.6, 1.2, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.76) | group("fbr/canyon")
+canyon_stripe = box(15.0, 18.2, 0.72, z0=12.6) | move(-8.6, 1.2, 0) | mat("industrial_yellow", color=(0.94, 0.72, 0.14), roughness=0.38) | group("fbr/canyon")
+reproc_stack = cone(1.05, 0.50, 24.0, segs=14, z0=0.45) | move(-13.8, -9.2, 0) | mat("plaster_white", color=(0.91, 0.92, 0.90), roughness=0.52) | group("fbr/canyon")
+
+# === COMPACT SODIUM-COOLED FAST BREEDER REACTOR (FBR) CONTAINMENT DOME (East-North) ===
+fbr_drum = cyl(6.4, 15.2, segs=22, z0=0.45) | move(8.4, 3.6, 0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.82, roughness=0.26) | group("fbr/reactor")
+fbr_dome = sphere(6.4, segs=20, rings=10) | bisect(normal=(0, 0, -1), offset=0) | scale(1.0, 1.0, 0.62) | move(8.4, 3.6, 15.6) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.84, roughness=0.24) | group("fbr/reactor")
+fbr_led = pipe(6.65, 6.42, 0.36, segs=22, z0=15.1) | move(8.4, 3.6, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("fbr/reactor")
+
+# Twin Liquid-Sodium Intermediate Heat-Exchanger Loops & Transfer Bridge!
+hx_1 = cyl(1.85, 9.6, segs=16, z0=0.45) | move(1.2, 6.2, 0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.42, roughness=0.38) | group("fbr/loops")
+hx_2 = cyl(1.85, 9.6, segs=16, z0=0.45) | move(1.2, 1.0, 0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.42, roughness=0.38) | group("fbr/loops")
+transfer_bridge = box(8.6, 3.4, 3.6, z0=7.6) | move(0.2, 3.6, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28) | group("fbr/loops")
+
+# === DRY-CASK VITRIFIED WASTE & U238 STORAGE VAULT APRON (South-East) ===
+cask_pad = box(14.8, 7.6, 0.55, z0=0.45) | move(7.6, -7.6, 0) | mat("concrete_arch", color=(0.72, 0.74, 0.76), roughness=0.80) | group("fbr/casks")
+_cask = cyl(0.95, 3.8, segs=12, z0=1.0) | mat("concrete_arch", color=(0.82, 0.84, 0.86), roughness=0.72)
+_ccap = cyl(1.02, 0.35, segs=12, z0=4.8) | mat("industrial_yellow", color=(0.92, 0.70, 0.14), roughness=0.40)
+casks = inst(_cask, at=[(2.8 + i*3.2, -6.2, 0) for i in range(4)] + [(2.8 + i*3.2, -9.0, 0) for i in range(4)], group="fbr/casks", name="ck")
+ccaps = inst(_ccap, at=[(2.8 + i*3.2, -6.2, 0) for i in range(4)] + [(2.8 + i*3.2, -9.0, 0) for i in range(4)], group="fbr/casks", name="cp")

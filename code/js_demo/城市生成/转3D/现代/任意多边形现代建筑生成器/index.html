@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>任意多边形 → 现代建筑 3D 实时生成器</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- 一键全部隐藏 / 显示 UI 悬浮按钮 -->
+  <button id="ui-toggle-btn" title="隐藏或恢复全部 UI 面板">隐藏UI</button>
+
+  <!-- 顶部 HUD 统计栏 -->
+  <div id="top-hud" class="hud-panel">
+    <div class="title-row">
+      <h1>任意多边形 → 现代建筑 3D 实时生成器</h1>
+      <span class="badge">任意弯折 · 低中高密度 · 3级LOD</span>
+    </div>
+    <div id="hud-stats">初始化中...</div>
+  </div>
+
+  <!-- 左侧：2D 占地多边形拖拽编辑面板 -->
+  <div id="left-panel" class="hud-panel side-panel">
+    <div class="panel-header">
+      <span>1. 拖拽占地多边形（2D顶视）</span>
+      <button id="left-collapse-btn" class="collapse-btn">收起 ▾</button>
+    </div>
+    <div class="panel-body">
+      <div class="canvas-wrap">
+        <canvas id="poly-canvas"></canvas>
+      </div>
+      <div class="hint-line">拖蓝点改形状 · 点灰中点加顶点 · 双击/右键删顶点</div>
+      <div class="section-label">快捷形状预设（含任意角度弯折）</div>
+      <div class="btn-grid-3">
+        <button class="chip-btn" data-preset="rect">标准矩形</button>
+        <button class="chip-btn" data-preset="trapezoid">弯路梯形</button>
+        <button class="chip-btn" data-preset="pentagon">CBD五边形</button>
+        <button class="chip-btn" data-preset="lshape">L形折带</button>
+        <button class="chip-btn" data-preset="bent125">125°弯折</button>
+        <button class="chip-btn" data-preset="arc3seg">三段弧折</button>
+      </div>
+      <button id="btn-g06-sample" class="primary-btn">🎲 抽样 Gemini06 V4.3 真实地块</button>
+      <div id="g06-sample-label" class="sample-label">点击循环切换 V4.3 五圈层真实弯路地块</div>
+    </div>
+  </div>
+
+  <!-- 右侧：建筑类型、密度、LOD 与坡地控制面板 -->
+  <div id="right-panel" class="hud-panel side-panel">
+    <div class="panel-header">
+      <span>2. 建筑类型与密度参数</span>
+      <button id="right-collapse-btn" class="collapse-btn">收起 ▾</button>
+    </div>
+    <div class="panel-body">
+      <div>
+        <div class="section-label">建筑类型</div>
+        <div class="btn-grid-2">
+          <button class="chip-btn" data-type="residential">住宅 Residential</button>
+          <button class="chip-btn active" data-type="commercial">商业/CBD</button>
+          <button class="chip-btn" data-type="industrial">工业厂房</button>
+          <button class="chip-btn" data-type="civic">公共设施</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">建筑密度（实时重算体量与层数）</div>
+        <div class="btn-grid-3">
+          <button class="chip-btn" data-density="low">低密度<small>1–3F 院落</small></button>
+          <button class="chip-btn active" data-density="medium">中密度<small>4–8F 贴建</small></button>
+          <button class="chip-btn" data-density="high">高密度<small>12–24F 高层</small></button>
+        </div>
+      </div>
+
+      <div id="highmode-box" style="display:none;">
+        <div class="section-label">高密度异形处理方式</div>
+        <div class="btn-grid-2">
+          <button class="chip-btn active" data-highmode="podium_tower">异形裙楼+方正主塔</button>
+          <button class="chip-btn" data-highmode="full_poly">满铺异形高塔</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">3 级保窗 LOD 抽稀实时对比</div>
+        <div class="btn-grid-3">
+          <button class="lod-btn active" data-lod="lod0">LOD0 全量</button>
+          <button class="lod-btn" data-lod="lod1">LOD1 去微饰</button>
+          <button class="lod-btn" data-lod="lod2">LOD2 平贴窗</button>
+        </div>
+      </div>
+
+      <div class="slider-box">
+        <div class="slider-row">
+          <span>坡地地形测试</span>
+          <input id="sl-slope" type="range" min="0" max="18" step="1" value="0" />
+          <span class="val" id="val-slope">0°</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">检视辅助</div>
+        <div class="btn-grid-2">
+          <button class="chip-btn" id="btn-seed">🎲 换外观种子</button>
+          <button class="tool-btn active" id="btn-outline">占地蓝线</button>
+          <button class="tool-btn" id="btn-wire">线框拓扑</button>
+          <button class="tool-btn" id="btn-spin">自动旋转</button>
+        </div>
+      </div>
+
+      <div class="info-card" id="strategy-info">-</div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/poly_math.js"></script>
+  <script src="js/poly_building_gen.js"></script>
+  <script src="js/poly_editor.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

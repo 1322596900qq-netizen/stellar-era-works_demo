@@ -1,0 +1,49 @@
+# Tier-3 Mid-Density 6F Berlin/Vienna U-Courtyard Residential Block (~26m x 22m x 21.6m)
+# Perimeter U-shaped apartment block enclosing a lush communal courtyard garden with benches, trees & street archway
+
+base_pad = box(26.6, 22.6, 0.30, z0=0) | mat("stone_plaza", color=(0.64, 0.65, 0.68), roughness=0.76) | group("ucourt/base")
+
+# Quiet Inner Communal Garden Courtyard (centered inside the U-pocket!)
+court_lawn = box(13.2, 14.2, 0.18, z0=0.30) | move(0, 3.2, 0) | mat("foliage_green", color=(0.27, 0.54, 0.26), roughness=0.86) | group("ucourt/garden")
+court_path = box(2.4, 14.4, 0.22, z0=0.30) | move(0, 3.2, 0) | mat("stone_limestone", color=(0.82, 0.79, 0.74), roughness=0.74) | group("ucourt/garden")
+_ct_t = cyl(0.18, 2.0, segs=8, z0=0.48) | mat("wood_cedar", color=(0.44, 0.28, 0.18), roughness=0.84)
+_ct_c = icosphere(1.5, subdiv=1) | scale(1.0, 1.0, 1.15) | mat("foliage_green", color=(0.22, 0.50, 0.24), roughness=0.84)
+court_trunks = inst(_ct_t, at=[(-4.0, 5.2, 0), (4.0, 5.2, 0), (-4.0, 0.4, 0), (4.0, 0.4, 0)], group="ucourt/garden", name="tr")
+court_crowns = inst(_ct_c, at=[(-4.0, 5.2, 3.3), (4.0, 5.2, 3.3), (-4.0, 0.4, 3.3), (4.0, 0.4, 3.3)], group="ucourt/garden", name="cr")
+
+# === U-SHAPED PERIMETER APARTMENT MASSING (6 floors: 0.30m .. 19.2m) ===
+_u_pts = [(-12.6, -10.6), (12.6, -10.6), (12.6, 10.6), (6.4, 10.6), (6.4, -3.2), (-6.4, -3.2), (-6.4, 10.6), (-12.6, 10.6)]
+u_podium = extrude2d(_u_pts, 0.30, 3.85) | mat("stone_limestone", color=(0.80, 0.77, 0.71), roughness=0.72) | group("ucourt/body")
+u_belt = extrude2d([(-12.9, -10.9), (12.9, -10.9), (12.9, 10.9), (6.1, 10.9), (6.1, -2.9), (-6.1, -2.9), (-6.1, 10.9), (-12.9, 10.9)], 3.85, 4.25) | mat("stone_limestone", color=(0.86, 0.83, 0.77), roughness=0.68) | group("ucourt/body")
+u_main = extrude2d(_u_pts, 4.25, 19.25) | mat("terracotta_panel", color=(0.76, 0.56, 0.42), roughness=0.72) | group("ucourt/body")
+u_cornice = extrude2d([(-13.0, -11.0), (13.0, -11.0), (13.0, 11.0), (6.0, 11.0), (6.0, -2.8), (-6.0, -2.8), (-6.0, 11.0), (-13.0, 11.0)], 19.25, 19.85) | mat("stone_limestone", color=(0.86, 0.83, 0.77), roughness=0.68) | group("ucourt/body")
+
+# Rhythmic Courtyard & Street Windows on all wings (5 upper floors!)
+_win_fb = box(1.85, 0.24, 2.0, z0=0) | mat("glass_residential", color=(0.19, 0.29, 0.39), metallic=0.16, roughness=0.08, emissive=(0.17, 0.14, 0.08))
+_win_lr = box(0.24, 1.85, 2.0, z0=0) | mat("glass_residential", color=(0.19, 0.29, 0.39), metallic=0.16, roughness=0.08, emissive=(0.17, 0.14, 0.08))
+_zs5 = [4.85 + i*3.0 for i in range(5)]
+
+# Outer rear (-Y) & wing front tips (+Y)
+_xb = [-9.6, -4.8, 0, 4.8, 9.6]
+_wb_all = [(x, -10.62, 4.85) for x in _xb] + [(x, -10.62, 7.85) for x in _xb] + [(x, -10.62, 10.85) for x in _xb] + [(x, -10.62, 13.85) for x in _xb] + [(x, -10.62, 16.85) for x in _xb]
+wins_back = inst(_win_fb, at=_wb_all, group="ucourt/wins", name="wb")
+wins_tips = inst(_win_fb, at=[(-9.5, 10.62, 4.85 + i*3.0) for i in range(5)] + [(9.5, 10.62, 4.85 + i*3.0) for i in range(5)], group="ucourt/wins", name="wt")
+wins_in_b = inst(_win_fb, at=[(-3.4, -3.18, 4.85 + i*3.0) for i in range(5)] + [(0, -3.18, 4.85 + i*3.0) for i in range(5)] + [(3.4, -3.18, 4.85 + i*3.0) for i in range(5)], group="ucourt/wins", name="wib")
+
+# Side outer & inner courtyard elevations
+_ys5 = [-7.6, -3.2, 1.2, 5.6, 8.6]
+_wol = [(-12.62, y, 4.85) for y in _ys5] + [(-12.62, y, 7.85) for y in _ys5] + [(-12.62, y, 10.85) for y in _ys5] + [(-12.62, y, 13.85) for y in _ys5] + [(-12.62, y, 16.85) for y in _ys5]
+_wor = [(12.62, y, 4.85) for y in _ys5] + [(12.62, y, 7.85) for y in _ys5] + [(12.62, y, 10.85) for y in _ys5] + [(12.62, y, 13.85) for y in _ys5] + [(12.62, y, 16.85) for y in _ys5]
+wins_outer_lr = inst(_win_lr, at=_wol + _wor, group="ucourt/wins", name="wolr")
+wins_inner_lr = inst(_win_lr, at=[(-6.38, 1.0, 4.85 + i*3.0) for i in range(5)] + [(-6.38, 6.5, 4.85 + i*3.0) for i in range(5)] + [(6.38, 1.0, 4.85 + i*3.0) for i in range(5)] + [(6.38, 6.5, 4.85 + i*3.0) for i in range(5)], group="ucourt/wins", name="wilr")
+
+# Inner Courtyard Private Cantilevered Balconies overlooking the quiet garden!
+_ib_slab = box(1.3, 3.2, 0.22, z0=0) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.64)
+_ib_rail = box(0.08, 3.1, 1.0, z0=0.22) | mat("glass_railing", color=(0.48, 0.68, 0.78), roughness=0.08, alpha=0.68)
+ib_slabs_l = inst(_ib_slab, at=[(-5.78, 2.5, 4.25 + i*3.0) for i in range(5)] + [(-5.78, 7.2, 4.25 + i*3.0) for i in range(5)], group="ucourt/balc", name="ibl")
+ib_slabs_r = inst(_ib_slab, at=[(5.78, 2.5, 4.25 + i*3.0) for i in range(5)] + [(5.78, 7.2, 4.25 + i*3.0) for i in range(5)], group="ucourt/balc", name="ibr")
+ib_rails_l = inst(_ib_rail, at=[(-5.16, 2.5, 4.25 + i*3.0) for i in range(5)] + [(-5.16, 7.2, 4.25 + i*3.0) for i in range(5)], group="ucourt/balc", name="irl")
+ib_rails_r = inst(_ib_rail, at=[(5.16, 2.5, 4.25 + i*3.0) for i in range(5)] + [(5.16, 7.2, 4.25 + i*3.0) for i in range(5)], group="ucourt/balc", name="irr")
+
+# Pitched slate mansard roof ribbon following the U-footprint!
+u_roof = extrude2d([(-12.2, -10.2), (12.2, -10.2), (12.2, 10.2), (6.8, 10.2), (6.8, -3.6), (-6.8, -3.6), (-6.8, 10.2), (-12.2, 10.2)], 19.85, 21.65) | mat("concrete_dark", color=(0.26, 0.29, 0.34), roughness=0.65) | group("ucourt/roof")

@@ -1,0 +1,50 @@
+# Tier-4 High-Density 16F Modern Citizen Dual-Core Residential High-Rise (~28m x 16m x 52m)
+# Authentic everyday metropolitan 16-story residential slab tower: warm precast & terracotta grid, corner recessed balconies, 10F sky-garden notch & rooftop service pavilion
+
+base_pad = box(28.6, 16.8, 0.35, z0=0) | mat("stone_plaza", color=(0.62, 0.64, 0.67), roughness=0.76) | group("hi_slab/base")
+
+# Double-height landscaped residential podium with twin lobby portals
+podium = box(27.6, 15.6, 4.8, z0=0.35) | mat("stone_limestone", color=(0.80, 0.78, 0.73), roughness=0.72) | group("hi_slab/podium")
+lobby_gl = inst(box(5.6, 0.30, 3.8, z0=0.65) | mat("glass_retail", color=(0.28, 0.42, 0.54), roughness=0.06, emissive=(0.18, 0.15, 0.10)), at=[(-7.2, 7.82, 0), (7.2, 7.82, 0)], group="hi_slab/podium", name="lgl")
+canopies = inst(box(6.4, 2.2, 0.28, z0=4.55) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.84, roughness=0.26), at=[(-7.2, 8.9, 0), (7.2, 8.9, 0)], group="hi_slab/podium", name="can")
+podium_cap = box(28.2, 16.2, 0.48, z0=5.15) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.64) | group("hi_slab/podium")
+
+# === LOWER SHAFT (2F - 9F: 5.63m .. 29.63m, 8 floors @ 3.0m) ===
+lower_glass = box(26.2, 13.8, 24.0, z0=5.63) | mat("glass_residential", color=(0.18, 0.28, 0.39), metallic=0.18, roughness=0.08) | group("hi_slab/lower")
+
+# Precast horizontal slab ribbons & terracotta vertical frame piers
+_hslab = box(27.2, 14.8, 0.36, z0=0) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.64)
+hslabs_lo = inst(_hslab, at=[(0, 0, 5.63 + 3.0*(i+1) - 0.36) for i in range(8)], group="hi_slab/slabs", name="hsl")
+
+_vpier_fb = box(0.95, 0.72, 24.0, z0=5.63) | mat("terracotta_panel", color=(0.74, 0.52, 0.38), roughness=0.70)
+vpiers_lo_f = inst(_vpier_fb, at=[(-12.8 + i*4.26, 7.25, 0) for i in range(7)], group="hi_slab/piers", name="vplf")
+vpiers_lo_b = inst(_vpier_fb, at=[(-12.8 + i*4.26, -7.25, 0) for i in range(7)], group="hi_slab/piers", name="vplb")
+
+# Protruding glass-railed family balconies on outer bays
+_balc = box(3.6, 1.25, 0.22, z0=0) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.62)
+_brail = box(3.5, 0.08, 0.98, z0=0.22) | move(0, 0.58, 0) | mat("glass_railing", color=(0.48, 0.68, 0.78), roughness=0.08, alpha=0.68)
+_bpts_lo = [(-10.6, 7.65, 5.63 + 3.0*i) for i in range(8)] + [(10.6, 7.65, 5.63 + 3.0*i) for i in range(8)] + [(0, 7.65, 5.63 + 3.0*i) for i in range(8)]
+balcs_lo = inst(_balc, at=_bpts_lo, group="hi_slab/balc", name="blo")
+rails_lo = inst(_brail, at=_bpts_lo, group="hi_slab/balc", name="rlo")
+
+# === 10F COMMUNAL SKY-GARDEN NOTCH (29.63m .. 33.43m) ===
+notch_core = box(18.6, 11.8, 3.8, z0=29.63) | mat("glass_retail", color=(0.28, 0.44, 0.56), roughness=0.06, emissive=(0.18, 0.16, 0.12)) | group("hi_slab/sky")
+notch_cols = inst(box(0.68, 0.68, 3.8, z0=29.63) | mat("concrete_arch", color=(0.82, 0.83, 0.85), roughness=0.70), at=[(-12.8, 6.8, 0), (-12.8, -6.8, 0), (12.8, 6.8, 0), (12.8, -6.8, 0)], group="hi_slab/sky", name="nc")
+notch_trees = inst(icosphere(1.2, subdiv=1) | mat("foliage_green", color=(0.24, 0.52, 0.24), roughness=0.84), at=[(-11.0, 4.8, 31.0), (11.0, 4.8, 31.0), (-11.0, -4.8, 31.0), (11.0, -4.8, 31.0)], group="hi_slab/sky", name="nt")
+
+# === UPPER SHAFT (11F - 16F: 33.43m .. 51.43m, 6 floors @ 3.0m) ===
+upper_glass = box(26.2, 13.8, 17.85, z0=33.43) | mat("glass_residential", color=(0.18, 0.28, 0.39), metallic=0.18, roughness=0.08) | group("hi_slab/upper")
+hslabs_hi = inst(_hslab, at=[(0, 0, 33.43 + 3.0*(i+1) - 0.36) for i in range(6)], group="hi_slab/slabs", name="hsh")
+
+_vpier_hi = box(0.95, 0.72, 18.0, z0=33.43) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.64)
+vpiers_hi_f = inst(_vpier_hi, at=[(-12.8 + i*4.26, 7.25, 0) for i in range(7)], group="hi_slab/piers", name="vphf")
+vpiers_hi_b = inst(_vpier_hi, at=[(-12.8 + i*4.26, -7.25, 0) for i in range(7)], group="hi_slab/piers", name="vphb")
+
+_bpts_hi = [(-6.4, 7.65, 33.43 + 3.0*i) for i in range(6)] + [(6.4, 7.65, 33.43 + 3.0*i) for i in range(6)]
+balcs_hi = inst(_balc, at=_bpts_hi, group="hi_slab/balc", name="bhi")
+rails_hi = inst(_brail, at=_bpts_hi, group="hi_slab/balc", name="rhi")
+
+# Crown parapet, twin elevator core penthouses & warm LED soffit band
+crown_cap = box(27.8, 15.4, 0.65, z0=51.43) | bevel("outer_rim", 0.08) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.60) | group("hi_slab/roof")
+crown_led = box(28.0, 15.6, 0.18, z0=51.65) | mat("neon_amber", color=(1.0, 0.78, 0.36), emissive=(0.95, 0.72, 0.28), roughness=0.22) | group("hi_slab/roof")
+cores = inst(box(5.4, 4.8, 3.2, z0=52.08) | mat("concrete_dark", color=(0.26, 0.28, 0.33), roughness=0.78), at=[(-7.2, 0, 0), (7.2, 0, 0)], group="hi_slab/roof", name="ec")

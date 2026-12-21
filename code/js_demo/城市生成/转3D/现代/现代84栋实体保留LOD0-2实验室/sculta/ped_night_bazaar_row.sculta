@@ -1,0 +1,39 @@
+# Pedestrian Street Vibrant Neon Night-Bazaar & Boutique Row (~22m x 12m x 12.8m)
+# 3 distinct attached lively pedestrian storefronts packed with oversized colorful awnings, giant vertical neon blade signs, warm string lanterns & 2F dining terrace!
+
+base_pad = box(22.6, 12.8, 0.26, z0=0) | mat("stone_plaza", color=(0.60, 0.62, 0.66), roughness=0.76) | group("bazaar/base")
+
+# 3 Distinct Material-Contrasting Attached Storefront Bays (Left=Brick, Mid=Dark Steel/Glass, Right=Limestone)
+bay_l = box(7.0, 9.6, 10.6, z0=0.26) | move(-7.2, -0.8, 0) | mat("brick_warm", color=(0.68, 0.36, 0.26), roughness=0.80) | group("bazaar/bays")
+bay_c = box(7.2, 9.2, 12.2, z0=0.26) | move(0, -1.0, 0) | mat("concrete_dark", color=(0.20, 0.22, 0.27), roughness=0.72) | group("bazaar/bays")
+bay_r = box(7.0, 9.6, 9.8, z0=0.26) | move(7.2, -0.8, 0) | mat("stone_limestone", color=(0.84, 0.80, 0.74), roughness=0.68) | group("bazaar/bays")
+
+# Glowing Ground-Floor Shopfront Windows across all 3 shops
+_gwin = box(5.8, 0.28, 3.4, z0=0.55) | mat("glass_retail", color=(0.34, 0.50, 0.60), roughness=0.06, emissive=(0.28, 0.22, 0.14))
+gwins = inst(_gwin, at=[(-7.2, 4.02, 0), (0, 3.62, 0), (7.2, 4.02, 0)], group="bazaar/shops", name="gw")
+
+# Upper Floor Illuminated Dining & Boutique Windows
+_uwin = box(5.4, 0.26, 2.5, z0=0) | mat("glass_residential", color=(0.22, 0.34, 0.44), roughness=0.08, emissive=(0.22, 0.18, 0.10))
+uwins = inst(_uwin, at=[(-7.2, 4.02, 5.4), (0, 3.62, 5.4), (0, 3.62, 8.8), (7.2, 4.02, 5.4)], group="bazaar/shops", name="uw")
+
+# Colorful Sloped Storefront Awnings
+awn_l = box(6.6, 1.9, 0.16) | rot(-18, 0, 0) | move(-7.2, 4.85, 3.95) | mat("industrial_red", color=(0.82, 0.22, 0.18), roughness=0.62) | group("bazaar/awnings")
+awn_c = box(6.8, 2.2, 0.16) | rot(-18, 0, 0) | move(0, 4.55, 4.05) | mat("industrial_blue", color=(0.14, 0.42, 0.72), roughness=0.62) | group("bazaar/awnings")
+awn_r = box(6.6, 1.9, 0.16) | rot(-18, 0, 0) | move(7.2, 4.85, 3.95) | mat("industrial_yellow", color=(0.92, 0.66, 0.14), roughness=0.62) | group("bazaar/awnings")
+
+# === OVERSIZED VIBRANT HORIZONTAL & VERTICAL NEON SIGNAGE PACK (Shibuya / Times Square energy!) ===
+# Large Horizontal Illuminated Fascia Billboards over each shop!
+hsign_l = box(6.4, 0.32, 1.45, z0=4.25) | move(-7.2, 4.22, 0) | mat("billboard_warm", color=(1.0, 0.44, 0.22), emissive=(1.0, 0.42, 0.20), roughness=0.14) | group("bazaar/signs")
+hsign_c = box(6.8, 0.36, 2.8, z0=9.4) | move(0, 3.92, 0) | mat("billboard_cyber", color=(0.18, 0.88, 1.0), emissive=(0.18, 0.88, 1.0), roughness=0.14) | group("bazaar/signs")
+hsign_r = box(6.4, 0.32, 1.45, z0=4.25) | move(7.2, 4.22, 0) | mat("billboard_lime", color=(0.35, 0.96, 0.54), emissive=(0.30, 0.94, 0.50), roughness=0.14) | group("bazaar/signs")
+
+# 4 Protruding Vertical Glowing Neon Street Blade Signs!
+_vbf = box(0.26, 1.8, 6.2, z0=4.8) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24)
+vbfs = inst(_vbf, at=[(-10.4, 5.2, 0), (-3.7, 5.2, 0), (3.7, 5.2, 0), (10.4, 5.2, 0)], group="bazaar/signs", name="vbf")
+vbg_1 = inst(box(0.32, 1.45, 5.6, z0=5.1) | mat("neon_magenta", color=(1.0, 0.20, 0.65), emissive=(1.0, 0.18, 0.62), roughness=0.16), at=[(-10.4, 5.2, 0), (3.7, 5.2, 0)], group="bazaar/signs", name="vg1")
+vbg_2 = inst(box(0.32, 1.45, 5.6, z0=5.1) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16), at=[(-3.7, 5.2, 0), (10.4, 5.2, 0)], group="bazaar/signs", name="vg2")
+
+# Warm Glowing Paper/LED Lanterns & Sidewalk Outdoor Bistro Tables
+lanterns = inst(icosphere(0.28, subdiv=1) | mat("neon_amber", color=(1.0, 0.78, 0.30), emissive=(1.0, 0.72, 0.24), roughness=0.2), at=[(-9.0 + i*2.25, 5.3, 3.35) for i in range(9)], group="bazaar/lanterns", name="ln")
+tables = inst(cyl(0.45, 0.08, segs=10, z0=1.05) | mat("wood_cedar", color=(0.64, 0.42, 0.24), roughness=0.64), at=[(-8.4, 5.5, 0), (-6.0, 5.5, 0), (6.0, 5.5, 0), (8.4, 5.5, 0)], group="bazaar/cafe", name="tb")
+tlegs = inst(cyl(0.06, 0.80, segs=8, z0=0.26) | mat("steel_dark", color=(0.16, 0.18, 0.21), metallic=0.84, roughness=0.28), at=[(-8.4, 5.5, 0), (-6.0, 5.5, 0), (6.0, 5.5, 0), (8.4, 5.5, 0)], group="bazaar/cafe", name="tl")

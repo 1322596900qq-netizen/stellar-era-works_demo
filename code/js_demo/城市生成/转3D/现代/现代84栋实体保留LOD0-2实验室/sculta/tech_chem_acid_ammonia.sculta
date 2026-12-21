@@ -1,0 +1,33 @@
+# Tech Tree Player Asset (e3_acid / e3_ammonia): Haber-Bosch Ammonia, Prilling & Strong Acid Complex (~30m x 22m x 28m)
+# Towering white fertilizer prilling tower, high-pressure ammonia synthesis converter, twin sulfuric/nitric acid absorption columns, spherical ammonia tank & pipe bridges!
+
+base_pad = box(30.4, 22.4, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.86) | group("chem/base")
+
+# === TOWERING CONCRETE FERTILIZER PRILLING / GRANULATION TOWER (North-West, Z = 0.45 .. 27.6m!) ===
+prill_tower = cyl(4.2, 24.8, segs=20, z0=0.45) | move(-9.2, 4.6, 0) | mat("plaster_white", color=(0.91, 0.92, 0.90), roughness=0.64) | group("chem/prill")
+prill_head = cyl(4.8, 2.8, segs=20, z0=25.25) | move(-9.2, 4.6, 0) | mat("foliage_green", color=(0.18, 0.56, 0.34), roughness=0.42) | group("chem/prill")
+prill_lift = box(2.4, 2.4, 26.8, z0=0.45) | move(-4.6, 4.6, 0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.82, roughness=0.30) | group("chem/prill")
+
+# === HIGH-PRESSURE HABER-BOSCH AMMONIA SYNTHESIS CONVERTER & ACID ABSORPTION COLUMNS (Center-East) ===
+nh3_conv = cyl(1.85, 16.5, segs=16, z0=0.45) | move(1.8, 5.2, 0) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("chem/reactors")
+nh3_frame = inst(box(0.38, 0.38, 17.5, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(-0.6, 2.8, 0), (4.2, 2.8, 0), (-0.6, 7.6, 0), (4.2, 7.6, 0)], group="chem/reactors", name="nf")
+
+# Twin Stainless Contact-Process Sulfuric & Ostwald Nitric Acid Absorption Columns!
+acid_col1 = cyl(1.75, 19.6, segs=16, z0=0.45) | move(8.2, 5.2, 0) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.86, roughness=0.24) | group("chem/acid")
+acid_col2 = cyl(1.55, 17.2, segs=16, z0=0.45) | move(12.2, 5.2, 0) | mat("industrial_yellow", color=(0.90, 0.68, 0.16), metallic=0.42, roughness=0.38) | group("chem/acid")
+acid_band = pipe(1.86, 1.72, 1.1, segs=16, z0=16.2) | move(8.2, 5.2, 0) | mat("industrial_yellow", color=(0.92, 0.70, 0.14), roughness=0.38) | group("chem/acid")
+
+# Elevated Chemical Process Pipe Manifold interconnecting all units!
+chem_pipe = tube([(-9.2, 4.6, 14.5), (1.8, 5.2, 14.5), (8.2, 5.2, 14.5), (12.2, 5.2, 14.5)], r=0.38) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.86, roughness=0.24) | group("chem/pipes")
+chem_pipe2 = tube([(1.8, 5.2, 7.2), (1.8, -5.2, 7.2), (9.6, -5.2, 7.2)], r=0.32) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40) | group("chem/pipes")
+
+# === AMMONIA HORTON PRESSURE SPHERE & CORROSION-RESISTANT ACID STORAGE TANKS (South Yard) ===
+nh3_sphere = sphere(3.4, segs=18, rings=12) | move(-9.4, -5.6, 5.4) | mat("plaster_white", color=(0.93, 0.94, 0.93), roughness=0.44) | group("chem/storage")
+nh3_band = torus(3.48, 0.14, segs=18, rings=8) | move(-9.4, -5.6, 5.4) | mat("foliage_green", color=(0.18, 0.58, 0.34), roughness=0.40) | group("chem/storage")
+nh3_legs = inst(cyl(0.24, 5.0, segs=8, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(-9.4 + 3.1*cos(i*pi/3), -5.6 + 3.1*sin(i*pi/3), 0) for i in range(6)], group="chem/storage", name="nl")
+
+# Twin Acid Tanks inside concrete hazard bund + Process Control House
+acid_bund = box(11.6, 7.4, 1.0, z0=0.45) | move(8.6, -5.8, 0) | mat("concrete_arch", color=(0.72, 0.74, 0.76), roughness=0.80) | group("chem/storage")
+atanks = inst(cyl(2.4, 6.8, segs=16, z0=0.55) | mat("industrial_yellow", color=(0.90, 0.68, 0.16), metallic=0.36, roughness=0.42), at=[(5.6, -5.8, 0), (11.6, -5.8, 0)], group="chem/storage", name="at")
+ctrl_house = box(6.8, 5.6, 4.4, z0=0.45) | move(-1.4, -6.2, 0) | mat("concrete_arch", color=(0.78, 0.80, 0.83), roughness=0.72) | group("chem/control")
+ctrl_gl = box(5.2, 0.24, 1.5, z0=2.4) | move(-1.4, -3.38, 0) | mat("glass_office", color=(0.20, 0.36, 0.48), roughness=0.08, emissive=(0.18, 0.24, 0.26)) | group("chem/control")

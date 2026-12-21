@@ -1,0 +1,24 @@
+# Tech Tree Player Asset (e3_mcu / e3_chip): PCB Etching & Automated SMT Electronics Assembly Plant (~30m x 20m x 15m)
+# Precision anti-static assembly hall with sawtooth clean skylights, chemical etch scrubber unit, glowing tech fascia, clean dispatch docks & rooftop solar!
+
+base_pad = box(30.4, 20.4, 0.38, z0=0) | mat("stone_plaza", color=(0.60, 0.63, 0.67), roughness=0.78) | group("smt/base")
+
+# Main SMT Clean Manufacturing Hall
+main_hall = box(22.4, 16.4, 8.6, z0=0.38) | move(-2.8, 0.6, 0) | mat("concrete_arch", color=(0.82, 0.85, 0.88), roughness=0.66) | group("smt/hall")
+hall_band = box(22.8, 16.8, 0.78, z0=7.8) | move(-2.8, 0.6, 0) | mat("industrial_blue", color=(0.14, 0.44, 0.76), roughness=0.36) | group("smt/hall")
+hall_led = box(23.0, 17.0, 0.24, z0=8.65) | move(-2.8, 0.6, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("smt/hall")
+
+# 3 Sleek Angled Clean-Tech Skylight Monitors + Rooftop Solar Panels
+_mon = box(17.6, 2.2, 1.6, z0=8.98) | bevel("top_rim", 0.42) | mat("glass_skylight", color=(0.44, 0.70, 0.82), roughness=0.06)
+mons = inst(_mon, at=[(-2.8, 5.0, 0), (-2.8, 0.6, 0), (-2.8, -3.8, 0)], group="smt/roof", name="mn")
+solars = inst(box(2.4, 1.4, 0.08) | rot(16, 0, 0) | mat("solar_panel", color=(0.08, 0.14, 0.30), metallic=0.68, roughness=0.18), at=[(-9.6 + i*3.4, 2.8, 9.45) for i in range(5)], group="smt/roof", name="sol")
+
+# Automated Clean-Room Outfeed Loading Docks (+Y Front)
+docks = inst(box(3.2, 0.28, 3.6, z0=0.95) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.82, roughness=0.28), at=[(-9.2, 8.82, 0), (-3.6, 8.82, 0), (2.0, 8.82, 0)], group="smt/docks", name="dk")
+dock_canopy = box(16.6, 2.4, 0.28, z0=5.0) | move(-3.6, 10.0, 0) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.86, roughness=0.24) | group("smt/docks")
+
+# PCB Acid Etching Scrubber Annex & Precision Testing Glass Lab (East Wing)
+lab_glass = box(6.6, 9.4, 10.8, z0=0.38) | move(11.6, 3.8, 0) | mat("glass_office", color=(0.18, 0.36, 0.52), metallic=0.26, roughness=0.06) | group("smt/lab")
+lab_cap = box(7.0, 9.8, 0.55, z0=11.18) | move(11.6, 3.8, 0) | mat("plaster_white", color=(0.94, 0.95, 0.96), roughness=0.52) | group("smt/lab")
+etch_scrub = cyl(1.65, 9.6, segs=14, z0=0.38) | move(11.6, -5.2, 0) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.82, roughness=0.28) | group("smt/lab")
+etch_stack = cyl(0.55, 4.8, segs=10, z0=9.98) | move(11.6, -5.2, 0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.84, roughness=0.26) | group("smt/lab")

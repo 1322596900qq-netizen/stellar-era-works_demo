@@ -1,0 +1,43 @@
+# Commercial Hero: Times Square Bowtie Mega-Billboard Corner Complex (~22m x 18m x 46m)
+# Monumental stepped corner media skyscraper festooned with giant wraparound multi-story 3D LED megascreens, rooftop neon crown gantry & flagship glass arcade!
+
+base_pad = box(22.6, 18.6, 0.35, z0=0) | mat("stone_plaza", color=(0.56, 0.58, 0.62), roughness=0.76) | group("mega_bb/base")
+
+# Double-height glowing flagship retail corner base
+podium_glass = box(20.6, 16.4, 6.4, z0=0.35) | mat("glass_retail", color=(0.30, 0.48, 0.62), metallic=0.18, roughness=0.06, emissive=(0.24, 0.20, 0.14)) | group("mega_bb/podium")
+podium_cap = box(22.0, 17.8, 0.72, z0=6.75) | mat("steel_dark", color=(0.13, 0.15, 0.19), metallic=0.88, roughness=0.22) | group("mega_bb/podium")
+podium_led = box(22.3, 18.1, 0.28, z0=6.95) | mat("neon_magenta", color=(1.0, 0.20, 0.65), emissive=(1.0, 0.18, 0.62), roughness=0.16) | group("mega_bb/podium")
+canopy = box(16.4, 3.2, 0.36, z0=5.2) | move(0, 9.6, 0) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("mega_bb/podium")
+
+# Stepped dark steel & curtain-wall commercial tower core (7.47m .. 37.5m)
+core_lo = box(20.8, 16.6, 16.5, z0=7.47) | mat("glass_office", color=(0.14, 0.28, 0.44), metallic=0.28, roughness=0.07) | group("mega_bb/core")
+core_hi = box(16.8, 13.6, 13.6, z0=23.97) | move(-1.2, -1.0, 0) | mat("concrete_dark", color=(0.18, 0.20, 0.25), roughness=0.72) | group("mega_bb/core")
+_sp = box(21.4, 17.2, 0.42, z0=0) | mat("steel_silver", color=(0.74, 0.78, 0.84), metallic=0.86, roughness=0.24)
+spandrels = inst(_sp, at=[(0, 0, 11.4 + i*4.0) for i in range(4)], group="mega_bb/core", name="sp")
+
+# === COLOSSAL WRAPAROUND TIMES SQUARE 3D LED MEGABOARDS ===
+# 1. Giant Front Lower Panorama Billboard (19.6m wide x 13.5m tall!)
+bb_f1_fr = box(20.2, 0.85, 14.2, z0=8.2) | move(0, 8.75, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("mega_bb/screens")
+bb_f1_sc = box(19.4, 0.22, 13.4, z0=8.6) | move(0, 9.22, 0) | mat("billboard_cyber", color=(0.18, 0.85, 1.0), emissive=(0.18, 0.85, 1.0), roughness=0.14) | group("mega_bb/screens")
+
+# 2. Giant Side East Corner Wrap Billboard (14.4m wide x 14.5m tall!)
+bb_e1_fr = box(0.85, 15.0, 15.2, z0=8.2) | move(10.85, 0.2, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("mega_bb/screens")
+bb_e1_sc = box(0.22, 14.2, 14.4, z0=8.6) | move(11.32, 0.2, 0) | mat("billboard_warm", color=(1.0, 0.44, 0.22), emissive=(1.0, 0.42, 0.20), roughness=0.14) | group("mega_bb/screens")
+
+# 3. Upper Stepped Super-Tall Vertical Portrait Billboard facing Front-East!
+bb_hi_fr = box(14.8, 0.85, 14.6, z0=24.2) | move(-0.6, 6.2, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("mega_bb/screens")
+bb_hi_sc = box(14.0, 0.22, 13.8, z0=24.6) | move(-0.6, 6.66, 0) | mat("billboard_lime", color=(0.35, 0.96, 0.54), emissive=(0.30, 0.94, 0.50), roughness=0.14) | group("mega_bb/screens")
+
+# 4. Towering Corner Vertical Neon Fin Sign (30m tall glowing blade!)
+fin_fr = box(0.50, 3.2, 26.0, z0=8.0) | rot(0, 0, -45) | move(11.4, 9.2, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("mega_bb/blade")
+fin_gl = box(0.58, 2.5, 24.8, z0=8.6) | rot(0, 0, -45) | move(11.4, 9.2, 0) | mat("neon_amber", color=(1.0, 0.76, 0.22), emissive=(1.0, 0.72, 0.18), roughness=0.16) | group("mega_bb/blade")
+
+# Glowing LED News Ticker Ribbon wrapping whole building at Z=22.8m!
+ticker = box(21.8, 17.6, 1.15, z0=22.8) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("mega_bb/screens")
+
+# === MASSIVE ROOFTOP STEEL GANTRY & DOUBLE-SIDED SKY BILLBOARD (37.5m .. 46.5m) ===
+_gpost = box(0.45, 0.45, 9.2, z0=37.57) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.88, roughness=0.22)
+gposts = inst(_gpost, at=[(-7.2, 4.6, 0), (-1.2, 4.6, 0), (4.8, 4.6, 0), (-7.2, 2.0, 0), (4.8, 2.0, 0)], group="mega_bb/crown", name="gp")
+sky_fr = box(14.8, 0.80, 6.8, z0=39.2) | move(-1.2, 4.6, 0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("mega_bb/crown")
+sky_sc = box(14.0, 0.24, 6.0, z0=39.6) | move(-1.2, 5.04, 0) | mat("billboard_warm", color=(1.0, 0.42, 0.26), emissive=(1.0, 0.38, 0.22), roughness=0.14) | group("mega_bb/crown")
+sky_led = box(15.2, 0.95, 0.35, z0=46.05) | move(-1.2, 4.6, 0) | mat("neon_magenta", color=(1.0, 0.22, 0.65), emissive=(1.0, 0.20, 0.62), roughness=0.16) | group("mega_bb/crown")

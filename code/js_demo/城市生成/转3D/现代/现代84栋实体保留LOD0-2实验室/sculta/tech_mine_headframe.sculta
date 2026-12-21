@@ -1,0 +1,41 @@
+# Tech Tree Player Asset (e1_mine1 / e3_hard_mine): Deep Shaft Mine Headframe & Hoist Complex (~26m x 20m x 29m)
+# Towering structural steel winding headframe, dual grooved sheave wheels, inclined steel backstay struts, hoist engine house & rail ore hopper!
+
+base_pad = box(26.4, 20.4, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.33), roughness=0.88) | group("headframe/base")
+
+# Reinforced Concrete Shaft Collar & Safety Cage Enclosure (Center-East X=+2, Y=0)
+shaft_collar = box(8.6, 8.6, 3.2, z0=0.45) | move(2.0, 0, 0) | mat("concrete_arch", color=(0.70, 0.72, 0.75), roughness=0.80) | group("headframe/shaft")
+shaft_pit = box(5.4, 5.4, 0.40, z0=3.40) | move(2.0, 0, 0) | mat("concrete_dark", color=(0.14, 0.15, 0.17), roughness=0.92) | group("headframe/shaft")
+
+# === TOWERING STEEL HEADFRAME WINDING TOWER (Z = 3.65m .. 26.8m) ===
+_tleg = box(0.58, 0.58, 22.8, z0=3.65) | mat("industrial_red", color=(0.76, 0.22, 0.16), metallic=0.45, roughness=0.42)
+tower_legs = inst(_tleg, at=[(-1.0, -3.0, 0), (5.0, -3.0, 0), (-1.0, 3.0, 0), (5.0, 3.0, 0)], group="headframe/tower", name="tl")
+
+# Horizontal steel truss bracing frames up the winding tower
+_brace_x = box(6.4, 0.36, 0.36, z0=0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.30)
+_brace_y = box(0.36, 6.4, 0.36, z0=0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.30)
+braces_x = inst(_brace_x, at=[(2.0, -3.0, 8.5 + i*4.4) for i in range(5)] + [(2.0, 3.0, 8.5 + i*4.4) for i in range(5)], group="headframe/tower", name="bx")
+braces_y = inst(_brace_y, at=[(-1.0, 0, 8.5 + i*4.4) for i in range(5)] + [(5.0, 0, 8.5 + i*4.4) for i in range(5)], group="headframe/tower", name="by")
+
+# Sheave Deck Platform & Twin Giant Grooved Winding Sheave Wheels!
+sheave_deck = box(7.6, 7.6, 0.65, z0=21.8) | move(2.0, 0, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.30) | group("headframe/wheels")
+wheel_1 = pipe(2.8, 2.25, 0.42, segs=18) | rot(90, 0, 0) | move(2.0, -1.35, 25.0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.42, roughness=0.38) | group("headframe/wheels")
+wheel_2 = pipe(2.8, 2.25, 0.42, segs=18) | rot(90, 0, 0) | move(2.0, 1.35, 25.0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), metallic=0.42, roughness=0.38) | group("headframe/wheels")
+wheel_axle = cyl(0.32, 5.2, segs=10, axis="y") | move(2.0, 0, 25.0) | mat("steel_silver", color=(0.78, 0.81, 0.85), metallic=0.88, roughness=0.22) | group("headframe/wheels")
+top_cap = box(7.4, 7.4, 0.45, z0=28.0) | move(2.0, 0, 0) | mat("metal_corrugated", color=(0.48, 0.52, 0.56), metallic=0.60, roughness=0.44) | group("headframe/wheels")
+beacon = sphere(0.28, segs=10) | move(2.0, 0, 28.8) | mat("neon_magenta", color=(1.0, 0.18, 0.22), emissive=(1.0, 0.16, 0.20), roughness=0.18) | group("headframe/wheels")
+
+# Heavy Diagonal Steel Backstay Struts & Tension Hoist Cables anchoring West to Hoist House!
+backstay_1 = tube([(-1.0, -2.6, 22.4), (-9.2, -2.6, 0.45)], r=0.42) | mat("industrial_red", color=(0.76, 0.22, 0.16), metallic=0.45, roughness=0.42) | group("headframe/stays")
+backstay_2 = tube([(-1.0, 2.6, 22.4), (-9.2, 2.6, 0.45)], r=0.42) | mat("industrial_red", color=(0.76, 0.22, 0.16), metallic=0.45, roughness=0.42) | group("headframe/stays")
+cable_1 = tube([(2.0, -1.35, 26.8), (-9.4, -1.35, 5.6)], r=0.12) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.90, roughness=0.22) | group("headframe/stays")
+cable_2 = tube([(2.0, 1.35, 26.8), (-9.4, 1.35, 5.6)], r=0.12) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.90, roughness=0.22) | group("headframe/stays")
+
+# === HOIST WINDING ENGINE HOUSE (West) & RAIL ORE DISCHARGE BUNKER (East) ===
+hoist_house = box(6.8, 10.6, 6.4, z0=0.45) | move(-9.4, 0, 0) | mat("brick_warm", color=(0.60, 0.35, 0.26), roughness=0.82) | group("headframe/hoist")
+hoist_roof = extrude2d([(-3.8, 0), (3.8, 0), (0, 2.1)], -5.5, 5.5) | rot(90, 0, 0) | move(-9.4, 0, 6.85) | mat("metal_corrugated", color=(0.46, 0.50, 0.54), metallic=0.58, roughness=0.46) | group("headframe/hoist")
+
+# Elevated Ore Discharge Chute & Bin on East (+X) side
+ore_bin = box(5.2, 8.2, 6.8, z0=4.6) | move(9.4, 0, 0) | mat("metal_corrugated", color=(0.48, 0.52, 0.56), metallic=0.60, roughness=0.46) | group("headframe/hopper")
+bin_legs = inst(box(0.55, 0.55, 4.2, z0=0.45) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(7.2, -3.6, 0), (11.6, -3.6, 0), (7.2, 3.6, 0), (11.6, 3.6, 0)], group="headframe/hopper", name="bl")
+ore_chute = tube([(4.6, 0, 14.5), (9.4, 0, 11.2)], r=0.75) | mat("steel_dark", color=(0.24, 0.26, 0.30), metallic=0.76, roughness=0.38) | group("headframe/hopper")

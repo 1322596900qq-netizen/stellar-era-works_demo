@@ -1,0 +1,32 @@
+# Pedestrian Street Landmark: Neon Skywalk Arch & Oversized Overhead Digital Gate (~26m x 12m x 19m)
+# Dramatic elevated glazed skybridge + colossal double-sided Times Square overhead LED street gate spanning a bustling commercial pedestrian boulevard!
+
+# Flanking Granite Portal Pylons (Left X=-11.6, Right X=+11.6 — wide 19m clear pedestrian walk underneath!)
+pylon_l = box(3.6, 5.4, 15.6, z0=0) | move(-11.4, 0, 0) | bevel("vertical", 0.35) | mat("steel_dark", color=(0.15, 0.17, 0.22), metallic=0.86, roughness=0.24) | group("skygate/pylons")
+pylon_r = box(3.6, 5.4, 15.6, z0=0) | move(11.4, 0, 0) | bevel("vertical", 0.35) | mat("steel_dark", color=(0.15, 0.17, 0.22), metallic=0.86, roughness=0.24) | group("skygate/pylons")
+
+# Illuminated escalator/elevator glass shafts inside both portal pylons
+shaft_l = box(2.4, 5.6, 13.8, z0=0.8) | move(-11.4, 0, 0) | mat("glass_retail", color=(0.28, 0.48, 0.62), roughness=0.06, emissive=(0.22, 0.24, 0.20)) | group("skygate/pylons")
+shaft_r = box(2.4, 5.6, 13.8, z0=0.8) | move(11.4, 0, 0) | mat("glass_retail", color=(0.28, 0.48, 0.62), roughness=0.06, emissive=(0.22, 0.24, 0.20)) | group("skygate/pylons")
+
+# Glowing Vertical Neon Accent Bars framing both portal legs!
+_leg_led = box(0.28, 0.28, 15.2, z0=0.4) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16)
+leg_leds = inst(_leg_led, at=[(-9.5, 2.75, 0), (-9.5, -2.75, 0), (9.5, 2.75, 0), (9.5, -2.75, 0)], group="skygate/pylons", name="ll")
+
+# === ELEVATED GLAZED PEDESTRIAN SKYWALK BRIDGE (Z = 7.4m .. 11.4m) ===
+bridge_deck = box(23.6, 4.6, 0.65, z0=7.4) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("skygate/bridge")
+bridge_glass = box(19.4, 4.0, 3.3, z0=8.05) | mat("glass_skylight", color=(0.42, 0.68, 0.82), roughness=0.06, alpha=0.76) | group("skygate/bridge")
+bridge_roof = box(24.0, 5.0, 0.55, z0=11.35) | mat("steel_silver", color=(0.78, 0.82, 0.87), metallic=0.88, roughness=0.22) | group("skygate/bridge")
+_brib = box(0.22, 4.4, 3.6, z0=8.0) | mat("steel_dark", color=(0.15, 0.17, 0.21), metallic=0.86, roughness=0.24)
+bridge_ribs = inst(_brib, at=[(-8.0 + i*2.0, 0, 0) for i in range(9)], group="skygate/bridge", name="brib")
+
+# === COLOSSAL DOUBLE-SIDED TIMES SQUARE OVERHEAD DIGITAL LED GATE BILLBOARD (Z = 11.9m .. 18.6m!) ===
+gate_frame = box(24.8, 1.4, 6.2, z0=12.0) | mat("steel_dark", color=(0.12, 0.14, 0.18), metallic=0.88, roughness=0.24) | group("skygate/sign")
+gate_screen_f = box(23.6, 0.22, 5.2, z0=12.5) | move(0, 0.74, 0) | mat("billboard_cyber", color=(0.18, 0.88, 1.0), emissive=(0.18, 0.88, 1.0), roughness=0.14) | group("skygate/sign")
+gate_screen_b = box(23.6, 0.22, 5.2, z0=12.5) | move(0, -0.74, 0) | mat("billboard_warm", color=(1.0, 0.44, 0.22), emissive=(1.0, 0.42, 0.20), roughness=0.14) | group("skygate/sign")
+gate_neon_top = box(25.2, 1.6, 0.36, z0=18.2) | mat("neon_magenta", color=(1.0, 0.20, 0.65), emissive=(1.0, 0.18, 0.62), roughness=0.16) | group("skygate/sign")
+gate_neon_bot = box(20.0, 0.32, 0.28, z0=7.2) | move(0, 2.32, 0) | mat("neon_amber", color=(1.0, 0.78, 0.32), emissive=(1.0, 0.74, 0.26), roughness=0.18) | group("skygate/sign")
+
+# Sweeping Decorative Structural Arch Rib crowning the Digital Gate
+_arch = [(12.2*cos(i*pi/12), 4.2*sin(i*pi/12)) for i in range(13)] + [(11.5*cos((12-i)*pi/12), 3.6*sin((12-i)*pi/12)) for i in range(13)]
+crown_arch = extrude2d(_arch, -0.35, 0.35) | rot(90, 0, 0) | move(0, 0, 15.6) | mat("steel_silver", color=(0.80, 0.84, 0.89), metallic=0.90, roughness=0.20) | group("skygate/sign")

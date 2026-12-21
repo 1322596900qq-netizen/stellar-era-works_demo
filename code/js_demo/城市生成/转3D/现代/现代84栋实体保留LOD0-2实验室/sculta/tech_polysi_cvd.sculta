@@ -1,0 +1,28 @@
+# Tech Tree Player Asset (e3_poly_si): Siemens Polysilicon CVD & Crystal Pulling Plant (~30m x 20m x 23m)
+# Clean-white Siemens bell-jar CVD reactor hall, tall trichlorosilane distillation recovery towers, Czochralski ingot puller annex & ultra-pure H2/Ar gas spheres!
+
+base_pad = box(30.4, 20.4, 0.40, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.84) | group("polysi/base")
+
+# === SIEMENS CVD REACTOR HALL & CZOCHRALSKI CRYSTAL PULLING ANNEX (West-Center) ===
+cvd_hall = box(16.6, 12.6, 9.8, z0=0.40) | move(-5.8, 2.6, 0) | mat("plaster_white", color=(0.93, 0.94, 0.96), roughness=0.52) | group("polysi/hall")
+cvd_band = box(17.0, 13.0, 0.85, z0=8.8) | move(-5.8, 2.6, 0) | mat("industrial_blue", color=(0.14, 0.44, 0.78), roughness=0.36) | group("polysi/hall")
+cvd_led = box(17.2, 13.2, 0.22, z0=9.75) | move(-5.8, 2.6, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("polysi/hall")
+
+# Iconic Tall Vertical Czochralski Monocrystalline Silicon Ingot-Puller Turrets on Roof!
+_cz = cyl(1.25, 5.2, segs=14, z0=10.2) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.90, roughness=0.20)
+cz_pullers = inst(_cz, at=[(-10.2, 2.6, 0), (-5.8, 2.6, 0), (-1.4, 2.6, 0)], group="polysi/cz", name="cz")
+
+# === TRICHLOROSILANE (SiHCl3) PURIFICATION DISTILLATION COLUMNS (East Tower Deck) ===
+_sicol = cyl(1.45, 21.8, segs=16, z0=0.40) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.88, roughness=0.22)
+si_cols = inst(_sicol, at=[(6.4, 5.6, 0), (10.2, 5.6, 0), (13.4, 5.6, 0)], group="polysi/distill", name="sc")
+si_frame = inst(box(0.36, 0.36, 20.5, z0=0.40) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(4.2, 2.8, 0), (14.8, 2.8, 0), (4.2, 8.2, 0), (14.8, 8.2, 0)], group="polysi/distill", name="sf")
+si_decks = inst(box(11.0, 5.8, 0.26, z0=0) | mat("steel_dark", color=(0.22, 0.24, 0.28), metallic=0.80, roughness=0.34), at=[(9.5, 5.5, 9.0), (9.5, 5.5, 16.5)], group="polysi/distill", name="sd")
+si_pipe = tube([(2.4, 2.6, 7.6), (6.4, 5.6, 7.6), (13.4, 5.6, 7.6)], r=0.32) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.88, roughness=0.22) | group("polysi/distill")
+
+# Ultra-Pure Hydrogen & Argon Gas Storage Spheres + Clean Scrubber (South Apron)
+gas_spheres = inst(sphere(2.4, segs=16, rings=10) | mat("plaster_white", color=(0.94, 0.95, 0.97), roughness=0.42), at=[(6.2, -5.6, 4.2), (11.8, -5.6, 4.2)], group="polysi/gas", name="gs")
+gas_legs = inst(cyl(0.20, 3.8, segs=8, z0=0.40) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.28), at=[(4.2, -5.6, 0), (8.2, -5.6, 0), (9.8, -5.6, 0), (13.8, -5.6, 0)], group="polysi/gas", name="gl")
+
+# Quartz Arc-Reduction Pre-Furnace Wing (South-West)
+arc_wing = box(12.6, 5.6, 5.8, z0=0.40) | move(-7.8, -6.4, 0) | mat("concrete_dark", color=(0.24, 0.27, 0.32), roughness=0.76) | group("polysi/arc")
+arc_win = box(9.4, 0.24, 1.8, z0=2.4) | move(-7.8, -9.22, 0) | mat("glass_office", color=(0.18, 0.38, 0.56), roughness=0.07, emissive=(0.18, 0.26, 0.34)) | group("polysi/arc")

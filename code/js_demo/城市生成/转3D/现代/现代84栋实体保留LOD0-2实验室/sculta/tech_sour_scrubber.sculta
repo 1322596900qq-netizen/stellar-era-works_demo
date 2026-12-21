@@ -1,0 +1,31 @@
+# Tech Tree Player Asset (e3_sour): Sour Water Stripper, Flue-Gas Scrubber & Claus Sulfur Recovery (~24m x 18m x 24m)
+# Twin sour-water stripping columns, tall white-and-cyan FGD exhaust scrubber drum, bright yellow recovered sulfur stockpile pit & clarifier tank!
+
+base_pad = box(24.4, 18.4, 0.40, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.86) | group("sour/base")
+
+# === TWIN SOUR WATER STRIPPER & CLAUS THERMAL REACTOR COLUMNS (North-West) ===
+strip_1 = cyl(1.45, 19.6, segs=16, z0=0.40) | move(-7.8, 4.2, 0) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.86, roughness=0.26) | group("sour/strip")
+strip_2 = cyl(1.25, 16.4, segs=16, z0=0.40) | move(-4.0, 4.2, 0) | mat("steel_silver", color=(0.72, 0.76, 0.80), metallic=0.84, roughness=0.28) | group("sour/strip")
+strip_rings = inst(pipe(2.2, 1.48, 0.16, segs=16, z0=0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40), at=[(-7.8, 4.2, 9.5), (-7.8, 4.2, 16.5)], group="sour/strip", name="sr")
+
+# Horizontal Claus Catalytic Sulfur Converter Drum
+claus_drum = cyl(1.55, 7.2, segs=14, axis="x") | move(-6.0, -2.4, 2.8) | mat("metal_corrugated", color=(0.54, 0.58, 0.62), metallic=0.64, roughness=0.42) | group("sour/claus")
+claus_legs = inst(box(0.45, 2.2, 2.0, z0=0.40) | mat("concrete_arch", color=(0.72, 0.74, 0.76), roughness=0.78), at=[(-8.2, -2.4, 0), (-3.8, -2.4, 0)], group="sour/claus", name="cl")
+
+# === LARGE ENVIRONMENTAL FLUE-GAS DESULFURIZATION (FGD) SCRUBBER TOWER (Center-East) ===
+fgd_drum = cyl(3.1, 13.8, segs=18, z0=0.40) | move(4.8, 3.6, 0) | mat("plaster_white", color=(0.92, 0.93, 0.94), roughness=0.52) | group("sour/fgd")
+fgd_cone = cone(3.1, 1.15, 3.4, segs=18, z0=14.2) | move(4.8, 3.6, 0) | mat("plaster_white", color=(0.92, 0.93, 0.94), roughness=0.52) | group("sour/fgd")
+fgd_stack = cyl(1.15, 6.2, segs=14, z0=17.6) | move(4.8, 3.6, 0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.86, roughness=0.24) | group("sour/fgd")
+fgd_eco_ring = pipe(3.22, 3.06, 0.95, segs=18, z0=11.6) | move(4.8, 3.6, 0) | mat("foliage_green", color=(0.18, 0.62, 0.36), roughness=0.38) | group("sour/fgd")
+fgd_led = pipe(3.26, 3.12, 0.24, segs=18, z0=12.65) | move(4.8, 3.6, 0) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.18, 0.92, 1.0), roughness=0.18) | group("sour/fgd")
+
+# Overhead Flue Gas Duct connecting Stripper/Claus -> FGD Scrubber!
+gas_duct = tube([(-4.0, 4.2, 12.2), (4.8, 3.6, 12.2)], r=0.52) | mat("steel_silver", color=(0.76, 0.80, 0.84), metallic=0.84, roughness=0.26) | group("sour/pipes")
+
+# === RECOVERED BRIGHT YELLOW ELEMENTAL SULFUR BAY & CLEAN WATER CLARIFIER (South Yard) ===
+sulfur_wall = box(6.8, 5.2, 1.4, z0=0.40) | move(6.8, -5.2, 0) | mat("concrete_arch", color=(0.72, 0.74, 0.76), roughness=0.80) | group("sour/sulfur")
+sulfur_mound = cone(2.6, 0.3, 2.8, segs=12, z0=0.60) | move(6.8, -5.2, 0) | mat("industrial_yellow", color=(0.95, 0.84, 0.14), roughness=0.65) | group("sour/sulfur")
+
+clarifier_rim = pipe(3.4, 3.0, 1.5, segs=18, z0=0.40) | move(-2.4, -5.2, 0) | mat("concrete_arch", color=(0.74, 0.76, 0.78), roughness=0.78) | group("sour/water")
+clarifier_water = cyl(3.05, 1.2, segs=18, z0=0.50) | move(-2.4, -5.2, 0) | mat("water_pool", color=(0.14, 0.56, 0.72), roughness=0.06) | group("sour/water")
+clarifier_bridge = box(6.8, 0.65, 0.28, z0=1.90) | move(-2.4, -5.2, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.82, roughness=0.30) | group("sour/water")

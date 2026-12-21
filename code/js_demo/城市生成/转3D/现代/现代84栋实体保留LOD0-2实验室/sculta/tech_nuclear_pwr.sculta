@@ -1,0 +1,46 @@
+# Tech Tree Player Asset (e3_nuc1): Pressurized Water Nuclear Power Plant (~44m x 32m x 39m)
+# Monumental prestressed concrete domed Containment Building, sculpted hyperboloid Cooling Tower (revolve!), steam turbine hall, spent-fuel pool wing & HV switchyard!
+
+base_pad = box(44.6, 32.6, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.86) | group("nuc_pwr/base")
+
+# === PRESTRESSED CONCRETE DOMED REACTOR CONTAINMENT BUILDING (Center-West X=-11, Y=+3) ===
+reactor_cyl = cyl(8.2, 18.6, segs=24, z0=0.45) | move(-11.0, 3.0, 0) | mat("concrete_arch", color=(0.82, 0.84, 0.86), roughness=0.70) | group("nuc_pwr/reactor")
+reactor_dome = sphere(8.2, segs=22, rings=10) | bisect(normal=(0, 0, -1), offset=0) | scale(1.0, 1.0, 0.65) | move(-11.0, 3.0, 19.0) | mat("concrete_arch", color=(0.84, 0.86, 0.88), roughness=0.68) | group("nuc_pwr/reactor")
+reactor_ring = pipe(8.55, 8.15, 0.85, segs=24, z0=18.2) | move(-11.0, 3.0, 0) | mat("industrial_blue", color=(0.14, 0.44, 0.76), roughness=0.38) | group("nuc_pwr/reactor")
+reactor_led = pipe(8.62, 8.38, 0.28, segs=24, z0=19.1) | move(-11.0, 3.0, 0) | mat("neon_cyan", color=(0.18, 0.94, 1.0), emissive=(0.18, 0.94, 1.0), roughness=0.16) | group("nuc_pwr/reactor")
+
+# Vertical concrete post-tensioning buttress ribs around the containment cylinder
+_rbutt = box(0.65, 1.0, 18.4, z0=0.45) | mat("concrete_dark", color=(0.36, 0.38, 0.42), roughness=0.78)
+rbutts = inst(_rbutt, at=[(-11.0 + 8.35*cos(i*pi/4), 3.0 + 8.35*sin(i*pi/4), 0) for i in range(8)], rot=[(0, 0, i*45 + 90) for i in range(8)], group="nuc_pwr/reactor", name="rb")
+
+# Fuel Handling & Safety Auxiliary Building flanking the Containment Dome
+aux_bldg = box(14.8, 10.6, 12.2, z0=0.45) | move(-11.0, -9.8, 0) | mat("concrete_arch", color=(0.76, 0.78, 0.81), roughness=0.76) | group("nuc_pwr/aux")
+aux_stack = cyl(0.85, 22.0, segs=12, z0=12.65) | move(-16.8, -12.6, 0) | mat("steel_silver", color=(0.78, 0.82, 0.86), metallic=0.84, roughness=0.26) | group("nuc_pwr/aux")
+
+# === ICONIC HYPERBOLOID NATURAL-DRAFT COOLING TOWER (East Zone X=+11.5, Y=+3, Z=0.45..38.5m!) ===
+# Sculpted smooth hyperbolic profile via Sculta revolve() with recessed top steam throat!
+cool_profile = [
+  (0, 3.4), (9.8, 3.4), (8.4, 9.5), (7.1, 16.5), (6.3, 24.5), (6.5, 31.5), (7.3, 38.2),
+  (6.2, 38.2), (5.5, 33.0), (0, 33.0)
+]
+cooling_tower = revolve(cool_profile, segs=24) | move(11.5, 3.0, 0) | mat("concrete_arch", color=(0.80, 0.82, 0.84), roughness=0.74) | group("nuc_pwr/cooling")
+cooling_throat = cyl(5.6, 0.4, segs=24, z0=32.9) | move(11.5, 3.0, 0) | mat("concrete_dark", color=(0.18, 0.20, 0.24), roughness=0.90) | group("nuc_pwr/cooling")
+cooling_lintel = pipe(9.95, 9.15, 0.65, segs=24, z0=3.15) | move(11.5, 3.0, 0) | mat("concrete_dark", color=(0.36, 0.38, 0.42), roughness=0.80) | group("nuc_pwr/cooling")
+cooling_basin = cyl(10.2, 1.4, segs=24, z0=0.45) | move(11.5, 3.0, 0) | mat("concrete_dark", color=(0.28, 0.30, 0.34), roughness=0.82) | group("nuc_pwr/cooling")
+cooling_water = cyl(9.6, 0.22, segs=24, z0=1.70) | move(11.5, 3.0, 0) | mat("water_pool", color=(0.16, 0.56, 0.74), roughness=0.06) | group("nuc_pwr/cooling")
+_cstrut = box(0.45, 0.45, 3.2, z0=0.85) | mat("concrete_arch", color=(0.74, 0.76, 0.78), roughness=0.78)
+cooling_struts = inst(_cstrut, at=[(11.5 + 9.4*cos(i*pi/8), 3.0 + 9.4*sin(i*pi/8), 0) for i in range(16)], group="nuc_pwr/cooling", name="cs")
+
+# === STEAM TURBINE-GENERATOR HALL & HIGH-VOLTAGE SWITCHYARD (South-East) ===
+turbine_hall = box(18.6, 10.6, 11.4, z0=0.45) | move(9.4, -10.2, 0) | mat("metal_corrugated", color=(0.56, 0.60, 0.65), metallic=0.60, roughness=0.42) | group("nuc_pwr/turbine")
+turbine_band = box(19.0, 11.0, 0.90, z0=10.2) | move(9.4, -10.2, 0) | mat("industrial_blue", color=(0.14, 0.44, 0.76), roughness=0.38) | group("nuc_pwr/turbine")
+
+# Heavy Insulated Main Steam & Circulating Cooling Water Pipelines linking Reactor -> Turbine -> Cooling Tower!
+steam_pipe = tube([(-3.2, 3.0, 9.2), (1.8, 3.0, 9.2), (1.8, -8.5, 9.2)], r=0.62) | mat("steel_silver", color=(0.80, 0.83, 0.87), metallic=0.86, roughness=0.24) | group("nuc_pwr/pipes")
+cool_pipe = tube([(11.5, -5.0, 3.2), (11.5, -1.0, 3.2)], r=0.78) | mat("industrial_blue", color=(0.16, 0.44, 0.72), roughness=0.42) | group("nuc_pwr/pipes")
+
+# HV Step-Up Transformer Bank & Transmission Gantry Portal (South-Center)
+_tx = box(2.6, 2.2, 3.2, z0=0.45) | mat("steel_silver", color=(0.74, 0.78, 0.82), metallic=0.78, roughness=0.32)
+txs = inst(_tx, at=[(-1.8, -12.6, 0), (1.6, -12.6, 0)], group="nuc_pwr/hv", name="tx")
+hv_posts = inst(box(0.35, 0.35, 8.6, z0=0.45) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.84, roughness=0.28), at=[(-3.2, -14.8, 0), (3.2, -14.8, 0)], group="nuc_pwr/hv", name="hp")
+hv_beam = box(7.2, 0.35, 0.45, z0=8.6) | move(0, -14.8, 0) | mat("steel_dark", color=(0.20, 0.22, 0.26), metallic=0.84, roughness=0.28) | group("nuc_pwr/hv")

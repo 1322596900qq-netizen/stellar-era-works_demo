@@ -1,0 +1,61 @@
+# Residential High-Density Luxury Podium Tower (~22m x 22m x 56m)
+# Landscaped podium clubhouse + cruciform sleek white/champagne residential high-rise with wrap-around balconies & glowing penthouse crown
+
+# === PODIUM & LANDSCAPED ROOF GARDEN DECK (0 - 6.6m) ===
+site_plinth = box(22.4, 22.4, 0.4, z0=0) | bevel("top_rim", 0.1) | mat("stone_plaza", color=(0.62, 0.64, 0.67), roughness=0.75) | group("res_hi/plinth")
+podium_core = box(21.2, 21.2, 5.8, z0=0.4) | mat("stone_limestone", color=(0.82, 0.79, 0.73), roughness=0.70) | group("res_hi/podium")
+podium_glass_f = box(16.4, 0.4, 4.6, z0=0.6) | move(0, 10.52, 0) | mat("glass_retail", color=(0.26, 0.40, 0.52), metallic=0.16, roughness=0.06, emissive=(0.18, 0.15, 0.10)) | group("res_hi/podium")
+podium_glass_s = box(0.4, 15.2, 4.6, z0=0.6) | move(10.52, 0, 0) | mat("glass_retail", color=(0.26, 0.40, 0.52), metallic=0.16, roughness=0.06, emissive=(0.16, 0.14, 0.09)) | group("res_hi/podium")
+podium_canopy = box(9.4, 3.2, 0.32, z0=5.1) | move(0, 11.8, 0) | bevel("outer_rim", 0.06) | mat("metal_bronze", color=(0.70, 0.55, 0.38), metallic=0.84, roughness=0.26) | group("res_hi/podium")
+podium_canopy_glow = box(8.8, 2.6, 0.10, z0=5.04) | move(0, 11.8, 0) | mat("neon_amber", color=(1.0, 0.78, 0.36), emissive=(0.95, 0.70, 0.28), roughness=0.22) | group("res_hi/podium")
+podium_slab = box(22.0, 22.0, 0.5, z0=6.2) | bevel("outer_rim", 0.08) | mat("plaster_white", color=(0.92, 0.91, 0.89), roughness=0.64) | group("res_hi/podium")
+
+# Landscaped Podium Corner Trees & Parapet Railings
+podium_rail_f = box(21.6, 0.12, 1.1, z0=6.7) | move(0, 10.85, 0) | mat("glass_railing", color=(0.48, 0.68, 0.78), roughness=0.08, alpha=0.72) | group("res_hi/garden")
+podium_rail_b = box(21.6, 0.12, 1.1, z0=6.7) | move(0, -10.85, 0) | mat("glass_railing", color=(0.48, 0.68, 0.78), roughness=0.08, alpha=0.72) | group("res_hi/garden")
+_ptree_c = icosphere(1.25, subdiv=2) | mat("foliage_green", color=(0.24, 0.52, 0.24), roughness=0.84)
+_ptree_t = cyl(0.22, 1.6, segs=10, z0=0) | mat("wood_cedar", color=(0.44, 0.28, 0.18), roughness=0.82)
+podium_trunks = inst(_ptree_t, at=[(-8.8, 8.8, 6.7), (8.8, 8.8, 6.7), (-8.8, -8.8, 6.7), (8.8, -8.8, 6.7)], group="res_hi/garden", name="ptr")
+podium_crowns = inst(_ptree_c, at=[(-8.8, 8.8, 9.1), (8.8, 8.8, 9.1), (-8.8, -8.8, 9.1), (8.8, -8.8, 9.1)], group="res_hi/garden", name="pcr")
+
+# === HIGH-RISE CRUCIFORM RESIDENTIAL SHAFT (6.7m - 49.4m, 14 floors @ 3.05m) ===
+tower_glass = extrude2d([
+  (-7.4, -4.8), (-4.8, -4.8), (-4.8, -7.4), (4.8, -7.4), (4.8, -4.8), (7.4, -4.8),
+  (7.4, 4.8), (4.8, 4.8), (4.8, 7.4), (-4.8, 7.4), (-4.8, 4.8), (-7.4, 4.8)
+], 6.7, 49.25) | mat("glass_residential", color=(0.18, 0.28, 0.39), metallic=0.20, roughness=0.08) | group("res_hi/shaft")
+
+# Crisp white architectural wrap-around balcony slab ribbons on every floor!
+_balc_ring_pts = [
+  (-8.4, -5.6), (-5.6, -5.6), (-5.6, -8.4), (5.6, -8.4), (5.6, -5.6), (8.4, -5.6),
+  (8.4, 5.6), (5.6, 5.6), (5.6, 8.4), (-5.6, 8.4), (-5.6, 5.6), (-8.4, 5.6)
+]
+_floor_slab = extrude2d(_balc_ring_pts, 0, 0.34) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.62)
+floor_slabs = inst(_floor_slab, at=[(0, 0, 6.7 + 3.05*(i+1) - 0.34) for i in range(14)], group="res_hi/slabs", name="fslab")
+
+# Wrap-around translucent glass balcony balustrades on alternating/rhythm bays (every floor)
+_rail_f = box(10.8, 0.08, 0.98, z0=0) | mat("glass_railing", color=(0.46, 0.68, 0.78), roughness=0.08, alpha=0.68)
+rails_n = inst(_rail_f, at=[(0, 8.28, 6.7 + 3.05*i + 0.02) for i in range(1, 14)], group="res_hi/rails", name="rn")
+rails_s = inst(_rail_f, at=[(0, -8.28, 6.7 + 3.05*i + 0.02) for i in range(1, 14)], group="res_hi/rails", name="rs")
+_rail_lr = box(0.08, 10.8, 0.98, z0=0) | mat("glass_railing", color=(0.46, 0.68, 0.78), roughness=0.08, alpha=0.68)
+rails_e = inst(_rail_lr, at=[(8.28, 0, 6.7 + 3.05*i + 0.02) for i in range(1, 14)], group="res_hi/rails", name="re")
+rails_w = inst(_rail_lr, at=[(-8.28, 0, 6.7 + 3.05*i + 0.02) for i in range(1, 14)], group="res_hi/rails", name="rw")
+
+# Tall champagne-bronze vertical architectural spine fins anchoring the 4 re-entrant corners
+_spine = box(0.75, 0.75, 43.2, z0=6.7) | mat("metal_bronze", color=(0.72, 0.56, 0.38), metallic=0.84, roughness=0.26)
+spines = inst(_spine, at=[(-5.5, 5.5, 0), (5.5, 5.5, 0), (5.5, -5.5, 0), (-5.5, -5.5, 0)], group="res_hi/spines", name="sp")
+
+# Crisp white structural blade piers flanking each cardinal elevation
+_pier_fb = box(0.55, 1.1, 43.2, z0=6.7) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.62)
+piers_fb = inst(_pier_fb, at=[(-5.2, 7.9, 0), (5.2, 7.9, 0), (-5.2, -7.9, 0), (5.2, -7.9, 0)], group="res_hi/piers", name="pfb")
+_pier_lr = box(1.1, 0.55, 43.2, z0=6.7) | mat("plaster_white", color=(0.93, 0.92, 0.90), roughness=0.62)
+piers_lr = inst(_pier_lr, at=[(7.9, -5.2, 0), (7.9, 5.2, 0), (-7.9, -5.2, 0), (-7.9, 5.2, 0)], group="res_hi/piers", name="plr")
+
+# === DUPLEX PENTHOUSE & ILLUMINATED ARCHITECTURAL CROWN (49.4m - 57.5m) ===
+pent_glass = box(11.4, 11.4, 4.4, z0=49.4) | bevel("vertical", 1.2, segs=2) | mat("glass_retail", color=(0.24, 0.40, 0.54), metallic=0.18, roughness=0.06, emissive=(0.20, 0.16, 0.10)) | group("res_hi/crown")
+crown_frame = box(13.8, 13.8, 0.55, z0=53.8) | bevel("outer_rim", 0.08) | mat("plaster_white", color=(0.94, 0.93, 0.91), roughness=0.60) | group("res_hi/crown")
+crown_perg_cols = inst(box(0.45, 0.45, 4.4, z0=49.4) | mat("metal_bronze", color=(0.72, 0.56, 0.38), metallic=0.84, roughness=0.26), at=[(-6.4, 6.4, 0), (6.4, 6.4, 0), (6.4, -6.4, 0), (-6.4, -6.4, 0)], group="res_hi/crown", name="ccol")
+crown_glow = box(14.0, 14.0, 0.18, z0=54.0) | mat("neon_amber", color=(1.0, 0.78, 0.36), emissive=(0.96, 0.72, 0.28), roughness=0.2) | group("res_hi/crown")
+
+# Rooftop mechanical enclosure & slender lightning mast
+mech_box = box(6.8, 6.8, 2.4, z0=54.35) | mat("concrete_dark", color=(0.26, 0.28, 0.32), roughness=0.78) | group("res_hi/mech")
+mast = cyl(0.10, 4.2, segs=10, z0=56.75) | mat("steel_silver", color=(0.82, 0.85, 0.88), metallic=0.9, roughness=0.2) | group("res_hi/mech")

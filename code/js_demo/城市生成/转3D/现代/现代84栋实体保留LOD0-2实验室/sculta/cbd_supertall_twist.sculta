@@ -1,0 +1,76 @@
+# CBD Unique Supertall Landmark: Spiral Diagrid Spire (~28m x 28m x 116m)
+# Precision-lofted helical tapering supertall with crisp protruding steel exoskeleton ribs, 4 glowing sky-garden belt rings, observation crown & needle spire
+
+# === GRAND CIVIC PLAZA & SCULPTED PODIUM (0 - 11.4m) ===
+plaza_slab = cyl(15.2, 0.6, segs=32, z0=0) | bevel("top_rim", 0.16) | mat("stone_plaza", color=(0.62, 0.64, 0.68), roughness=0.74) | group("supertall/plaza")
+plaza_ring = pipe(14.8, 13.8, 0.25, z0=0.6) | mat("water_pool", color=(0.14, 0.50, 0.66), roughness=0.06) | group("supertall/plaza")
+
+podium_base = loft([
+  (0.6, [(-12.2, -10.0), (-10.0, -12.2), (10.0, -12.2), (12.2, -10.0), (12.2, 10.0), (10.0, 12.2), (-10.0, 12.2), (-12.2, 10.0)]),
+  (10.5, [(-11.0, -9.0), (-9.0, -11.0), (9.0, -11.0), (11.0, -9.0), (11.0, 9.0), (9.0, 11.0), (-9.0, 11.0), (-11.0, 9.0)])
+]) | mat("glass_retail", color=(0.20, 0.38, 0.54), metallic=0.22, roughness=0.06, emissive=(0.14, 0.20, 0.26)) | group("supertall/podium")
+
+podium_crown = extrude2d([(-11.6, -9.6), (-9.6, -11.6), (9.6, -11.6), (11.6, -9.6), (11.6, 9.6), (9.6, 11.6), (-9.6, 11.6), (-11.6, 9.6)], 10.5, 11.4) | mat("steel_silver", color=(0.76, 0.80, 0.85), metallic=0.88, roughness=0.22) | group("supertall/podium")
+
+# Grand sweeping entrance arches on Front (+Y)
+_erib = arc_tube(center=(0, 0, 0), rx=6.6, rz=6.0, start=0, end=180, r=0.28) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.9, roughness=0.2)
+entry_arches = inst(_erib, at=[(0, 11.8 + i*1.0, 0.6) for i in range(4)], group="supertall/entry", name="earch")
+entry_led = box(11.2, 0.25, 0.22, z0=10.8) | move(0, 11.72, 0) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.18, 0.92, 1.0), roughness=0.2) | group("supertall/entry")
+
+# === PRECISION TAPERED & HELICALLY TWISTED SUPERTALL BODY (11.4m - 92m) ===
+# Helper: octagonal chamfered cross-section scaled by s and rotated by deg degrees
+def rot_oct(s, deg) = [
+  (s*(x*cos(deg*pi/180) - y*sin(deg*pi/180)), s*(x*sin(deg*pi/180) + y*cos(deg*pi/180)))
+  for (x, y) in [(-10.0, -6.5), (-6.5, -10.0), (6.5, -10.0), (10.0, -6.5), (10.0, 6.5), (6.5, 10.0), (-6.5, 10.0), (-10.0, 6.5)]
+]
+
+# Smooth 17-station tapered helical tower loft (base s=1.0 -> top s=0.52, total twist 90 deg!)
+tower_glass = loft([
+  (11.4 + i*5.0375, rot_oct(1.0 - i*0.030, i*5.625))
+  for i in range(17)
+]) | mat("glass_office", color=(0.13, 0.28, 0.46), metallic=0.32, roughness=0.06) | group("supertall/body")
+
+# 8 Sweeping Helical Steel Exoskeleton Mega-Ribs hugging the exact tapered twist surface!
+_helix_rib = tube([
+  ((1.03 - i*0.030) * 10.0 * cos(i*5.625*pi/180), (1.03 - i*0.030) * 10.0 * sin(i*5.625*pi/180), 11.4 + i*5.0375)
+  for i in range(17)
+], r=0.42) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.92, roughness=0.18)
+exo_ribs = inst(_helix_rib, at=[(0,0,0) for i in range(4)], rot=[(0, 0, i*90) for i in range(4)], group="supertall/exo", name="erib")
+
+_helix_bronze = tube([
+  ((1.02 - i*0.030) * 9.0 * cos((i*5.625 + 45)*pi/180), (1.02 - i*0.030) * 9.0 * sin((i*5.625 + 45)*pi/180), 11.4 + i*5.0375)
+  for i in range(17)
+], r=0.32) | mat("metal_bronze", color=(0.74, 0.58, 0.38), metallic=0.86, roughness=0.24)
+bronze_ribs = inst(_helix_bronze, at=[(0,0,0) for i in range(4)], rot=[(0, 0, i*90) for i in range(4)], group="supertall/exo", name="brib")
+
+# 5 Precision-Aligned Horizontal Sky-Garden Structural & Illuminated Belt Rings!
+ring_1 = extrude2d(rot_oct(0.955, 16.9), 26.2, 27.1) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("supertall/rings")
+ring_1_led = extrude2d(rot_oct(0.975, 16.9), 26.5, 26.82) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.18, 0.92, 1.0), roughness=0.18) | group("supertall/rings")
+
+ring_2 = extrude2d(rot_oct(0.865, 33.8), 41.3, 42.2) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("supertall/rings")
+ring_2_led = extrude2d(rot_oct(0.885, 33.8), 41.6, 41.92) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.18, 0.92, 1.0), roughness=0.18) | group("supertall/rings")
+
+ring_3 = extrude2d(rot_oct(0.775, 50.6), 56.4, 57.3) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("supertall/rings")
+ring_3_led = extrude2d(rot_oct(0.795, 50.6), 56.7, 57.02) | mat("neon_amber", color=(1.0, 0.74, 0.26), emissive=(1.0, 0.70, 0.22), roughness=0.18) | group("supertall/rings")
+
+ring_4 = extrude2d(rot_oct(0.685, 67.5), 71.5, 72.4) | mat("steel_dark", color=(0.14, 0.16, 0.20), metallic=0.86, roughness=0.24) | group("supertall/rings")
+ring_4_led = extrude2d(rot_oct(0.705, 67.5), 71.8, 72.12) | mat("neon_cyan", color=(0.18, 0.92, 1.0), emissive=(0.18, 0.92, 1.0), roughness=0.18) | group("supertall/rings")
+
+ring_5 = extrude2d(rot_oct(0.585, 84.4), 86.6, 87.6) | mat("steel_silver", color=(0.80, 0.84, 0.88), metallic=0.90, roughness=0.20) | group("supertall/rings")
+
+# === SCULPTURAL OBSERVATION CROWN & NEEDLE SPIRE (92m - 116m) ===
+crown_collar = extrude2d(rot_oct(0.56, 90.0), 91.8, 93.0) | mat("steel_dark", color=(0.15, 0.17, 0.22), metallic=0.88, roughness=0.22) | group("supertall/crown")
+obs_deck = cyl(4.8, 4.4, segs=24, z0=93.0) | mat("glass_skylight", color=(0.35, 0.64, 0.80), metallic=0.2, roughness=0.06, emissive=(0.18, 0.28, 0.36)) | group("supertall/crown")
+obs_cap = cone(5.3, 2.4, 3.2, segs=24, z0=97.4) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.92, roughness=0.18) | group("supertall/crown")
+obs_glow = torus(5.15, 0.18, segs=32, rings=12) | move(0, 0, 97.4) | mat("neon_cyan", color=(0.20, 0.95, 1.0), emissive=(0.20, 0.95, 1.0), roughness=0.15) | group("supertall/crown")
+
+spire_core = cone(0.62, 0.07, 16.0, segs=16, z0=100.4) | mat("steel_silver", color=(0.86, 0.89, 0.93), metallic=0.94, roughness=0.16) | group("supertall/spire")
+spire_fin1 = loft([
+  (97.4, [(-0.18, -2.4), (0.18, -2.4), (0.18, 2.4), (-0.18, 2.4)]),
+  (108.5, [(-0.08, -0.35), (0.08, -0.35), (0.08, 0.35), (-0.08, 0.35)])
+]) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.90, roughness=0.20) | group("supertall/spire")
+spire_fin2 = loft([
+  (97.4, [(-2.4, -0.18), (2.4, -0.18), (2.4, 0.18), (-2.4, 0.18)]),
+  (108.5, [(-0.35, -0.08), (0.35, -0.08), (0.35, 0.08), (-0.35, 0.08)])
+]) | mat("steel_silver", color=(0.82, 0.86, 0.90), metallic=0.90, roughness=0.20) | group("supertall/spire")
+spire_beacon = sphere(0.32, segs=14) | move(0, 0, 116.5) | mat("neon_magenta", color=(1.0, 0.22, 0.45), emissive=(1.0, 0.20, 0.42), roughness=0.15) | group("supertall/spire")

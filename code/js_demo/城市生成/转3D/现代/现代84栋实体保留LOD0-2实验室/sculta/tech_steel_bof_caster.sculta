@@ -1,0 +1,30 @@
+# Tech Tree Player Asset (e2_steel): BOF Converter Steelmaking & Continuous Caster Mill (~34m x 22m x 22m)
+# Heavy multi-tier crane-bay steelworks with roof monitor vent, BOF fume extraction ducts to baghouse scrubbers, continuous slab runout bay & stacked glowing steel slabs!
+
+base_pad = box(34.6, 22.6, 0.45, z0=0) | mat("concrete_dark", color=(0.28, 0.30, 0.33), roughness=0.86) | group("bof/base")
+
+# === HIGH-BAY CONVERTER CHARGING & FURNACE HALL (West-Center) ===
+high_bay = box(17.6, 15.2, 16.4, z0=0.45) | move(-6.8, 1.4, 0) | mat("metal_corrugated", color=(0.46, 0.50, 0.55), metallic=0.62, roughness=0.44) | group("bof/hall")
+high_monitor = box(16.8, 4.4, 2.8, z0=16.85) | move(-6.8, 1.4, 0) | mat("steel_dark", color=(0.18, 0.20, 0.24), metallic=0.82, roughness=0.30) | group("bof/hall")
+high_glow = box(16.0, 4.6, 0.65, z0=17.4) | move(-6.8, 1.4, 0) | mat("neon_amber", color=(1.0, 0.52, 0.14), emissive=(1.0, 0.48, 0.10), roughness=0.22) | group("bof/hall")
+
+# Heavy structural vertical I-beam steel buttresses wrapping the converter bay
+_butt = box(0.48, 0.68, 16.4, z0=0.45) | mat("steel_dark", color=(0.16, 0.18, 0.22), metallic=0.84, roughness=0.28)
+butts = inst(_butt, at=[(-15.0 + i*3.3, 9.15, 0) for i in range(6)] + [(-15.0 + i*3.3, -6.35, 0) for i in range(6)], group="bof/hall", name="bt")
+
+# === CONTINUOUS SLAB CASTER & HOT-STRIP ROLLING HALL (East Wing) ===
+caster_bay = box(14.8, 13.6, 10.2, z0=0.45) | move(9.2, 1.4, 0) | mat("metal_corrugated", color=(0.54, 0.58, 0.62), metallic=0.60, roughness=0.44) | group("bof/caster")
+caster_stripe = box(15.2, 14.0, 0.85, z0=9.4) | move(9.2, 1.4, 0) | mat("industrial_blue", color=(0.16, 0.40, 0.68), roughness=0.40) | group("bof/caster")
+caster_mon = box(13.6, 3.6, 2.0, z0=10.65) | move(9.2, 1.4, 0) | mat("glass_skylight", color=(0.42, 0.66, 0.78), roughness=0.06) | group("bof/caster")
+
+# === OVERHEAD BOF FUME CAPTURE DUCTS -> BAGHOUSE FILTER & EXHAUST STACK (South Yard) ===
+fume_duct = tube([(-8.4, -6.2, 14.2), (-8.4, -8.8, 14.2), (-4.0, -8.8, 8.6)], r=0.85) | mat("steel_silver", color=(0.72, 0.76, 0.80), metallic=0.82, roughness=0.30) | group("bof/fume")
+baghouse = box(8.6, 5.2, 8.4, z0=0.45) | move(-2.4, -8.2, 0) | mat("steel_silver", color=(0.70, 0.74, 0.78), metallic=0.76, roughness=0.34) | group("bof/fume")
+stack = cone(1.1, 0.58, 22.0, segs=14, z0=0.45) | move(4.2, -8.4, 0) | mat("concrete_dark", color=(0.24, 0.26, 0.30), roughness=0.78) | group("bof/fume")
+stack_band = cyl(0.80, 1.8, segs=14, z0=16.5) | move(4.2, -8.4, 0) | mat("industrial_red", color=(0.82, 0.22, 0.16), roughness=0.40) | group("bof/fume")
+
+# Outdoor Slab Cooling & Dispatch Yard with Stacked Steel Slabs & Yellow Overhead Portal Crane!
+_slab = box(5.4, 1.4, 0.42, z0=0) | mat("steel_silver", color=(0.64, 0.68, 0.73), metallic=0.86, roughness=0.30)
+slabs = inst(_slab, at=[(11.8, -7.2, 0.50), (11.8, -7.2, 1.0), (11.8, -7.2, 1.5), (11.8, -9.2, 0.50), (11.8, -9.2, 1.0)], group="bof/yard", name="sl")
+gantry_legs = inst(box(0.45, 0.45, 6.2, z0=0.45) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40), at=[(8.2, -6.0, 0), (8.2, -10.4, 0), (15.4, -6.0, 0), (15.4, -10.4, 0)], group="bof/yard", name="gl")
+gantry_beam = box(8.2, 0.65, 0.85, z0=6.65) | move(11.8, -8.2, 0) | mat("industrial_yellow", color=(0.92, 0.68, 0.14), roughness=0.40) | group("bof/yard")
