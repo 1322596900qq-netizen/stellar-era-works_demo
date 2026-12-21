@@ -398,6 +398,86 @@ body.mode-mobile #info-drawer.collapsed {
   gap: 6px;
 }
 
+.mode-switch-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  background: rgba(12, 16, 22, 0.72);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+}
+
+.mode-seg {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: 9px;
+  padding: 7px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mode-seg.active {
+  background: rgba(56, 232, 255, 0.22);
+  border-color: rgba(56, 232, 255, 0.6);
+  color: #ffffff;
+}
+
+.mode-desc {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+.expand-card {
+  background: rgba(16, 21, 27, 0.74);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.expand-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.expand-row small {
+  color: var(--accent-amber);
+  font-weight: 500;
+}
+
+.track-pills {
+  display: flex;
+  gap: 5px;
+}
+
+.track-pill {
+  flex: 1;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim);
+  border-radius: 8px;
+  padding: 5px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.track-pill.active {
+  background: rgba(255, 184, 77, 0.26);
+  border-color: var(--accent-amber);
+  color: #fff4d6;
+}
+
 .action-btn {
   border: 1px solid var(--border-subtle);
   background: rgba(255, 255, 255, 0.08);

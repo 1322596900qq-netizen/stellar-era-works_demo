@@ -1,8 +1,39 @@
-// 交互式铁路铺设器：直轨/弯轨切换、单向单轨/双光轨、现实曲率坡度校验、3D虚影预览、移动端确认流
+// 交互式铁路铺设器：支持「自由光轨」与「RailSketch 手绘拟合与桥隧体检」双模式切换
+// 包含现实曲率坡度校验、跨水自动高架桥/穿山自动隧道预览、3D彩色工程虚影与移动端确认流
 window.SteamRail = window.SteamRail || {};
 
 (function () {
   const CFG = window.SteamRail.CONFIG;
+
+  // Ramer-Douglas-Peucker 折线抽稀（用于 RailSketch 手绘轨迹拟合）
+  function rdpSimplify(pts, eps) {
+    if (pts.length <= 2) return pts.slice();
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    const dx = last.x - first.x;
+    const dz = last.z - first.z;
+    const lenSq = dx * dx + dz * dz;
+    let maxD = -1;
+    let idx = -1;
+    for (let i = 1; i < pts.length - 1; i++) {
+      let d;
+      if (lenSq < 1e-6) {
+        d = Math.hypot(pts[i].x - first.x, pts[i].z - first.z);
+      } else {
+        const t = Math.max(0, Math.min(1, ((pts[i].x - first.x) * dx + (pts[i].z - first.z) * dz) / lenSq));
+        const px = first.x + t * dx;
+        const pz = first.z + t * dz;
+        d = Math.hypot(pts[i].x - px, pts[i].z - pz);
+      }
+      if (d > maxD) { maxD = d; idx = i; }
+    }
+    if (maxD > eps && idx > 0) {
+      const left = rdpSimplify(pts.slice(0, idx + 1), eps);
+      const right = rdpSimplify(pts.slice(idx), eps);
+      return left.slice(0, -1).concat(right);
+    }
+    return [first, last];
+  }
 
   class TrackBuilder {
     constructor(scene, camera, terrain, railNet, uiCallbacks) {
@@ -12,6 +43,7 @@ window.SteamRail = window.SteamRail || {};
       this.railNet = railNet;
       this.ui = uiCallbacks;
 
+      this.buildMode = 'free';   // 'free' (自由光轨) | 'railsketch' (RailSketch 手绘拟合与桥隧体检)
       this.tool = 'view';        // 'view' | 'straight' | 'curve' | 'demolish'
       this.doubleLane = true;    // 默认单向双光轨（一进一出并行）
       this.flipDir = false;      // 是否反转单向方向
@@ -20,6 +52,7 @@ window.SteamRail = window.SteamRail || {};
 
       this.startAnchor = null;   // { x, z, node, tangent }
       this.pendingEnd = null;    // 移动端第二点待确认预览
+      this.sketchPoints = [];    // RailSketch 多点拟合草图点列
       this.lastValidation = null;
 
       this.raycaster = new THREE.Raycaster();
@@ -27,7 +60,6 @@ window.SteamRail = window.SteamRail || {};
       this.previewGroup.name = 'BuilderPreview';
       this.scene.add(this.previewGroup);
 
-      // 起点与吸附光标环
       const ringGeo = new THREE.RingGeometry(1.4, 2.2, 24);
       ringGeo.rotateX(-Math.PI / 2);
       this.cursorRing = new THREE.Mesh(
@@ -45,6 +77,18 @@ window.SteamRail = window.SteamRail || {};
       this.scene.add(this.startRing);
     }
 
+    setBuildMode(mode) {
+      this.buildMode = mode === 'railsketch' ? 'railsketch' : 'free';
+      this.cancelStart();
+      if (this.tool === 'straight' || this.tool === 'curve') {
+        this.setTool(this.tool);
+      }
+    }
+
+    isSketchMode() {
+      return this.buildMode === 'railsketch';
+    }
+
     setTool(tool) {
       this.tool = tool;
       this.cancelStart();
@@ -53,15 +97,18 @@ window.SteamRail = window.SteamRail || {};
         this.ui.hideTelemetry();
       } else if (tool === 'demolish') {
         this.ui.showTelemetry('点击任意「自建铁轨」即可拆除', 'neutral');
+      } else if (this.isSketchMode()) {
+        this.ui.showTelemetry('✏️ RailSketch 桥隧体检模式：可直跨湖泊自动建高架桥、直穿山岭建隧道！点击起点开始', 'neutral');
       } else {
         const modeTxt = tool === 'straight' ? '直轨' : '弯轨';
-        this.ui.showTelemetry(`已选${modeTxt}：点击车站喉区节点或平地设置起点`, 'neutral');
+        this.ui.showTelemetry(`自由光轨 · ${modeTxt}：点击车站喉区节点或平地设置起点`, 'neutral');
       }
     }
 
     cancelStart() {
       this.startAnchor = null;
       this.pendingEnd = null;
+      this.sketchPoints = [];
       this.lastValidation = null;
       this.startRing.visible = false;
       this.clearPreview();
@@ -83,7 +130,6 @@ window.SteamRail = window.SteamRail || {};
       return null;
     }
 
-    // 吸附到附近轨道节点或返回自由地表点
     resolveAnchor(worldPt) {
       const snapR = this.isMobileMode ? 11.0 : 6.5;
       const near = this.railNet.findNodeNear(worldPt.x, worldPt.z, snapR);
@@ -100,14 +146,13 @@ window.SteamRail = window.SteamRail || {};
       return { x: worldPt.x, z: worldPt.z, y, node: null, tangent: null };
     }
 
-    // 桌面端鼠标悬停实时预览
     onPointerHover(ndcX, ndcY) {
       if (this.tool !== 'straight' && this.tool !== 'curve') return;
       const hit = this.raycastGround(ndcX, ndcY);
       if (!hit) return;
       const anchor = this.resolveAnchor(hit);
-      this.cursorRing.position.set(anchor.x, anchor.y + 0.3, anchor.z);
-      this.cursorRing.material.color.setHex(anchor.node ? 0xffcc4d : 0x38e8ff);
+      this.cursorRing.position.set(anchor.x, Math.max(anchor.y, CFG.WATER_LEVEL + 0.5) + 0.3, anchor.z);
+      this.cursorRing.material.color.setHex(anchor.node ? 0xffcc4d : (this.isSketchMode() ? 0xc084fc : 0x38e8ff));
       this.cursorRing.visible = true;
 
       if (this.startAnchor && !this.pendingEnd) {
@@ -115,11 +160,9 @@ window.SteamRail = window.SteamRail || {};
       }
     }
 
-    // 点击/轻触交互
     onPrimaryTap(ndcX, ndcY) {
       if (this.tool === 'view') return;
 
-      // 拆除模式
       if (this.tool === 'demolish') {
         const hit = this.raycastGround(ndcX, ndcY);
         if (!hit) return;
@@ -140,25 +183,25 @@ window.SteamRail = window.SteamRail || {};
       // 第一步：设定起点
       if (!this.startAnchor) {
         if (!anchor.node && this.terrain.isWater(anchor.x, anchor.z)) {
-          this.ui.showTelemetry('✗ 起点不能位于湖泊水域中', 'invalid');
+          this.ui.showTelemetry('✗ 起点不能位于湖泊水域中，请选岸边或车站节点', 'invalid');
           return;
         }
         this.startAnchor = anchor;
+        this.sketchPoints = [anchor];
         this.startRing.position.set(anchor.x, anchor.y + 0.35, anchor.z);
         this.startRing.visible = true;
-        const snapHint = anchor.node ? '（已吸附节点，将自动生成道岔）' : '';
-        this.ui.showTelemetry(`起点已定${snapHint}：请点击终点位置`, 'neutral');
+        const snapHint = anchor.node ? '（已吸附道岔节点）' : '';
+        const modeHint = this.isSketchMode() ? 'RailSketch 起点已定，点击对岸或山脉另一侧自动拟合桥隧' : `起点已定${snapHint}：请点击终点位置`;
+        this.ui.showTelemetry(modeHint, 'neutral');
         return;
       }
 
-      // 第二步：设定终点
+      // 第二步：设定终点（支持自由光轨与 RailSketch 自动桥隧拟合）
       const result = this.updatePreview(this.startAnchor, anchor);
       if (this.isMobileMode) {
-        // 移动端先停在预览确认状态，防误触
         this.pendingEnd = anchor;
         this.ui.setMobileConfirmVisible(result.valid);
       } else {
-        // 电脑端合法则直接铺设并连续接下一段
         if (result.valid) {
           this.commitCurrentBuild(anchor);
         } else {
@@ -178,9 +221,10 @@ window.SteamRail = window.SteamRail || {};
       this.ui.setMobileConfirmVisible(false);
     }
 
-    // 计算当前预览曲线与合法性校验
+    // 计算预览曲线与工程体检结果（在 RailSketch 模式下按 陆地绿 / 桥梁青 / 隧道紫 分色预览）
     updatePreview(aStart, aEnd) {
       this.clearPreview();
+      const allowStructures = this.isSketchMode();
       const p0 = new THREE.Vector3(aStart.x, 0, aStart.z);
       const p3 = new THREE.Vector3(aEnd.x, 0, aEnd.z);
       const mode = this.tool === 'straight' ? 'straight' : 'curve';
@@ -190,36 +234,60 @@ window.SteamRail = window.SteamRail || {};
       );
       const val = this.railNet.validateBezier(ctrl.p0, ctrl.p1, ctrl.p2, ctrl.p3, {
         mode,
-        startTangent: aStart.tangent
+        startTangent: aStart.tangent,
+        allowStructures
       });
 
-      this.lastValidation = { ctrl, val, aStart, aEnd };
+      this.lastValidation = { ctrl, val, aStart, aEnd, allowStructures };
 
-      // 绘制主轨道虚影
-      const colorHex = val.valid ? 0x38ff8c : 0xff465a;
-      this.drawPreviewRibbon(val.points, colorHex, 0);
-
-      // 若开启「单向双光轨」，同步绘制并行反向光轨虚影
-      if (this.doubleLane) {
-        const offsetPts = this.offsetPointChain(val.points, CFG.DOUBLE_TRACK_SPACING);
-        this.drawPreviewRibbon(offsetPts, val.valid ? 0xffc84d : 0xff465a, 0);
+      // 主轨道分色虚影（桥隧分色更直观）
+      if (val.valid && allowStructures) {
+        this.drawStructuredPreviewRibbon(val.points);
+      } else {
+        this.drawPreviewRibbon(val.points, val.valid ? 0x38ff8c : 0xff465a);
       }
 
-      // 更新顶部遥测条
+      if (this.doubleLane) {
+        const offsetPts = this.offsetPointChain(val.points, CFG.DOUBLE_TRACK_SPACING, allowStructures);
+        this.drawPreviewRibbon(offsetPts, val.valid ? 0xffc84d : 0xff465a);
+      }
+
       if (val.valid) {
-        const rText = val.minRadius === Infinity ? '直线' : `R=${val.minRadius.toFixed(1)}m`;
-        const laneTxt = this.doubleLane ? '双光轨' : (this.flipDir ? '反向单轨' : '正向单轨');
-        this.ui.showTelemetry(
-          `✓ 可铺设 · ${laneTxt} · 长 ${val.length.toFixed(0)}m · ${rText} · 坡度 ${(val.maxGrade * 100).toFixed(1)}%`,
-          'valid'
-        );
+        const rText = val.minRadius === Infinity ? '直线' : `R=${val.minRadius.toFixed(0)}m`;
+        if (allowStructures) {
+          const bTxt = val.bridgeLen > 3 ? ` · 🌉桥${val.bridgeLen.toFixed(0)}m` : '';
+          const tTxt = val.tunnelLen > 3 ? ` · 🏔️隧${val.tunnelLen.toFixed(0)}m` : '';
+          this.ui.showTelemetry(
+            `✓ RailSketch 体检通过 · 长${val.length.toFixed(0)}m${bTxt}${tTxt} · ${rText} · 坡${(val.maxGrade * 100).toFixed(1)}% · 造价${val.costK}k`,
+            'valid'
+          );
+        } else {
+          const laneTxt = this.doubleLane ? '双光轨' : (this.flipDir ? '反向单轨' : '正向单轨');
+          this.ui.showTelemetry(
+            `✓ 可铺设 · ${laneTxt} · 长 ${val.length.toFixed(0)}m · ${rText} · 坡度 ${(val.maxGrade * 100).toFixed(1)}%`,
+            'valid'
+          );
+        }
       } else {
         this.ui.showTelemetry(`✗ ${val.reasons[0]}`, 'invalid');
       }
       return val;
     }
 
-    offsetPointChain(pts, dist) {
+    // RailSketch 分段工程着色虚影（地面=翠绿、高架桥=亮青、隧道=浅紫）
+    drawStructuredPreviewRibbon(pts) {
+      const colorMap = { ground: 0x38ff8c, bridge: 0x2be0ff, tunnel: 0xc084fc };
+      let i = 0;
+      while (i < pts.length - 1) {
+        const st = pts[i].structType || 'ground';
+        let j = i + 1;
+        while (j < pts.length - 1 && (pts[j].structType || 'ground') === st) j++;
+        this.drawPreviewRibbon(pts.slice(i, j + 1), colorMap[st] || 0x38ff8c);
+        i = j;
+      }
+    }
+
+    offsetPointChain(pts, dist, keepElev) {
       const out = [];
       for (let i = 0; i < pts.length; i++) {
         const prev = pts[Math.max(0, i - 1)];
@@ -231,7 +299,7 @@ window.SteamRail = window.SteamRail || {};
         const nz = dx / len;
         const ox = pts[i].x + nx * dist;
         const oz = pts[i].z + nz * dist;
-        const oy = this.terrain.getHeight(ox, oz) + CFG.RAIL_Y_OFFSET;
+        const oy = keepElev ? pts[i].y : (this.terrain.getHeight(ox, oz) + CFG.RAIL_Y_OFFSET);
         out.push(new THREE.Vector3(ox, oy, oz));
       }
       return out;
@@ -241,7 +309,7 @@ window.SteamRail = window.SteamRail || {};
       if (pts.length < 2) return;
       const verts = [];
       const indices = [];
-      const hw = 1.25;
+      const hw = 1.3;
       for (let i = 0; i < pts.length; i++) {
         const prev = pts[Math.max(0, i - 1)];
         const next = pts[Math.min(pts.length - 1, i + 1)];
@@ -250,7 +318,7 @@ window.SteamRail = window.SteamRail || {};
         const len = Math.hypot(dx, dz) || 1;
         const nx = -dz / len;
         const nz = dx / len;
-        const y = pts[i].y + 0.35;
+        const y = pts[i].y + 0.36;
         verts.push(pts[i].x - nx * hw, y, pts[i].z - nz * hw);
         verts.push(pts[i].x + nx * hw, y, pts[i].z + nz * hw);
         if (i < pts.length - 1) {
@@ -264,43 +332,35 @@ window.SteamRail = window.SteamRail || {};
       const mat = new THREE.MeshBasicMaterial({
         color: colorHex,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.65,
         side: THREE.DoubleSide
       });
       this.previewGroup.add(new THREE.Mesh(geo, mat));
     }
 
-    // 正式提交铺设单向光轨（支持单向单轨 & 单向双光轨并行）
+    // 正式提交铺设（支持自由光轨与 RailSketch 自动生成跨水高架桥 & 穿山隧道）
     commitCurrentBuild(endAnchor) {
       if (!this.lastValidation || !this.lastValidation.val.valid) return;
-      const { ctrl, val, aStart } = this.lastValidation;
+      const { ctrl, val, aStart, allowStructures } = this.lastValidation;
 
       const nA = aStart.node || this.railNet.addNode(aStart.x, aStart.z, { isCustom: true });
       const nB = endAnchor.node || this.railNet.addNode(endAnchor.x, endAnchor.z, { isCustom: true });
 
       const forwardCtrl = {
-        p0: ctrl.p0.clone(),
-        p1: ctrl.p1.clone(),
-        p2: ctrl.p2.clone(),
-        p3: ctrl.p3.clone()
+        p0: ctrl.p0.clone(), p1: ctrl.p1.clone(), p2: ctrl.p2.clone(), p3: ctrl.p3.clone()
       };
       const reverseCtrl = {
-        p0: ctrl.p3.clone(),
-        p1: ctrl.p2.clone(),
-        p2: ctrl.p1.clone(),
-        p3: ctrl.p0.clone()
+        p0: ctrl.p3.clone(), p1: ctrl.p2.clone(), p2: ctrl.p1.clone(), p3: ctrl.p0.clone()
       };
 
-      // 主轨（单向）
       if (!this.flipDir) {
-        this.railNet.addEdge(nA, nB, forwardCtrl, { isCustom: true, lightColor: 'cyan' });
+        this.railNet.addEdge(nA, nB, forwardCtrl, { isCustom: true, lightColor: 'cyan', allowStructures });
       } else {
-        this.railNet.addEdge(nB, nA, reverseCtrl, { isCustom: true, lightColor: 'amber' });
+        this.railNet.addEdge(nB, nA, reverseCtrl, { isCustom: true, lightColor: 'amber', allowStructures });
       }
 
-      // 若开启单向双光轨，在右侧 5.2m 自动铺设一条反向单向光轨
       if (this.doubleLane) {
-        const offPts = this.offsetPointChain(val.points, CFG.DOUBLE_TRACK_SPACING);
+        const offPts = this.offsetPointChain(val.points, CFG.DOUBLE_TRACK_SPACING, allowStructures);
         const sPt = offPts[0];
         const ePt = offPts[offPts.length - 1];
         const nA2 = this.railNet.addNode(sPt.x, sPt.z, { isCustom: true });
@@ -312,17 +372,20 @@ window.SteamRail = window.SteamRail || {};
           null, null, mode, -this.bendBias
         );
         if (!this.flipDir) {
-          this.railNet.addEdge(nB2, nA2, c2, { isCustom: true, lightColor: 'amber' });
+          this.railNet.addEdge(nB2, nA2, c2, { isCustom: true, lightColor: 'amber', allowStructures });
         } else {
           const c2Fwd = { p0: c2.p3, p1: c2.p2, p2: c2.p1, p3: c2.p0 };
-          this.railNet.addEdge(nA2, nB2, c2Fwd, { isCustom: true, lightColor: 'cyan' });
+          this.railNet.addEdge(nA2, nB2, c2Fwd, { isCustom: true, lightColor: 'cyan', allowStructures });
         }
       }
 
-      this.ui.toast(this.doubleLane ? '✓ 已铺设单向双光轨' : '✓ 已铺设单向光轨');
+      const structTags = [];
+      if (val.bridgeLen > 3) structTags.push(`跨水高架桥 ${val.bridgeLen.toFixed(0)}m`);
+      if (val.tunnelLen > 3) structTags.push(`穿山隧道 ${val.tunnelLen.toFixed(0)}m`);
+      const extra = structTags.length ? `（含 ${structTags.join(' + ')}）` : '';
+      this.ui.toast(`✓ 已铺设${this.doubleLane ? '单向双光轨' : '单向光轨'}${extra}`);
       this.ui.refreshStats();
 
-      // 自动以终点作为下一段连续铺轨的新起点
       this.pendingEnd = null;
       this.clearPreview();
       this.startAnchor = {
@@ -357,4 +420,5 @@ window.SteamRail = window.SteamRail || {};
   }
 
   window.SteamRail.TrackBuilder = TrackBuilder;
+  window.SteamRail.rdpSimplify = rdpSimplify;
 })();

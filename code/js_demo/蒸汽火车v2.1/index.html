@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>星纪工厂 · 蒸汽火车与多车道单向光轨 Demo v1</title>
+  <title>星纪工厂 · 蒸汽火车分级站场与港空联运 Demo v2.3</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="mode-mobile">
@@ -15,8 +15,8 @@
     <div class="brand-block">
       <span class="brand-icon">🚂</span>
       <div class="brand-text">
-        <div class="brand-title">蒸汽火车 · 多车道光轨</div>
-        <div class="brand-sub" id="hud-stats">列车 4 · 货运 0t · 轨道 0段</div>
+        <div class="brand-title">蒸汽火车 · 分级枢纽与桥隧联运</div>
+        <div class="brand-sub" id="hud-stats">列车 8 · 货轮 0艘 · 航班 0架次</div>
       </div>
     </div>
 
@@ -27,13 +27,15 @@
     </div>
   </header>
 
-  <!-- 车站快速跳转栏 -->
+  <!-- 车站与工程地标快速跳转栏 -->
   <nav id="station-jump-bar">
     <button class="jump-chip active" data-target="overview">🗺️ 全图</button>
-    <button class="jump-chip" data-target="S1">① 苍松北站(分叉)</button>
-    <button class="jump-chip" data-target="S2">② 镜湖西站</button>
-    <button class="jump-chip" data-target="S3">③ 炭谷东站</button>
-    <button class="jump-chip highlight" data-target="S4">④ 星纪总站(6道)</button>
+    <button class="jump-chip highlight" data-target="S4">🏛️ 星纪总站(枢纽)</button>
+    <button class="jump-chip" data-target="S1">🏡 苍松北站(镇)</button>
+    <button class="jump-chip" data-target="S2">🏡 镜湖西站(小)</button>
+    <button class="jump-chip" data-target="S3">🏡 炭谷东站(小)</button>
+    <button class="jump-chip" data-target="BRIDGE">🌉 跨镜湖大桥</button>
+    <button class="jump-chip" data-target="TUNNEL">🏔️ 翠岭隧道</button>
     <button class="jump-chip highlight" data-target="PORT">⚓ 货运港口</button>
     <button class="jump-chip highlight" data-target="AIRPORT">✈️ 货运机场</button>
   </nav>
@@ -64,17 +66,53 @@
     <button id="btn-redo-rail" class="redo-btn">↺ 重选</button>
   </div>
 
-  <!-- 可折叠右侧/底部抽屉：列车调度、仓库库存与快捷示范 -->
+  <!-- 可折叠右侧/底部抽屉：建造双模式、参数化扩建、列车调度、仓库库存 -->
   <aside id="info-drawer" class="collapsed">
     <div class="drawer-header" id="drawer-toggle-header">
-      <span id="drawer-title">📦 车站仓库与列车调度</span>
+      <span id="drawer-title">📦 站场扩建 · 桥隧双模 · 调度</span>
       <button id="btn-drawer-toggle" class="icon-btn">▲</button>
     </div>
     <div class="drawer-body" id="drawer-body">
+      <!-- 铺轨双模式切换 -->
+      <div class="drawer-section">
+        <div class="section-label">🛤️ 铺轨模式切换（自由光轨 / RailSketch 桥隧体检）</div>
+        <div class="mode-switch-bar">
+          <button id="btn-mode-free" class="mode-seg active">⚡ 自由光轨</button>
+          <button id="btn-mode-sketch" class="mode-seg">✏️ RailSketch 桥隧体检</button>
+        </div>
+        <div class="mode-desc" id="build-mode-desc">
+          当前：自由光轨（严格绕行湖泊与陡崖，标准单向双光轨）
+        </div>
+      </div>
+
+      <!-- 真实世界分级站场参数化扩建 -->
+      <div class="drawer-section">
+        <div class="section-label">🏗️ 站场参数化扩建（实时伸缩股道·雨棚·天桥·咽喉）</div>
+        <div class="expand-card">
+          <div class="expand-row">
+            <span>🏛️ 大城市枢纽 · 星纪总站 <small>(上限12道)</small></span>
+            <div class="track-pills" id="hub-track-pills">
+              <button class="track-pill active" data-st="S4" data-tracks="6">6道</button>
+              <button class="track-pill" data-st="S4" data-tracks="8">8道</button>
+              <button class="track-pill" data-st="S4" data-tracks="10">10道</button>
+              <button class="track-pill" data-st="S4" data-tracks="12">12道</button>
+            </div>
+          </div>
+          <div class="expand-row">
+            <span>🏡 小镇小站 · 镜湖西站 <small>(上限4道)</small></span>
+            <div class="track-pills" id="town-track-pills">
+              <button class="track-pill active" data-st="S2" data-tracks="2">2道</button>
+              <button class="track-pill" data-st="S2" data-tracks="3">3道</button>
+              <button class="track-pill" data-st="S2" data-tracks="4">4道</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="drawer-section">
         <div class="section-label">快捷演示与线路</div>
         <div class="quick-grid">
-          <button id="btn-auto-connect-34" class="action-btn primary">✨ 一键接通 3↔4 (满6车道)</button>
+          <button id="btn-auto-connect-34" class="action-btn primary">✨ 一键接通 3↔4 干线</button>
           <button id="btn-spawn-train" class="action-btn">🚂 增发蒸汽列车</button>
           <button id="btn-toggle-lights" class="action-btn">💡 光轨流向: 开</button>
           <button id="btn-clear-custom" class="action-btn danger">🗑️ 清空自建轨道</button>
@@ -85,21 +123,21 @@
         <div class="section-label">自定义发车路线（单向光轨自动寻路+分道进站）</div>
         <div class="route-picker">
           <select id="sel-from-station">
-            <option value="S1">① 苍松北站</option>
-            <option value="S2">② 镜湖西站</option>
-            <option value="S3">③ 炭谷东站</option>
-            <option value="S4">④ 星纪总站(6道)</option>
+            <option value="S1">① 苍松北站(镇)</option>
+            <option value="S2">② 镜湖西站(小)</option>
+            <option value="S3">③ 炭谷东站(小)</option>
+            <option value="S4">④ 星纪总站(枢纽)</option>
             <option value="S5">⑤ 货运港口</option>
             <option value="S6">⑥ 空港货运站</option>
           </select>
           <span class="route-arrow">⇄</span>
           <select id="sel-to-station">
-            <option value="S4" selected>④ 星纪总站(6道)</option>
+            <option value="S4" selected>④ 星纪总站(枢纽)</option>
             <option value="S5">⑤ 货运港口</option>
             <option value="S6">⑥ 空港货运站</option>
-            <option value="S2">② 镜湖西站</option>
-            <option value="S3">③ 炭谷东站</option>
-            <option value="S1">① 苍松北站</option>
+            <option value="S2">② 镜湖西站(小)</option>
+            <option value="S3">③ 炭谷东站(小)</option>
+            <option value="S1">① 苍松北站(镇)</option>
           </select>
           <button id="btn-dispatch-custom" class="action-btn primary">发车</button>
         </div>
@@ -116,7 +154,7 @@
       </div>
 
       <div class="drawer-section">
-        <div class="section-label">5 座车站与港口仓库状态</div>
+        <div class="section-label">6 座分级车站与仓库状态</div>
         <div id="station-list" class="card-list"></div>
       </div>
 

@@ -1,5 +1,8 @@
-// 货运机场与往返货运飞机模块：主跑道 + 滑行道 + 停机坪 + 旋转雷达空管塔台 + 航空货运站 + 机坪小人 + 起降往返货机
-// 全部材质均通过 SteamRail.linColor(hex) 严格对齐 Unity Linear 真值色彩空间
+// 精细化国际货运机场模块：
+// 流线旋转体宽体货运飞机（渐缩后掠翼/融合翼梢小翼/吊挂双涡扇发动机/驾驶舱多格风挡/双轮起落架）
+// + 外露钢肋拱顶机库（半开滑门/采光天窗/ULD拖车牵引车）
+// + 棱肋渐变混凝土空管塔台（外挑观测廊道/倒锥全景玻璃指挥室/弧面旋转雷达/天线阵）
+// + 跑道瞄准点标线/滑行道引导线/风向袋
 window.SteamRail = window.SteamRail || {};
 
 (function () {
@@ -7,110 +10,181 @@ window.SteamRail = window.SteamRail || {};
 
   const AIR_BOX_HEX = [0x3b82f6, 0xf59e0b, 0x10b981, 0xef4444, 0xeae5d8];
 
-  // 构建 3D 货运飞机模型（机头朝 +X 方向，方便沿跑道起降滑行）
+  // 构建高精细 3D 宽体货运飞机（机头朝 +X）
   function buildCargoPlaneMesh(stripeHex) {
     const root = new THREE.Group();
 
-    const whiteMat = new THREE.MeshStandardMaterial({ color: lin(0xf4f5f7), roughness: 0.45, metalness: 0.12 });
-    const stripeMat = new THREE.MeshStandardMaterial({ color: lin(stripeHex), roughness: 0.5, metalness: 0.1 });
-    const wingMat = new THREE.MeshStandardMaterial({ color: lin(0xdce2e8), roughness: 0.52, metalness: 0.18 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: lin(0x2d353e), roughness: 0.65, metalness: 0.3 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: lin(0x1f3d56), roughness: 0.2, metalness: 0.35 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: lin(0xf4f5f7), roughness: 0.42, metalness: 0.14 });
+    const bellyMat = new THREE.MeshStandardMaterial({ color: lin(0xd5dce3), roughness: 0.48, metalness: 0.2 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: lin(stripeHex), roughness: 0.48, metalness: 0.14 });
+    const wingMat = new THREE.MeshStandardMaterial({ color: lin(0xdde3e9), roughness: 0.48, metalness: 0.22 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: lin(0xcad2da), roughness: 0.22, metalness: 0.85 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: lin(0x272f37), roughness: 0.62, metalness: 0.35 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: lin(0x3a6f94), roughness: 0.14, metalness: 0.4, envMapIntensity: 1.35 });
 
-    // 主机身圆筒 (沿 X 轴长 13.5m)
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 11.5, 14), whiteMat);
-    body.rotation.z = Math.PI / 2;
-    body.position.set(0, 2.2, 0);
-    body.castShadow = true;
-    root.add(body);
+    // 1. 平滑旋转体机身 (LatheGeometry：圆润雷达罩机头 + 圆柱主舱 + 流线收尾 APU 尾锥)
+    const lathePts = [
+      new THREE.Vector2(0.01, -9.8),
+      new THREE.Vector2(0.28, -9.5),
+      new THREE.Vector2(0.68, -7.8),
+      new THREE.Vector2(1.06, -5.6),
+      new THREE.Vector2(1.22, -4.0),
+      new THREE.Vector2(1.24,  4.8),
+      new THREE.Vector2(1.16,  6.2),
+      new THREE.Vector2(0.92,  7.5),
+      new THREE.Vector2(0.55,  8.4),
+      new THREE.Vector2(0.18,  8.85),
+      new THREE.Vector2(0.01,  9.0)
+    ];
+    const fuseGeo = new THREE.LatheGeometry(lathePts, 18);
+    fuseGeo.rotateZ(-Math.PI / 2); // 旋转使 Y 轴（机头 +9）对齐 +X
+    const fuselage = new THREE.Mesh(fuseGeo, whiteMat);
+    fuselage.position.set(0, 2.35, 0);
+    fuselage.castShadow = true;
+    root.add(fuselage);
 
-    // 机身航司彩色腰线
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.38, 2.34), stripeMat);
-    stripe.position.set(0, 2.15, 0);
-    root.add(stripe);
+    // 机身航司彩色涂装腰线 + 机腹翼盒整流罩
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.255, 1.255, 10.6, 16, 1, true), stripeMat);
+    stripe.rotation.z = Math.PI / 2;
+    stripe.scale.set(1, 1, 0.26); // 压缩为沿侧腰的色带
+    stripe.position.set(0.2, 2.32, 0);
+    // 两侧更清晰的立体色带
+    [-1.23, 1.23].forEach((sz) => {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.34, 0.06), stripeMat);
+      band.position.set(0.2, 2.28, sz);
+      root.add(band);
+    });
 
-    // 圆锥流线机头 (+X)
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.2, 14), whiteMat);
-    nose.rotation.z = -Math.PI / 2;
-    nose.position.set(7.35, 2.2, 0);
-    nose.castShadow = true;
-    root.add(nose);
+    const belly = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.72, 2.0), bellyMat);
+    belly.position.set(0.2, 1.48, 0);
+    root.add(belly);
 
-    // 驾驶舱风挡
-    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.62, 1.45), glassMat);
-    cockpit.position.set(6.0, 2.75, 0);
+    // 货机前部侧大型主甲板货舱门轮廓线
+    const cargoDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.15, 0.06), darkMat);
+    cargoDoor.position.set(3.4, 2.62, -1.21);
+    root.add(cargoDoor);
+
+    // 驾驶舱多格风挡玻璃（带阶梯前倾角）
+    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.56, 1.62), glassMat);
+    cockpit.position.set(6.55, 2.86, 0);
+    cockpit.rotation.z = -0.22;
     root.add(cockpit);
 
-    // 机尾锥 (-X)
-    const tailCone = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.8, 14), whiteMat);
-    tailCone.rotation.z = Math.PI / 2;
-    tailCone.position.set(-7.65, 2.35, 0);
-    root.add(tailCone);
+    // 2. 渐缩后掠梯形主翼（ExtrudeGeometry 真实翼型平面 + 上反融合翼梢小翼 Winglets）
+    [-1, 1].forEach((side) => {
+      const wShape = new THREE.Shape();
+      wShape.moveTo(2.4, 0);
+      wShape.lineTo(-1.4, 0);
+      wShape.lineTo(-3.4, side * 9.2);
+      wShape.lineTo(-1.6, side * 9.2);
+      wShape.closePath();
+      const wGeo = new THREE.ExtrudeGeometry(wShape, { depth: 0.26, bevelEnabled: false });
+      wGeo.rotateX(Math.PI / 2);
+      const wing = new THREE.Mesh(wGeo, wingMat);
+      wing.position.set(0.4, 1.98, side * 0.9);
+      wing.rotation.x = side * -0.05; // 真实机翼上反角
+      wing.castShadow = true;
+      root.add(wing);
 
-    // 垂直尾翼（带航司涂装）
-    const vTail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.4, 0.28), stripeMat);
-    vTail.position.set(-7.4, 4.3, 0);
-    vTail.rotation.z = 0.22;
+      // 上翘融合式翼梢小翼 (Blended Winglet)
+      const wl = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.35, 0.14), stripeMat);
+      wl.position.set(-2.05, 2.95, side * 10.15);
+      wl.rotation.x = side * 0.22;
+      wl.rotation.z = 0.28;
+      root.add(wl);
+
+      // 翼下襟翼滑轨整流罩 (Flap Track Fairings)
+      [3.8, 6.4].forEach((fz) => {
+        const fairing = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 0.22), bellyMat);
+        fairing.position.set(-0.6 - fz * 0.18, 1.72 + fz * 0.04, side * fz);
+        root.add(fairing);
+      });
+
+      // 吊挂式大涵道比涡扇发动机（吊架 + 亮铬进气唇口 + 暗黑风扇盘 + 白色整流锥 + 涂装短舱 + 喷口）
+      const ez = side * 3.8;
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.72, 0.24), bellyMat);
+      pylon.position.set(1.25, 1.68, ez);
+      root.add(pylon);
+
+      const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.56, 2.35, 14).rotateZ(Math.PI / 2), stripeMat);
+      nacelle.position.set(1.45, 1.25, ez);
+      nacelle.castShadow = true;
+      root.add(nacelle);
+
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.61, 0.08, 8, 14).rotateY(Math.PI / 2), chromeMat);
+      lip.position.set(2.62, 1.25, ez);
+      root.add(lip);
+
+      const fanFace = new THREE.Mesh(new THREE.CircleGeometry(0.56, 12).rotateY(Math.PI / 2), darkMat);
+      fanFace.position.set(2.58, 1.25, ez);
+      root.add(fanFace);
+
+      const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.36, 8).rotateZ(-Math.PI / 2), whiteMat);
+      spinner.position.set(2.74, 1.25, ez);
+      root.add(spinner);
+
+      const exhaust = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.95, 10).rotateZ(Math.PI / 2), darkMat);
+      exhaust.position.set(0.05, 1.25, ez);
+      root.add(exhaust);
+    });
+
+    // 3. 梯形后掠垂直尾翼 + 渐缩水平尾翼
+    const vShape = new THREE.Shape();
+    vShape.moveTo(0, 0);
+    vShape.lineTo(3.4, 0);
+    vShape.lineTo(1.2, 4.1);
+    vShape.lineTo(-0.4, 4.1);
+    vShape.closePath();
+    const vGeo = new THREE.ExtrudeGeometry(vShape, { depth: 0.24, bevelEnabled: false });
+    vGeo.translate(0, 0, -0.12);
+    const vTail = new THREE.Mesh(vGeo, stripeMat);
+    vTail.position.set(-9.1, 2.85, 0);
     vTail.castShadow = true;
     root.add(vTail);
 
-    // 水平尾翼
-    const hTail = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 6.2), wingMat);
-    hTail.position.set(-7.6, 2.9, 0);
-    root.add(hTail);
-
-    // 后掠主翼（翼展 17m）
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 8.8), wingMat);
-    wingL.position.set(0.2, 1.9, -4.6);
-    wingL.rotation.y = 0.24;
-    wingL.castShadow = true;
-    root.add(wingL);
-
-    const wingR = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 8.8), wingMat);
-    wingR.position.set(0.2, 1.9, 4.6);
-    wingR.rotation.y = -0.24;
-    wingR.castShadow = true;
-    root.add(wingR);
-
-    // 翼下双涡扇发动机
-    [-3.6, 3.6].forEach((ez) => {
-      const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.52, 2.3, 12), darkMat);
-      eng.rotation.z = Math.PI / 2;
-      eng.position.set(1.2, 1.35, ez);
-      eng.castShadow = true;
-      root.add(eng);
-
-      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.55, 12), stripeMat);
-      cowl.rotation.z = Math.PI / 2;
-      cowl.position.set(2.15, 1.35, ez);
-      root.add(cowl);
+    [-1, 1].forEach((side) => {
+      const hShape = new THREE.Shape();
+      hShape.moveTo(1.2, 0);
+      hShape.lineTo(-0.8, 0);
+      hShape.lineTo(-1.8, side * 3.6);
+      hShape.lineTo(-0.6, side * 3.6);
+      hShape.closePath();
+      const hGeo = new THREE.ExtrudeGeometry(hShape, { depth: 0.18, bevelEnabled: false });
+      hGeo.rotateX(Math.PI / 2);
+      const hTail = new THREE.Mesh(hGeo, wingMat);
+      hTail.position.set(-8.2, 2.75, side * 0.45);
+      root.add(hTail);
     });
 
-    // 起落架（前轮 + 双主轮）
+    // 4. 精细前三点双轮起落架（镀铬减震支柱 + 双轮胎 + 滑行大灯）
     const gearGroup = new THREE.Group();
-    const strutGeo = new THREE.CylinderGeometry(0.1, 0.1, 1.2, 6);
-    const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.24, 10);
-    wheelGeo.rotateX(Math.PI / 2);
-    [[5.2, 0], [-0.4, -1.6], [-0.4, 1.6]].forEach(([gx, gz]) => {
-      const strut = new THREE.Mesh(strutGeo, darkMat);
-      strut.position.set(gx, 0.9, gz);
-      const wheel = new THREE.Mesh(wheelGeo, darkMat);
-      wheel.position.set(gx, 0.32, gz);
-      gearGroup.add(strut, wheel);
+    const strutGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.35, 8);
+    const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.20, 10).rotateX(Math.PI / 2);
+    [[5.8, 0], [-0.4, -1.85], [-0.4, 1.85]].forEach(([gx, gz]) => {
+      const strut = new THREE.Mesh(strutGeo, chromeMat);
+      strut.position.set(gx, 0.95, gz);
+      gearGroup.add(strut);
+      [-0.18, 0.18].forEach((wz) => {
+        const wh = new THREE.Mesh(wheelGeo, darkMat);
+        wh.position.set(gx, 0.32, gz + wz);
+        gearGroup.add(wh);
+      });
     });
+    const taxiLamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff8d6 }));
+    taxiLamp.position.set(6.0, 0.85, 0);
+    gearGroup.add(taxiLamp);
     root.add(gearGroup);
 
     // 翼尖红绿航行灯
     const navL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff3850 }));
-    navL.position.set(-0.9, 2.0, -8.8);
+    navL.position.set(-2.1, 2.55, -10.15);
     const navR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ color: 0x2ee67a }));
-    navR.position.set(-0.9, 2.0, 8.8);
+    navR.position.set(-2.1, 2.55, 10.15);
     root.add(navL, navR);
 
     return { root, gearGroup, navL, navR };
   }
 
-  // 创建机坪搬运小人（带高可见荧光黄背心与耳罩安全帽）
   function buildCrewMesh() {
     const g = new THREE.Group();
     const skinMat = new THREE.MeshStandardMaterial({ color: lin(0xf1c7a5), roughness: 0.8 });
@@ -157,16 +231,16 @@ window.SteamRail = window.SteamRail || {};
       this.group.name = 'CargoAirportGroup';
       this.scene.add(this.group);
 
-      // 机场几何锚点（位于中央东侧开阔平原，紧邻 ⑥ 空港货运站）
       this.centerX = 34;
       this.runwayZ = -40;
       this.apronZ = -23;
-      this.yBase = this.terrain.stationPadHeight; // 2.4m
+      this.yBase = this.terrain.stationPadHeight;
 
       this.flightsCompleted = 0;
       this.airCargoTons = 0;
       this.radarDish = null;
       this.beaconLamp = null;
+      this.windsock = null;
       this.planes = [];
       this.crews = [];
       this.contrails = [];
@@ -185,32 +259,47 @@ window.SteamRail = window.SteamRail || {};
       const rz = this.runwayZ;
       const az = this.apronZ;
 
-      const asphaltMat = new THREE.MeshStandardMaterial({ color: lin(0x3f464f), roughness: 0.9 });
+      const asphaltMat = new THREE.MeshStandardMaterial({ color: lin(0x3a414a), roughness: 0.9 });
       const concreteMat = new THREE.MeshStandardMaterial({ color: lin(0xc9c8c0), roughness: 0.88 });
       const whiteMat = new THREE.MeshStandardMaterial({ color: lin(0xf3f4f6), roughness: 0.75 });
       const yellowMat = new THREE.MeshStandardMaterial({ color: lin(0xf2be3c), roughness: 0.75 });
-      const hangarWallMat = new THREE.MeshStandardMaterial({ color: lin(0xe7e4da), roughness: 0.84 });
-      const hangarRoofMat = new THREE.MeshStandardMaterial({ color: lin(0x4b6884), roughness: 0.7 });
-      const glassMat = new THREE.MeshStandardMaterial({ color: lin(0x4cb8d8), roughness: 0.25, metalness: 0.25 });
+      const hangarWallMat = new THREE.MeshStandardMaterial({ color: lin(0xe7e4da), roughness: 0.82 });
+      const hangarRoofMat = new THREE.MeshStandardMaterial({ color: lin(0x46637f), roughness: 0.65, metalness: 0.22 });
+      const steelDarkMat = new THREE.MeshStandardMaterial({ color: lin(0x2f3a45), roughness: 0.52, metalness: 0.45 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: lin(0x3da8cc), roughness: 0.22, metalness: 0.35 });
+      const warmGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe49e });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: lin(0xf06224), roughness: 0.68 });
 
-      // 1. 机场混凝土总坪 + 主跑道 (102m × 13m)
-      const apronPad = new THREE.Mesh(new THREE.BoxGeometry(108, 0.34, 34), concreteMat);
+      // 1. 机场混凝土总坪 + 主跑道 (104m × 13.8m)
+      const apronPad = new THREE.Mesh(new THREE.BoxGeometry(108, 0.34, 35), concreteMat);
       apronPad.position.set(cx, y - 0.08, -31);
       apronPad.receiveShadow = true;
       this.group.add(apronPad);
 
-      const runway = new THREE.Mesh(new THREE.BoxGeometry(104, 0.22, 13.5), asphaltMat);
+      const runway = new THREE.Mesh(new THREE.BoxGeometry(104, 0.22, 13.8), asphaltMat);
       runway.position.set(cx, y + 0.04, rz);
       runway.receiveShadow = true;
       this.group.add(runway);
 
-      // 跑道两端斑马线 (Threshold piano keys) & 中轴虚线
+      // 跑道入口斑马线 (Threshold) + 瞄准点大白块 (Aiming Points) + 中轴虚线 + 边线
       [-46, 46].forEach((dx) => {
-        for (let k = -4.5; k <= 4.5; k += 1.8) {
+        for (let k = -4.6; k <= 4.6; k += 1.84) {
           const bar = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.05, 0.75), whiteMat);
           bar.position.set(cx + dx, y + 0.17, rz + k);
           this.group.add(bar);
         }
+      });
+      [-28, 28].forEach((dx) => {
+        [-3.4, 3.4].forEach((dz) => {
+          const aim = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.05, 1.55), whiteMat);
+          aim.position.set(cx + dx, y + 0.17, rz + dz);
+          this.group.add(aim);
+        });
+      });
+      [-6.5, 6.5].forEach((dz) => {
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(102, 0.05, 0.32), whiteMat);
+        edge.position.set(cx, y + 0.17, rz + dz);
+        this.group.add(edge);
       });
       for (let dx = -36; dx <= 36; dx += 8) {
         const dash = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.05, 0.45), whiteMat);
@@ -218,102 +307,229 @@ window.SteamRail = window.SteamRail || {};
         this.group.add(dash);
       }
 
-      // 跑道两侧发光导航边灯（进近蓝灯 + 边沿暖灯）
+      // 跑道两侧进近导灯 + 边灯
       const edgeLightMat = new THREE.MeshBasicMaterial({ color: 0xffe484 });
       const endLightMat = new THREE.MeshBasicMaterial({ color: 0x38e8ff });
       const lGeo = new THREE.SphereGeometry(0.24, 6, 6);
       for (let dx = -48; dx <= 48; dx += 12) {
-        [-7.2, 7.2].forEach((dz) => {
+        [-7.3, 7.3].forEach((dz) => {
           const lamp = new THREE.Mesh(lGeo, Math.abs(dx) >= 48 ? endLightMat : edgeLightMat);
           lamp.position.set(cx + dx, y + 0.35, rz + dz);
           this.group.add(lamp);
         });
       }
 
-      // 2. 平行滑行道与 2 个货运停机坪 (Gate A: cx-18, Gate B: cx+18)
-      const taxi = new THREE.Mesh(new THREE.BoxGeometry(82, 0.18, 5.2), asphaltMat);
+      // 跑道南侧风向袋 (Windsock)
+      const wsPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.2, 6), whiteMat);
+      wsPole.position.set(cx - 44, y + 2.6, rz + 10.5);
+      this.group.add(wsPole);
+      const sock = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.2, 8, 1, true), orangeMat);
+      sock.rotation.z = -Math.PI * 0.46;
+      sock.position.set(cx - 42.8, y + 4.9, rz + 10.5);
+      this.group.add(sock);
+      this.windsock = sock;
+
+      // 2. 平行滑行道与停机坪引导黄线
+      const taxi = new THREE.Mesh(new THREE.BoxGeometry(82, 0.18, 5.6), asphaltMat);
       taxi.position.set(cx, y + 0.03, az);
       this.group.add(taxi);
+      const taxiLine = new THREE.Mesh(new THREE.BoxGeometry(80, 0.05, 0.26), yellowMat);
+      taxiLine.position.set(cx, y + 0.14, az);
+      this.group.add(taxiLine);
 
       [-34, 34].forEach((dx) => {
-        const conn = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.18, 16), asphaltMat);
+        const conn = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 16), asphaltMat);
         conn.position.set(cx + dx, y + 0.03, (rz + az) * 0.5);
         this.group.add(conn);
+        const cLine = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 14), yellowMat);
+        cLine.position.set(cx + dx, y + 0.14, (rz + az) * 0.5);
+        this.group.add(cLine);
       });
 
-      // 停机位黄色引导框线
       [-16, 16].forEach((dx) => {
-        const mark = new THREE.Mesh(new THREE.BoxGeometry(16, 0.05, 0.45), yellowMat);
-        mark.position.set(cx + dx, y + 0.15, az);
-        this.group.add(mark);
-        const stop = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 6.5), yellowMat);
+        const stop = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 7.2), yellowMat);
         stop.position.set(cx + dx + 6, y + 0.15, az);
         this.group.add(stop);
       });
 
-      // 3. 航空货运站机库 (位于停机坪南侧，紧贴 ⑥ 空港货运火车站)
-      const hangar = new THREE.Mesh(new THREE.BoxGeometry(24, 6.4, 9.2), hangarWallMat);
-      hangar.position.set(cx - 2, y + 3.2, -14.8);
-      hangar.castShadow = true;
-      hangar.receiveShadow = true;
-      this.group.add(hangar);
+      // 3. 精细化外露钢肋拱顶航空机库（半开滑门显露暖光机库内景 + 天窗 + 空铁转运 ULD 拖车）
+      const hx = cx - 2;
+      const hz = -14.8;
+      const hangarG = new THREE.Group();
+      hangarG.position.set(hx, y, hz);
 
-      // 拱形机库顶棚
-      const roof = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 24.6, 12, 1, false, 0, Math.PI), hangarRoofMat);
-      roof.rotation.z = Math.PI / 2;
-      roof.rotation.x = -Math.PI / 2;
-      roof.position.set(cx - 2, y + 6.4, -14.8);
-      roof.castShadow = true;
-      this.group.add(roof);
+      // 主体侧墙与背墙
+      const mainWall = new THREE.Mesh(new THREE.BoxGeometry(25.2, 6.6, 9.6), hangarWallMat);
+      mainWall.position.set(0, 3.3, 0);
+      mainWall.castShadow = true;
+      mainWall.receiveShadow = true;
+      hangarG.add(mainWall);
 
-      // 空运集装箱 ULD 堆垛
-      const uldGeo = new THREE.BoxGeometry(2.6, 1.7, 2.0);
+      // 两侧透光高侧窗带 (Clerestory Windows)
+      [-4.85, 4.85].forEach((wz) => {
+        const cWin = new THREE.Mesh(new THREE.BoxGeometry(22.4, 1.15, 0.12), glassMat);
+        cWin.position.set(0, 5.4, wz);
+        hangarG.add(cWin);
+      });
+
+      // 朝向停机坪 (-Z) 的大型分段推拉机库大门（半开启，露出暖灯照明内部机库湾！）
+      const bayInterior = new THREE.Mesh(new THREE.BoxGeometry(12.2, 5.2, 0.35), new THREE.MeshBasicMaterial({ color: 0x3b352a }));
+      bayInterior.position.set(0, 2.65, -4.78);
+      const bayLight = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.32, 0.42), warmGlowMat);
+      bayLight.position.set(0, 4.95, -4.82);
+      hangarG.add(bayInterior, bayLight);
+
+      [-8.8, 8.8].forEach((dx) => {
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(5.6, 5.4, 0.28), hangarRoofMat);
+        doorLeaf.position.set(dx, 2.75, -4.92);
+        hangarG.add(doorLeaf);
+      });
+
+      // 拱形金属屋顶（精确全长 25.8m ExtrudeGeometry，杜绝缩放错位）+ 7 道外露深钢弧形拱肋
+      const hR = 5.05;
+      const hH = hR * 0.65;
+      const hShape = new THREE.Shape();
+      for (let s = 0; s <= 16; s++) {
+        const a = Math.PI - (s / 16) * Math.PI;
+        const x = Math.cos(a) * hR;
+        const yy = Math.sin(a) * hH;
+        if (s === 0) hShape.moveTo(x, yy);
+        else hShape.lineTo(x, yy);
+      }
+      hShape.closePath();
+      const vaultGeo = new THREE.ExtrudeGeometry(hShape, { depth: 25.8, bevelEnabled: false });
+      vaultGeo.rotateY(Math.PI / 2);
+      vaultGeo.translate(-12.9, 0, 0);
+      const vault = new THREE.Mesh(vaultGeo, hangarRoofMat);
+      vault.position.set(0, 6.55, 0);
+      vault.castShadow = true;
+      hangarG.add(vault);
+
+      for (let rx = -12.4; rx <= 12.5; rx += 4.13) {
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(5.12, 0.18, 6, 16, Math.PI), steelDarkMat);
+        rib.rotation.y = Math.PI / 2;
+        rib.scale.set(1, 0.65, 1);
+        rib.position.set(rx, 6.55, 0);
+        hangarG.add(rib);
+      }
+
+      // 机库顶部 HVAC 机组 + 航空货运站招牌
+      const hvac = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 2.2), concreteMat);
+      hvac.position.set(-7.5, 9.9, 0);
+      hangarG.add(hvac);
+      this.group.add(hangarG);
+
+      // 航空集装箱 ULD 堆垛 + 停靠的黄色机场行李/货物牵引车 (Tug + Dollies)
+      const uldGeo = new THREE.BoxGeometry(2.5, 1.65, 1.95);
       for (let i = 0; i < 8; i++) {
         const m = new THREE.Mesh(
           uldGeo,
-          new THREE.MeshStandardMaterial({ color: lin(AIR_BOX_HEX[i % AIR_BOX_HEX.length]), roughness: 0.75 })
+          new THREE.MeshStandardMaterial({ color: lin(AIR_BOX_HEX[i % AIR_BOX_HEX.length]), roughness: 0.72, metalness: 0.18 })
         );
-        m.position.set(cx - 26 + (i % 4) * 3.4, y + 0.95 + Math.floor(i / 4) * 1.75, -16.2);
+        m.position.set(cx - 26 + (i % 4) * 3.3, y + 0.95 + Math.floor(i / 4) * 1.72, -16.0);
         m.castShadow = true;
         this.group.add(m);
       }
+      // 黄色机坪牵引车
+      const tug = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.15, 1.55), yellowMat);
+      tug.position.set(cx - 28.5, y + 0.78, -20.5);
+      tug.castShadow = true;
+      const tugCab = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.95, 1.35), glassMat);
+      tugCab.position.set(cx - 29.0, y + 1.65, -20.5);
+      this.group.add(tug, tugCab);
 
-      // 4. 标志性空管塔台（带旋转雷达 + 顶部红色防撞信标灯）
-      const tx = cx + 24;
-      const tz = -15.5;
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.1, 14.0, 8), hangarWallMat);
-      shaft.position.set(tx, y + 7.0, tz);
+      // 4. 精细化建筑级空管塔台（东移至 cx+32 留足 Gate B 货机翼尖安全净距！）
+      const tx = cx + 32;
+      const tz = -14.2;
+      const towerG = new THREE.Group();
+      towerG.position.set(tx, y, tz);
+
+      // 塔基配套业务裙房
+      const baseBldg = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.2, 6.2), hangarWallMat);
+      baseBldg.position.set(0, 1.6, 0);
+      baseBldg.castShadow = true;
+      towerG.add(baseBldg);
+
+      // 渐变八角混凝土主塔筒 + 四面垂直外露棱肋 + 电梯竖井玻璃条
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 2.25, 14.2, 8), hangarWallMat);
+      shaft.position.set(0, 7.6, 0);
       shaft.castShadow = true;
-      this.group.add(shaft);
+      towerG.add(shaft);
 
-      const cabBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.2, 1.4, 8), hangarRoofMat);
-      cabBase.position.set(tx, y + 14.3, tz);
-      this.group.add(cabBase);
+      for (let a = 0; a < 4; a++) {
+        const ang = (a / 4) * Math.PI * 2;
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.45, 13.8, 0.85), concreteMat);
+        fin.position.set(Math.sin(ang) * 1.95, 7.6, Math.cos(ang) * 1.95);
+        fin.rotation.y = ang;
+        towerG.add(fin);
+      }
+      const elevWin = new THREE.Mesh(new THREE.BoxGeometry(0.68, 11.2, 0.2), glassMat);
+      elevWin.position.set(0, 8.2, -1.92);
+      towerG.add(elevWin);
 
-      const cabGlass = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.0, 2.6, 8), glassMat);
-      cabGlass.position.set(tx, y + 16.2, tz);
-      this.group.add(cabGlass);
+      // 外挑环廊观测平台 + 钢质安全栏杆
+      const deckBase = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 2.35, 1.55, 8), hangarRoofMat);
+      deckBase.position.set(0, 15.1, 0);
+      deckBase.castShadow = true;
+      towerG.add(deckBase);
 
-      const cabRoof = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.55, 8), hangarRoofMat);
-      cabRoof.position.set(tx, y + 17.7, tz);
-      this.group.add(cabRoof);
+      const catwalkRail = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.07, 6, 16).rotateX(Math.PI / 2), steelDarkMat);
+      catwalkRail.position.set(0, 16.55, 0);
+      towerG.add(catwalkRail);
 
-      // 旋转雷达架
+      // 倒锥形反光全景空管玻璃指挥室（上宽下窄防止眩光，带 8 根黑色窗框立柱与室内暖光控制台）
+      const cabGlass = new THREE.Mesh(new THREE.CylinderGeometry(3.75, 3.05, 2.75, 8), glassMat);
+      cabGlass.position.set(0, 17.15, 0);
+      towerG.add(cabGlass);
+
+      const innerCore = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 1.2, 8), warmGlowMat);
+      innerCore.position.set(0, 16.6, 0);
+      towerG.add(innerCore);
+
+      for (let m = 0; m < 8; m++) {
+        const ang = (m / 8) * Math.PI * 2;
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.85, 0.18), steelDarkMat);
+        mullion.position.set(Math.sin(ang) * 3.42, 17.15, Math.cos(ang) * 3.42);
+        mullion.rotation.y = ang;
+        mullion.rotation.x = -0.24;
+        towerG.add(mullion);
+      }
+
+      // 飞碟形外挑顶盖 + VHF 通讯天线阵 + 弧面旋转雷达 + 红色防撞闪烁信标
+      const cabRoof = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 4.15, 0.72, 8), hangarRoofMat);
+      cabRoof.position.set(0, 18.85, 0);
+      cabRoof.castShadow = true;
+      towerG.add(cabRoof);
+
+      // 旋转抛物面一次/二次监控雷达
       const radarGroup = new THREE.Group();
-      radarGroup.position.set(tx, y + 18.8, tz);
-      const rBar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.75, 0.35), whiteMat);
-      radarGroup.add(rBar);
-      this.group.add(radarGroup);
+      radarGroup.position.set(0, 20.1, 0);
+      const rPed = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.9, 8), whiteMat);
+      rPed.position.y = -0.35;
+      const rBar = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.85, 10, 1, true, -0.7, 1.4), whiteMat);
+      rBar.rotation.z = Math.PI / 2;
+      rBar.scale.set(0.55, 1, 1);
+      const rFeed = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.22, 0.22), orangeMat);
+      rFeed.position.y = 0.55;
+      radarGroup.add(rPed, rBar, rFeed);
+      towerG.add(radarGroup);
       this.radarDish = radarGroup;
 
+      // 顶部通讯天线与红色障碍灯
+      [-1.8, 1.8].forEach((ax) => {
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 2.6, 5), steelDarkMat);
+        ant.position.set(ax, 20.4, 0);
+        towerG.add(ant);
+      });
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3b4e }));
-      beacon.position.set(tx, y + 19.6, tz);
-      this.group.add(beacon);
+      beacon.position.set(0, 21.3, 0);
+      towerG.add(beacon);
       this.beaconLamp = beacon;
+
+      this.group.add(towerG);
     }
 
     initPlanes() {
-      // 两架往返其他城市的货运飞机（错开半个周期，保证任何时刻一架在停机坪装卸、另一架正在空中起降往返！）
       const specs = [
         { name: '云城快运 1号', dest: '云城国际港', stripe: 0x2f80ed, gateX: this.centerX - 16, phase: 0.05 },
         { name: '海湾货运 2号', dest: '东海自由城', stripe: 0xe85d3b, gateX: this.centerX + 16, phase: 0.55 }
@@ -324,7 +540,7 @@ window.SteamRail = window.SteamRail || {};
         this.planes.push({
           ...sp,
           ...mesh,
-          t: sp.phase, // 周期 [0..1) 约 38 秒完成一次「远方进近降落 -> 滑行入位 -> 装卸货 -> 跑道加速起飞 -> 飞往远方城市」
+          t: sp.phase,
           statusText: '航线巡航中',
           contrailTimer: 0
         });
@@ -334,7 +550,6 @@ window.SteamRail = window.SteamRail || {};
     buildCrew() {
       const y = this.yBase + 0.14;
       const cx = this.centerX;
-      // 6 名机坪搬运小人往返于 ⑥ 空港火车站台 (z=-10) 与 停机坪货机 (z=-21) 之间
       for (let i = 0; i < 6; i++) {
         const c = buildCrewMesh();
         this.group.add(c.group);
@@ -365,11 +580,10 @@ window.SteamRail = window.SteamRail || {};
     update(dt, elapsed) {
       if (dt <= 0) return;
 
-      // 1. 塔台雷达持续旋转 + 防撞灯闪烁
       if (this.radarDish) this.radarDish.rotation.y += dt * 1.8;
       if (this.beaconLamp) this.beaconLamp.visible = Math.sin(elapsed * 5.0) > 0;
+      if (this.windsock) this.windsock.rotation.y = Math.sin(elapsed * 2.4) * 0.25;
 
-      // 2. 更新两架往返货运飞机的完整起降滑行周期
       const cx = this.centerX;
       const rz = this.runwayZ;
       const az = this.apronZ;
@@ -379,7 +593,6 @@ window.SteamRail = window.SteamRail || {};
         const prevT = p.t;
         p.t = (p.t + dt / 36.0) % 1.0;
 
-        // 完成一次满载起飞飞往外城后累加统计并向 ⑥ 空港站同步货运
         if (prevT < 0.92 && p.t >= 0.92) {
           this.flightsCompleted++;
           this.airCargoTons += 32;
@@ -392,18 +605,16 @@ window.SteamRail = window.SteamRail || {};
         let inAir = false;
 
         if (p.t < 0.22) {
-          // 阶段 1：从远方城市飞来并沿下滑道降落跑道西端 (x: -290 -> cx-40, y: 76 -> yGround)
           const u = p.t / 0.22;
           const ease = 1 - Math.pow(1 - u, 1.4);
           x = -290 + (cx - 40 - (-290)) * u;
           y = yGround + (1 - ease) * 76;
           z = rz;
           yaw = 0;
-          pitch = -0.10 * (1 - u) + 0.05 * u; // 落地前轻微抬头拉平
+          pitch = -0.10 * (1 - u) + 0.05 * u;
           inAir = y > yGround + 2.5;
           p.statusText = `自${p.dest}进近降落`;
         } else if (p.t < 0.34) {
-          // 阶段 2：跑道减速滑跑 (cx-40 -> cx+34)
           const u = (p.t - 0.22) / 0.12;
           const ease = 1 - Math.pow(1 - u, 1.8);
           x = (cx - 40) + 74 * ease;
@@ -412,7 +623,6 @@ window.SteamRail = window.SteamRail || {};
           yaw = 0;
           p.statusText = '跑道减速滑跑中';
         } else if (p.t < 0.44) {
-          // 阶段 3：右转经联络滑行道驶入停机坪 (cx+34, rz) -> (gateX, az)
           const u = (p.t - 0.34) / 0.10;
           if (u < 0.35) {
             const s = u / 0.35;
@@ -427,13 +637,11 @@ window.SteamRail = window.SteamRail || {};
           }
           p.statusText = '滑行进入货运停机坪';
         } else if (p.t < 0.64) {
-          // 阶段 4：停靠货运停机坪，机坪小人与空铁联运装卸货
           x = p.gateX;
           z = az;
           yaw = Math.PI;
           p.statusText = '机坪装卸航空货运中';
         } else if (p.t < 0.74) {
-          // 阶段 5：滑行至跑道西端起飞点 (gateX, az) -> (cx-34, rz)
           const u = (p.t - 0.64) / 0.10;
           if (u < 0.65) {
             const s = u / 0.65;
@@ -448,7 +656,6 @@ window.SteamRail = window.SteamRail || {};
           }
           p.statusText = '滑行至跑道头待命起飞';
         } else if (p.t < 0.84) {
-          // 阶段 6：全油门跑道加速滑跑并抬轮离地 (cx-34 -> cx+44)
           const u = (p.t - 0.74) / 0.10;
           const ease = u * u;
           x = (cx - 34) + 78 * ease;
@@ -462,7 +669,6 @@ window.SteamRail = window.SteamRail || {};
           yaw = 0;
           p.statusText = '全速滑跑离地起飞';
         } else {
-          // 阶段 7：爬升起飞，满载飞往远方城市 (cx+44 -> +350, y: 6.5 -> 92)
           const u = (p.t - 0.84) / 0.16;
           x = (cx + 44) + 310 * u;
           y = yGround + 6.5 + Math.pow(u, 1.15) * 86;
@@ -478,7 +684,6 @@ window.SteamRail = window.SteamRail || {};
         p.root.rotation.set(roll, yaw, pitch);
         p.gearGroup.visible = y < yGround + 16;
 
-        // 空中巡航/爬升时释放白色航迹凝结尾流
         if (inAir) {
           p.contrailTimer += dt;
           if (p.contrailTimer > 0.12) {
@@ -488,7 +693,6 @@ window.SteamRail = window.SteamRail || {};
         }
       });
 
-      // 3. 更新机坪小人搬运动画
       for (let i = 0; i < this.crews.length; i++) {
         const c = this.crews[i];
         c.t += dt * c.speed * c.dir;
@@ -505,7 +709,6 @@ window.SteamRail = window.SteamRail || {};
         c.box.visible = c.dir > 0;
       }
 
-      // 4. 更新尾流粒子淡出
       for (let i = this.contrails.length - 1; i >= 0; i--) {
         const ct = this.contrails[i];
         ct.userData.age += dt;

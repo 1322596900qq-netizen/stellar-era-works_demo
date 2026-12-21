@@ -1,4 +1,4 @@
-// 程序化世界地形生成器：山脉、平原、湖泊与车站平地
+// 程序化世界地形生成器：山脉、平原、湖泊与可扩展车站台地
 window.SteamRail = window.SteamRail || {};
 
 (function () {
@@ -51,11 +51,11 @@ window.SteamRail = window.SteamRail || {};
 
       // 湖泊定义（镜湖 & 新月湖）
       this.lakes = [
-        { name: '镜湖', x: -64, z: -22, rx: 32, rz: 26, depth: 4.2 },
-        { name: '新月湖', x: 66, z: 42, rx: 28, rz: 24, depth: 3.9 }
+        { name: '镜湖', x: -64, z: -22, rx: 32, rz: 26, depth: 4.5 },
+        { name: '新月湖', x: 66, z: 42, rx: 28, rz: 24, depth: 4.1 }
       ];
 
-      // 山脉峰群定义
+      // 山脉峰群定义（保留东北侧翠岭山峰供穿山隧道示范）
       this.mountains = [
         // 北部雪山群（1号站以北）
         { x: -72, z: -188, r: 72, h: 36 },
@@ -67,8 +67,8 @@ window.SteamRail = window.SteamRail || {};
         // 东南部与西南部丘陵山脉
         { x: -188, z: 136, r: 64, h: 25 },
         { x: 188,  z: 132, r: 66, h: 28 },
-        // 中央北侧小山丘（增加弯轨绕行趣味）
-        { x: 86,   z: -74, r: 18, h: 8.5 }
+        // 中央东北翠岭（用于穿山隧道示范线与 RailSketch 隧道体检，不影响现有 S1↔S3 主干线）
+        { x: 84,   z: -74, r: 22, h: 17.5 }
       ];
 
       this.terrainMesh = null;
@@ -110,17 +110,28 @@ window.SteamRail = window.SteamRail || {};
         }
       }
 
-      // 4. 车站站场平整台地（保证4座车站及6车道站台完全平贴）
+      // 4. 车站站场平整台地（保证小镇站与可扩展至 12 股道的大枢纽站完全平贴）
       for (let i = 0; i < CFG.STATIONS.length; i++) {
         const st = CFG.STATIONS[i];
-        const dx = x - st.x;
-        const dz = z - st.z;
-        const dist = Math.sqrt(dx * dx + dz * dz);
-        const flatR = st.trackCount >= 6 ? 44 : 36;
-        const fadeR = flatR + 22;
-        if (dist < fadeR) {
-          const blend = 1.0 - smoothstep(flatR, fadeR, dist);
-          h = h * (1 - blend) + this.stationPadHeight * blend;
+        if (st.tier === 'hub') {
+          // 星纪总站：向北预留至 12 股道 + 大型站房广场的矩形平整台地 (x:-58..58, z:62..152)
+          if (x > -76 && x < 76 && z > 46 && z < 164) {
+            const bx = 1.0 - smoothstep(56, 74, Math.abs(x - st.x));
+            const bzN = smoothstep(48, 66, z);
+            const bzS = 1.0 - smoothstep(148, 162, z);
+            const blend = bx * bzN * bzS;
+            h = h * (1 - blend) + this.stationPadHeight * blend;
+          }
+        } else {
+          const dx = x - st.x;
+          const dz = z - st.z;
+          const dist = Math.sqrt(dx * dx + dz * dz);
+          const flatR = 36;
+          const fadeR = flatR + 22;
+          if (dist < fadeR) {
+            const blend = 1.0 - smoothstep(flatR, fadeR, dist);
+            h = h * (1 - blend) + this.stationPadHeight * blend;
+          }
         }
       }
 
@@ -197,7 +208,6 @@ window.SteamRail = window.SteamRail || {};
           tmp.copy(cRock).lerp(cSnow, smoothstep(21.0, 29.0, y));
         }
 
-        // 微妙的地形色差，增强哑光黏土质感
         const jitter = (hash2(Math.round(x * 0.5), Math.round(z * 0.5)) - 0.5) * 0.04;
         colors[i * 3]     = Math.min(1, Math.max(0, tmp.r + jitter));
         colors[i * 3 + 1] = Math.min(1, Math.max(0, tmp.g + jitter));
@@ -211,6 +221,7 @@ window.SteamRail = window.SteamRail || {};
         vertexColors: true,
         roughness: 0.88,
         metalness: 0.02,
+        envMapIntensity: 0.32,
         flatShading: false
       });
 
@@ -235,7 +246,6 @@ window.SteamRail = window.SteamRail || {};
       this.waterMesh.receiveShadow = true;
       this.scene.add(this.waterMesh);
 
-      // 撒布低多边形树木与山石装饰
       this.buildDecor();
       this.scene.add(this.decorGroup);
     }
@@ -244,23 +254,22 @@ window.SteamRail = window.SteamRail || {};
       const treePositions = [];
       const rockPositions = [];
 
-      // 确定性采样点
       for (let i = 0; i < 420; i++) {
         const rx = (hash2(i * 1.7, 13.3) - 0.5) * (this.size - 34);
         const rz = (hash2(29.1, i * 2.3) - 0.5) * (this.size - 34);
         const y = this.getHeight(rx, rz);
 
-        // 避开湖泊与太高的雪顶
         if (y < this.waterLevel + 1.1 || y > 18.5) continue;
 
-        // 避开4座车站台地与主干走廊
         let tooClose = false;
         for (let s = 0; s < CFG.STATIONS.length; s++) {
           const st = CFG.STATIONS[s];
           const d = Math.hypot(rx - st.x, rz - st.z);
           if (d < 46) { tooClose = true; break; }
         }
-        // 避开南北中轴与东西主走廊，留出清爽铺轨空间
+        // 避开星纪总站北向扩建保留区
+        if (Math.abs(rx) < 62 && rz > 58 && rz < 156) tooClose = true;
+        // 避开南北中轴与东西主走廊
         if (Math.abs(rx) < 22 && rz > -120 && rz < 130) tooClose = true;
         if (rz > 150) tooClose = true;
         if (rx > -32 && rx < 100 && rz > -56 && rz < 12) tooClose = true;
@@ -273,7 +282,6 @@ window.SteamRail = window.SteamRail || {};
         }
       }
 
-      // InstancedMesh 树干 + 树冠（高帧率适配手机端）
       const trunkGeo = new THREE.CylinderGeometry(0.24, 0.36, 1.8, 6);
       trunkGeo.translate(0, 0.9, 0);
       const trunkMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(0x7c5c40), roughness: 0.9 });
@@ -297,7 +305,6 @@ window.SteamRail = window.SteamRail || {};
       });
       this.decorGroup.add(trunks, crowns);
 
-      // InstancedMesh 山石
       if (rockPositions.length > 0) {
         const rockGeo = new THREE.DodecahedronGeometry(1.4, 0);
         const rockMat = new THREE.MeshStandardMaterial({ color: window.SteamRail.linColor(PAL.rockSlope), roughness: 0.92 });

@@ -25,11 +25,48 @@ window.SteamRail = window.SteamRail || {};
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    // 与 Unity BuildV7Palette 对齐的 ACESFilmic 曝光与柔和光照
+    // 与 Unity BuildV7Palette 对齐的 ACESFilmic 曝光与柔和光照 + 程序化日光天空 PMREM 环境反射
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     container.appendChild(renderer.domElement);
+
+    // 轻量程序化日光天空环境贴图：消除高金属度钢轨/黄铜/连杆/镀铬进气道与玻璃窗无反射发黑问题
+    (function setupDaylightEnv() {
+      if (typeof THREE.PMREMGenerator === 'undefined') return;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const domeGeo = new THREE.SphereGeometry(50, 24, 16);
+      const pos = domeGeo.attributes.position;
+      const cols = new Float32Array(pos.count * 3);
+      const cTop = window.SteamRail.linColor(0x6eb6f0).multiplyScalar(1.25);
+      const cMid = window.SteamRail.linColor(0xc4e4fa).multiplyScalar(1.4);
+      const cHor = window.SteamRail.linColor(0xf3f7fa).multiplyScalar(1.45);
+      const cGnd = window.SteamRail.linColor(0x9ab082).multiplyScalar(0.8);
+      const tmp = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) {
+        const ny = pos.getY(i) / 50;
+        if (ny >= 0.35) tmp.copy(cMid).lerp(cTop, (ny - 0.35) / 0.65);
+        else if (ny >= 0.0) tmp.copy(cHor).lerp(cMid, ny / 0.35);
+        else tmp.copy(cHor).lerp(cGnd, Math.min(1, -ny / 0.35));
+        cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b;
+      }
+      domeGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      const domeMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+      envScene.add(new THREE.Mesh(domeGeo, domeMat));
+      const sunCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 18),
+        new THREE.MeshBasicMaterial({ color: window.SteamRail.linColor(0xfff6e0).multiplyScalar(2.6), side: THREE.DoubleSide })
+      );
+      sunCard.position.set(28, 36, 22);
+      sunCard.lookAt(0, 0, 0);
+      envScene.add(sunCard);
+      const rt = pmrem.fromScene(envScene, 0.04);
+      scene.environment = rt.texture;
+      pmrem.dispose();
+      domeGeo.dispose();
+      domeMat.dispose();
+    })();
 
     const hemi = new THREE.HemisphereLight(window.SteamRail.linColor(0xfaf8f2), window.SteamRail.linColor(0x8fa878), 0.58);
     scene.add(hemi);
@@ -72,8 +109,8 @@ window.SteamRail = window.SteamRail || {};
     app.camCtrl = new window.SteamRail.CameraController(camera, renderer.domElement, app.builder, app.trainMgr);
 
     app.ui.refreshDrawer();
-    app.camCtrl.focusOn(0, 178, 125);
-    app.ui.toast('⚓ 货运港口与港铁联运已就绪！可查看卸货船、搬运小人、火车与远航货轮');
+    app.camCtrl.focusOn(0, 142, 126);
+    app.ui.toast('🚂 分级枢纽站场、跨湖高架桥、穿山隧道与港空联运已就绪！打开「调度」可实时扩建 6→12 股道');
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;

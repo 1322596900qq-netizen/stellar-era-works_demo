@@ -1,4 +1,4 @@
-// UI 控制器：默认移动端布局 + 一键切换电脑端/移动端 + 倍速 + 仓库/列车实时面板
+// UI 控制器：默认移动端布局 + 一键切换电脑端/移动端 + 双铺轨模式切换 + 站场参数化实时扩建 + 调度面板
 window.SteamRail = window.SteamRail || {};
 
 (function () {
@@ -32,6 +32,9 @@ window.SteamRail = window.SteamRail || {};
         drawerToggleHeader: document.getElementById('drawer-toggle-header'),
         btnDrawerToggle: document.getElementById('btn-drawer-toggle'),
         btnOpenDrawer: document.getElementById('btn-open-drawer'),
+        btnModeFree: document.getElementById('btn-mode-free'),
+        btnModeSketch: document.getElementById('btn-mode-sketch'),
+        buildModeDesc: document.getElementById('build-mode-desc'),
         portStatusBox: document.getElementById('port-status-box'),
         airportStatusBox: document.getElementById('airport-status-box'),
         stationList: document.getElementById('station-list'),
@@ -47,7 +50,7 @@ window.SteamRail = window.SteamRail || {};
       };
 
       this.bindEvents();
-      this.applyDeviceMode(true); // 初始默认移动端
+      this.applyDeviceMode(true);
     }
 
     bindEvents() {
@@ -56,7 +59,7 @@ window.SteamRail = window.SteamRail || {};
         this.applyDeviceMode(!this.isMobile);
       });
 
-      // 2. 倍速切换 (1x / 3x / 5x / 10x / 20x / 暂停)
+      // 2. 倍速切换
       this.el.btnSpeed.addEventListener('click', () => {
         this.speedIdx = (this.speedIdx + 1) % this.speeds.length;
         const sp = this.speeds[this.speedIdx];
@@ -70,26 +73,71 @@ window.SteamRail = window.SteamRail || {};
         this.el.btnCamAngle.textContent = top ? '俯视' : '3D';
       });
 
-      // 4. 车站快速跳转栏
+      // 4. 车站与工程地标快速跳转栏
       document.querySelectorAll('.jump-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.jump-chip').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
           const target = btn.dataset.target;
           if (target === 'overview') {
-            this.app.camCtrl.focusOn(0, 28, 260);
+            this.app.camCtrl.focusOn(0, 22, 265);
           } else if (target === 'PORT') {
-            this.app.camCtrl.focusOn(0, 182, 118);
+            this.app.camCtrl.focusOn(0, 184, 112);
           } else if (target === 'AIRPORT') {
-            this.app.camCtrl.focusOn(34, -26, 118);
+            this.app.camCtrl.focusOn(34, -26, 108);
+          } else if (target === 'BRIDGE') {
+            this.app.camCtrl.focusOn(-64, -22, 82);
+          } else if (target === 'TUNNEL') {
+            this.app.camCtrl.focusOn(84, -74, 76);
           } else {
             const st = this.app.stationMgr.stations.get(target);
-            if (st) this.app.camCtrl.focusOn(st.def.x, st.def.z, st.def.trackCount >= 6 ? 115 : 95);
+            if (st) {
+              const dist = st.def.tier === 'hub' ? 115 : 88;
+              const focusZ = st.def.tier === 'hub' ? st.def.z - (st.def.trackCount - 6) * 2.2 : st.def.z;
+              this.app.camCtrl.focusOn(st.def.x, focusZ, dist);
+            }
           }
         });
       });
 
-      // 5. 底部工具栏（浏览 / 直轨 / 弯轨 / 拆除 / 调度）
+      // 5. 铺轨双模式切换（自由光轨 / RailSketch 桥隧体检）
+      const applyBuildModeUI = (mode) => {
+        this.app.builder.setBuildMode(mode);
+        const isSketch = mode === 'railsketch';
+        if (this.el.btnModeFree) this.el.btnModeFree.classList.toggle('active', !isSketch);
+        if (this.el.btnModeSketch) this.el.btnModeSketch.classList.toggle('active', isSketch);
+        if (this.el.buildModeDesc) {
+          this.el.buildModeDesc.textContent = isSketch
+            ? '当前：RailSketch 手绘拟合与桥隧体检（跨湖自动建混凝土高架桥，穿山自动建石砌拱门隧道，并实时测算工程造价）'
+            : '当前：自由光轨（严格绕行湖泊与陡崖，标准单向双光轨）';
+        }
+        this.toast(isSketch ? '✏️ 已切换至 RailSketch 桥隧体检模式' : '⚡ 已切换至自由光轨模式');
+      };
+      if (this.el.btnModeFree) this.el.btnModeFree.addEventListener('click', () => applyBuildModeUI('free'));
+      if (this.el.btnModeSketch) this.el.btnModeSketch.addEventListener('click', () => applyBuildModeUI('railsketch'));
+
+      // 6. 站场参数化扩建按钮（S4 大城市枢纽 6/8/10/12 道，S2 小镇小站 2/3/4 道）
+      document.querySelectorAll('.track-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const stId = btn.dataset.st;
+          const cnt = parseInt(btn.dataset.tracks, 10);
+          const ok = this.app.stationMgr.resizeStation(stId, cnt, this.app.trainMgr);
+          if (ok) {
+            const parent = btn.parentElement;
+            parent.querySelectorAll('.track-pill').forEach((p) => p.classList.remove('active'));
+            btn.classList.add('active');
+            const st = this.app.stationMgr.stations.get(stId);
+            if (st) {
+              const focusZ = st.def.tier === 'hub' ? st.def.z - (cnt - 6) * 2.4 : st.def.z;
+              this.app.camCtrl.focusOn(st.def.x, focusZ, st.def.tier === 'hub' ? 120 : 88);
+              this.toast(`🏗️ ${st.def.name}已参数化扩建至 ${cnt} 股道（雨棚/天桥/咽喉道岔已同步重编）`);
+            }
+            this.refreshDrawer();
+          }
+        });
+      });
+
+      // 7. 底部工具栏
       document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const tool = btn.dataset.tool;
@@ -103,7 +151,7 @@ window.SteamRail = window.SteamRail || {};
         });
       });
 
-      // 6. 建造子选项
+      // 8. 建造子选项
       this.el.btnLaneMode.addEventListener('click', () => {
         const b = this.app.builder;
         b.doubleLane = !b.doubleLane;
@@ -142,7 +190,7 @@ window.SteamRail = window.SteamRail || {};
         this.showTelemetry('请重新点击终点位置', 'neutral');
       });
 
-      // 7. 抽屉开关
+      // 9. 抽屉开关
       const toggleDrawer = () => {
         this.el.drawer.classList.toggle('collapsed');
         const collapsed = this.el.drawer.classList.contains('collapsed');
@@ -151,14 +199,14 @@ window.SteamRail = window.SteamRail || {};
       this.el.drawerToggleHeader.addEventListener('click', toggleDrawer);
       this.el.btnOpenDrawer.addEventListener('click', toggleDrawer);
 
-      // 8. 快捷示范与调度按钮
+      // 10. 快捷示范与调度按钮
       this.el.btnAuto34.addEventListener('click', () => {
         const ok = this.app.stationMgr.autoConnect34();
         if (ok) {
-          this.app.trainMgr.spawnTrain('S3', 'S4', 0x7c4da8, '炭谷-总站 5号');
-          this.app.trainMgr.spawnTrain('S4', 'S3', 0x2d8a8a, '总站-炭谷 6号');
-          this.toast('✓ 已接通 3↔4 双光轨并增发列车，4号总站 6 车道全面运行！');
-          this.el.btnAuto34.textContent = '✓ 3↔4 已接通 (6车道全开)';
+          this.app.trainMgr.spawnTrain('S3', 'S4', 0x7c4da8, '炭谷-总站 9号');
+          this.app.trainMgr.spawnTrain('S4', 'S3', 0x2d8a8a, '总站-炭谷 10号');
+          this.toast('✓ 已接通 3↔4 双光轨并增发列车，星纪总站多股道全向贯通！');
+          this.el.btnAuto34.textContent = '✓ 3↔4 已接通';
           this.refreshStats();
         } else {
           this.toast('3↔4 示范线已经接通');
@@ -166,7 +214,7 @@ window.SteamRail = window.SteamRail || {};
       });
 
       this.el.btnSpawnTrain.addEventListener('click', () => {
-        const pairs = [['S1', 'S4'], ['S2', 'S4'], ['S1', 'S2'], ['S1', 'S3'], ['S3', 'S4']];
+        const pairs = [['S1', 'S4'], ['S2', 'S4'], ['S1', 'S2'], ['S1', 'S3'], ['S2', 'S6'], ['S1', 'S6'], ['S3', 'S4']];
         const pick = pairs[Math.floor(Math.random() * pairs.length)];
         const tr = this.app.trainMgr.spawnTrain(pick[0], pick[1]);
         if (tr) {
@@ -203,12 +251,11 @@ window.SteamRail = window.SteamRail || {};
         const n = this.app.railNet.clearCustomEdges();
         this.app.stationMgr.link34Built = false;
         this.app.stationMgr.guide34Group.visible = true;
-        this.el.btnAuto34.textContent = '✨ 一键接通 3↔4 (满6车道)';
+        this.el.btnAuto34.textContent = '✨ 一键接通 3↔4 干线';
         this.toast(`已清空 ${n} 段自建铁轨`);
         this.refreshStats();
       });
 
-      // ESC 快捷键取消铺轨
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           this.app.builder.cancelStart();
@@ -223,7 +270,6 @@ window.SteamRail = window.SteamRail || {};
       this.el.btnDeviceMode.textContent = mobile ? '💻 切电脑模式' : '📱 切手机模式';
       if (this.app.builder) this.app.builder.isMobileMode = mobile;
 
-      // 桌面端默认展开右侧调度面板，移动端默认折叠以留出最大3D视野
       if (!mobile) {
         this.el.drawer.classList.remove('collapsed');
         this.el.btnDrawerToggle.textContent = '▼';
@@ -265,16 +311,15 @@ window.SteamRail = window.SteamRail || {};
 
     refreshStats() {
       const tCount = this.app.trainMgr.trains.length;
-      const tons = Math.floor(this.app.trainMgr.totalDeliveredTons);
-      const eCount = this.app.railNet.edges.size;
       const shipsOut = this.app.portMgr ? this.app.portMgr.shipsDispatched : 0;
       const flts = this.app.airportMgr ? this.app.airportMgr.flightsCompleted : 0;
-      this.el.stats.textContent = `列车 ${tCount} · 货轮 ${shipsOut}艘 · 航班 ${flts}架次`;
+      const s4 = this.app.stationMgr.stations.get('S4');
+      const hubTracks = s4 ? s4.def.trackCount : 6;
+      this.el.stats.textContent = `列车 ${tCount} · 总站 ${hubTracks}道 · 货轮 ${shipsOut}艘 · 航班 ${flts}架次`;
     }
 
     refreshDrawer() {
       this.refreshStats();
-      // 渲染货运深水港实况卡片
       if (this.el.portStatusBox && this.app.portMgr) {
         const pm = this.app.portMgr;
         this.el.portStatusBox.innerHTML = `
@@ -294,15 +339,14 @@ window.SteamRail = window.SteamRail || {};
           </div>`;
         const c1 = document.getElementById('card-focus-port');
         const c2 = document.getElementById('card-focus-port2');
-        if (c1) c1.onclick = () => this.app.camCtrl.focusOn(-30, 196, 92);
-        if (c2) c2.onclick = () => this.app.camCtrl.focusOn(30, 196, 92);
+        if (c1) c1.onclick = () => this.app.camCtrl.focusOn(-30, 196, 86);
+        if (c2) c2.onclick = () => this.app.camCtrl.focusOn(30, 196, 86);
       }
 
-      // 渲染货运机场航班卡片
       if (this.el.airportStatusBox && this.app.airportMgr) {
         const am = this.app.airportMgr;
         let aHtml = '';
-        am.planes.forEach((pl, idx) => {
+        am.planes.forEach((pl) => {
           aHtml += `
             <div class="info-card" data-focus-air="1">
               <div class="info-card-top">
@@ -314,11 +358,10 @@ window.SteamRail = window.SteamRail || {};
         });
         this.el.airportStatusBox.innerHTML = aHtml;
         this.el.airportStatusBox.querySelectorAll('[data-focus-air]').forEach((el) => {
-          el.onclick = () => this.app.camCtrl.focusOn(34, -28, 108);
+          el.onclick = () => this.app.camCtrl.focusOn(34, -28, 102);
         });
       }
 
-      // 渲染车站仓库卡片
       let stHtml = '';
       this.app.stationMgr.stations.forEach((st) => {
         const occ = new Set(st.platformEdges.filter((e) => e.reservedBy).map((e) => e.platformKey)).size;
@@ -326,12 +369,13 @@ window.SteamRail = window.SteamRail || {};
           const c = CFG.CARGO_TYPES[k];
           return `${c.icon}${c.name} ${Math.floor(st.inventory[k] || 0)}t`;
         }).join(' · ');
-        const badgeCls = st.def.trackCount >= 6 ? 'badge amber' : 'badge';
+        const tierLbl = st.def.tier === 'hub' ? '大枢纽' : (st.def.tier === 'town' ? '小镇站' : '联运站');
+        const badgeCls = st.def.tier === 'hub' ? 'badge amber' : 'badge';
         stHtml += `
           <div class="info-card" data-focus-station="${st.id}">
             <div class="info-card-top">
               <span>${st.def.name}</span>
-              <span class="${badgeCls}">${st.def.trackCount}车道 (占用 ${occ}/${st.def.trackCount})</span>
+              <span class="${badgeCls}">${tierLbl} ${st.def.trackCount}/${st.def.maxTracks}道 (占${occ})</span>
             </div>
             <div class="info-card-sub">仓库库存：${invStr} · 累计装货 ${st.totalLoaded}t</div>
           </div>`;
@@ -341,11 +385,10 @@ window.SteamRail = window.SteamRail || {};
       this.el.stationList.querySelectorAll('[data-focus-station]').forEach((card) => {
         card.addEventListener('click', () => {
           const st = this.app.stationMgr.stations.get(card.dataset.focusStation);
-          if (st) this.app.camCtrl.focusOn(st.def.x, st.def.z, 100);
+          if (st) this.app.camCtrl.focusOn(st.def.x, st.def.z, st.def.tier === 'hub' ? 115 : 88);
         });
       });
 
-      // 渲染列车卡片
       let trHtml = '';
       this.app.trainMgr.trains.forEach((tr) => {
         const cargo = tr.cargoType ? CFG.CARGO_TYPES[tr.cargoType] : null;

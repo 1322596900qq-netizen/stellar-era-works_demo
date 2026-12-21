@@ -1,9 +1,10 @@
 // 全局配置与 Unity 对齐的哑光柔彩调色盘 (CANONICAL_PALETTE)
+// v2.3 参数化分级站场标准（小镇小站 2~4 股道上限 / 大城市枢纽 6~12 股道上限）+ 桥隧参数
 window.SteamRail = window.SteamRail || {};
 
 window.SteamRail.CONFIG = {
   WORLD_SIZE: 480,          // 世界边长 (米)
-  TERRAIN_SEGMENTS: 140,    // 地形网格分辨率
+  TERRAIN_SEGMENTS: 152,    // 地形网格分辨率
   WATER_LEVEL: 0.0,         // 湖泊水面高度
   RAIL_Y_OFFSET: 0.28,      // 轨道高出地面偏移
 
@@ -17,12 +18,27 @@ window.SteamRail.CONFIG = {
   DOUBLE_TRACK_SPACING: 5.2,// 双向并行单向光轨中心距 (米)
   PLATFORM_TRACK_SPACING: 5.2, // 车站多车道站台轨距 (米)
 
+  // 桥隧工程结构参数（RailSketch 模式与示范桥隧线共享）
+  BRIDGE_DECK_Y: 5.2,       // 跨水高架桥轨面标高 (高于水面 5.2m)
+  BRIDGE_PIER_STEP: 16.5,   // 桥墩标准跨径 (米)
+  TUNNEL_COVER_MIN: 3.1,    // 触发隧道洞门的山体覆土高度阈值 (米)
+
+  // 真实世界聚落分级站场与股道上限规范
+  // - 小镇小站 (town): 2~4 股道（上限 4 道：2 条正线到发 + 1~2 条货运/越行线，紧凑站房+水鹤/加水塔）
+  // - 大城市枢纽 (hub): 6~12 股道（上限 12 道：接入 6~10 座周边小站时，按双线走廊 1.5~2 道复用与咽喉交叉冲突临界设计，超出 12 道则由港铁/空铁卫星站分流）
+  // - 联运专站 (intermodal): 2~4 股道（上限 4 道：紧邻码头/机场装卸坪）
+  STATION_TIERS: {
+    town:       { label: '小镇小站',   minTracks: 2, maxTracks: 4,  defaultTracks: 2, allowedTracks: [2, 3, 4],       platformLen: 40 },
+    hub:        { label: '大城市枢纽', minTracks: 6, maxTracks: 12, defaultTracks: 6, allowedTracks: [6, 8, 10, 12],  platformLen: 54 },
+    intermodal: { label: '联运专站',   minTracks: 2, maxTracks: 4,  defaultTracks: 2, allowedTracks: [2, 4],          platformLen: 48 }
+  },
+
   // 火车参数
   TRAIN_BASE_SPEED: 16.5,   // 基准巡航速度 (m/s)
   TRAIN_APPROACH_SPEED: 9.0,// 进站限速 (m/s)
   LOAD_DURATION: 3.6,       // 站台仓库装卸货时间 (秒)
 
-  // Unity 对齐的柔彩哑光调色盘 (Hemisphere 0.55 + Directional 0.76 + ACES 0.94)
+  // Unity 对齐的柔彩哑光调色盘 (Hemisphere 0.58 + Directional 0.82 + ACES 1.0)
   PALETTE: {
     skyBg: 0xcce2ef,
     fogColor: 0xd6e8f2,
@@ -36,55 +52,70 @@ window.SteamRail.CONFIG = {
 
     // 车站与建筑
     plasterIvory: 0xeae5d8,
+    sandstoneWarm: 0xdccbb2,
+    brickWarm: 0xa65845,
     shingleHoney: 0xd6b385,
-    timberWarm: 0x9c7853,
+    slateBlue: 0x45586b,
+    copperPatina: 0x5c8f83,
+    timberWarm: 0x8f6b47,
     stoneCool: 0xb6b4aa,
-    canopyRoof: 0x52677a,
-    warehouseRoof: 0xb86b52,
-    platformDeck: 0xd5d2c8,
+    concreteDeck: 0xc9c7be,
+    steelDark: 0x36414c,
+    canopyRoof: 0x4c6276,
+    canopyGlass: 0xa8d4e8,
+    warehouseRoof: 0xb3644c,
+    platformDeck: 0xd6d3c9,
+    safetyYellow: 0xf0b83a,
 
     // 轨道与单向光轨
-    ballast: 0x8d8b84,
-    sleeper: 0x6f533b,
-    steelRail: 0x4b5560,
+    ballast: 0x8a877f,
+    ballastDark: 0x6f6d66,
+    sleeper: 0x674c36,
+    steelRail: 0x4a5562,
+    steelBright: 0x9aa6b2,
+    bridgeConcrete: 0xc6c4bc,
+    tunnelStone: 0x87837a,
     lightRailCyan: 0x2be0ff,
     lightRailAmber: 0xffb338,
     signalGreen: 0x2ee67a,
     signalRed: 0xff465a,
 
     // 蒸汽机车与货车
-    locoBody: 0x2d343c,
-    locoTrim: 0xc99a42,
+    locoBody: 0x272e36,
+    locoSmokebox: 0x1d2228,
+    locoTrim: 0xd4a448,
     locoRed: 0xb83c38,
-    wagonWood: 0x9e7147,
-    cargoCoal: 0x2b2e33,
-    cargoOre: 0x7b6052,
-    cargoTimber: 0xb38452,
+    wagonWood: 0x9a6d45,
+    wagonSteel: 0x4b5663,
+    cargoCoal: 0x26292e,
+    cargoOre: 0x7e5846,
+    cargoTimber: 0xb6844e,
     cargoGrain: 0xdfb957
   },
 
   CARGO_TYPES: {
-    coal:   { name: '煤炭', color: 0x2b2e33, icon: '⚫' },
-    ore:    { name: '铁矿', color: 0x7b6052, icon: '🪨' },
-    timber: { name: '原木', color: 0xb38452, icon: '🪵' },
-    grain:  { name: '粮食', color: 0xdfb957, icon: '🌾' },
+    coal:      { name: '煤炭',   color: 0x26292e, icon: '⚫' },
+    ore:       { name: '铁矿',   color: 0x7e5846, icon: '🪨' },
+    timber:    { name: '原木',   color: 0xb6844e, icon: '🪵' },
+    grain:     { name: '粮食',   color: 0xdfb957, icon: '🌾' },
     container: { name: '集装箱', color: 0xe8743b, icon: '📦' }
   },
 
-  // 4 座车站布局规划：
-  // S1(北) -> 连接 S2/S3 实现分叉车道 (4车道)
-  // S2(西) -> 镜湖西站 (4车道)
-  // S3(东) -> 炭谷东站 (4车道)
-  // S4(南) -> 连接 S1/S2/S3，共 6 车道站台 (3条路线 × 一进一出)
+  // 6 座分级车站布局规划：
+  // - 小镇小站 (town, 上限 4 道)：S1 苍松北站(4道分叉镇站)、S2 镜湖西站(2道湖畔小站)、S3 炭谷东站(2道矿区小站)
+  // - 大城市枢纽 (hub, 默认 6 道, 实时可扩展至 8/10/12 道)：S4 星纪总站（南侧锁定防碰港口，向北侧平原无缝扩展）
+  // - 联运专站 (intermodal)：S5 货运港口(2道)、S6 空港货运站(2道)
   STATIONS: [
     {
       id: 'S1',
       name: '① 苍松北站',
-      subtitle: '北部分叉枢纽 · 4车道',
+      tier: 'town',
+      subtitle: '小镇分叉站 · 4/4道',
       x: 0,
       z: -118,
-      angle: 0, // 站台沿南北方向 (喉区朝南 +Z)
+      angle: 0,
       trackCount: 4,
+      maxTracks: 4,
       platformLen: 42,
       produces: ['ore', 'timber'],
       demands: ['coal', 'grain'],
@@ -93,12 +124,14 @@ window.SteamRail.CONFIG = {
     {
       id: 'S2',
       name: '② 镜湖西站',
-      subtitle: '西湖粮木港 · 4车道',
+      tier: 'town',
+      subtitle: '湖畔小镇站 · 2/4道',
       x: -132,
       z: 6,
-      angle: Math.PI / 2, // 站台沿东西方向
-      trackCount: 4,
-      platformLen: 40,
+      angle: Math.PI / 2,
+      trackCount: 2,
+      maxTracks: 4,
+      platformLen: 38,
       produces: ['grain', 'timber'],
       demands: ['ore', 'coal'],
       accent: 0x5be38b
@@ -106,12 +139,14 @@ window.SteamRail.CONFIG = {
     {
       id: 'S3',
       name: '③ 炭谷东站',
-      subtitle: '东谷煤矿站 · 4车道',
+      tier: 'town',
+      subtitle: '矿镇小型站 · 2/4道',
       x: 132,
       z: 6,
       angle: Math.PI / 2,
-      trackCount: 4,
-      platformLen: 40,
+      trackCount: 2,
+      maxTracks: 4,
+      platformLen: 38,
       produces: ['coal', 'ore'],
       demands: ['grain', 'timber'],
       accent: 0xff9a4d
@@ -119,12 +154,15 @@ window.SteamRail.CONFIG = {
     {
       id: 'S4',
       name: '④ 星纪总站',
-      subtitle: '南区总枢纽 · 6车道站台',
+      tier: 'hub',
+      subtitle: '大城市枢纽 · 6/12道',
       x: 0,
       z: 132,
-      angle: 0, // 6条平行车道沿南北排列，北端喉区接 1/2/3 站
+      angle: 0,
       trackCount: 6,
-      platformLen: 48,
+      maxTracks: 12,
+      platformLen: 54,
+      expandNorthLockSouthZ: 12.5, // 南缘锁定在 localZ=+12.5 (世界 z=144.5)，扩容至 12 道时向北 (-Z) 平滑生长，绝不侵入 S5 港口
       produces: ['grain', 'coal'],
       demands: ['ore', 'timber', 'coal', 'grain'],
       accent: 0xffcc4d
@@ -132,11 +170,13 @@ window.SteamRail.CONFIG = {
     {
       id: 'S5',
       name: '⑤ 货运港口',
-      subtitle: '港铁联运 · 集装箱深水港',
+      tier: 'intermodal',
+      subtitle: '港铁联运 · 深水港 2道',
       x: 0,
       z: 168,
       angle: 0,
       trackCount: 2,
+      maxTracks: 4,
       platformLen: 52,
       isPortStation: true,
       produces: ['container', 'grain'],
@@ -146,12 +186,14 @@ window.SteamRail.CONFIG = {
     {
       id: 'S6',
       name: '⑥ 空港货运站',
-      subtitle: '空铁联运 · 国际货运机场',
+      tier: 'intermodal',
+      subtitle: '空铁联运 · 货运机场 2道',
       x: 34,
       z: -2,
       angle: 0,
       trackCount: 2,
-      platformLen: 36,
+      maxTracks: 4,
+      platformLen: 38,
       isPortStation: true,
       produces: ['container', 'ore'],
       demands: ['grain', 'coal', 'timber'],
