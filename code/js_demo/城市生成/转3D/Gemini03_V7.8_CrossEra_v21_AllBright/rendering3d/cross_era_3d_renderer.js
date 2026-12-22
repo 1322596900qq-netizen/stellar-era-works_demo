@@ -400,14 +400,19 @@
     };
   }
 
-  function buildRoadStripeMat(bgHex, dashHex, doubleCenter) {
+  function buildRoadStripeMat(bgHex, dashHex, doubleCenter, polyOffsetFactor) {
+    // 256x128 dual-band asphalt texture:
+    //   u in [0.00, 0.50]: full carriageway with curbs + lane markings
+    //   u in [0.50, 1.00]: junction/setback carriageway with curbs + plain asphalt (no center markings)
+    //   u in [0.58, 0.92]: pure asphalt interior for round caps & corner join discs
     const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
+    c.width = 256; c.height = 128;
     const ctx = c.getContext('2d');
     ctx.fillStyle = bgHex;
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(0, 0, 256, 128);
     ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    for (let i = 0; i < 600; i++) ctx.fillRect((i * 37) % 128, (i * 53) % 128, 2, 2);
+    for (let i = 0; i < 1200; i++) ctx.fillRect((i * 37) % 256, (i * 53) % 128, 2, 2);
+    // Left half [0..128]: striped road + curbs
     ctx.fillStyle = '#c8c4bc';
     ctx.fillRect(0, 0, 7, 128);
     ctx.fillRect(121, 0, 7, 128);
@@ -421,61 +426,312 @@
     } else {
       ctx.fillRect(62, 18, 4, 48);
     }
+    // Right half [128..256]: pure intersection/setback asphalt (no curbs cutting across crossings)
+
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.RepeatWrapping;
+    const pof = Number.isFinite(polyOffsetFactor) ? polyOffsetFactor : -3;
     return new THREE.MeshStandardMaterial({
       map: tex, roughness: 0.88, metalness: 0.04,
-      polygonOffset: true, polygonOffsetFactor: -2,
+      polygonOffset: true, polygonOffsetFactor: pof, polygonOffsetUnits: pof,
     });
   }
 
-  function buildPolylineRoadMesh(polylines, halfW, mat, groundY, yOff) {
+  // Preprocess raw streamline polyline:
+  // 1) Merge consecutive points closer than 0.8m (preserving endpoints)
+  // 2) Iteratively remove 180-degree hairpin/switchback spikes where cos(angle) < -0.35
+  function cleanRoadPolyline(rawPts, stats) {
+    if (!rawPts || rawPts.length < 2) return null;
+    const MERGE_DIST = 0.8;
+    const SPIKE_COS = -0.35;
+
+    let pts = [{ x: rawPts[0].x, y: rawPts[0].y }];
+    for (let k = 1; k < rawPts.length; k++) {
+      const p = rawPts[k];
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      const last = pts[pts.length - 1];
+      const d = Math.hypot(p.x - last.x, p.y - last.y);
+      if (d < MERGE_DIST) {
+        if (k === rawPts.length - 1 && pts.length >= 2) {
+          pts[pts.length - 1] = { x: p.x, y: p.y };
+        }
+        if (stats) stats.mergedPts++;
+        continue;
+      }
+      pts.push({ x: p.x, y: p.y });
+    }
+    if (pts.length < 2) return null;
+
+    // Iteratively strip hairpin spikes (cos < -0.35) without straightening normal curves
+    for (let pass = 0; pass < 8 && pts.length >= 3; pass++) {
+      let changed = false;
+      const next = [pts[0]];
+      for (let k = 1; k < pts.length - 1; k++) {
+        const a = next[next.length - 1];
+        const b = pts[k];
+        const c = pts[k + 1];
+        const v1x = b.x - a.x, v1y = b.y - a.y;
+        const v2x = c.x - b.x, v2y = c.y - b.y;
+        const l1 = Math.hypot(v1x, v1y);
+        const l2 = Math.hypot(v2x, v2y);
+        if (l1 < MERGE_DIST) {
+          changed = true;
+          if (stats) stats.mergedPts++;
+          continue;
+        }
+        if (l2 < 1e-4) {
+          changed = true;
+          continue;
+        }
+        const cosA = (v1x * v2x + v1y * v2y) / (l1 * l2);
+        if (cosA < SPIKE_COS) {
+          changed = true;
+          if (stats) stats.spikesRemoved++;
+          continue;
+        }
+        next.push(b);
+      }
+      const tail = pts[pts.length - 1];
+      if (Math.hypot(tail.x - next[next.length - 1].x, tail.y - next[next.length - 1].y) >= 0.25) {
+        next.push(tail);
+      } else if (next.length >= 2) {
+        next[next.length - 1] = tail;
+      }
+      pts = next;
+      if (!changed) break;
+    }
+    return pts.length >= 2 ? pts : null;
+  }
+
+  function _segIntersect2D(ax, ay, bx, by, cx, cy, dx, dy) {
+    const rX = bx - ax, rY = by - ay;
+    const sX = dx - cx, sY = dy - cy;
+    const denom = rX * sY - rY * sX;
+    if (Math.abs(denom) < 1e-6) return -1;
+    const qpx = cx - ax, qpy = cy - ay;
+    const t = (qpx * sY - qpy * sX) / denom;
+    const u = (qpx * rY - qpy * rX) / denom;
+    if (t >= 0.02 && t <= 0.98 && u >= 0.02 && u <= 0.98) return t;
+    return -1;
+  }
+
+  function buildPolylineRoadMesh(polylines, halfW, mat, groundY, yOff, opts) {
     const pos = [], norm = [], uvs = [], idx = [];
     let vOff = 0;
     const MAX_STEP = 10.0;
+    const DISC_SEGS = 12;
+    const setbackMarkings = !!(opts && opts.setbackMarkings);
+    const stats = (opts && opts.stats) || { cleanedLines: 0, spikesRemoved: 0, mergedPts: 0, intersectionsCleared: 0 };
+
+    // 1) Clean all polylines (merge <0.8m + strip cos < -0.35 hairpin spikes)
+    const cleaned = [];
     for (let i = 0; i < polylines.length; i++) {
-      const rawPts = polylines[i];
-      if (!rawPts || rawPts.length < 2) continue;
-      const pts = [rawPts[0]];
-      for (let k = 1; k < rawPts.length; k++) {
-        const a = rawPts[k - 1], b = rawPts[k];
-        const segLen = Math.hypot(b.x - a.x, b.y - a.y);
-        if (segLen < 0.2) continue;
-        const steps = Math.max(1, Math.ceil(segLen / MAX_STEP));
-        for (let s = 1; s <= steps; s++) {
-          const t = s / steps;
-          pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-        }
-      }
-      if (pts.length < 2) continue;
-      let dist = 0;
-      for (let k = 0; k < pts.length; k++) {
-        const p = pts[k];
-        const prev = k > 0 ? pts[k - 1] : p;
-        const next = k < pts.length - 1 ? pts[k + 1] : p;
-        if (k > 0) dist += Math.hypot(p.x - prev.x, p.y - prev.y);
-        let dx = next.x - prev.x, dz = next.y - prev.y;
-        const l = Math.hypot(dx, dz) || 1;
-        dx /= l; dz /= l;
-        const nx = -dz, nz = dx;
-        const lx = p.x + nx * halfW, lz = p.y + nz * halfW;
-        const rx = p.x - nx * halfW, rz = p.y - nz * halfW;
-        const cy = groundY(p.x, p.y);
-        const ly = Math.max(groundY(lx, lz), cy) + yOff;
-        const ry = Math.max(groundY(rx, rz), cy) + yOff;
-        pos.push(lx, ly, lz, rx, ry, rz);
-        norm.push(0, 1, 0, 0, 1, 0);
-        uvs.push(0, dist * 0.08, 1, dist * 0.08);
-        if (k > 0) {
-          const a = vOff + (k - 1) * 2;
-          const b = a + 1, c = a + 2, d = a + 3;
-          idx.push(a, c, b, b, c, d);
-        }
-      }
-      vOff += pts.length * 2;
+      const cp = cleanRoadPolyline(polylines[i], stats);
+      if (cp) cleaned.push(cp);
     }
+    stats.cleanedLines += cleaned.length;
+    if (!cleaned.length) return null;
+
+    // 2) Spatial grid of segments for L1/L2 intersection lane-marking setback
+    const CELL = 45.0;
+    const grid = new Map();
+    const allCrossSegs = [];
+    if (setbackMarkings) {
+      const addSegsToGrid = (lines, segHalfW, groupIdOffset) => {
+        for (let li = 0; li < lines.length; li++) {
+          const pts = lines[li];
+          if (!pts || pts.length < 2) continue;
+          for (let k = 0; k < pts.length - 1; k++) {
+            const a = pts[k], b = pts[k + 1];
+            const segIdx = allCrossSegs.length;
+            allCrossSegs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, hw: segHalfW, lid: groupIdOffset + li });
+            const minX = Math.floor(Math.min(a.x, b.x) / CELL);
+            const maxX = Math.floor(Math.max(a.x, b.x) / CELL);
+            const minY = Math.floor(Math.min(a.y, b.y) / CELL);
+            const maxY = Math.floor(Math.max(a.y, b.y) / CELL);
+            for (let gx = minX; gx <= maxX; gx++) {
+              for (let gy = minY; gy <= maxY; gy++) {
+                const key = gx + ',' + gy;
+                let bucket = grid.get(key);
+                if (!bucket) { bucket = []; grid.set(key, bucket); }
+                bucket.push(segIdx);
+              }
+            }
+          }
+        }
+      };
+      addSegsToGrid(cleaned, halfW, 0);
+      if (opts && Array.isArray(opts.crossLayers)) {
+        for (let ci = 0; ci < opts.crossLayers.length; ci++) {
+          const cl = opts.crossLayers[ci];
+          if (cl && cl.lines && cl.lines.length) {
+            addSegsToGrid(cl.lines, cl.halfW || halfW, (ci + 1) * 100000);
+          }
+        }
+      }
+    }
+
+    // Helper: emit a terrain-conforming 12-sided pure-asphalt disc at (cx, cz)
+    const emitDisc = (cx, cz, yBase) => {
+      const cy0 = groundY(cx, cz);
+      const centerIdx = vOff;
+      pos.push(cx, cy0 + yBase, cz);
+      norm.push(0, 1, 0);
+      uvs.push(0.75, 0.5);
+      vOff++;
+      for (let s = 0; s < DISC_SEGS; s++) {
+        const ang = (s / DISC_SEGS) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const px = cx + ca * halfW;
+        const pz = cz + sa * halfW;
+        const py = Math.max(groundY(px, pz), cy0) + yBase;
+        pos.push(px, py, pz);
+        norm.push(0, 1, 0);
+        uvs.push(0.75 + ca * 0.14, 0.5 + sa * 0.14);
+        vOff++;
+      }
+      for (let s = 0; s < DISC_SEGS; s++) {
+        const i1 = centerIdx + 1 + s;
+        const i2 = centerIdx + 1 + ((s + 1) % DISC_SEGS);
+        // Upward (+Y) winding in XZ plane: (center, next, curr)
+        idx.push(centerIdx, i2, i1);
+      }
+    };
+
+    // Helper: emit one exact-width rectangle sub-segment between (x0,z0) and (x1,z1)
+    const emitQuad = (x0, z0, x1, z1, nx, nz, d0, d1, yBase, plainAsphalt) => {
+      const uL = plainAsphalt ? 0.502 : 0.002;
+      const uR = plainAsphalt ? 0.998 : 0.498;
+      const lx0 = x0 + nx * halfW, lz0 = z0 + nz * halfW;
+      const rx0 = x0 - nx * halfW, rz0 = z0 - nz * halfW;
+      const lx1 = x1 + nx * halfW, lz1 = z1 + nz * halfW;
+      const rx1 = x1 - nx * halfW, rz1 = z1 - nz * halfW;
+      const cy0 = groundY(x0, z0), cy1 = groundY(x1, z1);
+      const ly0 = Math.max(groundY(lx0, lz0), cy0) + yBase;
+      const ry0 = Math.max(groundY(rx0, rz0), cy0) + yBase;
+      const ly1 = Math.max(groundY(lx1, lz1), cy1) + yBase;
+      const ry1 = Math.max(groundY(rx1, rz1), cy1) + yBase;
+      pos.push(
+        lx0, ly0, lz0,
+        rx0, ry0, rz0,
+        lx1, ly1, lz1,
+        rx1, ry1, rz1
+      );
+      norm.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+      uvs.push(uL, d0 * 0.08, uR, d0 * 0.08, uL, d1 * 0.08, uR, d1 * 0.08);
+      idx.push(vOff, vOff + 2, vOff + 1, vOff + 1, vOff + 2, vOff + 3);
+      vOff += 4;
+    };
+
+    // 3) Build exact-width terrain-hugging segments + round caps & round corner joins
+    for (let i = 0; i < cleaned.length; i++) {
+      const pts = cleaned[i];
+      // Deterministic tiny per-polyline micro-lift (0..0.0144m) eliminates same-tier Z-fighting
+      // while staying far below the 0.07m+ inter-tier elevation separation
+      const polyJitter = ((i * 7) % 13) * 0.0012;
+      const segY = yOff + polyJitter;
+      // Round caps/joins sit 0.8mm below their own striped segments to prevent self Z-fighting
+      const discY = segY - 0.0008;
+
+      // Cumulative arc length along cleaned polyline
+      const cumDist = new Float64Array(pts.length);
+      for (let k = 1; k < pts.length; k++) {
+        cumDist[k] = cumDist[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+      }
+      const totalLen = cumDist[pts.length - 1];
+      if (totalLen < 0.25) continue;
+
+      // Compute plain-asphalt setback intervals [s0, s1] along arc length for L1/L2 markings
+      const setbackIntervals = [];
+      if (setbackMarkings) {
+        const endPad = Math.min(totalLen * 0.38, halfW * 1.18);
+        setbackIntervals.push([0, endPad]);
+        setbackIntervals.push([totalLen - endPad, totalLen]);
+
+        // Also suppress markings across mid-segment T/cross intersections
+        const checked = new Set();
+        for (let k = 0; k < pts.length - 1; k++) {
+          const a = pts[k], b = pts[k + 1];
+          const segLen = cumDist[k + 1] - cumDist[k];
+          if (segLen < 0.2) continue;
+          const minX = Math.floor(Math.min(a.x, b.x) / CELL);
+          const maxX = Math.floor(Math.max(a.x, b.x) / CELL);
+          const minY = Math.floor(Math.min(a.y, b.y) / CELL);
+          const maxY = Math.floor(Math.max(a.y, b.y) / CELL);
+          for (let gx = minX; gx <= maxX; gx++) {
+            for (let gy = minY; gy <= maxY; gy++) {
+              const bucket = grid.get(gx + ',' + gy);
+              if (!bucket) continue;
+              for (let bi = 0; bi < bucket.length; bi++) {
+                const sIdx = bucket[bi];
+                const key = (k << 20) ^ sIdx;
+                if (checked.has(key)) continue;
+                checked.add(key);
+                const os = allCrossSegs[sIdx];
+                if (os.lid === i) continue;
+                const t = _segIntersect2D(a.x, a.y, b.x, b.y, os.ax, os.ay, os.bx, os.by);
+                if (t >= 0) {
+                  const crossD = cumDist[k] + t * segLen;
+                  const pad = os.hw + halfW * 0.45;
+                  setbackIntervals.push([Math.max(0, crossD - pad), Math.min(totalLen, crossD + pad)]);
+                  stats.intersectionsCleared++;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      const isInSetback = (dMid) => {
+        for (let si = 0; si < setbackIntervals.length; si++) {
+          const iv = setbackIntervals[si];
+          if (dMid >= iv[0] && dMid <= iv[1]) return true;
+        }
+        return false;
+      };
+
+      // Emit exact-width subdivided rectangles per segment
+      for (let k = 0; k < pts.length - 1; k++) {
+        const a = pts[k], b = pts[k + 1];
+        const dx = b.x - a.x, dz = b.y - a.y;
+        const segLen = Math.hypot(dx, dz);
+        if (segLen < 0.15) continue;
+        const nx = -dz / segLen, nz = dx / segLen;
+        const dStart = cumDist[k], dEnd = cumDist[k + 1];
+
+        // Collect split parameters along [0, 1] for terrain conformance & crisp marking setback edges
+        const splits = [0, 1];
+        const steps = Math.max(1, Math.ceil(segLen / MAX_STEP));
+        for (let s = 1; s < steps; s++) splits.push(s / steps);
+        if (setbackMarkings) {
+          for (let si = 0; si < setbackIntervals.length; si++) {
+            const iv = setbackIntervals[si];
+            if (iv[0] > dStart + 0.05 && iv[0] < dEnd - 0.05) splits.push((iv[0] - dStart) / segLen);
+            if (iv[1] > dStart + 0.05 && iv[1] < dEnd - 0.05) splits.push((iv[1] - dStart) / segLen);
+          }
+        }
+        splits.sort((u, v) => u - v);
+
+        for (let sp = 0; sp < splits.length - 1; sp++) {
+          const t0 = splits[sp], t1 = splits[sp + 1];
+          if (t1 - t0 < 1e-4) continue;
+          const x0 = a.x + dx * t0, z0 = a.y + dz * t0;
+          const x1 = a.x + dx * t1, z1 = a.y + dz * t1;
+          const d0 = dStart + segLen * t0;
+          const d1 = dStart + segLen * t1;
+          const plain = setbackMarkings ? isInSetback((d0 + d1) * 0.5) : false;
+          emitQuad(x0, z0, x1, z1, nx, nz, d0, d1, segY, plain);
+        }
+      }
+
+      // Emit 12-sided terrain-conforming round cap & round corner-join discs at every vertex
+      for (let k = 0; k < pts.length; k++) {
+        emitDisc(pts[k].x, pts[k].y, discY);
+      }
+    }
+
     if (pos.length === 0) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -484,6 +740,7 @@
     g.setIndex(idx);
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
+    m.userData.roadStats = stats;
     return m;
   }
 
@@ -510,7 +767,7 @@
         x1R, groundY(x1R, z1R) + yOff, z1R
       );
       norm.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
-      uvs.push(0, 0, 1, 0, 0, len * 0.09, 1, len * 0.09);
+      uvs.push(0.002, 0, 0.498, 0, 0.002, len * 0.09, 0.498, len * 0.09);
       idx.push(vOff, vOff + 2, vOff + 1, vOff + 1, vOff + 2, vOff + 3);
       vOff += 4;
     }
@@ -614,11 +871,11 @@
       this.medAdapter = { mats: window.MedievalAssets.createMaterials() };
       this.barcelonaMats = createBarcelonaMaterials(this.medAdapter.mats);
       this.modernRoadMats = {
-        oldtown: buildRoadStripeMat('#565b63', 'rgba(235,235,235,0.55)', false),
-        highway: buildRoadStripeMat('#323842', '#e8a838', true),
-        major:   buildRoadStripeMat('#3d434d', '#e4c258', true),
-        arterial:buildRoadStripeMat('#4a505a', '#e6e8ec', false),
-        minor:   buildRoadStripeMat('#5b626c', 'rgba(230,234,238,0.50)', false),
+        oldtown: buildRoadStripeMat('#565b63', 'rgba(235,235,235,0.55)', false, -1),
+        highway: buildRoadStripeMat('#323842', '#e8a838', true, -5),
+        major:   buildRoadStripeMat('#3d434d', '#e4c258', true, -4),
+        arterial:buildRoadStripeMat('#4a505a', '#e6e8ec', false, -3),
+        minor:   buildRoadStripeMat('#5b626c', 'rgba(230,234,238,0.50)', false, -2),
       };
 
       this._initHeroLandmarks();
@@ -839,7 +1096,7 @@
       }
       geo.computeVertexNormals();
 
-      // V7.8: Bake 2048x2048 Terrain Splatmap (Planet-2 natural lush meadow grass + sculpted rocky mountains + sand shoreline)
+      // V7.8.1: Bake 2048x2048 Terrain Splatmap (Planet-2 natural lush meadow grass + sculpted rocky mountains + sand shoreline)
       const SPLAT_SZ = 2048;
       const splatCanvas = document.createElement('canvas');
       splatCanvas.width = SPLAT_SZ;
@@ -1050,7 +1307,7 @@
       skirtMesh.position.y = -2.2;
       this.dynamicGroup.add(skirtMesh);
 
-      // V7.8: Planet-1 Crystal Depth-Graded Turquoise-to-Cerulean Water Map (matches 1000109636.jpg!)
+      // V7.8.1: Planet-1 Crystal Depth-Graded Turquoise-to-Cerulean Water Map (matches 1000109636.jpg!)
       const WAT_SZ = 1024;
       const watCanvas = document.createElement('canvas');
       watCanvas.width = WAT_SZ;
@@ -1184,7 +1441,7 @@
           focus = { x: cx, y: cy, z: cz, type: cType };
         }
 
-        // V7.8: Industrial campus concrete yards/parcels are baked natively into Terrain Splatmap
+        // V7.8.1: Industrial campus concrete yards/parcels are baked natively into Terrain Splatmap
 
         const pool = CAMPUS_POOLS[cType] || CAMPUS_POOLS.petrochemical;
         const bList = cp.buildings || [];
@@ -1300,12 +1557,27 @@
           else modMin.push(pts);
         });
       }
-      const mHwy = buildPolylineRoadMesh(modHwy, 7.6, this.modernRoadMats.highway, groundY, 0.44);
-      const mPerim = buildPolylineRoadMesh(modPerim, 6.4, this.modernRoadMats.major, groundY, 0.38);
-      const mMaj = buildPolylineRoadMesh(modMaj, 5.8, this.modernRoadMats.major, groundY, 0.36);
-      const mArt = buildPolylineRoadMesh(modArt, 3.8, this.modernRoadMats.arterial, groundY, 0.28);
-      const mMin = buildPolylineRoadMesh(modMin, 2.2, this.modernRoadMats.minor, groundY, 0.21);
-      [mHwy, mMaj, mArt, mMin].forEach((m) => { if (m) this.dynamicGroup.add(m); });
+      const roadFixStats = { cleanedLines: 0, spikesRemoved: 0, mergedPts: 0, intersectionsCleared: 0 };
+      const mHwy = buildPolylineRoadMesh(modHwy, 7.6, this.modernRoadMats.highway, groundY, 0.44, {
+        setbackMarkings: true, stats: roadFixStats,
+      });
+      const mPerim = buildPolylineRoadMesh(modPerim, 6.4, this.modernRoadMats.major, groundY, 0.38, {
+        setbackMarkings: true, stats: roadFixStats,
+        crossLayers: [{ lines: modHwy, halfW: 7.6 }, { lines: modMaj, halfW: 5.8 }],
+      });
+      const mMaj = buildPolylineRoadMesh(modMaj, 5.8, this.modernRoadMats.major, groundY, 0.36, {
+        setbackMarkings: true, stats: roadFixStats,
+        crossLayers: [{ lines: modHwy, halfW: 7.6 }, { lines: modPerim, halfW: 6.4 }, { lines: modArt, halfW: 3.8 }],
+      });
+      const mArt = buildPolylineRoadMesh(modArt, 3.8, this.modernRoadMats.arterial, groundY, 0.28, {
+        setbackMarkings: true, stats: roadFixStats,
+        crossLayers: [{ lines: modHwy, halfW: 7.6 }, { lines: modPerim, halfW: 6.4 }, { lines: modMaj, halfW: 5.8 }],
+      });
+      const mMin = buildPolylineRoadMesh(modMin, 2.2, this.modernRoadMats.minor, groundY, 0.21, {
+        setbackMarkings: false, stats: roadFixStats,
+      });
+      this._roadFixStats = roadFixStats;
+      [mHwy, mPerim, mMaj, mArt, mMin].forEach((m) => { if (m) this.dynamicGroup.add(m); });
       // 3) Central Plaza & Compass Mosaic Roundabout
       const medBlocks = sim.builtMedBlocks || [];
       const plazaBlk = medBlocks.find((b) => b.role === 'plaza');
@@ -1738,7 +2010,7 @@
         if (plazaByKind[k]) plazaByKind[k].push(pl);
         else plazaByKind.civic_plaza.push(pl);
       }
-      // V7.8: All zoned plazas & parks are baked natively into the 2048x2048 Terrain Splatmap
+      // V7.8.1: All zoned plazas & parks are baked natively into the 2048x2048 Terrain Splatmap
       // 5) Full 84-Asset Sculta Modern & Industrial Buildings (V4.5.5 Zoned Ring + Multi-Center CBD Intensity)
       const modBldgs = sim.builtModernBuildings || [];
       const scultaLists = {};
@@ -2057,7 +2329,7 @@
         }
       }
 
-      // V7.8: Populate green courtyard trees in slab_moscow residential blocks
+      // V7.8.1: Populate green courtyard trees in slab_moscow residential blocks
       let slabTreeAdded = 0;
       for (let i = 0; i < modBldgs.length && slabTreeAdded < 950; i += 4) {
         const b = modBldgs[i];
@@ -2097,7 +2369,7 @@
       };
 
       this._lastAudit = {
-        version: 'V7.8 (Planet-1 Crystal Water + Planet-2 Meadow Grass & Rocky Mountains + G06 V4.6.1 + G04 LOD0-2)',
+        version: 'V7.8.1 (Planet-1 Crystal Water + Planet-2 Meadow Grass & Rocky Mountains + G06 V4.6.1 + G04 LOD0-2)',
         seed: this.state.seed,
         terrainArchetype: this.state.terrainArchetype,
         townName: (sim.medTown && sim.medTown.name) || 'OldTown',
