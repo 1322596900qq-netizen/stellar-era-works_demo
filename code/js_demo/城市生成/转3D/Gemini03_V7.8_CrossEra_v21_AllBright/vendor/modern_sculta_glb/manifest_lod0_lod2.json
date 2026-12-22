@@ -1,0 +1,2621 @@
+{
+  "version": "v1.0_entity_preserving_lod",
+  "totalBuildings": 84,
+  "summary": {
+    "totalBuildings": 84,
+    "lod0TotalTris": 135738,
+    "lod1TotalTris": 43922,
+    "lod2TotalTris": 25334,
+    "lod1ReductionPct": 67.6,
+    "lod2ReductionPct": 81.3,
+    "entityRetentionPct": 100.0,
+    "buildingsLod1Ge50": 77,
+    "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
+  },
+  "assets": [
+    {
+      "id": "cbd_civic_gallery",
+      "nameZh": "现代艺术与金融地标馆",
+      "subtitleZh": "大跨度悬挑白色屋盖、V型钢柱、镜面水景连桥与肋拱采光天窗",
+      "category": "cbd",
+      "sizeMeters": {
+        "width": 29.2,
+        "depth": 22.4,
+        "height": 18.46
+      },
+      "files": {
+        "lod0": "models/lod0/cbd_civic_gallery.glb",
+        "lod1": "models/lod1/cbd_civic_gallery_lod1.glb",
+        "lod2": "models/lod2/cbd_civic_gallery_lod2.glb",
+        "sculta": "sculta/cbd_civic_gallery.sculta"
+      },
+      "lod": {
+        "lod0Tris": 884,
+        "lod1Tris": 344,
+        "lod2Tris": 212,
+        "lod1ReductionPct": 61.1,
+        "lod2ReductionPct": 76.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 53,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "cbd_high_curtain",
+      "nameZh": "高密度切角幕墙摩天楼",
+      "subtitleZh": "八角切面玻璃幕墙、内退发光空中大堂、屋顶停机坪与双通讯塔",
+      "category": "cbd",
+      "sizeMeters": {
+        "width": 24.8,
+        "depth": 27.2,
+        "height": 76.72
+      },
+      "files": {
+        "lod0": "models/lod0/cbd_high_curtain.glb",
+        "lod1": "models/lod1/cbd_high_curtain_lod1.glb",
+        "lod2": "models/lod2/cbd_high_curtain_lod2.glb",
+        "sculta": "sculta/cbd_high_curtain.sculta"
+      },
+      "lod": {
+        "lod0Tris": 4092,
+        "lod1Tris": 1086,
+        "lod2Tris": 656,
+        "lod1ReductionPct": 73.5,
+        "lod2ReductionPct": 84.0,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 134,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "cbd_mid_terrace",
+      "nameZh": "中密度露台商务办公楼",
+      "subtitleZh": "退台空中花园、古铜遮阳翼片、双层挑高柱廊大堂与屋顶光伏阵列",
+      "category": "cbd",
+      "sizeMeters": {
+        "width": 22.4,
+        "depth": 20.8,
+        "height": 36.45
+      },
+      "files": {
+        "lod0": "models/lod0/cbd_mid_terrace.glb",
+        "lod1": "models/lod1/cbd_mid_terrace_lod1.glb",
+        "lod2": "models/lod2/cbd_mid_terrace_lod2.glb",
+        "sculta": "sculta/cbd_mid_terrace.sculta"
+      },
+      "lod": {
+        "lod0Tris": 4996,
+        "lod1Tris": 1408,
+        "lod2Tris": 762,
+        "lod1ReductionPct": 71.8,
+        "lod2ReductionPct": 84.7,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 184,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "cbd_supertall_twist",
+      "nameZh": "螺旋超高层地标摩天塔",
+      "subtitleZh": "116米旋转收分超高层、外骨骼螺旋钢肋、五重发光空中光环与观景针尖",
+      "category": "cbd",
+      "sizeMeters": {
+        "width": 30.4,
+        "depth": 30.4,
+        "height": 116.82
+      },
+      "files": {
+        "lod0": "models/lod0/cbd_supertall_twist.glb",
+        "lod1": "models/lod1/cbd_supertall_twist_lod1.glb",
+        "lod2": "models/lod2/cbd_supertall_twist_lod2.glb",
+        "sculta": "sculta/cbd_supertall_twist.sculta"
+      },
+      "lod": {
+        "lod0Tris": 7252,
+        "lod1Tris": 1552,
+        "lod2Tris": 649,
+        "lod1ReductionPct": 78.6,
+        "lod2ReductionPct": 91.1,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 35,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "civic_city_hall",
+      "nameZh": "现代市政厅与议会穹顶大厅",
+      "subtitleZh": "庄严石灰岩柱廊对称议会主楼、大跨玻璃采光穹顶、旗杆阵列与礼仪阶梯广场",
+      "category": "civic",
+      "sizeMeters": {
+        "width": 34.8,
+        "depth": 26.8,
+        "height": 28.8
+      },
+      "files": {
+        "lod0": "models/lod0/civic_city_hall.glb",
+        "lod1": "models/lod1/civic_city_hall_lod1.glb",
+        "lod2": "models/lod2/civic_city_hall_lod2.glb",
+        "sculta": "sculta/civic_city_hall.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1554,
+        "lod1Tris": 502,
+        "lod2Tris": 282,
+        "lod1ReductionPct": 67.7,
+        "lod2ReductionPct": 81.9,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 50,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "civic_hospital",
+      "nameZh": "现代都会综合医疗中心",
+      "subtitleZh": "洁白玻璃幕墙门诊病房主楼、醒目红十字急诊雨棚、救护车通道与屋顶直升机停机坪",
+      "category": "civic",
+      "sizeMeters": {
+        "width": 34.6,
+        "depth": 27.5,
+        "height": 28.27
+      },
+      "files": {
+        "lod0": "models/lod0/civic_hospital.glb",
+        "lod1": "models/lod1/civic_hospital_lod1.glb",
+        "lod2": "models/lod2/civic_hospital_lod2.glb",
+        "sculta": "sculta/civic_hospital.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1180,
+        "lod1Tris": 558,
+        "lod2Tris": 448,
+        "lod1ReductionPct": 52.7,
+        "lod2ReductionPct": 62.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "civic_police_fire",
+      "nameZh": "都会警消应急联动指挥站",
+      "subtitleZh": "三连红门消防车库、蓝白警务指挥楼、发光蓝红警示灯带、通讯铁塔与训练塔",
+      "category": "civic",
+      "sizeMeters": {
+        "width": 28.8,
+        "depth": 18.8,
+        "height": 21.55
+      },
+      "files": {
+        "lod0": "models/lod0/civic_police_fire.glb",
+        "lod1": "models/lod1/civic_police_fire_lod1.glb",
+        "lod2": "models/lod2/civic_police_fire_lod2.glb",
+        "sculta": "sculta/civic_police_fire.sculta"
+      },
+      "lod": {
+        "lod0Tris": 304,
+        "lod1Tris": 148,
+        "lod2Tris": 118,
+        "lod1ReductionPct": 51.3,
+        "lod2ReductionPct": 61.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 24,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "civic_school",
+      "nameZh": "现代欧式学院与运动操场",
+      "subtitleZh": "L型红砖与玻璃教学综合楼、大钟塔门廊、中庭绿植与塑胶跑道蓝绿球场",
+      "category": "civic",
+      "sizeMeters": {
+        "width": 34.8,
+        "depth": 26.8,
+        "height": 19.9
+      },
+      "files": {
+        "lod0": "models/lod0/civic_school.glb",
+        "lod1": "models/lod1/civic_school_lod1.glb",
+        "lod2": "models/lod2/civic_school_lod2.glb",
+        "sculta": "sculta/civic_school.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1084,
+        "lod1Tris": 394,
+        "lod2Tris": 212,
+        "lod1ReductionPct": 63.7,
+        "lod2ReductionPct": 80.4,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 56,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "civic_stadium",
+      "nameZh": "都会椭圆形体育竞技场",
+      "subtitleZh": "大跨白色膜结构悬挑环顶、四座高空泛光灯塔、阶梯看台与中央绿茵足球场",
+      "category": "civic",
+      "sizeMeters": {
+        "width": 48.8,
+        "depth": 38.8,
+        "height": 23.4
+      },
+      "files": {
+        "lod0": "models/lod0/civic_stadium.glb",
+        "lod1": "models/lod1/civic_stadium_lod1.glb",
+        "lod2": "models/lod2/civic_stadium_lod2.glb",
+        "sculta": "sculta/civic_stadium.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2124,
+        "lod1Tris": 636,
+        "lod2Tris": 266,
+        "lod1ReductionPct": 70.1,
+        "lod2ReductionPct": 87.5,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "com_cinema_theater",
+      "nameZh": "百老汇巨型灯牌大剧院影院",
+      "subtitleZh": "复古百老汇巨型悬挑灯牌雨棚、高耸竖向剧场霓虹立柱与红毯发光门厅",
+      "category": "commercial",
+      "sizeMeters": {
+        "width": 24.6,
+        "depth": 20.72,
+        "height": 28.05
+      },
+      "files": {
+        "lod0": "models/lod0/com_cinema_theater.glb",
+        "lod1": "models/lod1/com_cinema_theater_lod1.glb",
+        "lod2": "models/lod2/com_cinema_theater_lod2.glb",
+        "sculta": "sculta/com_cinema_theater.sculta"
+      },
+      "lod": {
+        "lod0Tris": 688,
+        "lod1Tris": 288,
+        "lod2Tris": 234,
+        "lod1ReductionPct": 58.1,
+        "lod2ReductionPct": 66.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 35,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "com_cyber_dept_store",
+      "nameZh": "赛博百货与双层外挂霓虹楼",
+      "subtitleZh": "繁华商业街核心百货、全高透明橱窗、多块超醒目赛博青/洋红双面霓虹招牌",
+      "category": "commercial",
+      "sizeMeters": {
+        "width": 27.89,
+        "depth": 21.72,
+        "height": 35.25
+      },
+      "files": {
+        "lod0": "models/lod0/com_cyber_dept_store.glb",
+        "lod1": "models/lod1/com_cyber_dept_store_lod1.glb",
+        "lod2": "models/lod2/com_cyber_dept_store_lod2.glb",
+        "sculta": "sculta/com_cyber_dept_store.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1560,
+        "lod1Tris": 484,
+        "lod2Tris": 204,
+        "lod1ReductionPct": 69.0,
+        "lod2ReductionPct": 86.9,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 27,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "com_high_mall",
+      "nameZh": "裸眼3D旗舰购物中心",
+      "subtitleZh": "拱肋玻璃主中庭、三面环绕3D裸眼巨幕、桶形拱顶天窗与霓虹屋顶塔标",
+      "category": "commercial",
+      "sizeMeters": {
+        "width": 33,
+        "depth": 29.52,
+        "height": 27.17
+      },
+      "files": {
+        "lod0": "models/lod0/com_high_mall.glb",
+        "lod1": "models/lod1/com_high_mall_lod1.glb",
+        "lod2": "models/lod2/com_high_mall_lod2.glb",
+        "sculta": "sculta/com_high_mall.sculta"
+      },
+      "lod": {
+        "lod0Tris": 6072,
+        "lod1Tris": 1324,
+        "lod2Tris": 474,
+        "lod1ReductionPct": 78.2,
+        "lod2ReductionPct": 92.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 62,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "com_hotel_plaza",
+      "nameZh": "都会霓虹皇冠精品酒店",
+      "subtitleZh": "都会繁华商圈高星酒店、发光落客雨棚、香槟金竖向窗格与屋顶巨型发光店标",
+      "category": "commercial",
+      "sizeMeters": {
+        "width": 22.6,
+        "depth": 21.7,
+        "height": 45.65
+      },
+      "files": {
+        "lod0": "models/lod0/com_hotel_plaza.glb",
+        "lod1": "models/lod1/com_hotel_plaza_lod1.glb",
+        "lod2": "models/lod2/com_hotel_plaza_lod2.glb",
+        "sculta": "sculta/com_hotel_plaza.sculta"
+      },
+      "lod": {
+        "lod0Tris": 708,
+        "lod1Tris": 412,
+        "lod2Tris": 326,
+        "lod1ReductionPct": 41.8,
+        "lod2ReductionPct": 54.0,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 41,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "com_low_corner",
+      "nameZh": "街角精品咖啡商铺",
+      "subtitleZh": "切角街角入口、斜坡陶土遮阳篷、霓虹圆形悬挑招牌与外摆咖啡座",
+      "category": "commercial",
+      "sizeMeters": {
+        "width": 13.66,
+        "depth": 11.66,
+        "height": 9.82
+      },
+      "files": {
+        "lod0": "models/lod0/com_low_corner.glb",
+        "lod1": "models/lod1/com_low_corner_lod1.glb",
+        "lod2": "models/lod2/com_low_corner_lod2.glb",
+        "sculta": "sculta/com_low_corner.sculta"
+      },
+      "lod": {
+        "lod0Tris": 684,
+        "lod1Tris": 267,
+        "lod2Tris": 139,
+        "lod1ReductionPct": 61.0,
+        "lod2ReductionPct": 79.7,
+        "distances": [
+          0,
+          210,
+          380
+        ],
+        "entityNodes": 36,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "com_market_hall",
+      "nameZh": "欧式拱顶美食集市大厅",
+      "subtitleZh": "经典欧陆玻璃拱顶美食集市、红砖拱窗、多彩条纹外摆遮阳棚与发光招牌",
+      "category": "commercial",
+      "sizeMeters": {
+        "width": 26.6,
+        "depth": 18.8,
+        "height": 13.35
+      },
+      "files": {
+        "lod0": "models/lod0/com_market_hall.glb",
+        "lod1": "models/lod1/com_market_hall_lod1.glb",
+        "lod2": "models/lod2/com_market_hall_lod2.glb",
+        "sculta": "sculta/com_market_hall.sculta"
+      },
+      "lod": {
+        "lod0Tris": 760,
+        "lod1Tris": 386,
+        "lod2Tris": 304,
+        "lod1ReductionPct": 49.2,
+        "lod2ReductionPct": 60.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "com_mid_mixed",
+      "nameZh": "综合商办与竖向霓虹大厦",
+      "subtitleZh": "双层旗舰临街商铺、凸出玻璃飘窗矩阵、巨型竖向赛博霓虹刀旗招牌",
+      "category": "commercial",
+      "sizeMeters": {
+        "width": 20.4,
+        "depth": 18.1,
+        "height": 23.72
+      },
+      "files": {
+        "lod0": "models/lod0/com_mid_mixed.glb",
+        "lod1": "models/lod1/com_mid_mixed_lod1.glb",
+        "lod2": "models/lod2/com_mid_mixed_lod2.glb",
+        "sculta": "sculta/com_mid_mixed.sculta"
+      },
+      "lod": {
+        "lod0Tris": 732,
+        "lod1Tris": 450,
+        "lod2Tris": 330,
+        "lod1ReductionPct": 38.5,
+        "lod2ReductionPct": 54.9,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 57,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "com_times_megaboard",
+      "nameZh": "时代广场折角LED巨幕大厦",
+      "subtitleZh": "超大L型包裹式高空LED广告大屏、三层错落灯箱、巨型刀旗招牌与钢桁架冠顶",
+      "category": "commercial",
+      "sizeMeters": {
+        "width": 24.01,
+        "depth": 20.5,
+        "height": 46.77
+      },
+      "files": {
+        "lod0": "models/lod0/com_times_megaboard.glb",
+        "lod1": "models/lod1/com_times_megaboard_lod1.glb",
+        "lod2": "models/lod2/com_times_megaboard_lod2.glb",
+        "sculta": "sculta/com_times_megaboard.sculta"
+      },
+      "lod": {
+        "lod0Tris": 336,
+        "lod1Tris": 180,
+        "lod2Tris": 146,
+        "lod1ReductionPct": 46.4,
+        "lod2ReductionPct": 56.5,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ind_agri_silo",
+      "nameZh": "现代谷物筒仓与智能玻璃温室",
+      "subtitleZh": "四联镀锌钢谷物筒仓、提升塔与高架螺旋输送廊、Venlo三连跨水培玻璃温室",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 28.4,
+        "depth": 20.4,
+        "height": 22
+      },
+      "files": {
+        "lod0": "models/lod0/ind_agri_silo.glb",
+        "lod1": "models/lod1/ind_agri_silo_lod1.glb",
+        "lod2": "models/lod2/ind_agri_silo_lod2.glb",
+        "sculta": "sculta/ind_agri_silo.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2748,
+        "lod1Tris": 882,
+        "lod2Tris": 442,
+        "lod1ReductionPct": 67.9,
+        "lod2ReductionPct": 83.9,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 46,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ind_forestry_mill",
+      "nameZh": "林业锯木厂与蒸汽烘干堆场",
+      "subtitleZh": "锯齿天窗木工车间、木屑旋风吸尘管道与筒仓、敞开式板材烘干棚与原木堆垛",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 26.4,
+        "depth": 18.4,
+        "height": 13.2
+      },
+      "files": {
+        "lod0": "models/lod0/ind_forestry_mill.glb",
+        "lod1": "models/lod1/ind_forestry_mill_lod1.glb",
+        "lod2": "models/lod2/ind_forestry_mill_lod2.glb",
+        "sculta": "sculta/ind_forestry_mill.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1100,
+        "lod1Tris": 376,
+        "lod2Tris": 256,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 76.7,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ind_high_logistics",
+      "nameZh": "高密度智能制造与现代研发物流仓",
+      "subtitleZh": "四连卸货月台与防撞柱、悬挑玻璃研发翼楼、天窗光带、光伏矩阵与双冷却塔",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 30.9,
+        "depth": 23.1,
+        "height": 13.05
+      },
+      "files": {
+        "lod0": "models/lod0/ind_high_logistics.glb",
+        "lod1": "models/lod1/ind_high_logistics_lod1.glb",
+        "lod2": "models/lod2/ind_high_logistics_lod2.glb",
+        "sculta": "sculta/ind_high_logistics.sculta"
+      },
+      "lod": {
+        "lod0Tris": 964,
+        "lod1Tris": 350,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 63.7,
+        "lod2ReductionPct": 79.5,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 51,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ind_light_shed_open",
+      "nameZh": "早期半露天轻工木石作坊棚",
+      "subtitleZh": "前期过渡半敞开钢架波纹顶轻工棚、室内工作台、木料石材堆垛与露天装卸坪",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 20.8,
+        "depth": 14.4,
+        "height": 7.81
+      },
+      "files": {
+        "lod0": "models/lod0/ind_light_shed_open.glb",
+        "lod1": "models/lod1/ind_light_shed_open_lod1.glb",
+        "lod2": "models/lod2/ind_light_shed_open_lod2.glb",
+        "sculta": "sculta/ind_light_shed_open.sculta"
+      },
+      "lod": {
+        "lod0Tris": 392,
+        "lod1Tris": 238,
+        "lod2Tris": 202,
+        "lod1ReductionPct": 39.3,
+        "lod2ReductionPct": 48.5,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 30,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ind_light_yard_smithy",
+      "nameZh": "早期半露天农机修造锻造棚",
+      "subtitleZh": "砖柱钢屋架半敞开修造工坊、小型砖砌烟囱炉窑、户外龙门小吊与工具备件堆场",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 20.4,
+        "depth": 14.4,
+        "height": 9.85
+      },
+      "files": {
+        "lod0": "models/lod0/ind_light_yard_smithy.glb",
+        "lod1": "models/lod1/ind_light_yard_smithy_lod1.glb",
+        "lod2": "models/lod2/ind_light_yard_smithy_lod2.glb",
+        "sculta": "sculta/ind_light_yard_smithy.sculta"
+      },
+      "lod": {
+        "lod0Tris": 464,
+        "lod1Tris": 188,
+        "lod2Tris": 120,
+        "lod1ReductionPct": 59.5,
+        "lod2ReductionPct": 74.1,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ind_mining_plant",
+      "nameZh": "矿石初级破碎筛选与料仓",
+      "subtitleZh": "波纹钢破碎车间、旋风除尘器、倾斜钢桁架皮带廊与架空穿行式双矿石筒仓",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 28.4,
+        "depth": 20.88,
+        "height": 24.28
+      },
+      "files": {
+        "lod0": "models/lod0/ind_mining_plant.glb",
+        "lod1": "models/lod1/ind_mining_plant_lod1.glb",
+        "lod2": "models/lod2/ind_mining_plant_lod2.glb",
+        "sculta": "sculta/ind_mining_plant.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1260,
+        "lod1Tris": 466,
+        "lod2Tris": 300,
+        "lod1ReductionPct": 63.0,
+        "lod2ReductionPct": 76.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 34,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ind_oil_refinery",
+      "nameZh": "原油常减压分馏炼油装置",
+      "subtitleZh": "精馏催化双塔配环形检修平台、球形LPG储罐、架空管廊、原油罐区与燃烧火炬塔",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 28.4,
+        "depth": 22.4,
+        "height": 32.5
+      },
+      "files": {
+        "lod0": "models/lod0/ind_oil_refinery.glb",
+        "lod1": "models/lod1/ind_oil_refinery_lod1.glb",
+        "lod2": "models/lod2/ind_oil_refinery_lod2.glb",
+        "sculta": "sculta/ind_oil_refinery.sculta"
+      },
+      "lod": {
+        "lod0Tris": 6012,
+        "lod1Tris": 1416,
+        "lod2Tris": 540,
+        "lod1ReductionPct": 76.4,
+        "lod2ReductionPct": 91.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 47,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "park_conservatory",
+      "nameZh": "中央公园植物玻璃温室",
+      "subtitleZh": "优化轻量化钢肋拱顶玻璃花房、中央八角棕榈穹顶、古铜尖顶与热带绿植景观",
+      "category": "park",
+      "sizeMeters": {
+        "width": 24.4,
+        "depth": 16.4,
+        "height": 16.7
+      },
+      "files": {
+        "lod0": "models/lod0/park_conservatory.glb",
+        "lod1": "models/lod1/park_conservatory_lod1.glb",
+        "lod2": "models/lod2/park_conservatory_lod2.glb",
+        "sculta": "sculta/park_conservatory.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2132,
+        "lod1Tris": 742,
+        "lod2Tris": 422,
+        "lod1ReductionPct": 65.2,
+        "lod2ReductionPct": 80.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 58,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "park_fountain_plaza",
+      "nameZh": "中心公园雕塑喷泉广场",
+      "subtitleZh": "优化轻量化八角阶梯花岗岩广场、交错古铜拉丝钢拱门雕塑与环绕喷泉水景",
+      "category": "park",
+      "sizeMeters": {
+        "width": 16.4,
+        "depth": 16.4,
+        "height": 7.7
+      },
+      "files": {
+        "lod0": "models/lod0/park_fountain_plaza.glb",
+        "lod1": "models/lod1/park_fountain_plaza_lod1.glb",
+        "lod2": "models/lod2/park_fountain_plaza_lod2.glb",
+        "sculta": "sculta/park_fountain_plaza.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1864,
+        "lod1Tris": 498,
+        "lod2Tris": 245,
+        "lod1ReductionPct": 73.3,
+        "lod2ReductionPct": 86.9,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 31,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "park_pavilion",
+      "nameZh": "现代滨水观景亭与阶梯剧场",
+      "subtitleZh": "漂浮折纸白色屋顶、雪松木格栅屏风、滨水台阶看台与暖光地脚灯柱",
+      "category": "park",
+      "sizeMeters": {
+        "width": 16.4,
+        "depth": 12.2,
+        "height": 6.94
+      },
+      "files": {
+        "lod0": "models/lod0/park_pavilion.glb",
+        "lod1": "models/lod1/park_pavilion_lod1.glb",
+        "lod2": "models/lod2/park_pavilion_lod2.glb",
+        "sculta": "sculta/park_pavilion.sculta"
+      },
+      "lod": {
+        "lod0Tris": 988,
+        "lod1Tris": 324,
+        "lod2Tris": 166,
+        "lod1ReductionPct": 67.2,
+        "lod2ReductionPct": 83.2,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 43,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ped_arcade_block",
+      "nameZh": "步行街骑楼连廊精品街楼",
+      "subtitleZh": "通廊柱列与玻璃防雨棚、暖光吊灯、二层外摆木露台与陶板立面",
+      "category": "pedestrian",
+      "sizeMeters": {
+        "width": 22.6,
+        "depth": 14.8,
+        "height": 16.41
+      },
+      "files": {
+        "lod0": "models/lod0/ped_arcade_block.glb",
+        "lod1": "models/lod1/ped_arcade_block_lod1.glb",
+        "lod2": "models/lod2/ped_arcade_block_lod2.glb",
+        "sculta": "sculta/ped_arcade_block.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1292,
+        "lod1Tris": 508,
+        "lod2Tris": 264,
+        "lod1ReductionPct": 60.7,
+        "lod2ReductionPct": 79.6,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 67,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ped_night_bazaar_row",
+      "nameZh": "繁华夜市霓虹摊铺美食长廊",
+      "subtitleZh": "四联特色街头餐饮与潮玩精品摊铺、大号彩色霓虹灯箱、遮阳篷与暖光外摆餐桌",
+      "category": "pedestrian",
+      "sizeMeters": {
+        "width": 22.6,
+        "depth": 12.8,
+        "height": 12.46
+      },
+      "files": {
+        "lod0": "models/lod0/ped_night_bazaar_row.glb",
+        "lod1": "models/lod1/ped_night_bazaar_row_lod1.glb",
+        "lod2": "models/lod2/ped_night_bazaar_row_lod2.glb",
+        "sculta": "sculta/ped_night_bazaar_row.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1276,
+        "lod1Tris": 462,
+        "lod2Tris": 310,
+        "lod1ReductionPct": 63.8,
+        "lod2ReductionPct": 75.7,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 42,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ped_plaza_kiosk",
+      "nameZh": "步行街地铁入口与数字信息亭",
+      "subtitleZh": "优化轻量化钢肋玻璃扶梯雨棚、发光地铁拱圈、双面数字导视立柱与木坐凳",
+      "category": "pedestrian",
+      "sizeMeters": {
+        "width": 12.4,
+        "depth": 8.4,
+        "height": 6.33
+      },
+      "files": {
+        "lod0": "models/lod0/ped_plaza_kiosk.glb",
+        "lod1": "models/lod1/ped_plaza_kiosk_lod1.glb",
+        "lod2": "models/lod2/ped_plaza_kiosk_lod2.glb",
+        "sculta": "sculta/ped_plaza_kiosk.sculta"
+      },
+      "lod": {
+        "lod0Tris": 900,
+        "lod1Tris": 288,
+        "lod2Tris": 140,
+        "lod1ReductionPct": 68.0,
+        "lod2ReductionPct": 84.4,
+        "distances": [
+          0,
+          210,
+          380
+        ],
+        "entityNodes": 27,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ped_red_steps_stage",
+      "nameZh": "时代广场红阶看台与演艺舞台",
+      "subtitleZh": "致敬纽约时代广场经典发光红宝石阶梯看台、下部票务玻璃亭与街头演艺舞台",
+      "category": "pedestrian",
+      "sizeMeters": {
+        "width": 18.6,
+        "depth": 16.6,
+        "height": 6.79
+      },
+      "files": {
+        "lod0": "models/lod0/ped_red_steps_stage.glb",
+        "lod1": "models/lod1/ped_red_steps_stage_lod1.glb",
+        "lod2": "models/lod2/ped_red_steps_stage_lod2.glb",
+        "sculta": "sculta/ped_red_steps_stage.sculta"
+      },
+      "lod": {
+        "lod0Tris": 392,
+        "lod1Tris": 146,
+        "lod2Tris": 84,
+        "lod1ReductionPct": 62.8,
+        "lod2ReductionPct": 78.6,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ped_skybridge_arch",
+      "nameZh": "步行街跨街霓虹天桥牌楼",
+      "subtitleZh": "横跨商业步行主街的双层玻璃观景天桥、双侧巨型跨街LED霓虹招牌与发光门拱",
+      "category": "pedestrian",
+      "sizeMeters": {
+        "width": 26.4,
+        "depth": 5.78,
+        "height": 19.8
+      },
+      "files": {
+        "lod0": "models/lod0/ped_skybridge_arch.glb",
+        "lod1": "models/lod1/ped_skybridge_arch_lod1.glb",
+        "lod2": "models/lod2/ped_skybridge_arch_lod2.glb",
+        "sculta": "sculta/ped_skybridge_arch.sculta"
+      },
+      "lod": {
+        "lod0Tris": 432,
+        "lod1Tris": 204,
+        "lod2Tris": 156,
+        "lod1ReductionPct": 52.8,
+        "lod2ReductionPct": 63.9,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 26,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "ped_times_tower",
+      "nameZh": "时代广场级媒体幕墙塔楼",
+      "subtitleZh": "升级四面巨型霓虹刀旗、多层LED巨幕、检修钢马道与新年水晶球倒计时桅杆",
+      "category": "pedestrian",
+      "sizeMeters": {
+        "width": 20.1,
+        "depth": 17.6,
+        "height": 46.6
+      },
+      "files": {
+        "lod0": "models/lod0/ped_times_tower.glb",
+        "lod1": "models/lod1/ped_times_tower_lod1.glb",
+        "lod2": "models/lod2/ped_times_tower_lod2.glb",
+        "sculta": "sculta/ped_times_tower.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1304,
+        "lod1Tris": 460,
+        "lod2Tris": 293,
+        "lod1ReductionPct": 64.7,
+        "lod2ReductionPct": 77.5,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 73,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_high_point_tower",
+      "nameZh": "四档·20层切角冬景花园点塔",
+      "subtitleZh": "20层欧陆高层点式公寓、四角全景玻璃冬景阳台、暖石竖向肋柱与屋顶会所",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 20.8,
+        "depth": 20.8,
+        "height": 69
+      },
+      "files": {
+        "lod0": "models/lod0/res_high_point_tower.glb",
+        "lod1": "models/lod1/res_high_point_tower_lod1.glb",
+        "lod2": "models/lod2/res_high_point_tower_lod2.glb",
+        "sculta": "sculta/res_high_point_tower.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1552,
+        "lod1Tris": 650,
+        "lod2Tris": 514,
+        "lod1ReductionPct": 58.1,
+        "lod2ReductionPct": 66.9,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 80,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_high_tower",
+      "nameZh": "四档·现代裙房住宅塔楼",
+      "subtitleZh": "16层花园会所裙房、十字平面环绕飘板阳台、香槟金竖向脊柱与顶层复式",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 22.4,
+        "depth": 24.6,
+        "height": 60.95
+      },
+      "files": {
+        "lod0": "models/lod0/res_high_tower.glb",
+        "lod1": "models/lod1/res_high_tower_lod1.glb",
+        "lod2": "models/lod2/res_high_tower_lod2.glb",
+        "sculta": "sculta/res_high_tower.sculta"
+      },
+      "lod": {
+        "lod0Tris": 3180,
+        "lod1Tris": 778,
+        "lod2Tris": 476,
+        "lod1ReductionPct": 75.5,
+        "lod2ReductionPct": 85.0,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 105,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_high_twin_slab",
+      "nameZh": "四档·16层双核空中花园板塔",
+      "subtitleZh": "16层现代市民高密住宅、10层挑空空中花园连廊、对称暖砖玻璃双翼",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 28.6,
+        "depth": 18.4,
+        "height": 55.28
+      },
+      "files": {
+        "lod0": "models/lod0/res_high_twin_slab.glb",
+        "lod1": "models/lod1/res_high_twin_slab_lod1.glb",
+        "lod2": "models/lod2/res_high_twin_slab_lod2.glb",
+        "sculta": "sculta/res_high_twin_slab.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1920,
+        "lod1Tris": 636,
+        "lod2Tris": 396,
+        "lod1ReductionPct": 66.9,
+        "lod2ReductionPct": 79.4,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 136,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_low_cottage_yard",
+      "nameZh": "一档·欧式带院花园平房",
+      "subtitleZh": "1层人字坡屋顶平房、宽裕私家草坪院落、木栅栏、露台与工具花房",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 16.8,
+        "depth": 14.8,
+        "height": 7.69
+      },
+      "files": {
+        "lod0": "models/lod0/res_low_cottage_yard.glb",
+        "lod1": "models/lod1/res_low_cottage_yard_lod1.glb",
+        "lod2": "models/lod2/res_low_cottage_yard_lod2.glb",
+        "sculta": "sculta/res_low_cottage_yard.sculta"
+      },
+      "lod": {
+        "lod0Tris": 732,
+        "lod1Tris": 254,
+        "lod2Tris": 160,
+        "lod1ReductionPct": 65.3,
+        "lod2ReductionPct": 78.1,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_low_semi_detached",
+      "nameZh": "一档·伦敦双拼花园洋房",
+      "subtitleZh": "2层经典对称红砖双拼、凸窗门厅、双人字山墙屋顶与前后草坪庭院",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 16.6,
+        "depth": 14.6,
+        "height": 10.63
+      },
+      "files": {
+        "lod0": "models/lod0/res_low_semi_detached.glb",
+        "lod1": "models/lod1/res_low_semi_detached_lod1.glb",
+        "lod2": "models/lod2/res_low_semi_detached_lod2.glb",
+        "sculta": "sculta/res_low_semi_detached.sculta"
+      },
+      "lod": {
+        "lod0Tris": 700,
+        "lod1Tris": 266,
+        "lod2Tris": 180,
+        "lod1ReductionPct": 62.0,
+        "lod2ReductionPct": 74.3,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_low_villa",
+      "nameZh": "一档·现代极简泳池独栋",
+      "subtitleZh": "白色悬挑主卧体块、雪松木格栅、私家无边泳池、车棚廊架与屋顶光伏",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 14.4,
+        "depth": 12.65,
+        "height": 9.15
+      },
+      "files": {
+        "lod0": "models/lod0/res_low_villa.glb",
+        "lod1": "models/lod1/res_low_villa_lod1.glb",
+        "lod2": "models/lod2/res_low_villa_lod2.glb",
+        "sculta": "sculta/res_low_villa.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1096,
+        "lod1Tris": 364,
+        "lod2Tris": 192,
+        "lod1ReductionPct": 66.8,
+        "lod2ReductionPct": 82.5,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 61,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_mid_courtyard",
+      "nameZh": "三档·现代错层阳台公寓",
+      "subtitleZh": "6层红砖与暖石材基座、错落悬挑玻璃阳台、木质吊顶与屋顶花园廊架",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 22.4,
+        "depth": 20.25,
+        "height": 26.83
+      },
+      "files": {
+        "lod0": "models/lod0/res_mid_courtyard.glb",
+        "lod1": "models/lod1/res_mid_courtyard_lod1.glb",
+        "lod2": "models/lod2/res_mid_courtyard_lod2.glb",
+        "sculta": "sculta/res_mid_courtyard.sculta"
+      },
+      "lod": {
+        "lod0Tris": 3720,
+        "lod1Tris": 882,
+        "lod2Tris": 464,
+        "lod1ReductionPct": 76.3,
+        "lod2ReductionPct": 87.5,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 128,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_mid_courtyard_u",
+      "nameZh": "三档·柏林维也纳U型围合院楼",
+      "subtitleZh": "6层围合式街区住宅、内部静谧绿植中庭花园、陶土与灰石韵律窗带",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 26.6,
+        "depth": 22.6,
+        "height": 21.65
+      },
+      "files": {
+        "lod0": "models/lod0/res_mid_courtyard_u.glb",
+        "lod1": "models/lod1/res_mid_courtyard_u_lod1.glb",
+        "lod2": "models/lod2/res_mid_courtyard_u_lod2.glb",
+        "sculta": "sculta/res_mid_courtyard_u.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2528,
+        "lod1Tris": 846,
+        "lod2Tris": 468,
+        "lod1ReductionPct": 66.5,
+        "lod2ReductionPct": 81.5,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 176,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_mid_euro_slab",
+      "nameZh": "三档·欧陆市民板式住宅楼",
+      "subtitleZh": "7层耐看欧陆日常板楼、暖砖配浅灰墙板、嵌入式通长阳台与双楼梯间屋顶",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 26.6,
+        "depth": 16,
+        "height": 26.23
+      },
+      "files": {
+        "lod0": "models/lod0/res_mid_euro_slab.glb",
+        "lod1": "models/lod1/res_mid_euro_slab_lod1.glb",
+        "lod2": "models/lod2/res_mid_euro_slab_lod2.glb",
+        "sculta": "sculta/res_mid_euro_slab.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1572,
+        "lod1Tris": 502,
+        "lod2Tris": 294,
+        "lod1ReductionPct": 68.1,
+        "lod2ReductionPct": 81.3,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 131,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_mid_paris_haussmann",
+      "nameZh": "三档·巴黎奥斯曼石灰岩公寓",
+      "subtitleZh": "6层奶油石灰岩立面、首层商铺拱廊、贯通铁艺阳台、灰锌孟莎坡屋顶与老虎窗",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 24.8,
+        "depth": 16.6,
+        "height": 24.25
+      },
+      "files": {
+        "lod0": "models/lod0/res_mid_paris_haussmann.glb",
+        "lod1": "models/lod1/res_mid_paris_haussmann_lod1.glb",
+        "lod2": "models/lod2/res_mid_paris_haussmann_lod2.glb",
+        "sculta": "sculta/res_mid_paris_haussmann.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2004,
+        "lod1Tris": 882,
+        "lod2Tris": 526,
+        "lod1ReductionPct": 56.0,
+        "lod2ReductionPct": 73.8,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 163,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_row_london_terrace",
+      "nameZh": "二档·伦敦乔治亚联排街屋",
+      "subtitleZh": "3层经典四户联排砖屋、白色柱廊门廊、铁艺前院栏杆与阁楼老虎窗",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 18.6,
+        "depth": 12.6,
+        "height": 14.6
+      },
+      "files": {
+        "lod0": "models/lod0/res_row_london_terrace.glb",
+        "lod1": "models/lod1/res_row_london_terrace_lod1.glb",
+        "lod2": "models/lod2/res_row_london_terrace_lod2.glb",
+        "sculta": "sculta/res_row_london_terrace.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1372,
+        "lod1Tris": 548,
+        "lod2Tris": 326,
+        "lod1ReductionPct": 60.1,
+        "lod2ReductionPct": 76.2,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 101,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "res_row_modern_townhouse",
+      "nameZh": "二档·现代退台联排排屋",
+      "subtitleZh": "4层三户现代暖石灰与红砖联排、错层挑檐阳台、木格栅遮阳与屋顶露台",
+      "category": "residential",
+      "sizeMeters": {
+        "width": 18.6,
+        "depth": 13.5,
+        "height": 15.72
+      },
+      "files": {
+        "lod0": "models/lod0/res_row_modern_townhouse.glb",
+        "lod1": "models/lod1/res_row_modern_townhouse_lod1.glb",
+        "lod2": "models/lod2/res_row_modern_townhouse_lod2.glb",
+        "sculta": "sculta/res_row_modern_townhouse.sculta"
+      },
+      "lod": {
+        "lod0Tris": 756,
+        "lod1Tris": 290,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 61.6,
+        "lod2ReductionPct": 73.8,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 63,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_ai_datacenter",
+      "nameZh": "智算超算中心与液冷TPU算力集群",
+      "subtitleZh": "暗夜黑曜石百叶散热主机楼、青色数据光环、四联大型闭式液冷塔与卫星光通信天线",
+      "category": "tech_hitech",
+      "sizeMeters": {
+        "width": 34.6,
+        "depth": 24.6,
+        "height": 22.58
+      },
+      "files": {
+        "lod0": "models/lod0/tech_ai_datacenter.glb",
+        "lod1": "models/lod1/tech_ai_datacenter_lod1.glb",
+        "lod2": "models/lod2/tech_ai_datacenter_lod2.glb",
+        "sculta": "sculta/tech_ai_datacenter.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1600,
+        "lod1Tris": 502,
+        "lod2Tris": 283,
+        "lod1ReductionPct": 68.6,
+        "lod2ReductionPct": 82.3,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 52,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_air_separator",
+      "nameZh": "深冷空气分离制氧制氮冷箱",
+      "subtitleZh": "28米高耸不锈钢深冷精馏冷箱、分子筛纯化器、液氧液氮双大球罐与空压机房",
+      "category": "tech_petrochem",
+      "sizeMeters": {
+        "width": 26.68,
+        "depth": 20.4,
+        "height": 26.2
+      },
+      "files": {
+        "lod0": "models/lod0/tech_air_separator.glb",
+        "lod1": "models/lod1/tech_air_separator_lod1.glb",
+        "lod2": "models/lod2/tech_air_separator_lod2.glb",
+        "sculta": "sculta/tech_air_separator.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1132,
+        "lod1Tris": 378,
+        "lod2Tris": 186,
+        "lod1ReductionPct": 66.6,
+        "lod2ReductionPct": 83.6,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 29,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_aircraft_hangar",
+      "nameZh": "大跨拱顶干线客机总装机库与塔台",
+      "subtitleZh": "蓝钢肋桶形拱顶大机库、对开黄色巨门、正在滑出停机坪的双发喷气客机与试飞空管塔台",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 44.6,
+        "depth": 32.6,
+        "height": 25.65
+      },
+      "files": {
+        "lod0": "models/lod0/tech_aircraft_hangar.glb",
+        "lod1": "models/lod1/tech_aircraft_hangar_lod1.glb",
+        "lod2": "models/lod2/tech_aircraft_hangar_lod2.glb",
+        "sculta": "sculta/tech_aircraft_hangar.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1088,
+        "lod1Tris": 436,
+        "lod2Tris": 258,
+        "lod1ReductionPct": 59.9,
+        "lod2ReductionPct": 76.3,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 31,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_auto_assembly",
+      "nameZh": "二级自动化新能源整车超级工厂",
+      "subtitleZh": "巨型整车自动化总装车间、独立涂装烘干翼楼配双空中车身连廊、质检龙门与整车发运坪",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 42.6,
+        "depth": 28.6,
+        "height": 19.05
+      },
+      "files": {
+        "lod0": "models/lod0/tech_auto_assembly.glb",
+        "lod1": "models/lod1/tech_auto_assembly_lod1.glb",
+        "lod2": "models/lod2/tech_auto_assembly_lod2.glb",
+        "sculta": "sculta/tech_auto_assembly.sculta"
+      },
+      "lod": {
+        "lod0Tris": 720,
+        "lod1Tris": 458,
+        "lod2Tris": 416,
+        "lod1ReductionPct": 36.4,
+        "lod2ReductionPct": 42.2,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_blast_furnace",
+      "nameZh": "大型高炉炼铁与三座热风炉",
+      "subtitleZh": "34米重型高炉炉体钢架、三座圆柱球顶考珀热风炉、倾斜上料斜桥、重力除尘与出铁场",
+      "category": "tech_mining",
+      "sizeMeters": {
+        "width": 29.44,
+        "depth": 22.6,
+        "height": 33.95
+      },
+      "files": {
+        "lod0": "models/lod0/tech_blast_furnace.glb",
+        "lod1": "models/lod1/tech_blast_furnace_lod1.glb",
+        "lod2": "models/lod2/tech_blast_furnace_lod2.glb",
+        "sculta": "sculta/tech_blast_furnace.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1600,
+        "lod1Tris": 544,
+        "lod2Tris": 262,
+        "lod1ReductionPct": 66.0,
+        "lod2ReductionPct": 83.6,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_bulk_logistics",
+      "nameZh": "二级自动化散料储罐分拣物流枢纽",
+      "subtitleZh": "四联大型散料筒仓、三联工业液罐、高架封闭分拣皮带廊、四车道雨棚月台与集装箱堆场",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 38.6,
+        "depth": 26.6,
+        "height": 17.95
+      },
+      "files": {
+        "lod0": "models/lod0/tech_bulk_logistics.glb",
+        "lod1": "models/lod1/tech_bulk_logistics_lod1.glb",
+        "lod2": "models/lod2/tech_bulk_logistics_lod2.glb",
+        "sculta": "sculta/tech_bulk_logistics.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2476,
+        "lod1Tris": 840,
+        "lod2Tris": 458,
+        "lod1ReductionPct": 66.1,
+        "lod2ReductionPct": 81.5,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 41,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_cement_kiln",
+      "nameZh": "新型干法回转窑水泥厂",
+      "subtitleZh": "28米多级旋风预热塔、大倾角钢制回转窑筒体、三联水泥散装熟料筒仓与除尘收尘器",
+      "category": "tech_mining",
+      "sizeMeters": {
+        "width": 34.6,
+        "depth": 18.6,
+        "height": 27.4
+      },
+      "files": {
+        "lod0": "models/lod0/tech_cement_kiln.glb",
+        "lod1": "models/lod1/tech_cement_kiln_lod1.glb",
+        "lod2": "models/lod2/tech_cement_kiln_lod2.glb",
+        "sculta": "sculta/tech_cement_kiln.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1676,
+        "lod1Tris": 564,
+        "lod2Tris": 330,
+        "lod1ReductionPct": 66.3,
+        "lod2ReductionPct": 80.3,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_chem_acid_ammonia",
+      "nameZh": "硫酸合成氨与氮肥联合化工塔",
+      "subtitleZh": "高压合成氨反应器塔、双吸收酸洗塔、催化转化器、防腐蚀酸储罐群与管廊系统",
+      "category": "tech_petrochem",
+      "sizeMeters": {
+        "width": 30.4,
+        "depth": 22.4,
+        "height": 28.05
+      },
+      "files": {
+        "lod0": "models/lod0/tech_chem_acid_ammonia.glb",
+        "lod1": "models/lod1/tech_chem_acid_ammonia_lod1.glb",
+        "lod2": "models/lod2/tech_chem_acid_ammonia_lod2.glb",
+        "sculta": "sculta/tech_chem_acid_ammonia.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1700,
+        "lod1Tris": 498,
+        "lod2Tris": 256,
+        "lod1ReductionPct": 70.7,
+        "lod2ReductionPct": 84.9,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 27,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_coke_oven",
+      "nameZh": "炼焦炉组与熄焦塔化产回收",
+      "subtitleZh": "八联耐火砖炭化室焦炉、装煤储煤塔、推焦机轨道、白色木质熄焦塔与煤气回收烟囱",
+      "category": "tech_mining",
+      "sizeMeters": {
+        "width": 30.4,
+        "depth": 18.4,
+        "height": 22.45
+      },
+      "files": {
+        "lod0": "models/lod0/tech_coke_oven.glb",
+        "lod1": "models/lod1/tech_coke_oven_lod1.glb",
+        "lod2": "models/lod2/tech_coke_oven_lod2.glb",
+        "sculta": "sculta/tech_coke_oven.sculta"
+      },
+      "lod": {
+        "lod0Tris": 816,
+        "lod1Tris": 326,
+        "lod2Tris": 238,
+        "lod1ReductionPct": 60.0,
+        "lod2ReductionPct": 70.8,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 48,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_copper_electrolysis",
+      "nameZh": "电解铜精炼与阳极泥回收厂",
+      "subtitleZh": "大跨电解精炼主厂房、三联大型直流整流变压器、硫酸电解液储罐与精铜板堆场",
+      "category": "tech_mining",
+      "sizeMeters": {
+        "width": 30.4,
+        "depth": 20.4,
+        "height": 16.4
+      },
+      "files": {
+        "lod0": "models/lod0/tech_copper_electrolysis.glb",
+        "lod1": "models/lod1/tech_copper_electrolysis_lod1.glb",
+        "lod2": "models/lod2/tech_copper_electrolysis_lod2.glb",
+        "sculta": "sculta/tech_copper_electrolysis.sculta"
+      },
+      "lod": {
+        "lod0Tris": 652,
+        "lod1Tris": 262,
+        "lod2Tris": 176,
+        "lod1ReductionPct": 59.8,
+        "lod2ReductionPct": 73.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 35,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_desalination",
+      "nameZh": "沿海反渗透海水淡化与盐水厂",
+      "subtitleZh": "海水取水预处理池、高密度反渗透压力膜车间、三大淡水储水罐与浓盐水回输管廊",
+      "category": "tech_water",
+      "sizeMeters": {
+        "width": 30.4,
+        "depth": 20.4,
+        "height": 14.2
+      },
+      "files": {
+        "lod0": "models/lod0/tech_desalination.glb",
+        "lod1": "models/lod1/tech_desalination_lod1.glb",
+        "lod2": "models/lod2/tech_desalination_lod2.glb",
+        "sculta": "sculta/tech_desalination.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1568,
+        "lod1Tris": 480,
+        "lod2Tris": 252,
+        "lod1ReductionPct": 69.4,
+        "lod2ReductionPct": 83.9,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 25,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_engine_foundry",
+      "nameZh": "重型冲压与精密数控动力总成厂",
+      "subtitleZh": "高跨液压冲压车间、四跨锯齿天窗CNC机加翼、试车台消音排烟管、铁屑旋风料仓与钢卷堆场",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 34.6,
+        "depth": 24.6,
+        "height": 16.45
+      },
+      "files": {
+        "lod0": "models/lod0/tech_engine_foundry.glb",
+        "lod1": "models/lod1/tech_engine_foundry_lod1.glb",
+        "lod2": "models/lod2/tech_engine_foundry_lod2.glb",
+        "sculta": "sculta/tech_engine_foundry.sculta"
+      },
+      "lod": {
+        "lod0Tris": 852,
+        "lod1Tris": 366,
+        "lod2Tris": 270,
+        "lod1ReductionPct": 57.0,
+        "lod2ReductionPct": 68.3,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 41,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_food_factory",
+      "nameZh": "自动化食品加工与冷链罐装厂",
+      "subtitleZh": "食品级洁净灌装主车间、四联不锈钢原料液罐、屋顶制冷冷凝器阵列与冷链月台",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 28.4,
+        "depth": 20.4,
+        "height": 14.73
+      },
+      "files": {
+        "lod0": "models/lod0/tech_food_factory.glb",
+        "lod1": "models/lod1/tech_food_factory_lod1.glb",
+        "lod2": "models/lod2/tech_food_factory_lod2.glb",
+        "sculta": "sculta/tech_food_factory.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1120,
+        "lod1Tris": 392,
+        "lod2Tris": 168,
+        "lod1ReductionPct": 65.0,
+        "lod2ReductionPct": 85.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 22,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_forester_depot",
+      "nameZh": "现代育林苗圃与林木采伐指挥站",
+      "subtitleZh": "双联玻璃育苗温室、苗木培育花床、木结构林场站房、伐木机械车棚与规整原木垛",
+      "category": "industrial",
+      "sizeMeters": {
+        "width": 24.4,
+        "depth": 18.4,
+        "height": 10.34
+      },
+      "files": {
+        "lod0": "models/lod0/tech_forester_depot.glb",
+        "lod1": "models/lod1/tech_forester_depot_lod1.glb",
+        "lod2": "models/lod2/tech_forester_depot_lod2.glb",
+        "sculta": "sculta/tech_forester_depot.sculta"
+      },
+      "lod": {
+        "lod0Tris": 744,
+        "lod1Tris": 224,
+        "lod2Tris": 153,
+        "lod1ReductionPct": 69.9,
+        "lod2ReductionPct": 79.4,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_fusion_tokamak",
+      "nameZh": "纪元四·超导托卡马克核聚变核心电站",
+      "subtitleZh": "12道超导低温外肋环抱的聚变反应堆穹顶、等离子体青色光冠、液氦双球罐与MHD发电厅",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 44.6,
+        "depth": 34.6,
+        "height": 26.2
+      },
+      "files": {
+        "lod0": "models/lod0/tech_fusion_tokamak.glb",
+        "lod1": "models/lod1/tech_fusion_tokamak_lod1.glb",
+        "lod2": "models/lod2/tech_fusion_tokamak_lod2.glb",
+        "sculta": "sculta/tech_fusion_tokamak.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2508,
+        "lod1Tris": 838,
+        "lod2Tris": 484,
+        "lod1ReductionPct": 66.6,
+        "lod2ReductionPct": 80.7,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_heavy_machinery",
+      "nameZh": "重型机车、盾构机与轨道装备厂",
+      "subtitleZh": "红钢桁架大跨轨道总装大厅、双户外试车铁轨、400吨黄色重型龙门吊与下线机车/盾构刀盘",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 42.6,
+        "depth": 26.6,
+        "height": 18.6
+      },
+      "files": {
+        "lod0": "models/lod0/tech_heavy_machinery.glb",
+        "lod1": "models/lod1/tech_heavy_machinery_lod1.glb",
+        "lod2": "models/lod2/tech_heavy_machinery_lod2.glb",
+        "sculta": "sculta/tech_heavy_machinery.sculta"
+      },
+      "lod": {
+        "lod0Tris": 668,
+        "lod1Tris": 334,
+        "lod2Tris": 250,
+        "lod1ReductionPct": 50.0,
+        "lod2ReductionPct": 62.6,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_mine_headframe",
+      "nameZh": "深井采矿钢架井塔与卷扬房",
+      "subtitleZh": "34米斜撑A型采矿钢井架、双天轮组、绞车卷扬机房、地面原矿缓冲料仓与皮带栈桥",
+      "category": "tech_mining",
+      "sizeMeters": {
+        "width": 26.4,
+        "depth": 20.4,
+        "height": 29.08
+      },
+      "files": {
+        "lod0": "models/lod0/tech_mine_headframe.glb",
+        "lod1": "models/lod1/tech_mine_headframe_lod1.glb",
+        "lod2": "models/lod2/tech_mine_headframe_lod2.glb",
+        "sculta": "sculta/tech_mine_headframe.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1192,
+        "lod1Tris": 490,
+        "lod2Tris": 382,
+        "lod1ReductionPct": 58.9,
+        "lod2ReductionPct": 68.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_nuclear_pwr",
+      "nameZh": "压水堆核电站与双曲线冷却塔",
+      "subtitleZh": "预应力穹顶核安全壳反应堆、38米经典双曲线自然通风冷却塔、汽轮机厂房与升压站",
+      "category": "tech_energy",
+      "sizeMeters": {
+        "width": 44.6,
+        "depth": 32.6,
+        "height": 38.2
+      },
+      "files": {
+        "lod0": "models/lod0/tech_nuclear_pwr.glb",
+        "lod1": "models/lod1/tech_nuclear_pwr_lod1.glb",
+        "lod2": "models/lod2/tech_nuclear_pwr_lod2.glb",
+        "sculta": "sculta/tech_nuclear_pwr.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2098,
+        "lod1Tris": 670,
+        "lod2Tris": 376,
+        "lod1ReductionPct": 68.1,
+        "lod2ReductionPct": 82.1,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_nuclear_reprocess",
+      "nameZh": "乏燃料后处理与快堆MOX燃料厂",
+      "subtitleZh": "厚壁混凝土热室屏蔽厂房、乏燃料水冷池翼楼、干式核废料桶库与高空放射性监测烟囱",
+      "category": "tech_energy",
+      "sizeMeters": {
+        "width": 34.6,
+        "depth": 24.6,
+        "height": 24.45
+      },
+      "files": {
+        "lod0": "models/lod0/tech_nuclear_reprocess.glb",
+        "lod1": "models/lod1/tech_nuclear_reprocess_lod1.glb",
+        "lod2": "models/lod2/tech_nuclear_reprocess_lod2.glb",
+        "sculta": "sculta/tech_nuclear_reprocess.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1406,
+        "lod1Tris": 478,
+        "lod2Tris": 272,
+        "lod1ReductionPct": 66.0,
+        "lod2ReductionPct": 80.7,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_oil_pumpjack",
+      "nameZh": "陆上原油磕头抽油机与集油站",
+      "subtitleZh": "经典游梁式抽油机配驴头与配重曲柄、井口采油树、三相油气分离卧罐与缓冲原油罐",
+      "category": "tech_petrochem",
+      "sizeMeters": {
+        "width": 18.4,
+        "depth": 12.4,
+        "height": 9.65
+      },
+      "files": {
+        "lod0": "models/lod0/tech_oil_pumpjack.glb",
+        "lod1": "models/lod1/tech_oil_pumpjack_lod1.glb",
+        "lod2": "models/lod2/tech_oil_pumpjack_lod2.glb",
+        "sculta": "sculta/tech_oil_pumpjack.sculta"
+      },
+      "lod": {
+        "lod0Tris": 624,
+        "lod1Tris": 190,
+        "lod2Tris": 114,
+        "lod1ReductionPct": 69.6,
+        "lod2ReductionPct": 81.7,
+        "distances": [
+          0,
+          250,
+          450
+        ],
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_omnic_assembly",
+      "nameZh": "自主机器人与蜂群无人机智造枢纽",
+      "subtitleZh": "切角黑钛与白陶智能工厂、双玻璃立体零件旋转塔、屋顶四停机坪无人机群起降甲板与AGV通道",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 38.6,
+        "depth": 28.6,
+        "height": 22.15
+      },
+      "files": {
+        "lod0": "models/lod0/tech_omnic_assembly.glb",
+        "lod1": "models/lod1/tech_omnic_assembly_lod1.glb",
+        "lod2": "models/lod2/tech_omnic_assembly_lod2.glb",
+        "sculta": "sculta/tech_omnic_assembly.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2072,
+        "lod1Tris": 718,
+        "lod2Tris": 410,
+        "lod1ReductionPct": 65.3,
+        "lod2ReductionPct": 80.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 42,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_pharma_biolab",
+      "nameZh": "无菌有机制药与不锈钢生物发酵厂",
+      "subtitleZh": "独立于芯片厂的生物医药产线：洁白无菌研发室、屋顶红十字、六联锥底不锈钢发酵罐与冷链仓",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 34.6,
+        "depth": 24.6,
+        "height": 14.5
+      },
+      "files": {
+        "lod0": "models/lod0/tech_pharma_biolab.glb",
+        "lod1": "models/lod1/tech_pharma_biolab_lod1.glb",
+        "lod2": "models/lod2/tech_pharma_biolab_lod2.glb",
+        "sculta": "sculta/tech_pharma_biolab.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2488,
+        "lod1Tris": 832,
+        "lod2Tris": 380,
+        "lod1ReductionPct": 66.6,
+        "lod2ReductionPct": 84.7,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 46,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_polymer_plant",
+      "nameZh": "高分子塑料聚合与造粒车间",
+      "subtitleZh": "多层钢架聚合反应塔楼、造粒挤出主厂房、六联铝合金塑胶颗粒储料仓与自动装车台",
+      "category": "tech_petrochem",
+      "sizeMeters": {
+        "width": 28.4,
+        "depth": 20.4,
+        "height": 23.4
+      },
+      "files": {
+        "lod0": "models/lod0/tech_polymer_plant.glb",
+        "lod1": "models/lod1/tech_polymer_plant_lod1.glb",
+        "lod2": "models/lod2/tech_polymer_plant_lod2.glb",
+        "sculta": "sculta/tech_polymer_plant.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1368,
+        "lod1Tris": 490,
+        "lod2Tris": 240,
+        "lod1ReductionPct": 64.2,
+        "lod2ReductionPct": 82.5,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 36,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_polysi_cvd",
+      "nameZh": "多晶硅西门子法CVD与拉晶车间",
+      "subtitleZh": "高纯三氯氢硅精馏塔群、洁净多晶硅CVD还原主厂房、氢气回收球罐与冷氢化管廊",
+      "category": "tech_hitech",
+      "sizeMeters": {
+        "width": 30.4,
+        "depth": 20.4,
+        "height": 22.2
+      },
+      "files": {
+        "lod0": "models/lod0/tech_polysi_cvd.glb",
+        "lod1": "models/lod1/tech_polysi_cvd_lod1.glb",
+        "lod2": "models/lod2/tech_polysi_cvd_lod2.glb",
+        "sculta": "sculta/tech_polysi_cvd.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1236,
+        "lod1Tris": 366,
+        "lod2Tris": 194,
+        "lod1ReductionPct": 70.4,
+        "lod2ReductionPct": 84.3,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 25,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_recycle_center",
+      "nameZh": "固废分拣、废钢破碎与再生资源中心",
+      "subtitleZh": "磁选涡流分拣主厂房、倾斜废料进料传送带、户外压块废钢堆场与洁净焚烧热电烟囱",
+      "category": "tech_water",
+      "sizeMeters": {
+        "width": 30.4,
+        "depth": 22.4,
+        "height": 20.4
+      },
+      "files": {
+        "lod0": "models/lod0/tech_recycle_center.glb",
+        "lod1": "models/lod1/tech_recycle_center_lod1.glb",
+        "lod2": "models/lod2/tech_recycle_center_lod2.glb",
+        "sculta": "sculta/tech_recycle_center.sculta"
+      },
+      "lod": {
+        "lod0Tris": 532,
+        "lod1Tris": 252,
+        "lod2Tris": 178,
+        "lod1ReductionPct": 52.6,
+        "lod2ReductionPct": 66.5,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_rocket_vab",
+      "nameZh": "重型运载火箭总装大楼与发射工位",
+      "subtitleZh": "35米垂直火箭总装VAB大楼、重型运载履带道、导流槽发射台、待发多级火箭、46米发射塔与液氧双球罐",
+      "category": "tech_hitech",
+      "sizeMeters": {
+        "width": 46.6,
+        "depth": 34.6,
+        "height": 54.15
+      },
+      "files": {
+        "lod0": "models/lod0/tech_rocket_vab.glb",
+        "lod1": "models/lod1/tech_rocket_vab_lod1.glb",
+        "lod2": "models/lod2/tech_rocket_vab_lod2.glb",
+        "sculta": "sculta/tech_rocket_vab.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2300,
+        "lod1Tris": 788,
+        "lod2Tris": 466,
+        "lod1ReductionPct": 65.7,
+        "lod2ReductionPct": 79.7,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 69,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_smt_electronics",
+      "nameZh": "PCB印制电路与SMT贴片电子厂",
+      "subtitleZh": "防静电精密贴片装配车间、回流焊屋顶排烟阵列、玻璃研发翼与自动化恒温成品仓",
+      "category": "tech_hitech",
+      "sizeMeters": {
+        "width": 30.4,
+        "depth": 21.4,
+        "height": 14.78
+      },
+      "files": {
+        "lod0": "models/lod0/tech_smt_electronics.glb",
+        "lod1": "models/lod1/tech_smt_electronics_lod1.glb",
+        "lod2": "models/lod2/tech_smt_electronics_lod2.glb",
+        "sculta": "sculta/tech_smt_electronics.sculta"
+      },
+      "lod": {
+        "lod0Tris": 328,
+        "lod1Tris": 150,
+        "lod2Tris": 124,
+        "lod1ReductionPct": 54.3,
+        "lod2ReductionPct": 62.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_solar_bess",
+      "nameZh": "大型光伏发电阵列与锂电储能站",
+      "subtitleZh": "四排倾角单晶硅光伏方阵、八联白色集装箱式磷酸铁锂储能电池舱、逆变升压站与微网控室",
+      "category": "tech_energy",
+      "sizeMeters": {
+        "width": 32.4,
+        "depth": 24.4,
+        "height": 8.56
+      },
+      "files": {
+        "lod0": "models/lod0/tech_solar_bess.glb",
+        "lod1": "models/lod1/tech_solar_bess_lod1.glb",
+        "lod2": "models/lod2/tech_solar_bess_lod2.glb",
+        "sculta": "sculta/tech_solar_bess.sculta"
+      },
+      "lod": {
+        "lod0Tris": 840,
+        "lod1Tris": 292,
+        "lod2Tris": 178,
+        "lod1ReductionPct": 65.2,
+        "lod2ReductionPct": 78.8,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_sour_scrubber",
+      "nameZh": "烟气脱硫脱硝与硫磺回收站",
+      "subtitleZh": "双级石灰石湿法吸收脱硫塔、克劳斯硫磺回收装置、明黄固体硫磺堆仓与洁净排放烟囱",
+      "category": "tech_petrochem",
+      "sizeMeters": {
+        "width": 24.4,
+        "depth": 18.4,
+        "height": 23.8
+      },
+      "files": {
+        "lod0": "models/lod0/tech_sour_scrubber.glb",
+        "lod1": "models/lod1/tech_sour_scrubber_lod1.glb",
+        "lod2": "models/lod2/tech_sour_scrubber_lod2.glb",
+        "sculta": "sculta/tech_sour_scrubber.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1264,
+        "lod1Tris": 400,
+        "lod2Tris": 214,
+        "lod1ReductionPct": 68.4,
+        "lod2ReductionPct": 83.1,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 19,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_steam_cracker",
+      "nameZh": "乙烯蒸汽裂解炉与深冷分馏塔",
+      "subtitleZh": "四联箱式裂解加热炉、34米乙烯/丙烯超高分馏塔群、三球烃类储罐与多层钢制工艺管廊",
+      "category": "tech_petrochem",
+      "sizeMeters": {
+        "width": 32.6,
+        "depth": 22.6,
+        "height": 31.9
+      },
+      "files": {
+        "lod0": "models/lod0/tech_steam_cracker.glb",
+        "lod1": "models/lod1/tech_steam_cracker_lod1.glb",
+        "lod2": "models/lod2/tech_steam_cracker_lod2.glb",
+        "sculta": "sculta/tech_steam_cracker.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2868,
+        "lod1Tris": 804,
+        "lod2Tris": 428,
+        "lod1ReductionPct": 72.0,
+        "lod2ReductionPct": 85.1,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 49,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_steel_bof_caster",
+      "nameZh": "转炉炼钢、连铸与轧钢车间",
+      "subtitleZh": "双层高位天窗炼钢主跨、布袋烟气除尘屋、双高烟囱、连铸红热钢坯冷床与钢卷堆场",
+      "category": "tech_mining",
+      "sizeMeters": {
+        "width": 34.6,
+        "depth": 22.6,
+        "height": 22.45
+      },
+      "files": {
+        "lod0": "models/lod0/tech_steel_bof_caster.glb",
+        "lod1": "models/lod1/tech_steel_bof_caster_lod1.glb",
+        "lod2": "models/lod2/tech_steel_bof_caster_lod2.glb",
+        "sculta": "sculta/tech_steel_bof_caster.sculta"
+      },
+      "lod": {
+        "lod0Tris": 532,
+        "lod1Tris": 256,
+        "lod2Tris": 180,
+        "lod1ReductionPct": 51.9,
+        "lod2ReductionPct": 66.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_thermal_power",
+      "nameZh": "超临界燃煤燃气火力发电厂",
+      "subtitleZh": "高耸锅炉房、汽轮发电机主厂房、双红白航空警示高烟囱、倾斜输煤廊与高压出线构架",
+      "category": "tech_energy",
+      "sizeMeters": {
+        "width": 37.64,
+        "depth": 24.6,
+        "height": 35.25
+      },
+      "files": {
+        "lod0": "models/lod0/tech_thermal_power.glb",
+        "lod1": "models/lod1/tech_thermal_power_lod1.glb",
+        "lod2": "models/lod2/tech_thermal_power_lod2.glb",
+        "sculta": "sculta/tech_thermal_power.sculta"
+      },
+      "lod": {
+        "lod0Tris": 732,
+        "lod1Tris": 322,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 56.0,
+        "lod2ReductionPct": 73.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 29,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_titanium_kroll",
+      "nameZh": "克劳尔法真空钛合金冶炼与氯化厂",
+      "subtitleZh": "独立于炼钢厂的航空钛产线：四联真空钟罩还原炉、沸腾氯化与精馏双塔、氩气球罐与航空钛锭",
+      "category": "tech_assembly",
+      "sizeMeters": {
+        "width": 36.6,
+        "depth": 24.6,
+        "height": 23.45
+      },
+      "files": {
+        "lod0": "models/lod0/tech_titanium_kroll.glb",
+        "lod1": "models/lod1/tech_titanium_kroll_lod1.glb",
+        "lod2": "models/lod2/tech_titanium_kroll_lod2.glb",
+        "sculta": "sculta/tech_titanium_kroll.sculta"
+      },
+      "lod": {
+        "lod0Tris": 2448,
+        "lod1Tris": 748,
+        "lod2Tris": 368,
+        "lod1ReductionPct": 69.4,
+        "lod2ReductionPct": 85.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_uranium_centrifuge",
+      "nameZh": "铀矿水冶转化与离心浓缩级联厅",
+      "subtitleZh": "无窗高安保离心浓缩主厅、黄饼/六氟化铀气瓶储运坪、双路洁净排风筒与高围墙哨塔",
+      "category": "tech_energy",
+      "sizeMeters": {
+        "width": 34.6,
+        "depth": 22.6,
+        "height": 17.2
+      },
+      "files": {
+        "lod0": "models/lod0/tech_uranium_centrifuge.glb",
+        "lod1": "models/lod1/tech_uranium_centrifuge_lod1.glb",
+        "lod2": "models/lod2/tech_uranium_centrifuge_lod2.glb",
+        "sculta": "sculta/tech_uranium_centrifuge.sculta"
+      },
+      "lod": {
+        "lod0Tris": 764,
+        "lod1Tris": 290,
+        "lod2Tris": 214,
+        "lod1ReductionPct": 62.0,
+        "lod2ReductionPct": 72.0,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 37,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_wafer_fab",
+      "nameZh": "12寸晶圆EUV光刻超洁净制造厂",
+      "subtitleZh": "百级洁净室主晶圆厂、屋顶三排超大型新风洁净排风阵列、超纯水塔与特气供应翼楼",
+      "category": "tech_hitech",
+      "sizeMeters": {
+        "width": 36.6,
+        "depth": 26.6,
+        "height": 20.4
+      },
+      "files": {
+        "lod0": "models/lod0/tech_wafer_fab.glb",
+        "lod1": "models/lod1/tech_wafer_fab_lod1.glb",
+        "lod2": "models/lod2/tech_wafer_fab_lod2.glb",
+        "sculta": "sculta/tech_wafer_fab.sculta"
+      },
+      "lod": {
+        "lod0Tris": 840,
+        "lod1Tris": 356,
+        "lod2Tris": 282,
+        "lod1ReductionPct": 57.6,
+        "lod2ReductionPct": 66.4,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "tech_water_sewage",
+      "nameZh": "现代给排水澄清与污泥消化水厂",
+      "subtitleZh": "双大型圆形辐流式沉淀澄清池配旋转刮泥桥、矩形生物曝气池与两座蛋形厌氧沼气消化塔",
+      "category": "tech_water",
+      "sizeMeters": {
+        "width": 32.4,
+        "depth": 24.4,
+        "height": 12.85
+      },
+      "files": {
+        "lod0": "models/lod0/tech_water_sewage.glb",
+        "lod1": "models/lod1/tech_water_sewage_lod1.glb",
+        "lod2": "models/lod2/tech_water_sewage_lod2.glb",
+        "sculta": "sculta/tech_water_sewage.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1160,
+        "lod1Tris": 308,
+        "lod2Tris": 148,
+        "lod1ReductionPct": 73.4,
+        "lod2ReductionPct": 87.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 18,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "uni_cargo_ship",
+      "nameZh": "现代集装箱海运货轮",
+      "subtitleZh": "球鼻艏外飘钢质船体、船尾翼展驾驶楼与烟囱雷达桅、多层多彩集装箱货垛",
+      "category": "landmarks",
+      "sizeMeters": {
+        "width": 15.6,
+        "depth": 47.43,
+        "height": 19.82
+      },
+      "files": {
+        "lod0": "models/lod0/uni_cargo_ship.glb",
+        "lod1": "models/lod1/uni_cargo_ship_lod1.glb",
+        "lod2": "models/lod2/uni_cargo_ship_lod2.glb",
+        "sculta": "sculta/uni_cargo_ship.sculta"
+      },
+      "lod": {
+        "lod0Tris": 956,
+        "lod1Tris": 511,
+        "lod2Tris": 462,
+        "lod1ReductionPct": 46.5,
+        "lod2ReductionPct": 51.7,
+        "distances": [
+          0,
+          320,
+          560
+        ],
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "uni_port_crane",
+      "nameZh": "货运港口岸桥集装箱起重机",
+      "subtitleZh": "经典红白门式轨道车架、A型拉索悬臂大梁、高空机房、驾驶室与吊装集装箱",
+      "category": "landmarks",
+      "sizeMeters": {
+        "width": 18.4,
+        "depth": 40,
+        "height": 35.32
+      },
+      "files": {
+        "lod0": "models/lod0/uni_port_crane.glb",
+        "lod1": "models/lod1/uni_port_crane_lod1.glb",
+        "lod2": "models/lod2/uni_port_crane_lod2.glb",
+        "sculta": "sculta/uni_port_crane.sculta"
+      },
+      "lod": {
+        "lod0Tris": 1408,
+        "lod1Tris": 552,
+        "lod2Tris": 392,
+        "lod1ReductionPct": 60.8,
+        "lod2ReductionPct": 72.2,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 61,
+        "entityRetentionPct": 100.0
+      }
+    },
+    {
+      "id": "uni_train_station",
+      "nameZh": "现代中央火车站交通枢纽",
+      "subtitleZh": "十一跨钢拱玻璃无柱站棚、双岛三站台与轨道、悬挑站房候车厅与圆形大钟",
+      "category": "landmarks",
+      "sizeMeters": {
+        "width": 40.8,
+        "depth": 28.4,
+        "height": 18.82
+      },
+      "files": {
+        "lod0": "models/lod0/uni_train_station.glb",
+        "lod1": "models/lod1/uni_train_station_lod1.glb",
+        "lod2": "models/lod2/uni_train_station_lod2.glb",
+        "sculta": "sculta/uni_train_station.sculta"
+      },
+      "lod": {
+        "lod0Tris": 5700,
+        "lod1Tris": 1352,
+        "lod2Tris": 600,
+        "lod1ReductionPct": 76.3,
+        "lod2ReductionPct": 89.5,
+        "distances": [
+          0,
+          280,
+          500
+        ],
+        "entityNodes": 83,
+        "entityRetentionPct": 100.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>星纪工厂 Gemini03 V7.8 — Gemini06 v4.5.5 × Gemini05 无损3级锌板建筑 × 6级树林</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #141a22; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #f4efe6; }
+    #c3d { width: 100%; height: 100%; display: block; }
+
+    /* Top-left HUD with collapsible 6-Tier LOD Config Panel */
+    #hud {
+      position: fixed; top: 12px; left: 12px; z-index: 20;
+      background: rgba(18, 23, 30, 0.86); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 224, 178, 0.20); border-radius: 13px;
+      padding: 10px 13px; width: 396px; max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 180px); overflow-y: auto;
+    }
+    .hud-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #hud h1 { font-size: 13.5px; font-weight: 700; color: #f6c278; letter-spacing: 0.2px; }
+    #hud .sub { font-size: 10.5px; color: #cfd5dc; margin-top: 3px; line-height: 1.35; }
+    #hud .meta { font-size: 10.5px; color: #9de08f; margin-top: 5px; line-height: 1.4; font-family: monospace; }
+    #hud.collapsed .hud-body { display: none; }
+
+    .mini-pill {
+      border: 1px solid rgba(255, 255, 255, 0.20); background: rgba(255, 255, 255, 0.08);
+      color: #efeae0; font-size: 10.5px; padding: 2px 7px; border-radius: 6px; cursor: pointer;
+    }
+    .mini-pill:hover { background: rgba(255, 166, 90, 0.22); }
+    .mini-pill.active { background: #3b7ea8; border-color: #7cc6f5; color: #fff; font-weight: 600; }
+
+    #lod-param-box {
+      margin-top: 8px; padding: 7px 9px; border-radius: 10px;
+      background: rgba(12, 16, 22, 0.68); border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .lod-param-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .lod-param-title { font-size: 11px; font-weight: 700; color: #ffbe80; }
+    .lod-param-actions { display: flex; gap: 4px; }
+    #lod-param-body { margin-top: 7px; display: flex; flex-direction: column; gap: 4px; }
+    #lod-param-body.collapsed { display: none; }
+    .lod-slider-row { display: flex; align-items: center; gap: 6px; font-size: 10.5px; }
+    .lod-slider-row label { width: 64px; color: #d5dce3; flex-shrink: 0; }
+    .lod-slider-row input[type="range"] { flex: 1; accent-color: #de6934; cursor: pointer; }
+    .lod-slider-row .val { width: 46px; text-align: right; font-family: monospace; font-weight: 700; color: #9de08f; }
+    #lod-range-summary { font-size: 10px; color: #aeb8c4; line-height: 1.35; margin-top: 2px; font-family: monospace; }
+    .force-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+    /* Bottom-left Altitude & 6-Tier LOD Telemetry Panel */
+    #altitude-lod-panel {
+      position: fixed; left: 12px; bottom: 14px; z-index: 18;
+      background: rgba(18, 23, 30, 0.86); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px;
+      padding: 8px 12px; min-width: 245px; pointer-events: none;
+    }
+    .alt-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .alt-label { font-size: 10px; color: #b5c0cc; }
+    #hud-dom-badge {
+      font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px;
+      background: rgba(56, 189, 248, 0.22); border: 1px solid rgba(56, 189, 248, 0.5); color: #7dd3fc;
+      font-family: monospace;
+    }
+    #hud-altitude-val { font-size: 19px; font-weight: 700; color: #9de08f; font-family: monospace; margin: 2px 0 4px; }
+    #hud-lod-breakdown { font-size: 10px; color: #dce3ea; font-family: monospace; line-height: 1.48; white-space: pre-line; }
+
+    /* Bottom-center Camera & LOD Jump Bar */
+    #bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 16;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      background: rgba(18, 23, 30, 0.86); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 7px 11px;
+      max-width: 96vw;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+    button {
+      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(44, 52, 64, 0.88);
+      color: #eef2f6; border-radius: 8px; padding: 4.5px 9px; font-size: 11.5px; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s; white-space: nowrap;
+    }
+    button:hover { background: rgba(68, 80, 98, 0.95); }
+    button.active { background: #d96b27; border-color: #f6a65a; color: #fff; font-weight: 600; }
+    button.lod-jump.active { background: #2b7a9b; border-color: #7dd3fc; color: #fff; font-weight: 700; }
+
+    @media (max-width: 900px) {
+      #altitude-lod-panel { bottom: 120px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c3d"></canvas>
+
+  <div id="hud">
+    <div class="hud-head">
+      <h1>星纪工厂 V7.8 · 6级树林 × 无损3级锌板建筑 × G06 v4.3</h1>
+      <button id="hud-collapse-btn" class="mini-pill">收起 ▲</button>
+    </div>
+    <div class="hud-body">
+      <div class="sub">世界/树 LOD0-1→房L0 · 树 LOD2-3→房L1 · 树 LOD4-5→房L2（高空完整保留差异化巴黎锌板屋顶）</div>
+      <div class="meta" id="hudMeta">正在生成跨时代 3D 城市与 6 级 LOD 代理…</div>
+
+      <div id="lod-param-box">
+        <div class="lod-param-head">
+          <span class="lod-param-title">LOD 6 级双因子抽稀配置</span>
+          <div class="lod-param-actions">
+            <button id="btn-heat" class="mini-pill">热力色</button>
+            <button id="lod-param-reset" class="mini-pill">重置</button>
+            <button id="lod-param-toggle" class="mini-pill">收起 ▲</button>
+          </div>
+        </div>
+        <div id="lod-param-body">
+          <div class="lod-slider-row"><label>高度 0→1</label><input id="lod-h0" type="range" min="20" max="200" step="5" value="80"><span id="lod-h0-val" class="val">80m</span></div>
+          <div class="lod-slider-row"><label>高度 1→2</label><input id="lod-h1" type="range" min="80" max="600" step="10" value="180"><span id="lod-h1-val" class="val">180m</span></div>
+          <div class="lod-slider-row"><label>高度 2→3</label><input id="lod-h2" type="range" min="180" max="1000" step="20" value="360"><span id="lod-h2-val" class="val">360m</span></div>
+          <div class="lod-slider-row"><label>高度 3→4</label><input id="lod-h3" type="range" min="360" max="1800" step="30" value="750"><span id="lod-h3-val" class="val">750m</span></div>
+          <div class="lod-slider-row"><label>高度 4→5</label><input id="lod-h4" type="range" min="750" max="3600" step="50" value="1800"><span id="lod-h4-val" class="val">1800m</span></div>
+          <div class="lod-slider-row"><label>远度倍率</label><input id="lod-ds" type="range" min="1.0" max="3.5" step="0.1" value="1.8"><span id="lod-ds-val" class="val">1.8×</span></div>
+          <div id="lod-range-summary">高度: 80/180/360/750/1800m · 远度(1.8×): 144/324/648/1350/3240m</div>
+          <div class="force-row">
+            <button class="mini-pill active" data-force-lod="-1">自动双因子</button>
+            <button class="mini-pill" data-force-lod="0">锁L0</button>
+            <button class="mini-pill" data-force-lod="1">锁L1</button>
+            <button class="mini-pill" data-force-lod="2">锁L2</button>
+            <button class="mini-pill" data-force-lod="3">锁L3</button>
+            <button class="mini-pill" data-force-lod="4">锁L4</button>
+            <button class="mini-pill" data-force-lod="5">锁L5</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="altitude-lod-panel">
+    <div class="alt-head">
+      <span class="alt-label">当前相机高度 (AGL / Y)</span>
+      <span id="hud-dom-badge">LOD0</span>
+    </div>
+    <div id="hud-altitude-val">-- m</div>
+    <div id="hud-lod-breakdown">初始化 6 级双因子抽稀统计…</div>
+  </div>
+
+  <div id="bar">
+    <div class="row">
+      <button class="lod-jump active" data-lod-view="0">L0 街景近距 (~48m)</button>
+      <button class="lod-jump" data-lod-view="1">L1 街区低空 (~130m)</button>
+      <button class="lod-jump" data-lod-view="2">L2 城区中空 (~270m)</button>
+      <button class="lod-jump" data-lod-view="3">L3 跨时代 (~555m)</button>
+      <button class="lod-jump" data-lod-view="4">L4 全城高空 (~1220m)</button>
+      <button class="lod-jump" data-lod-view="5">L5 星球视距 (~2950m)</button>
+    </div>
+    <div class="row">
+      <button data-view="medieval">⛪ 围合老城</button>
+      <button data-view="transition">🏛️ 新旧交界</button>
+      <button data-view="cbd">🏙️ 中心CBD</button>
+      <button data-view="industrial">🏭 工业园</button>
+      <button data-arch="inland_hills" class="active">⛰️ 内陆湖山</button>
+      <button data-arch="csl_peninsula">⚓ 半岛海湾</button>
+      <button id="btnSeed">🎲 换种子</button>
+    </div>
+  </div>
+
+  <!-- Three.js -->
+  <script src="vendor/three.min.js"></script>
+
+  <!-- Untouched Gemini06 CrossEra Engine -->
+  <script src="vendor/g06_crossera/vendor_g02/shims.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/noise.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/poly_clip.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/spatial_hash.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/bay_terrain_field.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/terrain_manager.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/tensor.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/tensor_field.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/streamlines.js"></script>
+  <script src="vendor/g06_crossera/vendor_g02/road_graph.js"></script>
+  <script src="vendor/g06_crossera/medieval/geometry.js"></script>
+  <script src="vendor/g06_crossera/medieval/town_generator.js"></script>
+  <script src="vendor/g06_crossera/cross_era/frontier_capture.js"></script>
+  <script src="vendor/g06_crossera/cross_era/industrial_campuses.js"></script>
+  <script src="vendor/g06_crossera/cross_era/highway_ring_planner.js"></script>
+  <script src="vendor/g06_crossera/cross_era/modern_buildings.js"></script>
+  <script src="vendor/g06_crossera/cross_era/cross_era_sim.js"></script>
+
+  <!-- Untouched Latest Medieval V4.3 Assets (6-Tier Building + Tree LOD) -->
+  <script src="vendor/medieval_v43/palette_and_textures.js"></script>
+  <script src="vendor/medieval_v43/terrain_and_roads.js"></script>
+  <script src="vendor/medieval_v43/mega_grassland_20km.js"></script>
+  <script src="vendor/medieval_v43/tree_js_textures.js"></script>
+  <script src="vendor/medieval_v43/tree_js_core.js"></script>
+  <script src="vendor/medieval_v43/tree_js_engine.js"></script>
+  <script src="vendor/medieval_v43/house_builder.js"></script>
+  <script src="vendor/medieval_v43/corner_building_builder.js"></script>
+  <script src="vendor/medieval_v43/perimeter_block_builder.js"></script>
+  <script src="vendor/medieval_v43/barcelona_medieval_builder.js"></script>
+  <script src="vendor/medieval_v43/building_lod6_builder.js"></script>
+
+  <!-- Untouched Latest Modern Shanghai V3.0 Assets (6-Tier Window-Preserving LOD) -->
+  <script src="vendor/modern_sculta_glb/sculta_glb_bundle.js"></script>
+  <script src="rendering3d/glb_lod3_loader.js"></script>
+
+  <!-- Gemini03 V7.0 Unified 6-Tier Dual-Factor LOD Engine & Cross-Era Renderer -->
+  <script src="rendering3d/cross_era_lod6_engine.js"></script>
+  <script src="rendering3d/polygon_building_engine.js"></script>
+  <script src="rendering3d/cross_era_3d_renderer.js"></script>
+
+  <script>
+    (async function () {
+      const metaEl = document.getElementById('hudMeta');
+      const altValEl = document.getElementById('hud-altitude-val');
+      const domBadgeEl = document.getElementById('hud-dom-badge');
+      const breakdownEl = document.getElementById('hud-lod-breakdown');
+      const rangeSumEl = document.getElementById('lod-range-summary');
+      const seeds = [2026, 2048, 3099, 7788];
+      let sIdx = 0;
+
+      const LOD_META = window.City3D.CrossEraLOD6.LOD_META;
+
+      function fmtCounts(arr) {
+        return arr.map((v, i) => v > 0 ? `房L${i}:${v}` : null).filter(Boolean).join(' ') || '0';
+      }
+
+      function updateTelemetryUI(t, gpu) {
+        if (!t) return;
+        const m = LOD_META[t.domLod] || LOD_META[0];
+        altValEl.textContent = `${t.camY} m`;
+        domBadgeEl.textContent = t.forceLod >= 0 ? `锁${m.badge}` : m.badge;
+        const trisK = gpu ? (gpu.triangles / 1000).toFixed(1) + 'k' : '--';
+        const dc = gpu ? gpu.calls : '--';
+        breakdownEl.textContent =
+          `现代(${t.modern.reduce((a,b)=>a+b,0)}): ${fmtCounts(t.modern)}\n` +
+          `老城块(${t.oldTownChunks}区): ${fmtCounts(t.oldTownBlocks)}\n` +
+          `GPU: ${dc} DC · ${trisK} tris`;
+      }
+
+      function updateHud(a) {
+        if (!a) return;
+        metaEl.textContent =
+          `#${a.seed} [${a.terrainArchetype}] · 老城${a.medievalBlocks.subBlocks}子街区(${a.medievalBlocks.parcelsTotal}联排) + ` +
+          `现代${a.buildings.modernTotal}栋 · 共${a.buildings.total3D}栋 · 树${a.foliage.trees}棵`;
+        if (a.lod) updateTelemetryUI(a.lod, a.gpu);
+      }
+
+      function syncRangeSummary(c) {
+        const m = c.distMul;
+        rangeSumEl.textContent =
+          `高度: ${c.h0}/${c.h1}/${c.h2}/${c.h3}/${c.h4}m · ` +
+          `远度(${m.toFixed(1)}×): ${Math.round(c.h0*m)}/${Math.round(c.h1*m)}/${Math.round(c.h2*m)}/${Math.round(c.h3*m)}/${Math.round(c.h4*m)}m`;
+      }
+
+      try {
+        const app = new window.City3D.CrossEraTown3DApp(document.getElementById('c3d'));
+        metaEl.textContent = '正在加载 84 套 Sculta 现代与工业 GLB 模型...';
+        await app.loadScultaAssets((done, total) => {
+          metaEl.textContent = `正在加载 Sculta GLB 模型 (${done}/${total})...`;
+        });
+        metaEl.textContent = '正在生成 Gemini06 V4.5.5 跨时代城市与 3D 场景...';
+        app._onTelemetryCb = (t) => updateTelemetryUI(t, app.getLiveAudit().gpu);
+
+        const a0 = app.buildCity({ seed: 2026, terrainArchetype: 'inland_hills', industrialTriggerPct: 50 });
+        app.setLodView(0);
+        updateHud(app.getLiveAudit());
+        syncRangeSummary(app.lodCfg);
+
+        // Collapse toggles
+        const hudEl = document.getElementById('hud');
+        document.getElementById('hud-collapse-btn').addEventListener('click', (e) => {
+          hudEl.classList.toggle('collapsed');
+          e.target.textContent = hudEl.classList.contains('collapsed') ? '展开 ▼' : '收起 ▲';
+        });
+        const paramBody = document.getElementById('lod-param-body');
+        document.getElementById('lod-param-toggle').addEventListener('click', (e) => {
+          paramBody.classList.toggle('collapsed');
+          e.target.textContent = paramBody.classList.contains('collapsed') ? '展开 ▼' : '收起 ▲';
+        });
+
+        // 6-Tier LOD sliders
+        const sliders = [
+          ['lod-h0', 'lod-h0-val', 'h0', 'm'],
+          ['lod-h1', 'lod-h1-val', 'h1', 'm'],
+          ['lod-h2', 'lod-h2-val', 'h2', 'm'],
+          ['lod-h3', 'lod-h3-val', 'h3', 'm'],
+          ['lod-h4', 'lod-h4-val', 'h4', 'm'],
+          ['lod-ds', 'lod-ds-val', 'distMul', '×'],
+        ];
+        sliders.forEach(([id, valId, key, unit]) => {
+          const inp = document.getElementById(id);
+          const vEl = document.getElementById(valId);
+          inp.addEventListener('input', () => {
+            const val = Number(inp.value);
+            vEl.textContent = key === 'distMul' ? val.toFixed(1) + unit : Math.round(val) + unit;
+            const a = app.setLodConfig({ [key]: val });
+            syncRangeSummary(app.lodCfg);
+            updateHud(a);
+          });
+        });
+
+        document.getElementById('lod-param-reset').addEventListener('click', () => {
+          const d = window.City3D.CrossEraLOD6.DEFAULT_LOD_CFG;
+          const a = app.setLodConfig(Object.assign({}, d));
+          sliders.forEach(([id, valId, key, unit]) => {
+            document.getElementById(id).value = d[key];
+            document.getElementById(valId).textContent = key === 'distMul' ? d[key].toFixed(1) + unit : d[key] + unit;
+          });
+          syncRangeSummary(app.lodCfg);
+          updateHud(a);
+        });
+
+        // Heat-map diagnostic toggle
+        const heatBtn = document.getElementById('btn-heat');
+        heatBtn.addEventListener('click', () => {
+          const next = !app.lodHeatMode;
+          heatBtn.classList.toggle('active', next);
+          updateHud(app.setLodHeatMode(next));
+        });
+
+        // Force-LOD buttons
+        document.querySelectorAll('button[data-force-lod]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('button[data-force-lod]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            updateHud(app.setForceLod(Number(btn.dataset.forceLod)));
+          });
+        });
+
+        // 6-Tier Camera Jump buttons (LOD0 -> LOD5 Planet Scale)
+        document.querySelectorAll('button[data-lod-view]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('button[data-lod-view], button[data-view]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            updateHud(app.setLodView(Number(btn.dataset.lodView)));
+          });
+        });
+
+        // District views
+        document.querySelectorAll('button[data-view]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('button[data-lod-view], button[data-view]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            app.setCameraView(btn.dataset.view);
+            updateHud(app.getLiveAudit());
+          });
+        });
+
+        // Terrain archetype & Seed switches
+        document.querySelectorAll('button[data-arch]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('button[data-arch]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            const a = app.buildCity({ terrainArchetype: btn.dataset.arch });
+            app.setLodView(4);
+            updateHud(app.getLiveAudit());
+          });
+        });
+
+        document.getElementById('btnSeed').addEventListener('click', () => {
+          sIdx = (sIdx + 1) % seeds.length;
+          app.buildCity({ seed: seeds[sIdx] });
+          app.setLodView(4);
+          updateHud(app.getLiveAudit());
+        });
+
+        window.__CROSS_ERA_3D__ = {
+          app,
+          buildCity: (o) => { const a = app.buildCity(o); updateHud(a); return a; },
+          setLodView: (t) => { const a = app.setLodView(t); updateHud(a); return a; },
+          setLodConfig: (c) => { const a = app.setLodConfig(c); syncRangeSummary(app.lodCfg); updateHud(a); return a; },
+          setLodHeatMode: (on) => { heatBtn.classList.toggle('active', !!on); const a = app.setLodHeatMode(on); updateHud(a); return a; },
+          setForceLod: (t) => { const a = app.setForceLod(t); updateHud(a); return a; },
+          setCameraView: (v) => { app.setCameraView(v); const a = app.getLiveAudit(); updateHud(a); return a; },
+          setCameraPose: (p, t) => { app.setCameraPose(p, t); const a = app.getLiveAudit(); updateHud(a); return a; },
+          getShowcaseBoxes: () => app.getShowcaseBoxes(),
+        };
+        window.__V72_READY = true;
+      } catch (e) {
+        window.__INIT_ERR = (e && e.stack) ? e.stack : String(e);
+        console.error('INIT_ERR:', window.__INIT_ERR);
+        metaEl.textContent = '初始化失败: ' + window.__INIT_ERR;
+      }
+    })();
+  </script>
+</body>
+</html>
