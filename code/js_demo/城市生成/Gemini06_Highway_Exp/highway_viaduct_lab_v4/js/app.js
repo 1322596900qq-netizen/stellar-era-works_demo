@@ -3,35 +3,69 @@
 // ==================== TAB SWITCHING ====================
 const btnTabHighway = document.getElementById('btnTabHighway');
 const btnTabViaduct = document.getElementById('btnTabViaduct');
+const btnTabRailWorld = document.getElementById('btnTabRailWorld');
 const panelHighway = document.getElementById('panelHighway');
 const panelViaduct = document.getElementById('panelViaduct');
+const panelRailWorld = document.getElementById('panelRailWorld');
 let activeTab = 'highway';
 
 function switchTab(tab) {
   activeTab = tab;
+  const setVis = (el, on) => {
+    if (!el) return;
+    el.classList.toggle('hidden', !on);
+    el.classList.toggle('flex', on);
+  };
+  setVis(panelHighway, tab === 'highway');
+  setVis(panelViaduct, tab === 'viaduct');
+  setVis(panelRailWorld, tab === 'railworld');
+  const clsOn = 'tab-active px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer';
+  const clsOff = 'tab-idle px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer';
+  if (btnTabHighway) btnTabHighway.className = (tab === 'highway') ? clsOn : clsOff;
+  if (btnTabViaduct) btnTabViaduct.className = (tab === 'viaduct') ? clsOn : clsOff;
+  if (btnTabRailWorld) btnTabRailWorld.className = (tab === 'railworld') ? clsOn : clsOff;
+
+  if (window.RailWorldTab) window.RailWorldTab.setActive(tab === 'railworld');
   if (tab === 'highway') {
-    panelHighway.classList.remove('hidden');
-    panelHighway.classList.add('flex');
-    panelViaduct.classList.add('hidden');
-    panelViaduct.classList.remove('flex');
-    btnTabHighway.className = 'tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
-    btnTabViaduct.className = 'tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
     resizeHwCanvas();
     drawHwScene();
-  } else {
-    panelHighway.classList.add('hidden');
-    panelHighway.classList.remove('flex');
-    panelViaduct.classList.remove('hidden');
-    panelViaduct.classList.add('flex');
-    btnTabViaduct.className = 'tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
-    btnTabHighway.className = 'tab-idle px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer';
+  } else if (tab === 'viaduct') {
     ensureThreeInit();
     resizeThree();
     drawAnglePad();
   }
 }
-btnTabHighway.addEventListener('click', () => switchTab('highway'));
-btnTabViaduct.addEventListener('click', () => switchTab('viaduct'));
+if (btnTabHighway) btnTabHighway.addEventListener('click', () => switchTab('highway'));
+if (btnTabViaduct) btnTabViaduct.addEventListener('click', () => switchTab('viaduct'));
+if (btnTabRailWorld) btnTabRailWorld.addEventListener('click', () => switchTab('railworld'));
+
+// Quick Arm-Count Pills (3..8 ways) right inside the 3D viewport
+function syncQuickArmPills() {
+  document.querySelectorAll('.q-arm-btn').forEach(b => {
+    const n = parseInt(b.dataset.qarms, 10);
+    const on = (n === vState.numArms);
+    b.className = on
+      ? 'q-arm-btn px-1.5 py-0.5 rounded text-[11px] font-bold bg-blue-600 text-white cursor-pointer'
+      : 'q-arm-btn px-1.5 py-0.5 rounded text-[11px] font-bold text-slate-300 hover:bg-slate-800 cursor-pointer';
+  });
+}
+document.querySelectorAll('.q-arm-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const n = parseInt(btn.dataset.qarms, 10);
+    const sl = document.getElementById('slNumArms');
+    if (sl) {
+      sl.value = String(n);
+      sl.dispatchEvent(new Event('input'));
+    } else {
+      resetArmAngles(n);
+      vState.selectedDestPort = -1;
+      if (vState.selectedPort >= n) vState.selectedPort = 0;
+      rebuildViaduct3D();
+      drawAnglePad();
+    }
+    syncQuickArmPills();
+  });
+});
 
 
 let panelOpen = window.innerWidth >= 1024;

@@ -21,7 +21,8 @@ const vState = {
   mode: 'huangjuewan_dynamic', // 'huangjuewan_dynamic' | 'tokyo_csur' | 'godot_ngon' | 'roadcreator'
   interchangeStyle: 'layered_through_v5', // 'double_teardrop' | 'dynamic_5layer' | 'auto' | 'compact_stack' | 'turbine' | 'pinavia' | 'directional_tree'
   connectivityMode: 'off', // 'off' | 'node' | 'axis0' | 'axis1' | 'axis2'
-  selectedPort: 5,
+  selectedPort: 4,
+  selectedDestPort: -1, // -1 = show all outgoing routes from selectedPort; >=0 = isolate single destination
   numArms: 6,
   angles: HUANGJUEWAN_6_ANGLES.slice(),
   armLen: 112,
@@ -43,6 +44,23 @@ const vState = {
 };
 const ARM_COLORS = ['#f59e0b', '#38bdf8', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#2dd4bf', '#facc15'];
 const LAYER_PALETTE = [0x64748b, 0x0ea5e9, 0x22d3ee, 0xf59e0b, 0xa78bfa, 0xf472b6];
+const CONN_ROUTE_COLORS = [
+  { hex: 0x10b981, css: '#10b981' }, // emerald
+  { hex: 0x38bdf8, css: '#38bdf8' }, // sky
+  { hex: 0xf59e0b, css: '#f59e0b' }, // amber
+  { hex: 0xf43f5e, css: '#f43f5e' }, // rose
+  { hex: 0xa855f7, css: '#a855f7' }, // purple
+  { hex: 0xec4899, css: '#ec4899' }, // pink
+  { hex: 0x14b8a6, css: '#14b8a6' }, // teal
+  { hex: 0xeab308, css: '#eab308' }, // yellow
+];
+function getCompassLabel(rad) {
+  let deg = ((rad * 180 / Math.PI) % 360 + 360) % 360;
+  // In Three.js XZ: 0=东(+X), 90=南(+Z), 180=西(-X), 270=北(-Z)
+  const dirs = ['东', '东南', '南', '西南', '西', '西北', '北', '东北'];
+  return dirs[Math.round(deg / 45) % 8];
+}
+let portBadgeSprites = [];
 
 const anglePad = document.getElementById('anglePad');
 const padCtx = anglePad ? anglePad.getContext('2d') : null;
@@ -160,7 +178,7 @@ if (anglePad) {
 let threeReady = false;
 let scene, camera, renderer, viaductGroup, trafficGroup;
 let camTarget = typeof THREE !== 'undefined' ? new THREE.Vector3(0, 10, 0) : { x: 0, y: 10, z: 0 };
-let camSph = { radius: 205, theta: 0.72, phi: 0.92 };
+let camSph = { radius: 310, theta: 0.72, phi: 0.94 };
 let isOrbit = false, isPan = false, lastMouse = { x: 0, y: 0 };
 let trafficPaths = [];
 let trafficCars = [];
@@ -170,7 +188,7 @@ let lastThreeTime = typeof performance !== 'undefined' ? performance.now() : 0;
 function updateCamera() {
   if (!camera) return;
   camSph.phi = clamp(camSph.phi, 0.12, 1.48);
-  camSph.radius = clamp(camSph.radius, 45, 560);
+  camSph.radius = clamp(camSph.radius, 55, 1400);
   camera.position.set(
     camTarget.x + camSph.radius * Math.sin(camSph.phi) * Math.cos(camSph.theta),
     camTarget.y + camSph.radius * Math.cos(camSph.phi),
@@ -186,9 +204,9 @@ function ensureThreeInit() {
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fbcd6);
-  scene.fog = new THREE.Fog(0xaec6dc, 420, 1040);
+  scene.fog = new THREE.Fog(0xaec6dc, 1050, 2800);
 
-  camera = new THREE.PerspectiveCamera(44, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 1, 1100);
+  camera = new THREE.PerspectiveCamera(44, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 1, 3600);
   updateCamera();
 
   renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -196,19 +214,20 @@ function ensureThreeInit() {
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.NoToneMapping;
   container.appendChild(renderer.domElement);
 
   // Daylight Cities: Skylines / Transport Fever 2 Lighting
   const hemi = new THREE.HemisphereLight(0xdbeafe, 0x4b5d47, 0.58);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff7e6, 0.82);
-  sun.position.set(125, 185, 105);
+  sun.position.set(240, 340, 200);
   sun.castShadow = true;
   sun.shadow.mapSize.width = 2048;
   sun.shadow.mapSize.height = 2048;
   sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 480;
-  const d = 185;
+  sun.shadow.camera.far = 1200;
+  const d = 460;
   sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
   sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
   sun.shadow.bias = -0.0006;
@@ -218,14 +237,14 @@ function ensureThreeInit() {
   scene.add(fillLight);
 
   // Sunlit meadow-olive ground + subtle engineering grid (Cities: Skylines / Transport Fever 2 style)
-  const groundGeo = new THREE.PlaneGeometry(1100, 1100);
+  const groundGeo = new THREE.PlaneGeometry(3400, 3400);
   const groundMat = new THREE.MeshStandardMaterial({ color: 0x5c7550, roughness: 0.96, metalness: 0.01 });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const grid = new THREE.GridHelper(420, 42, 0x4e6543, 0x556c4a);
+  const grid = new THREE.GridHelper(1100, 55, 0x4e6543, 0x556c4a);
   grid.position.y = 0.05;
   scene.add(grid);
 
@@ -237,9 +256,40 @@ function ensureThreeInit() {
   // Mouse / Touch Orbit + Pan + Zoom
   const dom = renderer.domElement;
   dom.addEventListener('contextmenu', e => e.preventDefault());
+  let downPos = { x: 0, y: 0 };
+  const tryPickPortBadge = (clientX, clientY) => {
+    if (!portBadgeSprites.length || !camera || !renderer) return false;
+    const rect = dom.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hits = ray.intersectObjects(portBadgeSprites, false);
+    if (hits.length > 0 && hits[0].object.userData && hits[0].object.userData.portIdx !== undefined) {
+      const pIdx = hits[0].object.userData.portIdx;
+      if (vState.connectivityMode === 'node' && vState.selectedPort === pIdx) {
+        vState.connectivityMode = 'off';
+        vState.selectedDestPort = -1;
+      } else {
+        vState.connectivityMode = 'node';
+        vState.selectedPort = pIdx;
+        vState.selectedDestPort = -1;
+      }
+      if (typeof window.syncAllConnectivityUI === 'function') window.syncAllConnectivityUI();
+      rebuildViaduct3D();
+      return true;
+    }
+    return false;
+  };
   dom.addEventListener('mousedown', (e) => {
     if (e.button === 2) isPan = true; else isOrbit = true;
     lastMouse = { x: e.clientX, y: e.clientY };
+    downPos = { x: e.clientX, y: e.clientY };
+  });
+  dom.addEventListener('click', (e) => {
+    if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 6) {
+      tryPickPortBadge(e.clientX, e.clientY);
+    }
   });
   window.addEventListener('mousemove', (e) => {
     if (!isOrbit && !isPan) return;
@@ -1925,11 +1975,14 @@ function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = tr
     return false;
   };
 
-  const pushJerseyParapet = (p0, p1, nx, nz, sideSign) => {
-    // Sculpted thick concrete Jersey barrier (0.42m wide, 0.92m tall)
+  const pushJerseyParapet = (p0, p1, nx, nz, sideSign, hScale0 = 1.0, hScale1 = 1.0) => {
+    // Sculpted thick concrete Jersey barrier (0.42m wide, 0.90m tall, smoothly feathered at ramp ends)
     const outX = nx * sideSign, outZ = nz * sideSign;
     const inW = 0.42;
-    const gh = 0.90;
+    const gh0 = 0.90 * hScale0;
+    const gh1 = 0.90 * hScale1;
+    if (gh0 < 0.04 && gh1 < 0.04) return;
+    const gh = (gh0 + gh1) * 0.5;
     const bOut0 = p0;
     const bOut1 = p1;
     const bIn0 = new THREE.Vector3(p0.x - outX * inW, p0.y, p0.z - outZ * inW);
@@ -1952,20 +2005,40 @@ function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = tr
     pushQuad(topBarPos, r0b, r1b, r1, r0);
   };
 
+  const taperFactorAt = (idx) => {
+    let f = 1.0;
+    if (taperStart && !taperStart.isFork && idx < taperStart.steps) {
+      const t = idx / Math.max(1, taperStart.steps);
+      f = Math.min(f, t * t * (3 - 2 * t));
+    }
+    if (taperEnd && !taperEnd.isFork && idx > frames.length - 1 - taperEnd.steps) {
+      const t = (frames.length - 1 - idx) / Math.max(1, taperEnd.steps);
+      f = Math.min(f, t * t * (3 - 2 * t));
+    }
+    return f;
+  };
+
   for (let i = 0; i < frames.length - 1; i++) {
     const f0 = frames[i], f1 = frames[i + 1];
-    const tl0 = new THREE.Vector3(f0.p.x - f0.rx * hw, f0.p.y, f0.p.z - f0.rz * hw);
-    const tr0 = new THREE.Vector3(f0.p.x + f0.rx * hw, f0.p.y, f0.p.z + f0.rz * hw);
-    const tl1 = new THREE.Vector3(f1.p.x - f1.rx * hw, f1.p.y, f1.p.z - f1.rz * hw);
-    const tr1 = new THREE.Vector3(f1.p.x + f1.rx * hw, f1.p.y, f1.p.z + f1.rz * hw);
+    const tf0 = taperFactorAt(i);
+    const tf1 = taperFactorAt(i + 1);
+    // Smoothly feather width (0.76 -> 1.0) & box underside depth (0.14m -> 1.55m) at ramp peel-off/merge tips
+    const hw0 = hw * (0.76 + 0.24 * tf0);
+    const hw1 = hw * (0.76 + 0.24 * tf1);
+    const bhw0 = hw0 * 0.74;
+    const bhw1 = hw1 * 0.74;
+    const bh0 = 0.14 + (bh - 0.14) * tf0;
+    const bh1 = 0.14 + (bh - 0.14) * tf1;
 
-    // Slight box taper near flush ramp tips so underside blends cleanly into mainline concrete
-    const nearTip = (taperStart && i < 2) || (taperEnd && i >= frames.length - 3);
-    const curBh = nearTip ? bh * 0.72 : bh;
-    const bl0 = new THREE.Vector3(f0.p.x - f0.rx * bhw, Math.max(0.05, f0.p.y - curBh), f0.p.z - f0.rz * bhw);
-    const br0 = new THREE.Vector3(f0.p.x + f0.rx * bhw, Math.max(0.05, f0.p.y - curBh), f0.p.z + f0.rz * bhw);
-    const bl1 = new THREE.Vector3(f1.p.x - f1.rx * bhw, Math.max(0.05, f1.p.y - curBh), f1.p.z - f1.rz * bhw);
-    const br1 = new THREE.Vector3(f1.p.x + f1.rx * bhw, Math.max(0.05, f1.p.y - curBh), f1.p.z + f1.rz * bhw);
+    const tl0 = new THREE.Vector3(f0.p.x - f0.rx * hw0, f0.p.y, f0.p.z - f0.rz * hw0);
+    const tr0 = new THREE.Vector3(f0.p.x + f0.rx * hw0, f0.p.y, f0.p.z + f0.rz * hw0);
+    const tl1 = new THREE.Vector3(f1.p.x - f1.rx * hw1, f1.p.y, f1.p.z - f1.rz * hw1);
+    const tr1 = new THREE.Vector3(f1.p.x + f1.rx * hw1, f1.p.y, f1.p.z + f1.rz * hw1);
+
+    const bl0 = new THREE.Vector3(f0.p.x - f0.rx * bhw0, Math.max(0.05, f0.p.y - bh0), f0.p.z - f0.rz * bhw0);
+    const br0 = new THREE.Vector3(f0.p.x + f0.rx * bhw0, Math.max(0.05, f0.p.y - bh0), f0.p.z + f0.rz * bhw0);
+    const bl1 = new THREE.Vector3(f1.p.x - f1.rx * bhw1, Math.max(0.05, f1.p.y - bh1), f1.p.z - f1.rz * bhw1);
+    const br1 = new THREE.Vector3(f1.p.x + f1.rx * bhw1, Math.max(0.05, f1.p.y - bh1), f1.p.z + f1.rz * bhw1);
 
     pushQuadUV(topPos, topUv, tl0, tr0, tr1, tl1, 0, f0.v, 1, f1.v);
     pushQuad(boxPos, tl0, tl1, bl1, bl0);
@@ -1973,11 +2046,13 @@ function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = tr
     pushQuad(boxPos, bl0, bl1, br1, br0);
 
     if (addGuardrails) {
+      const railH0 = Math.min(1.0, tf0 * 2.2);
+      const railH1 = Math.min(1.0, tf1 * 2.2);
       if (!isRailSuppressed(i, -1, f0, f1)) {
-        pushJerseyParapet(tl0, tl1, f0.rx, f0.rz, -1);
+        pushJerseyParapet(tl0, tl1, f0.rx, f0.rz, -1, railH0, railH1);
       }
       if (!isRailSuppressed(i, +1, f0, f1)) {
-        pushJerseyParapet(tr0, tr1, f0.rx, f0.rz, +1);
+        pushJerseyParapet(tr0, tr1, f0.rx, f0.rz, +1, railH0, railH1);
       }
     }
   }
@@ -2314,33 +2389,69 @@ function rebuildViaduct3D() {
       }
     }
 
-    // Always render 3D port badges & interactive Green/Red Connectivity Overlay
+    // Always render 3D port badges & Multi-Color Directional Connectivity Graph Overlay
     let greenPort = -1, redPort = -1;
-    const greenEdgeSet = new Map();
-    const redEdgeSet = new Map();
-    let connMsg = '点击上方「单口出入」或「三轴」按钮查看绿/红有向连通路径。';
+    const destColorMap = {}; // portIdx -> css color when node connectivity is active
+    let connMsg = '点击画面上方「连通图」路口按钮或直接点击 3D 场景中的路口编号，查看该路口前往其他所有路口的彩色有向路径。';
+    const legendBar = document.getElementById('connLegendBar');
+    if (legendBar) { legendBar.innerHTML = ''; legendBar.classList.add('hidden'); }
 
     if (connActive && layout.routesByPair) {
       const N = vState.angles.length;
       if (vState.connectivityMode === 'node') {
         const p = Math.min(vState.selectedPort, N - 1);
         greenPort = p;
-        const reachOut = [], reachIn = [];
+        const pDir = getCompassLabel(vState.angles[p] || 0);
+        const reachOut = [];
+        let colorIdx = 0;
+        const destItems = [];
+
         for (let j = 0; j < N; j++) {
           if (j === p) continue;
           const outPath = layout.routesByPair[`${p}->${j}`];
-          if (outPath) {
+          const colObj = CONN_ROUTE_COLORS[colorIdx % CONN_ROUTE_COLORS.length];
+          colorIdx++;
+          if (outPath && outPath.length) {
             reachOut.push(j + 1);
-            outPath.forEach(e => greenEdgeSet.set(e.id, e));
-          }
-          const inPath = layout.routesByPair[`${j}->${p}`];
-          if (inPath) {
-            reachIn.push(j + 1);
-            inPath.forEach(e => redEdgeSet.set(e.id, e));
+            destColorMap[j] = colObj.css;
+            const jDir = getCompassLabel(vState.angles[j] || 0);
+            destItems.push({ j, jDir, colObj, edges: outPath });
+
+            const showThis = (vState.selectedDestPort < 0 || vState.selectedDestPort === j);
+            if (showThis) {
+              // Spread overlapping tubes slightly laterally so every outgoing destination line is distinct
+              const latSpread = (vState.selectedDestPort >= 0) ? 0.0 : ((colorIdx - (N * 0.5)) * 0.72);
+              const yExtra = 1.15 + (colorIdx % 4) * 0.28;
+              const rad = (vState.selectedDestPort >= 0) ? 1.35 : 0.95;
+              outPath.forEach((e) => {
+                const rib = buildConnectivityRibbonMesh(liftPts(e.pts), colObj.hex, latSpread, rad, yExtra);
+                if (rib) viaductGroup.add(rib);
+              });
+            }
           }
         }
-        connMsg = `<span class="text-emerald-400 font-bold">绿 (${p + 1}号口出发)</span> → ${reachOut.join('、')}（${reachOut.length}/${N - 1}全通）<br><span class="text-rose-400 font-bold">红 (驶入${p + 1}号口)</span> ← ${reachIn.join('、')}（${reachIn.length}/${N - 1}全通）`;
+        connMsg = `<span class="text-emerald-400 font-bold">口${p + 1}(${pDir}) 出发</span> → ${reachOut.join('、')}（${reachOut.length}/${N - 1}全通）`;
+        if (legendBar && destItems.length) {
+          legendBar.classList.remove('hidden');
+          const allActive = vState.selectedDestPort < 0;
+          let html = `<span class="text-[11px] font-bold text-emerald-300 shrink-0">从口${p + 1}(${pDir})出发 (${reachOut.length}/${N - 1}全通):</span>`;
+          html += `<button data-cdest="-1" class="cdest-btn px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${allActive ? 'bg-white text-slate-900' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">全部</button>`;
+          for (const it of destItems) {
+            const on = (vState.selectedDestPort === it.j);
+            html += `<button data-cdest="${it.j}" style="border-color:${it.colObj.css};${on ? 'background:' + it.colObj.css + ';color:#0f172a;' : 'color:' + it.colObj.css + ';'}" class="cdest-btn px-2 py-0.5 rounded-full text-[10px] font-bold border bg-slate-900/90 cursor-pointer shrink-0">→ ${it.j + 1}${it.jDir}</button>`;
+          }
+          legendBar.innerHTML = html;
+          legendBar.querySelectorAll('.cdest-btn').forEach(b => {
+            b.addEventListener('click', () => {
+              const d = parseInt(b.dataset.cdest, 10);
+              vState.selectedDestPort = (vState.selectedDestPort === d) ? -1 : d;
+              rebuildViaduct3D();
+            });
+          });
+        }
       } else {
+        const greenEdgeSet = new Map();
+        const redEdgeSet = new Map();
         const axisIdx = vState.connectivityMode === 'axis0' ? 0 : (vState.connectivityMode === 'axis1' ? 1 : 2);
         const ap = (layout.axisPairs && layout.axisPairs[axisIdx]) || (layout.axisPairs && layout.axisPairs[0]);
         if (ap) {
@@ -2359,23 +2470,21 @@ function rebuildViaduct3D() {
           }
           connMsg = `<span class="text-emerald-400 font-bold">绿 (${ap.a + 1}→${ap.b + 1}及全支路)</span>：通往 ${reachG.join('、')}<br><span class="text-rose-400 font-bold">红 (${ap.b + 1}→${ap.a + 1}及全支路)</span>：通往 ${reachR.join('、')}`;
         }
+        for (const e of redEdgeSet.values()) {
+          const shared = greenEdgeSet.has(e.id);
+          const rib = buildConnectivityRibbonMesh(liftPts(e.pts), 0xff3355, shared ? -1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.15);
+          if (rib) viaductGroup.add(rib);
+        }
+        for (const e of greenEdgeSet.values()) {
+          const shared = redEdgeSet.has(e.id);
+          const rib = buildConnectivityRibbonMesh(liftPts(e.pts), 0x00ff66, shared ? +1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.35);
+          if (rib) viaductGroup.add(rib);
+        }
       }
-
-      for (const e of redEdgeSet.values()) {
-        const shared = greenEdgeSet.has(e.id);
-        const rib = buildConnectivityRibbonMesh(liftPts(e.pts), 0xff3355, shared ? -1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.15);
-        if (rib) viaductGroup.add(rib);
-      }
-      for (const e of greenEdgeSet.values()) {
-        const shared = redEdgeSet.has(e.id);
-        const rib = buildConnectivityRibbonMesh(liftPts(e.pts), 0x00ff66, shared ? +1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.35);
-        if (rib) viaductGroup.add(rib);
-      }
-    } else if (connActive && !layout.routesByPair) {
-      connMsg = '当前方案暂未绑定有向段表，请切换到「方案一·320m双水滴」或「方案二·382m动态5层」使用绿/红连通透视。';
     }
 
-    // Draw 3D Port Number Sprites (1..N)
+    // Draw interactive 3D Port Number Sprites (1..N) with Raycaster click metadata
+    portBadgeSprites = [];
     const pList = layout.portPositions || vState.angles.map((a, idx) => ({
       origIdx: idx,
       pos: new THREE.Vector3(Math.cos(a) * (armLen + 8), 9.5, Math.sin(a) * (armLen + 8))
@@ -2383,14 +2492,18 @@ function rebuildViaduct3D() {
     for (const pp of pList) {
       const isG = (pp.origIdx === greenPort);
       const isR = (pp.origIdx === redPort);
-      const bg = isG ? '#00cc55' : (isR ? '#e62244' : '#0f172a');
-      const bd = isG ? '#ffffff' : (isR ? '#ffffff' : '#38bdf8');
-      const tc = isG ? '#001a09' : '#ffffff';
-      const sp = buildPortBadgeSprite(pp.origIdx + 1, bg, bd, tc, (isG || isR) ? 16 : 12.5);
+      const destCss = destColorMap[pp.origIdx];
+      const bg = isG ? '#10b981' : (isR ? '#e62244' : (destCss || '#0f172a'));
+      const bd = (isG || isR || destCss) ? '#ffffff' : '#38bdf8';
+      const tc = (isG || destCss) ? '#0f172a' : '#ffffff';
+      const sp = buildPortBadgeSprite(pp.origIdx + 1, bg, bd, tc, (isG || isR) ? 20 : 16);
       sp.position.set(pp.pos.x, pp.pos.y + hwLift, pp.pos.z);
+      sp.userData = { portIdx: pp.origIdx };
       viaductGroup.add(sp);
+      portBadgeSprites.push(sp);
     }
 
+    if (typeof window.syncAllConnectivityUI === 'function') window.syncAllConnectivityUI();
     const readout = document.getElementById('connReadout');
     if (readout) readout.innerHTML = connMsg;
   } else if (vState.mode === 'tokyo_csur') {
@@ -2714,25 +2827,61 @@ if (typeof document !== 'undefined') {
       rebuildViaduct3D();
     });
   });
+  const syncFloatConnBar = () => {
+    const bar = document.getElementById('connFloatBar');
+    if (!bar) return;
+    const N = vState.angles.length;
+    const isOff = (vState.connectivityMode === 'off');
+    let html = `<span class="text-[10px] font-bold text-emerald-300 shrink-0">连通图:</span>`;
+    html += `<button data-fport="-1" class="fport-btn px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer shrink-0 ${isOff ? 'bg-slate-600 text-white' : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700'}">关</button>`;
+    for (let i = 0; i < N; i++) {
+      const dir = getCompassLabel(vState.angles[i] || 0);
+      const on = (vState.connectivityMode === 'node' && vState.selectedPort === i);
+      html += `<button data-fport="${i}" class="fport-btn px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer shrink-0 ${on ? 'bg-emerald-500 text-slate-950 shadow' : 'bg-slate-800/90 text-slate-200 hover:bg-emerald-700'}">${i + 1}${dir}</button>`;
+    }
+    bar.innerHTML = html;
+    bar.querySelectorAll('.fport-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const p = parseInt(b.dataset.fport, 10);
+        if (p < 0) {
+          vState.connectivityMode = 'off';
+          vState.selectedDestPort = -1;
+        } else {
+          vState.connectivityMode = 'node';
+          vState.selectedPort = p;
+          vState.selectedDestPort = -1;
+        }
+        syncAllConnectivityUI();
+        rebuildViaduct3D();
+      });
+    });
+  };
+  const syncAllConnectivityUI = () => {
+    syncCModeBtns();
+    syncCPortBtns();
+    syncFloatConnBar();
+  };
+  window.syncAllConnectivityUI = syncAllConnectivityUI;
+
   document.querySelectorAll('.cport-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       vState.selectedPort = parseInt(btn.dataset.cport, 10);
+      vState.selectedDestPort = -1;
       vState.connectivityMode = 'node';
-      syncCModeBtns();
-      syncCPortBtns();
+      syncAllConnectivityUI();
       rebuildViaduct3D();
     });
   });
-  syncCPortBtns();
+  syncAllConnectivityUI();
 
   document.querySelectorAll('.cam-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const p = btn.dataset.cam;
       camTarget.set(0, 10, 0);
-      if (p === 'bird') { camSph = { radius: 205, theta: 0.72, phi: 0.92 }; }
-      else if (p === 'pier') { camSph = { radius: 108, theta: 0.42, phi: 1.38 }; camTarget.set(0, 10, 0); }
-      else if (p === 'top') { camSph = { radius: 235, theta: 0.01, phi: 0.14 }; }
-      else if (p === 'slope') { camTarget.set(240, 20, 0); camSph = { radius: 225, theta: 1.05, phi: 1.04 }; }
+      if (p === 'bird') { camSph = { radius: 310, theta: 0.72, phi: 0.94 }; camTarget.set(0, 8, 0); }
+      else if (p === 'pier') { camSph = { radius: 155, theta: 0.42, phi: 1.40 }; camTarget.set(0, 8, 0); }
+      else if (p === 'top') { camSph = { radius: 410, theta: 0.01, phi: 0.14 }; camTarget.set(0, 8, 0); }
+      else if (p === 'slope') { camTarget.set(600, 20, 0); camSph = { radius: 240, theta: 1.05, phi: 1.04 }; }
       updateCamera();
     });
   });
