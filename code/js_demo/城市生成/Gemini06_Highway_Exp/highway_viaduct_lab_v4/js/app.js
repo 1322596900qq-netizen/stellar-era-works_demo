@@ -59,6 +59,33 @@ btnTogglePanel.addEventListener('click', () => {
   applyPanelState();
 });
 
+// Full UI Hide / Immersive Fullscreen Toggle (mobile-friendly)
+let uiHidden = false;
+const mainHeader = document.getElementById('mainHeader');
+const btnHideAllUI = document.getElementById('btnHideAllUI');
+const btnShowAllUI = document.getElementById('btnShowAllUI');
+
+function applyUiHiddenState() {
+  if (mainHeader) mainHeader.classList.toggle('hidden', uiHidden);
+  if (btnShowAllUI) btnShowAllUI.classList.toggle('hidden', !uiHidden);
+  document.querySelectorAll('.hud-overlay').forEach(el => {
+    el.classList.toggle('hidden', uiHidden);
+  });
+  if (profileWrap) profileWrap.classList.toggle('hidden', uiHidden);
+  if (uiHidden) {
+    asideHighway.classList.add('hidden');
+    asideViaduct.classList.add('hidden');
+  } else {
+    applyPanelState();
+  }
+  requestAnimationFrame(() => {
+    if (activeTab === 'highway') { resizeHwCanvas(); drawHwScene(); }
+    else resizeThree();
+  });
+}
+if (btnHideAllUI) btnHideAllUI.addEventListener('click', () => { uiHidden = true; applyUiHiddenState(); });
+if (btnShowAllUI) btnShowAllUI.addEventListener('click', () => { uiHidden = false; applyUiHiddenState(); });
+
 // Profile strip collapse toggle
 let profileCollapsed = false;
 const profileWrap = document.getElementById('profileWrap');
@@ -152,11 +179,35 @@ window.addEventListener('load', () => {
         const chk = document.getElementById('chkLayerColor');
         if (chk && !chk.checked) chk.click();
       }
+      const hwElev = qp.get('hwElev');
+      if (hwElev !== null) {
+        const sl = document.getElementById('slHwElev');
+        if (sl) { sl.value = hwElev; sl.dispatchEvent(new Event('input')); }
+      }
+      const railElev = qp.get('railElev');
+      if (railElev !== null) {
+        const sl = document.getElementById('slRailElev');
+        if (sl) { sl.value = railElev; sl.dispatchEvent(new Event('input')); }
+      }
+      const smode = qp.get('slopeMode');
+      if (smode) {
+        const sb = document.querySelector(`.slope-mode-btn[data-smode="${smode}"]`);
+        if (sb) sb.click();
+      }
+      const sdeg = qp.get('slopeDeg');
+      if (sdeg !== null) {
+        const sl = document.getElementById('slSlopeDeg');
+        if (sl) { sl.value = sdeg; sl.dispatchEvent(new Event('input')); }
+      }
       const cam = qp.get('cam');
       if (cam) {
         const cb = document.querySelector(`.cam-btn[data-cam="${cam}"]`);
         if (cb) cb.click();
       }
+    }
+    if (qp.get('hideUi') === '1') {
+      uiHidden = true;
+      applyUiHiddenState();
     }
   } catch (err) {}
 });

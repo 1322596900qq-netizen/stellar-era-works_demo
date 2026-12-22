@@ -1,78 +1,124 @@
 // ============================================================================
-// 3–8 岔通用参数化多干道分层零圆环立交引擎 (v5.2)
-// 核心升级：
-//  1. 完整保留原生直通干道并分立体层错开（6岔3条直通、8岔4条直通），互不平交；
-//  2. 4 象限「每组最多 2 路」自适应归组（k = N - 4 组紧凑双路过境衔接）：
-//       - 4岔: 1+1+1+1  (0组双路 + 中央4-Stack)
-//       - 5岔: 2+1+1+1  (1组双路 + 中央4-Stack)
-//       - 6岔: 2+2+1+1  (2组双路 + 中央4-Stack)
-//       - 7岔: 2+2+2+1  (3组双路 + 中央4-Stack，彻底消除三路巨型宽扇面)
-//       - 8岔: 2+2+2+2  (4组四向对称双路 + 中央4-Stack)
-//  3. 零圆环设计，100% 支持 3–8 岔任意角度拖拽实时重算，BFS 实测 N*(N-1) 全连通。
+// DYNAMIC LAYERED THROUGH-HIGHWAY INTERCHANGE SOLVER (V5.3 - ORGANIC MERGE)
+// - Preserves EVERY natural ~180° through-highway on stacked vertical grades
+// - Organic tangent peel-off & merge tapers flush with mainline outer lane
+// - Exact mainline elevation sampling at every split/merge (zero height jump)
+// - Emits mainline guardrail gap intervals & triangular gore wedge aprons
+// - C2 smoothstep vertical profiles + chord-clamped Hermite tangents (zero kinks)
+// - Guarantees 100% N*(N-1) connectivity across 3..8 arbitrary arm angles
 // ============================================================================
+'use strict';
 
-function solveLayeredThroughInterchange(angles, armLen, R) {
-  const N = angles.length;
-  const LAYER_STEP = 5.4;
-  const L_ARM = Math.max(armLen || 135, 95);
-  const R_eff = Math.max(R || 75, 42);
-
-  // 1. 规范化极角并按 XZ 平面逆时针排序
-  const norm = angles.map((a, origIdx) => {
-    let na = a % (Math.PI * 2);
-    if (na < 0) na += Math.PI * 2;
-    return { a: na, origIdx, dx: Math.cos(na), dz: Math.sin(na) };
-  }).sort((x, y) => x.a - y.a);
+function buildLayeredThroughInterchangeV5(angles, armLen, radius) {
+  const N = Math.max(3, Math.min(8, angles.length));
+  const L_ARM = Math.max(95, armLen || 112);
+  const R_eff = clamp(radius || 38, 30, 56);
+  const LAYER_STEP = 6.8;
 
   const vAdd = (a, b) => [a[0] + b[0], a[1] + b[1]];
   const vSub = (a, b) => [a[0] - b[0], a[1] - b[1]];
   const vScale = (a, s) => [a[0] * s, a[1] * s];
-  const vLen = (a) => Math.hypot(a[0], a[1]);
-  const vNorm = (a) => {
-    const l = vLen(a);
-    return l > 1e-6 ? [a[0] / l, a[1] / l] : [1, 0];
-  };
-  const leftN = (v) => [-v[1], v[0]];
+  const vLen = (a) => Math.hypot(a[0], a[1]) || 1e-6;
+  const vNorm = (a) => { const l = vLen(a); return [a[0] / l, a[1] / l]; };
+  const leftN = (u) => [-u[1], u[0]];
 
-  const hermite3D = (p0, t0, p1, t1, yStart, yPeak, yEnd, steps = 42) => {
-    const c1 = vAdd(p0, vScale(t0, 1 / 3));
-    const c2 = vSub(p1, vScale(t1, 1 / 3));
+  // Smoothstep (C2-like zero-slope ends) & Quintic smoothstep (zero 1st & 2nd deriv at ends)
+  const smoothstep = (t) => t * t * (3 - 2 * t);
+  const smootherstep = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+
+  // Chord-proportional tangent clamping to prevent Bézier loops/cusps at distorted angles
+  const clampTangent = (tVec, chordLen, maxRatio = 1.15) => {
+    const l = Math.hypot(tVec[0], tVec[1]);
+    const cap = Math.max(8.0, chordLen * maxRatio);
+    if (l > cap && l > 1e-6) return [tVec[0] * (cap / l), tVec[1] * (cap / l)];
+    return tVec;
+  };
+
+  // Smooth C2 vertical profile: monotone smoothstep + sin^2 arch ONLY when yPeak strictly exceeds endpoints
+  const smoothY = (t, yStart, yPeak, yEnd) => {
+    const base = yStart + (yEnd - yStart) * smoothstep(t);
+    const maxEnd = Math.max(yStart, yEnd);
+    const minEnd = Math.min(yStart, yEnd);
+    let bump = 0;
+    if (yPeak > maxEnd + 0.05) {
+      const s = Math.sin(Math.PI * t);
+      bump = (yPeak - (yStart + yEnd) * 0.5) * (s * s);
+    } else if (yPeak < minEnd - 0.05) {
+      const s = Math.sin(Math.PI * t);
+      bump = (yPeak - (yStart + yEnd) * 0.5) * (s * s);
+    }
+    return base + bump;
+  };
+
+  const smoothPolyline3D = (pts, passes = 2) => {
+    if (pts.length < 4) return pts;
+    let cur = pts;
+    for (let pass = 0; pass < passes; pass++) {
+      const nxt = [cur[0].clone()];
+      for (let i = 1; i < cur.length - 1; i++) {
+        const a = cur[i - 1], b = cur[i], c = cur[i + 1];
+        nxt.push(new THREE.Vector3(
+          0.22 * a.x + 0.56 * b.x + 0.22 * c.x,
+          0.22 * a.y + 0.56 * b.y + 0.22 * c.y,
+          0.22 * a.z + 0.56 * b.z + 0.22 * c.z
+        ));
+      }
+      nxt.push(cur[cur.length - 1].clone());
+      cur = nxt;
+    }
+    return cur;
+  };
+
+  const hermite3D = (p0, t0Raw, p1, t1Raw, yStart, yPeak, yEnd, steps = 38) => {
+    const chord = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+    const t0 = clampTangent(t0Raw, chord, 1.15);
+    const t1 = clampTangent(t1Raw, chord, 1.15);
     const pts = [];
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
-      const omt = 1 - t;
-      const b0 = omt * omt * omt;
-      const b1 = 3 * omt * omt * t;
-      const b2 = 3 * omt * t * t;
-      const b3 = t * t * t;
-      const x = b0 * p0[0] + b1 * c1[0] + b2 * c2[0] + b3 * p1[0];
-      const z = b0 * p0[1] + b1 * c1[1] + b2 * c2[1] + b3 * p1[1];
-      const bell = 0.5 * (1 - Math.cos(2 * Math.PI * t));
-      const base = yStart * (1 - t) + yEnd * t;
-      const y = base + (yPeak - 0.5 * (yStart + yEnd)) * Math.pow(bell, 0.85);
+      const t2 = t * t, t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1;
+      const h10 = t3 - 2 * t2 + t;
+      const h01 = -2 * t3 + 3 * t2;
+      const h11 = t3 - t2;
+      const x = h00 * p0[0] + h10 * t0[0] + h01 * p1[0] + h11 * t1[0];
+      const z = h00 * p0[1] + h10 * t0[1] + h01 * p1[1] + h11 * t1[1];
+      const y = smoothY(t, yStart, yPeak, yEnd);
       pts.push(new THREE.Vector3(x, y, z));
     }
-    return pts;
+    return smoothPolyline3D(pts, 2);
   };
 
-  const chainHermite3D = (p0, t0, pm, tm, p1, t1, yStart, yPeak, yEnd, steps = 24) => {
-    const a = hermite3D(p0, t0, pm, tm, yStart, yPeak, yPeak, steps);
-    const b = hermite3D(pm, tm, p1, t1, yPeak, yPeak, yEnd, steps);
-    return a.concat(b.slice(1));
-  };
+  // Normalize arm angles counterclockwise [0, 2pi)
+  const norm = angles.map((a, idx) => {
+    let ang = a % (Math.PI * 2);
+    if (ang < 0) ang += Math.PI * 2;
+    return { origIdx: idx, a: ang, dx: Math.cos(ang), dz: Math.sin(ang) };
+  }).sort((x, y) => x.a - y.a);
 
   const decks = [];
   const mainlines = [];
   const ramps = [];
   const directedEdges = [];
-  let edgeSeq = 0;
+  const goreWedges = [];
 
-  const addDeck = (from, to, pts, width, layer, isRamp, role = 'ramp') => {
-    const seg = { id: 'e' + (edgeSeq++), from, to, pts, width, layer, isRamp, role };
-    directedEdges.push(seg);
+  const addDeck = (fromNode, toNode, pts, width, layer, isRamp, role = '', meta = null) => {
+    const seg = {
+      id: `${fromNode}->${toNode}_${role}_${decks.length}`,
+      from: fromNode,
+      to: toNode,
+      pts,
+      width,
+      layer,
+      isRamp,
+      role,
+      guardrailGaps: (meta && meta.guardrailGaps) || [],
+      taperStart: (meta && meta.taperStart) || null,
+      taperEnd: (meta && meta.taperEnd) || null,
+    };
     decks.push(seg);
-    if (isRamp) ramps.push(seg);
-    else mainlines.push(seg);
+    if (isRamp) ramps.push(seg); else mainlines.push(seg);
+    directedEdges.push(seg);
     return seg;
   };
 
@@ -86,6 +132,227 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
   const tap = (id, s, lane = 0) => vAdd(vScale(dirs[id], s * L_ARM), vScale(norms[id], lane * L_ARM));
   const tin = (id, mag) => vScale(dirs[id], -mag * L_ARM);
   const tout = (id, mag) => vScale(dirs[id], mag * L_ARM);
+
+  // Track each arm's mainline geometry so ramps sample exact height, tangent & register guardrail gaps
+  const armMainMeta = {}; // id -> { segs: [segFwd, segRev], ptsFromOuter: Vector3[], width, sMax }
+
+  const registerArmMainline = (id, ptsFromOuter, width, segFwd, segRev) => {
+    armMainMeta[id] = {
+      pts: ptsFromOuter,
+      width,
+      segs: [segFwd, segRev].filter(Boolean),
+    };
+  };
+
+  // Sample exact (x, y, z) and inward unit tangent on arm `id`'s mainline at radial fraction `s` (0..1.02)
+  const sampleArmMain = (id, s) => {
+    const meta = armMainMeta[id];
+    const targetDist = s * L_ARM;
+    const uOut = dirs[id];
+    const nLeft = norms[id];
+    if (!meta || !meta.pts || meta.pts.length < 2) {
+      return {
+        pos: new THREE.Vector3(uOut[0] * targetDist, Y_PORT, uOut[1] * targetDist),
+        inTan: [-uOut[0], -uOut[1]],
+        left: nLeft,
+        width: 11.0,
+        y: Y_PORT,
+      };
+    }
+    const pts = meta.pts;
+    // pts[0] is near outer port (s ≈ 1.02), moving inward toward center (s ≈ 0)
+    let bestI = 0;
+    let bestErr = 1e9;
+    let bestProj = null;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const da = a.x * uOut[0] + a.z * uOut[1];
+      const db = b.x * uOut[0] + b.z * uOut[1];
+      if ((da >= targetDist && db <= targetDist) || (db >= targetDist && da <= targetDist)) {
+        const denom = (db - da);
+        const f = Math.abs(denom) > 1e-5 ? clamp((targetDist - da) / denom, 0, 1) : 0;
+        const p = new THREE.Vector3(
+          a.x + (b.x - a.x) * f,
+          a.y + (b.y - a.y) * f,
+          a.z + (b.z - a.z) * f
+        );
+        const inTan = vNorm([b.x - a.x, b.z - a.z]);
+        // Left normal relative to outward dir (keep consistent sign with norms[id])
+        const candL = leftN([-inTan[0], -inTan[1]]);
+        const left = (candL[0] * nLeft[0] + candL[1] * nLeft[1] >= 0) ? candL : [-candL[0], -candL[1]];
+        bestProj = { pos: p, inTan, left, width: meta.width, y: p.y };
+        break;
+      }
+      const err = Math.abs(da - targetDist);
+      if (err < bestErr) { bestErr = err; bestI = i; }
+    }
+    if (bestProj) return bestProj;
+    const p = pts[bestI];
+    const nxt = pts[Math.min(pts.length - 1, bestI + 1)];
+    const inTan = vNorm([nxt.x - p.x, nxt.z - p.z]);
+    return { pos: p.clone(), inTan, left: nLeft, width: meta.width, y: p.y };
+  };
+
+  // Register a clean guardrail opening on arm `id`'s mainline along radial interval [sLow, sHigh]
+  // sideRelOut = +1 (left of outward dir) or -1 (right of outward dir)
+  const addMainlineGap = (id, sideRelOut, sLow, sHigh) => {
+    const meta = armMainMeta[id];
+    if (!meta) return;
+    const pLow = sampleArmMain(id, sLow).pos;
+    const pHigh = sampleArmMain(id, sHigh).pos;
+    const mid = new THREE.Vector3((pLow.x + pHigh.x) * 0.5, (pLow.y + pHigh.y) * 0.5, (pLow.z + pHigh.z) * 0.5);
+    const radiusGap = pLow.distanceTo(pHigh) * 0.5 + 3.5;
+    // Direction vector pointing from mainline center toward the opened side
+    const sideVec = [norms[id][0] * sideRelOut, norms[id][1] * sideRelOut];
+    meta.segs.forEach((seg) => {
+      seg.guardrailGaps.push({ cx: mid.x, cz: mid.z, r: radiusGap, sx: sideVec[0], sz: sideVec[1] });
+    });
+  };
+
+  // Build an organic ramp that peels smoothly off `startArm` (optional) and/or merges smoothly into `endArm` (optional).
+  // sideStart / sideEnd: +1 = left of outward arm dir, -1 = right of outward arm dir.
+  const buildOrganicRamp = ({
+    startArm = null, startS = 0.80, sideStart = 1,
+    endArm = null, endS = 0.80, sideEnd = -1,
+    p0Fixed = null, t0Fixed = null, y0Fixed = null,
+    p1Fixed = null, t1Fixed = null, y1Fixed = null,
+    yPeak = null, rampW = 5.4, stepsBody = 30,
+    tanMag0 = 0.42, tanMag1 = 0.42,
+  }) => {
+    const TAPER_S = 0.14; // ~16m smooth acceleration/deceleration peel-off zone
+    const TAPER_STEPS = 8;
+
+    let startTaperPts = [];
+    let endTaperPts = [];
+    let bodyP0, bodyT0, bodyY0;
+    let bodyP1, bodyT1, bodyY1;
+    let taperStartMeta = null;
+    let taperEndMeta = null;
+
+    if (startArm !== null) {
+      const sOuter = Math.min(0.99, startS + TAPER_S);
+      const sDetach = startS;
+      const mW = (armMainMeta[startArm] && armMainMeta[startArm].width) || 11.0;
+      const latFlush = sideStart * Math.max(0.5, mW * 0.5 - rampW * 0.5 + 0.15);
+      const latClear = sideStart * (mW * 0.5 + rampW * 0.5 + 0.35);
+
+      const goreMainEdge = [];
+      const goreRampEdge = [];
+      for (let i = 0; i <= TAPER_STEPS; i++) {
+        const f = i / TAPER_STEPS;
+        const sf = smootherstep(f);
+        const sCur = sOuter + (sDetach - sOuter) * f;
+        const samp = sampleArmMain(startArm, sCur);
+        const lat = latFlush + (latClear - latFlush) * sf;
+        const px = samp.pos.x + samp.left[0] * lat;
+        const pz = samp.pos.z + samp.left[1] * lat;
+        // Micro-lift (+0.02m) at flush start to prevent Z-fighting with mainline deck
+        const py = samp.y + 0.025 * (1 - f);
+        startTaperPts.push(new THREE.Vector3(px, py, pz));
+
+        // Mainline outer edge & ramp inner edge for the gore chevron apron (second half of taper)
+        if (f >= 0.25) {
+          const mx = samp.pos.x + samp.left[0] * (sideStart * mW * 0.5);
+          const mz = samp.pos.z + samp.left[1] * (sideStart * mW * 0.5);
+          const rx = px - samp.left[0] * (sideStart * rampW * 0.5);
+          const rz = pz - samp.left[1] * (sideStart * rampW * 0.5);
+          goreMainEdge.push(new THREE.Vector3(mx, samp.y + 0.05, mz));
+          goreRampEdge.push(new THREE.Vector3(rx, py + 0.05, rz));
+        }
+      }
+      const detSamp = sampleArmMain(startArm, sDetach);
+      const lastP = startTaperPts[startTaperPts.length - 1];
+      const prevP = startTaperPts[startTaperPts.length - 2];
+      const outDir = vNorm([lastP.x - prevP.x, lastP.z - prevP.z]);
+      bodyP0 = [lastP.x, lastP.z];
+      bodyT0 = vScale(outDir, tanMag0 * L_ARM);
+      bodyY0 = detSamp.y;
+
+      addMainlineGap(startArm, sideStart, Math.max(0.15, sDetach - 0.05), Math.min(1.0, sOuter + 0.02));
+      // Inner side of ramp points back toward mainline center = -sideStart * left
+      taperStartMeta = {
+        steps: TAPER_STEPS + 1,
+        innerVec: [-detSamp.left[0] * sideStart, -detSamp.left[1] * sideStart],
+      };
+      if (goreMainEdge.length >= 2) {
+        goreWedges.push({ mainEdge: goreMainEdge, rampEdge: goreRampEdge, isMerge: false });
+      }
+    } else {
+      bodyP0 = p0Fixed;
+      bodyT0 = t0Fixed;
+      bodyY0 = y0Fixed;
+    }
+
+    if (endArm !== null) {
+      const sAttach = endS;
+      const sOuter = Math.min(0.99, endS + TAPER_S);
+      const mW = (armMainMeta[endArm] && armMainMeta[endArm].width) || 11.0;
+      const latClear = sideEnd * (mW * 0.5 + rampW * 0.5 + 0.35);
+      const latFlush = sideEnd * Math.max(0.5, mW * 0.5 - rampW * 0.5 + 0.15);
+
+      const goreMainEdge = [];
+      const goreRampEdge = [];
+      for (let i = 0; i <= TAPER_STEPS; i++) {
+        const f = i / TAPER_STEPS;
+        const sf = smootherstep(f);
+        const sCur = sAttach + (sOuter - sAttach) * f;
+        const samp = sampleArmMain(endArm, sCur);
+        const lat = latClear + (latFlush - latClear) * sf;
+        const px = samp.pos.x + samp.left[0] * lat;
+        const pz = samp.pos.z + samp.left[1] * lat;
+        const py = samp.y + 0.025 * f;
+        endTaperPts.push(new THREE.Vector3(px, py, pz));
+
+        if (f <= 0.75) {
+          const mx = samp.pos.x + samp.left[0] * (sideEnd * mW * 0.5);
+          const mz = samp.pos.z + samp.left[1] * (sideEnd * mW * 0.5);
+          const rx = px - samp.left[0] * (sideEnd * rampW * 0.5);
+          const rz = pz - samp.left[1] * (sideEnd * rampW * 0.5);
+          goreMainEdge.push(new THREE.Vector3(mx, samp.y + 0.05, mz));
+          goreRampEdge.push(new THREE.Vector3(rx, py + 0.05, rz));
+        }
+      }
+      const attSamp = sampleArmMain(endArm, sAttach);
+      const pFirst = endTaperPts[0];
+      const pSecond = endTaperPts[1];
+      const inDir = vNorm([pSecond.x - pFirst.x, pSecond.z - pFirst.z]);
+      bodyP1 = [pFirst.x, pFirst.z];
+      bodyT1 = vScale(inDir, tanMag1 * L_ARM);
+      bodyY1 = attSamp.y;
+
+      addMainlineGap(endArm, sideEnd, Math.max(0.15, sAttach - 0.05), Math.min(1.0, sOuter + 0.02));
+      taperEndMeta = {
+        steps: TAPER_STEPS + 1,
+        innerVec: [-attSamp.left[0] * sideEnd, -attSamp.left[1] * sideEnd],
+      };
+      if (goreMainEdge.length >= 2) {
+        goreWedges.push({ mainEdge: goreMainEdge.reverse(), rampEdge: goreRampEdge.reverse(), isMerge: true });
+      }
+    } else {
+      bodyP1 = p1Fixed;
+      bodyT1 = t1Fixed;
+      bodyY1 = y1Fixed;
+    }
+
+    const pk = (yPeak !== null && yPeak !== undefined) ? yPeak : Math.max(bodyY0, bodyY1);
+    const bodyPts = hermite3D(bodyP0, bodyT0, bodyP1, bodyT1, bodyY0, pk, bodyY1, stepsBody);
+
+    // Stitch taperStart + body + taperEnd cleanly without duplicating seam vertices
+    const full = [];
+    if (startTaperPts.length > 1) {
+      for (let i = 0; i < startTaperPts.length - 1; i++) full.push(startTaperPts[i]);
+    }
+    for (let i = 0; i < bodyPts.length; i++) full.push(bodyPts[i]);
+    if (endTaperPts.length > 1) {
+      for (let i = 1; i < endTaperPts.length; i++) full.push(endTaperPts[i]);
+    }
+
+    // Light 1-pass smoothing ONLY on interior junction points (keep endpoints pinned)
+    return {
+      pts: smoothPolyline3D(full, 3),
+      meta: { taperStart: taperStartMeta, taperEnd: taperEndMeta },
+    };
+  };
 
   const Y_PORT = 4.6;
   const Y_L0 = 0.4;
@@ -101,24 +368,32 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
     // === 3 岔：纯定向 Y（零圆环，6/6 全通） ===
     const ids = norm.map(a => a.origIdx);
     ids.forEach((id) => {
-      const pts = hermite3D(tap(id, 1.02, 0), tin(id, 0.35), tap(id, 0.58, 0), tin(id, 0.35), Y_L1, Y_L1, Y_L1, 20);
-      addDeck(`P${id}_IN`, `H${id}`, pts, 11.0, 1, false, 'main_approach');
-      addDeck(`H${id}`, `P${id}_OUT`, [...pts].reverse(), 11.0, 1, false, 'main_approach');
+      const pts = hermite3D(tap(id, 1.02, 0), tin(id, 0.35), tap(id, 0.56, 0), tin(id, 0.35), Y_L1, Y_L1, Y_L1, 20);
+      const sF = addDeck(`P${id}_IN`, `H${id}`, pts, 11.0, 1, false, 'main_approach');
+      const sR = addDeck(`H${id}`, `P${id}_OUT`, [...pts].reverse(), 11.0, 1, false, 'main_approach');
+      registerArmMainline(id, pts, 11.0, sF, sR);
     });
     for (let i = 0; i < 3; i++) {
       const a = ids[i];
       const bRight = ids[(i + 2) % 3];
       const bLeft = ids[(i + 1) % 3];
-      const ptsR = hermite3D(tap(a, 0.64, -0.025), tin(a, 0.72), tap(bRight, 0.64, 0.025), tout(bRight, 0.72), Y_L1, Y_L2, Y_L1, 42);
-      addDeck(`H${a}`, `H${bRight}`, ptsR, 6.2, 3, true, 'outer_right');
+      const rObj = buildOrganicRamp({
+        startArm: a, startS: 0.62, sideStart: -1,
+        endArm: bRight, endS: 0.62, sideEnd: 1,
+        yPeak: Y_L2, rampW: 6.0, stepsBody: 34, tanMag0: 0.62, tanMag1: 0.62,
+      });
+      addDeck(`H${a}`, `H${bRight}`, rObj.pts, 6.0, 3, true, 'outer_right', rObj.meta);
       const yPk = i === 0 ? Y_L4 : (i === 1 ? Y_L4 + 2.2 : Y_L5);
-      const ptsL = hermite3D(tap(a, 0.64, 0.025), tin(a, 0.78), tap(bLeft, 0.64, -0.025), tout(bLeft, 0.78), Y_L1, yPk, Y_L1, 46);
-      addDeck(`H${a}`, `H${bLeft}`, ptsL, 6.2, i === 2 ? 5 : 4, true, 'semi_left');
+      const lObj = buildOrganicRamp({
+        startArm: a, startS: 0.62, sideStart: 1,
+        endArm: bLeft, endS: 0.62, sideEnd: -1,
+        yPeak: yPk, rampW: 6.0, stepsBody: 38, tanMag0: 0.68, tanMag1: 0.68,
+      });
+      addDeck(`H${a}`, `H${bLeft}`, lObj.pts, 6.0, i === 2 ? 5 : 4, true, 'semi_left', lObj.meta);
     }
     axisPairs.push({ label: `支路 ${ids[0] + 1}↔${ids[1] + 1}`, a: ids[0], b: ids[1] });
   } else {
     // === 4–8 岔通用 ===
-    // 步骤 1：提取所有最接近 180° 对穿的原生直通干道并分立体层铺设（一个不少！）
     const usedThrough = new Set();
     const throughPairs = [];
     const maxPairs = Math.floor(N / 2);
@@ -146,14 +421,17 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
       }
     }
 
-    // 主桥 A (L2 暖金高架)
+    // 主桥 A (L2)
     const [rawA0, rawA1] = throughPairs[0];
     const mainW = dirs[rawA0][0] <= dirs[rawA1][0] ? rawA0 : rawA1;
     const mainE = mainW === rawA0 ? rawA1 : rawA0;
 
     const ptsA = hermite3D(tap(mainW, 1.02, 0), tin(mainW, 0.95), tap(mainE, 1.02, 0), tout(mainE, 0.95), Y_PORT, Y_L2, Y_PORT, 54);
-    addDeck(`P${mainW}_IN`, `P${mainE}_OUT`, ptsA, 12.2, 2, false, 'main_elevated');
-    addDeck(`P${mainE}_IN`, `P${mainW}_OUT`, [...ptsA].reverse(), 12.2, 2, false, 'main_elevated');
+    const sAF = addDeck(`P${mainW}_IN`, `P${mainE}_OUT`, ptsA, 12.2, 2, false, 'main_elevated');
+    const sAR = addDeck(`P${mainE}_IN`, `P${mainW}_OUT`, [...ptsA].reverse(), 12.2, 2, false, 'main_elevated');
+    const midA = Math.floor(ptsA.length / 2);
+    registerArmMainline(mainW, ptsA.slice(0, midA + 1), 12.2, sAF, sAR);
+    registerArmMainline(mainE, ptsA.slice(midA).reverse(), 12.2, sAF, sAR);
     axisPairs.push({ label: `主桥A ${mainW + 1}↔${mainE + 1}`, a: mainW, b: mainE });
 
     // 其余原生直通干道（B 地面 L1，C/D 下穿隧道 L0）
@@ -164,23 +442,26 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
       const role = k === 1 ? 'main_ground' : 'main_tunnel';
       const w = k === 1 ? 11.0 : 10.0;
       const pts = hermite3D(tap(uId, 1.02, 0), tin(uId, 0.95), tap(vId, 1.02, 0), tout(vId, 0.95), Y_PORT, yMid, Y_PORT, 54);
-      addDeck(`P${uId}_IN`, `P${vId}_OUT`, pts, w, lay, false, role);
-      addDeck(`P${vId}_IN`, `P${uId}_OUT`, [...pts].reverse(), w, lay, false, role);
+      const sF = addDeck(`P${uId}_IN`, `P${vId}_OUT`, pts, w, lay, false, role);
+      const sR = addDeck(`P${vId}_IN`, `P${uId}_OUT`, [...pts].reverse(), w, lay, false, role);
+      const midK = Math.floor(pts.length / 2);
+      registerArmMainline(uId, pts.slice(0, midK + 1), w, sF, sR);
+      registerArmMainline(vId, pts.slice(midK).reverse(), w, sF, sR);
       axisPairs.push({ label: `${k === 1 ? '地面B' : '隧道' + String.fromCharCode(65 + k)} ${uId + 1}↔${vId + 1}`, a: uId, b: vId });
     }
 
     // 奇数路（5/7岔）单支路平滑并入底层中心
     norm.map(a => a.origIdx).filter(id => !usedThrough.has(id)).forEach((id) => {
       const pts = hermite3D(tap(id, 1.02, 0), tin(id, 0.65), [0, 0], tin(id, 0.35), Y_PORT, Y_L0, Y_L0, 34);
-      addDeck(`P${id}_IN`, `C_SPUR`, pts, 9.6, 0, false, 'main_tunnel');
-      addDeck(`C_SPUR`, `P${id}_OUT`, [...pts].reverse(), 9.6, 0, false, 'main_tunnel');
+      const sF = addDeck(`P${id}_IN`, `C_SPUR`, pts, 9.6, 0, false, 'main_tunnel');
+      const sR = addDeck(`C_SPUR`, `P${id}_OUT`, [...pts].reverse(), 9.6, 0, false, 'main_tunnel');
+      registerArmMainline(id, pts, 9.6, sF, sR);
     });
 
-    // 步骤 2：将 N 个口聚合成恰好 4 个环向有序的「超象限组」，每组严格 1 或 2 个口（永不出现 3 口大扇面！）
-    // 贪心合并夹角最小的相邻单口，共合并 k = N - 4 对，且每个口最多参与一次合并
+    // 步骤 2：将 N 个口聚合成恰好 4 个环向有序的「超象限组」
     const kPairs = N - 4;
     const mergedMask = new Array(N).fill(false);
-    const chosenEdges = []; // 存储 norm 中的下标 i，表示合并 norm[i] 与 norm[(i+1)%N]
+    const chosenEdges = [];
 
     for (let step = 0; step < kPairs; step++) {
       let bestI = -1;
@@ -188,28 +469,20 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
       for (let i = 0; i < N; i++) {
         const j = (i + 1) % N;
         if (mergedMask[i] || mergedMask[j]) continue;
-        // 对 5/6 岔，优先保护主桥两端 mainW/mainE 作为独立单口（与原图 6 岔完全一致）
         if (N <= 6 && (norm[i].origIdx === mainW || norm[i].origIdx === mainE || norm[j].origIdx === mainW || norm[j].origIdx === mainE)) {
           continue;
         }
         let gap = norm[j].a - norm[i].a;
         if (gap <= 0) gap += Math.PI * 2;
-        if (gap < bestGap) {
-          bestGap = gap;
-          bestI = i;
-        }
+        if (gap < bestGap) { bestGap = gap; bestI = i; }
       }
-      // 若保护主桥后找不到（极端拖拽），放宽限制再找一次
       if (bestI < 0) {
         for (let i = 0; i < N; i++) {
           const j = (i + 1) % N;
           if (mergedMask[i] || mergedMask[j]) continue;
           let gap = norm[j].a - norm[i].a;
           if (gap <= 0) gap += Math.PI * 2;
-          if (gap < bestGap) {
-            bestGap = gap;
-            bestI = i;
-          }
+          if (gap < bestGap) { bestGap = gap; bestI = i; }
         }
       }
       if (bestI >= 0) {
@@ -221,7 +494,6 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
 
     const superArms = [];
     const visitedIdx = new Set();
-    // 先构建所有已配对的双路组（含首尾环绕边 N-1 -> 0），确保恒定得到恰好 4 个超象限
     chosenEdges.forEach((i) => {
       const j = (i + 1) % N;
       visitedIdx.add(i);
@@ -238,64 +510,93 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
       superArms.push({ ids: [id], u, n: leftN(u), angle: Math.atan2(u[1], u[0]) });
     }
 
-    // 4 个超象限按逆时针排序（0, 1, 2, 3）
     superArms.forEach(s => { if (s.angle < 0) s.angle += Math.PI * 2; });
     superArms.sort((a, b) => a.angle - b.angle);
 
-    // 步骤 3：为每个 2-口超象限构建紧凑零圆环「过境衔接楔」+ Hub 节点；1-口超象限直接锚定到主干道接点
+    // 步骤 3：构建有机分流/合流衔接匝道 + Hub 节点
     const hubDist = Math.min(0.49 * L_ARM, R_eff * 0.74);
-    const hubLat = Math.min(0.068 * L_ARM, R_eff * 0.13);
+    const hubLat = Math.min(0.088 * L_ARM, R_eff * 0.17);
 
     superArms.forEach((sa, sIdx) => {
       sa.tag = `S${sIdx}`;
       if (sa.ids.length === 1) {
         const id = sa.ids[0];
-        sa.outPt = tap(id, 0.76, -0.028); // 向外驶出接点
-        sa.inPt  = tap(id, 0.76,  0.028); // 向内驶入接点
-        sa.hubL  = tap(id, 0.56,  0.032);
-        sa.hubR  = tap(id, 0.56, -0.032);
-        // 端口直接与本象限 Hub 双向相连
-        const pIn = hermite3D(tap(id, 0.80, 0.025), tin(id, 0.25), sa.hubL, vScale(sa.u, -0.22 * L_ARM), Y_PORT, Y_L3, Y_L3, 16);
-        const pOut = hermite3D(sa.hubR, vScale(sa.u, 0.22 * L_ARM), tap(id, 0.80, -0.025), tout(id, 0.25), Y_L3, Y_L3, Y_PORT, 16);
-        addDeck(`P${id}_IN`, `${sa.tag}_IN`, pIn, 5.4, 3, true, 'collector_feed');
-        addDeck(`${sa.tag}_OUT`, `P${id}_OUT`, pOut, 5.4, 3, true, 'collector_feed');
+        const mW = (armMainMeta[id] && armMainMeta[id].width) || 11.0;
+        const hubLatSingle = (mW * 0.5 + 5.2 * 0.5 + 1.2) / L_ARM;
+        sa.hubL = tap(id, 0.54,  hubLatSingle);
+        sa.hubR = tap(id, 0.54, -hubLatSingle);
+
+        const inObj = buildOrganicRamp({
+          startArm: id, startS: 0.74, sideStart: 1,
+          p1Fixed: sa.hubL, t1Fixed: vScale(sa.u, -0.22 * L_ARM), y1Fixed: Y_L3,
+          yPeak: Y_L3, rampW: 5.2, stepsBody: 18, tanMag0: 0.24, tanMag1: 0.22,
+        });
+        const outObj = buildOrganicRamp({
+          p0Fixed: sa.hubR, t0Fixed: vScale(sa.u, 0.22 * L_ARM), y0Fixed: Y_L3,
+          endArm: id, endS: 0.74, sideEnd: -1,
+          yPeak: Y_L3, rampW: 5.2, stepsBody: 18, tanMag0: 0.22, tanMag1: 0.24,
+        });
+        addDeck(`P${id}_IN`, `${sa.tag}_IN`, inObj.pts, 5.2, 3, true, 'collector_feed', inObj.meta);
+        addDeck(`${sa.tag}_OUT`, `P${id}_OUT`, outObj.pts, 5.2, 3, true, 'collector_feed', outObj.meta);
       } else {
-        // 2-口紧凑过境楔（a 在逆时针前，b 在逆时针后）
         const [a, b] = sa.ids;
         sa.hubL = vAdd(vScale(sa.u, hubDist), vScale(sa.n, hubLat));
         sa.hubR = vSub(vScale(sa.u, hubDist), vScale(sa.n, hubLat));
 
-        // 组内两口直接平滑过境互换（零圆环大半径弧，紧贴外侧）
-        const ptsAB = hermite3D(tap(a, 0.80, 0.022), tin(a, 0.52), tap(b, 0.80, -0.022), tout(b, 0.52), Y_PORT, Y_L2 + 1.8, Y_PORT, 36);
-        const ptsBA = hermite3D(tap(b, 0.75, 0.022), tin(b, 0.56), tap(a, 0.75, -0.022), tout(a, 0.56), Y_PORT, Y_L3 + 1.4, Y_PORT, 36);
-        addDeck(`P${a}_IN`, `P${b}_OUT`, ptsAB, 5.2, 3, true, 'collector_pass');
-        addDeck(`P${b}_IN`, `P${a}_OUT`, ptsBA, 5.2, 3, true, 'collector_pass');
+        // 组内两口平滑过境互换（从外缘切线有机拉出并汇入）
+        const abObj = buildOrganicRamp({
+          startArm: a, startS: 0.80, sideStart: 1,
+          endArm: b, endS: 0.80, sideEnd: -1,
+          yPeak: Y_L2 + 2.2, rampW: 5.0, stepsBody: 32, tanMag0: 0.45, tanMag1: 0.45,
+        });
+        const baObj = buildOrganicRamp({
+          startArm: b, startS: 0.72, sideStart: 1,
+          endArm: a, endS: 0.72, sideEnd: -1,
+          yPeak: Y_L3 + 1.8, rampW: 5.0, stepsBody: 32, tanMag0: 0.48, tanMag1: 0.48,
+        });
+        addDeck(`P${a}_IN`, `P${b}_OUT`, abObj.pts, 5.0, 3, true, 'collector_pass', abObj.meta);
+        addDeck(`P${b}_IN`, `P${a}_OUT`, baObj.pts, 5.0, 3, true, 'collector_pass', baObj.meta);
 
-        // 两口平滑汇入本象限 IN/OUT 锚点（零悬空断头）
-        const aIn  = hermite3D(tap(a, 0.72, 0.018), tin(a, 0.38), sa.hubR, vScale(sa.u, -0.35 * L_ARM), Y_PORT, Y_L3, Y_L3, 28);
-        const bIn  = hermite3D(tap(b, 0.72, -0.018), tin(b, 0.38), sa.hubL, vScale(sa.u, -0.35 * L_ARM), Y_PORT, Y_L3, Y_L3, 28);
-        const aOut = hermite3D(sa.hubR, vScale(sa.u, 0.35 * L_ARM), tap(a, 0.68, -0.018), tout(a, 0.36), Y_L3, Y_L3 + 1.2, Y_PORT, 28);
-        const bOut = hermite3D(sa.hubL, vScale(sa.u, 0.35 * L_ARM), tap(b, 0.68, 0.018), tout(b, 0.36), Y_L3, Y_L3 + 1.2, Y_PORT, 28);
+        // 两口从主干道外缘平滑汇入本象限 Hub
+        const aIn = buildOrganicRamp({
+          startArm: a, startS: 0.62, sideStart: 1,
+          p1Fixed: sa.hubR, t1Fixed: vScale(sa.u, -0.32 * L_ARM), y1Fixed: Y_L3,
+          yPeak: Y_L3, rampW: 5.0, stepsBody: 24, tanMag0: 0.32, tanMag1: 0.30,
+        });
+        const bIn = buildOrganicRamp({
+          startArm: b, startS: 0.62, sideStart: -1,
+          p1Fixed: sa.hubL, t1Fixed: vScale(sa.u, -0.32 * L_ARM), y1Fixed: Y_L3,
+          yPeak: Y_L3, rampW: 5.0, stepsBody: 24, tanMag0: 0.32, tanMag1: 0.30,
+        });
+        const aOut = buildOrganicRamp({
+          p0Fixed: sa.hubR, t0Fixed: vScale(sa.u, 0.32 * L_ARM), y0Fixed: Y_L3,
+          endArm: a, endS: 0.60, sideEnd: -1,
+          yPeak: Y_L3 + 1.0, rampW: 5.0, stepsBody: 24, tanMag0: 0.30, tanMag1: 0.32,
+        });
+        const bOut = buildOrganicRamp({
+          p0Fixed: sa.hubL, t0Fixed: vScale(sa.u, 0.32 * L_ARM), y0Fixed: Y_L3,
+          endArm: b, endS: 0.60, sideEnd: 1,
+          yPeak: Y_L3 + 1.0, rampW: 5.0, stepsBody: 24, tanMag0: 0.30, tanMag1: 0.32,
+        });
 
-        addDeck(`P${a}_IN`, `${sa.tag}_IN`, aIn, 5.2, 3, true, 'collector_feed');
-        addDeck(`P${b}_IN`, `${sa.tag}_IN`, bIn, 5.2, 3, true, 'collector_feed');
-        addDeck(`${sa.tag}_OUT`, `P${a}_OUT`, aOut, 5.2, 3, true, 'collector_feed');
-        addDeck(`${sa.tag}_OUT`, `P${b}_OUT`, bOut, 5.2, 3, true, 'collector_feed');
+        addDeck(`P${a}_IN`, `${sa.tag}_IN`, aIn.pts, 5.0, 3, true, 'collector_feed', aIn.meta);
+        addDeck(`P${b}_IN`, `${sa.tag}_IN`, bIn.pts, 5.0, 3, true, 'collector_feed', bIn.meta);
+        addDeck(`${sa.tag}_OUT`, `P${a}_OUT`, aOut.pts, 5.0, 3, true, 'collector_feed', aOut.meta);
+        addDeck(`${sa.tag}_OUT`, `P${b}_OUT`, bOut.pts, 5.0, 3, true, 'collector_feed', bOut.meta);
 
-        // 组内 Hub 桥接（确保 hubL 与 hubR 互通）
-        const br = hermite3D(sa.hubL, vScale(sa.u, -0.15 * L_ARM), sa.hubR, vScale(sa.u, 0.15 * L_ARM), Y_L3, Y_L3, Y_L3, 12);
+        const brDir = vSub(sa.hubR, sa.hubL);
+        const br = hermite3D(sa.hubL, vScale(brDir, 0.6), sa.hubR, vScale(brDir, 0.6), Y_L3, Y_L3, Y_L3, 12);
         addDeck(`${sa.tag}_IN`, `${sa.tag}_OUT`, br, 4.6, 3, true, 'hub_link');
       }
     });
 
-    // 步骤 4：中央 4-Stack 立体换向核心（连接 4 个超象限 S0, S1, S2, S3）
+    // 步骤 4：中央 4-Stack 立体换向核心（连接 4 个超象限 S0..S3）
     for (let i = 0; i < 4; i++) {
       const sFrom = superArms[i];
-      const sRight = superArms[(i + 3) % 4]; // 顺时针相邻（外弧右转 L3 青色）
-      const sLeft  = superArms[(i + 1) % 4]; // 逆时针相邻（半定向左转 L4 橙 / L5 粉紫）
-      const sOpp   = superArms[(i + 2) % 4]; // 对向超象限（直穿衔接，确保跨双口直通）
+      const sRight = superArms[(i + 3) % 4];
+      const sLeft  = superArms[(i + 1) % 4];
+      const sOpp   = superArms[(i + 2) % 4];
 
-      // 4 条青色大半径外弧右转 (L3)
       const pR = hermite3D(
         sFrom.hubR, vScale(sFrom.u, -0.64 * L_ARM),
         sRight.hubL, vScale(sRight.u, 0.64 * L_ARM),
@@ -303,21 +604,16 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
       );
       addDeck(`${sFrom.tag}_IN`, `${sRight.tag}_OUT`, pR, 5.6, 3, true, 'outer_right');
 
-      // 4 条半定向中央编织左转（i=0,2 走 L4 橙色；i=1,3 走 L5 粉紫色，完美错层！）
       const isTop = (i % 2 === 1);
       const yPeak = isTop ? Y_L5 : Y_L4;
       const roleL = isTop ? 'top_left' : 'semi_left';
-      const midDir = vNorm(vSub(sLeft.u, sFrom.u));
-      const midPt = vAdd(vScale(vNorm(vAdd(sFrom.u, sLeft.u)), 0.14 * L_ARM), vScale(leftN(midDir), 0.05 * L_ARM));
-      const pL = chainHermite3D(
-        sFrom.hubL, vScale(sFrom.u, -0.58 * L_ARM),
-        midPt, vScale(midDir, 0.56 * L_ARM),
-        sLeft.hubR, vScale(sLeft.u, 0.58 * L_ARM),
-        Y_L3, yPeak, Y_L3, 24
+      const pL = hermite3D(
+        sFrom.hubL, vScale(sFrom.u, -0.62 * L_ARM),
+        sLeft.hubR, vScale(sLeft.u, 0.62 * L_ARM),
+        Y_L3, yPeak, Y_L3, 48
       );
       addDeck(`${sFrom.tag}_IN`, `${sLeft.tag}_OUT`, pL, 5.8, isTop ? 5 : 4, true, roleL);
 
-      // 2 组对向跨象限直穿衔接（让 7/8 岔里不在同一原生直通轴上的对向口也能直接直穿互通）
       if (i < 2) {
         const pCross = hermite3D(
           sFrom.hubL, vScale(sFrom.u, -0.55 * L_ARM),
@@ -400,6 +696,7 @@ function solveLayeredThroughInterchange(angles, armLen, R) {
     decks,
     mainlines,
     ramps,
+    goreWedges,
     directedEdges,
     routesByPair,
     portPositions,

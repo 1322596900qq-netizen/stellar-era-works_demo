@@ -168,7 +168,7 @@ function solveHighwayAlgo() {
   const names = {
     benes: '1. Beneš 拥堵分流 (richardyantas) · 真实 V4.6.1 城区',
     physarum: '2. Physarum 东京黏菌管网 (Tero 2010) · 真实 V4.6.1 城区',
-    gabriel: '3. Gabriel 图 + RNG (C4RL05/pcg-ts) · 真实 V4.6.1 城区',
+    gabriel: '2. Gabriel 图 + RNG (C4RL05/pcg-ts) · 真实 V4.6.1 城区',
   };
   const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   setTxt('hwOverlayTitle', `${names[hwState.algo] || hwState.algo} · Seed #${hwState.seed}`);

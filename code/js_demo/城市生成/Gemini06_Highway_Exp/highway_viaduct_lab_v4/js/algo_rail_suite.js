@@ -464,10 +464,95 @@ function runResourceRailTerraPath(world) {
   };
 }
 
-// Unified dispatcher for all 4 railway algorithms
+// Post-process: strip terminal U-hooks near small stations and align station orientation to incoming track tangent
+function alignStationsAndSmoothApproaches(res) {
+  if (!res || !Array.isArray(res.lines) || !Array.isArray(res.townStations)) return res;
+  const stById = new Map();
+  res.townStations.forEach((st) => {
+    stById.set(st.id || st.name, st);
+  });
+
+  for (const line of res.lines) {
+    if (!line.connected || !line.points || line.points.length < 4) continue;
+    const pts = line.points;
+    const lastPt = pts[pts.length - 1];
+    // Find nearest town station to line endpoint
+    let bestSt = null, bestD = 180;
+    for (const st of res.townStations) {
+      const d = Math.hypot(st.x - lastPt.x, st.y - lastPt.y);
+      if (d < bestD) { bestD = d; bestSt = st; }
+    }
+    if (!bestSt) continue;
+
+    // 1. Walk back ~220m from station center to detect and remove any tight end-hook / side-loop
+    let anchorIdx = pts.length - 2;
+    let accDist = 0;
+    for (let i = pts.length - 2; i >= 1; i--) {
+      accDist += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+      anchorIdx = i;
+      if (accDist >= 220) break;
+    }
+    // Check if there is a nearer point slightly earlier (indicating a hook/loop around the station)
+    let cutIdx = anchorIdx;
+    const pAnchor = pts[anchorIdx];
+    const dAnchor = Math.hypot(bestSt.x - pAnchor.x, bestSt.y - pAnchor.y);
+    for (let i = Math.max(1, anchorIdx - 6); i < pts.length - 2; i++) {
+      const di = Math.hypot(bestSt.x - pts[i].x, bestSt.y - pts[i].y);
+      if (di < dAnchor * 0.82 && di > 85) {
+        cutIdx = i;
+        break;
+      }
+    }
+
+    // 2. Build a smooth, tangent-continuous final approach curve into the station center
+    const pStart = pts[cutIdx];
+    const pPrev = pts[Math.max(0, cutIdx - 1)];
+    const t0x = pStart.x - pPrev.x, t0y = pStart.y - pPrev.y;
+    const t0L = Math.hypot(t0x, t0y) || 1;
+    const u0x = t0x / t0L, u0y = t0y / t0L;
+
+    const toStX = bestSt.x - pStart.x, toStY = bestSt.y - pStart.y;
+    const chord = Math.hypot(toStX, toStY) || 1;
+    const uEndX = toStX / chord, uEndY = toStY / chord;
+
+    // Blend approach tangent smoothly so station aligns naturally with incoming line (zero 90° side-slam!)
+    const bx = u0x * 0.25 + uEndX * 0.75;
+    const by = u0y * 0.25 + uEndY * 0.75;
+    const bL = Math.hypot(bx, by) || 1;
+    const endTx = bx / bL, endTy = by / bL;
+
+    const handle = Math.min(chord * 0.38, 95);
+    const c1x = pStart.x + u0x * handle;
+    const c1y = pStart.y + u0y * handle;
+    const c2x = bestSt.x - endTx * handle;
+    const c2y = bestSt.y - endTy * handle;
+
+    const smoothTail = [];
+    const steps = 10;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps, omt = 1 - t;
+      const x = omt*omt*omt*pStart.x + 3*omt*omt*t*c1x + 3*omt*t*t*c2x + t*t*t*bestSt.x;
+      const y = omt*omt*omt*pStart.y + 3*omt*omt*t*c1y + 3*omt*t*t*c2y + t*t*t*bestSt.y;
+      smoothTail.push({
+        x, y,
+        z: bestSt.z || pStart.z || 10,
+        groundZ: bestSt.z || pStart.groundZ || 10,
+        mode: 'ground',
+      });
+    }
+    line.points = pts.slice(0, cutIdx + 1).concat(smoothTail);
+
+    // 3. Rotate the small station platform to strictly match the final incoming track tangent (0° misalignment)
+    bestSt.angle = Math.atan2(endTy, endTx);
+  }
+  return res;
+}
+
+// Unified dispatcher for active railway algorithms (BCB_3DHA, OpenTTD, Hybrid A*)
 function runRailAlgoById(algoId, world, opts) {
-  if (algoId === 'openttd') return runResourceRailOpenTTD(world, opts);
-  if (algoId === 'hybrid_astar') return runResourceRailHybridAStar(world, opts);
-  if (algoId === 'terrapath') return runResourceRailTerraPath(world, opts);
-  return runResourceRailBCB3DHA(world, opts);
+  let res;
+  if (algoId === 'openttd') res = runResourceRailOpenTTD(world, opts);
+  else if (algoId === 'hybrid_astar') res = runResourceRailHybridAStar(world, opts);
+  else res = runResourceRailBCB3DHA(world, opts);
+  return alignStationsAndSmoothApproaches(res);
 }

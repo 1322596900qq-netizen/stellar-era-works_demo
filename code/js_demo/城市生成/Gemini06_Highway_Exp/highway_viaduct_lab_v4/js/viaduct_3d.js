@@ -30,8 +30,16 @@ const vState = {
   showPiers: true,
   layerColor: false,
   showTraffic: true,
-  showFlowGuide: true,
+  showFlowGuide: false,
   dragIdx: -1,
+  hwElevOffset: 0,      // 高速高架整体抬升 (0~16m)
+  railElev: 16,         // 火车铁路高架标高 (0~28m)
+  railZ: 62,            // 铁路高架相对高速中心 Z 位置 (-80~80m)
+  railRampEnds: true,   // 铁路两端自动落地引桥
+  showRail3D: true,     // 显示 3D 蒸汽火车与铁路高架
+  showSlopeLab: true,   // 显示右侧 15° 大坡度 & 横切盘山演示区
+  slopeDeg: 15,         // 坡度角 (2°~20°，默认 15° = 26.8%)
+  slopeMode: 'direct',  // 'direct' (直爬15°) | 'switchback' (横切盘山)
 };
 const ARM_COLORS = ['#f59e0b', '#38bdf8', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#2dd4bf', '#facc15'];
 const LAYER_PALETTE = [0x64748b, 0x0ea5e9, 0x22d3ee, 0xf59e0b, 0xa78bfa, 0xf472b6];
@@ -156,11 +164,13 @@ let camSph = { radius: 205, theta: 0.72, phi: 0.92 };
 let isOrbit = false, isPan = false, lastMouse = { x: 0, y: 0 };
 let trafficPaths = [];
 let trafficCars = [];
+let trainAnimState = { trains: [], slopeCars: [] };
+let lastThreeTime = typeof performance !== 'undefined' ? performance.now() : 0;
 
 function updateCamera() {
   if (!camera) return;
   camSph.phi = clamp(camSph.phi, 0.12, 1.48);
-  camSph.radius = clamp(camSph.radius, 45, 420);
+  camSph.radius = clamp(camSph.radius, 45, 560);
   camera.position.set(
     camTarget.x + camSph.radius * Math.sin(camSph.phi) * Math.cos(camSph.theta),
     camTarget.y + camSph.radius * Math.cos(camSph.phi),
@@ -175,8 +185,8 @@ function ensureThreeInit() {
   const container = document.getElementById('threeContainer');
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0f172a);
-  scene.fog = new THREE.Fog(0x0f172a, 280, 640);
+  scene.background = new THREE.Color(0x9fbcd6);
+  scene.fog = new THREE.Fog(0xaec6dc, 420, 1040);
 
   camera = new THREE.PerspectiveCamera(44, Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight), 1, 1100);
   updateCamera();
@@ -188,31 +198,35 @@ function ensureThreeInit() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
-  // Lighting
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.75);
+  // Daylight Cities: Skylines / Transport Fever 2 Lighting
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x4b5d47, 0.58);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff7ed, 1.15);
-  sun.position.set(110, 165, 95);
+  const sun = new THREE.DirectionalLight(0xfff7e6, 0.82);
+  sun.position.set(125, 185, 105);
   sun.castShadow = true;
-  sun.shadow.mapSize.width = 1024;
-  sun.shadow.mapSize.height = 1024;
+  sun.shadow.mapSize.width = 2048;
+  sun.shadow.mapSize.height = 2048;
   sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 420;
-  const d = 165;
+  sun.shadow.camera.far = 480;
+  const d = 185;
   sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
   sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+  sun.shadow.bias = -0.0006;
   scene.add(sun);
+  const fillLight = new THREE.DirectionalLight(0xc7dcf5, 0.22);
+  fillLight.position.set(-110, 95, -90);
+  scene.add(fillLight);
 
-  // Ground plane + subtle engineering grid
-  const groundGeo = new THREE.PlaneGeometry(640, 640);
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92, metalness: 0.04 });
+  // Sunlit meadow-olive ground + subtle engineering grid (Cities: Skylines / Transport Fever 2 style)
+  const groundGeo = new THREE.PlaneGeometry(1100, 1100);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x5c7550, roughness: 0.96, metalness: 0.01 });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const grid = new THREE.GridHelper(380, 38, 0x334155, 0x1e293b);
-  grid.position.y = 0.06;
+  const grid = new THREE.GridHelper(420, 42, 0x4e6543, 0x556c4a);
+  grid.position.y = 0.05;
   scene.add(grid);
 
   viaductGroup = new THREE.Group();
@@ -250,6 +264,70 @@ function ensureThreeInit() {
     camSph.radius += e.deltaY * 0.14;
     updateCamera();
   }, { passive: false });
+
+  // Mobile Touch Controls: 1-finger Orbit Rotate, 2-finger Pinch Zoom & Pan
+  dom.style.touchAction = 'none';
+  let touchMode = 'none';
+  let lastTouch1 = { x: 0, y: 0 };
+  let lastPinchDist = 0;
+  let lastPinchMid = { x: 0, y: 0 };
+  dom.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      touchMode = 'orbit';
+      lastTouch1 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    } else if (e.touches.length === 2) {
+      touchMode = 'pinch';
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      lastPinchDist = Math.hypot(dx, dy) || 1;
+      lastPinchMid = {
+        x: (e.touches[0].clientX + e.touches[1].clientX) * 0.5,
+        y: (e.touches[0].clientY + e.touches[1].clientY) * 0.5,
+      };
+    }
+  }, { passive: false });
+  dom.addEventListener('touchmove', (e) => {
+    if (touchMode === 'none') return;
+    e.preventDefault();
+    if (e.touches.length === 1 && touchMode === 'orbit') {
+      const dx = e.touches[0].clientX - lastTouch1.x;
+      const dy = e.touches[0].clientY - lastTouch1.y;
+      lastTouch1 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      camSph.theta += dx * 0.0085;
+      camSph.phi -= dy * 0.0085;
+      updateCamera();
+    } else if (e.touches.length === 2) {
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const mid = {
+        x: (e.touches[0].clientX + e.touches[1].clientX) * 0.5,
+        y: (e.touches[0].clientY + e.touches[1].clientY) * 0.5,
+      };
+      if (touchMode === 'pinch') {
+        const scaleDiff = lastPinchDist - dist;
+        camSph.radius += scaleDiff * 0.55;
+        const mdx = mid.x - lastPinchMid.x;
+        const mdy = mid.y - lastPinchMid.y;
+        const right = new THREE.Vector3(-Math.sin(camSph.theta), 0, Math.cos(camSph.theta));
+        const fwd = new THREE.Vector3(-Math.cos(camSph.theta), 0, -Math.sin(camSph.theta));
+        const sp = camSph.radius * 0.0016;
+        camTarget.addScaledVector(right, -mdx * sp);
+        camTarget.addScaledVector(fwd, mdy * sp);
+        updateCamera();
+      }
+      touchMode = 'pinch';
+      lastPinchDist = dist;
+      lastPinchMid = mid;
+    }
+  }, { passive: false });
+  dom.addEventListener('touchend', (e) => {
+    if (e.touches.length === 0) touchMode = 'none';
+    else if (e.touches.length === 1) {
+      touchMode = 'orbit';
+      lastTouch1 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
+  });
 
   rebuildViaduct3D();
   animateThree();
@@ -1681,29 +1759,197 @@ function solveHuangjuewanViaductLayout(angles, armLen, R, requestedStyle = 'auto
   };
 }
 
-// Procedural Box-Girder Extrusion along 3D polyline (top deck + concrete parapets + tapered underside box!)
-function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = true, deckOpacity = 1.0) {
+// Cached Procedural PBR Asphalt & Gore Textures (Cities: Skylines / Transport Fever 2 realistic road look)
+const _roadTexCache = {};
+function getHighwayRoadTexture(kind = 'mainline') {
+  if (_roadTexCache[kind]) return _roadTexCache[kind];
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+
+  // Weathered medium-light asphalt grey base (NOT pitch black!)
+  ctx.fillStyle = '#505760';
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Fine mineral aggregate speckle (deterministic pseudo-random)
+  let seed = kind === 'mainline' ? 1337 : (kind === 'gore' ? 9001 : 4242);
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 4200; i++) {
+    const x = rnd() * 256;
+    const y = rnd() * 512;
+    const v = 68 + Math.floor(rnd() * 26); // #44..#5e
+    ctx.fillStyle = `rgb(${v},${v + 4},${v + 9})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  if (kind === 'gore') {
+    // Triangular gore apron: crisp white diagonal chevron striping (导流标线)
+    ctx.fillStyle = 'rgba(245, 248, 252, 0.92)';
+    for (let y = -256; y < 768; y += 44) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y + 96);
+      ctx.lineTo(256, y + 112);
+      ctx.lineTo(0, y + 16);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Crisp solid white border lines on both edges of gore pocket
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 12, 512);
+    ctx.fillRect(244, 0, 12, 512);
+  } else if (kind === 'mainline') {
+    // Subtle darker tire-wear wheel tracks along 4 lanes (Cities: Skylines / TF2 signature detail)
+    const wearCenters = [38, 92, 164, 218];
+    wearCenters.forEach((cx) => {
+      const g = ctx.createLinearGradient(cx - 20, 0, cx + 20, 0);
+      g.addColorStop(0, 'rgba(62, 68, 76, 0)');
+      g.addColorStop(0.5, 'rgba(42, 47, 54, 0.42)');
+      g.addColorStop(1, 'rgba(62, 68, 76, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - 20, 0, 40, 512);
+    });
+
+    // Concrete shoulder strip along outer edges
+    ctx.fillStyle = '#7c838d';
+    ctx.fillRect(0, 0, 10, 512);
+    ctx.fillRect(246, 0, 10, 512);
+
+    // Solid white outer edge lines
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(12, 0, 5, 512);
+    ctx.fillRect(239, 0, 5, 512);
+
+    // Double warm amber/yellow median centerline
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(122, 0, 4, 512);
+    ctx.fillRect(130, 0, 4, 512);
+
+    // Crisp white dashed lane dividers (left & right carriageways)
+    ctx.fillStyle = '#f8fafc';
+    for (let y = 24; y < 512; y += 96) {
+      ctx.fillRect(65, y, 4, 46);
+      ctx.fillRect(187, y, 4, 46);
+    }
+  } else {
+    // Ramp (1-2 lane): weathered asphalt + subtle tire track + solid white edge lines + center dashed line
+    const wearCenters = [76, 180];
+    wearCenters.forEach((cx) => {
+      const g = ctx.createLinearGradient(cx - 28, 0, cx + 28, 0);
+      g.addColorStop(0, 'rgba(62, 68, 76, 0)');
+      g.addColorStop(0.5, 'rgba(42, 47, 54, 0.40)');
+      g.addColorStop(1, 'rgba(62, 68, 76, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - 28, 0, 56, 512);
+    });
+    ctx.fillStyle = '#7c838d';
+    ctx.fillRect(0, 0, 9, 512);
+    ctx.fillRect(247, 0, 9, 512);
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(12, 0, 6, 512);
+    ctx.fillRect(238, 0, 6, 512);
+
+    ctx.fillStyle = '#f8fafc';
+    for (let y = 24; y < 512; y += 96) {
+      ctx.fillRect(126, y, 4, 44);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  _roadTexCache[kind] = tex;
+  return tex;
+}
+
+// Procedural Box-Girder Extrusion along 3D polyline
+// Supports Cities: Skylines / TF2 asphalt UVs, thick concrete Jersey barriers, mainline guardrail gaps, and organic ramp tapers
+function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = true, deckOpacity = 1.0, opts = null) {
   if (pts3.length < 2) return null;
   const group = new THREE.Group();
   const hw = width * 0.5;
   const bh = 1.55; // box girder depth
-  const bhw = hw * 0.72; // tapered underside width
+  const bhw = hw * 0.74; // tapered underside concrete box width
+  const useAsphaltTex = !!(opts && opts.useAsphaltTex && deckOpacity >= 0.99);
+  const isMainline = !!(opts && opts.isMainline);
+  const guardrailGaps = (opts && opts.guardrailGaps) || [];
+  const taperStart = (opts && opts.taperStart) || null;
+  const taperEnd = (opts && opts.taperEnd) || null;
 
-  const topPos = [], boxPos = [], railPos = [];
+  const topPos = [], topUv = [], boxPos = [], railPos = [], topBarPos = [];
   const frames = [];
+  let accLen = 0;
   for (let i = 0; i < pts3.length; i++) {
     const p = pts3[i];
+    if (i > 0) accLen += p.distanceTo(pts3[i - 1]);
     const prev = pts3[Math.max(0, i - 1)];
     const next = pts3[Math.min(pts3.length - 1, i + 1)];
     const tx = next.x - prev.x, tz = next.z - prev.z;
     const tl = Math.hypot(tx, tz) || 1;
     const rx = -tz / tl, rz = tx / tl;
-    frames.push({ p, rx, rz });
+    frames.push({ p, rx, rz, v: accLen / 18.0 });
   }
 
   const pushQuad = (arr, a, b, c, d) => {
     arr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     arr.push(a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z);
+  };
+  const pushQuadUV = (posArr, uvArr, a, b, c, d, u0, v0, u1, v1) => {
+    pushQuad(posArr, a, b, c, d);
+    uvArr.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+
+  // Check if segment midpoint on side (-1 = -r, +1 = +r) falls inside an opened mainline guardrail gap or ramp inner taper
+  const isRailSuppressed = (segIdx, sideSign, f0, f1) => {
+    const mx = (f0.p.x + f1.p.x) * 0.5;
+    const mz = (f0.p.z + f1.p.z) * 0.5;
+    const dirX = f0.rx * sideSign;
+    const dirZ = f0.rz * sideSign;
+
+    // 1. Mainline guardrail openings where ramps peel off / merge in
+    for (let g = 0; g < guardrailGaps.length; g++) {
+      const gap = guardrailGaps[g];
+      const d = Math.hypot(mx - gap.cx, mz - gap.cz);
+      if (d < gap.r && (dirX * gap.sx + dirZ * gap.sz) > 0.25) return true;
+    }
+    // 2. Ramp inner guardrail suppressed along start/end taper contact with mainline
+    if (taperStart && segIdx < taperStart.steps) {
+      if (dirX * taperStart.innerVec[0] + dirZ * taperStart.innerVec[1] > 0.20) return true;
+    }
+    if (taperEnd && segIdx >= frames.length - 1 - taperEnd.steps) {
+      if (dirX * taperEnd.innerVec[0] + dirZ * taperEnd.innerVec[1] > 0.20) return true;
+    }
+    return false;
+  };
+
+  const pushJerseyParapet = (p0, p1, nx, nz, sideSign) => {
+    // Sculpted thick concrete Jersey barrier (0.42m wide, 0.92m tall)
+    const outX = nx * sideSign, outZ = nz * sideSign;
+    const inW = 0.42;
+    const gh = 0.90;
+    const bOut0 = p0;
+    const bOut1 = p1;
+    const bIn0 = new THREE.Vector3(p0.x - outX * inW, p0.y, p0.z - outZ * inW);
+    const bIn1 = new THREE.Vector3(p1.x - outX * inW, p1.y, p1.z - outZ * inW);
+    const tOut0 = new THREE.Vector3(p0.x - outX * 0.06, p0.y + gh, p0.z - outZ * 0.06);
+    const tOut1 = new THREE.Vector3(p1.x - outX * 0.06, p1.y + gh, p1.z - outZ * 0.06);
+    const tIn0 = new THREE.Vector3(p0.x - outX * 0.30, p0.y + gh, p0.z - outZ * 0.30);
+    const tIn1 = new THREE.Vector3(p1.x - outX * 0.30, p1.y + gh, p1.z - outZ * 0.30);
+
+    // Outer face, inner face, and top cap
+    pushQuad(railPos, bOut0, bOut1, tOut1, tOut0);
+    pushQuad(railPos, tIn0, tIn1, bIn1, bIn0);
+    pushQuad(railPos, tOut0, tOut1, tIn1, tIn0);
+
+    // Thin dark steel top rail accent
+    const r0 = new THREE.Vector3((tOut0.x + tIn0.x) * 0.5, p0.y + gh + 0.14, (tOut0.z + tIn0.z) * 0.5);
+    const r1 = new THREE.Vector3((tOut1.x + tIn1.x) * 0.5, p1.y + gh + 0.14, (tOut1.z + tIn1.z) * 0.5);
+    const r0b = new THREE.Vector3(r0.x, p0.y + gh + 0.05, r0.z);
+    const r1b = new THREE.Vector3(r1.x, p1.y + gh + 0.05, r1.z);
+    pushQuad(topBarPos, r0b, r1b, r1, r0);
   };
 
   for (let i = 0; i < frames.length - 1; i++) {
@@ -1713,54 +1959,124 @@ function buildBoxGirderMesh(pts3, width, deckColor, boxColor, addGuardrails = tr
     const tl1 = new THREE.Vector3(f1.p.x - f1.rx * hw, f1.p.y, f1.p.z - f1.rz * hw);
     const tr1 = new THREE.Vector3(f1.p.x + f1.rx * hw, f1.p.y, f1.p.z + f1.rz * hw);
 
-    const bl0 = new THREE.Vector3(f0.p.x - f0.rx * bhw, Math.max(0.05, f0.p.y - bh), f0.p.z - f0.rz * bhw);
-    const br0 = new THREE.Vector3(f0.p.x + f0.rx * bhw, Math.max(0.05, f0.p.y - bh), f0.p.z + f0.rz * bhw);
-    const bl1 = new THREE.Vector3(f1.p.x - f1.rx * bhw, Math.max(0.05, f1.p.y - bh), f1.p.z - f1.rz * bhw);
-    const br1 = new THREE.Vector3(f1.p.x + f1.rx * bhw, Math.max(0.05, f1.p.y - bh), f1.p.z + f1.rz * bhw);
+    // Slight box taper near flush ramp tips so underside blends cleanly into mainline concrete
+    const nearTip = (taperStart && i < 2) || (taperEnd && i >= frames.length - 3);
+    const curBh = nearTip ? bh * 0.72 : bh;
+    const bl0 = new THREE.Vector3(f0.p.x - f0.rx * bhw, Math.max(0.05, f0.p.y - curBh), f0.p.z - f0.rz * bhw);
+    const br0 = new THREE.Vector3(f0.p.x + f0.rx * bhw, Math.max(0.05, f0.p.y - curBh), f0.p.z + f0.rz * bhw);
+    const bl1 = new THREE.Vector3(f1.p.x - f1.rx * bhw, Math.max(0.05, f1.p.y - curBh), f1.p.z - f1.rz * bhw);
+    const br1 = new THREE.Vector3(f1.p.x + f1.rx * bhw, Math.max(0.05, f1.p.y - curBh), f1.p.z + f1.rz * bhw);
 
-    pushQuad(topPos, tl0, tr0, tr1, tl1);
+    pushQuadUV(topPos, topUv, tl0, tr0, tr1, tl1, 0, f0.v, 1, f1.v);
     pushQuad(boxPos, tl0, tl1, bl1, bl0);
     pushQuad(boxPos, tr1, tr0, br0, br1);
     pushQuad(boxPos, bl0, bl1, br1, br0);
 
     if (addGuardrails) {
-      const gh = 0.9;
-      const gl0 = tl0.clone().setY(tl0.y + gh), gl1 = tl1.clone().setY(tl1.y + gh);
-      const gr0 = tr0.clone().setY(tr0.y + gh), gr1 = tr1.clone().setY(tr1.y + gh);
-      pushQuad(railPos, tl0, gl0, gl1, tl1);
-      pushQuad(railPos, tr1, gr1, gr0, tr0);
+      if (!isRailSuppressed(i, -1, f0, f1)) {
+        pushJerseyParapet(tl0, tl1, f0.rx, f0.rz, -1);
+      }
+      if (!isRailSuppressed(i, +1, f0, f1)) {
+        pushJerseyParapet(tr0, tr1, f0.rx, f0.rz, +1);
+      }
     }
   }
 
-  const makeMesh = (pos, color, rough) => {
+  const makeMesh = (pos, color, rough, uvArr = null, tex = null) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (uvArr) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
     geo.computeVertexNormals();
     const isTrans = deckOpacity < 0.99;
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.05, side: THREE.DoubleSide, transparent: isTrans, opacity: deckOpacity, depthWrite: !isTrans });
+    const matOpts = {
+      color: tex ? 0xffffff : color,
+      roughness: rough,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+      transparent: isTrans,
+      opacity: deckOpacity,
+      depthWrite: !isTrans,
+    };
+    if (tex) matOpts.map = tex;
+    const mat = new THREE.MeshStandardMaterial(matOpts);
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = true;
     m.receiveShadow = true;
     return m;
   };
 
-  group.add(makeMesh(topPos, deckColor, 0.85));
-  group.add(makeMesh(boxPos, boxColor, 0.78));
-  if (railPos.length) group.add(makeMesh(railPos, 0xe2e8f0, 0.55));
-  // Crisp white dashed centerline markings on solid decks (1000129287 architectural road style)
-  if (deckOpacity >= 0.99 && pts3.length >= 4 && width >= 5.0) {
-    const dashPts = [];
-    for (let i = 0; i < pts3.length - 1; i += 2) {
-      const a = pts3[i], b = pts3[i + 1];
-      dashPts.push(new THREE.Vector3(a.x, a.y + 0.14, a.z), new THREE.Vector3(b.x, b.y + 0.14, b.z));
-    }
-    if (dashPts.length >= 2) {
-      const dGeo = new THREE.BufferGeometry().setFromPoints(dashPts);
-      const dMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.72 });
-      group.add(new THREE.LineSegments(dGeo, dMat));
-    }
-  }
+  const deckTex = useAsphaltTex ? getHighwayRoadTexture(isMainline ? 'mainline' : 'ramp') : null;
+  group.add(makeMesh(topPos, deckColor, 0.88, topUv, deckTex));
+  group.add(makeMesh(boxPos, boxColor, 0.80));
+  if (railPos.length) group.add(makeMesh(railPos, 0xcfd6de, 0.68));
+  if (topBarPos.length) group.add(makeMesh(topBarPos, 0x64748b, 0.45));
+
   return group;
+}
+
+// Organic Triangular Gore Apron (分流/合流渐变三角区 + 白色导流斜线 + 黄黑防撞缓冲桶)
+function buildGoreWedgeMesh(gore, hwLift = 0) {
+  if (!gore || !gore.mainEdge || !gore.rampEdge || gore.mainEdge.length < 2) return null;
+  const grp = new THREE.Group();
+  const n = Math.min(gore.mainEdge.length, gore.rampEdge.length);
+  const pos = [], uv = [];
+  let accV = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const m0 = gore.mainEdge[i], m1 = gore.mainEdge[i + 1];
+    const r0 = gore.rampEdge[i], r1 = gore.rampEdge[i + 1];
+    const segL = m0.distanceTo(m1);
+    const v0 = accV / 12.0;
+    accV += segL;
+    const v1 = accV / 12.0;
+    pos.push(
+      m0.x, m0.y + hwLift, m0.z,
+      r0.x, r0.y + hwLift, r0.z,
+      r1.x, r1.y + hwLift, r1.z,
+      m0.x, m0.y + hwLift, m0.z,
+      r1.x, r1.y + hwLift, r1.z,
+      m1.x, m1.y + hwLift, m1.z
+    );
+    uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    map: getHighwayRoadTexture('gore'),
+    roughness: 0.86,
+    metalness: 0.03,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  grp.add(mesh);
+
+  // Yellow-black impact attenuator crash barrel at the gore nose (分流鼻防撞桶)
+  const noseM = gore.mainEdge[n - 1], noseR = gore.rampEdge[n - 1];
+  const gapW = noseM.distanceTo(noseR);
+  if (gapW > 0.65) {
+    const cx = (noseM.x + noseR.x) * 0.5;
+    const cy = (noseM.y + noseR.y) * 0.5 + hwLift;
+    const cz = (noseM.z + noseR.z) * 0.5;
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.48, 0.92, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45, metalness: 0.08 })
+    );
+    barrel.position.set(cx, cy + 0.46, cz);
+    barrel.castShadow = true;
+    grp.add(barrel);
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.43, 0.43, 0.16, 10),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+    );
+    cap.position.set(cx, cy + 0.86, cz);
+    grp.add(cap);
+  }
+  return grp;
 }
 
 // Cyan directional flow guide ribbon + chevrons (matches reference screenshot!)
@@ -1925,8 +2241,8 @@ function rebuildViaduct3D() {
     minAngDeg = Math.min(minAngDeg, diff * 180 / Math.PI);
   }
 
-  const pierMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.82 });
-  const capMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
+  const pierMat = new THREE.MeshStandardMaterial({ color: 0xb4bcc4, roughness: 0.82 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x969fa8, roughness: 0.78 });
   let totalPiers = 0;
   let maxRampGrade = 0;
   let clearanceM = 6.2;
@@ -1935,17 +2251,31 @@ function rebuildViaduct3D() {
   const connActive = (vState.mode === 'huangjuewan_dynamic' && vState.connectivityMode !== 'off');
   const deckAlpha = connActive ? 0.24 : 1.0;
 
-  const addRoad = (pts3, w, layerIdx, isRamp = false, lowerDecks = [], role = '') => {
-    const isSpine = (role === 'mainline_spine' || role === 'main_elevated');
+  const hwLift = vState.hwElevOffset || 0;
+  const liftPts = (arr) => hwLift ? arr.map(p => new THREE.Vector3(p.x, p.y + hwLift, p.z)) : arr;
+
+  const addRoad = (rawPts3, w, layerIdx, isRamp = false, rawLowerDecks = [], role = '', deckMeta = null) => {
+    const pts3 = liftPts(rawPts3);
+    const lowerDecks = hwLift ? rawLowerDecks.map(d => ({ ...d, pts: liftPts(d.pts) })) : rawLowerDecks;
     const isTunnel = (role === 'main_tunnel');
+    const useAsphaltTex = !connActive && !vState.layerColor;
     const deckCol = connActive
-      ? 0x1e293b
+      ? 0x475569
       : (vState.layerColor
           ? LAYER_PALETTE[layerIdx % LAYER_PALETTE.length]
-          : (isSpine ? 0xfef3c7 : (isTunnel ? 0x1e3a5f : (isRamp ? 0x25303f : 0x263140))));
-    const rampRailCol = role === 'top_left' ? 0xf472b6 : (role === 'semi_left' ? 0xfb923c : 0x38bdf8);
-    const boxCol = connActive ? 0x334155 : (isSpine ? 0xf59e0b : (isTunnel ? 0x3b82f6 : (isRamp ? rampRailCol : 0x64748b)));
-    const mesh = buildBoxGirderMesh(pts3, w, deckCol, boxCol, !connActive, deckAlpha);
+          : 0x6c737c);
+    const boxCol = connActive
+      ? 0x64748b
+      : (vState.layerColor
+          ? LAYER_PALETTE[layerIdx % LAYER_PALETTE.length]
+          : (isTunnel ? 0x9da4ae : 0xa6adb6));
+    const mesh = buildBoxGirderMesh(pts3, w, deckCol, boxCol, !connActive, deckAlpha, {
+      useAsphaltTex,
+      isMainline: !isRamp,
+      guardrailGaps: (deckMeta && deckMeta.guardrailGaps) || [],
+      taperStart: (deckMeta && deckMeta.taperStart) || null,
+      taperEnd: (deckMeta && deckMeta.taperEnd) || null,
+    });
     if (mesh) viaductGroup.add(mesh);
     if (vState.showPiers && !connActive) {
       const res = buildPiersAlong(pts3, vState.pierGap, w, pierMat, capMat, lowerDecks);
@@ -1971,11 +2301,17 @@ function rebuildViaduct3D() {
 
     for (const m of layout.mainlines) {
       const lower = layout.decks.filter(d => d !== m && d.layer < m.layer);
-      addRoad(m.pts, m.width, m.layer, false, lower, m.role || '');
+      addRoad(m.pts, m.width, m.layer, false, lower, m.role || '', m);
     }
     for (const r of layout.ramps) {
       const lower = layout.decks.filter(d => d !== r && d.layer < r.layer);
-      addRoad(r.pts, r.width, r.layer, true, lower, r.role || '');
+      addRoad(r.pts, r.width, r.layer, true, lower, r.role || '', r);
+    }
+    if (!connActive && layout.goreWedges && layout.goreWedges.length) {
+      for (const gw of layout.goreWedges) {
+        const gMesh = buildGoreWedgeMesh(gw, hwLift);
+        if (gMesh) viaductGroup.add(gMesh);
+      }
     }
 
     // Always render 3D port badges & interactive Green/Red Connectivity Overlay
@@ -2027,12 +2363,12 @@ function rebuildViaduct3D() {
 
       for (const e of redEdgeSet.values()) {
         const shared = greenEdgeSet.has(e.id);
-        const rib = buildConnectivityRibbonMesh(e.pts, 0xff3355, shared ? -1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.15);
+        const rib = buildConnectivityRibbonMesh(liftPts(e.pts), 0xff3355, shared ? -1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.15);
         if (rib) viaductGroup.add(rib);
       }
       for (const e of greenEdgeSet.values()) {
         const shared = redEdgeSet.has(e.id);
-        const rib = buildConnectivityRibbonMesh(e.pts, 0x00ff66, shared ? +1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.35);
+        const rib = buildConnectivityRibbonMesh(liftPts(e.pts), 0x00ff66, shared ? +1.45 : 0.0, e.isRamp ? 0.95 : 1.30, 1.35);
         if (rib) viaductGroup.add(rib);
       }
     } else if (connActive && !layout.routesByPair) {
@@ -2051,7 +2387,7 @@ function rebuildViaduct3D() {
       const bd = isG ? '#ffffff' : (isR ? '#ffffff' : '#38bdf8');
       const tc = isG ? '#001a09' : '#ffffff';
       const sp = buildPortBadgeSprite(pp.origIdx + 1, bg, bd, tc, (isG || isR) ? 16 : 12.5);
-      sp.position.copy(pp.pos);
+      sp.position.set(pp.pos.x, pp.pos.y + hwLift, pp.pos.z);
       viaductGroup.add(sp);
     }
 
@@ -2142,12 +2478,13 @@ function rebuildViaduct3D() {
     slabGeo.rotateX(-Math.PI / 2);
     const slabMat = new THREE.MeshStandardMaterial({ color: vState.layerColor ? 0x38bdf8 : 0x334155, roughness: 0.85 });
     const slab = new THREE.Mesh(slabGeo, slabMat);
-    slab.position.y = deckY - 1.75;
+    slab.position.y = deckY + hwLift - 1.75;
     slab.castShadow = true; slab.receiveShadow = true;
     viaductGroup.add(slab);
     if (vState.showPiers) {
-      const cPier = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.4, deckY - 1.75, 12), pierMat);
-      cPier.position.set(0, (deckY - 1.75) * 0.5, 0);
+      const cPierH = deckY + hwLift - 1.75;
+      const cPier = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.4, cPierH, 12), pierMat);
+      cPier.position.set(0, cPierH * 0.5, 0);
       cPier.castShadow = true;
       viaductGroup.add(cPier);
       totalPiers++;
@@ -2195,6 +2532,32 @@ function rebuildViaduct3D() {
     }
   }
 
+  // Build Integrated 3D Steam Train Viaduct + 15° Mountain Slope & Switchback Demo
+  trainAnimState = { trains: [], slopeCars: [] };
+  let slopeInfoText = '--';
+  if (typeof window !== 'undefined' && window.TrainViaductIntegration) {
+    const intRes = window.TrainViaductIntegration.buildIntegratedRailAndSlope3D(viaductGroup, trainAnimState, {
+      railElev: vState.railElev,
+      railZ: vState.railZ,
+      railRampEnds: vState.railRampEnds,
+      showRail: vState.showRail3D,
+      showSlopeLab: vState.showSlopeLab,
+      slopeDeg: vState.slopeDeg,
+      slopeMode: vState.slopeMode,
+      showPiers: vState.showPiers,
+      pierGap: vState.pierGap,
+    });
+    if (intRes) {
+      totalPiers += intRes.extraPiers || 0;
+      const st = intRes.slopeStats;
+      if (st) {
+        slopeInfoText = vState.slopeMode === 'direct'
+          ? `直爬 ${st.terrainDeg}° (${st.terrainGradePct}%) · 高速${st.hwStatus} · 铁路${st.railStatus}`
+          : `横切盘山(${st.terrainDeg}°山体) · 高速${st.hwActualGradePct}% · 铁路${st.railActualGradePct}%`;
+      }
+    }
+  }
+
   // Update Telemetry
   const elMinAng = document.getElementById('statMinAng');
   if (elMinAng) {
@@ -2208,11 +2571,15 @@ function rebuildViaduct3D() {
   setT('statClearance', clearanceM.toFixed(1) + 'm');
   setT('statRampGrade', maxRampGrade.toFixed(1) + '%');
   setT('statLayerInfo', layerSummary);
+  setT('statSlopeInfo', slopeInfoText);
 }
 
 function animateThree() {
   requestAnimationFrame(animateThree);
   if (activeTab !== 'viaduct' || !renderer) return;
+  const now = performance.now();
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastThreeTime) / 1000));
+  lastThreeTime = now;
   if (vState.showTraffic) {
     for (const c of trafficCars) {
       c.t = (c.t + c.speed) % 1;
@@ -2224,6 +2591,9 @@ function animateThree() {
       const p = new THREE.Vector3().lerpVectors(pts[i0], pts[i1], frac);
       c.mesh.position.set(p.x, p.y + 0.85, p.z);
       c.mesh.lookAt(pts[i1].x, pts[i1].y + 0.85, pts[i1].z);
+    }
+    if (typeof window !== 'undefined' && window.TrainViaductIntegration) {
+      window.TrainViaductIntegration.tickIntegratedTrainsAndSlope(trainAnimState, dt);
     }
   }
   renderer.render(scene, camera);
@@ -2362,9 +2732,72 @@ if (typeof document !== 'undefined') {
       if (p === 'bird') { camSph = { radius: 205, theta: 0.72, phi: 0.92 }; }
       else if (p === 'pier') { camSph = { radius: 108, theta: 0.42, phi: 1.38 }; camTarget.set(0, 10, 0); }
       else if (p === 'top') { camSph = { radius: 235, theta: 0.01, phi: 0.14 }; }
+      else if (p === 'slope') { camTarget.set(240, 20, 0); camSph = { radius: 225, theta: 1.05, phi: 1.04 }; }
       updateCamera();
     });
   });
+
+  // Integrated Train Viaduct, Highway Elevation & 15° Slope/Switchback Controls
+  const slHwElev = document.getElementById('slHwElev');
+  if (slHwElev) {
+    slHwElev.addEventListener('input', (e) => {
+      vState.hwElevOffset = parseInt(e.target.value, 10);
+      const el = document.getElementById('valHwElev');
+      if (el) el.textContent = '+' + vState.hwElevOffset + 'm';
+      rebuildViaduct3D();
+    });
+  }
+  const slRailElev = document.getElementById('slRailElev');
+  const setRailElev = (val) => {
+    vState.railElev = val;
+    if (slRailElev) slRailElev.value = String(val);
+    const el = document.getElementById('valRailElev');
+    if (el) el.textContent = val + 'm';
+    rebuildViaduct3D();
+  };
+  if (slRailElev) {
+    slRailElev.addEventListener('input', (e) => setRailElev(parseInt(e.target.value, 10)));
+  }
+  document.querySelectorAll('.rail-elev-preset').forEach(btn => {
+    btn.addEventListener('click', () => setRailElev(parseInt(btn.dataset.relev, 10)));
+  });
+  const slRailZ = document.getElementById('slRailZ');
+  if (slRailZ) {
+    slRailZ.addEventListener('input', (e) => {
+      vState.railZ = parseInt(e.target.value, 10);
+      const el = document.getElementById('valRailZ');
+      if (el) el.textContent = vState.railZ + 'm';
+      rebuildViaduct3D();
+    });
+  }
+  const slSlopeDeg = document.getElementById('slSlopeDeg');
+  if (slSlopeDeg) {
+    slSlopeDeg.addEventListener('input', (e) => {
+      vState.slopeDeg = parseInt(e.target.value, 10);
+      const pct = (Math.tan(vState.slopeDeg * Math.PI / 180) * 100).toFixed(1);
+      const el = document.getElementById('valSlopeDeg');
+      if (el) el.textContent = `${vState.slopeDeg}° (${pct}%)`;
+      rebuildViaduct3D();
+    });
+  }
+  const syncSlopeModeBtns = () => {
+    document.querySelectorAll('.slope-mode-btn').forEach(b => {
+      const on = (b.dataset.smode === vState.slopeMode);
+      b.className = on
+        ? 'slope-mode-btn flex-1 px-2 py-1.5 rounded text-[11px] font-bold bg-amber-600 text-white cursor-pointer'
+        : 'slope-mode-btn flex-1 px-2 py-1.5 rounded text-[11px] font-semibold bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer';
+    });
+  };
+  document.querySelectorAll('.slope-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      vState.slopeMode = btn.dataset.smode;
+      syncSlopeModeBtns();
+      rebuildViaduct3D();
+    });
+  });
+  bindVChk('chkShowRail3D', v => { vState.showRail3D = v; });
+  bindVChk('chkRailRampEnds', v => { vState.railRampEnds = v; });
+  bindVChk('chkShowSlopeLab', v => { vState.showSlopeLab = v; });
 
   window.addEventListener('resize', () => {
     if (activeTab === 'highway') { resizeHwCanvas(); drawHwScene(); }

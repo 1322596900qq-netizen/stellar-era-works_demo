@@ -11,10 +11,13 @@
 <body class="flex flex-col h-screen w-screen overflow-hidden select-none">
 
   <!-- Top Navigation Bar (Compact & Mobile-Friendly) -->
-  <header class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-900 border-b border-slate-800 shrink-0 z-30">
+  <header id="mainHeader" class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-900 border-b border-slate-800 shrink-0 z-30">
     <div class="flex items-center gap-2 min-w-0">
       <button id="btnTogglePanel" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-semibold shrink-0 transition cursor-pointer">
-        ☰ 收起面板
+        ☰ 面板
+      </button>
+      <button id="btnHideAllUI" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-200 border border-slate-700 text-xs font-semibold shrink-0 transition cursor-pointer" title="一键隐藏全部UI，全屏自由观察">
+        隐藏UI
       </button>
       <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 hidden sm:flex items-center justify-center font-bold text-slate-950 text-xs shrink-0 shadow">HW</div>
       <div class="min-w-0 hidden md:block">
@@ -50,18 +53,9 @@
             </div>
             <p class="text-[11px] text-slate-400 mt-0.5">richardyantas · A*穿城主干 + BFS城缘mxn拥堵外环</p>
           </button>
-
-          <button data-algo="physarum" class="hw-algo-btn algo-card-idle w-full text-left p-2.5 rounded-xl border transition cursor-pointer">
+<button data-algo="gabriel" class="hw-algo-btn algo-card-active w-full text-left p-2.5 rounded-xl border transition cursor-pointer">
             <div class="flex items-center justify-between">
-              <span class="font-semibold text-xs text-slate-100">2. Physarum 东京黏菌管网</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">推荐</span>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-0.5">Tero 2010 / difeih/physarum · 哈根-泊肃叶流量方程自演化</p>
-          </button>
-
-          <button data-algo="gabriel" class="hw-algo-btn algo-card-active w-full text-left p-2.5 rounded-xl border transition cursor-pointer">
-            <div class="flex items-center justify-between">
-              <span class="font-semibold text-xs text-slate-100">3. Gabriel 图 + RNG 拓扑</span>
+              <span class="font-semibold text-xs text-slate-100">2. Gabriel 图 + RNG 拓扑</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">全连通成环</span>
             </div>
             <p class="text-[11px] text-slate-400 mt-0.5">C4RL05/pcg-ts · 含MST保连通 + Gabriel球保留闭合环边</p>
@@ -74,7 +68,7 @@
         <!-- Railway 4-Algorithm Mix-and-Match Selector -->
         <div>
           <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90 mb-1.5">选择货运铁路算法（与高速自由搭配）</div>
-          <div class="grid grid-cols-2 gap-1.5" id="railAlgoList">
+          <div class="grid grid-cols-3 gap-1.5" id="railAlgoList">
             <button data-ralgo="bcb3dha" class="rail-algo-btn algo-card-active text-left p-2 rounded-lg border transition cursor-pointer">
               <div class="font-semibold text-[11px] text-slate-100">1. BCB_3DHA</div>
               <div class="text-[10px] text-emerald-300">避山+宏观张量+共线</div>
@@ -87,11 +81,7 @@
               <div class="font-semibold text-[11px] text-slate-100">3. Hybrid A*</div>
               <div class="text-[10px] text-purple-300">Dubins R=300m 2D</div>
             </button>
-            <button data-ralgo="terrapath" class="rail-algo-btn algo-card-idle text-left p-2 rounded-lg border transition cursor-pointer">
-              <div class="font-semibold text-[11px] text-slate-100">4. TerraPath</div>
-              <div class="text-[10px] text-amber-300">6邻域gentle限坡</div>
-            </button>
-          </div>
+</div>
         </div>
 
         <!-- Sliders -->
@@ -168,16 +158,14 @@
         <div class="flex-1 relative min-h-0">
           <canvas id="hwCanvas" class="w-full h-full block"></canvas>
           <!-- Compact 1-line Quick Switcher & Title Pill -->
-          <div class="absolute top-2 left-2 right-2 flex items-center justify-between gap-2 pointer-events-none z-10">
+          <div class="hud-overlay absolute top-2 left-2 right-2 flex items-center justify-between gap-2 pointer-events-none z-10">
             <div class="flex items-center gap-1 overflow-x-auto pointer-events-auto bg-slate-900/85 backdrop-blur-sm px-2 py-1 rounded-lg border border-slate-700/80 shadow">
               <button data-qalgo="benes" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">Beneš</button>
-          <button data-qalgo="physarum" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">黏菌Physarum</button>
           <button data-qalgo="gabriel" class="q-hw-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer">Gabriel环网</button>
               <span class="text-slate-600 px-0.5">|</span>
               <button data-qralgo="bcb3dha" class="q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-600 text-white shrink-0 cursor-pointer">铁:BCB</button>
               <button data-qralgo="openttd" class="q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">铁:OTTD</button>
               <button data-qralgo="hybrid_astar" class="q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">铁:Dubins</button>
-              <button data-qralgo="terrapath" class="q-rail-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">铁:Terra</button>
           
             </div>
             <div id="hwOverlayTitle" class="hidden sm:block bg-slate-900/80 text-amber-300 px-2.5 py-1 rounded-lg border border-slate-700/70 text-[11px] font-semibold shrink-0">Beneš 交通需求驱动型 · Seed #2026</div>
@@ -315,7 +303,7 @@
               <span>自动桥墩</span>
             </label>
             <label class="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
-              <input id="chkFlowGuide" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+              <input id="chkFlowGuide" type="checkbox" class="rounded bg-slate-700 border-slate-600" />
               <span>导流箭头</span>
             </label>
             <label class="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
@@ -325,6 +313,76 @@
             <label class="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer">
               <input id="chkTraffic" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
               <span>车流演示</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Integrated Steam Train Viaduct + Highway Lift + 15° Slope & Switchback Lab -->
+        <div class="bg-slate-800/75 rounded-lg p-3 border border-amber-500/40 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">蒸汽火车高架 & 15°大坡度/盘山</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200">v2.1火车集成</span>
+          </div>
+
+          <!-- 3. Highway Overall Elevation Lift -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">高速高架整体抬升 (Highway Lift)</span>
+              <span id="valHwElev" class="font-mono text-sky-300">+0m</span>
+            </div>
+            <input id="slHwElev" type="range" min="0" max="16" step="2" value="0" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+          </div>
+
+          <!-- 2. Railway Viaduct Raise / Lower -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">铁路高架升降 (Rail Elev)</span>
+              <span id="valRailElev" class="font-mono text-amber-300">16m</span>
+            </div>
+            <input id="slRailElev" type="range" min="0" max="28" step="2" value="16" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            <div class="flex gap-1 mt-1.5">
+              <button data-relev="0" class="rail-elev-preset flex-1 px-1.5 py-1 rounded text-[10px] font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer">地面 0m</button>
+              <button data-relev="12" class="rail-elev-preset flex-1 px-1.5 py-1 rounded text-[10px] font-semibold bg-slate-700 hover:bg-slate-600 text-amber-200 cursor-pointer">标准高架 12m</button>
+              <button data-relev="24" class="rail-elev-preset flex-1 px-1.5 py-1 rounded text-[10px] font-semibold bg-slate-700 hover:bg-slate-600 text-cyan-200 cursor-pointer">跨高速 24m</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">铁路横向位置 (Rail Z)</span>
+              <span id="valRailZ" class="font-mono text-slate-300">62m</span>
+            </div>
+            <input id="slRailZ" type="range" min="-80" max="80" step="4" value="62" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+          </div>
+
+          <!-- 4. 15° Slope & Auto Cross-Slope Switchback -->
+          <div class="pt-1.5 border-t border-slate-700/70 space-y-2">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300">山体坡度 (Slope Angle)</span>
+                <span id="valSlopeDeg" class="font-mono text-rose-300">15° (26.8%)</span>
+              </div>
+              <input id="slSlopeDeg" type="range" min="2" max="20" step="1" value="15" class="w-full h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
+            </div>
+            <div class="flex gap-1.5">
+              <button data-smode="direct" class="slope-mode-btn flex-1 px-2 py-1.5 rounded text-[11px] font-bold bg-amber-600 text-white cursor-pointer">直爬 15° 对比</button>
+              <button data-smode="switchback" class="slope-mode-btn flex-1 px-2 py-1.5 rounded text-[11px] font-semibold bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer">横切盘山展线</button>
+            </div>
+            <div id="statSlopeInfo" class="text-[10px] font-mono text-amber-200 bg-slate-950/80 rounded px-2 py-1.5 border border-slate-800 leading-snug">--</div>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5 pt-0.5">
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+              <input id="chkShowRail3D" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+              <span>蒸汽火车高架</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+              <input id="chkRailRampEnds" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+              <span>两端引桥</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+              <input id="chkShowSlopeLab" type="checkbox" checked class="rounded bg-slate-700 border-slate-600" />
+              <span>山体坡度演示</span>
             </label>
           </div>
         </div>
@@ -373,7 +431,7 @@
       <!-- Right 3D Viewport -->
       <div class="flex-1 relative min-w-0 min-h-0 bg-slate-950" id="threeContainer">
         <!-- Compact Top Controls: Quick Mode Switch + Camera Presets -->
-        <div class="absolute top-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5 z-10 pointer-events-none">
+        <div class="hud-overlay absolute top-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1.5 z-10 pointer-events-none">
           <div class="flex items-center gap-1 bg-slate-900/85 backdrop-blur-sm px-2 py-1 rounded-lg border border-slate-700 pointer-events-auto overflow-x-auto">
             <button data-qvmode="huangjuewan_dynamic" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-600 text-white shrink-0 cursor-pointer">动态多层高架</button>
             <button data-qvmode="tokyo_csur" class="q-v-btn px-2 py-0.5 rounded text-[11px] font-semibold text-slate-300 hover:bg-slate-800 shrink-0 cursor-pointer">tokyo+CSUR</button>
@@ -384,14 +442,20 @@
             <button data-cam="bird" class="cam-btn px-2 py-1 rounded-md bg-slate-900/85 hover:bg-slate-800 text-slate-100 border border-slate-700 text-[11px] font-medium cursor-pointer">全景</button>
             <button data-cam="pier" class="cam-btn px-2 py-1 rounded-md bg-slate-900/85 hover:bg-slate-800 text-slate-100 border border-slate-700 text-[11px] font-medium cursor-pointer">看桥墩</button>
             <button data-cam="top" class="cam-btn px-2 py-1 rounded-md bg-slate-900/85 hover:bg-slate-800 text-slate-100 border border-slate-700 text-[11px] font-medium cursor-pointer">顶视</button>
+            <button data-cam="slope" class="cam-btn px-2 py-1 rounded-md bg-amber-600/90 hover:bg-amber-500 text-white border border-amber-400/60 text-[11px] font-semibold cursor-pointer">看坡度/盘山</button>
           </div>
         </div>
-        <div class="hidden sm:block absolute bottom-2 left-2 bg-slate-900/80 backdrop-blur-sm text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700/70 text-[11px] pointer-events-none z-10">
+        <div class="hud-overlay hidden sm:block absolute bottom-2 left-2 bg-slate-900/80 backdrop-blur-sm text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700/70 text-[11px] pointer-events-none z-10">
           左键旋转 · 右键平移 · 滚轮缩放 · 展开面板可拖彩色端头 360° 掰动高架
         </div>
       </div>
     </section>
 
+
+    <!-- Floating Restore UI Pill (visible only when Full UI Hide is active) -->
+    <button id="btnShowAllUI" class="hidden fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-full bg-slate-900/90 hover:bg-blue-600 text-amber-300 hover:text-white border border-amber-400/60 shadow-2xl text-xs font-bold backdrop-blur-md cursor-pointer">
+      👁 显示UI
+    </button>
   </main>
 
   <script src="js/real_city_v461_data.js"></script>
@@ -405,6 +469,7 @@
   <script src="js/highway_view.js"></script>
   <script src="js/viaduct_collector_engines.js"></script>
   <script src="js/viaduct_layered_through_v5.js"></script>
+  <script src="js/train_viaduct_integration.js"></script>
   <script src="js/viaduct_3d.js"></script>
   <script src="js/app.js"></script>
 </body>
