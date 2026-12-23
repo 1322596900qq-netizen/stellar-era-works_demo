@@ -1,0 +1,4258 @@
+{
+  "version": "1.1",
+  "generatedAt": "2026-12-23T15:15:46.835Z",
+  "summary": {
+    "towerCount": 50,
+    "baseHeightRangeMeters": [
+      38,
+      82
+    ],
+    "lod0TotalTris": 84600,
+    "lod1TotalTris": 30202,
+    "lod2TotalTris": 18221,
+    "lod1TotalReductionPct": 64.3,
+    "lod2TotalReductionPct": 78.5,
+    "lod1Ge50Count": 50,
+    "entityRetentionPct": 100,
+    "footprintViolations": 0
+  },
+  "assets": [
+    {
+      "id": "cbd_01_spiral_spire",
+      "nameZh": "螺旋双层幕墙超塔",
+      "refZh": "参考：上海中心大厦 / 陆家嘴核心",
+      "category": "supertall",
+      "tags": [
+        "双层螺旋幕墙",
+        "空中中庭光环",
+        "超高塔尖"
+      ],
+      "baseMeters": {
+        "width": 28,
+        "depth": 28,
+        "height": 74
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2004,
+        "lod1Tris": 748,
+        "lod2Tris": 376,
+        "lod1ReductionPct": 62.7,
+        "lod2ReductionPct": 81.2,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 16.72,
+            "height": 38.65,
+            "depth": 16.72,
+            "minY": 0,
+            "maxY": 38.65
+          },
+          "lod0Tris": 1667,
+          "lod1RedPct": 57.5,
+          "lod2RedPct": 77.4
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 44.58,
+            "height": 148.51,
+            "depth": 33.43,
+            "minY": 0,
+            "maxY": 148.51
+          },
+          "lod0Tris": 3851,
+          "lod1RedPct": 79.5,
+          "lod2RedPct": 90.2
+        }
+      }
+    },
+    {
+      "id": "cbd_02_aperture_monolith",
+      "nameZh": "云端风洞方碑塔",
+      "refZh": "参考：上海环球金融中心",
+      "category": "supertall",
+      "tags": [
+        "双面斜削",
+        "梯形风洞观景桥",
+        "银蓝幕墙"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 70
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1662,
+        "lod1Tris": 568,
+        "lod2Tris": 396,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 76.2,
+        "entityCount": 14,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "hvac",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "skylobby",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 46.91,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 46.91
+          },
+          "lod0Tris": 1438,
+          "lod1RedPct": 61.9,
+          "lod2RedPct": 72.5
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 151.91,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 151.91
+          },
+          "lod0Tris": 2110,
+          "lod1RedPct": 70.2,
+          "lod2RedPct": 81.2
+        }
+      }
+    },
+    {
+      "id": "cbd_03_pagoda_tiers",
+      "nameZh": "八叠宝塔摩天楼",
+      "refZh": "参考：金茂大厦 / 台北101",
+      "category": "supertall",
+      "tags": [
+        "中式叠塔韵律",
+        "反倾斗拱幕墙",
+        "逐级收分尖顶"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 70
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2622,
+        "lod1Tris": 766,
+        "lod2Tris": 438,
+        "lod1ReductionPct": 70.8,
+        "lod2ReductionPct": 83.3,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 35.63,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 35.63
+          },
+          "lod0Tris": 1426,
+          "lod1RedPct": 59,
+          "lod2RedPct": 76.2
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 140.77,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 140.77
+          },
+          "lod0Tris": 3840,
+          "lod1RedPct": 76.2,
+          "lod2RedPct": 86.9
+        }
+      }
+    },
+    {
+      "id": "cbd_04_y_buttress",
+      "nameZh": "三翼Y形阶梯巨塔",
+      "refZh": "参考：哈利法塔 (Burj Khalifa)",
+      "category": "supertall",
+      "tags": [
+        "三翼Y字平面",
+        "螺旋逐级退台",
+        "银白金属立柱"
+      ],
+      "baseMeters": {
+        "width": 32,
+        "depth": 32,
+        "height": 82
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1920,
+        "lod1Tris": 930,
+        "lod2Tris": 414,
+        "lod1ReductionPct": 51.6,
+        "lod2ReductionPct": 78.4,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 19.1,
+            "height": 41.51,
+            "depth": 19.1,
+            "minY": 0,
+            "maxY": 41.51
+          },
+          "lod0Tris": 1680,
+          "lod1RedPct": 47,
+          "lod2RedPct": 75.4
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 50.94,
+            "height": 164.51,
+            "depth": 38.21,
+            "minY": 0,
+            "maxY": 164.51
+          },
+          "lod0Tris": 2160,
+          "lod1RedPct": 53.2,
+          "lod2RedPct": 80.8
+        }
+      }
+    },
+    {
+      "id": "cbd_05_facet_obelisk",
+      "nameZh": "八面切棱水晶方尖碑",
+      "refZh": "参考：纽约世贸中心一号楼 (1WTC)",
+      "category": "supertall",
+      "tags": [
+        "方转八角三角折面",
+        "发光通信环冠",
+        "冰蓝幕墙"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 74
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1418,
+        "lod1Tris": 676,
+        "lod2Tris": 384,
+        "lod1ReductionPct": 52.3,
+        "lod2ReductionPct": 72.9,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 37.51,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 37.51
+          },
+          "lod0Tris": 1258,
+          "lod1RedPct": 47.9,
+          "lod2RedPct": 69.5
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 148.51,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 148.51
+          },
+          "lod0Tris": 1658,
+          "lod1RedPct": 55.6,
+          "lod2RedPct": 76.8
+        }
+      }
+    },
+    {
+      "id": "cbd_06_shard_prism",
+      "nameZh": "裂面水晶尖塔",
+      "refZh": "参考：伦敦碎片大厦 (The Shard)",
+      "category": "supertall",
+      "tags": [
+        "八面斜切玻璃晶体",
+        "错落锯齿水晶冠",
+        "斜向贴面银肋"
+      ],
+      "baseMeters": {
+        "width": 28,
+        "depth": 28,
+        "height": 76
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1006,
+        "lod1Tris": 488,
+        "lod2Tris": 302,
+        "lod1ReductionPct": 51.5,
+        "lod2ReductionPct": 70,
+        "entityCount": 10,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 16.72,
+            "height": 38.47,
+            "depth": 16.72,
+            "minY": 0,
+            "maxY": 38.47
+          },
+          "lod0Tris": 766,
+          "lod1RedPct": 41.5,
+          "lod2RedPct": 60.6
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 44.58,
+            "height": 152.47,
+            "depth": 33.43,
+            "minY": 0,
+            "maxY": 152.47
+          },
+          "lod0Tris": 1382,
+          "lod1RedPct": 61.8,
+          "lod2RedPct": 78.1
+        }
+      }
+    },
+    {
+      "id": "cbd_07_citic_zun",
+      "nameZh": "尊形收腰地标塔",
+      "refZh": "参考：北京中信大厦 (中国尊)",
+      "category": "supertall",
+      "tags": [
+        "礼器尊形曲线",
+        "收腰外扩冠顶",
+        "斜交银构框架"
+      ],
+      "baseMeters": {
+        "width": 28,
+        "depth": 28,
+        "height": 72
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2050,
+        "lod1Tris": 776,
+        "lod2Tris": 512,
+        "lod1ReductionPct": 62.1,
+        "lod2ReductionPct": 75,
+        "entityCount": 11,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "helipad",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          9,
+          9,
+          9
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 16.72,
+            "height": 36.93,
+            "depth": 16.72,
+            "minY": 0,
+            "maxY": 36.93
+          },
+          "lod0Tris": 1890,
+          "lod1RedPct": 61.1,
+          "lod2RedPct": 72.9
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 44.58,
+            "height": 144.93,
+            "depth": 33.43,
+            "minY": 0,
+            "maxY": 144.93
+          },
+          "lod0Tris": 2250,
+          "lod1RedPct": 63.7,
+          "lod2RedPct": 77.2
+        }
+      }
+    },
+    {
+      "id": "cbd_08_pingan_chevron",
+      "nameZh": "八角折棱金融巨塔",
+      "refZh": "参考：深圳平安金融中心",
+      "category": "supertall",
+      "tags": [
+        "八柱石钢巨型角柱",
+        "收尖菱形冠顶",
+        "超高层商务"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 76
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1006,
+        "lod1Tris": 468,
+        "lod2Tris": 384,
+        "lod1ReductionPct": 53.5,
+        "lod2ReductionPct": 61.8,
+        "entityCount": 10,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 38.47,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 38.47
+          },
+          "lod0Tris": 846,
+          "lod1RedPct": 47,
+          "lod2RedPct": 54.6
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 152.48,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 152.48
+          },
+          "lod0Tris": 1246,
+          "lod1RedPct": 57.6,
+          "lod2RedPct": 69.2
+        }
+      }
+    },
+    {
+      "id": "cbd_09_gherkin_dome",
+      "nameZh": "子弹头斜网格穹塔",
+      "refZh": "参考：伦敦小黄瓜 (30 St Mary Axe)",
+      "category": "diagrid",
+      "tags": [
+        "空气动力流线",
+        "螺旋斜交钢网",
+        "穹顶天窗"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 56
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2932,
+        "lod1Tris": 894,
+        "lod2Tris": 402,
+        "lod1ReductionPct": 69.5,
+        "lod2ReductionPct": 86.3,
+        "entityCount": 9,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "diagrid",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 28.92,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 28.92
+          },
+          "lod0Tris": 2812,
+          "lod1RedPct": 68.2,
+          "lod2RedPct": 85.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 112.92,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 112.92
+          },
+          "lod0Tris": 3052,
+          "lod1RedPct": 70.1,
+          "lod2RedPct": 86.8
+        }
+      }
+    },
+    {
+      "id": "cbd_10_hearst_diagrid",
+      "nameZh": "历史基座斜交三角塔",
+      "refZh": "参考：纽约赫斯特大厦 (Hearst Tower)",
+      "category": "diagrid",
+      "tags": [
+        "古典石材裙楼",
+        "三角形钢构斜网",
+        "折角退进"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 22,
+        "height": 54
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1518,
+        "lod1Tris": 388,
+        "lod2Tris": 276,
+        "lod1ReductionPct": 74.4,
+        "lod2ReductionPct": 81.8,
+        "entityCount": 10,
+        "entities": [
+          "diagrid",
+          "hvac",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "skylobby",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          6,
+          6
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.3,
+            "height": 27.65,
+            "depth": 13.17,
+            "minY": 0,
+            "maxY": 27.65
+          },
+          "lod0Tris": 1176,
+          "lod1RedPct": 69,
+          "lod2RedPct": 76.5
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.02,
+            "height": 109.88,
+            "depth": 26.14,
+            "minY": 0,
+            "maxY": 109.88
+          },
+          "lod0Tris": 3954,
+          "lod1RedPct": 72.7,
+          "lod2RedPct": 88.4
+        }
+      }
+    },
+    {
+      "id": "cbd_11_waist_hyperboloid",
+      "nameZh": "双曲收腰斜网观光塔",
+      "refZh": "参考：广州塔 / 西塔双曲结构",
+      "category": "diagrid",
+      "tags": [
+        "椭圆双曲收腰",
+        "镂空斜交网壳",
+        "观光环廊"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 22,
+        "height": 68
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2790,
+        "lod1Tris": 954,
+        "lod2Tris": 406,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 85.4,
+        "entityCount": 11,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "diagrid",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 35.51,
+            "depth": 13.13,
+            "minY": 0,
+            "maxY": 35.51
+          },
+          "lod0Tris": 2590,
+          "lod1RedPct": 63.9,
+          "lod2RedPct": 84.3
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 136.51,
+            "depth": 26.27,
+            "minY": 0,
+            "maxY": 136.51
+          },
+          "lod0Tris": 2950,
+          "lod1RedPct": 66.3,
+          "lod2RedPct": 86.2
+        }
+      }
+    },
+    {
+      "id": "cbd_12_cocoon_ellipse",
+      "nameZh": "蚕茧编织椭圆塔",
+      "refZh": "参考：东京模式学园蚕茧大厦",
+      "category": "diagrid",
+      "tags": [
+        "三瓣蚕茧曲面",
+        "白色交叉网纹",
+        "斜切芽冠"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 58
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2795,
+        "lod1Tris": 671,
+        "lod2Tris": 342,
+        "lod1ReductionPct": 76,
+        "lod2ReductionPct": 87.8,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "diagrid",
+          "hvac",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 40.11,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 40.11
+          },
+          "lod0Tris": 2595,
+          "lod1RedPct": 74.9,
+          "lod2RedPct": 86.8
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 127.11,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 127.11
+          },
+          "lod0Tris": 2955,
+          "lod1RedPct": 75.9,
+          "lod2RedPct": 88.4
+        }
+      }
+    },
+    {
+      "id": "cbd_13_cayan_helix",
+      "nameZh": "90°扭转棱柱大厦",
+      "refZh": "参考：迪拜卡延塔 / 马尔默旋转中心",
+      "category": "diagrid",
+      "tags": [
+        "90度平滑扭转",
+        "螺旋金属飘带",
+        "斜顶冠檐"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 62
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1758,
+        "lod1Tris": 704,
+        "lod2Tris": 468,
+        "lod1ReductionPct": 60,
+        "lod2ReductionPct": 73.4,
+        "entityCount": 11,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "helipad",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          9,
+          9,
+          9
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 31.93,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 31.93
+          },
+          "lod0Tris": 1558,
+          "lod1RedPct": 56.1,
+          "lod2RedPct": 70
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 124.93,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 124.93
+          },
+          "lod0Tris": 1918,
+          "lod1RedPct": 61.2,
+          "lod2RedPct": 75.6
+        }
+      }
+    },
+    {
+      "id": "cbd_14_sail_fin",
+      "nameZh": "海湾风帆流线塔",
+      "refZh": "参考：帆船酒店 / 滨海风帆地标",
+      "category": "diagrid",
+      "tags": [
+        "曲面风帆轮廓",
+        "白色外骨骼脊柱",
+        "内嵌悬挑停机坪"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 66
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1391,
+        "lod1Tris": 653,
+        "lod2Tris": 385,
+        "lod1ReductionPct": 53.1,
+        "lod2ReductionPct": 72.3,
+        "entityCount": 13,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "helipad",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 33.51,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 33.51
+          },
+          "lod0Tris": 1231,
+          "lod1RedPct": 48.6,
+          "lod2RedPct": 68.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 132.51,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 132.51
+          },
+          "lod0Tris": 1631,
+          "lod1RedPct": 56.3,
+          "lod2RedPct": 76.4
+        }
+      }
+    },
+    {
+      "id": "cbd_15_wave_undulate",
+      "nameZh": "波浪立面参数化塔",
+      "refZh": "参考：芝加哥水景大厦 (Aqua Tower)",
+      "category": "diagrid",
+      "tags": [
+        "波浪混凝土挑板",
+        "流动态立面",
+        "通透绿蓝幕墙"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 20,
+        "height": 54
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 912,
+        "lod1Tris": 320,
+        "lod2Tris": 202,
+        "lod1ReductionPct": 64.9,
+        "lod2ReductionPct": 77.9,
+        "entityCount": 10,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "foliage",
+          "hvac",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "terrace"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 27.87,
+            "depth": 11.94,
+            "minY": 0,
+            "maxY": 27.88
+          },
+          "lod0Tris": 702,
+          "lod1RedPct": 64.4,
+          "lod2RedPct": 75.5
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 109.16,
+            "depth": 23.88,
+            "minY": 0,
+            "maxY": 109.16
+          },
+          "lod0Tris": 1292,
+          "lod1RedPct": 65.2,
+          "lod2RedPct": 79.7
+        }
+      }
+    },
+    {
+      "id": "cbd_16_twin_skybridge",
+      "nameZh": "双子星云桥摩天楼",
+      "refZh": "参考：吉隆坡双子塔 (Petronas Towers)",
+      "category": "twin",
+      "tags": [
+        "双子星对称塔",
+        "双层斜撑云桥",
+        "八瓣几何平面"
+      ],
+      "baseMeters": {
+        "width": 36,
+        "depth": 22,
+        "height": 72
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2110,
+        "lod1Tris": 954,
+        "lod2Tris": 578,
+        "lod1ReductionPct": 54.8,
+        "lod2ReductionPct": 72.6,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "skybridge",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 21.49,
+            "height": 36.58,
+            "depth": 13.13,
+            "minY": 0,
+            "maxY": 36.58
+          },
+          "lod0Tris": 1910,
+          "lod1RedPct": 52.1,
+          "lod2RedPct": 69.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 57.31,
+            "height": 144.65,
+            "depth": 26.27,
+            "minY": 0,
+            "maxY": 144.65
+          },
+          "lod0Tris": 2350,
+          "lod1RedPct": 56,
+          "lod2RedPct": 75.4
+        }
+      }
+    },
+    {
+      "id": "cbd_17_gate_arch",
+      "nameZh": "凯旋巨门连体塔",
+      "refZh": "参考：巴黎新凯旋门 / 东方之门",
+      "category": "twin",
+      "tags": [
+        "纪念碑式巨门",
+        "双腿连体拱顶",
+        "城市轴线地标"
+      ],
+      "baseMeters": {
+        "width": 36,
+        "depth": 20,
+        "height": 58
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1690,
+        "lod1Tris": 578,
+        "lod2Tris": 356,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 78.9,
+        "entityCount": 12,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "helipad",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "skybridge",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 21.49,
+            "height": 29.93,
+            "depth": 11.94,
+            "minY": 0,
+            "maxY": 29.93
+          },
+          "lod0Tris": 1170,
+          "lod1RedPct": 62.4,
+          "lod2RedPct": 73
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 57.31,
+            "height": 116.93,
+            "depth": 23.88,
+            "minY": 0,
+            "maxY": 116.93
+          },
+          "lod0Tris": 2470,
+          "lod1RedPct": 71.4,
+          "lod2RedPct": 84.2
+        }
+      }
+    },
+    {
+      "id": "cbd_18_asymmetric_link",
+      "nameZh": "悬臂天桥不对称双塔",
+      "refZh": "参考：迪拜 One Za’abeel",
+      "category": "twin",
+      "tags": [
+        "内嵌悬臂天桥",
+        "高低双塔组合",
+        "无柱观景廊"
+      ],
+      "baseMeters": {
+        "width": 40,
+        "depth": 20,
+        "height": 62
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2710,
+        "lod1Tris": 926,
+        "lod2Tris": 460,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 83,
+        "entityCount": 14,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "diagrid",
+          "foliage",
+          "helipad",
+          "hvac",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "skybridge",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          9,
+          9,
+          9
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 23.88,
+            "height": 31.93,
+            "depth": 11.94,
+            "minY": 0,
+            "maxY": 31.93
+          },
+          "lod0Tris": 2136,
+          "lod1RedPct": 64.6,
+          "lod2RedPct": 80.3
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 63.68,
+            "height": 124.93,
+            "depth": 23.88,
+            "minY": 0,
+            "maxY": 124.93
+          },
+          "lod0Tris": 3862,
+          "lod1RedPct": 71.4,
+          "lod2RedPct": 88.3
+        }
+      }
+    },
+    {
+      "id": "cbd_19_trio_skypark",
+      "nameZh": "三塔空中花园方舟",
+      "refZh": "参考：新加坡滨海湾金沙",
+      "category": "twin",
+      "tags": [
+        "三联斜立板塔",
+        "游轮空中花园",
+        "屋顶无边泳池"
+      ],
+      "baseMeters": {
+        "width": 44,
+        "depth": 20,
+        "height": 52
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1662,
+        "lod1Tris": 732,
+        "lod2Tris": 366,
+        "lod1ReductionPct": 56,
+        "lod2ReductionPct": 78,
+        "entityCount": 11,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "foliage",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "skybridge",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 26.27,
+            "height": 28.1,
+            "depth": 11.94,
+            "minY": 0,
+            "maxY": 28.1
+          },
+          "lod0Tris": 1192,
+          "lod1RedPct": 49.5,
+          "lod2RedPct": 74.3
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 70.05,
+            "height": 106.1,
+            "depth": 23.88,
+            "minY": 0,
+            "maxY": 106.1
+          },
+          "lod0Tris": 2572,
+          "lod1RedPct": 68,
+          "lod2RedPct": 84.6
+        }
+      }
+    },
+    {
+      "id": "cbd_20_twin_monolith",
+      "nameZh": "双峰极简金融双塔",
+      "refZh": "参考：法兰克福德意志银行双塔",
+      "category": "twin",
+      "tags": [
+        "对称镜面双塔",
+        "共享玻璃裙楼",
+        "对向斜切屋顶"
+      ],
+      "baseMeters": {
+        "width": 34,
+        "depth": 20,
+        "height": 56
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1566,
+        "lod1Tris": 556,
+        "lod2Tris": 384,
+        "lod1ReductionPct": 64.5,
+        "lod2ReductionPct": 75.5,
+        "entityCount": 15,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "hvac",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "skybridge",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 20.3,
+            "height": 37.91,
+            "depth": 11.94,
+            "minY": 0,
+            "maxY": 37.91
+          },
+          "lod0Tris": 1116,
+          "lod1RedPct": 59.1,
+          "lod2RedPct": 68.3
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 54.13,
+            "height": 121.91,
+            "depth": 23.88,
+            "minY": 0,
+            "maxY": 121.91
+          },
+          "lod0Tris": 2266,
+          "lod1RedPct": 70.7,
+          "lod2RedPct": 81.7
+        }
+      }
+    },
+    {
+      "id": "cbd_21_stacked_bridge_hq",
+      "nameZh": "叠层错位连廊总部",
+      "refZh": "参考：深圳腾讯滨海大厦",
+      "category": "twin",
+      "tags": [
+        "三层立体连廊",
+        "高低错位双塔",
+        "科技生态总部"
+      ],
+      "baseMeters": {
+        "width": 38,
+        "depth": 22,
+        "height": 58
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2006,
+        "lod1Tris": 696,
+        "lod2Tris": 470,
+        "lod1ReductionPct": 65.3,
+        "lod2ReductionPct": 76.6,
+        "entityCount": 13,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "foliage",
+          "helipad",
+          "hvac",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "skybridge",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          9,
+          9,
+          9
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 22.69,
+            "height": 29.93,
+            "depth": 13.13,
+            "minY": 0,
+            "maxY": 29.93
+          },
+          "lod0Tris": 1506,
+          "lod1RedPct": 61.1,
+          "lod2RedPct": 71.4
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 60.5,
+            "height": 116.93,
+            "depth": 26.27,
+            "minY": 0,
+            "maxY": 116.93
+          },
+          "lod0Tris": 2706,
+          "lod1RedPct": 70.1,
+          "lod2RedPct": 81.9
+        }
+      }
+    },
+    {
+      "id": "cbd_22_chamfer_curtain",
+      "nameZh": "切角八边幕墙摩天楼",
+      "refZh": "升级自：cbd_high_curtain 全参数化版",
+      "category": "curtain",
+      "tags": [
+        "八角切角幕墙",
+        "空中发光避难层",
+        "青铜上段肋片"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 54
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1756,
+        "lod1Tris": 686,
+        "lod2Tris": 520,
+        "lod1ReductionPct": 60.9,
+        "lod2ReductionPct": 70.4,
+        "entityCount": 15,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "helipad",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "skylobby",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          9,
+          9,
+          9
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 33.41,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 33.41
+          },
+          "lod0Tris": 1246,
+          "lod1RedPct": 49.3,
+          "lod2RedPct": 58.3
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 114.41,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 114.41
+          },
+          "lod0Tris": 2316,
+          "lod1RedPct": 64.2,
+          "lod2RedPct": 75.6
+        }
+      }
+    },
+    {
+      "id": "cbd_23_angled_slice_edge",
+      "nameZh": "斜切观景刃摩天楼",
+      "refZh": "参考：纽约哈德逊广场30号 (The Edge)",
+      "category": "curtain",
+      "tags": [
+        "斜切锐角冠顶",
+        "内嵌悬挑观景台",
+        "冷灰钢构"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 66
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 866,
+        "lod1Tris": 314,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 63.7,
+        "lod2ReductionPct": 77.1,
+        "entityCount": 10,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "skybridge",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 33.4,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 33.4
+          },
+          "lod0Tris": 536,
+          "lod1RedPct": 52.6,
+          "lod2RedPct": 66.8
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 132.4,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 132.4
+          },
+          "lod0Tris": 1436,
+          "lod1RedPct": 72.4,
+          "lod2RedPct": 85.2
+        }
+      }
+    },
+    {
+      "id": "cbd_24_cheesegrater_wedge",
+      "nameZh": "楔形斜背钢构大厦",
+      "refZh": "参考：伦敦利德贺大厦 (Cheesegrater)",
+      "category": "curtain",
+      "tags": [
+        "直角楔形立面",
+        "外露巨型斜钢撑",
+        "后置交通核"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 24,
+        "height": 60
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1064,
+        "lod1Tris": 440,
+        "lod2Tris": 306,
+        "lod1ReductionPct": 58.6,
+        "lod2ReductionPct": 71.2,
+        "entityCount": 13,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "diagrid",
+          "hvac",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 41.91,
+            "depth": 14.38,
+            "minY": 0,
+            "maxY": 41.91
+          },
+          "lod0Tris": 904,
+          "lod1RedPct": 53.5,
+          "lod2RedPct": 66.2
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 131.91,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 131.91
+          },
+          "lod0Tris": 1264,
+          "lod1RedPct": 60.4,
+          "lod2RedPct": 75.8
+        }
+      }
+    },
+    {
+      "id": "cbd_25_walkie_flare",
+      "nameZh": "上阔倒梯云顶大厦",
+      "refZh": "参考：伦敦对讲机大厦 (20 Fenchurch)",
+      "category": "curtain",
+      "tags": [
+        "倒梯形外扩立面",
+        "顶层穹顶空中花园",
+        "竖向金属格栅"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 22,
+        "height": 56
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1302,
+        "lod1Tris": 486,
+        "lod2Tris": 350,
+        "lod1ReductionPct": 62.7,
+        "lod2ReductionPct": 73.1,
+        "entityCount": 10,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "foliage",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 28,
+            "depth": 13.13,
+            "minY": 0,
+            "maxY": 28
+          },
+          "lod0Tris": 1182,
+          "lod1RedPct": 58.9,
+          "lod2RedPct": 70.4
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 112,
+            "depth": 26.27,
+            "minY": 0,
+            "maxY": 112
+          },
+          "lod0Tris": 1422,
+          "lod1RedPct": 63,
+          "lod2RedPct": 75.4
+        }
+      }
+    },
+    {
+      "id": "cbd_26_knife_blade",
+      "nameZh": "刀锋双曲玻璃大厦",
+      "refZh": "参考：旧金山 Salesforce 大厦 / 巴黎 Tour First",
+      "category": "curtain",
+      "tags": [
+        "柔美收尖椭圆",
+        "银白水平翼片",
+        "顶层发光灯笼冠"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 20,
+        "height": 64
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1226,
+        "lod1Tris": 400,
+        "lod2Tris": 188,
+        "lod1ReductionPct": 67.4,
+        "lod2ReductionPct": 84.7,
+        "entityCount": 9,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 32.47,
+            "depth": 11.94,
+            "minY": 0,
+            "maxY": 32.47
+          },
+          "lod0Tris": 946,
+          "lod1RedPct": 59.8,
+          "lod2RedPct": 80.1
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 128.47,
+            "depth": 23.88,
+            "minY": 0,
+            "maxY": 128.47
+          },
+          "lod0Tris": 1906,
+          "lod1RedPct": 78,
+          "lod2RedPct": 90.1
+        }
+      }
+    },
+    {
+      "id": "cbd_27_cantilever_jenga",
+      "nameZh": "错落悬挑积木金融塔",
+      "refZh": "参考：纽约56 Leonard / 曼谷像素大厦",
+      "category": "curtain",
+      "tags": [
+        "悬挑错落体块",
+        "空中露台阴影",
+        "像素立面"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 56
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2532,
+        "lod1Tris": 626,
+        "lod2Tris": 422,
+        "lod1ReductionPct": 75.3,
+        "lod2ReductionPct": 83.3,
+        "entityCount": 11,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "foliage",
+          "helipad",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          9,
+          9,
+          9
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 27.43,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 27.43
+          },
+          "lod0Tris": 1374,
+          "lod1RedPct": 63,
+          "lod2RedPct": 74.1
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 111.43,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 111.43
+          },
+          "lod0Tris": 3666,
+          "lod1RedPct": 79.2,
+          "lod2RedPct": 87.7
+        }
+      }
+    },
+    {
+      "id": "cbd_28_diamond_crown",
+      "nameZh": "钻石折面冠顶商厦",
+      "refZh": "参考：香港中银大厦 (贝聿铭)",
+      "category": "curtain",
+      "tags": [
+        "四组三角棱柱",
+        "斜切钻石顶面",
+        "银白交叉巨桁架"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 66
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1374,
+        "lod1Tris": 558,
+        "lod2Tris": 314,
+        "lod1ReductionPct": 59.4,
+        "lod2ReductionPct": 77.1,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "diagrid",
+          "hvac",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 38.21,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 38.21
+          },
+          "lod0Tris": 1214,
+          "lod1RedPct": 55.7,
+          "lod2RedPct": 74.1
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 131.71,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 131.71
+          },
+          "lod0Tris": 1614,
+          "lod1RedPct": 61.7,
+          "lod2RedPct": 80.5
+        }
+      }
+    },
+    {
+      "id": "cbd_29_vertical_fin_prism",
+      "nameZh": "竖向金属翼片金融塔",
+      "refZh": "参考：纽约范德比尔特一号 / 东京虎之门",
+      "category": "curtain",
+      "tags": [
+        "四阶斜切塔体",
+        "香槟金竖翼格栅",
+        "晶透塔冠针尖"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 24,
+        "height": 66
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2034,
+        "lod1Tris": 536,
+        "lod2Tris": 328,
+        "lod1ReductionPct": 73.6,
+        "lod2ReductionPct": 83.9,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 33.51,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 33.51
+          },
+          "lod0Tris": 1334,
+          "lod1RedPct": 64.3,
+          "lod2RedPct": 75.4
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 132.51,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 132.51
+          },
+          "lod0Tris": 2884,
+          "lod1RedPct": 75,
+          "lod2RedPct": 87.7
+        }
+      }
+    },
+    {
+      "id": "cbd_30_empire_setback",
+      "nameZh": "帝国经典退台尖塔",
+      "refZh": "参考：纽约帝国大厦 (Art Deco)",
+      "category": "artdeco",
+      "tags": [
+        "经典四重对称退台",
+        "石灰岩竖向壁柱",
+        "银色飞艇桅尖"
+      ],
+      "baseMeters": {
+        "width": 30,
+        "depth": 24,
+        "height": 72
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2220,
+        "lod1Tris": 656,
+        "lod2Tris": 428,
+        "lod1ReductionPct": 70.5,
+        "lod2ReductionPct": 80.7,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 17.91,
+            "height": 36.51,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 36.51
+          },
+          "lod0Tris": 1500,
+          "lod1RedPct": 60.3,
+          "lod2RedPct": 71.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 47.76,
+            "height": 144.51,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 144.51
+          },
+          "lod0Tris": 3030,
+          "lod1RedPct": 71.4,
+          "lod2RedPct": 84.8
+        }
+      }
+    },
+    {
+      "id": "cbd_31_sunburst_deco",
+      "nameZh": "太阳光芒不锈钢穹塔",
+      "refZh": "参考：纽约克莱斯勒大厦 (Art Deco)",
+      "category": "artdeco",
+      "tags": [
+        "七层太阳光芒钢穹",
+        "暖砖石饰面",
+        "针形不锈钢尖顶"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 66
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1940,
+        "lod1Tris": 656,
+        "lod2Tris": 344,
+        "lod1ReductionPct": 66.2,
+        "lod2ReductionPct": 82.3,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 33.67,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 33.67
+          },
+          "lod0Tris": 1430,
+          "lod1RedPct": 58.6,
+          "lod2RedPct": 75.9
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 132.83,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 132.83
+          },
+          "lod0Tris": 2500,
+          "lod1RedPct": 67.2,
+          "lod2RedPct": 84.5
+        }
+      }
+    },
+    {
+      "id": "cbd_32_rockefeller_slab",
+      "nameZh": "洛克菲勒阶梯板楼",
+      "refZh": "参考：纽约洛克菲勒中心 30号",
+      "category": "artdeco",
+      "tags": [
+        "流线型扁长板楼",
+        "双翼对称阶梯退台",
+        "石材竖肋"
+      ],
+      "baseMeters": {
+        "width": 34,
+        "depth": 18,
+        "height": 56
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 2214,
+        "lod1Tris": 530,
+        "lod2Tris": 360,
+        "lod1ReductionPct": 76.1,
+        "lod2ReductionPct": 83.7,
+        "entityCount": 11,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "hvac",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 20.3,
+            "height": 28.65,
+            "depth": 10.75,
+            "minY": 0,
+            "maxY": 28.65
+          },
+          "lod0Tris": 1494,
+          "lod1RedPct": 70.5,
+          "lod2RedPct": 76.2
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 54.13,
+            "height": 113.02,
+            "depth": 21.49,
+            "minY": 0,
+            "maxY": 113.02
+          },
+          "lod0Tris": 3144,
+          "lod1RedPct": 77.2,
+          "lod2RedPct": 87.3
+        }
+      }
+    },
+    {
+      "id": "cbd_33_pyramid_pencil",
+      "nameZh": "金字塔冠铅笔金融塔",
+      "refZh": "参考：法兰克福会展塔 (Messeturm)",
+      "category": "artdeco",
+      "tags": [
+        "红褐花岗岩幕墙",
+        "四角凹槽立面",
+        "发光玻璃金字塔顶"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 64
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 978,
+        "lod1Tris": 376,
+        "lod2Tris": 270,
+        "lod1ReductionPct": 61.6,
+        "lod2ReductionPct": 72.4,
+        "entityCount": 11,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 32.47,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 32.47
+          },
+          "lod0Tris": 588,
+          "lod1RedPct": 44.6,
+          "lod2RedPct": 57.5
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 128.47,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 128.47
+          },
+          "lod0Tris": 1458,
+          "lod1RedPct": 69.7,
+          "lod2RedPct": 81.2
+        }
+      }
+    },
+    {
+      "id": "cbd_34_beaux_clock_tower",
+      "nameZh": "新古典钟楼金融大厦",
+      "refZh": "参考：纽约大都会人寿钟楼 / 芝加哥箭牌大厦",
+      "category": "artdeco",
+      "tags": [
+        "四面发光大时钟",
+        "洞石经典柱式",
+        "青铜尖顶塔冠"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 58
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1346,
+        "lod1Tris": 554,
+        "lod2Tris": 332,
+        "lod1ReductionPct": 58.8,
+        "lod2ReductionPct": 75.3,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 29.51,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 29.51
+          },
+          "lod0Tris": 966,
+          "lod1RedPct": 47.8,
+          "lod2RedPct": 66.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 116.51,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 116.51
+          },
+          "lod0Tris": 1816,
+          "lod1RedPct": 64.2,
+          "lod2RedPct": 80.9
+        }
+      }
+    },
+    {
+      "id": "cbd_35_chicago_bundle",
+      "nameZh": "九宫束筒摩天巨塔",
+      "refZh": "参考：芝加哥威利斯大厦 (Willis Tower)",
+      "category": "artdeco",
+      "tags": [
+        "3×3束筒结构",
+        "错落四阶退台",
+        "双高广播天线"
+      ],
+      "baseMeters": {
+        "width": 30,
+        "depth": 30,
+        "height": 74
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 3016,
+        "lod1Tris": 916,
+        "lod2Tris": 422,
+        "lod1ReductionPct": 69.6,
+        "lod2ReductionPct": 86,
+        "entityCount": 11,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 17.91,
+            "height": 37.51,
+            "depth": 17.91,
+            "minY": 0,
+            "maxY": 37.51
+          },
+          "lod0Tris": 2376,
+          "lod1RedPct": 68.2,
+          "lod2RedPct": 83.1
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 47.76,
+            "height": 148.51,
+            "depth": 35.82,
+            "minY": 0,
+            "maxY": 148.51
+          },
+          "lod0Tris": 4726,
+          "lod1RedPct": 77.2,
+          "lod2RedPct": 91.1
+        }
+      }
+    },
+    {
+      "id": "cbd_36_spiral_gardens",
+      "nameZh": "螺旋叠翠空中花园塔",
+      "refZh": "参考：纽约 The Spiral (BIG建筑事务所)",
+      "category": "biophilic",
+      "tags": [
+        "螺旋盘升绿植露台",
+        "通透低铁幕墙",
+        "生态办公标杆"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 62
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1286,
+        "lod1Tris": 534,
+        "lod2Tris": 358,
+        "lod1ReductionPct": 58.5,
+        "lod2ReductionPct": 72.2,
+        "entityCount": 13,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "foliage",
+          "hvac",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire",
+          "terrace"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 39.41,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 39.41
+          },
+          "lod0Tris": 1126,
+          "lod1RedPct": 54.4,
+          "lod2RedPct": 68.2
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 132.41,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 132.41
+          },
+          "lod0Tris": 1526,
+          "lod1RedPct": 61.1,
+          "lod2RedPct": 76.5
+        }
+      }
+    },
+    {
+      "id": "cbd_37_commerz_atria",
+      "nameZh": "三角螺旋中庭生态塔",
+      "refZh": "参考：法兰克福商业银行大厦 (Foster)",
+      "category": "biophilic",
+      "tags": [
+        "圆角正三角形平面",
+        "螺旋空中生态中庭",
+        "高耸通信桅杆"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 64
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1888,
+        "lod1Tris": 550,
+        "lod2Tris": 334,
+        "lod1ReductionPct": 70.9,
+        "lod2ReductionPct": 82.3,
+        "entityCount": 14,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "foliage",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire",
+          "terrace"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 32.51,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 32.51
+          },
+          "lod0Tris": 1728,
+          "lod1RedPct": 69.3,
+          "lod2RedPct": 80.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 128.51,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 128.51
+          },
+          "lod0Tris": 2128,
+          "lod1RedPct": 71.3,
+          "lod2RedPct": 84.3
+        }
+      }
+    },
+    {
+      "id": "cbd_38_oasia_living_mesh",
+      "nameZh": "赤陶绿植网格生态塔",
+      "refZh": "参考：新加坡豪亚酒店 (Oasia Downtown)",
+      "category": "biophilic",
+      "tags": [
+        "赤陶框架+通透玻璃幕墙",
+        "三层绿植天空廊",
+        "热带生态摩天楼"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 54
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1866,
+        "lod1Tris": 772,
+        "lod2Tris": 560,
+        "lod1ReductionPct": 58.6,
+        "lod2ReductionPct": 70,
+        "entityCount": 12,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "foliage",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "skylobby",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 27.51,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 27.51
+          },
+          "lod0Tris": 1276,
+          "lod1RedPct": 41.1,
+          "lod2RedPct": 56.1
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 108.51,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 108.51
+          },
+          "lod0Tris": 2436,
+          "lod1RedPct": 62.7,
+          "lod2RedPct": 77
+        }
+      }
+    },
+    {
+      "id": "cbd_39_stepped_valley",
+      "nameZh": "退台露台商务综合楼",
+      "refZh": "升级自：cbd_mid_terrace 全参数化版",
+      "category": "biophilic",
+      "tags": [
+        "不对称退台露台",
+        "原木格栅遮阳",
+        "屋顶花园花箱"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 22,
+        "height": 38
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1712,
+        "lod1Tris": 396,
+        "lod2Tris": 280,
+        "lod1ReductionPct": 76.9,
+        "lod2ReductionPct": 83.6,
+        "entityCount": 12,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "foliage",
+          "hvac",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "terrace"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 19.98,
+            "depth": 13.13,
+            "minY": 0,
+            "maxY": 19.98
+          },
+          "lod0Tris": 1202,
+          "lod1RedPct": 69.1,
+          "lod2RedPct": 76.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 77.19,
+            "depth": 26.27,
+            "minY": 0,
+            "maxY": 77.19
+          },
+          "lod0Tris": 2322,
+          "lod1RedPct": 76.7,
+          "lod2RedPct": 87.8
+        }
+      }
+    },
+    {
+      "id": "cbd_40_vertical_forest_hq",
+      "nameZh": "垂直森林双幕总部",
+      "refZh": "参考：米兰垂直森林 / 新加坡金凯源中心",
+      "category": "biophilic",
+      "tags": [
+        "交错悬挑绿植阳台",
+        "多层次林冠剪影",
+        "暖白石材"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 22,
+        "height": 52
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1382,
+        "lod1Tris": 530,
+        "lod2Tris": 262,
+        "lod1ReductionPct": 61.6,
+        "lod2ReductionPct": 81,
+        "entityCount": 10,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "foliage",
+          "hvac",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "terrace"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 26.87,
+            "depth": 13.13,
+            "minY": 0,
+            "maxY": 26.88
+          },
+          "lod0Tris": 832,
+          "lod1RedPct": 56.7,
+          "lod2RedPct": 75.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 105.46,
+            "depth": 26.27,
+            "minY": 0,
+            "maxY": 105.46
+          },
+          "lod0Tris": 2192,
+          "lod1RedPct": 58,
+          "lod2RedPct": 81.2
+        }
+      }
+    },
+    {
+      "id": "cbd_41_exoskeleton_tech",
+      "nameZh": "高技派外挂钢构总部",
+      "refZh": "参考：香港汇丰总行大厦 (High-Tech)",
+      "category": "tech",
+      "tags": [
+        "外露衣架式巨型钢桁架",
+        "无柱架空大堂",
+        "屋顶维护吊臂"
+      ],
+      "baseMeters": {
+        "width": 30,
+        "depth": 22,
+        "height": 54
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1916,
+        "lod1Tris": 696,
+        "lod2Tris": 380,
+        "lod1ReductionPct": 63.7,
+        "lod2ReductionPct": 80.2,
+        "entityCount": 13,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "diagrid",
+          "hvac",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 17.91,
+            "height": 29.52,
+            "depth": 13.13,
+            "minY": 0,
+            "maxY": 29.52
+          },
+          "lod0Tris": 1386,
+          "lod1RedPct": 53.7,
+          "lod2RedPct": 73.3
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 47.76,
+            "height": 110.69,
+            "depth": 26.27,
+            "minY": 0,
+            "maxY": 110.69
+          },
+          "lod0Tris": 2566,
+          "lod1RedPct": 66,
+          "lod2RedPct": 84.3
+        }
+      }
+    },
+    {
+      "id": "cbd_42_it_cluster_monolith",
+      "nameZh": "IT集群全息LED塔",
+      "refZh": "参考：城市天际线 IT集群 / 深圳湾科技核",
+      "category": "tech",
+      "tags": [
+        "垂直数据流光带",
+        "切角钛灰钢骨",
+        "卫星天线顶冠"
+      ],
+      "baseMeters": {
+        "width": 24,
+        "depth": 24,
+        "height": 60
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1250,
+        "lod1Tris": 456,
+        "lod2Tris": 324,
+        "lod1ReductionPct": 63.5,
+        "lod2ReductionPct": 74.1,
+        "entityCount": 13,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "hvac",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 14.33,
+            "height": 41.91,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 41.91
+          },
+          "lod0Tris": 880,
+          "lod1RedPct": 55,
+          "lod2RedPct": 65.5
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 38.21,
+            "height": 131.91,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 131.91
+          },
+          "lod0Tris": 1710,
+          "lod1RedPct": 69.7,
+          "lod2RedPct": 80.5
+        }
+      }
+    },
+    {
+      "id": "cbd_43_media_cube_tower",
+      "nameZh": "时代广场巨幕传媒大厦",
+      "refZh": "参考：时代广场 / 新宿传媒总部",
+      "category": "tech",
+      "tags": [
+        "转角L形裸眼3D巨幕",
+        "青铜玻璃传媒塔",
+        "广播桁架塔尖"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 24,
+        "height": 56
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1110,
+        "lod1Tris": 434,
+        "lod2Tris": 260,
+        "lod1ReductionPct": 60.9,
+        "lod2ReductionPct": 76.6,
+        "entityCount": 13,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 30.31,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 30.31
+          },
+          "lod0Tris": 730,
+          "lod1RedPct": 47.4,
+          "lod2RedPct": 65.8
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 112.51,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 112.51
+          },
+          "lod0Tris": 1550,
+          "lod1RedPct": 65.8,
+          "lod2RedPct": 82.3
+        }
+      }
+    },
+    {
+      "id": "cbd_44_cyber_hex_core",
+      "nameZh": "六棱科技核心大厦",
+      "refZh": "参考：新加坡 DUO 双景坊 / CS2 科技地标",
+      "category": "tech",
+      "tags": [
+        "六边形蜂巢立面",
+        "错层发光缝隙",
+        "斜顶停机坪"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 58
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1218,
+        "lod1Tris": 578,
+        "lod2Tris": 442,
+        "lod1ReductionPct": 52.5,
+        "lod2ReductionPct": 63.7,
+        "entityCount": 11,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "crown",
+          "helipad",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          9,
+          9,
+          9
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 29.93,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 29.93
+          },
+          "lod0Tris": 1058,
+          "lod1RedPct": 47.3,
+          "lod2RedPct": 58.2
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 116.93,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 116.93
+          },
+          "lod0Tris": 1458,
+          "lod1RedPct": 56.2,
+          "lod2RedPct": 69.7
+        }
+      }
+    },
+    {
+      "id": "cbd_45_koala_bay_tower",
+      "nameZh": "悬挑窗盒集群科技楼",
+      "refZh": "参考：香港力宝中心 (Lippo Centre)",
+      "category": "tech",
+      "tags": [
+        "树袋熊式悬挑窗盒",
+        "八角深蓝玻璃核",
+        "机械集群剪影"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 24,
+        "height": 56
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1370,
+        "lod1Tris": 646,
+        "lod2Tris": 438,
+        "lod1ReductionPct": 52.8,
+        "lod2ReductionPct": 68,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "helipad",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire",
+          "terrace"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 35.91,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 35.91
+          },
+          "lod0Tris": 1090,
+          "lod1RedPct": 42.6,
+          "lod2RedPct": 59.8
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 119.91,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 119.91
+          },
+          "lod0Tris": 2290,
+          "lod1RedPct": 69.2,
+          "lod2RedPct": 80.9
+        }
+      }
+    },
+    {
+      "id": "cbd_46_exchange_rotunda",
+      "nameZh": "证券交易所穹顶总部",
+      "refZh": "参考：金融交易所大厅 + 行政塔楼",
+      "category": "landmark",
+      "tags": [
+        "玻璃穹顶交易大厅",
+        "环形行情灯带",
+        "偏置行政塔楼"
+      ],
+      "baseMeters": {
+        "width": 34,
+        "depth": 24,
+        "height": 44
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 852,
+        "lod1Tris": 382,
+        "lod2Tris": 280,
+        "lod1ReductionPct": 55.2,
+        "lod2ReductionPct": 67.1,
+        "entityCount": 10,
+        "entities": [
+          "crown",
+          "helipad",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          9,
+          9,
+          9
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 20.2,
+            "height": 21.73,
+            "depth": 14.26,
+            "minY": 0,
+            "maxY": 21.73
+          },
+          "lod0Tris": 722,
+          "lod1RedPct": 51.2,
+          "lod2RedPct": 62.6
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 53.86,
+            "height": 87.73,
+            "depth": 28.51,
+            "minY": 0,
+            "maxY": 87.73
+          },
+          "lod0Tris": 1082,
+          "lod1RedPct": 62.1,
+          "lod2RedPct": 73.2
+        }
+      }
+    },
+    {
+      "id": "cbd_47_cylindrical_bank",
+      "nameZh": "圆柱形双筒金融银行",
+      "refZh": "参考：亚特兰大桃树中心 / 现代双圆筒塔",
+      "category": "landmark",
+      "tags": [
+        "双圆筒咬合平面",
+        "全环绕玻璃幕墙",
+        "圆形屋顶停机坪"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 58
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1954,
+        "lod1Tris": 648,
+        "lod2Tris": 372,
+        "lod1ReductionPct": 66.8,
+        "lod2ReductionPct": 81,
+        "entityCount": 10,
+        "entities": [
+          "canopy",
+          "colonnade",
+          "helipad",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 28.73,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 28.73
+          },
+          "lod0Tris": 1474,
+          "lod1RedPct": 57.4,
+          "lod2RedPct": 74.8
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 115.73,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 115.73
+          },
+          "lod0Tris": 3154,
+          "lod1RedPct": 77.6,
+          "lod2RedPct": 88.2
+        }
+      }
+    },
+    {
+      "id": "cbd_48_triangular_plaza",
+      "nameZh": "三角霓虹冠广场大厦",
+      "refZh": "参考：香港中环广场 (Central Plaza)",
+      "category": "landmark",
+      "tags": [
+        "切角三角形塔体",
+        "金蓝交错幕墙",
+        "三角金字塔霓虹尖顶"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 68
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 754,
+        "lod1Tris": 368,
+        "lod2Tris": 208,
+        "lod1ReductionPct": 51.2,
+        "lod2ReductionPct": 72.4,
+        "entityCount": 11,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 34.58,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 34.58
+          },
+          "lod0Tris": 594,
+          "lod1RedPct": 41.4,
+          "lod2RedPct": 65
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 136.66,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 136.66
+          },
+          "lod0Tris": 994,
+          "lod1RedPct": 56.9,
+          "lod2RedPct": 79.1
+        }
+      }
+    },
+    {
+      "id": "cbd_49_canary_pyramid_hq",
+      "nameZh": "金丝雀钢冠金融塔",
+      "refZh": "参考：伦敦金丝雀码头一号 (One Canada Square)",
+      "category": "landmark",
+      "tags": [
+        "不锈钢凹角塔身",
+        "通透规整玻璃窗带",
+        "银白阶梯金字塔冠"
+      ],
+      "baseMeters": {
+        "width": 26,
+        "depth": 26,
+        "height": 64
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1016,
+        "lod1Tris": 378,
+        "lod2Tris": 242,
+        "lod1ReductionPct": 62.8,
+        "lod2ReductionPct": 76.2,
+        "entityCount": 12,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "mega_cols",
+          "mullions",
+          "neon",
+          "plaza",
+          "podium",
+          "shaft",
+          "skylobby",
+          "spandrels"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          7,
+          7,
+          7
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 15.52,
+            "height": 32.58,
+            "depth": 15.52,
+            "minY": 0,
+            "maxY": 32.58
+          },
+          "lod0Tris": 666,
+          "lod1RedPct": 53.5,
+          "lod2RedPct": 66.7
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 41.39,
+            "height": 128.58,
+            "depth": 31.04,
+            "minY": 0,
+            "maxY": 128.58
+          },
+          "lod0Tris": 1566,
+          "lod1RedPct": 70.9,
+          "lod2RedPct": 83.7
+        }
+      }
+    },
+    {
+      "id": "cbd_50_curved_crescent_hq",
+      "nameZh": "新月弧面双翼商办塔",
+      "refZh": "参考：新月弧幕总部 / 狂热运输现代商办",
+      "category": "landmark",
+      "tags": [
+        "新月弧形玻璃幕墙",
+        "环抱式圆形议事厅",
+        "屋顶弧光灯带"
+      ],
+      "baseMeters": {
+        "width": 34,
+        "depth": 24,
+        "height": 52
+      },
+      "parametricRange": {
+        "heightPct": [
+          50,
+          200
+        ],
+        "widthPct": [
+          50,
+          180
+        ],
+        "depthPct": [
+          50,
+          180
+        ]
+      },
+      "footprintEnvelopeOk": true,
+      "lod": {
+        "lod0Tris": 1630,
+        "lod1Tris": 654,
+        "lod2Tris": 398,
+        "lod1ReductionPct": 59.9,
+        "lod2ReductionPct": 75.6,
+        "entityCount": 14,
+        "entities": [
+          "beacon",
+          "canopy",
+          "colonnade",
+          "crown",
+          "foliage",
+          "hvac",
+          "neon",
+          "plaza",
+          "podium",
+          "roof_parapet",
+          "shaft",
+          "spandrels",
+          "spire",
+          "terrace"
+        ],
+        "entityRetentionPct": 100,
+        "drawCalls": [
+          8,
+          8,
+          8
+        ]
+      },
+      "scaleSamples": {
+        "h50_w60_d60": {
+          "bounds": {
+            "width": 20.3,
+            "height": 37.51,
+            "depth": 14.33,
+            "minY": 0,
+            "maxY": 37.51
+          },
+          "lod0Tris": 1430,
+          "lod1RedPct": 57.1,
+          "lod2RedPct": 72.2
+        },
+        "h200_w160_d120": {
+          "bounds": {
+            "width": 54.13,
+            "height": 115.51,
+            "depth": 28.66,
+            "minY": 0,
+            "maxY": 115.51
+          },
+          "lod0Tris": 1870,
+          "lod1RedPct": 60.7,
+          "lod2RedPct": 78.7
+        }
+      }
+    }
+  ]
+}

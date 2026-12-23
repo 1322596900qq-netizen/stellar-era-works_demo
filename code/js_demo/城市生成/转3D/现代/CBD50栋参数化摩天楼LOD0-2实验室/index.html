@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CBD 50 栋参数化摩天楼 · 高度/占地动态调节 &amp; 实体保留 LOD0–LOD2 实验室</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Top HUD -->
+  <div id="top-hud">
+    <div class="hud-title">CBD 50 栋参数化摩天楼 · 动态高度/占地 &amp; LOD0–LOD2 实验室</div>
+    <div id="hud-building-name" class="hud-sub">初始化 50 栋摩天楼参数化引擎...</div>
+    <div id="hud-metrics" class="hud-metrics">--</div>
+  </div>
+
+  <!-- Top-Right Mode Switch + Hide UI -->
+  <div id="top-actions">
+    <button id="btn-mode-single" class="top-btn active">单栋精检</button>
+    <button id="btn-mode-skyline" class="top-btn">180栋天际线</button>
+    <button id="btn-toggle-ui" class="top-btn">隐藏UI</button>
+  </div>
+
+  <!-- Left Control Panel -->
+  <aside id="side-panel">
+    <div class="panel-header">
+      <span>CBD 参数化与 LOD 控制台</span>
+      <button id="btn-collapse-panel" class="mini-btn">收起</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- Global 50-Tower KPI -->
+      <div class="section">
+        <div class="section-label">全库 50 栋实体保留 KPI（零实体删除）</div>
+        <div id="global-kpi" class="kpi-box">计算全库 LOD0–LOD2 统计中...</div>
+      </div>
+
+      <!-- Parametric Height & Footprint Controls (Single Mode) -->
+      <div id="single-controls">
+        <div class="section">
+          <div class="section-label-row">
+            <span class="section-label">动态高度与占地面积参数</span>
+            <button id="btn-reset-params" class="tiny-link">重置100%</button>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>高度缩放 (50%–200%)</span>
+              <b id="val-height" class="val-accent">100%</b>
+            </div>
+            <input id="sl-height" type="range" min="50" max="200" step="1" value="100" />
+            <div class="preset-row">
+              <button class="preset-btn" data-h="50">50%</button>
+              <button class="preset-btn" data-h="75">75%</button>
+              <button class="preset-btn active" data-h="100">100%</button>
+              <button class="preset-btn" data-h="150">150%</button>
+              <button class="preset-btn" data-h="200">200%</button>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>占地宽度 W (50%–180%)</span>
+              <b id="val-width">100%</b>
+            </div>
+            <input id="sl-width" type="range" min="50" max="180" step="1" value="100" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>占地进深 D (50%–180%)</span>
+              <b id="val-depth">100%</b>
+            </div>
+            <input id="sl-depth" type="range" min="50" max="180" step="1" value="100" />
+          </div>
+
+          <div class="footprint-bar">
+            <label class="lock-toggle">
+              <input id="chk-lock-area" type="checkbox" checked />
+              <span>宽深等比联动</span>
+            </label>
+            <span id="val-area" class="area-badge">-- ㎡</span>
+          </div>
+
+          <div class="preset-row" style="margin-top:6px;">
+            <button class="preset-btn" data-fp="70,70">紧凑 70%</button>
+            <button class="preset-btn active" data-fp="100,100">标准 100%</button>
+            <button class="preset-btn" data-fp="145,145">阔幅 145%</button>
+            <button class="preset-btn" data-fp="145,75">扁板 145×75</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-label-row">
+            <span class="section-label">幕墙复用色系（50原型×多色系）</span>
+            <button id="btn-randomize" class="tiny-link">随机变体</button>
+          </div>
+          <div id="theme-chips" class="chip-grid"></div>
+        </div>
+      </div>
+
+      <!-- Skyline Mode Controls (Hidden in Single Mode) -->
+      <div id="skyline-controls" style="display:none;">
+        <div class="section">
+          <div class="section-label">180 栋 CBD 天际线复用压测</div>
+          <div class="kpi-box" id="skyline-kpi">
+            由 50 套原型按核→外梯度随机抽取高度（50%–200%）、占地（65%–155%）与多色系实时合成 180 栋无重复感摩天楼群。
+          </div>
+          <div class="btn-grid-2" style="margin-top:8px;">
+            <button id="btn-regen-skyline" class="seg-btn active">重生成新城市</button>
+            <button id="btn-skyline-cam" class="seg-btn">切鸟瞰/街道</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOD Level Controls -->
+      <div class="section">
+        <div class="section-label">LOD 层级切换（严格 3 级 + 三级并排对比）</div>
+        <div class="btn-grid-4" id="lod-group">
+          <button class="seg-btn active" data-lod="0">LOD0 原始</button>
+          <button class="seg-btn" data-lod="1">LOD1 抽稀</button>
+          <button class="seg-btn" data-lod="2">LOD2 远距</button>
+          <button class="seg-btn" data-lod="compare">并排对比</button>
+          <button class="seg-btn" data-lod="auto">自动距离</button>
+        </div>
+      </div>
+
+      <!-- Camera & Lighting Presets -->
+      <div class="section">
+        <div class="section-label">视角与光照（防黑玻璃 HDR 天空反射）</div>
+        <div class="btn-grid-3" id="cam-group">
+          <button class="seg-btn active" data-cam="iso">3/4 立体</button>
+          <button class="seg-btn" data-cam="roof">72° 俯视屋顶</button>
+          <button class="seg-btn" data-cam="street">低角仰视</button>
+        </div>
+        <div class="btn-grid-3" style="margin-top:6px;" id="light-group">
+          <button class="seg-btn active" data-light="day">白昼晴空</button>
+          <button class="seg-btn" data-light="dusk">黄昏夜景</button>
+          <button class="seg-btn" id="btn-spin">环绕展示</button>
+        </div>
+      </div>
+
+      <!-- Export GLB -->
+      <div class="section" id="export-section">
+        <div class="section-label">导出当前参数模型（直接接入 Unity / 跨时代引擎）</div>
+        <div class="btn-grid-3">
+          <button class="seg-btn" id="btn-exp-0">导出 LOD0</button>
+          <button class="seg-btn" id="btn-exp-1">导出 LOD1</button>
+          <button class="seg-btn" id="btn-exp-2">导出 LOD2</button>
+        </div>
+      </div>
+
+      <!-- Category Filter -->
+      <div class="section" id="catalog-section">
+        <div class="section-label">建筑流派筛选（50 栋全量）</div>
+        <div id="cat-filters" class="chip-grid"></div>
+
+        <div class="section-label" style="margin-top:10px;">
+          摩天楼列表 <span id="list-count">(50)</span>
+        </div>
+        <div id="asset-list" class="asset-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/cbd_materials.js"></script>
+  <script src="js/cbd_geom_engine.js"></script>
+  <script src="js/glb_exporter.js"></script>
+  <script src="js/cbd_catalog_a.js"></script>
+  <script src="js/cbd_catalog_b.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
