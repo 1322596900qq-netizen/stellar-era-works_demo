@@ -1,0 +1,227 @@
+{
+  "assets": {
+    "modern84": {
+      "cbd": {
+        "count": 4,
+        "wRange": "22.4~30.4m",
+        "dRange": "20.8~30.4m",
+        "hRange": "18.5~116.9m",
+        "samples": [
+          "cbd_civic_gallery(29.2x22.4x18.5m)",
+          "cbd_high_curtain(24.8x27.2x76.7m)",
+          "cbd_mid_terrace(22.4x20.8x37.5m)",
+          "cbd_supertall_twist(30.4x30.4x116.9m)"
+        ]
+      },
+      "civic": {
+        "count": 5,
+        "wRange": "28.8~48.8m",
+        "dRange": "18.8~38.8m",
+        "hRange": "21.2~29.2m",
+        "samples": [
+          "civic_city_hall(34.8x26.8x28.8m)",
+          "civic_hospital(34.6x27.5x29.2m)",
+          "civic_police_fire(28.8x18.8x21.5m)",
+          "civic_school(34.8x26.8x21.2m)",
+          "civic_stadium(48.8x38.8x23.4m)"
+        ]
+      },
+      "com": {
+        "count": 8,
+        "wRange": "13.7~33m",
+        "dRange": "11.7~29.5m",
+        "hRange": "9.8~46.8m",
+        "samples": [
+          "com_cinema_theater(24.6x20.7x28m)",
+          "com_cyber_dept_store(27.9x21.7x35.3m)",
+          "com_high_mall(33x29.5x26.8m)",
+          "com_hotel_plaza(22.6x21.7x46.7m)",
+          "com_low_corner(13.7x11.7x9.8m)",
+          "com_market_hall(26.6x18.8x13.4m)"
+        ]
+      },
+      "ind": {
+        "count": 7,
+        "wRange": "20.4~30.9m",
+        "dRange": "14.4~23.1m",
+        "hRange": "7.8~32.5m",
+        "samples": [
+          "ind_agri_silo(28.4x20.4x22m)",
+          "ind_forestry_mill(26.4x18.4x14.3m)",
+          "ind_high_logistics(30.9x23.1x13.3m)",
+          "ind_light_shed_open(20.8x14.4x7.8m)",
+          "ind_light_yard_smithy(20.4x14.4x10.1m)",
+          "ind_mining_plant(28.4x20.9x26.7m)"
+        ]
+      },
+      "park": {
+        "count": 3,
+        "wRange": "16.4~24.4m",
+        "dRange": "12.2~16.4m",
+        "hRange": "6.9~17.7m",
+        "samples": [
+          "park_conservatory(24.4x16.4x17.7m)",
+          "park_fountain_plaza(16.4x16.4x8m)",
+          "park_pavilion(16.4x12.2x6.9m)"
+        ]
+      },
+      "ped": {
+        "count": 6,
+        "wRange": "12.4~25.8m",
+        "dRange": "5.6~17.6m",
+        "hRange": "6.3~46.6m",
+        "samples": [
+          "ped_arcade_block(22.6x14.8x16.4m)",
+          "ped_night_bazaar_row(22.6x12.8x12.7m)",
+          "ped_plaza_kiosk(12.4x8.4x6.3m)",
+          "ped_red_steps_stage(18.6x16.6x6.8m)",
+          "ped_skybridge_arch(25.8x5.6x19.8m)",
+          "ped_times_tower(19.6x17.6x46.6m)"
+        ]
+      },
+      "res": {
+        "count": 12,
+        "wRange": "14.4~28.6m",
+        "dRange": "12.6~24.6m",
+        "hRange": "9.2~69m",
+        "samples": [
+          "res_high_point_tower(20.8x20.8x69m)",
+          "res_high_tower(22.4x24.6x62.2m)",
+          "res_high_twin_slab(28.6x16.8x56.5m)",
+          "res_low_cottage_yard(16.8x14.8x9.2m)",
+          "res_low_semi_detached(16.6x14.6x11.9m)",
+          "res_low_villa(14.4x12.6x9.3m)"
+        ]
+      },
+      "tech": {
+        "count": 36,
+        "wRange": "18.4~46.6m",
+        "dRange": "12.4~34.6m",
+        "hRange": "9.3~57.6m",
+        "samples": [
+          "tech_aircraft_hangar(44.6x32.6x26.4m)",
+          "tech_air_separator(26.6x20.4x28.7m)",
+          "tech_ai_datacenter(34.6x24.6x22.6m)",
+          "tech_auto_assembly(42.6x28.6x19m)",
+          "tech_blast_furnace(29.3x22.6x35.8m)",
+          "tech_bulk_logistics(38.6x26.6x19.9m)"
+        ]
+      },
+      "uni": {
+        "count": 3,
+        "wRange": "15.2~40.8m",
+        "dRange": "28.4~47.4m",
+        "hRange": "18.5~35.3m",
+        "samples": [
+          "uni_cargo_ship(15.6x47.4x19.8m)",
+          "uni_port_crane(15.2x37.2x35.3m)",
+          "uni_train_station(40.8x28.4x18.5m)"
+        ]
+      }
+    },
+    "cbd50": {
+      "count": 50,
+      "baseW": "26.0~26.0m (scalable 50%-180%)",
+      "baseD": "26.0~26.0m",
+      "baseH": "60.0~60.0m (scalable 50%-200% => 30~120m)"
+    },
+    "civicParks40": {
+      "count": 40,
+      "range": "Pocket 750~1500m2 (30x25m) | Community 2300~3100m2 (55x50m) | Central/Mega 4300~6800m2 (90x70m) | Arbitrary Polygon Conformal"
+    },
+    "medievalOldTown": {
+      "buildingCount": 3574,
+      "areaP10_P50_P90": "49 / 117 / 202 m2",
+      "spanP10_P50_P90": "10.2 / 15.2 / 20.3 m",
+      "era1Stations": [
+        {
+          "id": "PW",
+          "type": "paris_terminus",
+          "cx": -553.5,
+          "cy": 147.3,
+          "lengthM": 113.9,
+          "widthM": 48
+        },
+        {
+          "id": "PE",
+          "type": "paris_terminus",
+          "cx": 597.6,
+          "cy": 209.7,
+          "lengthM": 114,
+          "widthM": 48
+        }
+      ]
+    },
+    "steamTrainStations": {
+      "note": "Hub S4 (6-12 tracks bidirectional through): ~160-220m x 55-95m + throat yards (~120m each end); Small town S1-S3 (2-4 tracks): ~90-120m x 28-42m; Paris Terminus (PW/PE in Era1): ~150m x 55m single-end.",
+      "hasConfigSnippet": true
+    }
+  },
+  "audit4717": {
+    "label": "V4.7.17_Mainline",
+    "majCount": 74,
+    "majKm": 42.82,
+    "secCount": 484,
+    "secKm": 124.91,
+    "artCount": 1515,
+    "artKm": 229.18,
+    "totalComponents": 28,
+    "isolatedIslands": 27,
+    "largestCompPct": 98.4,
+    "majBackboneComponents": 3,
+    "majDisconnectedIslands": 2,
+    "majDeadEnds": 12,
+    "secDeadEnds": 197,
+    "secDeadEndPct": 40.7,
+    "artDeadEnds": 133,
+    "sharpBendsMaj": 0,
+    "sharpBendsSec": 1,
+    "shortStubsMaj": 0,
+    "shortStubsSec": 0,
+    "parallelCloseMajUnder55m": 3,
+    "railCrossings": {
+      "maj": 18,
+      "sec": 51,
+      "art": 92,
+      "obliqueMajUnder55deg": 7
+    },
+    "bldgStats": {
+      "count": 11986,
+      "areaP10_P50_P90_Max": "0 / 0 / 0 / 0 m2",
+      "spanP10_P50_P90_Max": "0.0 / 0.0 / 0.0 / 0.0 m",
+      "hasHeightField": false,
+      "canFitSchool90m": 0,
+      "canFitCBD30m": 0
+    }
+  },
+  "audit213": {
+    "label": "V2.13_RailTensor",
+    "majCount": 302,
+    "majKm": 78.13,
+    "secCount": 389,
+    "secKm": 105.86,
+    "artCount": 642,
+    "artKm": 77.88,
+    "totalComponents": 19,
+    "isolatedIslands": 18,
+    "largestCompPct": 99.4,
+    "majBackboneComponents": 1,
+    "majDisconnectedIslands": 0,
+    "majDeadEnds": 45,
+    "secDeadEnds": 160,
+    "secDeadEndPct": 41.1,
+    "artDeadEnds": 88,
+    "sharpBendsMaj": 14,
+    "sharpBendsSec": 14,
+    "shortStubsMaj": 2,
+    "shortStubsSec": 1,
+    "parallelCloseMajUnder55m": 366,
+    "railCrossings": {
+      "maj": 9,
+      "sec": 0,
+      "art": 0,
+      "obliqueMajUnder55deg": 0
+    },
+    "bldgStats": null
+  }
+}

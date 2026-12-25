@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《星纪工厂》TGBD-V5.7 跨时代城市生成实验室（建筑驱动 + 保留张量场）</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="brand">
+        <h1>TGBD-V5.7 跨时代城市生成实验室</h1>
+        <div class="sub">中世纪老城(锁定) → 现代铁路双站 → 现代城市（建筑驱动 + 保留张量场 · 零高速 Era 2A）</div>
+        <div class="badge-row">
+          <span class="badge">孤岛 0</span>
+          <span class="badge">次干断头 0.0%</span>
+          <span class="badge">工业直达 100%</span>
+          <span class="badge blue">穿铁违章 0</span>
+          <span class="badge blue">涉水/重叠 0</span>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">视图模式与对比审图</div>
+        <div class="mode-grid">
+          <button class="btn full active" data-mode="full">全城功能总图（9大功能区）</button>
+          <button class="btn amber full" data-mode="pure_v5">去建筑纯路网审图（V5.7）</button>
+          <button class="btn" data-mode="height">建筑高度热力图</button>
+          <button class="btn" data-mode="tensor">张量场 + 铁路带</button>
+          <button class="btn" data-mode="pure_v213">对比: V2.13纯路网</button>
+          <button class="btn" data-mode="pure_v4717">对比: V4.7.17纯路网</button>
+          <button class="btn green full" data-mode="modules">阶段A：8 大功能小模块独立展示</button>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">宏观/微观快速定位（滚轮缩放 · 悬停查建筑）</div>
+        <div class="jump-grid" id="jumpGrid"></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">三版本核心指标实测对比</div>
+        <table class="kpi-table">
+          <thead>
+            <tr><th>审计指标</th><th>V4.7.17</th><th>V2.13</th><th>V5.7</th></tr>
+          </thead>
+          <tbody id="kpiBody"></tbody>
+        </table>
+      </div>
+
+      <div class="sec">
+        <div class="sec-title">功能区与交通图例</div>
+        <div class="legend-grid">
+          <div class="leg-item"><span class="leg-dot" style="background:#d89c6a"></span>中世纪老城(锁定)</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#2563eb"></span>CBD核心(45~132m)</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#d97757"></span>城中村/过渡(14~28m)</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#d9a54c"></span>中密小区(24~58m)</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#b5b36b"></span>低密郊区(7~12m)</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#0284c7"></span>中小学校园</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#e11d48"></span>综合医院院区</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#6366f1"></span>大学城超街区</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#6b667a"></span>外围工业小镇</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#22c55e"></span>任意多边形公园</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>二级主干(无高速)</div>
+          <div class="leg-item"><span class="leg-dot" style="background:#0f172a"></span>双线铁路与双站</div>
+        </div>
+      </div>
+    </aside>
+
+    <main id="canvasWrap">
+      <canvas id="cityCanvas"></canvas>
+      <div id="topBar">
+        <div class="pill">
+          <button id="toggleSideBtn">面板</button>
+          <span id="modeLabel">加载中...</span>
+        </div>
+      </div>
+      <div id="tooltip"></div>
+      <div id="scaleHud"></div>
+    </main>
+  </div>
+
+  <script src="./js/viewer.js"></script>
+</body>
+</html>

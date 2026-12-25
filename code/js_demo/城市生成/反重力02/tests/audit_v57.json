@@ -1,0 +1,108 @@
+{
+  "version": "TGBD-V5.7",
+  "timingMs": {
+    "worldField": 246,
+    "arterialAStar": 4119,
+    "dcelAndCollectors": 182,
+    "modulesAndAssembly": 711,
+    "total": 5258
+  },
+  "roads": {
+    "zeroHighways": true,
+    "majCount": 86,
+    "majKm": 37.59,
+    "secCount": 95,
+    "secKm": 22.5,
+    "artCount": 503,
+    "artKm": 56.13,
+    "majBackboneComponents": 1,
+    "majDisconnectedIslands": 0,
+    "totalComponents": 1,
+    "isolatedIslands": 0,
+    "largestCompPct": 100,
+    "majDeadEnds": 17,
+    "secDeadEnds": 0,
+    "secDeadEndPct": 0,
+    "sharpBendsMaj": 0,
+    "sharpBendsSec": 0,
+    "parallelCloseMajUnder55m": 1,
+    "railCrossings": {
+      "maj": 10,
+      "obliqueMajUnder55deg": 0,
+      "sec": 0,
+      "art": 0
+    },
+    "bridgesPlanned": 14
+  },
+  "industrialAccess": {
+    "allConnectedPct": 100,
+    "towns": [
+      {
+        "type": "mining",
+        "name": "矿业重工小镇",
+        "distToMajM": 12.4,
+        "connected": true
+      },
+      {
+        "type": "forestry",
+        "name": "林业加工小镇",
+        "distToMajM": 0,
+        "connected": true
+      },
+      {
+        "type": "petrochemical",
+        "name": "石化能源小镇",
+        "distToMajM": 17.7,
+        "connected": true
+      },
+      {
+        "type": "agro_industrial",
+        "name": "农产食品小镇",
+        "distToMajM": 0,
+        "connected": true
+      }
+    ]
+  },
+  "buildings": {
+    "totalModernBuildings": 2680,
+    "lockedMedievalBuildings": 3574,
+    "zoneCounts": {
+      "hospital": 2,
+      "park": 21,
+      "community_mid": 869,
+      "industrial": 119,
+      "urban_village": 563,
+      "cbd": 65,
+      "university": 13,
+      "suburb_low": 1006,
+      "school_k12": 22
+    },
+    "zoneAvgHeightM": {
+      "hospital": 30,
+      "park": 8.5,
+      "community_mid": 40.5,
+      "industrial": 16.4,
+      "urban_village": 20.7,
+      "cbd": 74.5,
+      "university": 21.2,
+      "suburb_low": 9.7,
+      "school_k12": 14.3
+    },
+    "areaM2_P10_P50_P90_Max": "186.5 / 245.1 / 527.7 / 1768",
+    "heightM_P10_P50_P90_Max": "8.5 / 18.7 / 48.7 / 132.1",
+    "waterOverlap": 0,
+    "railBldgOverlap": 0,
+    "bldgOverlaps": 0,
+    "roadFrontagePct": 100
+  },
+  "civicSuperblocks": {
+    "macroCount": 121,
+    "leafCount": 176,
+    "secCount": 119,
+    "cbdBlocks": 9,
+    "schools": 8,
+    "hospitals": 2,
+    "parks": 14,
+    "university": 1
+  }
+}

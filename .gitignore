@@ -154,3 +154,5 @@ code/demo/script/isometric-city/ref/
 code/unity/Assets/StreamingAssets/IsometricCity/*.json
 # 超大 FBX 附属 meta（模型本体本来就不入库）
 code/unity/Assets/Models/*.fbx.meta
+# 反重力02：renders/ 为多轮迭代生成的验收截图与中间快照（本机保留，不入库）
+code/js_demo/城市生成/反重力02/renders/
