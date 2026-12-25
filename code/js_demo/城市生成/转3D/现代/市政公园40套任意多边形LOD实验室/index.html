@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>市政公园 40 套 · 任意多边形自适应 &amp; CBD 实景联调实验室</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <div id="top-hud">
+    <div class="hud-title">市政公园 40 套 · 任意多边形自适应 · 中世纪6层树LOD0-5 · 灌木丛无草坪</div>
+    <div class="hud-sub" id="hud-name">加载中...</div>
+    <div class="hud-metrics" id="hud-metrics">正在初始化三维场景与树木LOD缓存...</div>
+  </div>
+
+  <button id="btn-toggle-ui" type="button">隐藏UI</button>
+
+  <aside id="side-panel">
+    <div class="panel-header">
+      <span class="panel-header-title">公园自适应与 CBD 联调面板</span>
+      <button id="btn-collapse-panel" class="mini-btn" type="button">收起</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- Mode Toggle -->
+      <div class="section">
+        <div class="section-label"><span>工作模式</span><span style="color:#6ee7b7">零草地 · 100%多边形内贴合</span></div>
+        <div class="seg-row">
+          <button id="btn-mode-single" class="seg-btn active" type="button">单园多边形自适应</button>
+          <button id="btn-mode-cbd" class="seg-btn" type="button">CBD 实景联调测试</button>
+        </div>
+      </div>
+
+      <!-- KPI Box -->
+      <div class="kpi-box" id="kpi-box">正在统计...</div>
+
+      <!-- 6-Tier Tree LOD0-LOD5 & Arch/Shrub LOD -->
+      <div class="section">
+        <div class="section-label"><span>树木 6 层 LOD0–LOD5 (复用中世纪优化引擎)</span><span id="lod-active-lbl">LOD0</span></div>
+        <div class="seg-row cols-7" id="lod-group">
+          <button class="seg-btn" data-lod="0" type="button">L0</button>
+          <button class="seg-btn" data-lod="1" type="button">L1</button>
+          <button class="seg-btn" data-lod="2" type="button">L2</button>
+          <button class="seg-btn" data-lod="3" type="button">L3</button>
+          <button class="seg-btn" data-lod="4" type="button">L4</button>
+          <button class="seg-btn" data-lod="5" type="button">L5</button>
+          <button class="seg-btn active" data-lod="auto" type="button">自动</button>
+        </div>
+      </div>
+
+      <!-- Season + Lighting -->
+      <div class="section">
+        <div class="section-label"><span>四季植被配色 &amp; 光照环境</span></div>
+        <div class="seg-row cols-4" id="season-group">
+          <button class="seg-btn" data-season="spring" type="button">春·繁花</button>
+          <button class="seg-btn active" data-season="summer" type="button">夏·盛绿</button>
+          <button class="seg-btn" data-season="autumn" type="button">秋·金枫</button>
+          <button class="seg-btn" data-season="winter" type="button">冬·常青</button>
+        </div>
+        <div class="seg-row cols-3" id="light-group">
+          <button class="seg-btn active" data-light="day" type="button">白昼晴空</button>
+          <button class="seg-btn" data-light="dusk" type="button">黄昏华灯</button>
+          <button class="seg-btn" id="btn-spin" type="button">环绕展示</button>
+        </div>
+      </div>
+
+      <!-- SINGLE PARK CONTROLS -->
+      <div id="single-controls">
+        <div class="section">
+          <div class="section-label">
+            <span>任意多边形边界编辑器 (可实时拖拽)</span>
+            <button id="btn-reset-poly" class="mini-btn" type="button">还原预设</button>
+          </div>
+          <div id="poly-editor-wrap">
+            <canvas id="poly-canvas"></canvas>
+            <div class="poly-hint">拖绿点改轮廓 · 点灰中点加顶点 · 右键/双击顶点删除</div>
+          </div>
+          <div class="preset-chips" id="poly-presets"></div>
+          <div class="slider-row">
+            <span>动态缩放</span>
+            <input id="sl-scale" type="range" min="55" max="155" value="100" step="5">
+            <span class="slider-val" id="val-scale">100%</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-label"><span>视角预设</span></div>
+          <div class="seg-row cols-3" id="single-cam-group">
+            <button class="seg-btn active" data-cam="iso" type="button">3/4 立体</button>
+            <button class="seg-btn" data-cam="plan" type="button">74° 俯视</button>
+            <button class="seg-btn" data-cam="low" type="button">低角漫游</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-label"><span>40 套市政公园分类筛选</span><span id="list-count">40 套</span></div>
+          <div class="preset-chips" id="cat-filters"></div>
+          <div id="park-list"></div>
+        </div>
+      </div>
+
+      <!-- CBD INTEGRATION CONTROLS -->
+      <div id="cbd-controls" style="display:none;">
+        <div class="section">
+          <div class="section-label"><span>CBD 联调检验机位</span></div>
+          <div class="seg-row" id="cbd-cam-group">
+            <button class="seg-btn active" data-cbdcam="cbd_hero" type="button">CBD+5园全景</button>
+            <button class="seg-btn" data-cbdcam="cbd_closeup" type="button">公园×摩天楼特写</button>
+            <button class="seg-btn" data-cbdcam="cbd_plan" type="button">74° 顶视防穿模图</button>
+            <button class="seg-btn" data-cbdcam="cbd_wedge" type="button">三角&amp;凹L园特写</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-label">
+            <span>CBD 5处不规则公园组合</span>
+            <button id="btn-cbd-random" class="mini-btn" type="button">随机换5园</button>
+          </div>
+          <div class="preset-chips" id="cbd-mix-chips"></div>
+          <div class="cbd-slot-list" id="cbd-slot-summary"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Core Libraries -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/tree_js_core.js"></script>
+  <script src="vendor/tree_js_textures.js"></script>
+  <script src="vendor/tree_js_engine.js"></script>
+
+  <!-- Yesterday's CBD50 Parametric Generators (loaded read-only for CBD integration test!) -->
+  <script src="../CBD50栋参数化摩天楼LOD0-2实验室/js/cbd_materials.js"></script>
+  <script src="../CBD50栋参数化摩天楼LOD0-2实验室/js/cbd_geom_engine.js"></script>
+  <script src="../CBD50栋参数化摩天楼LOD0-2实验室/js/cbd_catalog_a.js"></script>
+  <script src="../CBD50栋参数化摩天楼LOD0-2实验室/js/cbd_catalog_b.js"></script>
+
+  <!-- Civic Parks 40-Set Adaptive Engine -->
+  <script src="js/park_poly_math.js"></script>
+  <script src="js/park_materials.js"></script>
+  <script src="js/park_vegetation.js"></script>
+  <script src="js/park_structures.js"></script>
+  <script src="js/park_engine.js"></script>
+  <script src="js/park_catalog_40.js"></script>
+  <script src="js/park_poly_editor.js"></script>
+  <script src="js/cbd_integration_scene.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,1467 @@
+{
+  "generatedAt": "2026-12-24T03:11:28.065Z",
+  "totalTemplates": 40,
+  "grassBladesUsed": 0,
+  "treeEngine": "MedievalAssets V4.5 6-Tier LOD0-LOD5 Instanced",
+  "shrubEngine": "Bent-Normal Low-Poly Instanced Shrubs & Hedges (3-Tier LOD)",
+  "audit": {
+    "combinationsTested": 160,
+    "nanErrors": 0,
+    "bleedViolations": 0,
+    "bleedDetails": [],
+    "entityLosses": 0,
+    "avgTreeLod5DropPct": 99.89,
+    "cbdIntegration": {
+      "towerCount": 38,
+      "parkCount": 5,
+      "totalParkArea": 18308,
+      "totalTrees": 130,
+      "totalShrubs": 691,
+      "parkLod0Tris": 1965632,
+      "parkLod5Tris": 21572,
+      "towerParkCollisions": 0
+    }
+  },
+  "templates": [
+    {
+      "id": "park_01_mirror_lake",
+      "nameZh": "中心镜湖公园",
+      "category": "lake",
+      "defaultPreset": "central_oct",
+      "treeCount_oct": 37,
+      "shrubCount_oct": 118,
+      "archTris": [
+        2564,
+        1804,
+        1124
+      ],
+      "treeTrisLod0To5": [
+        512560,
+        230523,
+        68103,
+        17057,
+        3793,
+        518
+      ],
+      "shrubTrisLod0To2": [
+        12818,
+        5396,
+        2168
+      ],
+      "totalTrisLod0To5": [
+        527942,
+        237723,
+        75303,
+        20349,
+        7085,
+        3810
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 20
+    },
+    {
+      "id": "park_02_twin_lake_bridge",
+      "nameZh": "双湖拱桥公园",
+      "category": "lake",
+      "defaultPreset": "concave_l",
+      "treeCount_oct": 37,
+      "shrubCount_oct": 240,
+      "archTris": [
+        3348,
+        2404,
+        1624
+      ],
+      "treeTrisLod0To5": [
+        560800,
+        231014,
+        60457,
+        17057,
+        3713,
+        518
+      ],
+      "shrubTrisLod0To2": [
+        26766,
+        11202,
+        4496
+      ],
+      "totalTrisLod0To5": [
+        590914,
+        244620,
+        74063,
+        23177,
+        9833,
+        6638
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 21
+    },
+    {
+      "id": "park_03_lotus_wetland",
+      "nameZh": "曲岸莲池湿地",
+      "category": "lake",
+      "defaultPreset": "pentagon",
+      "treeCount_oct": 29,
+      "shrubCount_oct": 212,
+      "archTris": [
+        2680,
+        1904,
+        1196
+      ],
+      "treeTrisLod0To5": [
+        389746,
+        176231,
+        56633,
+        13369,
+        2953,
+        406
+      ],
+      "shrubTrisLod0To2": [
+        24490,
+        10096,
+        4048
+      ],
+      "totalTrisLod0To5": [
+        416916,
+        188231,
+        68633,
+        18613,
+        8197,
+        5650
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 20
+    },
+    {
+      "id": "park_04_island_pavilion",
+      "nameZh": "湖心亭岛公园",
+      "category": "lake",
+      "defaultPreset": "cbd_mega",
+      "treeCount_oct": 24,
+      "shrubCount_oct": 86,
+      "archTris": [
+        5320,
+        2788,
+        1884
+      ],
+      "treeTrisLod0To5": [
+        324168,
+        131408,
+        38764,
+        11064,
+        2344,
+        336
+      ],
+      "shrubTrisLod0To2": [
+        9256,
+        3796,
+        1528
+      ],
+      "totalTrisLod0To5": [
+        338744,
+        137992,
+        45348,
+        14476,
+        5756,
+        3748
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 24
+    },
+    {
+      "id": "park_05_lakeside_boardwalk",
+      "nameZh": "滨湖栈道亲水园",
+      "category": "lake",
+      "defaultPreset": "trapezoid",
+      "treeCount_oct": 37,
+      "shrubCount_oct": 231,
+      "archTris": [
+        1836,
+        1556,
+        1000
+      ],
+      "treeTrisLod0To5": [
+        358604,
+        154031,
+        65631,
+        17057,
+        3441,
+        518
+      ],
+      "shrubTrisLod0To2": [
+        27702,
+        11046,
+        4428
+      ],
+      "totalTrisLod0To5": [
+        388142,
+        166633,
+        78233,
+        22485,
+        8869,
+        5946
+      ],
+      "treeLod5DropPct": 99.86,
+      "drawCallsLod0": 21
+    },
+    {
+      "id": "park_06_meander_brook_bridge",
+      "nameZh": "蜿蜒溪谷石桥园",
+      "category": "river",
+      "defaultPreset": "river_strip",
+      "treeCount_oct": 44,
+      "shrubCount_oct": 250,
+      "archTris": [
+        3020,
+        2300,
+        1452
+      ],
+      "treeTrisLod0To5": [
+        552178,
+        246899,
+        78956,
+        20284,
+        4348,
+        616
+      ],
+      "shrubTrisLod0To2": [
+        30014,
+        12038,
+        4824
+      ],
+      "totalTrisLod0To5": [
+        585212,
+        261237,
+        93294,
+        26560,
+        10624,
+        6892
+      ],
+      "treeLod5DropPct": 99.89,
+      "drawCallsLod0": 19
+    },
+    {
+      "id": "park_07_canal_boulevard",
+      "nameZh": "双岸运河林荫带",
+      "category": "river",
+      "defaultPreset": "river_strip",
+      "treeCount_oct": 56,
+      "shrubCount_oct": 156,
+      "archTris": [
+        2848,
+        2120,
+        1096
+      ],
+      "treeTrisLod0To5": [
+        786554,
+        367192,
+        118110,
+        25816,
+        5832,
+        784
+      ],
+      "shrubTrisLod0To2": [
+        19122,
+        7548,
+        3024
+      ],
+      "totalTrisLod0To5": [
+        808524,
+        376860,
+        127778,
+        29936,
+        9952,
+        4904
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 16
+    },
+    {
+      "id": "park_08_cascade_stream",
+      "nameZh": "叠瀑溪涧公园",
+      "category": "river",
+      "defaultPreset": "concave_l",
+      "treeCount_oct": 43,
+      "shrubCount_oct": 269,
+      "archTris": [
+        4504,
+        2396,
+        1480
+      ],
+      "treeTrisLod0To5": [
+        391128,
+        170363,
+        67565,
+        19823,
+        3999,
+        590
+      ],
+      "shrubTrisLod0To2": [
+        32434,
+        12862,
+        5156
+      ],
+      "totalTrisLod0To5": [
+        428066,
+        185621,
+        82823,
+        26459,
+        10635,
+        7226
+      ],
+      "treeLod5DropPct": 99.85,
+      "drawCallsLod0": 21
+    },
+    {
+      "id": "park_09_winding_covered_bridge",
+      "nameZh": "曲水流觞廊桥园",
+      "category": "river",
+      "defaultPreset": "concave_c",
+      "treeCount_oct": 43,
+      "shrubCount_oct": 238,
+      "archTris": [
+        3164,
+        2584,
+        1720
+      ],
+      "treeTrisLod0To5": [
+        569732,
+        233295,
+        74603,
+        19823,
+        4191,
+        602
+      ],
+      "shrubTrisLod0To2": [
+        26588,
+        11396,
+        4568
+      ],
+      "totalTrisLod0To5": [
+        599484,
+        247275,
+        88583,
+        26111,
+        10479,
+        6890
+      ],
+      "treeLod5DropPct": 99.89,
+      "drawCallsLod0": 21
+    },
+    {
+      "id": "park_10_rain_garden_corridor",
+      "nameZh": "生态雨水花园绿廊",
+      "category": "river",
+      "defaultPreset": "river_strip",
+      "treeCount_oct": 33,
+      "shrubCount_oct": 308,
+      "archTris": [
+        2884,
+        2148,
+        1172
+      ],
+      "treeTrisLod0To5": [
+        502480,
+        213853,
+        60945,
+        15213,
+        3293,
+        462
+      ],
+      "shrubTrisLod0To2": [
+        35068,
+        14812,
+        5936
+      ],
+      "totalTrisLod0To5": [
+        540432,
+        230813,
+        77905,
+        22321,
+        10401,
+        7570
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 21
+    },
+    {
+      "id": "park_11_taihu_water_garden",
+      "nameZh": "太湖石假山水景园",
+      "category": "rockery",
+      "defaultPreset": "concave_l",
+      "treeCount_oct": 47,
+      "shrubCount_oct": 284,
+      "archTris": [
+        4020,
+        2104,
+        1316
+      ],
+      "treeTrisLod0To5": [
+        566212,
+        230132,
+        85637,
+        21667,
+        4371,
+        658
+      ],
+      "shrubTrisLod0To2": [
+        34978,
+        14200,
+        5680
+      ],
+      "totalTrisLod0To5": [
+        605210,
+        246436,
+        101941,
+        28663,
+        11367,
+        7654
+      ],
+      "treeLod5DropPct": 99.88,
+      "drawCallsLod0": 22
+    },
+    {
+      "id": "park_12_cascade_pine_crag",
+      "nameZh": "叠山飞瀑松石园",
+      "category": "rockery",
+      "defaultPreset": "pentagon",
+      "treeCount_oct": 57,
+      "shrubCount_oct": 298,
+      "archTris": [
+        4552,
+        1712,
+        984
+      ],
+      "treeTrisLod0To5": [
+        507328,
+        191700,
+        84079,
+        26277,
+        5301,
+        758
+      ],
+      "shrubTrisLod0To2": [
+        37484,
+        14900,
+        5960
+      ],
+      "totalTrisLod0To5": [
+        549364,
+        208312,
+        100691,
+        33221,
+        12245,
+        7702
+      ],
+      "treeLod5DropPct": 99.85,
+      "drawCallsLod0": 19
+    },
+    {
+      "id": "park_13_zen_stone_court",
+      "nameZh": "禅意枯山水石庭",
+      "category": "rockery",
+      "defaultPreset": "concave_c",
+      "treeCount_oct": 42,
+      "shrubCount_oct": 313,
+      "archTris": [
+        3152,
+        1960,
+        1296
+      ],
+      "treeTrisLod0To5": [
+        502824,
+        203580,
+        70770,
+        19362,
+        3906,
+        588
+      ],
+      "shrubTrisLod0To2": [
+        31028,
+        12590,
+        6260
+      ],
+      "totalTrisLod0To5": [
+        537004,
+        218130,
+        85320,
+        26918,
+        11462,
+        8144
+      ],
+      "treeLod5DropPct": 99.88,
+      "drawCallsLod0": 20
+    },
+    {
+      "id": "park_14_twin_peaks_pavilion",
+      "nameZh": "双峰假山亭台园",
+      "category": "rockery",
+      "defaultPreset": "central_oct",
+      "treeCount_oct": 41,
+      "shrubCount_oct": 247,
+      "archTris": [
+        5412,
+        2268,
+        1404
+      ],
+      "treeTrisLod0To5": [
+        543740,
+        229280,
+        65949,
+        18901,
+        4149,
+        574
+      ],
+      "shrubTrisLod0To2": [
+        30074,
+        12350,
+        4940
+      ],
+      "totalTrisLod0To5": [
+        579226,
+        243898,
+        80567,
+        25245,
+        10493,
+        6918
+      ],
+      "treeLod5DropPct": 99.89,
+      "drawCallsLod0": 22
+    },
+    {
+      "id": "park_15_cliff_shrub_terrace",
+      "nameZh": "峭壁岩生灌木园",
+      "category": "rockery",
+      "defaultPreset": "trapezoid",
+      "treeCount_oct": 45,
+      "shrubCount_oct": 338,
+      "archTris": [
+        4164,
+        1668,
+        972
+      ],
+      "treeTrisLod0To5": [
+        538214,
+        215428,
+        63519,
+        20745,
+        4377,
+        604
+      ],
+      "shrubTrisLod0To2": [
+        39964,
+        16900,
+        6760
+      ],
+      "totalTrisLod0To5": [
+        582342,
+        233996,
+        82087,
+        28477,
+        12109,
+        8336
+      ],
+      "treeLod5DropPct": 99.89,
+      "drawCallsLod0": 20
+    },
+    {
+      "id": "park_16_hex_pavilion_jiuqu",
+      "nameZh": "六角古亭九曲桥",
+      "category": "pavilion",
+      "defaultPreset": "central_oct",
+      "treeCount_oct": 34,
+      "shrubCount_oct": 241,
+      "archTris": [
+        3520,
+        2560,
+        1764
+      ],
+      "treeTrisLod0To5": [
+        468670,
+        188920,
+        60616,
+        15674,
+        3306,
+        476
+      ],
+      "shrubTrisLod0To2": [
+        27572,
+        11546,
+        4628
+      ],
+      "totalTrisLod0To5": [
+        499762,
+        203026,
+        74722,
+        22066,
+        9698,
+        6868
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 22
+    },
+    {
+      "id": "park_17_waterside_teahouse",
+      "nameZh": "水榭茶室临水园",
+      "category": "pavilion",
+      "defaultPreset": "concave_l",
+      "treeCount_oct": 35,
+      "shrubCount_oct": 322,
+      "archTris": [
+        1836,
+        1556,
+        1000
+      ],
+      "treeTrisLod0To5": [
+        560484,
+        224987,
+        62795,
+        16135,
+        3415,
+        490
+      ],
+      "shrubTrisLod0To2": [
+        30770,
+        12812,
+        6376
+      ],
+      "totalTrisLod0To5": [
+        593090,
+        239355,
+        77163,
+        23511,
+        10791,
+        7866
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 22
+    },
+    {
+      "id": "park_18_modern_timber_pergola",
+      "nameZh": "现代木构廊架园",
+      "category": "pavilion",
+      "defaultPreset": "rect_classic",
+      "treeCount_oct": 32,
+      "shrubCount_oct": 133,
+      "archTris": [
+        1948,
+        1648,
+        1048
+      ],
+      "treeTrisLod0To5": [
+        413336,
+        184245,
+        60644,
+        14752,
+        3104,
+        448
+      ],
+      "shrubTrisLod0To2": [
+        16106,
+        6650,
+        2660
+      ],
+      "totalTrisLod0To5": [
+        431390,
+        192543,
+        68942,
+        18460,
+        6812,
+        4156
+      ],
+      "treeLod5DropPct": 99.89,
+      "drawCallsLod0": 17
+    },
+    {
+      "id": "park_19_sakura_bridge_view",
+      "nameZh": "樱花溪桥观景亭",
+      "category": "pavilion",
+      "defaultPreset": "trapezoid",
+      "treeCount_oct": 47,
+      "shrubCount_oct": 271,
+      "archTris": [
+        3416,
+        2636,
+        1704
+      ],
+      "treeTrisLod0To5": [
+        664616,
+        257654,
+        75529,
+        21667,
+        4563,
+        658
+      ],
+      "shrubTrisLod0To2": [
+        30038,
+        13004,
+        5212
+      ],
+      "totalTrisLod0To5": [
+        698070,
+        273294,
+        91169,
+        28583,
+        11479,
+        7574
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 19
+    },
+    {
+      "id": "park_20_long_gallery_garden",
+      "nameZh": "长廊花径休憩园",
+      "category": "pavilion",
+      "defaultPreset": "concave_c",
+      "treeCount_oct": 36,
+      "shrubCount_oct": 266,
+      "archTris": [
+        2704,
+        2164,
+        1464
+      ],
+      "treeTrisLod0To5": [
+        519960,
+        224568,
+        70144,
+        16596,
+        3604,
+        504
+      ],
+      "shrubTrisLod0To2": [
+        31042,
+        13300,
+        5320
+      ],
+      "totalTrisLod0To5": [
+        553706,
+        240032,
+        85608,
+        23380,
+        10388,
+        7288
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 19
+    },
+    {
+      "id": "park_21_euro_fountain_plaza",
+      "nameZh": "欧式中心喷泉广场",
+      "category": "plaza",
+      "defaultPreset": "pentagon",
+      "treeCount_oct": 45,
+      "shrubCount_oct": 168,
+      "archTris": [
+        1764,
+        1464,
+        932
+      ],
+      "treeTrisLod0To5": [
+        652428,
+        296260,
+        79199,
+        20745,
+        4905,
+        630
+      ],
+      "shrubTrisLod0To2": [
+        20082,
+        8400,
+        3360
+      ],
+      "totalTrisLod0To5": [
+        674274,
+        306124,
+        89063,
+        25037,
+        9197,
+        4922
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 16
+    },
+    {
+      "id": "park_22_sunken_water_plaza",
+      "nameZh": "下沉阶梯水景广场",
+      "category": "plaza",
+      "defaultPreset": "rect_classic",
+      "treeCount_oct": 40,
+      "shrubCount_oct": 160,
+      "archTris": [
+        1972,
+        1580,
+        1024
+      ],
+      "treeTrisLod0To5": [
+        475100,
+        217077,
+        83188,
+        18440,
+        3720,
+        560
+      ],
+      "shrubTrisLod0To2": [
+        19766,
+        8000,
+        3200
+      ],
+      "totalTrisLod0To5": [
+        496838,
+        226657,
+        92768,
+        22664,
+        7944,
+        4784
+      ],
+      "treeLod5DropPct": 99.88,
+      "drawCallsLod0": 17
+    },
+    {
+      "id": "park_23_modern_sculpture_park",
+      "nameZh": "现代雕塑纪念园",
+      "category": "plaza",
+      "defaultPreset": "central_oct",
+      "treeCount_oct": 31,
+      "shrubCount_oct": 125,
+      "archTris": [
+        2724,
+        2044,
+        1464
+      ],
+      "treeTrisLod0To5": [
+        440128,
+        191996,
+        62577,
+        14291,
+        2995,
+        434
+      ],
+      "shrubTrisLod0To2": [
+        14908,
+        6250,
+        2500
+      ],
+      "totalTrisLod0To5": [
+        457760,
+        200290,
+        70871,
+        18255,
+        6959,
+        4398
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 17
+    },
+    {
+      "id": "park_24_clock_tower_square",
+      "nameZh": "钟塔轴线市民广场",
+      "category": "plaza",
+      "defaultPreset": "pentagon",
+      "treeCount_oct": 46,
+      "shrubCount_oct": 166,
+      "archTris": [
+        1416,
+        1300,
+        816
+      ],
+      "treeTrisLod0To5": [
+        684868,
+        306892,
+        78836,
+        21206,
+        5014,
+        644
+      ],
+      "shrubTrisLod0To2": [
+        20198,
+        8300,
+        3320
+      ],
+      "totalTrisLod0To5": [
+        706482,
+        316492,
+        88436,
+        25342,
+        9150,
+        4780
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 14
+    },
+    {
+      "id": "park_25_interactive_dry_plaza",
+      "nameZh": "旱喷互动都会广场",
+      "category": "plaza",
+      "defaultPreset": "cbd_mega",
+      "treeCount_oct": 31,
+      "shrubCount_oct": 119,
+      "archTris": [
+        2904,
+        2272,
+        1584
+      ],
+      "treeTrisLod0To5": [
+        461428,
+        200976,
+        65139,
+        14291,
+        2995,
+        434
+      ],
+      "shrubTrisLod0To2": [
+        14074,
+        5950,
+        2380
+      ],
+      "totalTrisLod0To5": [
+        478406,
+        209198,
+        73361,
+        18255,
+        6959,
+        4398
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 20
+    },
+    {
+      "id": "park_26_glass_conservatory",
+      "nameZh": "穹顶玻璃温室植物园",
+      "category": "botanical",
+      "defaultPreset": "central_oct",
+      "treeCount_oct": 35,
+      "shrubCount_oct": 156,
+      "archTris": [
+        2336,
+        1822,
+        1216
+      ],
+      "treeTrisLod0To5": [
+        538360,
+        219636,
+        63615,
+        16135,
+        3399,
+        490
+      ],
+      "shrubTrisLod0To2": [
+        17664,
+        7800,
+        3120
+      ],
+      "totalTrisLod0To5": [
+        558360,
+        229258,
+        73237,
+        20471,
+        7735,
+        4826
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 21
+    },
+    {
+      "id": "park_27_sakura_maple_grove",
+      "nameZh": "四季樱花枫林园",
+      "category": "botanical",
+      "defaultPreset": "trapezoid",
+      "treeCount_oct": 65,
+      "shrubCount_oct": 325,
+      "archTris": [
+        1360,
+        1192,
+        676
+      ],
+      "treeTrisLod0To5": [
+        986800,
+        395604,
+        122487,
+        29965,
+        6301,
+        910
+      ],
+      "shrubTrisLod0To2": [
+        36872,
+        16250,
+        6500
+      ],
+      "totalTrisLod0To5": [
+        1025032,
+        413046,
+        139929,
+        37141,
+        13477,
+        8086
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 16
+    },
+    {
+      "id": "park_28_rose_hedge_labyrinth",
+      "nameZh": "台地玫瑰灌木迷宫",
+      "category": "botanical",
+      "defaultPreset": "rect_classic",
+      "treeCount_oct": 43,
+      "shrubCount_oct": 302,
+      "archTris": [
+        1764,
+        1464,
+        932
+      ],
+      "treeTrisLod0To5": [
+        765424,
+        288068,
+        76337,
+        19823,
+        4223,
+        602
+      ],
+      "shrubTrisLod0To2": [
+        29482,
+        13150,
+        6040
+      ],
+      "totalTrisLod0To5": [
+        796670,
+        302682,
+        90951,
+        26795,
+        11195,
+        7574
+      ],
+      "treeLod5DropPct": 99.92,
+      "drawCallsLod0": 18
+    },
+    {
+      "id": "park_29_pine_cedar_arboretum",
+      "nameZh": "松柏苍翠专类园",
+      "category": "botanical",
+      "defaultPreset": "concave_l",
+      "treeCount_oct": 56,
+      "shrubCount_oct": 302,
+      "archTris": [
+        2672,
+        1364,
+        776
+      ],
+      "treeTrisLod0To5": [
+        483036,
+        183848,
+        77060,
+        25816,
+        5208,
+        736
+      ],
+      "shrubTrisLod0To2": [
+        38878,
+        15100,
+        6040
+      ],
+      "totalTrisLod0To5": [
+        524586,
+        200312,
+        93524,
+        32632,
+        12024,
+        7552
+      ],
+      "treeLod5DropPct": 99.85,
+      "drawCallsLod0": 18
+    },
+    {
+      "id": "park_30_herb_botanical_garden",
+      "nameZh": "药草花境科普园",
+      "category": "botanical",
+      "defaultPreset": "pentagon",
+      "treeCount_oct": 49,
+      "shrubCount_oct": 403,
+      "archTris": [
+        2124,
+        1772,
+        1116
+      ],
+      "treeTrisLod0To5": [
+        724280,
+        297828,
+        85773,
+        22589,
+        4973,
+        686
+      ],
+      "shrubTrisLod0To2": [
+        38408,
+        17030,
+        8060
+      ],
+      "totalTrisLod0To5": [
+        764812,
+        316630,
+        104575,
+        31765,
+        14149,
+        9862
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 19
+    },
+    {
+      "id": "park_31_stone_amphitheater",
+      "nameZh": "露天阶梯剧场公园",
+      "category": "leisure",
+      "defaultPreset": "central_oct",
+      "treeCount_oct": 49,
+      "shrubCount_oct": 169,
+      "archTris": [
+        1720,
+        1360,
+        748
+      ],
+      "treeTrisLod0To5": [
+        570684,
+        259272,
+        83481,
+        22589,
+        4909,
+        686
+      ],
+      "shrubTrisLod0To2": [
+        20702,
+        8450,
+        3380
+      ],
+      "totalTrisLod0To5": [
+        593106,
+        269082,
+        93291,
+        26717,
+        9037,
+        4814
+      ],
+      "treeLod5DropPct": 99.88,
+      "drawCallsLod0": 17
+    },
+    {
+      "id": "park_32_tennis_ball_park",
+      "nameZh": "社区网球篮球公园",
+      "category": "leisure",
+      "defaultPreset": "rect_classic",
+      "treeCount_oct": 55,
+      "shrubCount_oct": 207,
+      "archTris": [
+        1712,
+        1548,
+        896
+      ],
+      "treeTrisLod0To5": [
+        855286,
+        383316,
+        113523,
+        25355,
+        5659,
+        770
+      ],
+      "shrubTrisLod0To2": [
+        25572,
+        10350,
+        4140
+      ],
+      "totalTrisLod0To5": [
+        882570,
+        395214,
+        125421,
+        30391,
+        10695,
+        5806
+      ],
+      "treeLod5DropPct": 99.91,
+      "drawCallsLod0": 16
+    },
+    {
+      "id": "park_33_kids_adventure_park",
+      "nameZh": "儿童沙坑秋千乐园",
+      "category": "leisure",
+      "defaultPreset": "concave_c",
+      "treeCount_oct": 45,
+      "shrubCount_oct": 281,
+      "archTris": [
+        1716,
+        1524,
+        972
+      ],
+      "treeTrisLod0To5": [
+        609344,
+        253473,
+        79637,
+        20745,
+        4297,
+        630
+      ],
+      "shrubTrisLod0To2": [
+        32884,
+        14050,
+        5620
+      ],
+      "totalTrisLod0To5": [
+        643944,
+        269047,
+        95211,
+        27337,
+        10889,
+        7222
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 19
+    },
+    {
+      "id": "park_34_jogging_loop_park",
+      "nameZh": "环形慢跑林荫园",
+      "category": "leisure",
+      "defaultPreset": "cbd_mega",
+      "treeCount_oct": 51,
+      "shrubCount_oct": 170,
+      "archTris": [
+        1752,
+        1408,
+        888
+      ],
+      "treeTrisLod0To5": [
+        714770,
+        315121,
+        91213,
+        23511,
+        5175,
+        714
+      ],
+      "shrubTrisLod0To2": [
+        21100,
+        8500,
+        3400
+      ],
+      "totalTrisLod0To5": [
+        737622,
+        325029,
+        101121,
+        27799,
+        9463,
+        5002
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 18
+    },
+    {
+      "id": "park_35_waterfront_picnic_deck",
+      "nameZh": "滨水野餐露台公园",
+      "category": "leisure",
+      "defaultPreset": "trapezoid",
+      "treeCount_oct": 40,
+      "shrubCount_oct": 250,
+      "archTris": [
+        2040,
+        1760,
+        1156
+      ],
+      "treeTrisLod0To5": [
+        504904,
+        226156,
+        69624,
+        18440,
+        4008,
+        560
+      ],
+      "shrubTrisLod0To2": [
+        28886,
+        11996,
+        4808
+      ],
+      "totalTrisLod0To5": [
+        535830,
+        239912,
+        83380,
+        24404,
+        9972,
+        6524
+      ],
+      "treeLod5DropPct": 99.89,
+      "drawCallsLod0": 19
+    },
+    {
+      "id": "park_36_triangle_wedge_pocket",
+      "nameZh": "锐角三角口袋微园",
+      "category": "pocket",
+      "defaultPreset": "acute_wedge",
+      "treeCount_oct": 60,
+      "shrubCount_oct": 227,
+      "archTris": [
+        1996,
+        1364,
+        868
+      ],
+      "treeTrisLod0To5": [
+        783636,
+        326670,
+        112142,
+        27660,
+        5580,
+        840
+      ],
+      "shrubTrisLod0To2": [
+        26632,
+        11350,
+        4540
+      ],
+      "totalTrisLod0To5": [
+        812264,
+        339384,
+        124856,
+        33068,
+        10988,
+        6248
+      ],
+      "treeLod5DropPct": 99.89,
+      "drawCallsLod0": 14
+    },
+    {
+      "id": "park_37_l_corner_cafe_pocket",
+      "nameZh": "L形街角咖啡微园",
+      "category": "pocket",
+      "defaultPreset": "concave_l",
+      "treeCount_oct": 40,
+      "shrubCount_oct": 150,
+      "archTris": [
+        1876,
+        1684,
+        1084
+      ],
+      "treeTrisLod0To5": [
+        718752,
+        279441,
+        66778,
+        18440,
+        4024,
+        560
+      ],
+      "shrubTrisLod0To2": [
+        17742,
+        7500,
+        3000
+      ],
+      "totalTrisLod0To5": [
+        738370,
+        288625,
+        75962,
+        22524,
+        8108,
+        4644
+      ],
+      "treeLod5DropPct": 99.92,
+      "drawCallsLod0": 17
+    },
+    {
+      "id": "park_38_shaded_bench_nook",
+      "nameZh": "林荫长椅休憩角",
+      "category": "pocket",
+      "defaultPreset": "pocket_alley",
+      "treeCount_oct": 92,
+      "shrubCount_oct": 338,
+      "archTris": [
+        1132,
+        1012,
+        532
+      ],
+      "treeTrisLod0To5": [
+        1285724,
+        586464,
+        170544,
+        42412,
+        9692,
+        1288
+      ],
+      "shrubTrisLod0To2": [
+        41290,
+        16900,
+        6760
+      ],
+      "totalTrisLod0To5": [
+        1328146,
+        604376,
+        188456,
+        49704,
+        16984,
+        8580
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 16
+    },
+    {
+      "id": "park_39_corner_rockery_spring",
+      "nameZh": "街角假山小泉园",
+      "category": "pocket",
+      "defaultPreset": "acute_wedge",
+      "treeCount_oct": 52,
+      "shrubCount_oct": 338,
+      "archTris": [
+        3444,
+        1728,
+        1044
+      ],
+      "treeTrisLod0To5": [
+        679660,
+        277132,
+        96514,
+        23972,
+        4836,
+        728
+      ],
+      "shrubTrisLod0To2": [
+        41758,
+        16900,
+        6760
+      ],
+      "totalTrisLod0To5": [
+        724862,
+        295760,
+        115142,
+        31776,
+        12640,
+        8532
+      ],
+      "treeLod5DropPct": 99.89,
+      "drawCallsLod0": 18
+    },
+    {
+      "id": "park_40_cbd_sky_oasis",
+      "nameZh": "CBD楼间立体微绿洲",
+      "category": "pocket",
+      "defaultPreset": "pocket_alley",
+      "treeCount_oct": 58,
+      "shrubCount_oct": 240,
+      "archTris": [
+        2456,
+        2088,
+        1252
+      ],
+      "treeTrisLod0To5": [
+        837118,
+        347290,
+        116936,
+        26738,
+        5394,
+        812
+      ],
+      "shrubTrisLod0To2": [
+        27894,
+        11706,
+        4688
+      ],
+      "totalTrisLod0To5": [
+        867468,
+        361084,
+        130730,
+        32678,
+        11334,
+        6752
+      ],
+      "treeLod5DropPct": 99.9,
+      "drawCallsLod0": 17
+    }
+  ]
+}

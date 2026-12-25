@@ -12,6 +12,129 @@
 
   window.TREE_JS_TEXTURE_KEYS = Object.keys(DATA);
 
+  /**
+   * Build Alpha-Coverage-Preserving Mipmaps for sparse foliage spray-*.png textures.
+   * Fixes GPU box-filter mipmap erosion where distant mip levels drop alpha below alphaTest (0.45)
+   * and cause LOD0 tree leaves to vanish when zooming out.
+   */
+  function buildAlphaPreservingMipmaps(img, alphaCutoff) {
+    if (typeof document === 'undefined' || !img || !img.width || !img.height) return null;
+    const w0 = img.width, h0 = img.height;
+    if ((w0 & (w0 - 1)) !== 0 || (h0 & (h0 - 1)) !== 0) return null;
+
+    const cutByte = Math.round((alphaCutoff != null ? alphaCutoff : 0.45) * 255);
+    const makeCanvas = (w, h) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      return c;
+    };
+
+    // Level 0: 100% untouched original spray brushstrokes
+    const c0 = makeCanvas(w0, h0);
+    const ctx0 = c0.getContext('2d');
+    ctx0.drawImage(img, 0, 0, w0, h0);
+    const d0 = ctx0.getImageData(0, 0, w0, h0).data;
+
+    let pass0 = 0;
+    const total0 = w0 * h0;
+    const prevRGBA = new Float32Array(total0 * 4);
+    for (let i = 0; i < total0; i++) {
+      const o4 = i * 4;
+      prevRGBA[o4]     = d0[o4];
+      prevRGBA[o4 + 1] = d0[o4 + 1];
+      prevRGBA[o4 + 2] = d0[o4 + 2];
+      prevRGBA[o4 + 3] = d0[o4 + 3];
+      if (d0[o4 + 3] >= cutByte) pass0++;
+    }
+    const baseCov = Math.max(0.16, pass0 / Math.max(1, total0));
+
+    const mipmaps = [c0];
+    let curRGBA = prevRGBA;
+    let pw = w0, ph = h0;
+    let level = 0;
+
+    while (pw > 1 || ph > 1) {
+      level++;
+      const nw = Math.max(1, pw >> 1);
+      const nh = Math.max(1, ph >> 1);
+      const count = nw * nh;
+      const nextRGBA = new Float32Array(count * 4);
+
+      // 2x2 downsample with alpha-weighted RGB (eliminates dark foliage border halos)
+      for (let y = 0; y < nh; y++) {
+        const sy0 = Math.min(ph - 1, y * 2);
+        const sy1 = Math.min(ph - 1, y * 2 + 1);
+        for (let x = 0; x < nw; x++) {
+          const sx0 = Math.min(pw - 1, x * 2);
+          const sx1 = Math.min(pw - 1, x * 2 + 1);
+          const idxs = [
+            (sy0 * pw + sx0) * 4,
+            (sy0 * pw + sx1) * 4,
+            (sy1 * pw + sx0) * 4,
+            (sy1 * pw + sx1) * 4,
+          ];
+          let sumA = 0, sumR = 0, sumG = 0, sumB = 0;
+          for (let k = 0; k < 4; k++) {
+            const p = idxs[k];
+            const a = curRGBA[p + 3];
+            sumA += a;
+            sumR += curRGBA[p] * a;
+            sumG += curRGBA[p + 1] * a;
+            sumB += curRGBA[p + 2] * a;
+          }
+          const d4 = (y * nw + x) * 4;
+          nextRGBA[d4 + 3] = sumA * 0.25;
+          if (sumA > 0) {
+            nextRGBA[d4]     = sumR / sumA;
+            nextRGBA[d4 + 1] = sumG / sumA;
+            nextRGBA[d4 + 2] = sumB / sumA;
+          } else {
+            nextRGBA[d4] = 148; nextRGBA[d4 + 1] = 148; nextRGBA[d4 + 2] = 148;
+          }
+        }
+      }
+
+      // Preserve leaf alpha coverage across all mip levels & gently coalesce sub-pixel leaves at far mips
+      const targetCov = Math.min(0.92, baseCov + Math.max(0, level - 2) * 0.12);
+      let lo = 1.0, hi = 16.0;
+      for (let it = 0; it < 12; it++) {
+        const mid = (lo + hi) * 0.5;
+        let pass = 0;
+        for (let i = 0; i < count; i++) {
+          if (nextRGBA[i * 4 + 3] * mid >= cutByte) pass++;
+        }
+        if (pass / count < targetCov) lo = mid;
+        else hi = mid;
+      }
+      const scaleA = hi;
+
+      const cn = makeCanvas(nw, nh);
+      const ctxN = cn.getContext('2d');
+      const idN = ctxN.createImageData(nw, nh);
+      const out = idN.data;
+      const farFloor = nw <= 2 ? 224 : (nw <= 4 ? 176 : 0);
+
+      for (let i = 0; i < count; i++) {
+        const o4 = i * 4;
+        out[o4]     = Math.min(255, Math.round(nextRGBA[o4]));
+        out[o4 + 1] = Math.min(255, Math.round(nextRGBA[o4 + 1]));
+        out[o4 + 2] = Math.min(255, Math.round(nextRGBA[o4 + 2]));
+        let a = Math.min(255, Math.round(nextRGBA[o4 + 3] * scaleA));
+        if (farFloor > 0 && nextRGBA[o4 + 3] > 1.5) a = Math.max(a, farFloor);
+        out[o4 + 3] = a;
+      }
+      ctxN.putImageData(idN, 0, 0);
+      mipmaps.push(cn);
+
+      curRGBA = nextRGBA;
+      pw = nw;
+      ph = nh;
+    }
+
+    return mipmaps;
+  }
+
   window.getTreeJsTexture = function getTreeJsTexture(name, isBark) {
     const key = normalizeKey(name);
     if (!DATA[key]) return null;
@@ -21,6 +144,15 @@
     const img = new Image();
     const tex = new THREE.Texture(img);
     img.onload = function () {
+      if (!isBark) {
+        const mips = buildAlphaPreservingMipmaps(img, 0.45);
+        if (mips && mips.length > 0) {
+          tex.mipmaps = mips;
+          tex.image = mips[0];
+          tex.generateMipmaps = false;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+        }
+      }
       tex.needsUpdate = true;
     };
     img.src = DATA[key];
