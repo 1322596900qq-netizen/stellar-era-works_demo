@@ -1,0 +1,63 @@
+{
+  "schema": "xingji_5dna_audit_and_fix_v214",
+  "user_history_source": "xingji_v213_edited_roads.json",
+  "dna_rules": [
+    {
+      "id": "P1",
+      "color": "#8B5CF6",
+      "name": "老城次干断口",
+      "rule": "现代二级次干靠近中世纪老城外缘时须联通中世纪二级次干(蓝)/主干(橙)；统一中世纪蓝色=二级次干、灰色=三级道路"
+    },
+    {
+      "id": "P2",
+      "color": "#EF4444",
+      "name": "道路断开未接",
+      "rule": "二级次干端点不得在距路网14~115m处悬空断头，须吸附封口"
+    },
+    {
+      "id": "P3",
+      "color": "#F59E0B",
+      "name": "倾角怪异锐角",
+      "rule": "路口夹角<48°会破坏建筑空间利用，须按辐射正交方向修正"
+    },
+    {
+      "id": "P4",
+      "color": "#06B6D4",
+      "name": "次干碎片断链",
+      "rule": "对向同轴二级次干(15~175m无障碍)须尽量连通成连续走廊"
+    },
+    {
+      "id": "P5",
+      "color": "#EC4899",
+      "name": "游离与辐射重叠",
+      "rule": "5A任何道路须接入同级或更高级主干/老城(不得游离)；5B须满足辐射净距(次干距主干平行>=52m、双次干>=42m)"
+    }
+  ],
+  "before_counts": {
+    "P1_med_unlinked": 35,
+    "P2_disconnected": 203,
+    "P3_bad_angle": 190,
+    "P4_sec_fragmented": 11,
+    "P5_orphan_or_rad": 150
+  },
+  "after_counts": {
+    "P1_med_unlinked": 1,
+    "P2_disconnected": 21,
+    "P3_bad_angle": 73,
+    "P4_sec_fragmented": 0,
+    "P5_orphan_or_rad": 0
+  },
+  "repair_actions": {
+    "P1_stitched": 34,
+    "P2_snapped": 156,
+    "P3_rectified": 62,
+    "P4_linked": 8,
+    "P5A_orphans_purged": 0,
+    "P5B_rad_purged": 158
+  },
+  "hard_gates": {
+    "secR_rail_crossings": 0,
+    "majR_count": 299,
+    "secR_count": 231
+  }
+}

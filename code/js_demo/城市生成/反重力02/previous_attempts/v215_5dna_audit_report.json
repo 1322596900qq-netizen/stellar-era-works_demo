@@ -1,0 +1,38 @@
+{
+  "schema": "xingji_5dna_audit_and_fix_v215",
+  "v213_counts": {
+    "P1_med_unlinked": 35,
+    "P2_disconnected": 203,
+    "P3_bad_angle": 190,
+    "P4_sec_fragmented": 11,
+    "P5_orphan_or_rad": 150
+  },
+  "v214_counts": {
+    "P1_med_unlinked": 1,
+    "P2_disconnected": 21,
+    "P3_bad_angle": 73,
+    "P4_sec_fragmented": 0,
+    "P5_orphan_or_rad": 0
+  },
+  "v215_counts": {
+    "P1_med_unlinked": 0,
+    "P2_disconnected": 4,
+    "P3_bad_angle": 9,
+    "P4_sec_fragmented": 0,
+    "P5_orphan_or_rad": 0
+  },
+  "pass2_actions": {
+    "2A_collinear_merged": 23,
+    "2B_peelback_rectified": 28,
+    "2B_wedge_stubs_pruned": 1,
+    "2C_p1_stitched": 8,
+    "2D_p2_sameside_snapped": 19,
+    "2D_p2_deadend_trimmed": 1,
+    "2E_p5_purged": 4
+  },
+  "hard_gates": {
+    "secR_rail_crossings": 0,
+    "majR_count": 299,
+    "secR_count": 203
+  }
+}
