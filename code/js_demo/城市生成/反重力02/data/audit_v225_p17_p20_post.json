@@ -1,0 +1,3060 @@
+{
+  "version": "V2.25_P17_P20_Calibrated_Audit",
+  "total_majR": 292,
+  "counts": {
+    "P17A_internal_branch_pull": 2,
+    "P17B_junction_trunk_kink": 15,
+    "P17C_staggered_t_jogs": 9,
+    "P17_terminal_blocked_exempt": 5,
+    "P17_total": 26,
+    "zero_len_ghost_roads": 0,
+    "through_corridors_multi": 81,
+    "P18A_jagged_or_wiggle": 10,
+    "P18B_uneven_step_spacing": 0,
+    "P18C_organic_arcs_protected": 135,
+    "P19A_exact_sdf_coastal_oscillation": 18,
+    "P19B_true_dual_tensor_mismatch": 20,
+    "P19B_mid_road_drift": 15,
+    "P19B_ref_false_alarm_exempt": 30,
+    "P20_corner_split_candidates": 2,
+    "ref_script_coarse_catA": 40,
+    "ref_script_raw_catC": 109
+  },
+  "issues": {
+    "P17A": [
+      {
+        "sub": "P17A_单线中段向支路折弯",
+        "roadId": "M13",
+        "vidx": 4,
+        "pt": [
+          948.0,
+          107.0
+        ],
+        "branches": [
+          "majR:M98"
+        ],
+        "deflDeg": 26.7,
+        "sdfM": 188.9,
+        "reason": "M13[v4] 向侧向支路 majR:M98 迎合折弯 26.7° (山距 188.9m)"
+      },
+      {
+        "sub": "P17A_单线中段向支路折弯",
+        "roadId": "M129",
+        "vidx": 9,
+        "pt": [
+          843.0,
+          -1304.2
+        ],
+        "branches": [
+          "secR:S99"
+        ],
+        "deflDeg": 13.7,
+        "sdfM": 84.2,
+        "reason": "M129[v9] 向侧向支路 secR:S99 迎合折弯 13.7° (山距 84.2m)"
+      }
+    ],
+    "P17B": [
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 19,
+        "pt": [
+          717.3,
+          417.5
+        ],
+        "trunk": [
+          "M18",
+          "M299"
+        ],
+        "branches": [
+          "M251"
+        ],
+        "deflDeg": 38.0,
+        "sdfM": 185.0,
+        "reason": "M18+M299 贯穿主线在三岔口向支线 M251 偏折 38.0° (山距 185.0m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 30,
+        "pt": [
+          810.7,
+          -1519.6
+        ],
+        "trunk": [
+          "M28",
+          "M130"
+        ],
+        "branches": [
+          "M132"
+        ],
+        "deflDeg": 37.1,
+        "sdfM": 86.2,
+        "reason": "M28+M130 贯穿主线在三岔口向支线 M132 偏折 37.1° (山距 86.2m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 121,
+        "pt": [
+          559.7,
+          2197.5
+        ],
+        "trunk": [
+          "M145",
+          "M146"
+        ],
+        "branches": [
+          "M141"
+        ],
+        "deflDeg": 36.5,
+        "sdfM": 65.4,
+        "reason": "M145+M146 贯穿主线在三岔口向支线 M141 偏折 36.5° (山距 65.4m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 14,
+        "pt": [
+          921.5,
+          156.5
+        ],
+        "trunk": [
+          "M17",
+          "M18"
+        ],
+        "branches": [
+          "M13"
+        ],
+        "deflDeg": 34.3,
+        "sdfM": 206.0,
+        "reason": "M17+M18 贯穿主线在三岔口向支线 M13 偏折 34.3° (山距 206.0m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 144,
+        "pt": [
+          60.7,
+          896.5
+        ],
+        "trunk": [
+          "M261",
+          "M262"
+        ],
+        "branches": [
+          "M173"
+        ],
+        "deflDeg": 29.4,
+        "sdfM": 45.1,
+        "reason": "M261+M262 贯穿主线在三岔口向支线 M173 偏折 29.4° (山距 45.1m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 42,
+        "pt": [
+          -491.6,
+          -1357.7
+        ],
+        "trunk": [
+          "M105",
+          "M108"
+        ],
+        "branches": [
+          "M42"
+        ],
+        "deflDeg": 23.3,
+        "sdfM": 84.2,
+        "reason": "M105+M108 贯穿主线在三岔口向支线 M42 偏折 23.3° (山距 84.2m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 211,
+        "pt": [
+          -567.8,
+          -357.6
+        ],
+        "trunk": [
+          "M271",
+          "M297"
+        ],
+        "branches": [
+          "M267"
+        ],
+        "deflDeg": 21.8,
+        "sdfM": 287.8,
+        "reason": "M271+M297 贯穿主线在三岔口向支线 M267 偏折 21.8° (山距 287.8m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 31,
+        "pt": [
+          135.5,
+          -1595.7
+        ],
+        "trunk": [
+          "M29",
+          "M136"
+        ],
+        "branches": [
+          "M137"
+        ],
+        "deflDeg": 20.1,
+        "sdfM": 16.8,
+        "reason": "M29+M136 贯穿主线在三岔口向支线 M137 偏折 20.1° (山距 16.8m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 73,
+        "pt": [
+          472.4,
+          -921.2
+        ],
+        "trunk": [
+          "M80",
+          "M82"
+        ],
+        "branches": [
+          "M81"
+        ],
+        "deflDeg": 18.1,
+        "sdfM": 323.6,
+        "reason": "M80+M82 贯穿主线在三岔口向支线 M81 偏折 18.1° (山距 323.6m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 90,
+        "pt": [
+          1132.7,
+          -98.0
+        ],
+        "trunk": [
+          "M100",
+          "M102"
+        ],
+        "branches": [
+          "M104"
+        ],
+        "deflDeg": 16.5,
+        "sdfM": 125.9,
+        "reason": "M100+M102 贯穿主线在三岔口向支线 M104 偏折 16.5° (山距 125.9m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 35,
+        "pt": [
+          -890.1,
+          -1614.9
+        ],
+        "trunk": [
+          "M39",
+          "M40"
+        ],
+        "branches": [
+          "M38"
+        ],
+        "deflDeg": 15.8,
+        "sdfM": 515.2,
+        "reason": "M39+M40 贯穿主线在三岔口向支线 M38 偏折 15.8° (山距 515.2m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 3,
+        "pt": [
+          179.8,
+          -1072.1
+        ],
+        "trunk": [
+          "M8",
+          "M9"
+        ],
+        "branches": [
+          "M3"
+        ],
+        "deflDeg": 15.1,
+        "sdfM": 135.0,
+        "reason": "M8+M9 贯穿主线在三岔口向支线 M3 偏折 15.1° (山距 135.0m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 137,
+        "pt": [
+          -327.0,
+          659.6
+        ],
+        "trunk": [
+          "M167",
+          "M168"
+        ],
+        "branches": [
+          "M163"
+        ],
+        "deflDeg": 14.2,
+        "sdfM": 495.5,
+        "reason": "M167+M168 贯穿主线在三岔口向支线 M163 偏折 14.2° (山距 495.5m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 76,
+        "pt": [
+          436.6,
+          -751.2
+        ],
+        "trunk": [
+          "M89",
+          "M90"
+        ],
+        "branches": [
+          "M84"
+        ],
+        "deflDeg": 14.0,
+        "sdfM": 445.1,
+        "reason": "M89+M90 贯穿主线在三岔口向支线 M84 偏折 14.0° (山距 445.1m)"
+      },
+      {
+        "sub": "P17B_三岔贯穿主线被拽弯",
+        "node": 75,
+        "pt": [
+          712.2,
+          -1035.7
+        ],
+        "trunk": [
+          "M86",
+          "M88"
+        ],
+        "branches": [
+          "M81"
+        ],
+        "deflDeg": 12.2,
+        "sdfM": 237.0,
+        "reason": "M86+M88 贯穿主线在三岔口向支线 M81 偏折 12.2° (山距 237.0m)"
+      }
+    ],
+    "P17C_staggered_jogs": [
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M285",
+        "offsetM": 76.5,
+        "branchA": "M287",
+        "branchB": "M288",
+        "alignDiffDeg": 0.8,
+        "pt": [
+          217.5,
+          -671.4
+        ],
+        "sdfM": 464.6,
+        "reason": "M287 与 M288 方向仅差 0.8° 却沿 M285 错位 76.5m 拆成两段丁字口 (平地山距 464.6m)"
+      },
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M84",
+        "offsetM": 76.4,
+        "branchA": "M85",
+        "branchB": "M90",
+        "alignDiffDeg": 2.5,
+        "pt": [
+          451.9,
+          -786.2
+        ],
+        "sdfM": 445.2,
+        "reason": "M85 与 M90 方向仅差 2.5° 却沿 M84 错位 76.4m 拆成两段丁字口 (平地山距 445.2m)"
+      },
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M279",
+        "offsetM": 83.9,
+        "branchA": "M278",
+        "branchB": "M274",
+        "alignDiffDeg": 7.1,
+        "pt": [
+          -724.8,
+          -86.4
+        ],
+        "sdfM": 125.6,
+        "reason": "M278 与 M274 方向仅差 7.1° 却沿 M279 错位 83.9m 拆成两段丁字口 (平地山距 125.6m)"
+      },
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M135",
+        "offsetM": 79.5,
+        "branchA": "M132",
+        "branchB": "M249",
+        "alignDiffDeg": 7.7,
+        "pt": [
+          1071.8,
+          -1663.2
+        ],
+        "sdfM": 382.1,
+        "reason": "M132 与 M249 方向仅差 7.7° 却沿 M135 错位 79.5m 拆成两段丁字口 (平地山距 382.1m)"
+      },
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M137",
+        "offsetM": 71.4,
+        "branchA": "M136",
+        "branchB": "M138",
+        "alignDiffDeg": 8.8,
+        "pt": [
+          109.5,
+          -1619.7
+        ],
+        "sdfM": 48.8,
+        "reason": "M136 与 M138 方向仅差 8.8° 却沿 M137 错位 71.4m 拆成两段丁字口 (平地山距 48.8m)"
+      },
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M124",
+        "offsetM": 96.0,
+        "branchA": "M120",
+        "branchB": "M179",
+        "alignDiffDeg": 10.0,
+        "pt": [
+          2042.8,
+          -928.1
+        ],
+        "sdfM": 108.9,
+        "reason": "M120 与 M179 方向仅差 10.0° 却沿 M124 错位 96.0m 拆成两段丁字口 (平地山距 108.9m)"
+      },
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M59",
+        "offsetM": 90.0,
+        "branchA": "M51",
+        "branchB": "M65",
+        "alignDiffDeg": 11.7,
+        "pt": [
+          -1065.0,
+          844.5
+        ],
+        "sdfM": 156.5,
+        "reason": "M51 与 M65 方向仅差 11.7° 却沿 M59 错位 90.0m 拆成两段丁字口 (平地山距 156.5m)"
+      },
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M133",
+        "offsetM": 104.1,
+        "branchA": "M134",
+        "branchB": "M182",
+        "alignDiffDeg": 12.0,
+        "pt": [
+          1191.4,
+          -1425.0
+        ],
+        "sdfM": 408.4,
+        "reason": "M134 与 M182 方向仅差 12.0° 却沿 M133 错位 104.1m 拆成两段丁字口 (平地山距 408.4m)"
+      },
+      {
+        "sub": "P17C_本可直通却错位拆段",
+        "jogRoad": "M137",
+        "offsetM": 71.4,
+        "branchA": "M29",
+        "branchB": "M37",
+        "alignDiffDeg": 13.7,
+        "pt": [
+          109.5,
+          -1619.7
+        ],
+        "sdfM": 48.8,
+        "reason": "M29 与 M37 方向仅差 13.7° 却沿 M137 错位 71.4m 拆成两段丁字口 (平地山距 48.8m)"
+      }
+    ],
+    "P17_terminal_exempt": [
+      {
+        "sub": "P17_合法终端单段联通豁免",
+        "node": 97,
+        "pt": [
+          1751.8,
+          384.8
+        ],
+        "trunk": [
+          "M111",
+          "M112"
+        ],
+        "branches": [
+          "M113"
+        ],
+        "deflDeg": 30.9,
+        "sdfM": 50.2,
+        "reason": "M113 远端已被山/水封死无法延伸，属合法单段联通，M111->M112 柔和弧度予保留"
+      },
+      {
+        "sub": "P17_合法终端单段联通豁免",
+        "node": 98,
+        "pt": [
+          1958.5,
+          -378.6
+        ],
+        "trunk": [
+          "M112",
+          "M114"
+        ],
+        "branches": [
+          "M115"
+        ],
+        "deflDeg": 22.4,
+        "sdfM": 183.7,
+        "reason": "M115 远端已被山/水封死无法延伸，属合法单段联通，M112->M114 柔和弧度予保留"
+      },
+      {
+        "sub": "P17_合法终端单段联通豁免",
+        "node": 101,
+        "pt": [
+          2257.1,
+          -429.1
+        ],
+        "trunk": [
+          "M119",
+          "M120"
+        ],
+        "branches": [
+          "M115"
+        ],
+        "deflDeg": 17.4,
+        "sdfM": 121.9,
+        "reason": "M115 远端已被山/水封死无法延伸，属合法单段联通，M119->M120 柔和弧度予保留"
+      },
+      {
+        "sub": "P17_合法终端单段联通豁免",
+        "node": 149,
+        "pt": [
+          1373.2,
+          -1156.9
+        ],
+        "trunk": [
+          "M181",
+          "M184"
+        ],
+        "branches": [
+          "M180"
+        ],
+        "deflDeg": 27.7,
+        "sdfM": 234.6,
+        "reason": "M180 远端已被山/水封死无法延伸，属合法单段联通，M181->M184 柔和弧度予保留"
+      },
+      {
+        "sub": "P17_合法终端单段联通豁免",
+        "node": 195,
+        "pt": [
+          -2374.0,
+          1078.1
+        ],
+        "trunk": [
+          "M237",
+          "M238"
+        ],
+        "branches": [
+          "M239"
+        ],
+        "deflDeg": 34.3,
+        "sdfM": 162.6,
+        "reason": "M239 远端已被山/水封死无法延伸，属合法单段联通，M237->M238 柔和弧度予保留"
+      }
+    ],
+    "zero_len_ghosts": [],
+    "P18A": [
+      {
+        "roadId": "M14",
+        "maxTurnDeg": 22.3,
+        "flips": 2,
+        "nPts": 16,
+        "lenM": 468.4,
+        "center": [
+          736.8,
+          102.2
+        ],
+        "isP20": false,
+        "reason": "M14 ctrl最大折角 22.3°, 蛇形反弯 2 次 (16点)"
+      },
+      {
+        "roadId": "M238",
+        "maxTurnDeg": 5.6,
+        "flips": 3,
+        "nPts": 31,
+        "lenM": 985.4,
+        "center": [
+          -1875.4,
+          1126.5
+        ],
+        "isP20": false,
+        "reason": "M238 ctrl最大折角 5.6°, 蛇形反弯 3 次 (31点)"
+      },
+      {
+        "roadId": "M295",
+        "maxTurnDeg": 32.2,
+        "flips": 0,
+        "nPts": 8,
+        "lenM": 541.1,
+        "center": [
+          -1666.0,
+          515.0
+        ],
+        "isP20": true,
+        "reason": "M295 ctrl最大折角 32.2°, 蛇形反弯 0 次 (8点)"
+      },
+      {
+        "roadId": "M2",
+        "maxTurnDeg": 27.3,
+        "flips": 0,
+        "nPts": 9,
+        "lenM": 266.0,
+        "center": [
+          -28.3,
+          -1071.7
+        ],
+        "isP20": false,
+        "reason": "M2 ctrl最大折角 27.3°, 蛇形反弯 0 次 (9点)"
+      },
+      {
+        "roadId": "M13",
+        "maxTurnDeg": 26.7,
+        "flips": 0,
+        "nPts": 7,
+        "lenM": 191.4,
+        "center": [
+          948.8,
+          73.2
+        ],
+        "isP20": false,
+        "reason": "M13 ctrl最大折角 26.7°, 蛇形反弯 0 次 (7点)"
+      },
+      {
+        "roadId": "M98",
+        "maxTurnDeg": 26.7,
+        "flips": 0,
+        "nPts": 11,
+        "lenM": 373.0,
+        "center": [
+          1124.0,
+          178.7
+        ],
+        "isP20": false,
+        "reason": "M98 ctrl最大折角 26.7°, 蛇形反弯 0 次 (11点)"
+      },
+      {
+        "roadId": "M291",
+        "maxTurnDeg": 26.0,
+        "flips": 0,
+        "nPts": 4,
+        "lenM": 106.1,
+        "center": [
+          -531.4,
+          26.4
+        ],
+        "isP20": false,
+        "reason": "M291 ctrl最大折角 26.0°, 蛇形反弯 0 次 (4点)"
+      },
+      {
+        "roadId": "M101",
+        "maxTurnDeg": 25.9,
+        "flips": 0,
+        "nPts": 6,
+        "lenM": 179.6,
+        "center": [
+          1410.5,
+          224.8
+        ],
+        "isP20": false,
+        "reason": "M101 ctrl最大折角 25.9°, 蛇形反弯 0 次 (6点)"
+      },
+      {
+        "roadId": "M244",
+        "maxTurnDeg": 25.6,
+        "flips": 0,
+        "nPts": 4,
+        "lenM": 99.7,
+        "center": [
+          -568.4,
+          215.5
+        ],
+        "isP20": false,
+        "reason": "M244 ctrl最大折角 25.6°, 蛇形反弯 0 次 (4点)"
+      },
+      {
+        "roadId": "M58",
+        "maxTurnDeg": 23.1,
+        "flips": 0,
+        "nPts": 4,
+        "lenM": 77.5,
+        "center": [
+          -1194.2,
+          897.6
+        ],
+        "isP20": false,
+        "reason": "M58 ctrl最大折角 23.1°, 蛇形反弯 0 次 (4点)"
+      }
+    ],
+    "P18B": [],
+    "P18C_protected_arcs": [
+      {
+        "roadId": "M2",
+        "chordM": 253.0,
+        "maxSagM": 38.0,
+        "sagRatio": 0.15
+      },
+      {
+        "roadId": "M8",
+        "chordM": 121.7,
+        "maxSagM": 5.4,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M10",
+        "chordM": 169.8,
+        "maxSagM": 10.0,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M11",
+        "chordM": 173.8,
+        "maxSagM": 7.9,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M13",
+        "chordM": 186.8,
+        "maxSagM": 18.8,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M16",
+        "chordM": 143.4,
+        "maxSagM": 18.1,
+        "sagRatio": 0.13
+      },
+      {
+        "roadId": "M17",
+        "chordM": 155.3,
+        "maxSagM": 6.9,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M18",
+        "chordM": 331.4,
+        "maxSagM": 80.2,
+        "sagRatio": 0.24
+      },
+      {
+        "roadId": "M19",
+        "chordM": 243.0,
+        "maxSagM": 16.5,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M20",
+        "chordM": 515.9,
+        "maxSagM": 31.7,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M24",
+        "chordM": 367.1,
+        "maxSagM": 35.5,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M25",
+        "chordM": 303.4,
+        "maxSagM": 16.6,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M26",
+        "chordM": 244.5,
+        "maxSagM": 11.3,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M28",
+        "chordM": 441.8,
+        "maxSagM": 27.9,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M29",
+        "chordM": 269.0,
+        "maxSagM": 38.4,
+        "sagRatio": 0.14
+      },
+      {
+        "roadId": "M31",
+        "chordM": 353.1,
+        "maxSagM": 19.6,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M32",
+        "chordM": 478.5,
+        "maxSagM": 39.8,
+        "sagRatio": 0.08
+      },
+      {
+        "roadId": "M33",
+        "chordM": 412.2,
+        "maxSagM": 18.8,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M35",
+        "chordM": 198.7,
+        "maxSagM": 26.2,
+        "sagRatio": 0.13
+      },
+      {
+        "roadId": "M37",
+        "chordM": 449.7,
+        "maxSagM": 30.2,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M40",
+        "chordM": 178.4,
+        "maxSagM": 12.0,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M41",
+        "chordM": 194.2,
+        "maxSagM": 11.1,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M45",
+        "chordM": 193.5,
+        "maxSagM": 12.5,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M47",
+        "chordM": 760.7,
+        "maxSagM": 82.4,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M48",
+        "chordM": 223.1,
+        "maxSagM": 9.3,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M49",
+        "chordM": 187.3,
+        "maxSagM": 11.6,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M52",
+        "chordM": 254.9,
+        "maxSagM": 16.5,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M57",
+        "chordM": 306.7,
+        "maxSagM": 19.6,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M60",
+        "chordM": 316.8,
+        "maxSagM": 84.2,
+        "sagRatio": 0.27
+      },
+      {
+        "roadId": "M62",
+        "chordM": 165.1,
+        "maxSagM": 12.0,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M65",
+        "chordM": 304.4,
+        "maxSagM": 20.4,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M68",
+        "chordM": 334.1,
+        "maxSagM": 14.9,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M69",
+        "chordM": 308.5,
+        "maxSagM": 55.0,
+        "sagRatio": 0.18
+      },
+      {
+        "roadId": "M72",
+        "chordM": 182.9,
+        "maxSagM": 10.0,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M79",
+        "chordM": 492.8,
+        "maxSagM": 52.6,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M81",
+        "chordM": 265.7,
+        "maxSagM": 16.2,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M83",
+        "chordM": 266.9,
+        "maxSagM": 12.1,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M85",
+        "chordM": 457.4,
+        "maxSagM": 38.0,
+        "sagRatio": 0.08
+      },
+      {
+        "roadId": "M86",
+        "chordM": 167.8,
+        "maxSagM": 24.3,
+        "sagRatio": 0.14
+      },
+      {
+        "roadId": "M87",
+        "chordM": 502.0,
+        "maxSagM": 86.2,
+        "sagRatio": 0.17
+      },
+      {
+        "roadId": "M89",
+        "chordM": 191.2,
+        "maxSagM": 22.6,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M96",
+        "chordM": 198.6,
+        "maxSagM": 21.3,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M98",
+        "chordM": 358.6,
+        "maxSagM": 39.1,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M100",
+        "chordM": 322.9,
+        "maxSagM": 41.2,
+        "sagRatio": 0.13
+      },
+      {
+        "roadId": "M101",
+        "chordM": 172.4,
+        "maxSagM": 21.2,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M102",
+        "chordM": 325.6,
+        "maxSagM": 22.0,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M103",
+        "chordM": 140.7,
+        "maxSagM": 8.8,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M104",
+        "chordM": 196.0,
+        "maxSagM": 19.9,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M105",
+        "chordM": 402.0,
+        "maxSagM": 31.4,
+        "sagRatio": 0.08
+      },
+      {
+        "roadId": "M108",
+        "chordM": 132.8,
+        "maxSagM": 20.9,
+        "sagRatio": 0.16
+      },
+      {
+        "roadId": "M111",
+        "chordM": 247.3,
+        "maxSagM": 21.0,
+        "sagRatio": 0.08
+      },
+      {
+        "roadId": "M112",
+        "chordM": 790.9,
+        "maxSagM": 130.2,
+        "sagRatio": 0.16
+      },
+      {
+        "roadId": "M114",
+        "chordM": 217.6,
+        "maxSagM": 10.4,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M115",
+        "chordM": 302.8,
+        "maxSagM": 28.8,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M116",
+        "chordM": 169.2,
+        "maxSagM": 14.5,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M117",
+        "chordM": 305.1,
+        "maxSagM": 30.9,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M118",
+        "chordM": 416.4,
+        "maxSagM": 36.3,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M120",
+        "chordM": 501.9,
+        "maxSagM": 185.6,
+        "sagRatio": 0.37
+      },
+      {
+        "roadId": "M121",
+        "chordM": 350.4,
+        "maxSagM": 43.7,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M126",
+        "chordM": 139.3,
+        "maxSagM": 6.1,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M129",
+        "chordM": 253.4,
+        "maxSagM": 41.7,
+        "sagRatio": 0.16
+      },
+      {
+        "roadId": "M131",
+        "chordM": 304.3,
+        "maxSagM": 32.1,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M136",
+        "chordM": 328.6,
+        "maxSagM": 107.0,
+        "sagRatio": 0.33
+      },
+      {
+        "roadId": "M139",
+        "chordM": 222.3,
+        "maxSagM": 12.0,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M140",
+        "chordM": 522.7,
+        "maxSagM": 24.5,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M145",
+        "chordM": 634.0,
+        "maxSagM": 88.4,
+        "sagRatio": 0.14
+      },
+      {
+        "roadId": "M146",
+        "chordM": 382.1,
+        "maxSagM": 71.6,
+        "sagRatio": 0.19
+      },
+      {
+        "roadId": "M153",
+        "chordM": 587.1,
+        "maxSagM": 59.6,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M160",
+        "chordM": 362.7,
+        "maxSagM": 42.8,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M161",
+        "chordM": 247.6,
+        "maxSagM": 25.3,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M164",
+        "chordM": 162.3,
+        "maxSagM": 9.7,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M170",
+        "chordM": 455.1,
+        "maxSagM": 34.9,
+        "sagRatio": 0.08
+      },
+      {
+        "roadId": "M171",
+        "chordM": 273.0,
+        "maxSagM": 12.1,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M178",
+        "chordM": 177.2,
+        "maxSagM": 12.1,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M179",
+        "chordM": 656.7,
+        "maxSagM": 28.0,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M181",
+        "chordM": 175.5,
+        "maxSagM": 8.6,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M183",
+        "chordM": 525.2,
+        "maxSagM": 32.4,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M184",
+        "chordM": 211.5,
+        "maxSagM": 26.6,
+        "sagRatio": 0.13
+      },
+      {
+        "roadId": "M185",
+        "chordM": 576.0,
+        "maxSagM": 77.4,
+        "sagRatio": 0.13
+      },
+      {
+        "roadId": "M186",
+        "chordM": 167.3,
+        "maxSagM": 14.8,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M190",
+        "chordM": 306.4,
+        "maxSagM": 14.4,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M191",
+        "chordM": 532.5,
+        "maxSagM": 24.7,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M192",
+        "chordM": 285.3,
+        "maxSagM": 34.5,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M193",
+        "chordM": 918.4,
+        "maxSagM": 53.4,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M194",
+        "chordM": 461.8,
+        "maxSagM": 52.1,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M196",
+        "chordM": 561.9,
+        "maxSagM": 67.2,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M197",
+        "chordM": 498.4,
+        "maxSagM": 26.0,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M199",
+        "chordM": 362.2,
+        "maxSagM": 15.6,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M200",
+        "chordM": 203.9,
+        "maxSagM": 11.2,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M201",
+        "chordM": 409.5,
+        "maxSagM": 83.8,
+        "sagRatio": 0.2
+      },
+      {
+        "roadId": "M204",
+        "chordM": 271.3,
+        "maxSagM": 30.8,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M205",
+        "chordM": 583.8,
+        "maxSagM": 32.0,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M210",
+        "chordM": 309.9,
+        "maxSagM": 27.4,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M211",
+        "chordM": 485.4,
+        "maxSagM": 50.8,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M215",
+        "chordM": 299.9,
+        "maxSagM": 31.8,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M216",
+        "chordM": 959.9,
+        "maxSagM": 100.5,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M220",
+        "chordM": 718.5,
+        "maxSagM": 136.1,
+        "sagRatio": 0.19
+      },
+      {
+        "roadId": "M222",
+        "chordM": 279.7,
+        "maxSagM": 11.5,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M224",
+        "chordM": 338.4,
+        "maxSagM": 17.5,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M225",
+        "chordM": 434.7,
+        "maxSagM": 53.3,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M226",
+        "chordM": 561.3,
+        "maxSagM": 59.9,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M227",
+        "chordM": 228.1,
+        "maxSagM": 14.5,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M228",
+        "chordM": 242.8,
+        "maxSagM": 24.0,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M229",
+        "chordM": 217.3,
+        "maxSagM": 19.2,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M230",
+        "chordM": 696.7,
+        "maxSagM": 157.2,
+        "sagRatio": 0.23
+      },
+      {
+        "roadId": "M231",
+        "chordM": 459.6,
+        "maxSagM": 55.4,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M234",
+        "chordM": 290.0,
+        "maxSagM": 31.1,
+        "sagRatio": 0.11
+      },
+      {
+        "roadId": "M235",
+        "chordM": 161.9,
+        "maxSagM": 19.2,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M239",
+        "chordM": 330.5,
+        "maxSagM": 51.0,
+        "sagRatio": 0.15
+      },
+      {
+        "roadId": "M242",
+        "chordM": 189.6,
+        "maxSagM": 24.5,
+        "sagRatio": 0.13
+      },
+      {
+        "roadId": "M245",
+        "chordM": 168.1,
+        "maxSagM": 21.7,
+        "sagRatio": 0.13
+      },
+      {
+        "roadId": "M249",
+        "chordM": 498.6,
+        "maxSagM": 84.3,
+        "sagRatio": 0.17
+      },
+      {
+        "roadId": "M250",
+        "chordM": 222.5,
+        "maxSagM": 20.8,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M253",
+        "chordM": 139.0,
+        "maxSagM": 7.5,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M255",
+        "chordM": 193.7,
+        "maxSagM": 11.5,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M257",
+        "chordM": 213.8,
+        "maxSagM": 14.8,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M259",
+        "chordM": 268.1,
+        "maxSagM": 27.0,
+        "sagRatio": 0.1
+      },
+      {
+        "roadId": "M262",
+        "chordM": 255.7,
+        "maxSagM": 30.4,
+        "sagRatio": 0.12
+      },
+      {
+        "roadId": "M263",
+        "chordM": 208.0,
+        "maxSagM": 18.3,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M264",
+        "chordM": 329.7,
+        "maxSagM": 57.3,
+        "sagRatio": 0.17
+      },
+      {
+        "roadId": "M273",
+        "chordM": 132.9,
+        "maxSagM": 6.9,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M274",
+        "chordM": 287.5,
+        "maxSagM": 11.5,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M277",
+        "chordM": 311.5,
+        "maxSagM": 25.3,
+        "sagRatio": 0.08
+      },
+      {
+        "roadId": "M278",
+        "chordM": 225.2,
+        "maxSagM": 36.3,
+        "sagRatio": 0.16
+      },
+      {
+        "roadId": "M280",
+        "chordM": 146.1,
+        "maxSagM": 7.9,
+        "sagRatio": 0.05
+      },
+      {
+        "roadId": "M281",
+        "chordM": 228.1,
+        "maxSagM": 17.5,
+        "sagRatio": 0.08
+      },
+      {
+        "roadId": "M283",
+        "chordM": 421.5,
+        "maxSagM": 36.2,
+        "sagRatio": 0.09
+      },
+      {
+        "roadId": "M284",
+        "chordM": 210.8,
+        "maxSagM": 9.3,
+        "sagRatio": 0.04
+      },
+      {
+        "roadId": "M287",
+        "chordM": 290.7,
+        "maxSagM": 49.9,
+        "sagRatio": 0.17
+      },
+      {
+        "roadId": "M288",
+        "chordM": 138.1,
+        "maxSagM": 18.9,
+        "sagRatio": 0.14
+      },
+      {
+        "roadId": "M292",
+        "chordM": 179.4,
+        "maxSagM": 10.6,
+        "sagRatio": 0.06
+      },
+      {
+        "roadId": "M295",
+        "chordM": 444.9,
+        "maxSagM": 127.0,
+        "sagRatio": 0.29
+      },
+      {
+        "roadId": "M298",
+        "chordM": 158.8,
+        "maxSagM": 10.3,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M300",
+        "chordM": 551.3,
+        "maxSagM": 35.9,
+        "sagRatio": 0.07
+      },
+      {
+        "roadId": "M303",
+        "chordM": 152.3,
+        "maxSagM": 8.8,
+        "sagRatio": 0.06
+      }
+    ],
+    "P19A": [
+      {
+        "roadId": "M238",
+        "dMinM": 23.7,
+        "dMaxM": 162.6,
+        "swingM": 138.9,
+        "reversals": 4,
+        "parallel": 0.66,
+        "spanM": 1365,
+        "coarseRange": "70.5~199.5m",
+        "center": [
+          -1875.4,
+          1126.5
+        ],
+        "reason": "M238 精确山湖净距 23.7~162.6m (摆幅 138.9m, 4次折返, 平行度 0.66)"
+      },
+      {
+        "roadId": "M60",
+        "dMinM": 23.7,
+        "dMaxM": 149.8,
+        "swingM": 126.1,
+        "reversals": 0,
+        "parallel": 0.58,
+        "spanM": 435,
+        "coarseRange": "70.5~223.0m",
+        "center": [
+          -1358.8,
+          934.3
+        ],
+        "reason": "M60 精确山湖净距 23.7~149.8m (摆幅 126.1m, 0次折返, 平行度 0.58)"
+      },
+      {
+        "roadId": "M300",
+        "dMinM": 50.2,
+        "dMaxM": 169.6,
+        "swingM": 119.3,
+        "reversals": 1,
+        "parallel": 0.56,
+        "spanM": 690,
+        "coarseRange": "70.5~199.5m",
+        "center": [
+          577.7,
+          781.7
+        ],
+        "reason": "M300 精确山湖净距 50.2~169.6m (摆幅 119.3m, 1次折返, 平行度 0.56)"
+      },
+      {
+        "roadId": "M224",
+        "dMinM": 11.8,
+        "dMaxM": 117.2,
+        "swingM": 105.4,
+        "reversals": 3,
+        "parallel": 0.56,
+        "spanM": 465,
+        "coarseRange": "70.5~157.7m",
+        "center": [
+          1549.1,
+          1574.5
+        ],
+        "reason": "M224 精确山湖净距 11.8~117.2m (摆幅 105.4m, 3次折返, 平行度 0.56)"
+      },
+      {
+        "roadId": "M57",
+        "dMinM": 48.8,
+        "dMaxM": 149.8,
+        "swingM": 101.0,
+        "reversals": 0,
+        "parallel": 0.58,
+        "spanM": 345,
+        "coarseRange": "70.5~223.0m",
+        "center": [
+          -1337.3,
+          795.0
+        ],
+        "reason": "M57 精确山湖净距 48.8~149.8m (摆幅 101.0m, 0次折返, 平行度 0.58)"
+      },
+      {
+        "roadId": "M119",
+        "dMinM": 23.7,
+        "dMaxM": 121.9,
+        "swingM": 98.3,
+        "reversals": 0,
+        "parallel": 0.57,
+        "spanM": 375,
+        "coarseRange": "70.5~157.7m",
+        "center": [
+          2238.1,
+          -299.5
+        ],
+        "reason": "M119 精确山湖净距 23.7~121.9m (摆幅 98.3m, 0次折返, 平行度 0.57)"
+      },
+      {
+        "roadId": "M283",
+        "dMinM": 18.7,
+        "dMaxM": 112.4,
+        "swingM": 93.6,
+        "reversals": 1,
+        "parallel": 0.58,
+        "spanM": 405,
+        "coarseRange": "70.5~141.1m",
+        "center": [
+          -1656.4,
+          18.4
+        ],
+        "reason": "M283 精确山湖净距 18.7~112.4m (摆幅 93.6m, 1次折返, 平行度 0.58)"
+      },
+      {
+        "roadId": "M145",
+        "dMinM": 41.9,
+        "dMaxM": 135.0,
+        "swingM": 93.2,
+        "reversals": 3,
+        "parallel": 0.68,
+        "spanM": 870,
+        "coarseRange": "70.5~157.7m",
+        "center": [
+          500.9,
+          1860.9
+        ],
+        "reason": "M145 精确山湖净距 41.9~135.0m (摆幅 93.2m, 3次折返, 平行度 0.68)"
+      },
+      {
+        "roadId": "M2",
+        "dMinM": 8.4,
+        "dMaxM": 100.8,
+        "swingM": 92.5,
+        "reversals": 0,
+        "parallel": 0.62,
+        "spanM": 375,
+        "coarseRange": "0.0~157.7m",
+        "center": [
+          -28.3,
+          -1071.7
+        ],
+        "reason": "M2 精确山湖净距 8.4~100.8m (摆幅 92.5m, 0次折返, 平行度 0.62)"
+      },
+      {
+        "roadId": "M183",
+        "dMinM": 41.9,
+        "dMaxM": 123.7,
+        "swingM": 81.8,
+        "reversals": 2,
+        "parallel": 0.59,
+        "spanM": 735,
+        "coarseRange": "70.5~199.5m",
+        "center": [
+          2299.0,
+          -1057.4
+        ],
+        "reason": "M183 精确山湖净距 41.9~123.7m (摆幅 81.8m, 2次折返, 平行度 0.59)"
+      },
+      {
+        "roadId": "M225",
+        "dMinM": 8.4,
+        "dMaxM": 86.2,
+        "swingM": 77.9,
+        "reversals": 3,
+        "parallel": 0.6,
+        "spanM": 645,
+        "coarseRange": "70.5~99.7m",
+        "center": [
+          1937.2,
+          1567.7
+        ],
+        "reason": "M225 精确山湖净距 8.4~86.2m (摆幅 77.9m, 3次折返, 平行度 0.6)"
+      },
+      {
+        "roadId": "M37",
+        "dMinM": 42.7,
+        "dMaxM": 112.7,
+        "swingM": 70.0,
+        "reversals": 2,
+        "parallel": 0.68,
+        "spanM": 645,
+        "coarseRange": "99.7~157.7m",
+        "center": [
+          -101.4,
+          -1517.9
+        ],
+        "reason": "M37 精确山湖净距 42.7~112.7m (摆幅 70.0m, 2次折返, 平行度 0.68)"
+      },
+      {
+        "roadId": "M185",
+        "dMinM": 41.9,
+        "dMaxM": 110.2,
+        "swingM": 68.3,
+        "reversals": 3,
+        "parallel": 0.66,
+        "spanM": 810,
+        "coarseRange": "70.5~157.7m",
+        "center": [
+          2774.5,
+          -1295.2
+        ],
+        "reason": "M185 精确山湖净距 41.9~110.2m (摆幅 68.3m, 3次折返, 平行度 0.66)"
+      },
+      {
+        "roadId": "M301",
+        "dMinM": 11.8,
+        "dMaxM": 72.0,
+        "swingM": 60.2,
+        "reversals": 3,
+        "parallel": 0.78,
+        "spanM": 1230,
+        "coarseRange": "0.0~141.1m",
+        "center": [
+          1551.9,
+          707.5
+        ],
+        "reason": "M301 精确山湖净距 11.8~72.0m (摆幅 60.2m, 3次折返, 平行度 0.78)"
+      },
+      {
+        "roadId": "M295",
+        "dMinM": 8.4,
+        "dMaxM": 67.0,
+        "swingM": 58.6,
+        "reversals": 1,
+        "parallel": 0.79,
+        "spanM": 600,
+        "coarseRange": "0.0~141.1m",
+        "center": [
+          -1666.0,
+          515.0
+        ],
+        "reason": "M295 精确山湖净距 8.4~67.0m (摆幅 58.6m, 1次折返, 平行度 0.79)"
+      },
+      {
+        "roadId": "M179",
+        "dMinM": 26.5,
+        "dMaxM": 82.5,
+        "swingM": 56.0,
+        "reversals": 1,
+        "parallel": 0.67,
+        "spanM": 480,
+        "coarseRange": "70.5~157.7m",
+        "center": [
+          1714.8,
+          -992.9
+        ],
+        "reason": "M179 精确山湖净距 26.5~82.5m (摆幅 56.0m, 1次折返, 平行度 0.67)"
+      },
+      {
+        "roadId": "M28",
+        "dMinM": 37.5,
+        "dMaxM": 89.0,
+        "swingM": 51.6,
+        "reversals": 2,
+        "parallel": 0.75,
+        "spanM": 645,
+        "coarseRange": "70.5~141.1m",
+        "center": [
+          616.7,
+          -1616.2
+        ],
+        "reason": "M28 精确山湖净距 37.5~89.0m (摆幅 51.6m, 2次折返, 平行度 0.75)"
+      },
+      {
+        "roadId": "M127",
+        "dMinM": 58.6,
+        "dMaxM": 109.2,
+        "swingM": 50.6,
+        "reversals": 1,
+        "parallel": 0.71,
+        "spanM": 330,
+        "coarseRange": "141.1~211.6m",
+        "center": [
+          534.0,
+          -1168.8
+        ],
+        "reason": "M127 精确山湖净距 58.6~109.2m (摆幅 50.6m, 1次折返, 平行度 0.71)"
+      }
+    ],
+    "P19B_true": [
+      {
+        "roadId": "M40",
+        "errThetaDeg": 36.2,
+        "errLocalGridDeg": 35.7,
+        "localCoh": 0.52,
+        "chordThetaDeg": 38.0,
+        "lenM": 180.9,
+        "center": [
+          -809.3,
+          -1540.8
+        ],
+        "reason": "M40 同时偏离张量场(36.2°)与周边街区网格(35.7°)"
+      },
+      {
+        "roadId": "M214",
+        "errThetaDeg": 32.7,
+        "errLocalGridDeg": 37.2,
+        "localCoh": 0.97,
+        "chordThetaDeg": 28.6,
+        "lenM": 146.8,
+        "center": [
+          -992.8,
+          2164.1
+        ],
+        "reason": "M214 同时偏离张量场(32.7°)与周边街区网格(37.2°)"
+      },
+      {
+        "roadId": "M176",
+        "errThetaDeg": 39.9,
+        "errLocalGridDeg": 27.5,
+        "localCoh": 0.42,
+        "chordThetaDeg": 42.8,
+        "lenM": 233.7,
+        "center": [
+          1066.4,
+          -1042.1
+        ],
+        "reason": "M176 同时偏离张量场(39.9°)与周边街区网格(27.5°)"
+      },
+      {
+        "roadId": "M288",
+        "errThetaDeg": 25.4,
+        "errLocalGridDeg": 32.0,
+        "localCoh": 0.46,
+        "chordThetaDeg": 22.4,
+        "lenM": 144.8,
+        "center": [
+          184.6,
+          -754.8
+        ],
+        "reason": "M288 同时偏离张量场(25.4°)与周边街区网格(32.0°)"
+      },
+      {
+        "roadId": "M123",
+        "errThetaDeg": 37.5,
+        "errLocalGridDeg": 25.7,
+        "localCoh": 0.48,
+        "chordThetaDeg": 39.8,
+        "lenM": 119.5,
+        "center": [
+          1519.8,
+          -534.7
+        ],
+        "reason": "M123 同时偏离张量场(37.5°)与周边街区网格(25.7°)"
+      },
+      {
+        "roadId": "M259",
+        "errThetaDeg": 28.4,
+        "errLocalGridDeg": 30.0,
+        "localCoh": 0.49,
+        "chordThetaDeg": 39.0,
+        "lenM": 277.6,
+        "center": [
+          360.6,
+          533.0
+        ],
+        "reason": "M259 同时偏离张量场(28.4°)与周边街区网格(30.0°)"
+      },
+      {
+        "roadId": "M35",
+        "errThetaDeg": 28.1,
+        "errLocalGridDeg": 29.6,
+        "localCoh": 0.6,
+        "chordThetaDeg": 43.0,
+        "lenM": 206.8,
+        "center": [
+          -502.3,
+          -1665.2
+        ],
+        "reason": "M35 同时偏离张量场(28.1°)与周边街区网格(29.6°)"
+      },
+      {
+        "roadId": "M242",
+        "errThetaDeg": 25.0,
+        "errLocalGridDeg": 29.9,
+        "localCoh": 0.72,
+        "chordThetaDeg": 22.4,
+        "lenM": 197.1,
+        "center": [
+          -602.0,
+          293.0
+        ],
+        "reason": "M242 同时偏离张量场(25.0°)与周边街区网格(29.9°)"
+      },
+      {
+        "roadId": "M112",
+        "errThetaDeg": 22.3,
+        "errLocalGridDeg": 31.1,
+        "localCoh": 0.99,
+        "chordThetaDeg": 14.1,
+        "lenM": 857.6,
+        "center": [
+          1957.3,
+          62.2
+        ],
+        "reason": "M112 同时偏离张量场(22.3°)与周边街区网格(31.1°)"
+      },
+      {
+        "roadId": "M245",
+        "errThetaDeg": 28.3,
+        "errLocalGridDeg": 26.6,
+        "localCoh": 0.58,
+        "chordThetaDeg": 22.7,
+        "lenM": 175.0,
+        "center": [
+          784.5,
+          -219.0
+        ],
+        "reason": "M245 同时偏离张量场(28.3°)与周边街区网格(26.6°)"
+      },
+      {
+        "roadId": "M32",
+        "errThetaDeg": 25.7,
+        "errLocalGridDeg": 27.8,
+        "localCoh": 1.0,
+        "chordThetaDeg": 39.1,
+        "lenM": 491.7,
+        "center": [
+          -215.9,
+          -2446.4
+        ],
+        "reason": "M32 同时偏离张量场(25.7°)与周边街区网格(27.8°)"
+      },
+      {
+        "roadId": "M291",
+        "errThetaDeg": 35.9,
+        "errLocalGridDeg": 22.5,
+        "localCoh": 0.53,
+        "chordThetaDeg": 27.1,
+        "lenM": 106.1,
+        "center": [
+          -531.4,
+          26.4
+        ],
+        "reason": "M291 同时偏离张量场(35.9°)与周边街区网格(22.5°)"
+      },
+      {
+        "roadId": "M246",
+        "errThetaDeg": 31.0,
+        "errLocalGridDeg": 24.6,
+        "localCoh": 0.72,
+        "chordThetaDeg": 31.0,
+        "lenM": 82.8,
+        "center": [
+          660.5,
+          -129.2
+        ],
+        "reason": "M246 同时偏离张量场(31.0°)与周边街区网格(24.6°)"
+      },
+      {
+        "roadId": "M285",
+        "errThetaDeg": 36.2,
+        "errLocalGridDeg": 21.8,
+        "localCoh": 0.5,
+        "chordThetaDeg": 37.0,
+        "lenM": 76.5,
+        "center": [
+          233.7,
+          -678.6
+        ],
+        "reason": "M285 同时偏离张量场(36.2°)与周边街区网格(21.8°)"
+      },
+      {
+        "roadId": "M213",
+        "errThetaDeg": 33.5,
+        "errLocalGridDeg": 22.1,
+        "localCoh": 0.66,
+        "chordThetaDeg": 33.6,
+        "lenM": 219.6,
+        "center": [
+          -845.4,
+          2035.1
+        ],
+        "reason": "M213 同时偏离张量场(33.5°)与周边街区网格(22.1°)"
+      },
+      {
+        "roadId": "M302",
+        "errThetaDeg": 28.3,
+        "errLocalGridDeg": 23.9,
+        "localCoh": 0.81,
+        "chordThetaDeg": 28.1,
+        "lenM": 88.6,
+        "center": [
+          -990.5,
+          1644.8
+        ],
+        "reason": "M302 同时偏离张量场(28.3°)与周边街区网格(23.9°)"
+      },
+      {
+        "roadId": "M74",
+        "errThetaDeg": 34.1,
+        "errLocalGridDeg": 20.3,
+        "localCoh": 0.73,
+        "chordThetaDeg": 41.7,
+        "lenM": 197.4,
+        "center": [
+          -668.2,
+          646.2
+        ],
+        "reason": "M74 同时偏离张量场(34.1°)与周边街区网格(20.3°)"
+      },
+      {
+        "roadId": "M250",
+        "errThetaDeg": 22.6,
+        "errLocalGridDeg": 20.6,
+        "localCoh": 0.56,
+        "chordThetaDeg": 26.7,
+        "lenM": 228.8,
+        "center": [
+          1636.4,
+          -1479.4
+        ],
+        "reason": "M250 同时偏离张量场(22.6°)与周边街区网格(20.6°)"
+      },
+      {
+        "roadId": "M117",
+        "errThetaDeg": 18.9,
+        "errLocalGridDeg": 21.7,
+        "localCoh": 0.82,
+        "chordThetaDeg": 20.2,
+        "lenM": 313.1,
+        "center": [
+          1652.1,
+          -608.8
+        ],
+        "reason": "M117 同时偏离张量场(18.9°)与周边街区网格(21.7°)"
+      },
+      {
+        "roadId": "M108",
+        "errThetaDeg": 18.1,
+        "errLocalGridDeg": 21.9,
+        "localCoh": 0.6,
+        "chordThetaDeg": 12.5,
+        "lenM": 140.2,
+        "center": [
+          -567.3,
+          -1339.5
+        ],
+        "reason": "M108 同时偏离张量场(18.1°)与周边街区网格(21.9°)"
+      }
+    ],
+    "P19B_mid_drift": [
+      {
+        "roadId": "M287",
+        "chordThetaDeg": 2.2,
+        "segThetaDeg": 26.5,
+        "errLocalGridDeg": 17.6,
+        "lenM": 311.1,
+        "center": [
+          308.6,
+          -561.4
+        ],
+        "reason": "M287 起终点弦向顺应张量(2.2°)，但中段跑偏至 26.5°"
+      },
+      {
+        "roadId": "M60",
+        "chordThetaDeg": 2.7,
+        "segThetaDeg": 25.1,
+        "errLocalGridDeg": 15.0,
+        "lenM": 369.3,
+        "center": [
+          -1358.8,
+          934.3
+        ],
+        "reason": "M60 起终点弦向顺应张量(2.7°)，但中段跑偏至 25.1°"
+      },
+      {
+        "roadId": "M210",
+        "chordThetaDeg": 1.5,
+        "segThetaDeg": 19.2,
+        "errLocalGridDeg": 5.5,
+        "lenM": 316.7,
+        "center": [
+          -759.8,
+          350.0
+        ],
+        "reason": "M210 起终点弦向顺应张量(1.5°)，但中段跑偏至 19.2°"
+      },
+      {
+        "roadId": "M257",
+        "chordThetaDeg": 11.6,
+        "segThetaDeg": 28.4,
+        "errLocalGridDeg": 11.1,
+        "lenM": 217.8,
+        "center": [
+          484.9,
+          287.3
+        ],
+        "reason": "M257 起终点弦向顺应张量(11.6°)，但中段跑偏至 28.4°"
+      },
+      {
+        "roadId": "M264",
+        "chordThetaDeg": 8.3,
+        "segThetaDeg": 24.7,
+        "errLocalGridDeg": 15.2,
+        "lenM": 352.4,
+        "center": [
+          -647.1,
+          -734.5
+        ],
+        "reason": "M264 起终点弦向顺应张量(8.3°)，但中段跑偏至 24.7°"
+      },
+      {
+        "roadId": "M75",
+        "chordThetaDeg": 13.6,
+        "segThetaDeg": 29.5,
+        "errLocalGridDeg": 18.3,
+        "lenM": 167.9,
+        "center": [
+          -672.9,
+          507.9
+        ],
+        "reason": "M75 起终点弦向顺应张量(13.6°)，但中段跑偏至 29.5°"
+      },
+      {
+        "roadId": "M283",
+        "chordThetaDeg": 2.3,
+        "segThetaDeg": 17.6,
+        "errLocalGridDeg": 13.4,
+        "lenM": 428.6,
+        "center": [
+          -1656.4,
+          18.4
+        ],
+        "reason": "M283 起终点弦向顺应张量(2.3°)，但中段跑偏至 17.6°"
+      },
+      {
+        "roadId": "M261",
+        "chordThetaDeg": 19.0,
+        "segThetaDeg": 31.9,
+        "errLocalGridDeg": 19.1,
+        "lenM": 65.4,
+        "center": [
+          49.5,
+          932.1
+        ],
+        "reason": "M261 起终点弦向顺应张量(19.0°)，但中段跑偏至 31.9°"
+      },
+      {
+        "roadId": "M18",
+        "chordThetaDeg": 10.3,
+        "segThetaDeg": 23.0,
+        "errLocalGridDeg": 17.7,
+        "lenM": 378.8,
+        "center": [
+          761.8,
+          232.2
+        ],
+        "reason": "M18 起终点弦向顺应张量(10.3°)，但中段跑偏至 23.0°"
+      },
+      {
+        "roadId": "M141",
+        "chordThetaDeg": 7.8,
+        "segThetaDeg": 19.5,
+        "errLocalGridDeg": -1.0,
+        "lenM": 429.7,
+        "center": [
+          413.1,
+          2341.6
+        ],
+        "reason": "M141 起终点弦向顺应张量(7.8°)，但中段跑偏至 19.5°"
+      },
+      {
+        "roadId": "M284",
+        "chordThetaDeg": 22.9,
+        "segThetaDeg": 34.4,
+        "errLocalGridDeg": 11.9,
+        "lenM": 212.0,
+        "center": [
+          107.8,
+          -617.4
+        ],
+        "reason": "M284 起终点弦向顺应张量(22.9°)，但中段跑偏至 34.4°"
+      },
+      {
+        "roadId": "M125",
+        "chordThetaDeg": 10.4,
+        "segThetaDeg": 20.2,
+        "errLocalGridDeg": 1.1,
+        "lenM": 168.0,
+        "center": [
+          1166.6,
+          -461.4
+        ],
+        "reason": "M125 起终点弦向顺应张量(10.4°)，但中段跑偏至 20.2°"
+      },
+      {
+        "roadId": "M291",
+        "chordThetaDeg": 27.1,
+        "segThetaDeg": 35.9,
+        "errLocalGridDeg": 22.5,
+        "lenM": 106.1,
+        "center": [
+          -531.4,
+          26.4
+        ],
+        "reason": "M291 起终点弦向顺应张量(27.1°)，但中段跑偏至 35.9°"
+      },
+      {
+        "roadId": "M112",
+        "chordThetaDeg": 14.1,
+        "segThetaDeg": 22.3,
+        "errLocalGridDeg": 31.1,
+        "lenM": 857.6,
+        "center": [
+          1957.3,
+          62.2
+        ],
+        "reason": "M112 起终点弦向顺应张量(14.1°)，但中段跑偏至 22.3°"
+      },
+      {
+        "roadId": "M207",
+        "chordThetaDeg": 11.2,
+        "segThetaDeg": 19.4,
+        "errLocalGridDeg": 7.1,
+        "lenM": 168.1,
+        "center": [
+          891.3,
+          1486.4
+        ],
+        "reason": "M207 起终点弦向顺应张量(11.2°)，但中段跑偏至 19.4°"
+      }
+    ],
+    "P19B_false_alarm_exempt": [
+      {
+        "roadId": "M219",
+        "errThetaDeg": 39.4,
+        "errLocalGridDeg": 4.2,
+        "localCoh": 0.7,
+        "lenM": 302.5,
+        "center": [
+          1438.1,
+          1784.4
+        ],
+        "reason": "M219 与周边真实街区贴合度 4.2° (极佳! 仅因全局THETA不同源被外参误报 39.4°)"
+      },
+      {
+        "roadId": "M251",
+        "errThetaDeg": 38.9,
+        "errLocalGridDeg": 5.3,
+        "localCoh": 0.61,
+        "lenM": 126.4,
+        "center": [
+          646.9,
+          418.4
+        ],
+        "reason": "M251 与周边真实街区贴合度 5.3° (极佳! 仅因全局THETA不同源被外参误报 38.9°)"
+      },
+      {
+        "roadId": "M67",
+        "errThetaDeg": 38.5,
+        "errLocalGridDeg": 9.9,
+        "localCoh": 0.94,
+        "lenM": 183.2,
+        "center": [
+          -745.8,
+          856.9
+        ],
+        "reason": "M67 与周边真实街区贴合度 9.9° (极佳! 仅因全局THETA不同源被外参误报 38.5°)"
+      },
+      {
+        "roadId": "M247",
+        "errThetaDeg": 38.2,
+        "errLocalGridDeg": 4.2,
+        "localCoh": 0.85,
+        "lenM": 151.6,
+        "center": [
+          464.2,
+          -495.7
+        ],
+        "reason": "M247 与周边真实街区贴合度 4.2° (极佳! 仅因全局THETA不同源被外参误报 38.2°)"
+      },
+      {
+        "roadId": "M218",
+        "errThetaDeg": 38.1,
+        "errLocalGridDeg": 1.2,
+        "localCoh": 0.82,
+        "lenM": 245.1,
+        "center": [
+          1625.2,
+          1872.5
+        ],
+        "reason": "M218 与周边真实街区贴合度 1.2° (极佳! 仅因全局THETA不同源被外参误报 38.1°)"
+      },
+      {
+        "roadId": "M268",
+        "errThetaDeg": 37.6,
+        "errLocalGridDeg": 6.6,
+        "localCoh": 0.64,
+        "lenM": 224.0,
+        "center": [
+          -462.1,
+          -510.3
+        ],
+        "reason": "M268 与周边真实街区贴合度 6.6° (极佳! 仅因全局THETA不同源被外参误报 37.6°)"
+      },
+      {
+        "roadId": "M216",
+        "errThetaDeg": 36.8,
+        "errLocalGridDeg": 6.1,
+        "localCoh": 0.94,
+        "lenM": 1001.5,
+        "center": [
+          -457.8,
+          2359.4
+        ],
+        "reason": "M216 与周边真实街区贴合度 6.1° (极佳! 仅因全局THETA不同源被外参误报 36.8°)"
+      },
+      {
+        "roadId": "M68",
+        "errThetaDeg": 36.5,
+        "errLocalGridDeg": 5.7,
+        "localCoh": 0.9,
+        "lenM": 336.0,
+        "center": [
+          -898.3,
+          1005.9
+        ],
+        "reason": "M68 与周边真实街区贴合度 5.7° (极佳! 仅因全局THETA不同源被外参误报 36.5°)"
+      },
+      {
+        "roadId": "M76",
+        "errThetaDeg": 36.2,
+        "errLocalGridDeg": 3.6,
+        "localCoh": 0.72,
+        "lenM": 236.6,
+        "center": [
+          -485.3,
+          772.6
+        ],
+        "reason": "M76 与周边真实街区贴合度 3.6° (极佳! 仅因全局THETA不同源被外参误报 36.2°)"
+      },
+      {
+        "roadId": "M252",
+        "errThetaDeg": 35.2,
+        "errLocalGridDeg": 12.8,
+        "localCoh": 0.52,
+        "lenM": 181.5,
+        "center": [
+          814.7,
+          413.6
+        ],
+        "reason": "M252 与周边真实街区贴合度 12.8° (极佳! 仅因全局THETA不同源被外参误报 35.2°)"
+      },
+      {
+        "roadId": "M284",
+        "errThetaDeg": 34.4,
+        "errLocalGridDeg": 11.9,
+        "localCoh": 0.61,
+        "lenM": 212.0,
+        "center": [
+          107.8,
+          -617.4
+        ],
+        "reason": "M284 与周边真实街区贴合度 11.9° (极佳! 仅因全局THETA不同源被外参误报 34.4°)"
+      },
+      {
+        "roadId": "M73",
+        "errThetaDeg": 33.6,
+        "errLocalGridDeg": 2.7,
+        "localCoh": 0.91,
+        "lenM": 543.7,
+        "center": [
+          -767.3,
+          1148.5
+        ],
+        "reason": "M73 与周边真实街区贴合度 2.7° (极佳! 仅因全局THETA不同源被外参误报 33.6°)"
+      },
+      {
+        "roadId": "M286",
+        "errThetaDeg": 32.5,
+        "errLocalGridDeg": 11.0,
+        "localCoh": 0.52,
+        "lenM": 120.9,
+        "center": [
+          160.4,
+          -704.4
+        ],
+        "reason": "M286 与周边真实街区贴合度 11.0° (极佳! 仅因全局THETA不同源被外参误报 32.5°)"
+      },
+      {
+        "roadId": "M265",
+        "errThetaDeg": 32.1,
+        "errLocalGridDeg": 4.3,
+        "localCoh": 0.66,
+        "lenM": 114.3,
+        "center": [
+          -581.6,
+          -551.5
+        ],
+        "reason": "M265 与周边真实街区贴合度 4.3° (极佳! 仅因全局THETA不同源被外参误报 32.1°)"
+      },
+      {
+        "roadId": "M126",
+        "errThetaDeg": 31.9,
+        "errLocalGridDeg": 4.2,
+        "localCoh": 0.78,
+        "lenM": 140.0,
+        "center": [
+          1298.9,
+          -358.2
+        ],
+        "reason": "M126 与周边真实街区贴合度 4.2° (极佳! 仅因全局THETA不同源被外参误报 31.9°)"
+      },
+      {
+        "roadId": "M24",
+        "errThetaDeg": 31.6,
+        "errLocalGridDeg": 11.0,
+        "localCoh": 0.89,
+        "lenM": 376.5,
+        "center": [
+          -78.2,
+          -2113.3
+        ],
+        "reason": "M24 与周边真实街区贴合度 11.0° (极佳! 仅因全局THETA不同源被外参误报 31.6°)"
+      },
+      {
+        "roadId": "M263",
+        "errThetaDeg": 31.1,
+        "errLocalGridDeg": 5.7,
+        "localCoh": 0.6,
+        "lenM": 212.8,
+        "center": [
+          57.8,
+          1065.7
+        ],
+        "reason": "M263 与周边真实街区贴合度 5.7° (极佳! 仅因全局THETA不同源被外参误报 31.1°)"
+      },
+      {
+        "roadId": "M89",
+        "errThetaDeg": 31.0,
+        "errLocalGridDeg": 12.0,
+        "localCoh": 0.54,
+        "lenM": 199.1,
+        "center": [
+          466.3,
+          -662.5
+        ],
+        "reason": "M89 与周边真实街区贴合度 12.0° (极佳! 仅因全局THETA不同源被外参误报 31.0°)"
+      },
+      {
+        "roadId": "M168",
+        "errThetaDeg": 30.5,
+        "errLocalGridDeg": 7.9,
+        "localCoh": 0.67,
+        "lenM": 264.9,
+        "center": [
+          -205.9,
+          713.3
+        ],
+        "reason": "M168 与周边真实街区贴合度 7.9° (极佳! 仅因全局THETA不同源被外参误报 30.5°)"
+      },
+      {
+        "roadId": "M254",
+        "errThetaDeg": 30.3,
+        "errLocalGridDeg": 10.4,
+        "localCoh": 0.63,
+        "lenM": 108.7,
+        "center": [
+          595.7,
+          353.0
+        ],
+        "reason": "M254 与周边真实街区贴合度 10.4° (极佳! 仅因全局THETA不同源被外参误报 30.3°)"
+      },
+      {
+        "roadId": "M280",
+        "errThetaDeg": 30.2,
+        "errLocalGridDeg": 8.9,
+        "localCoh": 0.57,
+        "lenM": 147.5,
+        "center": [
+          -625.8,
+          -76.3
+        ],
+        "reason": "M280 与周边真实街区贴合度 8.9° (极佳! 仅因全局THETA不同源被外参误报 30.2°)"
+      },
+      {
+        "roadId": "M66",
+        "errThetaDeg": 30.0,
+        "errLocalGridDeg": 3.9,
+        "localCoh": 0.71,
+        "lenM": 280.1,
+        "center": [
+          -1038.7,
+          982.9
+        ],
+        "reason": "M66 与周边真实街区贴合度 3.9° (极佳! 仅因全局THETA不同源被外参误报 30.0°)"
+      },
+      {
+        "roadId": "M122",
+        "errThetaDeg": 29.6,
+        "errLocalGridDeg": 12.1,
+        "localCoh": 0.78,
+        "lenM": 118.5,
+        "center": [
+          1508.9,
+          -676.7
+        ],
+        "reason": "M122 与周边真实街区贴合度 12.1° (极佳! 仅因全局THETA不同源被外参误报 29.6°)"
+      },
+      {
+        "roadId": "M102",
+        "errThetaDeg": 29.2,
+        "errLocalGridDeg": 1.9,
+        "localCoh": 0.65,
+        "lenM": 329.1,
+        "center": [
+          1161.4,
+          -260.3
+        ],
+        "reason": "M102 与周边真实街区贴合度 1.9° (极佳! 仅因全局THETA不同源被外参误报 29.2°)"
+      },
+      {
+        "roadId": "M227",
+        "errThetaDeg": 29.2,
+        "errLocalGridDeg": 9.3,
+        "localCoh": 0.6,
+        "lenM": 230.4,
+        "center": [
+          1347.0,
+          -1377.4
+        ],
+        "reason": "M227 与周边真实街区贴合度 9.3° (极佳! 仅因全局THETA不同源被外参误报 29.2°)"
+      },
+      {
+        "roadId": "M72",
+        "errThetaDeg": 29.1,
+        "errLocalGridDeg": 3.2,
+        "localCoh": 0.85,
+        "lenM": 184.4,
+        "center": [
+          -647.3,
+          775.9
+        ],
+        "reason": "M72 与周边真实街区贴合度 3.2° (极佳! 仅因全局THETA不同源被外参误报 29.1°)"
+      },
+      {
+        "roadId": "M23",
+        "errThetaDeg": 28.9,
+        "errLocalGridDeg": 11.2,
+        "localCoh": 0.78,
+        "lenM": 355.6,
+        "center": [
+          -224.1,
+          -1842.3
+        ],
+        "reason": "M23 与周边真实街区贴合度 11.2° (极佳! 仅因全局THETA不同源被外参误报 28.9°)"
+      },
+      {
+        "roadId": "M257",
+        "errThetaDeg": 28.4,
+        "errLocalGridDeg": 11.1,
+        "localCoh": 0.57,
+        "lenM": 217.8,
+        "center": [
+          484.9,
+          287.3
+        ],
+        "reason": "M257 与周边真实街区贴合度 11.1° (极佳! 仅因全局THETA不同源被外参误报 28.4°)"
+      },
+      {
+        "roadId": "M266",
+        "errThetaDeg": 28.4,
+        "errLocalGridDeg": 2.9,
+        "localCoh": 0.7,
+        "lenM": 229.0,
+        "center": [
+          -717.7,
+          -575.0
+        ],
+        "reason": "M266 与周边真实街区贴合度 2.9° (极佳! 仅因全局THETA不同源被外参误报 28.4°)"
+      },
+      {
+        "roadId": "M70",
+        "errThetaDeg": 28.0,
+        "errLocalGridDeg": 7.9,
+        "localCoh": 0.7,
+        "lenM": 110.8,
+        "center": [
+          -1014.4,
+          1135.0
+        ],
+        "reason": "M70 与周边真实街区贴合度 7.9° (极佳! 仅因全局THETA不同源被外参误报 28.0°)"
+      }
+    ],
+    "P20": [
+      {
+        "roadId": "M295",
+        "vidx": 5,
+        "pt": [
+          -1642.0,
+          582.0
+        ],
+        "maxSingleDeg": 32.2,
+        "cornerNetDeg": 79.3,
+        "cornerSpanM": 129.6,
+        "sdfM": 53.6,
+        "lenM": 541.1,
+        "kind": "山尖/山脚大转角(拆分或大半径绕行)",
+        "reason": "M295 单点折角 32.2° / 129.6m内累计转 79.3° -> 山尖/山脚大转角(拆分或大半径绕行)"
+      },
+      {
+        "roadId": "M136",
+        "vidx": 8,
+        "pt": [
+          -45.0,
+          -1434.0
+        ],
+        "maxSingleDeg": 21.3,
+        "cornerNetDeg": 80.0,
+        "cornerSpanM": 144.9,
+        "sdfM": 8.4,
+        "lenM": 409.8,
+        "kind": "山尖/山脚大转角(拆分或大半径绕行)",
+        "reason": "M136 单点折角 21.3° / 144.9m内累计转 80.0° -> 山尖/山脚大转角(拆分或大半径绕行)"
+      }
+    ],
+    "through_corridors_top40": [
+      {
+        "id": "TC58",
+        "roads": [
+          "M139",
+          "M140",
+          "M143",
+          "M149",
+          "M153",
+          "M157",
+          "M163",
+          "M166",
+          "M169"
+        ],
+        "count": 9,
+        "lenM": 2452.1
+      },
+      {
+        "id": "TC2",
+        "roads": [
+          "M136",
+          "M29",
+          "M28",
+          "M130",
+          "M129",
+          "M127",
+          "M7",
+          "M3",
+          "M2"
+        ],
+        "count": 9,
+        "lenM": 2429.8
+      },
+      {
+        "id": "TC44",
+        "roads": [
+          "M101",
+          "M100",
+          "M102",
+          "M121",
+          "M117",
+          "M114",
+          "M112",
+          "M111"
+        ],
+        "count": 8,
+        "lenM": 2850.4
+      },
+      {
+        "id": "TC36",
+        "roads": [
+          "M128",
+          "M83",
+          "M81",
+          "M87",
+          "M181",
+          "M184",
+          "M229"
+        ],
+        "count": 7,
+        "lenM": 1746.5
+      },
+      {
+        "id": "TC10",
+        "roads": [
+          "M299",
+          "M18",
+          "M17",
+          "M95",
+          "M301",
+          "M226"
+        ],
+        "count": 6,
+        "lenM": 3367.7
+      },
+      {
+        "id": "TC33",
+        "roads": [
+          "M211",
+          "M78",
+          "M73",
+          "M72",
+          "M77",
+          "M171"
+        ],
+        "count": 6,
+        "lenM": 1964.7
+      },
+      {
+        "id": "TC99",
+        "roads": [
+          "M264",
+          "M265",
+          "M267",
+          "M270",
+          "M292",
+          "M291"
+        ],
+        "count": 6,
+        "lenM": 1033.9
+      },
+      {
+        "id": "TC14",
+        "roads": [
+          "M26",
+          "M187",
+          "M191",
+          "M194",
+          "M197"
+        ],
+        "count": 5,
+        "lenM": 2121.9
+      },
+      {
+        "id": "TC11",
+        "roads": [
+          "M20",
+          "M23",
+          "M30",
+          "M34",
+          "M38"
+        ],
+        "count": 5,
+        "lenM": 2062.2
+      },
+      {
+        "id": "TC61",
+        "roads": [
+          "M207",
+          "M203",
+          "M201",
+          "M146",
+          "M145"
+        ],
+        "count": 5,
+        "lenM": 1919.3
+      },
+      {
+        "id": "TC64",
+        "roads": [
+          "M212",
+          "M161",
+          "M155",
+          "M154",
+          "M159"
+        ],
+        "count": 5,
+        "lenM": 1246.3
+      },
+      {
+        "id": "TC67",
+        "roads": [
+          "M173",
+          "M168",
+          "M167",
+          "M172",
+          "M210"
+        ],
+        "count": 5,
+        "lenM": 1129.4
+      },
+      {
+        "id": "TC31",
+        "roads": [
+          "M241",
+          "M209",
+          "M75",
+          "M69",
+          "M68"
+        ],
+        "count": 5,
+        "lenM": 1079.8
+      },
+      {
+        "id": "TC27",
+        "roads": [
+          "M57",
+          "M55",
+          "M59",
+          "M64",
+          "M67"
+        ],
+        "count": 5,
+        "lenM": 815.4
+      },
+      {
+        "id": "TC16",
+        "roads": [
+          "M193",
+          "M190",
+          "M33",
+          "M32"
+        ],
+        "count": 4,
+        "lenM": 2145.1
+      },
+      {
+        "id": "TC69",
+        "roads": [
+          "M183",
+          "M179",
+          "M177",
+          "M176"
+        ],
+        "count": 4,
+        "lenM": 1632.9
+      },
+      {
+        "id": "TC17",
+        "roads": [
+          "M35",
+          "M41",
+          "M45",
+          "M230"
+        ],
+        "count": 4,
+        "lenM": 1380.4
+      },
+      {
+        "id": "TC9",
+        "roads": [
+          "M85",
+          "M91",
+          "M15",
+          "M14"
+        ],
+        "count": 4,
+        "lenM": 1340.4
+      },
+      {
+        "id": "TC62",
+        "roads": [
+          "M147",
+          "M152",
+          "M156",
+          "M162"
+        ],
+        "count": 4,
+        "lenM": 1165.2
+      },
+      {
+        "id": "TC54",
+        "roads": [
+          "M131",
+          "M133",
+          "M227",
+          "M228"
+        ],
+        "count": 4,
+        "lenM": 897.5
+      },
+      {
+        "id": "TC97",
+        "roads": [
+          "M289",
+          "M259",
+          "M258",
+          "M257"
+        ],
+        "count": 4,
+        "lenM": 740.2
+      },
+      {
+        "id": "TC41",
+        "roads": [
+          "M96",
+          "M252",
+          "M251",
+          "M253"
+        ],
+        "count": 4,
+        "lenM": 652.2
+      },
+      {
+        "id": "TC38",
+        "roads": [
+          "M90",
+          "M89",
+          "M247",
+          "M248"
+        ],
+        "count": 4,
+        "lenM": 478.8
+      },
+      {
+        "id": "TC80",
+        "roads": [
+          "M205",
+          "M218",
+          "M220"
+        ],
+        "count": 3,
+        "lenM": 1612.0
+      },
+      {
+        "id": "TC23",
+        "roads": [
+          "M51",
+          "M48",
+          "M47"
+        ],
+        "count": 3,
+        "lenM": 1371.9
+      },
+      {
+        "id": "TC59",
+        "roads": [
+          "M148",
+          "M142",
+          "M141"
+        ],
+        "count": 3,
+        "lenM": 1045.6
+      },
+      {
+        "id": "TC76",
+        "roads": [
+          "M196",
+          "M195",
+          "M200"
+        ],
+        "count": 3,
+        "lenM": 980.0
+      },
+      {
+        "id": "TC30",
+        "roads": [
+          "M71",
+          "M66",
+          "M65"
+        ],
+        "count": 3,
+        "lenM": 784.8
+      },
+      {
+        "id": "TC26",
+        "roads": [
+          "M54",
+          "M53",
+          "M79"
+        ],
+        "count": 3,
+        "lenM": 732.5
+      },
+      {
+        "id": "TC82",
+        "roads": [
+          "M214",
+          "M213",
+          "M217"
+        ],
+        "count": 3,
+        "lenM": 715.2
+      },
+      {
+        "id": "TC12",
+        "roads": [
+          "M22",
+          "M21",
+          "M27"
+        ],
+        "count": 3,
+        "lenM": 642.9
+      },
+      {
+        "id": "TC46",
+        "roads": [
+          "M106",
+          "M105",
+          "M108"
+        ],
+        "count": 3,
+        "lenM": 584.4
+      },
+      {
+        "id": "TC98",
+        "roads": [
+          "M262",
+          "M261",
+          "M263"
+        ],
+        "count": 3,
+        "lenM": 544.5
+      },
+      {
+        "id": "TC47",
+        "roads": [
+          "M110",
+          "M233",
+          "M234"
+        ],
+        "count": 3,
+        "lenM": 530.7
+      },
+      {
+        "id": "TC100",
+        "roads": [
+          "M269",
+          "M268",
+          "M272"
+        ],
+        "count": 3,
+        "lenM": 513.2
+      },
+      {
+        "id": "TC89",
+        "roads": [
+          "M236",
+          "M235",
+          "M266"
+        ],
+        "count": 3,
+        "lenM": 500.1
+      },
+      {
+        "id": "TC56",
+        "roads": [
+          "M134",
+          "M135",
+          "M255"
+        ],
+        "count": 3,
+        "lenM": 492.6
+      },
+      {
+        "id": "TC3",
+        "roads": [
+          "M5",
+          "M4",
+          "M10"
+        ],
+        "count": 3,
+        "lenM": 479.7
+      },
+      {
+        "id": "TC40",
+        "roads": [
+          "M93",
+          "M285",
+          "M284"
+        ],
+        "count": 3,
+        "lenM": 453.3
+      },
+      {
+        "id": "TC35",
+        "roads": [
+          "M82",
+          "M80",
+          "M84"
+        ],
+        "count": 3,
+        "lenM": 398.1
+      }
+    ]
+  }
+}
