@@ -1,0 +1,6 @@
+# Era 2 Riveted Steel Coal Hopper Tub Filled with Bituminous Coal
+
+bx_1 = box(1.18, 1.14, 0.56, z0=0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e2_coal/hopper")
+bx_2 = box(1.26, 1.22, 0.1, z0=0.5) | mat("steel_slate", color=(0.40, 0.45, 0.52), metallic=0.48, roughness=0.44) | group("res_e2_coal/hopper")
+_cl_3 = box(0.32, 0.28, 0.26) | rot(26, 38, 14) | mat("charcoal", color=(0.16, 0.17, 0.19), roughness=0.92)
+cl_3 = inst(_cl_3, at=[(0, 0, 0.64), (-0.28, -0.2, 0.6), (0.26, -0.22, 0.6), (-0.22, 0.24, 0.6), (0.24, 0.22, 0.6), (0.02, 0, 0.86)], group="res_e2_coal/coal", name="cl_3")

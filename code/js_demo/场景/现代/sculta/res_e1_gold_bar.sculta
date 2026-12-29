@@ -1,0 +1,15 @@
+# Era 1 Iron-Banded Treasury Chest of Refined Gold Bullion
+
+bx_1 = box(1.14, 0.82, 0.48, z0=0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_gold_bar/chest")
+bx_2 = box(0.08, 0.86, 0.52, z0=0) | move(-0.44, 0, 0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e1_gold_bar/chest")
+bx_3 = box(0.08, 0.86, 0.52, z0=0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e1_gold_bar/chest")
+bx_4 = box(0.08, 0.86, 0.52, z0=0) | move(0.44, 0, 0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e1_gold_bar/chest")
+bx_5 = box(0.24, 0.28, 0.14, z0=0.46) | move(-0.28, -0.18, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")
+bx_6 = box(0.24, 0.28, 0.14, z0=0.46) | move(-0.28, 0.18, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")
+bx_7 = box(0.24, 0.28, 0.14, z0=0.46) | move(0, -0.18, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")
+bx_8 = box(0.24, 0.28, 0.14, z0=0.46) | move(0, 0.18, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")
+bx_9 = box(0.24, 0.28, 0.14, z0=0.46) | move(0.28, -0.18, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")
+bx_10 = box(0.24, 0.28, 0.14, z0=0.46) | move(0.28, 0.18, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")
+bx_11 = box(0.24, 0.28, 0.14, z0=0.6) | move(-0.14, 0, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")
+bx_12 = box(0.24, 0.28, 0.14, z0=0.6) | move(0.14, 0, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")
+bx_13 = box(0.24, 0.28, 0.14, z0=0.74) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e1_gold_bar/gold")

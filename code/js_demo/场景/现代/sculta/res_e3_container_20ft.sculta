@@ -1,0 +1,12 @@
+# Era 3 Corrugated ISO 20ft Intermodal Shipping Container (Detailed)
+
+bx_1 = box(6.06, 2.44, 2.59, z0=0) | mat("ind_blue", color=(0.18, 0.44, 0.72), metallic=0.28, roughness=0.42) | group("res_e3_container_20ft/shell")
+_cr_2 = box(0.14, 0.08, 2.26, z0=0) | mat("clean_blue", color=(0.24, 0.52, 0.78), metallic=0.26, roughness=0.38)
+cr_2 = inst(_cr_2, at=[(-2.65, -1.24, 0.16), (-2.65, 1.24, 0.16), (-2.21, -1.24, 0.16), (-2.21, 1.24, 0.16), (-1.77, -1.24, 0.16), (-1.77, 1.24, 0.16), (-1.33, -1.24, 0.16), (-1.33, 1.24, 0.16), (-0.89, -1.24, 0.16), (-0.89, 1.24, 0.16), (-0.45, -1.24, 0.16), (-0.45, 1.24, 0.16), (-0.01, -1.24, 0.16), (-0.01, 1.24, 0.16), (0.43, -1.24, 0.16), (0.43, 1.24, 0.16), (0.87, -1.24, 0.16), (0.87, 1.24, 0.16), (1.31, -1.24, 0.16), (1.31, 1.24, 0.16), (1.75, -1.24, 0.16), (1.75, 1.24, 0.16), (2.19, -1.24, 0.16), (2.19, 1.24, 0.16), (2.63, -1.24, 0.16), (2.63, 1.24, 0.16)], group="res_e3_container_20ft/ribs", name="cr_2")
+_cn_3 = box(0.22, 0.22, 0.22, z0=0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42)
+cn_3 = inst(_cn_3, at=[(-2.96, -1.16, 0), (-2.96, -1.16, 2.4), (-2.96, 1.16, 0), (-2.96, 1.16, 2.4), (2.96, -1.16, 0), (2.96, -1.16, 2.4), (2.96, 1.16, 0), (2.96, 1.16, 2.4)], group="res_e3_container_20ft/corners", name="cn_3")
+cy_4 = cyl(0.035, 2.32, segs=6, z0=0.14) | move(3.06, -0.42, 0) | mat("alu_silver", color=(0.82, 0.85, 0.89), metallic=0.78, roughness=0.26) | group("res_e3_container_20ft/doors")
+cy_5 = cyl(0.035, 2.32, segs=6, z0=0.14) | move(3.06, -0.14, 0) | mat("alu_silver", color=(0.82, 0.85, 0.89), metallic=0.78, roughness=0.26) | group("res_e3_container_20ft/doors")
+cy_6 = cyl(0.035, 2.32, segs=6, z0=0.14) | move(3.06, 0.14, 0) | mat("alu_silver", color=(0.82, 0.85, 0.89), metallic=0.78, roughness=0.26) | group("res_e3_container_20ft/doors")
+cy_7 = cyl(0.035, 2.32, segs=6, z0=0.14) | move(3.06, 0.42, 0) | mat("alu_silver", color=(0.82, 0.85, 0.89), metallic=0.78, roughness=0.26) | group("res_e3_container_20ft/doors")
+bx_8 = box(2.2, 2.52, 0.42, z0=1.35) | move(-0.4, 0, 0) | mat("clean_white", color=(0.92, 0.94, 0.97), metallic=0.14, roughness=0.32) | group("res_e3_container_20ft/logo")

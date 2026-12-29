@@ -1,0 +1,2474 @@
+{
+  "title": "星纪工厂 · 时代二：纯工业与维多利亚蒸汽时代 49 套 Sculta 建筑与奇观库 (V1.0)",
+  "era": "era2",
+  "style": "Anno 1800 / Victoria 3 / Transport Fever 2 (1850-1910) / Railway Empire 2 / Frostpunk",
+  "scultaVersion": "0.4.7",
+  "humanReferenceHeightM": 1.79,
+  "generatedAt": "2026-12-29 09:53:08",
+  "categories": [
+    {
+      "id": "all",
+      "label": "全部 (63)"
+    },
+    {
+      "id": "wonder",
+      "label": "🏛️ 工业奇观 (5)"
+    },
+    {
+      "id": "res_item",
+      "label": "📦 工业原料产物 (14)"
+    },
+    {
+      "id": "mining",
+      "label": "采矿采石 (4)"
+    },
+    {
+      "id": "energy",
+      "label": "焦化蒸汽火电 (3)"
+    },
+    {
+      "id": "metallurgy",
+      "label": "炼钢铜冶建材 (4)"
+    },
+    {
+      "id": "chemical",
+      "label": "化工军工电灯 (4)"
+    },
+    {
+      "id": "manufacturing",
+      "label": "纺机温室农庄 (5)"
+    },
+    {
+      "id": "rail",
+      "label": "🚂 维多利亚铁路 (7)"
+    },
+    {
+      "id": "port",
+      "label": "⚓ 港口船坞储罐 (5)"
+    },
+    {
+      "id": "civic",
+      "label": "维多利亚市政民居 (8)"
+    },
+    {
+      "id": "entity",
+      "label": "静态车船街景 (4)"
+    }
+  ],
+  "summary": {
+    "totalBuildings": 63,
+    "lod0TotalTris": 122632,
+    "lod1TotalTris": 49436,
+    "lod2TotalTris": 32693,
+    "lod1ReductionPct": 59.7,
+    "lod2ReductionPct": 73.3,
+    "entityRetentionPct": 100.0,
+    "buildingsLod1Ge50": 46,
+    "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
+  },
+  "assets": [
+    {
+      "index": 1,
+      "id": "ind_coal_mine",
+      "name": "深井煤矿提升井架与煤仓",
+      "en": "Victorian Deep-Shaft Coal Mine",
+      "category": "mining",
+      "isWonder": false,
+      "techIds": [
+        "e1_mine1",
+        "e2_steel"
+      ],
+      "techLabel": "煤炭深井采掘",
+      "roleId": "r21_steam_mech",
+      "footprint": [
+        17.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "coal_mine/hoist_wheels",
+        "coal_mine/chimney_top"
+      ],
+      "desc": "19世纪经典钢桁架A字提升井架、双辐天轮、红砖蒸汽卷扬机房与跨轨煤炭装车漏斗仓。",
+      "files": {
+        "sculta": "sculta/ind_coal_mine.sculta",
+        "lod0": "models/lod0/ind_coal_mine.glb",
+        "lod1": "models/lod1/ind_coal_mine.glb",
+        "lod2": "models/lod2/ind_coal_mine.glb",
+        "preview": "previews/ind_coal_mine.png"
+      },
+      "lod": {
+        "lod0Tris": 2268,
+        "lod1Tris": 844,
+        "lod2Tris": 528,
+        "lod1ReductionPct": 62.8,
+        "lod2ReductionPct": 76.7,
+        "entityNodes": 110,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 90.7
+      }
+    },
+    {
+      "index": 2,
+      "id": "ind_iron_mine",
+      "name": "重型露天铁矿蒸汽绞车场",
+      "en": "Steam Iron Ore Mine & Crusher",
+      "category": "mining",
+      "isWonder": false,
+      "techIds": [
+        "e2_steel"
+      ],
+      "techLabel": "钢梁冶炼（重型铁矿）",
+      "roleId": "r16_steelworker",
+      "footprint": [
+        17.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "iron_mine/chimney_top"
+      ],
+      "desc": "红砖拱门矿洞、窄轨矿车斜坡、锯齿顶蒸汽碎矿车间与跨铁轨装矿钢龙门架。",
+      "files": {
+        "sculta": "sculta/ind_iron_mine.sculta",
+        "lod0": "models/lod0/ind_iron_mine.glb",
+        "lod1": "models/lod1/ind_iron_mine.glb",
+        "lod2": "models/lod2/ind_iron_mine.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1940,
+        "lod1Tris": 790,
+        "lod2Tris": 514,
+        "lod1ReductionPct": 59.3,
+        "lod2ReductionPct": 73.5,
+        "entityNodes": 134,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 73.6
+      }
+    },
+    {
+      "index": 3,
+      "id": "ind_copper_mine",
+      "name": "露天铜矿与洗矿选矿厂",
+      "en": "Victorian Copper Stamp Mill",
+      "category": "mining",
+      "isWonder": false,
+      "techIds": [
+        "e2_power1",
+        "e2_bulb"
+      ],
+      "techLabel": "铜矿开采与选矿",
+      "roleId": "r23_electrician",
+      "footprint": [
+        16.8,
+        13.2
+      ],
+      "dynamicHooks": [
+        "copper_mine/chimney_top"
+      ],
+      "desc": "阶梯状孔雀绿铜矿采壁、木架运矿桥、双层红砖捣矿厂房与室外洗矿木槽。",
+      "files": {
+        "sculta": "sculta/ind_copper_mine.sculta",
+        "lod0": "models/lod0/ind_copper_mine.glb",
+        "lod1": "models/lod1/ind_copper_mine.glb",
+        "lod2": "models/lod2/ind_copper_mine.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2008,
+        "lod1Tris": 828,
+        "lod2Tris": 540,
+        "lod1ReductionPct": 58.8,
+        "lod2ReductionPct": 73.1,
+        "entityNodes": 116,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 75.0
+      }
+    },
+    {
+      "index": 4,
+      "id": "ind_quarry_works",
+      "name": "石灰石采石场与蒸汽吊机",
+      "en": "Limestone Quarry & Steam Derrick",
+      "category": "mining",
+      "isWonder": false,
+      "techIds": [
+        "e2_build3"
+      ],
+      "techLabel": "建造技术 III（石灰石）",
+      "roleId": "r19_builder3",
+      "footprint": [
+        16.8,
+        13.2
+      ],
+      "dynamicHooks": [
+        "quarry/crane_boom"
+      ],
+      "desc": "阶梯白灰岩采石崖、重型拉索式蒸汽旋臂吊机、红砖绞车房与精切方石荒料场。",
+      "files": {
+        "sculta": "sculta/ind_quarry_works.sculta",
+        "lod0": "models/lod0/ind_quarry_works.glb",
+        "lod1": "models/lod1/ind_quarry_works.glb",
+        "lod2": "models/lod2/ind_quarry_works.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 704,
+        "lod1Tris": 338,
+        "lod2Tris": 266,
+        "lod1ReductionPct": 52.0,
+        "lod2ReductionPct": 62.2,
+        "entityNodes": 47,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 34.8
+      }
+    },
+    {
+      "index": 5,
+      "id": "ind_coke_oven",
+      "name": "工业炼焦炉组与熄焦塔",
+      "en": "Victorian Coke Oven Battery",
+      "category": "energy",
+      "isWonder": false,
+      "techIds": [
+        "e2_steel"
+      ],
+      "techLabel": "钢梁冶炼（焦炭）",
+      "roleId": "r16_steelworker",
+      "footprint": [
+        19.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "coke_oven/oven_fire",
+        "coke_oven/chimney_top"
+      ],
+      "desc": "8联红砖干馏炼焦炉群配炽热炉门、铸铁立柱拉筋、架空荒煤气管与高耸木构熄焦塔。",
+      "files": {
+        "sculta": "sculta/ind_coke_oven.sculta",
+        "lod0": "models/lod0/ind_coke_oven.glb",
+        "lod1": "models/lod1/ind_coke_oven.glb",
+        "lod2": "models/lod2/ind_coke_oven.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1412,
+        "lod1Tris": 550,
+        "lod2Tris": 330,
+        "lod1ReductionPct": 61.0,
+        "lod2ReductionPct": 76.6,
+        "entityNodes": 76,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 53.9
+      }
+    },
+    {
+      "index": 6,
+      "id": "ind_steam_boiler",
+      "name": "统一工业蒸汽锅炉房",
+      "en": "Victorian Steam Boiler House",
+      "category": "energy",
+      "isWonder": false,
+      "techIds": [
+        "e2_boiler"
+      ],
+      "techLabel": "锅炉与蒸汽发电",
+      "roleId": "r21_steam_mech",
+      "footprint": [
+        17.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "boiler/chimney_top"
+      ],
+      "desc": "高拱窗红砖锅炉大厅、室外三联铆接卧式兰开夏蒸汽锅炉配紫铜汽包与双砖砌大烟囱。",
+      "files": {
+        "sculta": "sculta/ind_steam_boiler.sculta",
+        "lod0": "models/lod0/ind_steam_boiler.glb",
+        "lod1": "models/lod1/ind_steam_boiler.glb",
+        "lod2": "models/lod2/ind_steam_boiler.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 3504,
+        "lod1Tris": 1386,
+        "lod2Tris": 880,
+        "lod1ReductionPct": 60.4,
+        "lod2ReductionPct": 74.9,
+        "entityNodes": 119,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 82.6
+      }
+    },
+    {
+      "index": 7,
+      "id": "ind_coal_power_plant",
+      "name": "维多利亚燃煤火力发电厂",
+      "en": "Victorian Coal Power Station",
+      "category": "energy",
+      "isWonder": false,
+      "techIds": [
+        "e2_power1",
+        "t_em"
+      ],
+      "techLabel": "一级能源（燃煤火电）",
+      "roleId": "r23_electrician",
+      "footprint": [
+        23.6,
+        16.6
+      ],
+      "dynamicHooks": [
+        "power_plant/chimney_top"
+      ],
+      "desc": "教堂级高拱窗红砖汽轮机大厅、四座22.6m高耸红砖大烟囱与早期铸铁瓷瓶变电出线构架。",
+      "files": {
+        "sculta": "sculta/ind_coal_power_plant.sculta",
+        "lod0": "models/lod0/ind_coal_power_plant.glb",
+        "lod1": "models/lod1/ind_coal_power_plant.glb",
+        "lod2": "models/lod2/ind_coal_power_plant.glb",
+        "preview": "previews/ind_coal_power_plant.png"
+      },
+      "lod": {
+        "lod0Tris": 4116,
+        "lod1Tris": 1754,
+        "lod2Tris": 1162,
+        "lod1ReductionPct": 57.4,
+        "lod2ReductionPct": 71.8,
+        "entityNodes": 209,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 95.1
+      }
+    },
+    {
+      "index": 8,
+      "id": "ind_bessemer_steel",
+      "name": "贝塞麦炼钢厂与高炉群",
+      "en": "Bessemer Steelworks & Furnace",
+      "category": "metallurgy",
+      "isWonder": false,
+      "techIds": [
+        "e2_steel"
+      ],
+      "techLabel": "钢梁冶炼",
+      "roleId": "r16_steelworker",
+      "footprint": [
+        23.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "steel_mill/furnace_fire",
+        "steel_mill/chimney_top"
+      ],
+      "desc": "19世纪石基铆接钢壳高炉、三座穹顶热风炉、炽红铁水出铁屋与贝塞麦转炉轧钢长厅。",
+      "files": {
+        "sculta": "sculta/ind_bessemer_steel.sculta",
+        "lod0": "models/lod0/ind_bessemer_steel.glb",
+        "lod1": "models/lod1/ind_bessemer_steel.glb",
+        "lod2": "models/lod2/ind_bessemer_steel.glb",
+        "preview": "previews/ind_bessemer_steel.png"
+      },
+      "lod": {
+        "lod0Tris": 2800,
+        "lod1Tris": 996,
+        "lod2Tris": 532,
+        "lod1ReductionPct": 64.4,
+        "lod2ReductionPct": 81.0,
+        "entityNodes": 139,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 89.6
+      }
+    },
+    {
+      "index": 9,
+      "id": "ind_copper_smelter",
+      "name": "精铜冶炼与铜线拉丝厂",
+      "en": "Copper Smelter & Wire Mill",
+      "category": "metallurgy",
+      "isWonder": false,
+      "techIds": [
+        "e2_power1",
+        "e2_bulb"
+      ],
+      "techLabel": "精铜件与铜导线",
+      "roleId": "r23_electrician",
+      "footprint": [
+        16.6,
+        12.6
+      ],
+      "dynamicHooks": [
+        "copper_smelt/furnace_fire",
+        "copper_smelt/chimney_top"
+      ],
+      "desc": "锯齿天窗红砖拉丝车间、室外反射炉与满绕亮红铜线的巨型木线盘堆场。",
+      "files": {
+        "sculta": "sculta/ind_copper_smelter.sculta",
+        "lod0": "models/lod0/ind_copper_smelter.glb",
+        "lod1": "models/lod1/ind_copper_smelter.glb",
+        "lod2": "models/lod2/ind_copper_smelter.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2212,
+        "lod1Tris": 868,
+        "lod2Tris": 534,
+        "lod1ReductionPct": 60.8,
+        "lod2ReductionPct": 75.9,
+        "entityNodes": 129,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 70.2
+      }
+    },
+    {
+      "index": 10,
+      "id": "ind_cement_kiln",
+      "name": "维多利亚瓶式水泥窑厂",
+      "en": "Victorian Bottle Cement Kilns",
+      "category": "metallurgy",
+      "isWonder": false,
+      "techIds": [
+        "e2_build3"
+      ],
+      "techLabel": "建造技术 III（水泥）",
+      "roleId": "r19_builder3",
+      "footprint": [
+        18.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "cement_kiln/kiln_fire",
+        "cement_kiln/chimney_top"
+      ],
+      "desc": "19世纪极具辨识度的三联红黄砖瓶式波特兰水泥煅烧窑与早期倾斜回转筒窑（绝非现代水泥塔）。",
+      "files": {
+        "sculta": "sculta/ind_cement_kiln.sculta",
+        "lod0": "models/lod0/ind_cement_kiln.glb",
+        "lod1": "models/lod1/ind_cement_kiln.glb",
+        "lod2": "models/lod2/ind_cement_kiln.glb",
+        "preview": "previews/ind_cement_kiln.png"
+      },
+      "lod": {
+        "lod0Tris": 1516,
+        "lod1Tris": 554,
+        "lod2Tris": 356,
+        "lod1ReductionPct": 63.5,
+        "lod2ReductionPct": 76.5,
+        "entityNodes": 68,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 59.8
+      }
+    },
+    {
+      "index": 11,
+      "id": "ind_masonry_works",
+      "name": "砖石预制与砂浆搅拌工坊",
+      "en": "Victorian Masonry Precast Yard",
+      "category": "metallurgy",
+      "isWonder": false,
+      "techIds": [
+        "e2_build3"
+      ],
+      "techLabel": "建造技术 III（砖石建材）",
+      "roleId": "r19_builder3",
+      "footprint": [
+        16.2,
+        12.2
+      ],
+      "dynamicHooks": [
+        "masonry/chimney_top"
+      ],
+      "desc": "两层红砖建材工坊、铆接铁制蒸汽砂浆搅拌塔与成排石拱预制件、红砖垛与钢梁束。",
+      "files": {
+        "sculta": "sculta/ind_masonry_works.sculta",
+        "lod0": "models/lod0/ind_masonry_works.glb",
+        "lod1": "models/lod1/ind_masonry_works.glb",
+        "lod2": "models/lod2/ind_masonry_works.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1576,
+        "lod1Tris": 640,
+        "lod2Tris": 404,
+        "lod1ReductionPct": 59.4,
+        "lod2ReductionPct": 74.4,
+        "entityNodes": 104,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 63.0
+      }
+    },
+    {
+      "index": 12,
+      "id": "ind_niter_refinery",
+      "name": "硝石结晶提炼厂",
+      "en": "Saltpeter Leaching Refinery",
+      "category": "chemical",
+      "isWonder": false,
+      "techIds": [
+        "e2_sulfur"
+      ],
+      "techLabel": "硝石提炼",
+      "roleId": "r15_niter_worker",
+      "footprint": [
+        15.6,
+        12.2
+      ],
+      "dynamicHooks": [
+        "niter/chimney_top"
+      ],
+      "desc": "黄砖结晶熬煮房、四联铁箍木质硝土淋滤池、紫铜煮硝大锅与浅黄硝石结晶堆。",
+      "files": {
+        "sculta": "sculta/ind_niter_refinery.sculta",
+        "lod0": "models/lod0/ind_niter_refinery.glb",
+        "lod1": "models/lod1/ind_niter_refinery.glb",
+        "lod2": "models/lod2/ind_niter_refinery.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2264,
+        "lod1Tris": 782,
+        "lod2Tris": 486,
+        "lod1ReductionPct": 65.5,
+        "lod2ReductionPct": 78.5,
+        "entityNodes": 86,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 74.4
+      }
+    },
+    {
+      "index": 13,
+      "id": "ind_victorian_chem",
+      "name": "维多利亚铅室化工厂",
+      "en": "Victorian Lead-Chamber Chemical Works",
+      "category": "chemical",
+      "isWonder": false,
+      "techIds": [
+        "t_chem",
+        "e2_sulfur"
+      ],
+      "techLabel": "基础化学 / 工业化工",
+      "roleId": "r15_niter_worker",
+      "footprint": [
+        18.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "chem_works/chimney_top"
+      ],
+      "desc": "19世纪木架铅室反应塔、双座铜绿洗涤吸收塔、高架紫铜冷凝管桥与硫磺原料堆。",
+      "files": {
+        "sculta": "sculta/ind_victorian_chem.sculta",
+        "lod0": "models/lod0/ind_victorian_chem.glb",
+        "lod1": "models/lod1/ind_victorian_chem.glb",
+        "lod2": "models/lod2/ind_victorian_chem.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2532,
+        "lod1Tris": 972,
+        "lod2Tris": 648,
+        "lod1ReductionPct": 61.6,
+        "lod2ReductionPct": 74.4,
+        "entityNodes": 110,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 81.3
+      }
+    },
+    {
+      "index": 14,
+      "id": "ind_gunpowder_mill",
+      "name": "黑火药磨坊与军工厂",
+      "en": "Black Powder Mill & Arsenal",
+      "category": "chemical",
+      "isWonder": false,
+      "techIds": [
+        "e2_gunpowder"
+      ],
+      "techLabel": "黑火药与热武器（武器 II）",
+      "roleId": "r17_musketeer",
+      "footprint": [
+        16.6,
+        12.6
+      ],
+      "dynamicHooks": [
+        "gunpowder/mill_wheel",
+        "gunpowder/chimney_top"
+      ],
+      "desc": "花岗岩防爆隔离墙、独立火药碾磨间、红砖火炮铸造大厅与室外黄铜试炮架。",
+      "files": {
+        "sculta": "sculta/ind_gunpowder_mill.sculta",
+        "lod0": "models/lod0/ind_gunpowder_mill.glb",
+        "lod1": "models/lod1/ind_gunpowder_mill.glb",
+        "lod2": "models/lod2/ind_gunpowder_mill.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2084,
+        "lod1Tris": 842,
+        "lod2Tris": 552,
+        "lod1ReductionPct": 59.6,
+        "lod2ReductionPct": 73.5,
+        "entityNodes": 124,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 84.5
+      }
+    },
+    {
+      "index": 15,
+      "id": "ind_lightbulb_factory",
+      "name": "电灯泡真空吹制封装厂",
+      "en": "Victorian Lightbulb Works",
+      "category": "chemical",
+      "isWonder": false,
+      "techIds": [
+        "e2_bulb"
+      ],
+      "techLabel": "电灯泡与城市照明（跨入时代三）",
+      "roleId": "r23_electrician",
+      "footprint": [
+        17.6,
+        13.2
+      ],
+      "dynamicHooks": [
+        "bulb_factory/marquee_bulb",
+        "bulb_factory/chimney_top"
+      ],
+      "desc": "三层红砖锯齿天窗电气工厂，全立面点亮暖黄碳丝试灯窗，门楣高悬巨型发光玻璃灯泡雕塑。",
+      "files": {
+        "sculta": "sculta/ind_lightbulb_factory.sculta",
+        "lod0": "models/lod0/ind_lightbulb_factory.glb",
+        "lod1": "models/lod1/ind_lightbulb_factory.glb",
+        "lod2": "models/lod2/ind_lightbulb_factory.glb",
+        "preview": "previews/ind_lightbulb_factory.png"
+      },
+      "lod": {
+        "lod0Tris": 4172,
+        "lod1Tris": 1934,
+        "lod2Tris": 1338,
+        "lod1ReductionPct": 53.6,
+        "lod2ReductionPct": 67.9,
+        "entityNodes": 299,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 98.5
+      }
+    },
+    {
+      "index": 16,
+      "id": "ind_textile_mill",
+      "name": "红砖多层维多利亚纺织厂",
+      "en": "Victorian 4-Story Textile Mill",
+      "category": "manufacturing",
+      "isWonder": false,
+      "techIds": [
+        "e2_steam",
+        "e1_cloth"
+      ],
+      "techLabel": "蒸汽纺织工业（纪元1800标杆）",
+      "roleId": "r21_steam_mech",
+      "footprint": [
+        19.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "textile_mill/chimney_top"
+      ],
+      "desc": "4层密集红砖拱窗曼彻斯特式大纺织厂，配转角金框时钟塔、高耸砖烟囱与装货月台。",
+      "files": {
+        "sculta": "sculta/ind_textile_mill.sculta",
+        "lod0": "models/lod0/ind_textile_mill.glb",
+        "lod1": "models/lod1/ind_textile_mill.glb",
+        "lod2": "models/lod2/ind_textile_mill.glb",
+        "preview": "previews/ind_textile_mill.png"
+      },
+      "lod": {
+        "lod0Tris": 5152,
+        "lod1Tris": 2232,
+        "lod2Tris": 1438,
+        "lod1ReductionPct": 56.7,
+        "lod2ReductionPct": 72.1,
+        "entityNodes": 383,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 122.2
+      }
+    },
+    {
+      "index": 17,
+      "id": "ind_machinery_works",
+      "name": "锯齿顶蒸汽机械制造厂",
+      "en": "Sawtooth Steam Machinery Works",
+      "category": "manufacturing",
+      "isWonder": false,
+      "techIds": [
+        "e2_steam"
+      ],
+      "techLabel": "蒸汽马达与蒸汽机",
+      "roleId": "r21_steam_mech",
+      "footprint": [
+        19.6,
+        14.2
+      ],
+      "dynamicHooks": [
+        "machinery/flywheel",
+        "machinery/chimney_top"
+      ],
+      "desc": "四跨经典锯齿玻璃采光天窗红砖厂房，侧置巨型红色铸铁蒸汽飞轮与汽缸传动组。",
+      "files": {
+        "sculta": "sculta/ind_machinery_works.sculta",
+        "lod0": "models/lod0/ind_machinery_works.glb",
+        "lod1": "models/lod1/ind_machinery_works.glb",
+        "lod2": "models/lod2/ind_machinery_works.glb",
+        "preview": "previews/ind_machinery_works.png"
+      },
+      "lod": {
+        "lod0Tris": 2420,
+        "lod1Tris": 1132,
+        "lod2Tris": 812,
+        "lod1ReductionPct": 53.2,
+        "lod2ReductionPct": 66.4,
+        "entityNodes": 157,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 86.3
+      }
+    },
+    {
+      "index": 18,
+      "id": "ind_loco_works",
+      "name": "大型蒸汽机车总装工厂",
+      "en": "Steam Locomotive Assembly Works",
+      "category": "manufacturing",
+      "isWonder": false,
+      "techIds": [
+        "e2_train"
+      ],
+      "techLabel": "蒸汽火车与铁路网",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        23.6,
+        15.6
+      ],
+      "dynamicHooks": [
+        "loco_works/loco_wheels",
+        "loco_works/crane",
+        "loco_works/chimney_top"
+      ],
+      "desc": "双轨直通出厂门洞的重型红砖机车总装大厅，配跨轨龙门行车与整装待发的蒸汽机车头。",
+      "files": {
+        "sculta": "sculta/ind_loco_works.sculta",
+        "lod0": "models/lod0/ind_loco_works.glb",
+        "lod1": "models/lod1/ind_loco_works.glb",
+        "lod2": "models/lod2/ind_loco_works.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 4076,
+        "lod1Tris": 1718,
+        "lod2Tris": 1170,
+        "lod1ReductionPct": 57.9,
+        "lod2ReductionPct": 71.3,
+        "entityNodes": 236,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 109.9
+      }
+    },
+    {
+      "index": 19,
+      "id": "ind_glass_greenhouse",
+      "name": "维多利亚铸铁玻璃大温室",
+      "en": "Victorian Cast-Iron Conservatory",
+      "category": "manufacturing",
+      "isWonder": false,
+      "techIds": [
+        "e2_greenhouse",
+        "t_agronomy"
+      ],
+      "techLabel": "基础农耕与现代温室",
+      "roleId": "r18_botanist",
+      "footprint": [
+        17.6,
+        11.6
+      ],
+      "dynamicHooks": [
+        "greenhouse/pavilion"
+      ],
+      "desc": "19世纪邱园风格红砖矮墙、乳白铸铁弧形肋架与晶莹拱顶玻璃穹顶植物温室。",
+      "files": {
+        "sculta": "sculta/ind_glass_greenhouse.sculta",
+        "lod0": "models/lod0/ind_glass_greenhouse.glb",
+        "lod1": "models/lod1/ind_glass_greenhouse.glb",
+        "lod2": "models/lod2/ind_glass_greenhouse.glb",
+        "preview": "previews/ind_glass_greenhouse.png"
+      },
+      "lod": {
+        "lod0Tris": 2172,
+        "lod1Tris": 940,
+        "lod2Tris": 722,
+        "lod1ReductionPct": 56.7,
+        "lod2ReductionPct": 66.8,
+        "entityNodes": 53,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 51.9
+      }
+    },
+    {
+      "index": 20,
+      "id": "ind_steam_farm",
+      "name": "机械化灌溉农庄与蒸汽脱粒场",
+      "en": "Victorian Steam Estate Farm",
+      "category": "manufacturing",
+      "isWonder": false,
+      "techIds": [
+        "e2_greenhouse",
+        "e2_steam"
+      ],
+      "techLabel": "蒸汽拖拉机与农庄",
+      "roleId": "r18_botanist",
+      "footprint": [
+        17.6,
+        13.2
+      ],
+      "dynamicHooks": [
+        "steam_farm/tractor_wheels"
+      ],
+      "desc": "红砖庄园大谷仓、高耸铁箍圆砖粮仓筒，院内停放19世纪经典蒸汽牵引农用机车。",
+      "files": {
+        "sculta": "sculta/ind_steam_farm.sculta",
+        "lod0": "models/lod0/ind_steam_farm.glb",
+        "lod1": "models/lod1/ind_steam_farm.glb",
+        "lod2": "models/lod2/ind_steam_farm.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1464,
+        "lod1Tris": 582,
+        "lod2Tris": 388,
+        "lod1ReductionPct": 60.2,
+        "lod2ReductionPct": 73.5,
+        "entityNodes": 75,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 54.9
+      }
+    },
+    {
+      "index": 21,
+      "id": "ind_victorian_station",
+      "name": "维多利亚拱顶蒸汽火车总站",
+      "en": "Victorian Cast-Iron Arch Train Station",
+      "category": "rail",
+      "isWonder": false,
+      "techIds": [
+        "e2_train"
+      ],
+      "techLabel": "蒸汽火车与铁路网（1850-1910）",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        27.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "vic_station/loco_wheels"
+      ],
+      "desc": "纯19世纪铁路标杆：红砖孟莎顶钟楼站房 + 跨双轨维多利亚绿铸铁玻璃大拱棚 + 进站蒸汽列车。",
+      "files": {
+        "sculta": "sculta/ind_victorian_station.sculta",
+        "lod0": "models/lod0/ind_victorian_station.glb",
+        "lod1": "models/lod1/ind_victorian_station.glb",
+        "lod2": "models/lod2/ind_victorian_station.glb",
+        "preview": "previews/ind_victorian_station.png"
+      },
+      "lod": {
+        "lod0Tris": 6088,
+        "lod1Tris": 2302,
+        "lod2Tris": 1434,
+        "lod1ReductionPct": 62.2,
+        "lod2ReductionPct": 76.4,
+        "entityNodes": 308,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 131.5
+      }
+    },
+    {
+      "index": 22,
+      "id": "ind_freight_yard",
+      "name": "铁路货运编组站与货棚",
+      "en": "Victorian Railway Freight Depot",
+      "category": "rail",
+      "isWonder": false,
+      "techIds": [
+        "e2_train"
+      ],
+      "techLabel": "蒸汽火车与铁路货运",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        21.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "freight_yard/yard_crane"
+      ],
+      "desc": "双轨红砖转运货棚、深出挑石板防雨檐、立柱式铸铁货场摇臂吊机与停靠棚车。",
+      "files": {
+        "sculta": "sculta/ind_freight_yard.sculta",
+        "lod0": "models/lod0/ind_freight_yard.glb",
+        "lod1": "models/lod1/ind_freight_yard.glb",
+        "lod2": "models/lod2/ind_freight_yard.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1732,
+        "lod1Tris": 708,
+        "lod2Tris": 468,
+        "lod1ReductionPct": 59.1,
+        "lod2ReductionPct": 73.0,
+        "entityNodes": 132,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 57.0
+      }
+    },
+    {
+      "index": 23,
+      "id": "ind_roundhouse",
+      "name": "扇形蒸汽机车检修库与转车盘",
+      "en": "Victorian Locomotive Roundhouse",
+      "category": "rail",
+      "isWonder": false,
+      "techIds": [
+        "e2_train"
+      ],
+      "techLabel": "蒸汽铁路机务段",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        23.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "roundhouse/turntable",
+        "roundhouse/chimney_top"
+      ],
+      "desc": "《铁路帝国2》经典5股道扇形红砖弧库、每跨独立排烟烟道帽与中央下沉钢梁旋转转车盘。",
+      "files": {
+        "sculta": "sculta/ind_roundhouse.sculta",
+        "lod0": "models/lod0/ind_roundhouse.glb",
+        "lod1": "models/lod1/ind_roundhouse.glb",
+        "lod2": "models/lod2/ind_roundhouse.glb",
+        "preview": "previews/ind_roundhouse.png"
+      },
+      "lod": {
+        "lod0Tris": 1408,
+        "lod1Tris": 594,
+        "lod2Tris": 424,
+        "lod1ReductionPct": 57.8,
+        "lod2ReductionPct": 69.9,
+        "entityNodes": 69,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 48.4
+      }
+    },
+    {
+      "index": 24,
+      "id": "ind_rail_water_tower",
+      "name": "蒸汽机车高架水塔与加煤塔",
+      "en": "Railway Water & Coaling Tower",
+      "category": "rail",
+      "isWonder": false,
+      "techIds": [
+        "e2_train",
+        "e2_steam"
+      ],
+      "techLabel": "蒸汽铁路补给",
+      "roleId": "r21_steam_mech",
+      "footprint": [
+        11.6,
+        9.6
+      ],
+      "dynamicHooks": [
+        "water_tower/water_spout"
+      ],
+      "desc": "石基重木支架铁箍圆水箱配跨轨注水鹤管，并列砖木加煤塔与滑槽，保障蒸汽机车续航。",
+      "files": {
+        "sculta": "sculta/ind_rail_water_tower.sculta",
+        "lod0": "models/lod0/ind_rail_water_tower.glb",
+        "lod1": "models/lod1/ind_rail_water_tower.glb",
+        "lod2": "models/lod2/ind_rail_water_tower.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1128,
+        "lod1Tris": 430,
+        "lod2Tris": 278,
+        "lod1ReductionPct": 61.9,
+        "lod2ReductionPct": 75.4,
+        "entityNodes": 41,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 37.2
+      }
+    },
+    {
+      "index": 25,
+      "id": "ind_stone_viaduct",
+      "name": "多跨红砖石拱铁路高架桥",
+      "en": "Victorian Brick Arch Railway Viaduct",
+      "category": "rail",
+      "isWonder": false,
+      "techIds": [
+        "e2_train",
+        "e2_build3"
+      ],
+      "techLabel": "铁路桥梁工程",
+      "roleId": "r19_builder3",
+      "footprint": [
+        24.0,
+        7.5
+      ],
+      "dynamicHooks": [
+        "viaduct/arches"
+      ],
+      "desc": "三跨半圆真拱券红砖高架桥，配花岗岩分水尖桥墩、砖砌护墙与桥面标准双线铁轨。",
+      "files": {
+        "sculta": "sculta/ind_stone_viaduct.sculta",
+        "lod0": "models/lod0/ind_stone_viaduct.glb",
+        "lod1": "models/lod1/ind_stone_viaduct.glb",
+        "lod2": "models/lod2/ind_stone_viaduct.glb",
+        "preview": "previews/ind_stone_viaduct.png"
+      },
+      "lod": {
+        "lod0Tris": 1216,
+        "lod1Tris": 480,
+        "lod2Tris": 298,
+        "lod1ReductionPct": 60.5,
+        "lod2ReductionPct": 75.5,
+        "entityNodes": 93,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 26.9
+      }
+    },
+    {
+      "index": 26,
+      "id": "ind_iron_truss_bridge",
+      "name": "19世纪铆接钢桁架铁路桥",
+      "en": "Victorian Riveted Iron Truss Bridge",
+      "category": "rail",
+      "isWonder": false,
+      "techIds": [
+        "e2_train",
+        "e2_steel"
+      ],
+      "techLabel": "钢梁桥梁工程",
+      "roleId": "r16_steelworker",
+      "footprint": [
+        24.0,
+        7.6
+      ],
+      "dynamicHooks": [
+        "truss_bridge/truss"
+      ],
+      "desc": "花岗岩双堡式桥头堡与六跨帕拉特式铆接锻铁交叉桁架桥体，展现19世纪钢铁力学美学。",
+      "files": {
+        "sculta": "sculta/ind_iron_truss_bridge.sculta",
+        "lod0": "models/lod0/ind_iron_truss_bridge.glb",
+        "lod1": "models/lod1/ind_iron_truss_bridge.glb",
+        "lod2": "models/lod2/ind_iron_truss_bridge.glb",
+        "preview": "previews/ind_iron_truss_bridge.png"
+      },
+      "lod": {
+        "lod0Tris": 1696,
+        "lod1Tris": 542,
+        "lod2Tris": 308,
+        "lod1ReductionPct": 68.0,
+        "lod2ReductionPct": 81.8,
+        "entityNodes": 88,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 37.3
+      }
+    },
+    {
+      "index": 27,
+      "id": "ind_signal_box",
+      "name": "维多利亚砖石铁路信号楼",
+      "en": "Victorian Railway Signal Box",
+      "category": "rail",
+      "isWonder": false,
+      "techIds": [
+        "e2_train",
+        "t_em"
+      ],
+      "techLabel": "铁路闭塞信号系统",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        9.6,
+        8.6
+      ],
+      "dynamicHooks": [
+        "signal_box/semaphore"
+      ],
+      "desc": "下砖上木全周观景窗二层扳道房、室外木梯与高耸机械红白臂板信号机。",
+      "files": {
+        "sculta": "sculta/ind_signal_box.sculta",
+        "lod0": "models/lod0/ind_signal_box.glb",
+        "lod1": "models/lod1/ind_signal_box.glb",
+        "lod2": "models/lod2/ind_signal_box.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 964,
+        "lod1Tris": 362,
+        "lod2Tris": 222,
+        "lod1ReductionPct": 62.4,
+        "lod2ReductionPct": 77.0,
+        "entityNodes": 71,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 44.0
+      }
+    },
+    {
+      "index": 28,
+      "id": "ind_iron_port_wharf",
+      "name": "铸铁龙门吊工业深水码头",
+      "en": "Victorian Cast-Iron Portal Crane Wharf",
+      "category": "port",
+      "isWonder": false,
+      "techIds": [
+        "e2_steelship",
+        "e2_train"
+      ],
+      "techLabel": "工业港口与铁水联运",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        23.6,
+        16.0
+      ],
+      "dynamicHooks": [
+        "iron_port/cranes"
+      ],
+      "desc": "花岗岩深水岸壁、双台跨铁轨蒸汽铸铁门座吊机、临岸铁轨专线与红砖海关转运库。",
+      "files": {
+        "sculta": "sculta/ind_iron_port_wharf.sculta",
+        "lod0": "models/lod0/ind_iron_port_wharf.glb",
+        "lod1": "models/lod1/ind_iron_port_wharf.glb",
+        "lod2": "models/lod2/ind_iron_port_wharf.glb",
+        "preview": "previews/ind_iron_port_wharf.png"
+      },
+      "lod": {
+        "lod0Tris": 1644,
+        "lod1Tris": 704,
+        "lod2Tris": 494,
+        "lod1ReductionPct": 57.2,
+        "lod2ReductionPct": 70.0,
+        "entityNodes": 112,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 58.3
+      }
+    },
+    {
+      "index": 29,
+      "id": "ind_steel_drydock",
+      "name": "重型钢制蒸汽船干船坞",
+      "en": "Steel Steamship Graving Drydock",
+      "category": "port",
+      "isWonder": false,
+      "techIds": [
+        "e2_steelship"
+      ],
+      "techLabel": "钢制舰船（蒸汽船）",
+      "roleId": "r16_steelworker",
+      "footprint": [
+        25.6,
+        18.0
+      ],
+      "dynamicHooks": [
+        "steel_dock/overhead_crane",
+        "steel_dock/chimney_top"
+      ],
+      "desc": "石砌下沉干船坞池、在建铆接铁壳蒸汽巨轮、双侧高大钢龙门行车架与船板弯制红砖车间。",
+      "files": {
+        "sculta": "sculta/ind_steel_drydock.sculta",
+        "lod0": "models/lod0/ind_steel_drydock.glb",
+        "lod1": "models/lod1/ind_steel_drydock.glb",
+        "lod2": "models/lod2/ind_steel_drydock.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1152,
+        "lod1Tris": 506,
+        "lod2Tris": 348,
+        "lod1ReductionPct": 56.1,
+        "lod2ReductionPct": 69.8,
+        "entityNodes": 68,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 56.2
+      }
+    },
+    {
+      "index": 30,
+      "id": "ind_brick_warehouse",
+      "name": "大型红砖工业仓储货场",
+      "en": "Victorian Multi-Story Brick Warehouse",
+      "category": "port",
+      "isWonder": false,
+      "techIds": [
+        "e1_storage1",
+        "e2_build3"
+      ],
+      "techLabel": "工业大宗仓储",
+      "roleId": "r20_tank_op",
+      "footprint": [
+        19.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "warehouse/hoist_beams"
+      ],
+      "desc": "汉堡仓库城/伦敦码头风三层红砖大库房，含双悬挑山墙滑轮吊货梁与高架石装卸月台。",
+      "files": {
+        "sculta": "sculta/ind_brick_warehouse.sculta",
+        "lod0": "models/lod0/ind_brick_warehouse.glb",
+        "lod1": "models/lod1/ind_brick_warehouse.glb",
+        "lod2": "models/lod2/ind_brick_warehouse.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2420,
+        "lod1Tris": 1376,
+        "lod2Tris": 1136,
+        "lod1ReductionPct": 43.1,
+        "lod2ReductionPct": 53.1,
+        "entityNodes": 192,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 62.3
+      }
+    },
+    {
+      "index": 31,
+      "id": "ind_gasometer_tanks",
+      "name": "维多利亚铁架煤气柜与储水罐",
+      "en": "Victorian Cast-Iron Gasometer & Cisterns",
+      "category": "port",
+      "isWonder": false,
+      "techIds": [
+        "e2_storage2"
+      ],
+      "techLabel": "二级存储技术（气液储罐）",
+      "roleId": "r20_tank_op",
+      "footprint": [
+        19.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "gasometer/gasometer_bell"
+      ],
+      "desc": "纯19世纪工业象征：十柱铸铁导轨架升降式煤气柜（Gasometer）配双联铆接铁制淡水塔。",
+      "files": {
+        "sculta": "sculta/ind_gasometer_tanks.sculta",
+        "lod0": "models/lod0/ind_gasometer_tanks.glb",
+        "lod1": "models/lod1/ind_gasometer_tanks.glb",
+        "lod2": "models/lod2/ind_gasometer_tanks.glb",
+        "preview": "previews/ind_gasometer_tanks.png"
+      },
+      "lod": {
+        "lod0Tris": 2640,
+        "lod1Tris": 874,
+        "lod2Tris": 440,
+        "lod1ReductionPct": 66.9,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 71,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 48.7
+      }
+    },
+    {
+      "index": 32,
+      "id": "ind_steam_pump_hub",
+      "name": "蒸汽管网泵站与高压汇流枢纽",
+      "en": "Victorian Steam Pumping & Pipe Hub",
+      "category": "port",
+      "isWonder": false,
+      "techIds": [
+        "e2_boiler",
+        "t_fluid"
+      ],
+      "techLabel": "流体管网与蒸汽输送",
+      "roleId": "r21_steam_mech",
+      "footprint": [
+        14.6,
+        11.6
+      ],
+      "dynamicHooks": [
+        "steam_hub/chimney_top"
+      ],
+      "desc": "《冰汽时代》风格八角红砖铜顶泵房，外置黄铜高压蓄汽罐与架空紫铜蒸汽输送干管。",
+      "files": {
+        "sculta": "sculta/ind_steam_pump_hub.sculta",
+        "lod0": "models/lod0/ind_steam_pump_hub.glb",
+        "lod1": "models/lod1/ind_steam_pump_hub.glb",
+        "lod2": "models/lod2/ind_steam_pump_hub.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1236,
+        "lod1Tris": 484,
+        "lod2Tris": 294,
+        "lod1ReductionPct": 60.8,
+        "lod2ReductionPct": 76.2,
+        "entityNodes": 34,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 66.5
+      }
+    },
+    {
+      "index": 33,
+      "id": "ind_worker_rowhouses",
+      "name": "工业工人红砖联排住宅",
+      "en": "Victorian Worker Red-Brick Row Houses",
+      "category": "civic",
+      "isWonder": false,
+      "techIds": [
+        "e2_build3"
+      ],
+      "techLabel": "工业时代工人住宅",
+      "roleId": "r19_builder3",
+      "footprint": [
+        15.6,
+        10.2
+      ],
+      "dynamicHooks": [
+        "worker_row/chimney_top"
+      ],
+      "desc": "三联排两层维多利亚红砖工人住宅，石窗楣、铸铁院栅与屋顶成排烟囱陶罐，烟火气十足。",
+      "files": {
+        "sculta": "sculta/ind_worker_rowhouses.sculta",
+        "lod0": "models/lod0/ind_worker_rowhouses.glb",
+        "lod1": "models/lod1/ind_worker_rowhouses.glb",
+        "lod2": "models/lod2/ind_worker_rowhouses.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1888,
+        "lod1Tris": 836,
+        "lod2Tris": 542,
+        "lod1ReductionPct": 55.7,
+        "lod2ReductionPct": 71.3,
+        "entityNodes": 143,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 50.0
+      }
+    },
+    {
+      "index": 34,
+      "id": "ind_artisan_corner_house",
+      "name": "工匠维多利亚街角商住楼",
+      "en": "Victorian Artisan Mansard Townhouse",
+      "category": "civic",
+      "isWonder": false,
+      "techIds": [
+        "e2_build3",
+        "e2_bulb"
+      ],
+      "techLabel": "建造技术 III（工匠住宅）",
+      "roleId": "r19_builder3",
+      "footprint": [
+        12.6,
+        11.2
+      ],
+      "dynamicHooks": [
+        "artisan_house/turret"
+      ],
+      "desc": "三层黄砖白石孟莎石板顶商住楼，配转角铜绿尖顶八角凸窗塔、锻铁阳台与温暖电灯窗。",
+      "files": {
+        "sculta": "sculta/ind_artisan_corner_house.sculta",
+        "lod0": "models/lod0/ind_artisan_corner_house.glb",
+        "lod1": "models/lod1/ind_artisan_corner_house.glb",
+        "lod2": "models/lod2/ind_artisan_corner_house.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1340,
+        "lod1Tris": 656,
+        "lod2Tris": 524,
+        "lod1ReductionPct": 51.0,
+        "lod2ReductionPct": 60.9,
+        "entityNodes": 105,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 45.9
+      }
+    },
+    {
+      "index": 35,
+      "id": "ind_engineer_villa",
+      "name": "工程师维多利亚庄园洋房",
+      "en": "Victorian Engineer Stone Villa",
+      "category": "civic",
+      "isWonder": false,
+      "techIds": [
+        "e2_build3",
+        "e2_bulb"
+      ],
+      "techLabel": "建造技术 III（高阶住宅）",
+      "roleId": "r23_electrician",
+      "footprint": [
+        15.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "engineer_villa/tower"
+      ],
+      "desc": "四柱古典石门廊、侧翼观景铜顶方塔、双折坡孟莎顶与锻铁围栏花园，代表工业上层住宅。",
+      "files": {
+        "sculta": "sculta/ind_engineer_villa.sculta",
+        "lod0": "models/lod0/ind_engineer_villa.glb",
+        "lod1": "models/lod1/ind_engineer_villa.glb",
+        "lod2": "models/lod2/ind_engineer_villa.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2140,
+        "lod1Tris": 1070,
+        "lod2Tris": 804,
+        "lod1ReductionPct": 50.0,
+        "lod2ReductionPct": 62.4,
+        "entityNodes": 163,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 57.6
+      }
+    },
+    {
+      "index": 36,
+      "id": "ind_victorian_city_hall",
+      "name": "维多利亚古典市政厅",
+      "en": "Victorian Classical City Hall",
+      "category": "civic",
+      "isWonder": false,
+      "techIds": [
+        "e1_regime",
+        "e2_build3"
+      ],
+      "techLabel": "工业时代市政中枢",
+      "roleId": "r19_builder3",
+      "footprint": [
+        21.6,
+        15.6
+      ],
+      "dynamicHooks": [
+        "city_hall/dome",
+        "city_hall/flags"
+      ],
+      "desc": "六柱古典山花门廊、高大砂岩双层议事宫殿、中央宏伟氧化铜绿圆顶与双面市政旗阵。",
+      "files": {
+        "sculta": "sculta/ind_victorian_city_hall.sculta",
+        "lod0": "models/lod0/ind_victorian_city_hall.glb",
+        "lod1": "models/lod1/ind_victorian_city_hall.glb",
+        "lod2": "models/lod2/ind_victorian_city_hall.glb",
+        "preview": "previews/ind_victorian_city_hall.png"
+      },
+      "lod": {
+        "lod0Tris": 2604,
+        "lod1Tris": 1014,
+        "lod2Tris": 686,
+        "lod1ReductionPct": 61.1,
+        "lod2ReductionPct": 73.7,
+        "entityNodes": 140,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 72.6
+      }
+    },
+    {
+      "index": 37,
+      "id": "ind_central_bank",
+      "name": "帝国中央银行与证券交易所",
+      "en": "Imperial Central Bank & Exchange",
+      "category": "civic",
+      "isWonder": false,
+      "techIds": [
+        "e1_gold",
+        "e2_build3"
+      ],
+      "techLabel": "工业金融贸易中枢",
+      "roleId": "r23_electrician",
+      "footprint": [
+        19.6,
+        14.6
+      ],
+      "dynamicHooks": [
+        "central_bank/rotunda"
+      ],
+      "desc": "八柱科林斯神庙式花岗岩大银行，厚重黄铜金库大门与顶部铜绿圆形交易大厅采光穹顶。",
+      "files": {
+        "sculta": "sculta/ind_central_bank.sculta",
+        "lod0": "models/lod0/ind_central_bank.glb",
+        "lod1": "models/lod1/ind_central_bank.glb",
+        "lod2": "models/lod2/ind_central_bank.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1876,
+        "lod1Tris": 628,
+        "lod2Tris": 382,
+        "lod1ReductionPct": 66.5,
+        "lod2ReductionPct": 79.6,
+        "entityNodes": 91,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 50.5
+      }
+    },
+    {
+      "index": 38,
+      "id": "ind_royal_post_telegraph",
+      "name": "维多利亚皇家邮局与电报局",
+      "en": "Royal Post & Telegraph Bureau",
+      "category": "civic",
+      "isWonder": false,
+      "techIds": [
+        "t_em",
+        "e2_bulb"
+      ],
+      "techLabel": "电磁学 / 有线电报通讯",
+      "roleId": "r23_electrician",
+      "footprint": [
+        15.6,
+        11.6
+      ],
+      "dynamicHooks": [
+        "post_office/telegraph_tower"
+      ],
+      "desc": "红砖孟莎顶邮电大楼、屋顶高耸三层瓷瓶电报架线铁塔，门前立有维多利亚经典红漆邮筒。",
+      "files": {
+        "sculta": "sculta/ind_royal_post_telegraph.sculta",
+        "lod0": "models/lod0/ind_royal_post_telegraph.glb",
+        "lod1": "models/lod1/ind_royal_post_telegraph.glb",
+        "lod2": "models/lod2/ind_royal_post_telegraph.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1752,
+        "lod1Tris": 760,
+        "lod2Tris": 472,
+        "lod1ReductionPct": 56.6,
+        "lod2ReductionPct": 73.1,
+        "entityNodes": 126,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 49.5
+      }
+    },
+    {
+      "index": 39,
+      "id": "ind_polytechnic_observatory",
+      "name": "皇家工业大学与天文台",
+      "en": "Royal Polytechnic & Observatory",
+      "category": "civic",
+      "isWonder": false,
+      "techIds": [
+        "t_astro",
+        "t_physics",
+        "t_thermo"
+      ],
+      "techLabel": "天文学 / 经典物理 / 热力学",
+      "roleId": "r18_botanist",
+      "footprint": [
+        21.6,
+        14.6
+      ],
+      "dynamicHooks": [
+        "polytechnic/dome"
+      ],
+      "desc": "红砖学院讲堂连体圆柱形砂岩天文台，配氧化铜绿开槽观测穹顶与伸出的巨型黄铜望远镜。",
+      "files": {
+        "sculta": "sculta/ind_polytechnic_observatory.sculta",
+        "lod0": "models/lod0/ind_polytechnic_observatory.glb",
+        "lod1": "models/lod1/ind_polytechnic_observatory.glb",
+        "lod2": "models/lod2/ind_polytechnic_observatory.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2228,
+        "lod1Tris": 780,
+        "lod2Tris": 452,
+        "lod1ReductionPct": 65.0,
+        "lod2ReductionPct": 79.7,
+        "entityNodes": 122,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 67.4
+      }
+    },
+    {
+      "index": 40,
+      "id": "ind_brick_hospital_fire",
+      "name": "红砖消防站与市民诊所",
+      "en": "Victorian Brick Firehouse & Clinic",
+      "category": "civic",
+      "isWonder": false,
+      "techIds": [
+        "e2_build3",
+        "e2_steam"
+      ],
+      "techLabel": "城市消防与公共卫生",
+      "roleId": "r19_builder3",
+      "footprint": [
+        16.6,
+        12.2
+      ],
+      "dynamicHooks": [
+        "civic_safety/watchtower"
+      ],
+      "desc": "双开大红蒸汽消防车库门、16m高红砖晾水带瞭望钟楼、红十字标牌与门前铸铁消防栓。",
+      "files": {
+        "sculta": "sculta/ind_brick_hospital_fire.sculta",
+        "lod0": "models/lod0/ind_brick_hospital_fire.glb",
+        "lod1": "models/lod1/ind_brick_hospital_fire.glb",
+        "lod2": "models/lod2/ind_brick_hospital_fire.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1036,
+        "lod1Tris": 560,
+        "lod2Tris": 440,
+        "lod1ReductionPct": 45.9,
+        "lod2ReductionPct": 57.5,
+        "entityNodes": 82,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 40.2
+      }
+    },
+    {
+      "index": 41,
+      "id": "ent_steam_train_set",
+      "name": "19世纪蒸汽机车与货运编组",
+      "en": "1880s Steam Locomotive & Freight Consist",
+      "category": "entity",
+      "isWonder": false,
+      "techIds": [
+        "e2_train"
+      ],
+      "techLabel": "蒸汽火车头与货厢",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        20.6,
+        3.4
+      ],
+      "dynamicHooks": [
+        "steam_train/loco_wheels"
+      ],
+      "desc": "4-4-0经典维多利亚蒸汽机车头（黄铜汽包/红动轮/排障器）+ 煤水车 + 木棚车 + 运煤敞车。",
+      "files": {
+        "sculta": "sculta/ent_steam_train_set.sculta",
+        "lod0": "models/lod0/ent_steam_train_set.glb",
+        "lod1": "models/lod1/ent_steam_train_set.glb",
+        "lod2": "models/lod2/ent_steam_train_set.glb",
+        "preview": "previews/ent_steam_train_set.png"
+      },
+      "lod": {
+        "lod0Tris": 2024,
+        "lod1Tris": 1008,
+        "lod2Tris": 822,
+        "lod1ReductionPct": 50.2,
+        "lod2ReductionPct": 59.4,
+        "entityNodes": 73,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 51.9
+      }
+    },
+    {
+      "index": 42,
+      "id": "ent_steamships_pack",
+      "name": "钢制远洋货轮与铁甲战舰组",
+      "en": "Steel Ocean Steamers & Ironclad Pack",
+      "category": "entity",
+      "isWonder": false,
+      "techIds": [
+        "e2_steelship"
+      ],
+      "techLabel": "钢制舰船（货轮与战船）",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        12.0,
+        17.5
+      ],
+      "dynamicHooks": [
+        "steamships/warship_turrets",
+        "steamships/freighter_funnels"
+      ],
+      "desc": "双烟囱红黑漆钢壳远洋蒸汽货轮 + 双联炮塔撞角前无畏铁甲战舰双船实体合集。",
+      "files": {
+        "sculta": "sculta/ent_steamships_pack.sculta",
+        "lod0": "models/lod0/ent_steamships_pack.glb",
+        "lod1": "models/lod1/ent_steamships_pack.glb",
+        "lod2": "models/lod2/ent_steamships_pack.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 664,
+        "lod1Tris": 256,
+        "lod2Tris": 176,
+        "lod1ReductionPct": 61.4,
+        "lod2ReductionPct": 73.5,
+        "entityNodes": 22,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 30.1
+      }
+    },
+    {
+      "index": 43,
+      "id": "ent_steam_vehicles_tram",
+      "name": "蒸汽货运卡车与双层有轨电车",
+      "en": "Steam Cargo Lorry & Victorian Tram",
+      "category": "entity",
+      "isWonder": false,
+      "techIds": [
+        "e2_steam",
+        "e2_bulb"
+      ],
+      "techLabel": "蒸汽马车与城市有轨电车",
+      "roleId": "r21_steam_mech",
+      "footprint": [
+        7.4,
+        6.0
+      ],
+      "dynamicHooks": [
+        "steam_vehicles/lorry_wheels",
+        "steam_vehicles/tram_wheels"
+      ],
+      "desc": "立式铜锅炉早期蒸汽载货车与经典深红金边维多利亚双层露天观光电车组合实体。",
+      "files": {
+        "sculta": "sculta/ent_steam_vehicles_tram.sculta",
+        "lod0": "models/lod0/ent_steam_vehicles_tram.glb",
+        "lod1": "models/lod1/ent_steam_vehicles_tram.glb",
+        "lod2": "models/lod2/ent_steam_vehicles_tram.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 508,
+        "lod1Tris": 322,
+        "lod2Tris": 292,
+        "lod1ReductionPct": 36.6,
+        "lod2ReductionPct": 42.5,
+        "entityNodes": 19,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 22.2
+      }
+    },
+    {
+      "index": 44,
+      "id": "ent_victorian_street_props",
+      "name": "维多利亚工业街景设施套件",
+      "en": "Victorian Streetlamps, Telegraph & Kiosk Pack",
+      "category": "entity",
+      "isWonder": false,
+      "techIds": [
+        "e2_bulb",
+        "t_em"
+      ],
+      "techLabel": "城市照明与电报街景",
+      "roleId": "r23_electrician",
+      "footprint": [
+        8.2,
+        5.2
+      ],
+      "dynamicHooks": [
+        "street_props/lamps"
+      ],
+      "desc": "铸铁电弧/煤气路灯、木质瓷瓶电报电线杆、铜顶铸铁街角报刊时钟亭、红邮筒、消防栓与长椅。",
+      "files": {
+        "sculta": "sculta/ent_victorian_street_props.sculta",
+        "lod0": "models/lod0/ent_victorian_street_props.glb",
+        "lod1": "models/lod1/ent_victorian_street_props.glb",
+        "lod2": "models/lod2/ent_victorian_street_props.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 656,
+        "lod1Tris": 322,
+        "lod2Tris": 208,
+        "lod1ReductionPct": 50.9,
+        "lod2ReductionPct": 68.3,
+        "entityNodes": 30,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 30.0
+      }
+    },
+    {
+      "index": 45,
+      "id": "won_crystal_palace",
+      "name": "奇观：世界博览会水晶宫",
+      "en": "Wonder: 1851 World's Fair Crystal Palace",
+      "category": "wonder",
+      "isWonder": true,
+      "techIds": [
+        "e2_steel",
+        "e1_glass",
+        "e2_bulb"
+      ],
+      "techLabel": "工业奇观 · 万国工业博览会",
+      "roleId": "r23_electrician",
+      "footprint": [
+        34.0,
+        22.0
+      ],
+      "dynamicHooks": [
+        "crystal_palace/flags"
+      ],
+      "desc": "《纪元1800》世界博览会标杆：三层退台式铸铁玻璃画廊、巨型中央半圆玻璃铁艺拱顶、双翼玻璃穹顶与万国旗喷泉广场。",
+      "files": {
+        "sculta": "sculta/won_crystal_palace.sculta",
+        "lod0": "models/lod0/won_crystal_palace.glb",
+        "lod1": "models/lod1/won_crystal_palace.glb",
+        "lod2": "models/lod2/won_crystal_palace.glb",
+        "preview": "previews/won_crystal_palace.png"
+      },
+      "lod": {
+        "lod0Tris": 4104,
+        "lod1Tris": 1478,
+        "lod2Tris": 968,
+        "lod1ReductionPct": 64.0,
+        "lod2ReductionPct": 76.4,
+        "entityNodes": 134,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 79.1
+      }
+    },
+    {
+      "index": 46,
+      "id": "won_iron_tower",
+      "name": "奇观：埃菲尔式巨型铸铁塔",
+      "en": "Wonder: Grand 1889 Wrought-Iron Tower",
+      "category": "wonder",
+      "isWonder": true,
+      "techIds": [
+        "e2_steel",
+        "t_physics",
+        "t_em"
+      ],
+      "techLabel": "工业奇观 · 钢铁工程巅峰",
+      "roleId": "r16_steelworker",
+      "footprint": [
+        20.0,
+        20.0
+      ],
+      "dynamicHooks": [
+        "iron_tower/summit_beacon"
+      ],
+      "desc": "44m高纯19世纪铆接锻铁巨塔：四足花岗岩墩基、四面半圆铸铁装饰拱、三层镂空交叉桁架塔身、观景灯台与无线电避雷尖塔。",
+      "files": {
+        "sculta": "sculta/won_iron_tower.sculta",
+        "lod0": "models/lod0/won_iron_tower.glb",
+        "lod1": "models/lod1/won_iron_tower.glb",
+        "lod2": "models/lod2/won_iron_tower.glb",
+        "preview": "previews/won_iron_tower.png"
+      },
+      "lod": {
+        "lod0Tris": 3492,
+        "lod1Tris": 1012,
+        "lod2Tris": 562,
+        "lod1ReductionPct": 71.0,
+        "lod2ReductionPct": 83.9,
+        "entityNodes": 98,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 77.9
+      }
+    },
+    {
+      "index": 47,
+      "id": "won_grand_clock_tower",
+      "name": "奇观：维多利亚议会钟楼（大本钟）",
+      "en": "Wonder: Parliament Clock Tower (Big Ben)",
+      "category": "wonder",
+      "isWonder": true,
+      "techIds": [
+        "e2_build3",
+        "e2_bulb"
+      ],
+      "techLabel": "工业奇观 · 帝国议会地标",
+      "roleId": "r19_builder3",
+      "footprint": [
+        23.6,
+        14.6
+      ],
+      "dynamicHooks": [
+        "big_ben/clock_dials",
+        "big_ben/flags"
+      ],
+      "desc": "《维多利亚3》地标：38.5m哥特复兴砂岩方塔、四面巨型金框发光大钟盘、四角簇拥尖塔、深青尖锥顶与附属议会拱廊宫殿。",
+      "files": {
+        "sculta": "sculta/won_grand_clock_tower.sculta",
+        "lod0": "models/lod0/won_grand_clock_tower.glb",
+        "lod1": "models/lod1/won_grand_clock_tower.glb",
+        "lod2": "models/lod2/won_grand_clock_tower.glb",
+        "preview": "previews/won_grand_clock_tower.png"
+      },
+      "lod": {
+        "lod0Tris": 5024,
+        "lod1Tris": 2142,
+        "lod2Tris": 1370,
+        "lod1ReductionPct": 57.4,
+        "lod2ReductionPct": 72.7,
+        "entityNodes": 333,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 100.9
+      }
+    },
+    {
+      "index": 48,
+      "id": "won_colossus_of_industry",
+      "name": "奇观：自由与工业青铜巨像",
+      "en": "Wonder: Patina-Bronze Colossus of Liberty",
+      "category": "wonder",
+      "isWonder": true,
+      "techIds": [
+        "e2_steel",
+        "e2_bulb",
+        "e1_regime"
+      ],
+      "techLabel": "工业奇观 · 文明灯塔巨像",
+      "roleId": "r16_steelworker",
+      "footprint": [
+        18.0,
+        18.0
+      ],
+      "dynamicHooks": [
+        "colossus/torch_flame"
+      ],
+      "desc": "星形花岗岩堡垒基座、古典柱廊高碑与氧化铜绿雕塑巨像，头戴七芒金冠、手捧工业齿轮法典、高举36.5m炽亮火炬。",
+      "files": {
+        "sculta": "sculta/won_colossus_of_industry.sculta",
+        "lod0": "models/lod0/won_colossus_of_industry.glb",
+        "lod1": "models/lod1/won_colossus_of_industry.glb",
+        "lod2": "models/lod2/won_colossus_of_industry.glb",
+        "preview": "previews/won_colossus_of_industry.png"
+      },
+      "lod": {
+        "lod0Tris": 1860,
+        "lod1Tris": 664,
+        "lod2Tris": 395,
+        "lod1ReductionPct": 64.3,
+        "lod2ReductionPct": 78.8,
+        "entityNodes": 53,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 63.9
+      }
+    },
+    {
+      "index": 49,
+      "id": "won_grand_victorian_terminus",
+      "name": "奇观：帝国铸铁穹顶蒸汽总站",
+      "en": "Wonder: Imperial Domed Grand Railway Terminus",
+      "category": "wonder",
+      "isWonder": true,
+      "techIds": [
+        "e2_train",
+        "e2_steel",
+        "e2_bulb"
+      ],
+      "techLabel": "工业奇观 · 蒸汽铁路帝国枢纽",
+      "roleId": "r22_train_driver",
+      "footprint": [
+        35.6,
+        23.6
+      ],
+      "dynamicHooks": [
+        "grand_terminus/loco_west_wheels",
+        "grand_terminus/loco_east_wheels"
+      ],
+      "desc": "宏伟新巴洛克红砖石雕总站宫殿、25m中央铜绿穹顶、双侧钟楼，后接双跨巨型玻璃铁艺大拱棚并停靠双列蒸汽列车。",
+      "files": {
+        "sculta": "sculta/won_grand_victorian_terminus.sculta",
+        "lod0": "models/lod0/won_grand_victorian_terminus.glb",
+        "lod1": "models/lod1/won_grand_victorian_terminus.glb",
+        "lod2": "models/lod2/won_grand_victorian_terminus.glb",
+        "preview": "previews/won_grand_victorian_terminus.png"
+      },
+      "lod": {
+        "lod0Tris": 9388,
+        "lod1Tris": 3528,
+        "lod2Tris": 2266,
+        "lod1ReductionPct": 62.4,
+        "lod2ReductionPct": 75.9,
+        "entityNodes": 469,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 171.6
+      }
+    },
+    {
+      "index": 50,
+      "id": "res_e2_coal",
+      "name": "动力原煤铁斗",
+      "en": "Bituminous Coal Hopper",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "铆接钢斗满载乌黑块状动力烟煤。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_coal.glb",
+        "lod1": "models/resources/lod1/res_e2_coal.glb",
+        "lod2": "models/resources/lod2/res_e2_coal.glb"
+      },
+      "lod": {
+        "lod0Tris": 96,
+        "lod1Tris": 84,
+        "lod2Tris": 84,
+        "lod1ReductionPct": 12.5,
+        "lod2ReductionPct": 12.5,
+        "entityNodes": 8,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 5.5
+      }
+    },
+    {
+      "index": 51,
+      "id": "res_e2_coke",
+      "name": "冶金焦炭淬火笼",
+      "en": "Metallurgical Coke Cage",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "橙柱钢笼装满多孔高热冶金焦炭块。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_coke.glb",
+        "lod1": "models/resources/lod1/res_e2_coke.glb",
+        "lod2": "models/resources/lod2/res_e2_coke.glb"
+      },
+      "lod": {
+        "lod0Tris": 540,
+        "lod1Tris": 166,
+        "lod2Tris": 98,
+        "lod1ReductionPct": 69.3,
+        "lod2ReductionPct": 81.9,
+        "entityNodes": 11,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 11.7
+      }
+    },
+    {
+      "index": 52,
+      "id": "res_e2_steel_beam",
+      "name": "轧制工字钢梁束",
+      "en": "Rolled Steel H-Beam Bundle",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "四根标准工字截面钢梁以黄色钢带捆扎。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_steel_beam.glb",
+        "lod1": "models/resources/lod1/res_e2_steel_beam.glb",
+        "lod2": "models/resources/lod2/res_e2_steel_beam.glb"
+      },
+      "lod": {
+        "lod0Tris": 192,
+        "lod1Tris": 56,
+        "lod2Tris": 32,
+        "lod1ReductionPct": 70.8,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 16,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 9.5
+      }
+    },
+    {
+      "index": 53,
+      "id": "res_e2_steel_coil",
+      "name": "冷轧工业大钢卷",
+      "en": "Cold-Rolled Steel Coil",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "木鞍座承托的重型冷轧金属板钢卷与紧固箍。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_steel_coil.glb",
+        "lod1": "models/resources/lod1/res_e2_steel_coil.glb",
+        "lod2": "models/resources/lod2/res_e2_steel_coil.glb"
+      },
+      "lod": {
+        "lod0Tris": 468,
+        "lod1Tris": 126,
+        "lod2Tris": 68,
+        "lod1ReductionPct": 73.1,
+        "lod2ReductionPct": 85.5,
+        "entityNodes": 6,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 13.1
+      }
+    },
+    {
+      "index": 54,
+      "id": "res_e2_cement",
+      "name": "波特兰水泥袋垛",
+      "en": "Portland Cement Pallet",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "四层整齐码放的牛皮纸工业水泥袋栈板。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_cement.glb",
+        "lod1": "models/resources/lod1/res_e2_cement.glb",
+        "lod2": "models/resources/lod2/res_e2_cement.glb"
+      },
+      "lod": {
+        "lod0Tris": 480,
+        "lod1Tris": 250,
+        "lod2Tris": 208,
+        "lod1ReductionPct": 47.9,
+        "lod2ReductionPct": 56.7,
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.5
+      }
+    },
+    {
+      "index": 55,
+      "id": "res_e2_concrete",
+      "name": "预制钢筋混凝土板",
+      "en": "Precast Reinforced Concrete",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "三层外露钢筋端头的预制建筑混凝土构件。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_concrete.glb",
+        "lod1": "models/resources/lod1/res_e2_concrete.glb",
+        "lod2": "models/resources/lod2/res_e2_concrete.glb"
+      },
+      "lod": {
+        "lod0Tris": 312,
+        "lod1Tris": 122,
+        "lod2Tris": 58,
+        "lod1ReductionPct": 60.9,
+        "lod2ReductionPct": 81.4,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.7
+      }
+    },
+    {
+      "index": 56,
+      "id": "res_e2_copper_ingot",
+      "name": "电解紫铜锭栈",
+      "en": "Electrolytic Copper Ingots",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "玫瑰铜光泽梯形精炼紫铜锭叠堆。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_copper_ingot.glb",
+        "lod1": "models/resources/lod1/res_e2_copper_ingot.glb",
+        "lod2": "models/resources/lod2/res_e2_copper_ingot.glb"
+      },
+      "lod": {
+        "lod0Tris": 204,
+        "lod1Tris": 80,
+        "lod2Tris": 52,
+        "lod1ReductionPct": 60.8,
+        "lod2ReductionPct": 74.5,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 8.6
+      }
+    },
+    {
+      "index": 57,
+      "id": "res_e2_copper_wire",
+      "name": "木轴工业铜导线盘",
+      "en": "Wooden Copper Cable Drum",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "重型木法兰电缆卷盘密绕亮橙导电铜丝。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_copper_wire.glb",
+        "lod1": "models/resources/lod1/res_e2_copper_wire.glb",
+        "lod2": "models/resources/lod2/res_e2_copper_wire.glb"
+      },
+      "lod": {
+        "lod0Tris": 228,
+        "lod1Tris": 78,
+        "lod2Tris": 36,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 84.2,
+        "entityNodes": 5,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.4
+      }
+    },
+    {
+      "index": 58,
+      "id": "res_e2_gear",
+      "name": "精密机械齿轮组",
+      "en": "Machined Steel Cogwheel Set",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "带齿形轮廓、铜轴套与双级啮合齿轮组件。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_gear.glb",
+        "lod1": "models/resources/lod1/res_e2_gear.glb",
+        "lod2": "models/resources/lod2/res_e2_gear.glb"
+      },
+      "lod": {
+        "lod0Tris": 544,
+        "lod1Tris": 252,
+        "lod2Tris": 208,
+        "lod1ReductionPct": 53.7,
+        "lod2ReductionPct": 61.8,
+        "entityNodes": 24,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 23.3
+      }
+    },
+    {
+      "index": 59,
+      "id": "res_e2_steam_motor",
+      "name": "蒸汽马达总成",
+      "en": "Cast-Iron Steam Motor Skid",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "绿色汽缸、铜蒸汽阀与猩红辐条飞轮整机。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_steam_motor.glb",
+        "lod1": "models/resources/lod1/res_e2_steam_motor.glb",
+        "lod2": "models/resources/lod2/res_e2_steam_motor.glb"
+      },
+      "lod": {
+        "lod0Tris": 340,
+        "lod1Tris": 122,
+        "lod2Tris": 88,
+        "lod1ReductionPct": 64.1,
+        "lod2ReductionPct": 74.1,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 17.9
+      }
+    },
+    {
+      "index": 60,
+      "id": "res_e2_saltpeter_sulfur",
+      "name": "硝石与硫磺化工桶",
+      "en": "Sulfur & Saltpeter Drums",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "黄带钢桶盛装明黄天然硫磺与雪白结晶硝石。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_saltpeter_sulfur.glb",
+        "lod1": "models/resources/lod1/res_e2_saltpeter_sulfur.glb",
+        "lod2": "models/resources/lod2/res_e2_saltpeter_sulfur.glb"
+      },
+      "lod": {
+        "lod0Tris": 624,
+        "lod1Tris": 218,
+        "lod2Tris": 160,
+        "lod1ReductionPct": 65.1,
+        "lod2ReductionPct": 74.4,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.3
+      }
+    },
+    {
+      "index": 61,
+      "id": "res_e2_gunpowder",
+      "name": "铁箍黑火药木桶",
+      "en": "Hazard Black Powder Kegs",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "铁箍配醒目红色易燃环带的黑火药桶组。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_gunpowder.glb",
+        "lod1": "models/resources/lod1/res_e2_gunpowder.glb",
+        "lod2": "models/resources/lod2/res_e2_gunpowder.glb"
+      },
+      "lod": {
+        "lod0Tris": 1092,
+        "lod1Tris": 308,
+        "lod2Tris": 166,
+        "lod1ReductionPct": 71.8,
+        "lod2ReductionPct": 84.8,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.7
+      }
+    },
+    {
+      "index": 62,
+      "id": "res_e2_lightbulb",
+      "name": "电灯泡防震木箱",
+      "en": "Incandescent Lightbulb Crate",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "分格木箱嵌装四枚铜螺口发光玻璃电灯泡。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_lightbulb.glb",
+        "lod1": "models/resources/lod1/res_e2_lightbulb.glb",
+        "lod2": "models/resources/lod2/res_e2_lightbulb.glb"
+      },
+      "lod": {
+        "lod0Tris": 828,
+        "lod1Tris": 300,
+        "lod2Tris": 170,
+        "lod1ReductionPct": 63.8,
+        "lod2ReductionPct": 79.5,
+        "entityNodes": 9,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.0
+      }
+    },
+    {
+      "index": 63,
+      "id": "res_e2_fertilizer",
+      "name": "化肥麻袋栈板",
+      "en": "Agricultural Fertilizer Bags",
+      "category": "res_item",
+      "techIds": [
+        "era2_resource"
+      ],
+      "techLabel": "时代二工业物资 · LOD0-2",
+      "roleId": "r18_machinist",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "绿色农化标识三层化肥包装袋托盘。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e2_fertilizer.glb",
+        "lod1": "models/resources/lod1/res_e2_fertilizer.glb",
+        "lod2": "models/resources/lod2/res_e2_fertilizer.glb"
+      },
+      "lod": {
+        "lod0Tris": 384,
+        "lod1Tris": 194,
+        "lod2Tris": 160,
+        "lod1ReductionPct": 49.5,
+        "lod2ReductionPct": 58.3,
+        "entityNodes": 32,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 13.2
+      }
+    }
+  ]
+}

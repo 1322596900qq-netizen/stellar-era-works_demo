@@ -1,0 +1,11 @@
+# Era 1 Bound Golden Wheat Sheaves
+
+cn_1 = cone(0.32, 0.16, 0.46, segs=10, z0=0) | move(-0.28, -0.22, 0) | mat("wheat_gold", color=(0.86, 0.72, 0.26), roughness=0.88) | group("res_e1_wheat/sheaves")
+cn_2 = cone(0.16, 0.34, 0.48, segs=10, z0=0.44) | move(-0.28, -0.22, 0) | mat("wheat_gold", color=(0.86, 0.72, 0.26), roughness=0.88) | group("res_e1_wheat/sheaves")
+pp_3 = pipe(0.22, 0.14, 0.1, segs=10, z0=0.42) | move(-0.28, -0.22, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_wheat/sheaves")
+cn_4 = cone(0.32, 0.16, 0.46, segs=10, z0=0) | move(0.28, -0.22, 0) | mat("wheat_gold", color=(0.86, 0.72, 0.26), roughness=0.88) | group("res_e1_wheat/sheaves")
+cn_5 = cone(0.16, 0.34, 0.48, segs=10, z0=0.44) | move(0.28, -0.22, 0) | mat("wheat_gold", color=(0.86, 0.72, 0.26), roughness=0.88) | group("res_e1_wheat/sheaves")
+pp_6 = pipe(0.22, 0.14, 0.1, segs=10, z0=0.42) | move(0.28, -0.22, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_wheat/sheaves")
+cn_7 = cone(0.32, 0.16, 0.46, segs=10, z0=0) | move(0, 0.26, 0) | mat("wheat_gold", color=(0.86, 0.72, 0.26), roughness=0.88) | group("res_e1_wheat/sheaves")
+cn_8 = cone(0.16, 0.34, 0.48, segs=10, z0=0.44) | move(0, 0.26, 0) | mat("wheat_gold", color=(0.86, 0.72, 0.26), roughness=0.88) | group("res_e1_wheat/sheaves")
+pp_9 = pipe(0.22, 0.14, 0.1, segs=10, z0=0.42) | move(0, 0.26, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_wheat/sheaves")

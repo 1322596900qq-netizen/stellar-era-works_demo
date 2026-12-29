@@ -1,0 +1,11 @@
+# Era 2 Partitioned Wooden Crate of Glowing Incandescent Lightbulbs
+
+bx_1 = box(1.16, 1.16, 0.36, z0=0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e2_lightbulb/crate")
+cy_2 = cyl(0.12, 0.18, segs=10, z0=0.34) | move(-0.28, -0.28, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e2_lightbulb/bulbs")
+sp_3 = sphere(0.22, segs=12, rings=8) | scale(0.92, 0.92, 1.18) | move(-0.28, -0.28, 0.66) | mat("window_warm", color=(0.95, 0.84, 0.54), emissive=(0.44, 0.32, 0.12), roughness=0.20) | group("res_e2_lightbulb/bulbs")
+cy_4 = cyl(0.12, 0.18, segs=10, z0=0.34) | move(-0.28, 0.28, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e2_lightbulb/bulbs")
+sp_5 = sphere(0.22, segs=12, rings=8) | scale(0.92, 0.92, 1.18) | move(-0.28, 0.28, 0.66) | mat("window_warm", color=(0.95, 0.84, 0.54), emissive=(0.44, 0.32, 0.12), roughness=0.20) | group("res_e2_lightbulb/bulbs")
+cy_6 = cyl(0.12, 0.18, segs=10, z0=0.34) | move(0.28, -0.28, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e2_lightbulb/bulbs")
+sp_7 = sphere(0.22, segs=12, rings=8) | scale(0.92, 0.92, 1.18) | move(0.28, -0.28, 0.66) | mat("window_warm", color=(0.95, 0.84, 0.54), emissive=(0.44, 0.32, 0.12), roughness=0.20) | group("res_e2_lightbulb/bulbs")
+cy_8 = cyl(0.12, 0.18, segs=10, z0=0.34) | move(0.28, 0.28, 0) | mat("gold_bar", color=(0.96, 0.78, 0.20), metallic=0.90, roughness=0.20) | group("res_e2_lightbulb/bulbs")
+sp_9 = sphere(0.22, segs=12, rings=8) | scale(0.92, 0.92, 1.18) | move(0.28, 0.28, 0.66) | mat("window_warm", color=(0.95, 0.84, 0.54), emissive=(0.44, 0.32, 0.12), roughness=0.20) | group("res_e2_lightbulb/bulbs")

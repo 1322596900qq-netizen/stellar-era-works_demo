@@ -1,0 +1,346 @@
+{
+  "schema": "dna_audit_v1.1",
+  "determinism_pass": true,
+  "regression": {
+    "V2.24": {
+      "metrics": {
+        "H_hidden_sec_in_z0": 0,
+        "H_hidden_artBg_in_z0": 0,
+        "P1_med_gate_links": 10,
+        "P5_component_count": 1,
+        "P2_total_dangling_ends": 42,
+        "P6C_50_70_count": 14,
+        "majR_count": 290,
+        "secR_count": 234,
+        "secR_snapped_to_majR": 154,
+        "P12_tensor_err_mean_deg": 16.85,
+        "P12_tensor_err_median_deg": 13.55,
+        "P19_scrape_pts_lt35m": 160,
+        "terrain_field_mode": "BASE_IMG_SRC_exact_800x800 (8.38m/px)",
+        "runtime_sec": 7.12,
+        "total_critical": 4,
+        "total_warn": 184
+      },
+      "counts": {
+        "P0_zero_len_ghost": 1,
+        "P6A_clean_gate_exempt": 8,
+        "P23_radiation_overlap_all": 23,
+        "P23_backward_or_cove_exempt": 8,
+        "P10_hierarchy_inversion": 6,
+        "P23_unobstructed_must_fix": 2,
+        "P3_P11_sharp_or_swiggle": 14,
+        "P19A_exact_sdf_coastal_oscillation": 22,
+        "P21_rail_parallel_swing": 14,
+        "P18A_faceted_bend": 40,
+        "P18B_uneven_step_spacing": 33,
+        "P19B_local_grid_exempt": 29,
+        "P19B_dual_tensor_mismatch": 19,
+        "P4_rail_riding": 3,
+        "P20_mid_right_angle_split": 4,
+        "P17_through_road_t_bend": 21,
+        "P17_terminal_blocked_exempt": 3,
+        "P17C_staggered_t_jogs": 9,
+        "P16_sparsity_voids": 3,
+        "SecR_near_detachment_3_25m": 42,
+        "P1_med_exit_unlinked": 0,
+        "P3_micro_foldback_hairpin": 0,
+        "P5_isolated_components": 0,
+        "P6A_z0_intrusion": 0,
+        "P6B_ge90_parallel_overlap": 0,
+        "P9_near_unobstructed_disconnect": 0,
+        "P13_cross_without_node": 0,
+        "P15_terrain_and_station_intrusion": 0,
+        "S_station_render_or_hidden_z0": 0,
+        "P3_acute_junction": 0,
+        "P6C_70_90_parallel_overlap": 0,
+        "P13_tjunc_missing_host_node": 0,
+        "P18C_arc_flattened_vs_baseline": 0
+      }
+    },
+    "V2.25": {
+      "metrics": {
+        "H_hidden_sec_in_z0": 0,
+        "H_hidden_artBg_in_z0": 0,
+        "P1_med_gate_links": 10,
+        "P5_component_count": 1,
+        "P2_total_dangling_ends": 42,
+        "P6C_50_70_count": 12,
+        "majR_count": 292,
+        "secR_count": 234,
+        "secR_snapped_to_majR": 168,
+        "P12_tensor_err_mean_deg": 17.22,
+        "P12_tensor_err_median_deg": 14.09,
+        "P19_scrape_pts_lt35m": 176,
+        "terrain_field_mode": "BASE_IMG_SRC_exact_800x800 (8.38m/px)",
+        "runtime_sec": 7.11,
+        "total_critical": 3,
+        "total_warn": 138
+      },
+      "counts": {
+        "P6A_clean_gate_exempt": 8,
+        "P23_radiation_overlap_all": 24,
+        "P23_backward_or_cove_exempt": 10,
+        "P10_hierarchy_inversion": 6,
+        "P23_unobstructed_must_fix": 1,
+        "P18A_faceted_bend": 33,
+        "P19A_exact_sdf_coastal_oscillation": 18,
+        "P21_rail_parallel_swing": 14,
+        "P3_P11_sharp_or_swiggle": 4,
+        "P19B_local_grid_exempt": 30,
+        "P18C_arc_flattened_vs_baseline": 13,
+        "P19B_dual_tensor_mismatch": 20,
+        "P4_rail_riding": 3,
+        "P18C_swiggle_fix_exempt": 2,
+        "P20_mid_right_angle_split": 2,
+        "P17_through_road_t_bend": 18,
+        "P17_terminal_blocked_exempt": 4,
+        "P17C_staggered_t_jogs": 9,
+        "P16_sparsity_voids": 3,
+        "SecR_near_detachment_3_25m": 23,
+        "P0_zero_len_ghost": 0,
+        "P1_med_exit_unlinked": 0,
+        "P3_micro_foldback_hairpin": 0,
+        "P5_isolated_components": 0,
+        "P6A_z0_intrusion": 0,
+        "P6B_ge90_parallel_overlap": 0,
+        "P9_near_unobstructed_disconnect": 0,
+        "P13_cross_without_node": 0,
+        "P15_terrain_and_station_intrusion": 0,
+        "S_station_render_or_hidden_z0": 0,
+        "P3_acute_junction": 0,
+        "P6C_70_90_parallel_overlap": 0,
+        "P13_tjunc_missing_host_node": 0,
+        "P18B_uneven_step_spacing": 0
+      }
+    },
+    "V2.29": {
+      "metrics": {
+        "H_hidden_sec_in_z0": 0,
+        "H_hidden_artBg_in_z0": 0,
+        "P1_med_gate_links": 10,
+        "P5_component_count": 1,
+        "P2_total_dangling_ends": 37,
+        "P6C_50_70_count": 13,
+        "majR_count": 292,
+        "secR_count": 234,
+        "secR_snapped_to_majR": 178,
+        "P12_tensor_err_mean_deg": 16.96,
+        "P12_tensor_err_median_deg": 13.82,
+        "P19_scrape_pts_lt35m": 120,
+        "terrain_field_mode": "BASE_IMG_SRC_exact_800x800 (8.38m/px)",
+        "runtime_sec": 7.71,
+        "total_critical": 15,
+        "total_warn": 167
+      },
+      "counts": {
+        "P6A_clean_gate_exempt": 8,
+        "P23_radiation_overlap_all": 18,
+        "P23_backward_or_cove_exempt": 11,
+        "P9_near_unobstructed_disconnect": 2,
+        "P23_unobstructed_must_fix": 3,
+        "P10_hierarchy_inversion": 5,
+        "P3_acute_junction": 5,
+        "P6B_ge90_parallel_overlap": 3,
+        "P6C_70_90_parallel_overlap": 5,
+        "P13_tjunc_missing_host_node": 1,
+        "P13_cross_without_node": 2,
+        "P3_P11_sharp_or_swiggle": 18,
+        "P20_mid_right_angle_split": 7,
+        "P19A_exact_sdf_coastal_oscillation": 21,
+        "P19B_dual_tensor_mismatch": 29,
+        "P4_rail_riding": 1,
+        "P18C_arc_flattened_vs_baseline": 7,
+        "P21_rail_parallel_swing": 12,
+        "P18C_swiggle_fix_exempt": 2,
+        "P15_terrain_and_station_intrusion": 4,
+        "P19B_local_grid_exempt": 21,
+        "P18A_faceted_bend": 7,
+        "P18B_uneven_step_spacing": 7,
+        "P4_oblique_rail_crossing": 1,
+        "P3_micro_foldback_hairpin": 3,
+        "P17_through_road_t_bend": 33,
+        "P17_terminal_blocked_exempt": 11,
+        "P17C_staggered_t_jogs": 7,
+        "P16_sparsity_voids": 3,
+        "SecR_near_detachment_3_25m": 17,
+        "P0_zero_len_ghost": 0,
+        "P1_med_exit_unlinked": 0,
+        "P5_isolated_components": 0,
+        "P6A_z0_intrusion": 0,
+        "S_station_render_or_hidden_z0": 0
+      }
+    }
+  },
+  "adversarial_summary": {
+    "tp_passed": 16,
+    "tp_total": 16,
+    "fp_passed": 6,
+    "fp_total": 6,
+    "all_passed": true
+  },
+  "adversarial_cases": [
+    {
+      "id": "TP01",
+      "category": "TP_Recall",
+      "desc": "P0 零长度退化幽灵道路 (0.36m)",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP02",
+      "category": "TP_Recall",
+      "desc": "P1 老城主干出口缩回 12m 断连",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP03",
+      "category": "TP_Recall",
+      "desc": "P3 2.1m 163° 回折微刺 (复刻 M289 模式)",
+      "passed": true,
+      "detail": "fold_delta=1, sharp_delta=1"
+    },
+    {
+      "id": "TP04",
+      "category": "TP_Recall",
+      "desc": "P3 同级路口 15° 尖锐叉角",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP05",
+      "category": "TP_Recall",
+      "desc": "P4 连续 100m 平行贴轨骑行 (距轨 8m)",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP06",
+      "category": "TP_Recall",
+      "desc": "P4 70m 内短距二次跨铁穿插 (复刻 M2 模式)",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP07",
+      "category": "TP_Recall",
+      "desc": "P5 游离孤岛断网分量",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP08",
+      "category": "TP_Recall",
+      "desc": "P6A 现代主干越界侵入老城内部",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP09",
+      "category": "TP_Recall",
+      "desc": "P6B 城外 96% 平行贴身重叠 (d=11m)",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP10",
+      "category": "TP_Recall",
+      "desc": "P9/P23 前向正对无阻挡断连 (35m, dot=+1.0)",
+      "passed": true,
+      "detail": "P9_delta=1, P23_delta=1"
+    },
+    {
+      "id": "TP11",
+      "category": "TP_Recall",
+      "desc": "P13 同级平面十字跨交无节点",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP12",
+      "category": "TP_Recall",
+      "desc": "P13 丁字搭接处主线缺失控制节点",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP13",
+      "category": "TP_Recall",
+      "desc": "P15 精确像素穿山侵入 (120m)",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP14",
+      "category": "TP_Recall",
+      "desc": "P15 撞入东站 PE 箱体内部 (复刻 M14 模式)",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP15",
+      "category": "TP_Recall",
+      "desc": "P18B 控制点步长失衡 (CV>0.7, 相邻比 11.7x)",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "TP16",
+      "category": "TP_Recall",
+      "desc": "P18C 健康单弧 (M18) 被橡胶筋拉直",
+      "passed": true,
+      "detail": "delta=1"
+    },
+    {
+      "id": "FP01",
+      "category": "FP_Trap",
+      "desc": "Q4 90° 垂直跨铁桥头段 (应豁免, P4 delta=0)",
+      "passed": true,
+      "detail": "P4_delta=0"
+    },
+    {
+      "id": "FP02",
+      "category": "FP_Trap",
+      "desc": "Q3 东站 PE 站前外侧 10m 广场路 (应豁免, P15 delta=0)",
+      "passed": true,
+      "detail": "P15_delta=0"
+    },
+    {
+      "id": "FP03",
+      "category": "FP_Trap",
+      "desc": "Q2 修复畸形 3×S 弯 (不误报 P18C 且进入豁免日志)",
+      "passed": true,
+      "detail": "P18C_delta=0, exempt_delta=1"
+    },
+    {
+      "id": "FP04",
+      "category": "FP_Trap",
+      "desc": "Q1 断头背对后方主干 190m (dot=-1.0 应过滤, 不误报 P23)",
+      "passed": true,
+      "detail": "hit_B=False, exempt_B=True"
+    },
+    {
+      "id": "FP05",
+      "category": "FP_Trap",
+      "desc": "P6A 老城南门 M282 等步长重采样 (应豁免, 消除 V2.29 假阳性)",
+      "passed": true,
+      "detail": "M282_bad=False, M282_exempt=True"
+    },
+    {
+      "id": "FP06",
+      "category": "FP_Trap",
+      "desc": "P17 北山封死单段联通 M180 (稳定保留豁免不误报)",
+      "passed": true,
+      "detail": "M180_bad=False, M180_exempt=True"
+    }
+  ],
+  "scale_2x": {
+    "majR_count": 584,
+    "secR_count": 468,
+    "majR_vertices": 5740,
+    "runtime_sec": 15.72,
+    "crashed": false,
+    "total_critical": 726,
+    "total_warn": 453
+  }
+}

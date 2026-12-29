@@ -1,0 +1,1232 @@
+{
+  "title": "星纪工厂 · 全三代（中世纪/工业/现代）46 种原料与产物精细模型库",
+  "scultaVersion": "0.4.7",
+  "generatedAt": "2026-12-29 11:37:31",
+  "categories": [
+    {
+      "id": "all",
+      "label": "全部物资 (46)"
+    },
+    {
+      "id": "era1",
+      "label": "🏰 中世纪物资 (15)"
+    },
+    {
+      "id": "era2",
+      "label": "🏭 工业时代物资 (14)"
+    },
+    {
+      "id": "era3",
+      "label": "🏙️ 现代高精物资 (17)"
+    }
+  ],
+  "summary": {
+    "totalBuildings": 46,
+    "lod0TotalTris": 18524,
+    "lod1TotalTris": 6790,
+    "lod2TotalTris": 4598,
+    "lod1ReductionPct": 63.3,
+    "lod2ReductionPct": 75.2,
+    "entityRetentionPct": 100.0,
+    "buildingsLod1Ge50": 37,
+    "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
+  },
+  "assets": [
+    {
+      "index": 1,
+      "id": "res_e1_wood",
+      "era": "era1",
+      "category": "era1",
+      "name": "捆扎原木垛",
+      "en": "Bundled Timber Logs",
+      "desc": "带树皮与切面年轮、双麻绳捆扎的中世纪伐木场原木垛。",
+      "files": {
+        "sculta": "sculta/res_e1_wood.sculta",
+        "lod0": "models/resources/lod0/res_e1_wood.glb",
+        "lod1": "models/resources/lod1/res_e1_wood.glb",
+        "lod2": "models/resources/lod2/res_e1_wood.glb",
+        "preview": "previews/res_e1_wood.png"
+      },
+      "lod": {
+        "lod0Tris": 528,
+        "lod1Tris": 160,
+        "lod2Tris": 76,
+        "lod1ReductionPct": 69.7,
+        "lod2ReductionPct": 85.6,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 12.4
+      }
+    },
+    {
+      "index": 2,
+      "id": "res_e1_plank",
+      "era": "era1",
+      "category": "era1",
+      "name": "标准锯切木板垛",
+      "en": "Sawn Timber Plank Stack",
+      "desc": "带隔条通风垫木的四层标准锯木板栈板。",
+      "files": {
+        "sculta": "sculta/res_e1_plank.sculta",
+        "lod0": "models/resources/lod0/res_e1_plank.glb",
+        "lod1": "models/resources/lod1/res_e1_plank.glb",
+        "lod2": "models/resources/lod2/res_e1_plank.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 312,
+        "lod1Tris": 104,
+        "lod2Tris": 52,
+        "lod1ReductionPct": 66.7,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 26,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 11.1
+      }
+    },
+    {
+      "index": 3,
+      "id": "res_e1_charcoal",
+      "era": "era1",
+      "category": "era1",
+      "name": "炭篓高热木炭",
+      "en": "Woven Charcoal Basket",
+      "desc": "木箍编织篓满载不规则乌黑块炭，中世纪冶炼能源总阀。",
+      "files": {
+        "sculta": "sculta/res_e1_charcoal.sculta",
+        "lod0": "models/resources/lod0/res_e1_charcoal.glb",
+        "lod1": "models/resources/lod1/res_e1_charcoal.glb",
+        "lod2": "models/resources/lod2/res_e1_charcoal.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 416,
+        "lod1Tris": 172,
+        "lod2Tris": 130,
+        "lod1ReductionPct": 58.7,
+        "lod2ReductionPct": 68.8,
+        "entityNodes": 11,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 9.0
+      }
+    },
+    {
+      "index": 4,
+      "id": "res_e1_stone",
+      "era": "era1",
+      "category": "era1",
+      "name": "凿毛方石料垛",
+      "en": "Dressed Ashlar Stone Stack",
+      "desc": "采石场规整切割的灰白砌筑方石栈板。",
+      "files": {
+        "sculta": "sculta/res_e1_stone.sculta",
+        "lod0": "models/resources/lod0/res_e1_stone.glb",
+        "lod1": "models/resources/lod1/res_e1_stone.glb",
+        "lod2": "models/resources/lod2/res_e1_stone.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 168,
+        "lod1Tris": 86,
+        "lod2Tris": 76,
+        "lod1ReductionPct": 48.8,
+        "lod2ReductionPct": 54.8,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 9.0
+      }
+    },
+    {
+      "index": 5,
+      "id": "res_e1_clay",
+      "era": "era1",
+      "category": "era1",
+      "name": "木框湿粘土",
+      "en": "Molded Red Clay Crate",
+      "desc": "加固木箱盛装赤褐可塑粘土与坯块。",
+      "files": {
+        "sculta": "sculta/res_e1_clay.sculta",
+        "lod0": "models/resources/lod0/res_e1_clay.glb",
+        "lod1": "models/resources/lod1/res_e1_clay.glb",
+        "lod2": "models/resources/lod2/res_e1_clay.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 252,
+        "lod1Tris": 84,
+        "lod2Tris": 44,
+        "lod1ReductionPct": 66.7,
+        "lod2ReductionPct": 82.5,
+        "entityNodes": 8,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 11.9
+      }
+    },
+    {
+      "index": 6,
+      "id": "res_e1_brick",
+      "era": "era1",
+      "category": "era1",
+      "name": "窑烧红砖垛",
+      "en": "Kiln-Fired Red Brick Stack",
+      "desc": "四层交错码放的高温烧制红砖立方垛。",
+      "files": {
+        "sculta": "sculta/res_e1_brick.sculta",
+        "lod0": "models/resources/lod0/res_e1_brick.glb",
+        "lod1": "models/resources/lod1/res_e1_brick.glb",
+        "lod2": "models/resources/lod2/res_e1_brick.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 672,
+        "lod1Tris": 506,
+        "lod2Tris": 496,
+        "lod1ReductionPct": 24.7,
+        "lod2ReductionPct": 26.2,
+        "entityNodes": 56,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 12.3
+      }
+    },
+    {
+      "index": 7,
+      "id": "res_e1_iron_ore",
+      "era": "era1",
+      "category": "era1",
+      "name": "赤铁矿石筐",
+      "en": "Raw Hematite Iron Ore Crate",
+      "desc": "铁箍矿箱盛装赤铁矿晶簇与围岩矿块。",
+      "files": {
+        "sculta": "sculta/res_e1_iron_ore.sculta",
+        "lod0": "models/resources/lod0/res_e1_iron_ore.glb",
+        "lod1": "models/resources/lod1/res_e1_iron_ore.glb",
+        "lod2": "models/resources/lod2/res_e1_iron_ore.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 664,
+        "lod1Tris": 188,
+        "lod2Tris": 108,
+        "lod1ReductionPct": 71.7,
+        "lod2ReductionPct": 83.7,
+        "entityNodes": 10,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.9
+      }
+    },
+    {
+      "index": 8,
+      "id": "res_e1_iron_ingot",
+      "era": "era1",
+      "category": "era1",
+      "name": "熟铁锭金字塔",
+      "en": "Forged Iron Ingot Stack",
+      "desc": "块炼炉冶炼后交错叠放的金属熟铁锭。",
+      "files": {
+        "sculta": "sculta/res_e1_iron_ingot.sculta",
+        "lod0": "models/resources/lod0/res_e1_iron_ingot.glb",
+        "lod1": "models/resources/lod1/res_e1_iron_ingot.glb",
+        "lod2": "models/resources/lod2/res_e1_iron_ingot.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 204,
+        "lod1Tris": 80,
+        "lod2Tris": 52,
+        "lod1ReductionPct": 60.8,
+        "lod2ReductionPct": 74.5,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 9.7
+      }
+    },
+    {
+      "index": 9,
+      "id": "res_e1_iron_tool",
+      "era": "era1",
+      "category": "era1",
+      "name": "铁器工具木箱",
+      "en": "Blacksmith Iron Tool Crate",
+      "desc": "插放锻铁镐头、铁锤与硬木手柄的工匠工具箱。",
+      "files": {
+        "sculta": "sculta/res_e1_iron_tool.sculta",
+        "lod0": "models/resources/lod0/res_e1_iron_tool.glb",
+        "lod1": "models/resources/lod1/res_e1_iron_tool.glb",
+        "lod2": "models/resources/lod2/res_e1_iron_tool.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 144,
+        "lod1Tris": 60,
+        "lod2Tris": 36,
+        "lod1ReductionPct": 58.3,
+        "lod2ReductionPct": 75.0,
+        "entityNodes": 8,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 8.5
+      }
+    },
+    {
+      "index": 10,
+      "id": "res_e1_sand",
+      "era": "era1",
+      "category": "era1",
+      "name": "石英白砂麻袋",
+      "en": "Quartz Silica Sand Sacks",
+      "desc": "三联敞口粗麻袋装满洁白玻璃熔砂。",
+      "files": {
+        "sculta": "sculta/res_e1_sand.sculta",
+        "lod0": "models/resources/lod0/res_e1_sand.glb",
+        "lod1": "models/resources/lod1/res_e1_sand.glb",
+        "lod2": "models/resources/lod2/res_e1_sand.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 552,
+        "lod1Tris": 174,
+        "lod2Tris": 102,
+        "lod1ReductionPct": 68.5,
+        "lod2ReductionPct": 81.5,
+        "entityNodes": 9,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.3
+      }
+    },
+    {
+      "index": 11,
+      "id": "res_e1_glass",
+      "era": "era1",
+      "category": "era1",
+      "name": "木框铅条玻璃架",
+      "en": "A-Frame Leaded Glass Rack",
+      "desc": "A字木运架斜倚双面透蓝铅框平板玻璃。",
+      "files": {
+        "sculta": "sculta/res_e1_glass.sculta",
+        "lod0": "models/resources/lod0/res_e1_glass.glb",
+        "lod1": "models/resources/lod1/res_e1_glass.glb",
+        "lod2": "models/resources/lod2/res_e1_glass.glb",
+        "preview": "previews/res_e1_glass.png"
+      },
+      "lod": {
+        "lod0Tris": 204,
+        "lod1Tris": 68,
+        "lod2Tris": 38,
+        "lod1ReductionPct": 66.7,
+        "lod2ReductionPct": 81.4,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.6
+      }
+    },
+    {
+      "index": 12,
+      "id": "res_e1_gold_bar",
+      "era": "era1",
+      "category": "era1",
+      "name": "金库精炼金条箱",
+      "en": "Treasury Gold Bullion Chest",
+      "desc": "铁箍橡木箱内金字塔堆叠的高纯度铸造金条。",
+      "files": {
+        "sculta": "sculta/res_e1_gold_bar.sculta",
+        "lod0": "models/resources/lod0/res_e1_gold_bar.glb",
+        "lod1": "models/resources/lod1/res_e1_gold_bar.glb",
+        "lod2": "models/resources/lod2/res_e1_gold_bar.glb",
+        "preview": "previews/res_e1_gold_bar.png"
+      },
+      "lod": {
+        "lod0Tris": 156,
+        "lod1Tris": 106,
+        "lod2Tris": 106,
+        "lod1ReductionPct": 32.1,
+        "lod2ReductionPct": 32.1,
+        "entityNodes": 13,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 7.4
+      }
+    },
+    {
+      "index": 13,
+      "id": "res_e1_wheat",
+      "era": "era1",
+      "category": "era1",
+      "name": "束腰金黄麦捆",
+      "en": "Bound Golden Wheat Sheaves",
+      "desc": "三束饱满金黄麦穗捆，农耕与磨坊核心原料。",
+      "files": {
+        "sculta": "sculta/res_e1_wheat.sculta",
+        "lod0": "models/resources/lod0/res_e1_wheat.glb",
+        "lod1": "models/resources/lod1/res_e1_wheat.glb",
+        "lod2": "models/resources/lod2/res_e1_wheat.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 456,
+        "lod1Tris": 234,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 48.7,
+        "lod2ReductionPct": 56.6,
+        "entityNodes": 9,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.0
+      }
+    },
+    {
+      "index": 14,
+      "id": "res_e1_flour_bread",
+      "era": "era1",
+      "category": "era1",
+      "name": "面粉袋与面包筐",
+      "en": "Flour Sack & Bread Basket",
+      "desc": "绑口白面粉袋配柳条烤盘香脆金黄面包。",
+      "files": {
+        "sculta": "sculta/res_e1_flour_bread.sculta",
+        "lod0": "models/resources/lod0/res_e1_flour_bread.glb",
+        "lod1": "models/resources/lod1/res_e1_flour_bread.glb",
+        "lod2": "models/resources/lod2/res_e1_flour_bread.glb",
+        "preview": "previews/res_e1_flour_bread.png"
+      },
+      "lod": {
+        "lod0Tris": 592,
+        "lod1Tris": 184,
+        "lod2Tris": 118,
+        "lod1ReductionPct": 68.9,
+        "lod2ReductionPct": 80.1,
+        "entityNodes": 7,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 15.9
+      }
+    },
+    {
+      "index": 15,
+      "id": "res_e1_cloth_garment",
+      "era": "era1",
+      "category": "era1",
+      "name": "染色毛呢布卷垛",
+      "en": "Dyed Wool Cloth Bolts",
+      "desc": "绯红、靛蓝与本白木轴布匹卷叠栈。",
+      "files": {
+        "sculta": "sculta/res_e1_cloth_garment.sculta",
+        "lod0": "models/resources/lod0/res_e1_cloth_garment.glb",
+        "lod1": "models/resources/lod1/res_e1_cloth_garment.glb",
+        "lod2": "models/resources/lod2/res_e1_cloth_garment.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 528,
+        "lod1Tris": 146,
+        "lod2Tris": 64,
+        "lod1ReductionPct": 72.3,
+        "lod2ReductionPct": 87.9,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 15.9
+      }
+    },
+    {
+      "index": 16,
+      "id": "res_e2_coal",
+      "era": "era2",
+      "category": "era2",
+      "name": "动力原煤铁斗",
+      "en": "Bituminous Coal Hopper",
+      "desc": "铆接钢斗满载乌黑块状动力烟煤。",
+      "files": {
+        "sculta": "sculta/res_e2_coal.sculta",
+        "lod0": "models/resources/lod0/res_e2_coal.glb",
+        "lod1": "models/resources/lod1/res_e2_coal.glb",
+        "lod2": "models/resources/lod2/res_e2_coal.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 96,
+        "lod1Tris": 84,
+        "lod2Tris": 84,
+        "lod1ReductionPct": 12.5,
+        "lod2ReductionPct": 12.5,
+        "entityNodes": 8,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 5.5
+      }
+    },
+    {
+      "index": 17,
+      "id": "res_e2_coke",
+      "era": "era2",
+      "category": "era2",
+      "name": "冶金焦炭淬火笼",
+      "en": "Metallurgical Coke Cage",
+      "desc": "橙柱钢笼装满多孔高热冶金焦炭块。",
+      "files": {
+        "sculta": "sculta/res_e2_coke.sculta",
+        "lod0": "models/resources/lod0/res_e2_coke.glb",
+        "lod1": "models/resources/lod1/res_e2_coke.glb",
+        "lod2": "models/resources/lod2/res_e2_coke.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 540,
+        "lod1Tris": 166,
+        "lod2Tris": 98,
+        "lod1ReductionPct": 69.3,
+        "lod2ReductionPct": 81.9,
+        "entityNodes": 11,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 11.7
+      }
+    },
+    {
+      "index": 18,
+      "id": "res_e2_steel_beam",
+      "era": "era2",
+      "category": "era2",
+      "name": "轧制工字钢梁束",
+      "en": "Rolled Steel H-Beam Bundle",
+      "desc": "四根标准工字截面钢梁以黄色钢带捆扎。",
+      "files": {
+        "sculta": "sculta/res_e2_steel_beam.sculta",
+        "lod0": "models/resources/lod0/res_e2_steel_beam.glb",
+        "lod1": "models/resources/lod1/res_e2_steel_beam.glb",
+        "lod2": "models/resources/lod2/res_e2_steel_beam.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 192,
+        "lod1Tris": 56,
+        "lod2Tris": 32,
+        "lod1ReductionPct": 70.8,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 16,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 9.5
+      }
+    },
+    {
+      "index": 19,
+      "id": "res_e2_steel_coil",
+      "era": "era2",
+      "category": "era2",
+      "name": "冷轧工业大钢卷",
+      "en": "Cold-Rolled Steel Coil",
+      "desc": "木鞍座承托的重型冷轧金属板钢卷与紧固箍。",
+      "files": {
+        "sculta": "sculta/res_e2_steel_coil.sculta",
+        "lod0": "models/resources/lod0/res_e2_steel_coil.glb",
+        "lod1": "models/resources/lod1/res_e2_steel_coil.glb",
+        "lod2": "models/resources/lod2/res_e2_steel_coil.glb",
+        "preview": "previews/res_e2_steel_coil.png"
+      },
+      "lod": {
+        "lod0Tris": 468,
+        "lod1Tris": 126,
+        "lod2Tris": 68,
+        "lod1ReductionPct": 73.1,
+        "lod2ReductionPct": 85.5,
+        "entityNodes": 6,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 13.1
+      }
+    },
+    {
+      "index": 20,
+      "id": "res_e2_cement",
+      "era": "era2",
+      "category": "era2",
+      "name": "波特兰水泥袋垛",
+      "en": "Portland Cement Pallet",
+      "desc": "四层整齐码放的牛皮纸工业水泥袋栈板。",
+      "files": {
+        "sculta": "sculta/res_e2_cement.sculta",
+        "lod0": "models/resources/lod0/res_e2_cement.glb",
+        "lod1": "models/resources/lod1/res_e2_cement.glb",
+        "lod2": "models/resources/lod2/res_e2_cement.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 480,
+        "lod1Tris": 250,
+        "lod2Tris": 208,
+        "lod1ReductionPct": 47.9,
+        "lod2ReductionPct": 56.7,
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.5
+      }
+    },
+    {
+      "index": 21,
+      "id": "res_e2_concrete",
+      "era": "era2",
+      "category": "era2",
+      "name": "预制钢筋混凝土板",
+      "en": "Precast Reinforced Concrete",
+      "desc": "三层外露钢筋端头的预制建筑混凝土构件。",
+      "files": {
+        "sculta": "sculta/res_e2_concrete.sculta",
+        "lod0": "models/resources/lod0/res_e2_concrete.glb",
+        "lod1": "models/resources/lod1/res_e2_concrete.glb",
+        "lod2": "models/resources/lod2/res_e2_concrete.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 312,
+        "lod1Tris": 122,
+        "lod2Tris": 58,
+        "lod1ReductionPct": 60.9,
+        "lod2ReductionPct": 81.4,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.7
+      }
+    },
+    {
+      "index": 22,
+      "id": "res_e2_copper_ingot",
+      "era": "era2",
+      "category": "era2",
+      "name": "电解紫铜锭栈",
+      "en": "Electrolytic Copper Ingots",
+      "desc": "玫瑰铜光泽梯形精炼紫铜锭叠堆。",
+      "files": {
+        "sculta": "sculta/res_e2_copper_ingot.sculta",
+        "lod0": "models/resources/lod0/res_e2_copper_ingot.glb",
+        "lod1": "models/resources/lod1/res_e2_copper_ingot.glb",
+        "lod2": "models/resources/lod2/res_e2_copper_ingot.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 204,
+        "lod1Tris": 80,
+        "lod2Tris": 52,
+        "lod1ReductionPct": 60.8,
+        "lod2ReductionPct": 74.5,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 8.6
+      }
+    },
+    {
+      "index": 23,
+      "id": "res_e2_copper_wire",
+      "era": "era2",
+      "category": "era2",
+      "name": "木轴工业铜导线盘",
+      "en": "Wooden Copper Cable Drum",
+      "desc": "重型木法兰电缆卷盘密绕亮橙导电铜丝。",
+      "files": {
+        "sculta": "sculta/res_e2_copper_wire.sculta",
+        "lod0": "models/resources/lod0/res_e2_copper_wire.glb",
+        "lod1": "models/resources/lod1/res_e2_copper_wire.glb",
+        "lod2": "models/resources/lod2/res_e2_copper_wire.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 228,
+        "lod1Tris": 78,
+        "lod2Tris": 36,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 84.2,
+        "entityNodes": 5,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.4
+      }
+    },
+    {
+      "index": 24,
+      "id": "res_e2_gear",
+      "era": "era2",
+      "category": "era2",
+      "name": "精密机械齿轮组",
+      "en": "Machined Steel Cogwheel Set",
+      "desc": "带齿形轮廓、铜轴套与双级啮合齿轮组件。",
+      "files": {
+        "sculta": "sculta/res_e2_gear.sculta",
+        "lod0": "models/resources/lod0/res_e2_gear.glb",
+        "lod1": "models/resources/lod1/res_e2_gear.glb",
+        "lod2": "models/resources/lod2/res_e2_gear.glb",
+        "preview": "previews/res_e2_gear.png"
+      },
+      "lod": {
+        "lod0Tris": 544,
+        "lod1Tris": 252,
+        "lod2Tris": 208,
+        "lod1ReductionPct": 53.7,
+        "lod2ReductionPct": 61.8,
+        "entityNodes": 24,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 23.3
+      }
+    },
+    {
+      "index": 25,
+      "id": "res_e2_steam_motor",
+      "era": "era2",
+      "category": "era2",
+      "name": "蒸汽马达总成",
+      "en": "Cast-Iron Steam Motor Skid",
+      "desc": "绿色汽缸、铜蒸汽阀与猩红辐条飞轮整机。",
+      "files": {
+        "sculta": "sculta/res_e2_steam_motor.sculta",
+        "lod0": "models/resources/lod0/res_e2_steam_motor.glb",
+        "lod1": "models/resources/lod1/res_e2_steam_motor.glb",
+        "lod2": "models/resources/lod2/res_e2_steam_motor.glb",
+        "preview": "previews/res_e2_steam_motor.png"
+      },
+      "lod": {
+        "lod0Tris": 340,
+        "lod1Tris": 122,
+        "lod2Tris": 88,
+        "lod1ReductionPct": 64.1,
+        "lod2ReductionPct": 74.1,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 17.9
+      }
+    },
+    {
+      "index": 26,
+      "id": "res_e2_saltpeter_sulfur",
+      "era": "era2",
+      "category": "era2",
+      "name": "硝石与硫磺化工桶",
+      "en": "Sulfur & Saltpeter Drums",
+      "desc": "黄带钢桶盛装明黄天然硫磺与雪白结晶硝石。",
+      "files": {
+        "sculta": "sculta/res_e2_saltpeter_sulfur.sculta",
+        "lod0": "models/resources/lod0/res_e2_saltpeter_sulfur.glb",
+        "lod1": "models/resources/lod1/res_e2_saltpeter_sulfur.glb",
+        "lod2": "models/resources/lod2/res_e2_saltpeter_sulfur.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 624,
+        "lod1Tris": 218,
+        "lod2Tris": 160,
+        "lod1ReductionPct": 65.1,
+        "lod2ReductionPct": 74.4,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.3
+      }
+    },
+    {
+      "index": 27,
+      "id": "res_e2_gunpowder",
+      "era": "era2",
+      "category": "era2",
+      "name": "铁箍黑火药木桶",
+      "en": "Hazard Black Powder Kegs",
+      "desc": "铁箍配醒目红色易燃环带的黑火药桶组。",
+      "files": {
+        "sculta": "sculta/res_e2_gunpowder.sculta",
+        "lod0": "models/resources/lod0/res_e2_gunpowder.glb",
+        "lod1": "models/resources/lod1/res_e2_gunpowder.glb",
+        "lod2": "models/resources/lod2/res_e2_gunpowder.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1092,
+        "lod1Tris": 308,
+        "lod2Tris": 166,
+        "lod1ReductionPct": 71.8,
+        "lod2ReductionPct": 84.8,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.7
+      }
+    },
+    {
+      "index": 28,
+      "id": "res_e2_lightbulb",
+      "era": "era2",
+      "category": "era2",
+      "name": "电灯泡防震木箱",
+      "en": "Incandescent Lightbulb Crate",
+      "desc": "分格木箱嵌装四枚铜螺口发光玻璃电灯泡。",
+      "files": {
+        "sculta": "sculta/res_e2_lightbulb.sculta",
+        "lod0": "models/resources/lod0/res_e2_lightbulb.glb",
+        "lod1": "models/resources/lod1/res_e2_lightbulb.glb",
+        "lod2": "models/resources/lod2/res_e2_lightbulb.glb",
+        "preview": "previews/res_e2_lightbulb.png"
+      },
+      "lod": {
+        "lod0Tris": 828,
+        "lod1Tris": 300,
+        "lod2Tris": 170,
+        "lod1ReductionPct": 63.8,
+        "lod2ReductionPct": 79.5,
+        "entityNodes": 9,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.0
+      }
+    },
+    {
+      "index": 29,
+      "id": "res_e2_fertilizer",
+      "era": "era2",
+      "category": "era2",
+      "name": "化肥麻袋栈板",
+      "en": "Agricultural Fertilizer Bags",
+      "desc": "绿色农化标识三层化肥包装袋托盘。",
+      "files": {
+        "sculta": "sculta/res_e2_fertilizer.sculta",
+        "lod0": "models/resources/lod0/res_e2_fertilizer.glb",
+        "lod1": "models/resources/lod1/res_e2_fertilizer.glb",
+        "lod2": "models/resources/lod2/res_e2_fertilizer.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 384,
+        "lod1Tris": 194,
+        "lod2Tris": 160,
+        "lod1ReductionPct": 49.5,
+        "lod2ReductionPct": 58.3,
+        "entityNodes": 32,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 13.2
+      }
+    },
+    {
+      "index": 30,
+      "id": "res_e3_oil_barrel",
+      "era": "era3",
+      "category": "era3",
+      "name": "200L 钢制石油桶组",
+      "en": "200L Steel Oil & Diesel Drums",
+      "desc": "蓝/黑/黄/红四色带加强筋标准工业油桶托盘。",
+      "files": {
+        "sculta": "sculta/res_e3_oil_barrel.sculta",
+        "lod0": "models/resources/lod0/res_e3_oil_barrel.glb",
+        "lod1": "models/resources/lod1/res_e3_oil_barrel.glb",
+        "lod2": "models/resources/lod2/res_e3_oil_barrel.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1200,
+        "lod1Tris": 290,
+        "lod2Tris": 168,
+        "lod1ReductionPct": 75.8,
+        "lod2ReductionPct": 86.0,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 28.7
+      }
+    },
+    {
+      "index": 31,
+      "id": "res_e3_ibc_tote",
+      "era": "era3",
+      "category": "era3",
+      "name": "IBC 镀锌笼化工吨桶",
+      "en": "Caged 1000L Chemical IBC Tote",
+      "desc": "镀锌钢管笼包裹透明液胆，清晰可见紫色化工酸液与排液阀。",
+      "files": {
+        "sculta": "sculta/res_e3_ibc_tote.sculta",
+        "lod0": "models/resources/lod0/res_e3_ibc_tote.glb",
+        "lod1": "models/resources/lod1/res_e3_ibc_tote.glb",
+        "lod2": "models/resources/lod2/res_e3_ibc_tote.glb",
+        "preview": "previews/res_e3_ibc_tote.png"
+      },
+      "lod": {
+        "lod0Tris": 292,
+        "lod1Tris": 156,
+        "lod2Tris": 128,
+        "lod1ReductionPct": 46.6,
+        "lod2ReductionPct": 56.2,
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.8
+      }
+    },
+    {
+      "index": 32,
+      "id": "res_e3_plastic_pellets",
+      "era": "era3",
+      "category": "era3",
+      "name": "聚合塑料颗粒栈板",
+      "en": "Polymer PE Pellet Bags",
+      "desc": "蓝色欧标托盘码放白色聚乙烯塑料粒料袋。",
+      "files": {
+        "sculta": "sculta/res_e3_plastic_pellets.sculta",
+        "lod0": "models/resources/lod0/res_e3_plastic_pellets.glb",
+        "lod1": "models/resources/lod1/res_e3_plastic_pellets.glb",
+        "lod2": "models/resources/lod2/res_e3_plastic_pellets.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 480,
+        "lod1Tris": 196,
+        "lod2Tris": 122,
+        "lod1ReductionPct": 59.2,
+        "lod2ReductionPct": 74.6,
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 15.8
+      }
+    },
+    {
+      "index": 33,
+      "id": "res_e3_rubber_tire",
+      "era": "era3",
+      "category": "era3",
+      "name": "合成橡胶轮胎栈",
+      "en": "Synthetic Rubber Tire Stack",
+      "desc": "三层带胎纹重型工程车辆橡胶轮胎叠柱。",
+      "files": {
+        "sculta": "sculta/res_e3_rubber_tire.sculta",
+        "lod0": "models/resources/lod0/res_e3_rubber_tire.glb",
+        "lod1": "models/resources/lod1/res_e3_rubber_tire.glb",
+        "lod2": "models/resources/lod2/res_e3_rubber_tire.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 864,
+        "lod1Tris": 242,
+        "lod2Tris": 136,
+        "lod1ReductionPct": 72.0,
+        "lod2ReductionPct": 84.3,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 15.0
+      }
+    },
+    {
+      "index": 34,
+      "id": "res_e3_asphalt_block",
+      "era": "era3",
+      "category": "era3",
+      "name": "改性沥青与骨料箱",
+      "en": "Bitumen Drum & Asphalt Bin",
+      "desc": "深棕重油沥青桶配热拌沥青碎石料槽。",
+      "files": {
+        "sculta": "sculta/res_e3_asphalt_block.sculta",
+        "lod0": "models/resources/lod0/res_e3_asphalt_block.glb",
+        "lod1": "models/resources/lod1/res_e3_asphalt_block.glb",
+        "lod2": "models/resources/lod2/res_e3_asphalt_block.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 284,
+        "lod1Tris": 78,
+        "lod2Tris": 50,
+        "lod1ReductionPct": 72.5,
+        "lod2ReductionPct": 82.4,
+        "entityNodes": 12,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 14.9
+      }
+    },
+    {
+      "index": 35,
+      "id": "res_e3_tnt_crate",
+      "era": "era3",
+      "category": "era3",
+      "name": "工业 TNT 爆破军规箱",
+      "en": "Industrial TNT Blasting Crate",
+      "desc": "红黑钢箍配黄黑爆炸菱形警示标的爆破箱。",
+      "files": {
+        "sculta": "sculta/res_e3_tnt_crate.sculta",
+        "lod0": "models/resources/lod0/res_e3_tnt_crate.glb",
+        "lod1": "models/resources/lod1/res_e3_tnt_crate.glb",
+        "lod2": "models/resources/lod2/res_e3_tnt_crate.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 60,
+        "lod1Tris": 20,
+        "lod2Tris": 18,
+        "lod1ReductionPct": 66.7,
+        "lod2ReductionPct": 70.0,
+        "entityNodes": 5,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 5.7
+      }
+    },
+    {
+      "index": 36,
+      "id": "res_e3_medicine_box",
+      "era": "era3",
+      "category": "era3",
+      "name": "冷链无菌医药箱",
+      "en": "Cold-Chain Pharma Box",
+      "desc": "白蓝恒温医疗箱体带立体红十字徽标。",
+      "files": {
+        "sculta": "sculta/res_e3_medicine_box.sculta",
+        "lod0": "models/resources/lod0/res_e3_medicine_box.glb",
+        "lod1": "models/resources/lod1/res_e3_medicine_box.glb",
+        "lod2": "models/resources/lod2/res_e3_medicine_box.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 72,
+        "lod1Tris": 28,
+        "lod2Tris": 20,
+        "lod1ReductionPct": 61.1,
+        "lod2ReductionPct": 72.2,
+        "entityNodes": 6,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 5.9
+      }
+    },
+    {
+      "index": 37,
+      "id": "res_e3_silicon_wafer",
+      "era": "era3",
+      "category": "era3",
+      "name": "12寸单晶硅晶圆提篮",
+      "en": "300mm Silicon Wafer FOUP",
+      "desc": "洁净室 FOUP 载具，内部五片蓝紫金属光泽单晶硅晶圆清晰可见。",
+      "files": {
+        "sculta": "sculta/res_e3_silicon_wafer.sculta",
+        "lod0": "models/resources/lod0/res_e3_silicon_wafer.glb",
+        "lod1": "models/resources/lod1/res_e3_silicon_wafer.glb",
+        "lod2": "models/resources/lod2/res_e3_silicon_wafer.glb",
+        "preview": "previews/res_e3_silicon_wafer.png"
+      },
+      "lod": {
+        "lod0Tris": 464,
+        "lod1Tris": 160,
+        "lod2Tris": 82,
+        "lod1ReductionPct": 65.5,
+        "lod2ReductionPct": 82.3,
+        "entityNodes": 12,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.2
+      }
+    },
+    {
+      "index": 38,
+      "id": "res_e3_pcb_board",
+      "era": "era3",
+      "category": "era3",
+      "name": "SMT 精密 PCB 电路板",
+      "en": "SMT Gold-Finger PCB Board",
+      "desc": "防静电托盘承托翠绿阻焊板、金色金手指、黑色主控IC、金铜走线与铝电容。",
+      "files": {
+        "sculta": "sculta/res_e3_pcb_board.sculta",
+        "lod0": "models/resources/lod0/res_e3_pcb_board.glb",
+        "lod1": "models/resources/lod1/res_e3_pcb_board.glb",
+        "lod2": "models/resources/lod2/res_e3_pcb_board.glb",
+        "preview": "previews/res_e3_pcb_board.png"
+      },
+      "lod": {
+        "lod0Tris": 288,
+        "lod1Tris": 88,
+        "lod2Tris": 46,
+        "lod1ReductionPct": 69.4,
+        "lod2ReductionPct": 84.0,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 12.8
+      }
+    },
+    {
+      "index": 39,
+      "id": "res_e3_microchip",
+      "era": "era3",
+      "category": "era3",
+      "name": "微芯片与 TPU 载盘",
+      "en": "Microchip & AI TPU Tray",
+      "desc": "四颗陶瓷基板+金引脚+金属散热盖+青光核心标微处理器载盘。",
+      "files": {
+        "sculta": "sculta/res_e3_microchip.sculta",
+        "lod0": "models/resources/lod0/res_e3_microchip.glb",
+        "lod1": "models/resources/lod1/res_e3_microchip.glb",
+        "lod2": "models/resources/lod2/res_e3_microchip.glb",
+        "preview": "previews/res_e3_microchip.png"
+      },
+      "lod": {
+        "lod0Tris": 252,
+        "lod1Tris": 82,
+        "lod2Tris": 42,
+        "lod1ReductionPct": 67.5,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 12.4
+      }
+    },
+    {
+      "index": 40,
+      "id": "res_e3_lithium_battery",
+      "era": "era3",
+      "category": "era3",
+      "name": "动力锂电池模组包",
+      "en": "EV Lithium Battery Module",
+      "desc": "六联蓝铝方形电芯、双排铜母排与橙色高压接插件。",
+      "files": {
+        "sculta": "sculta/res_e3_lithium_battery.sculta",
+        "lod0": "models/resources/lod0/res_e3_lithium_battery.glb",
+        "lod1": "models/resources/lod1/res_e3_lithium_battery.glb",
+        "lod2": "models/resources/lod2/res_e3_lithium_battery.glb",
+        "preview": "previews/res_e3_lithium_battery.png"
+      },
+      "lod": {
+        "lod0Tris": 204,
+        "lod1Tris": 70,
+        "lod2Tris": 44,
+        "lod1ReductionPct": 65.7,
+        "lod2ReductionPct": 78.4,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 12.6
+      }
+    },
+    {
+      "index": 41,
+      "id": "res_e3_solar_panel",
+      "era": "era3",
+      "category": "era3",
+      "name": "单晶硅光伏板栈架",
+      "en": "Solar Photovoltaic Panel Rack",
+      "desc": "铝框倾斜运输架叠装三片深蓝单晶硅太阳能电池板。",
+      "files": {
+        "sculta": "sculta/res_e3_solar_panel.sculta",
+        "lod0": "models/resources/lod0/res_e3_solar_panel.glb",
+        "lod1": "models/resources/lod1/res_e3_solar_panel.glb",
+        "lod2": "models/resources/lod2/res_e3_solar_panel.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 168,
+        "lod1Tris": 38,
+        "lod2Tris": 28,
+        "lod1ReductionPct": 77.4,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 8.8
+      }
+    },
+    {
+      "index": 42,
+      "id": "res_e3_titanium_alloy",
+      "era": "era3",
+      "category": "era3",
+      "name": "航空钛合金与涡轮件",
+      "en": "Aerospace Titanium Alloy",
+      "desc": "银紫光泽钛合金棒坯与精密数控涡轮叶盘。",
+      "files": {
+        "sculta": "sculta/res_e3_titanium_alloy.sculta",
+        "lod0": "models/resources/lod0/res_e3_titanium_alloy.glb",
+        "lod1": "models/resources/lod1/res_e3_titanium_alloy.glb",
+        "lod2": "models/resources/lod2/res_e3_titanium_alloy.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 416,
+        "lod1Tris": 96,
+        "lod2Tris": 48,
+        "lod1ReductionPct": 76.9,
+        "lod2ReductionPct": 88.5,
+        "entityNodes": 13,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 15.0
+      }
+    },
+    {
+      "index": 43,
+      "id": "res_e3_precision_cnc",
+      "era": "era3",
+      "category": "era3",
+      "name": "工业机器人与数控模块",
+      "en": "CNC Robotics Actuator Unit",
+      "desc": "白橙涂装精密机械臂与自动化执行器总成。",
+      "files": {
+        "sculta": "sculta/res_e3_precision_cnc.sculta",
+        "lod0": "models/resources/lod0/res_e3_precision_cnc.glb",
+        "lod1": "models/resources/lod1/res_e3_precision_cnc.glb",
+        "lod2": "models/resources/lod2/res_e3_precision_cnc.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 236,
+        "lod1Tris": 130,
+        "lod2Tris": 116,
+        "lod1ReductionPct": 44.9,
+        "lod2ReductionPct": 50.8,
+        "entityNodes": 13,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 14.2
+      }
+    },
+    {
+      "index": 44,
+      "id": "res_e3_appliance_box",
+      "era": "era3",
+      "category": "era3",
+      "name": "现代消费电子包装栈",
+      "en": "Consumer Electronics Pallet",
+      "desc": "带蓝色条码标签的现代家电与消费品标准纸箱栈板。",
+      "files": {
+        "sculta": "sculta/res_e3_appliance_box.sculta",
+        "lod0": "models/resources/lod0/res_e3_appliance_box.glb",
+        "lod1": "models/resources/lod1/res_e3_appliance_box.glb",
+        "lod2": "models/resources/lod2/res_e3_appliance_box.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 168,
+        "lod1Tris": 70,
+        "lod2Tris": 60,
+        "lod1ReductionPct": 58.3,
+        "lod2ReductionPct": 64.3,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 11.8
+      }
+    },
+    {
+      "index": 45,
+      "id": "res_e3_uranium_rod",
+      "era": "era3",
+      "category": "era3",
+      "name": "核燃料棒栅格组件",
+      "en": "Enriched Uranium Fuel Rods",
+      "desc": "黄黑防辐射基座+九根翠绿发光锆合金核燃料棒束。",
+      "files": {
+        "sculta": "sculta/res_e3_uranium_rod.sculta",
+        "lod0": "models/resources/lod0/res_e3_uranium_rod.glb",
+        "lod1": "models/resources/lod1/res_e3_uranium_rod.glb",
+        "lod2": "models/resources/lod2/res_e3_uranium_rod.glb",
+        "preview": "previews/res_e3_uranium_rod.png"
+      },
+      "lod": {
+        "lod0Tris": 384,
+        "lod1Tris": 100,
+        "lod2Tris": 46,
+        "lod1ReductionPct": 74.0,
+        "lod2ReductionPct": 88.0,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 8.9
+      }
+    },
+    {
+      "index": 46,
+      "id": "res_e3_container_20ft",
+      "era": "era3",
+      "category": "era3",
+      "name": "20尺标准海运集装箱",
+      "en": "ISO 20ft Shipping Container",
+      "desc": "真实瓦楞波纹侧壁、八角锁孔、双开门锁定杆的现代海运标准集装箱。",
+      "files": {
+        "sculta": "sculta/res_e3_container_20ft.sculta",
+        "lod0": "models/resources/lod0/res_e3_container_20ft.glb",
+        "lod1": "models/resources/lod1/res_e3_container_20ft.glb",
+        "lod2": "models/resources/lod2/res_e3_container_20ft.glb",
+        "preview": "previews/res_e3_container_20ft.png"
+      },
+      "lod": {
+        "lod0Tris": 512,
+        "lod1Tris": 238,
+        "lod2Tris": 160,
+        "lod1ReductionPct": 53.5,
+        "lod2ReductionPct": 68.8,
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 12.6
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# Era 3 Military-Spec Industrial TNT Blasting Explosives Crate
+
+bx_1 = box(1.16, 0.88, 0.64, z0=0) | mat("hazard_red", color=(0.80, 0.20, 0.18), metallic=0.18, roughness=0.46) | group("res_e3_tnt_crate/crate")
+bx_2 = box(1.22, 0.94, 0.12, z0=0.06) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_tnt_crate/crate")
+bx_3 = box(1.22, 0.94, 0.12, z0=0.48) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_tnt_crate/crate")
+bx_4 = box(0.52, 0.92, 0.26, z0=0.2) | mat("safety_yellow", color=(0.94, 0.74, 0.14), metallic=0.16, roughness=0.42) | group("res_e3_tnt_crate/warning")
+bx_5 = box(0.22, 0.95, 0.22, z0=0.22) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_tnt_crate/warning")

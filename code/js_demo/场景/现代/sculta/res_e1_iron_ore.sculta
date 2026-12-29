@@ -1,0 +1,8 @@
+# Era 1 Timber Mine Hopper Crate of Raw Hematite Iron Ore
+
+bx_1 = box(1.18, 1.18, 0.54, z0=0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_iron_ore/crate")
+bx_2 = box(1.24, 1.24, 0.1, z0=0.46) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e1_iron_ore/crate")
+_or_3 = icosphere(0.28, subdiv=1) | scale(1.15, 0.9, 0.85) | mat("ore_iron", color=(0.56, 0.27, 0.19), metallic=0.36, roughness=0.68)
+or_3 = inst(_or_3, at=[(0, 0, 0.62), (-0.28, -0.22, 0.58), (0.28, -0.2, 0.58), (-0.22, 0.26, 0.58), (0.24, 0.24, 0.58), (0.04, 0.02, 0.84)], group="res_e1_iron_ore/ore", name="or_3")
+_rk_4 = icosphere(0.20, subdiv=1) | mat("conc_dark", color=(0.38, 0.40, 0.44), roughness=0.88)
+rk_4 = inst(_rk_4, at=[(-0.18, 0, 0.72), (0.2, -0.04, 0.72)], group="res_e1_iron_ore/ore", name="rk_4")

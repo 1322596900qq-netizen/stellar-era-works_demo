@@ -1,0 +1,8 @@
+# Era 2 Heavy Cold-Rolled Steel Sheet Coil on Cradle
+
+bx_1 = box(1.12, 1.06, 0.16, z0=0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e2_steel_coil/cradle")
+bx_2 = box(0.24, 1.04, 0.28, z0=0.14) | move(-0.38, 0, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e2_steel_coil/cradle")
+bx_3 = box(0.24, 1.04, 0.28, z0=0.14) | move(0.38, 0, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e2_steel_coil/cradle")
+pp_4 = pipe(0.54, 0.24, 0.88, segs=18) | rot(90, 0, 0) | move(0, 0, 0.66) | mat("alu_silver", color=(0.82, 0.85, 0.89), metallic=0.78, roughness=0.26) | group("res_e2_steel_coil/coil")
+pp_5 = pipe(0.56, 0.52, 0.06, segs=18) | rot(90, 0, 0) | move(0, -0.26, 0.66) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e2_steel_coil/coil")
+pp_6 = pipe(0.56, 0.52, 0.06, segs=18) | rot(90, 0, 0) | move(0, 0.26, 0.66) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e2_steel_coil/coil")

@@ -1,0 +1,8 @@
+# Era 1 Woven Basket Overflowing with High-Heat Charcoal
+
+cy_1 = cyl(0.56, 0.72, segs=12, z0=0) | mat("burlap_tan", color=(0.78, 0.68, 0.50), roughness=0.92) | group("res_e1_charcoal/basket")
+pp_2 = pipe(0.6, 0.54, 0.07, segs=12, z0=0.14) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_charcoal/basket")
+pp_3 = pipe(0.6, 0.54, 0.07, segs=12, z0=0.42) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_charcoal/basket")
+pp_4 = pipe(0.6, 0.54, 0.07, segs=12, z0=0.66) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_charcoal/basket")
+_ch_5 = box(0.28, 0.22, 0.22) | rot(22, 34, 18) | mat("charcoal", color=(0.16, 0.17, 0.19), roughness=0.92)
+ch_5 = inst(_ch_5, at=[(0, 0, 0.76), (-0.24, -0.18, 0.74), (0.25, -0.15, 0.74), (-0.18, 0.24, 0.74), (0.22, 0.22, 0.74), (0.05, -0.05, 0.94), (-0.12, 0.08, 0.88)], group="res_e1_charcoal/lumps", name="ch_5")

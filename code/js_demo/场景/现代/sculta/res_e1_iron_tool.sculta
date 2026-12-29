@@ -1,0 +1,10 @@
+# Era 1 Open Blacksmith Tool Crate with Pickaxes & Hammers
+
+bx_1 = box(1.16, 0.92, 0.52, z0=0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_iron_tool/crate")
+bx_2 = box(1.22, 0.98, 0.08, z0=0.46) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e1_iron_tool/crate")
+cy_3 = cyl(0.05, 0.88, segs=8, z0=0.22) | move(-0.34, 0, 0) | mat("wood_cut", color=(0.76, 0.58, 0.34), roughness=0.80) | group("res_e1_iron_tool/tools")
+bx_4 = box(0.42, 0.14, 0.14) | rot(0, 0, 10) | move(-0.34, 0, 1.05) | mat("iron_ingot", color=(0.56, 0.60, 0.66), metallic=0.78, roughness=0.34) | group("res_e1_iron_tool/tools")
+cy_5 = cyl(0.05, 0.88, segs=8, z0=0.22) | mat("wood_cut", color=(0.76, 0.58, 0.34), roughness=0.80) | group("res_e1_iron_tool/tools")
+bx_6 = box(0.42, 0.14, 0.14) | rot(0, 0, -8) | move(0, 0, 1.05) | mat("iron_ingot", color=(0.56, 0.60, 0.66), metallic=0.78, roughness=0.34) | group("res_e1_iron_tool/tools")
+cy_7 = cyl(0.05, 0.88, segs=8, z0=0.22) | move(0.34, 0, 0) | mat("wood_cut", color=(0.76, 0.58, 0.34), roughness=0.80) | group("res_e1_iron_tool/tools")
+bx_8 = box(0.42, 0.14, 0.14) | rot(0, 0, 14) | move(0.34, 0, 1.05) | mat("iron_ingot", color=(0.56, 0.60, 0.66), metallic=0.78, roughness=0.34) | group("res_e1_iron_tool/tools")

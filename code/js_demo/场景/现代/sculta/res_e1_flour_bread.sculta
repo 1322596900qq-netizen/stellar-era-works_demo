@@ -1,0 +1,9 @@
+# Era 1 Flour Sacks & Wicker Baker's Basket of Loaves
+
+cy_1 = cyl(0.34, 0.68, segs=12, z0=0) | move(-0.3, 0, 0) | mat("cloth_cream", color=(0.92, 0.89, 0.82), roughness=0.86) | group("res_e1_flour_bread/flour")
+cn_2 = cone(0.14, 0.28, 0.2, segs=10, z0=0.68) | move(-0.3, 0, 0) | mat("cloth_cream", color=(0.92, 0.89, 0.82), roughness=0.86) | group("res_e1_flour_bread/flour")
+pp_3 = pipe(0.18, 0.12, 0.08, segs=10, z0=0.66) | move(-0.3, 0, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_flour_bread/flour")
+bx_4 = box(0.68, 0.92, 0.36, z0=0) | move(0.3, 0, 0) | mat("burlap_tan", color=(0.78, 0.68, 0.50), roughness=0.92) | group("res_e1_flour_bread/basket")
+sp_5 = sphere(0.24, segs=10, rings=8) | scale(1.15, 0.65, 0.68) | move(0.3, -0.24, 0.42) | mat("bread_crust", color=(0.82, 0.52, 0.22), roughness=0.76) | group("res_e1_flour_bread/bread")
+sp_6 = sphere(0.24, segs=10, rings=8) | scale(1.15, 0.65, 0.68) | move(0.3, 0, 0.42) | mat("bread_crust", color=(0.82, 0.52, 0.22), roughness=0.76) | group("res_e1_flour_bread/bread")
+sp_7 = sphere(0.24, segs=10, rings=8) | scale(1.15, 0.65, 0.68) | move(0.3, 0.24, 0.42) | mat("bread_crust", color=(0.82, 0.52, 0.22), roughness=0.76) | group("res_e1_flour_bread/bread")

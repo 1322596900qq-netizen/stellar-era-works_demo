@@ -1,0 +1,1224 @@
+{
+  "title": "星纪工厂 · 时代三现代增量 31 套 Sculta 工业、流水线与奇观库 (V1.0)",
+  "era": "era3",
+  "scultaVersion": "0.4.7",
+  "generatedAt": "2026-12-29 11:37:24",
+  "categories": [
+    {
+      "id": "all",
+      "label": "全部新增 (31)"
+    },
+    {
+      "id": "mod_wonder",
+      "label": "🏛️ 现代奇观 (5)"
+    },
+    {
+      "id": "pipeline",
+      "label": "➰ 传送带与管道 (10)"
+    },
+    {
+      "id": "mod_coi",
+      "label": "🏭 衔接式工业 (5)"
+    },
+    {
+      "id": "mod_chem",
+      "label": "⚗️ 石化与建材 (4)"
+    },
+    {
+      "id": "mod_hitech",
+      "label": "💾 锂电/5G/无人机 (3)"
+    },
+    {
+      "id": "mod_energy",
+      "label": "⚡ 燃机与风电 (2)"
+    },
+    {
+      "id": "mod_logistics",
+      "label": "⚓ 集装箱与立体货运 (2)"
+    }
+  ],
+  "summary": {
+    "totalBuildings": 31,
+    "lod0TotalTris": 60548,
+    "lod1TotalTris": 19660,
+    "lod2TotalTris": 12052,
+    "lod1ReductionPct": 67.5,
+    "lod2ReductionPct": 80.1,
+    "entityRetentionPct": 100.0,
+    "buildingsLod1Ge50": 30,
+    "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
+  },
+  "assets": [
+    {
+      "index": 1,
+      "id": "mod_chlor_alkali_plant",
+      "name": "工业电解制氯制氢厂",
+      "en": "Chlor-Alkali Electrolysis Plant",
+      "category": "mod_chem",
+      "techIds": [
+        "e3_electrolysis"
+      ],
+      "techLabel": "时代三化工 · 电解盐水",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        21.6,
+        15.6
+      ],
+      "dynamicHooks": [
+        "chlor_alkali/pipe_ports"
+      ],
+      "desc": "补齐 e3_electrolysis：直流整流器室、铜母排桥、黄绿氯气与青白氢气干燥塔及标准化盐水/双气视窗管口。",
+      "files": {
+        "sculta": "sculta/mod_chlor_alkali_plant.sculta",
+        "lod0": "models/lod0/mod_chlor_alkali_plant.glb",
+        "lod1": "models/lod1/mod_chlor_alkali_plant.glb",
+        "lod2": "models/lod2/mod_chlor_alkali_plant.glb",
+        "preview": "previews/mod_chlor_alkali_plant.png"
+      },
+      "lod": {
+        "lod0Tris": 4548,
+        "lod1Tris": 1586,
+        "lod2Tris": 1052,
+        "lod1ReductionPct": 65.1,
+        "lod2ReductionPct": 76.9,
+        "entityNodes": 126,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 117.7
+      }
+    },
+    {
+      "index": 2,
+      "id": "mod_lithium_battery_fab",
+      "name": "锂电池超级工厂",
+      "en": "Lithium-Ion Battery Gigafactory",
+      "category": "mod_hitech",
+      "techIds": [
+        "e2_libattery"
+      ],
+      "techLabel": "时代三储能 · 动力锂电池",
+      "roleId": "r28_assembler",
+      "footprint": [
+        25.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "lithium_fab/ports",
+        "lithium_fab/pipe_ports"
+      ],
+      "desc": "补齐 e2_libattery：白蓝洁净干燥车间、屋顶除湿与光伏板、紫酸电解液罐及双传送带模组出货口。",
+      "files": {
+        "sculta": "sculta/mod_lithium_battery_fab.sculta",
+        "lod0": "models/lod0/mod_lithium_battery_fab.glb",
+        "lod1": "models/lod1/mod_lithium_battery_fab.glb",
+        "lod2": "models/lod2/mod_lithium_battery_fab.glb",
+        "preview": "previews/mod_lithium_battery_fab.png"
+      },
+      "lod": {
+        "lod0Tris": 1504,
+        "lod1Tris": 632,
+        "lod2Tris": 474,
+        "lod1ReductionPct": 58.0,
+        "lod2ReductionPct": 68.5,
+        "entityNodes": 79,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 54.1
+      }
+    },
+    {
+      "index": 3,
+      "id": "mod_synthetic_rubber_plant",
+      "name": "合成橡胶与轮胎厂",
+      "en": "Synthetic Rubber & Tire Plant",
+      "category": "mod_chem",
+      "techIds": [
+        "e3_rubber"
+      ],
+      "techLabel": "时代三石化 · 合成橡胶",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        21.6,
+        15.6
+      ],
+      "dynamicHooks": [
+        "rubber_plant/ports"
+      ],
+      "desc": "补齐 e3_rubber：石脑油聚合反应釜、压延硫化厂房、轮胎堆场与硫磺U型散料口+轮胎传送带出口。",
+      "files": {
+        "sculta": "sculta/mod_synthetic_rubber_plant.sculta",
+        "lod0": "models/lod0/mod_synthetic_rubber_plant.glb",
+        "lod1": "models/lod1/mod_synthetic_rubber_plant.glb",
+        "lod2": "models/lod2/mod_synthetic_rubber_plant.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 4556,
+        "lod1Tris": 1442,
+        "lod2Tris": 878,
+        "lod1ReductionPct": 68.3,
+        "lod2ReductionPct": 80.7,
+        "entityNodes": 119,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 93.3
+      }
+    },
+    {
+      "index": 4,
+      "id": "mod_nitration_tnt_plant",
+      "name": "TNT 硝化安全化工厂",
+      "en": "Blast-Walled TNT Nitration Plant",
+      "category": "mod_chem",
+      "techIds": [
+        "e3_tnt"
+      ],
+      "techLabel": "时代三爆破 · TNT 硝化",
+      "roleId": "r29_road_tbm",
+      "footprint": [
+        19.6,
+        15.6
+      ],
+      "dynamicHooks": [
+        "tnt_plant/beacon"
+      ],
+      "desc": "补齐 e3_tnt：钢筋混凝土防爆挡墙、三联不锈钢硝化反应釜、双酸/甲苯管道口与防爆传送带出口。",
+      "files": {
+        "sculta": "sculta/mod_nitration_tnt_plant.sculta",
+        "lod0": "models/lod0/mod_nitration_tnt_plant.glb",
+        "lod1": "models/lod1/mod_nitration_tnt_plant.glb",
+        "lod2": "models/lod2/mod_nitration_tnt_plant.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1752,
+        "lod1Tris": 656,
+        "lod2Tris": 424,
+        "lod1ReductionPct": 62.6,
+        "lod2ReductionPct": 75.8,
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 52.1
+      }
+    },
+    {
+      "index": 5,
+      "id": "mod_asphalt_batch_plant",
+      "name": "现代重油沥青拌合站",
+      "en": "Heavy-Oil Asphalt Batching Plant",
+      "category": "mod_chem",
+      "techIds": [
+        "e3_asphalt"
+      ],
+      "techLabel": "时代三路网 · 沥青拌合",
+      "roleId": "r29_road_tbm",
+      "footprint": [
+        21.6,
+        14.6
+      ],
+      "dynamicHooks": [
+        "asphalt_plant/dryer"
+      ],
+      "desc": "补齐 e3_asphalt：冷骨料三联料斗、倾斜回转烘干滚筒、重油保温储罐与高架热料装车塔。",
+      "files": {
+        "sculta": "sculta/mod_asphalt_batch_plant.sculta",
+        "lod0": "models/lod0/mod_asphalt_batch_plant.glb",
+        "lod1": "models/lod1/mod_asphalt_batch_plant.glb",
+        "lod2": "models/lod2/mod_asphalt_batch_plant.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 856,
+        "lod1Tris": 346,
+        "lod2Tris": 258,
+        "lod1ReductionPct": 59.6,
+        "lod2ReductionPct": 69.9,
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 43.9
+      }
+    },
+    {
+      "index": 6,
+      "id": "mod_coi_distillation_tower",
+      "name": "衔接式三级原油分馏塔",
+      "en": "CoI Modular Crude Distillation Column",
+      "category": "mod_coi",
+      "techIds": [
+        "e3_dist1",
+        "e3_dist2",
+        "e3_dist3"
+      ],
+      "techLabel": "工业巨头接口 · 原油三级分馏",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        17.6,
+        15.6
+      ],
+      "dynamicHooks": [
+        "coi_distill/pipe_ports"
+      ],
+      "desc": "参考《工业巨头》接口级核心装置：21m四层黄护栏钢梯主塔，1路黑褐原油进，4路重油/柴油/石脑油/酸性水多色管出。",
+      "files": {
+        "sculta": "sculta/mod_coi_distillation_tower.sculta",
+        "lod0": "models/lod0/mod_coi_distillation_tower.glb",
+        "lod1": "models/lod1/mod_coi_distillation_tower.glb",
+        "lod2": "models/lod2/mod_coi_distillation_tower.glb",
+        "preview": "previews/mod_coi_distillation_tower.png"
+      },
+      "lod": {
+        "lod0Tris": 5440,
+        "lod1Tris": 1666,
+        "lod2Tris": 970,
+        "lod1ReductionPct": 69.4,
+        "lod2ReductionPct": 82.2,
+        "entityNodes": 130,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 135.2
+      }
+    },
+    {
+      "index": 7,
+      "id": "mod_coi_hydrocracker_unit",
+      "name": "衔接式催化裂化加氢塔",
+      "en": "CoI Catalytic Hydrocracker Unit",
+      "category": "mod_coi",
+      "techIds": [
+        "e3_crack"
+      ],
+      "techLabel": "工业巨头接口 · 催化裂化",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        17.6,
+        14.6
+      ],
+      "dynamicHooks": [
+        "coi_cracker/pipe_ports"
+      ],
+      "desc": "外骨骼钢架双高压反应器 + 气体分离塔，接收重油与氢气双管，产出高标号柴油与清洁燃料气。",
+      "files": {
+        "sculta": "sculta/mod_coi_hydrocracker_unit.sculta",
+        "lod0": "models/lod0/mod_coi_hydrocracker_unit.glb",
+        "lod1": "models/lod1/mod_coi_hydrocracker_unit.glb",
+        "lod2": "models/lod2/mod_coi_hydrocracker_unit.glb",
+        "preview": "previews/mod_coi_hydrocracker_unit.png"
+      },
+      "lod": {
+        "lod0Tris": 2880,
+        "lod1Tris": 836,
+        "lod2Tris": 436,
+        "lod1ReductionPct": 71.0,
+        "lod2ReductionPct": 84.9,
+        "entityNodes": 68,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 73.9
+      }
+    },
+    {
+      "index": 8,
+      "id": "mod_coi_tank_farm",
+      "name": "衔接式石化球罐与储罐群",
+      "en": "CoI Sight-Gauge Petrochem Tank Farm",
+      "category": "mod_coi",
+      "techIds": [
+        "e3_oil",
+        "e3_dist3"
+      ],
+      "techLabel": "工业巨头接口 · 石化储运",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        21.6,
+        15.6
+      ],
+      "dynamicHooks": [
+        "coi_tank_farm/pipe_ports"
+      ],
+      "desc": "防溢混凝土围堤内设双立式油罐（带外部液位透明色柱）与双球罐，四路法兰管口无缝对接管网。",
+      "files": {
+        "sculta": "sculta/mod_coi_tank_farm.sculta",
+        "lod0": "models/lod0/mod_coi_tank_farm.glb",
+        "lod1": "models/lod1/mod_coi_tank_farm.glb",
+        "lod2": "models/lod2/mod_coi_tank_farm.glb",
+        "preview": "previews/mod_coi_tank_farm.png"
+      },
+      "lod": {
+        "lod0Tris": 3236,
+        "lod1Tris": 894,
+        "lod2Tris": 434,
+        "lod1ReductionPct": 72.4,
+        "lod2ReductionPct": 86.6,
+        "entityNodes": 63,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 80.1
+      }
+    },
+    {
+      "index": 9,
+      "id": "mod_coi_belt_warehouse",
+      "name": "衔接式自动化智能立库",
+      "en": "CoI Automated High-Bay Buffer Warehouse",
+      "category": "mod_coi",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "工业巨头接口 · 自动缓冲仓",
+      "roleId": "r28_assembler",
+      "footprint": [
+        17.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "coi_warehouse/ports"
+      ],
+      "desc": "左右双侧标配平板传送带与U型散料双接口，正面配三联货运装卸月台与琥珀LED库存屏。",
+      "files": {
+        "sculta": "sculta/mod_coi_belt_warehouse.sculta",
+        "lod0": "models/lod0/mod_coi_belt_warehouse.glb",
+        "lod1": "models/lod1/mod_coi_belt_warehouse.glb",
+        "lod2": "models/lod2/mod_coi_belt_warehouse.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 816,
+        "lod1Tris": 408,
+        "lod2Tris": 306,
+        "lod1ReductionPct": 50.0,
+        "lod2ReductionPct": 62.5,
+        "entityNodes": 62,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 34.2
+      }
+    },
+    {
+      "index": 10,
+      "id": "mod_coi_fluid_pump_hub",
+      "name": "工业管网加压泵站与阀室",
+      "en": "CoI Pipeline Booster Pump Station",
+      "category": "mod_coi",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "工业巨头接口 · 流体泵站",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        11.6,
+        9.6
+      ],
+      "dynamicHooks": [
+        "coi_pump_hub/pumps"
+      ],
+      "desc": "钢棚下方并排三套离心加压泵组与透明观察视窗管道，支持净水、柴油与强酸干线增压。",
+      "files": {
+        "sculta": "sculta/mod_coi_fluid_pump_hub.sculta",
+        "lod0": "models/lod0/mod_coi_fluid_pump_hub.glb",
+        "lod1": "models/lod1/mod_coi_fluid_pump_hub.glb",
+        "lod2": "models/lod2/mod_coi_fluid_pump_hub.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2724,
+        "lod1Tris": 788,
+        "lod2Tris": 486,
+        "lod1ReductionPct": 71.1,
+        "lod2ReductionPct": 82.2,
+        "entityNodes": 73,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 56.7
+      }
+    },
+    {
+      "index": 11,
+      "id": "mod_gas_turbine_ccgt",
+      "name": "燃气轮机联合循环电站",
+      "en": "Modern Combined-Cycle Gas Power Plant",
+      "category": "mod_energy",
+      "techIds": [
+        "e3_dist3",
+        "e3_crack"
+      ],
+      "techLabel": "现代能源 · 燃气联合循环",
+      "roleId": "r38_nuclear_eng",
+      "footprint": [
+        25.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "gas_ccgt/stacks"
+      ],
+      "desc": "高效现代清洁调峰电厂：隔音燃机主厂房、双余热锅炉高烟囱、空气过滤室、高压升压站与燃料气管口。",
+      "files": {
+        "sculta": "sculta/mod_gas_turbine_ccgt.sculta",
+        "lod0": "models/lod0/mod_gas_turbine_ccgt.glb",
+        "lod1": "models/lod1/mod_gas_turbine_ccgt.glb",
+        "lod2": "models/lod2/mod_gas_turbine_ccgt.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1504,
+        "lod1Tris": 672,
+        "lod2Tris": 540,
+        "lod1ReductionPct": 55.3,
+        "lod2ReductionPct": 64.1,
+        "entityNodes": 62,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 49.7
+      }
+    },
+    {
+      "index": 12,
+      "id": "mod_wind_turbine_array",
+      "name": "现代兆瓦级风力发电机组",
+      "en": "Modern Multi-MW 3-Blade Wind Turbine",
+      "category": "mod_energy",
+      "techIds": [
+        "e3_solar",
+        "t_aero"
+      ],
+      "techLabel": "现代能源 · 绿色风电",
+      "roleId": "r35_net_eng",
+      "footprint": [
+        13.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "wind_turbine/rotor_blades"
+      ],
+      "desc": "36m高锥形白色钢塔、航空红白警示涂装三叶片独立旋转风轮与箱式升压站。",
+      "files": {
+        "sculta": "sculta/mod_wind_turbine_array.sculta",
+        "lod0": "models/lod0/mod_wind_turbine_array.glb",
+        "lod1": "models/lod1/mod_wind_turbine_array.glb",
+        "lod2": "models/lod2/mod_wind_turbine_array.glb",
+        "preview": "previews/mod_wind_turbine_array.png"
+      },
+      "lod": {
+        "lod0Tris": 276,
+        "lod1Tris": 112,
+        "lod2Tris": 82,
+        "lod1ReductionPct": 59.4,
+        "lod2ReductionPct": 70.3,
+        "entityNodes": 15,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 21.4
+      }
+    },
+    {
+      "index": 13,
+      "id": "mod_telecom_5g_tower",
+      "name": "5G 广域通信基站与机房",
+      "en": "5G Telecom Base Station & Lattice Tower",
+      "category": "mod_hitech",
+      "techIds": [
+        "t_mobile",
+        "e3_server_station"
+      ],
+      "techLabel": "现代通信 · 5G 与物联网",
+      "roleId": "r35_net_eng",
+      "footprint": [
+        13.6,
+        13.6
+      ],
+      "dynamicHooks": [
+        "telecom_5g/beacon"
+      ],
+      "desc": "补齐 t_mobile / e3_server_station：32m镀锌四脚钢桁架塔、双层5G扇区天线阵、微波锅与核心机房。",
+      "files": {
+        "sculta": "sculta/mod_telecom_5g_tower.sculta",
+        "lod0": "models/lod0/mod_telecom_5g_tower.glb",
+        "lod1": "models/lod1/mod_telecom_5g_tower.glb",
+        "lod2": "models/lod2/mod_telecom_5g_tower.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1008,
+        "lod1Tris": 340,
+        "lod2Tris": 202,
+        "lod1ReductionPct": 66.3,
+        "lod2ReductionPct": 80.0,
+        "entityNodes": 44,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 37.0
+      }
+    },
+    {
+      "index": 14,
+      "id": "mod_drone_logistics_hub",
+      "name": "城市无人机蜂巢货运港",
+      "en": "Automated Urban Cargo Drone Hive Hub",
+      "category": "mod_hitech",
+      "techIds": [
+        "e3_drone_net",
+        "e4_swarm"
+      ],
+      "techLabel": "现代物流 · 无人机货运网",
+      "roleId": "r37_pilot",
+      "footprint": [
+        21.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "drone_hub/drones"
+      ],
+      "desc": "补齐 e3_drone_net：屋顶四格青色发光无人机停机坪、四架货运四旋翼无人机、玻璃空管塔与地面传送带口。",
+      "files": {
+        "sculta": "sculta/mod_drone_logistics_hub.sculta",
+        "lod0": "models/lod0/mod_drone_logistics_hub.glb",
+        "lod1": "models/lod1/mod_drone_logistics_hub.glb",
+        "lod2": "models/lod2/mod_drone_logistics_hub.glb",
+        "preview": "previews/mod_drone_logistics_hub.png"
+      },
+      "lod": {
+        "lod0Tris": 2540,
+        "lod1Tris": 838,
+        "lod2Tris": 460,
+        "lod1ReductionPct": 67.0,
+        "lod2ReductionPct": 81.9,
+        "entityNodes": 77,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 47.4
+      }
+    },
+    {
+      "index": 15,
+      "id": "mod_container_terminal_hub",
+      "name": "全自动集装箱深水泊位场",
+      "en": "Automated Intermodal Container Terminal",
+      "category": "mod_logistics",
+      "techIds": [
+        "e3_dtrain",
+        "e3_asphalt"
+      ],
+      "techLabel": "现代交通 · 集装箱海铁联运",
+      "roleId": "r30_excavator_op",
+      "footprint": [
+        31.6,
+        21.6
+      ],
+      "dynamicHooks": [
+        "container_hub/rmg_crane"
+      ],
+      "desc": "参考《狂热运输2》现代港口：双红白轨道式龙门吊、多色三层集装箱堆场、双货运铁轨与两侧传送带接驳口。",
+      "files": {
+        "sculta": "sculta/mod_container_terminal_hub.sculta",
+        "lod0": "models/lod0/mod_container_terminal_hub.glb",
+        "lod1": "models/lod1/mod_container_terminal_hub.glb",
+        "lod2": "models/lod2/mod_container_terminal_hub.glb",
+        "preview": "previews/mod_container_terminal_hub.png"
+      },
+      "lod": {
+        "lod0Tris": 792,
+        "lod1Tris": 528,
+        "lod2Tris": 472,
+        "lod1ReductionPct": 33.3,
+        "lod2ReductionPct": 40.4,
+        "entityNodes": 66,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 37.9
+      }
+    },
+    {
+      "index": 16,
+      "id": "mod_freight_interchange",
+      "name": "立体高速货运分拨枢纽",
+      "en": "Elevated Highway & Cross-Dock Freight Hub",
+      "category": "mod_logistics",
+      "techIds": [
+        "e3_asphalt",
+        "e3_mine2"
+      ],
+      "techLabel": "现代交通 · 立体高速货运",
+      "roleId": "r30_excavator_op",
+      "footprint": [
+        27.6,
+        19.6
+      ],
+      "dynamicHooks": [
+        "freight_hub/ports"
+      ],
+      "desc": "参考《天际线2》现代立体物流：六连半挂卡车月台分拨中心背靠四车道混凝土高架高速桥与绿牌龙门架。",
+      "files": {
+        "sculta": "sculta/mod_freight_interchange.sculta",
+        "lod0": "models/lod0/mod_freight_interchange.glb",
+        "lod1": "models/lod1/mod_freight_interchange.glb",
+        "lod2": "models/lod2/mod_freight_interchange.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1092,
+        "lod1Tris": 508,
+        "lod2Tris": 360,
+        "lod1ReductionPct": 53.5,
+        "lod2ReductionPct": 67.0,
+        "entityNodes": 75,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.3
+      }
+    },
+    {
+      "index": 17,
+      "id": "pipe_belt_straight",
+      "name": "平板橡胶传送带（直段）",
+      "en": "CoI Flat Rubber Conveyor Belt",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "自动化流水线 · 平板传送带",
+      "roleId": "r28_assembler",
+      "footprint": [
+        8.0,
+        2.2
+      ],
+      "dynamicHooks": [
+        "belt_straight/belt",
+        "belt_straight/rollers"
+      ],
+      "desc": "参考《工业巨头》标准8m现代工业橡胶传送带，含钢架托辊、黄黑安全防撞护边、驱动电机与流向指示灯。",
+      "files": {
+        "sculta": "sculta/pipe_belt_straight.sculta",
+        "lod0": "models/lod0/pipe_belt_straight.glb",
+        "lod1": "models/lod1/pipe_belt_straight.glb",
+        "lod2": "models/lod2/pipe_belt_straight.glb",
+        "preview": "previews/pipe_belt_straight.png"
+      },
+      "lod": {
+        "lod0Tris": 564,
+        "lod1Tris": 236,
+        "lod2Tris": 150,
+        "lod1ReductionPct": 58.2,
+        "lod2ReductionPct": 73.4,
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 19.2
+      }
+    },
+    {
+      "index": 18,
+      "id": "pipe_belt_curve",
+      "name": "90°滚筒弯道传送带",
+      "en": "CoI 90-Degree Conveyor Curve",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "自动化流水线 · 弯道衔接",
+      "roleId": "r28_assembler",
+      "footprint": [
+        5.2,
+        5.2
+      ],
+      "dynamicHooks": [
+        "belt_curve/belt"
+      ],
+      "desc": "90度转向工业滚筒弯道，外侧加高安全护栏确保高速输送晶圆、PCB与箱体不偏移。",
+      "files": {
+        "sculta": "sculta/pipe_belt_curve.sculta",
+        "lod0": "models/lod0/pipe_belt_curve.glb",
+        "lod1": "models/lod1/pipe_belt_curve.glb",
+        "lod2": "models/lod2/pipe_belt_curve.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 576,
+        "lod1Tris": 208,
+        "lod2Tris": 112,
+        "lod1ReductionPct": 63.9,
+        "lod2ReductionPct": 80.6,
+        "entityNodes": 48,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 19.9
+      }
+    },
+    {
+      "index": 19,
+      "id": "pipe_belt_ramp",
+      "name": "高架爬坡传送带",
+      "en": "CoI Elevated Conveyor Ramp",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "自动化流水线 · 立体爬坡",
+      "roleId": "r28_assembler",
+      "footprint": [
+        8.2,
+        2.2
+      ],
+      "dynamicHooks": [
+        "belt_ramp/belt"
+      ],
+      "desc": "由1.2m抬升至4.4m的跨路爬坡传送带，配防滑橡胶挡板与交叉斜撑H型钢立柱。",
+      "files": {
+        "sculta": "sculta/pipe_belt_ramp.sculta",
+        "lod0": "models/lod0/pipe_belt_ramp.glb",
+        "lod1": "models/lod1/pipe_belt_ramp.glb",
+        "lod2": "models/lod2/pipe_belt_ramp.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 428,
+        "lod1Tris": 140,
+        "lod2Tris": 80,
+        "lod1ReductionPct": 67.3,
+        "lod2ReductionPct": 81.3,
+        "entityNodes": 25,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 17.6
+      }
+    },
+    {
+      "index": 20,
+      "id": "pipe_belt_balancer",
+      "name": "自动分流/合流平衡器",
+      "en": "CoI 2-to-2 Belt Splitter Balancer",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor",
+        "e3_mcu"
+      ],
+      "techLabel": "自动化流水线 · 智能平衡",
+      "roleId": "r28_assembler",
+      "footprint": [
+        4.4,
+        4.4
+      ],
+      "dynamicHooks": [
+        "belt_balancer/leds"
+      ],
+      "desc": "参考《工业巨头》《异星工厂》双进双出自动平衡器，含光电传感器、青/琥珀优先级灯条与龙门分拨机箱。",
+      "files": {
+        "sculta": "sculta/pipe_belt_balancer.sculta",
+        "lod0": "models/lod0/pipe_belt_balancer.glb",
+        "lod1": "models/lod1/pipe_belt_balancer.glb",
+        "lod2": "models/lod2/pipe_belt_balancer.glb",
+        "preview": "previews/pipe_belt_balancer.png"
+      },
+      "lod": {
+        "lod0Tris": 192,
+        "lod1Tris": 68,
+        "lod2Tris": 62,
+        "lod1ReductionPct": 64.6,
+        "lod2ReductionPct": 67.7,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 18.5
+      }
+    },
+    {
+      "index": 21,
+      "id": "pipe_belt_bulk_u",
+      "name": "U型槽散料皮带机",
+      "en": "CoI Dust-Sealed U-Bulk Conveyor",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "自动化流水线 · 散料输送",
+      "roleId": "r31_deep_miner",
+      "footprint": [
+        8.0,
+        2.2
+      ],
+      "dynamicHooks": [
+        "belt_bulk_u/trough"
+      ],
+      "desc": "专用矿石/原煤/石英砂/塑料粒散料U型槽皮带，橙色加深挡板搭配透明防扬尘观察顶罩。",
+      "files": {
+        "sculta": "sculta/pipe_belt_bulk_u.sculta",
+        "lod0": "models/lod0/pipe_belt_bulk_u.glb",
+        "lod1": "models/lod1/pipe_belt_bulk_u.glb",
+        "lod2": "models/lod2/pipe_belt_bulk_u.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 228,
+        "lod1Tris": 100,
+        "lod2Tris": 68,
+        "lod1ReductionPct": 56.1,
+        "lod2ReductionPct": 70.2,
+        "entityNodes": 19,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 11.0
+      }
+    },
+    {
+      "index": 22,
+      "id": "pipe_fluid_straight",
+      "name": "透明视窗工业直管道",
+      "en": "CoI Transparent Sight-Glass Pipe",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor",
+        "e3_oil"
+      ],
+      "techLabel": "自动化管网 · 可视化直管",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        8.0,
+        1.4
+      ],
+      "dynamicHooks": [
+        "pipe_straight/pipe"
+      ],
+      "desc": "《工业巨头》标志性透明观察视窗工业管道，中段钢化玻璃直显内部液体色柱，两端配ISO色环与流向箭头。",
+      "files": {
+        "sculta": "sculta/pipe_fluid_straight.sculta",
+        "lod0": "models/lod0/pipe_fluid_straight.glb",
+        "lod1": "models/lod1/pipe_fluid_straight.glb",
+        "lod2": "models/lod2/pipe_fluid_straight.glb",
+        "preview": "previews/pipe_fluid_straight.png"
+      },
+      "lod": {
+        "lod0Tris": 664,
+        "lod1Tris": 194,
+        "lod2Tris": 124,
+        "lod1ReductionPct": 70.8,
+        "lod2ReductionPct": 81.3,
+        "entityNodes": 16,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 22.0
+      }
+    },
+    {
+      "index": 23,
+      "id": "pipe_fluid_elbow",
+      "name": "90°压力表法兰弯管",
+      "en": "CoI 90-Degree Pipe Elbow & Gauge",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "自动化管网 · 法兰弯头",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        3.6,
+        3.6
+      ],
+      "dynamicHooks": [
+        "pipe_elbow/pipe"
+      ],
+      "desc": "带顶部圆盘压力表与双透明视窗法兰接头的90°工业液体弯管模块。",
+      "files": {
+        "sculta": "sculta/pipe_fluid_elbow.sculta",
+        "lod0": "models/lod0/pipe_fluid_elbow.glb",
+        "lod1": "models/lod1/pipe_fluid_elbow.glb",
+        "lod2": "models/lod2/pipe_fluid_elbow.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1124,
+        "lod1Tris": 334,
+        "lod2Tris": 192,
+        "lod1ReductionPct": 70.3,
+        "lod2ReductionPct": 82.9,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 31.5
+      }
+    },
+    {
+      "index": 24,
+      "id": "pipe_fluid_tee",
+      "name": "三通截止阀分流管道",
+      "en": "CoI 3-Way Fluid Tee with Gate Valve",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "自动化管网 · 阀门三通",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        6.2,
+        3.8
+      ],
+      "dynamicHooks": [
+        "pipe_tee/valve_wheel"
+      ],
+      "desc": "配备醒目红色手轮截止阀与三向视窗法兰的强酸/化工分流三通管件。",
+      "files": {
+        "sculta": "sculta/pipe_fluid_tee.sculta",
+        "lod0": "models/lod0/pipe_fluid_tee.glb",
+        "lod1": "models/lod1/pipe_fluid_tee.glb",
+        "lod2": "models/lod2/pipe_fluid_tee.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 752,
+        "lod1Tris": 254,
+        "lod2Tris": 156,
+        "lod1ReductionPct": 66.2,
+        "lod2ReductionPct": 79.3,
+        "entityNodes": 19,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 24.4
+      }
+    },
+    {
+      "index": 25,
+      "id": "pipe_fluid_rack",
+      "name": "双层架空多管工业管廊",
+      "en": "CoI Overhead Multi-Pipe Steel Rack",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor",
+        "e3_dist3"
+      ],
+      "techLabel": "自动化管网 · 跨路架空管桥",
+      "roleId": "r26_chem_op",
+      "footprint": [
+        10.0,
+        5.4
+      ],
+      "dynamicHooks": [
+        "pipe_rack/pipes"
+      ],
+      "desc": "跨越厂区道路的双层钢桁架管廊，并行承载原油、柴油、净水、石脑油、强酸与燃料气6路透明视窗管道。",
+      "files": {
+        "sculta": "sculta/pipe_fluid_rack.sculta",
+        "lod0": "models/lod0/pipe_fluid_rack.glb",
+        "lod1": "models/lod1/pipe_fluid_rack.glb",
+        "lod2": "models/lod2/pipe_fluid_rack.glb",
+        "preview": "previews/pipe_fluid_rack.png"
+      },
+      "lod": {
+        "lod0Tris": 1848,
+        "lod1Tris": 508,
+        "lod2Tris": 328,
+        "lod1ReductionPct": 72.5,
+        "lod2ReductionPct": 82.3,
+        "entityNodes": 58,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 38.0
+      }
+    },
+    {
+      "index": 26,
+      "id": "pipe_fluid_port_dock",
+      "name": "厂房标准多协议衔接端口",
+      "en": "CoI Standardized Multi-Port Dock",
+      "category": "pipeline",
+      "techIds": [
+        "e3_conveyor"
+      ],
+      "techLabel": "自动化管网 · 接口规范示范",
+      "roleId": "r28_assembler",
+      "footprint": [
+        12.0,
+        5.0
+      ],
+      "dynamicHooks": [
+        "port_dock/ports",
+        "port_dock/pipe_ports"
+      ],
+      "desc": "集中展示三大标准化物理接口：黄框平板传送带口、橙框U型散料口、三色带视窗法兰管道口。",
+      "files": {
+        "sculta": "sculta/pipe_fluid_port_dock.sculta",
+        "lod0": "models/lod0/pipe_fluid_port_dock.glb",
+        "lod1": "models/lod1/pipe_fluid_port_dock.glb",
+        "lod2": "models/lod2/pipe_fluid_port_dock.glb",
+        "preview": "previews/pipe_fluid_port_dock.png"
+      },
+      "lod": {
+        "lod0Tris": 948,
+        "lod1Tris": 288,
+        "lod2Tris": 176,
+        "lod1ReductionPct": 69.6,
+        "lod2ReductionPct": 81.4,
+        "entityNodes": 34,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 36.6
+      }
+    },
+    {
+      "index": 27,
+      "id": "won_mod_sky_needle",
+      "name": "奇观：星纪云巅超级摩天塔",
+      "en": "Wonder: Stellar Cloud-Spire Megatall",
+      "category": "mod_wonder",
+      "techIds": [
+        "e3_titanium",
+        "e3_ai_llm"
+      ],
+      "techLabel": "现代奇观 · 超级摩天巨塔",
+      "roleId": "r35_net_eng",
+      "footprint": [
+        27.6,
+        27.6
+      ],
+      "dynamicHooks": [
+        "sky_needle/beacon",
+        "sky_needle/rings"
+      ],
+      "desc": "118m标杆超高层奇观：Y形三翼五级螺旋退台玻璃幕墙、银色外骨骼翼肋、青色空中光环、悬挑云端观景舱与针尖塔顶。",
+      "files": {
+        "sculta": "sculta/won_mod_sky_needle.sculta",
+        "lod0": "models/lod0/won_mod_sky_needle.glb",
+        "lod1": "models/lod1/won_mod_sky_needle.glb",
+        "lod2": "models/lod2/won_mod_sky_needle.glb",
+        "preview": "previews/won_mod_sky_needle.png"
+      },
+      "lod": {
+        "lod0Tris": 4904,
+        "lod1Tris": 1466,
+        "lod2Tris": 778,
+        "lod1ReductionPct": 70.1,
+        "lod2ReductionPct": 84.1,
+        "entityNodes": 71,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 120.5
+      }
+    },
+    {
+      "index": 28,
+      "id": "won_mod_cable_bridge",
+      "name": "奇观：跨海双塔斜拉大桥",
+      "en": "Wonder: Grand Sea-Crossing Cable-Stayed Bridge",
+      "category": "mod_wonder",
+      "techIds": [
+        "e3_asphalt",
+        "e3_titanium",
+        "e3_dtrain"
+      ],
+      "techLabel": "现代奇观 · 跨海交通工程",
+      "roleId": "r29_road_tbm",
+      "footprint": [
+        56.0,
+        16.0
+      ],
+      "dynamicHooks": [
+        "cable_bridge/beacon"
+      ],
+      "desc": "双座38m倒Y钻石形白色混凝土索塔、双索面密集扇形斜拉钢索、双向六车道沥青高速 + 中央货运铁路桥面。",
+      "files": {
+        "sculta": "sculta/won_mod_cable_bridge.sculta",
+        "lod0": "models/lod0/won_mod_cable_bridge.glb",
+        "lod1": "models/lod1/won_mod_cable_bridge.glb",
+        "lod2": "models/lod2/won_mod_cable_bridge.glb",
+        "preview": "previews/won_mod_cable_bridge.png"
+      },
+      "lod": {
+        "lod0Tris": 3024,
+        "lod1Tris": 840,
+        "lod2Tris": 464,
+        "lod1ReductionPct": 72.2,
+        "lod2ReductionPct": 84.7,
+        "entityNodes": 92,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 58.2
+      }
+    },
+    {
+      "index": 29,
+      "id": "won_mod_sail_opera",
+      "name": "奇观：海湾风帆现代大歌剧院",
+      "en": "Wonder: Harbor Sails Grand Opera House",
+      "category": "mod_wonder",
+      "techIds": [
+        "e2_build3",
+        "e3_asphalt"
+      ],
+      "techLabel": "现代奇观 · 滨海艺术地标",
+      "roleId": "r36_ai_dev",
+      "footprint": [
+        35.6,
+        25.6
+      ],
+      "dynamicHooks": [
+        "sail_opera/lamps"
+      ],
+      "desc": "参考悉尼歌剧院：七组层叠双曲白瓷风帆贝壳穹顶、暖光落地斜幕墙音乐厅与花岗岩滨海台阶广场。",
+      "files": {
+        "sculta": "sculta/won_mod_sail_opera.sculta",
+        "lod0": "models/lod0/won_mod_sail_opera.glb",
+        "lod1": "models/lod1/won_mod_sail_opera.glb",
+        "lod2": "models/lod2/won_mod_sail_opera.glb",
+        "preview": "previews/won_mod_sail_opera.png"
+      },
+      "lod": {
+        "lod0Tris": 1328,
+        "lod1Tris": 484,
+        "lod2Tris": 324,
+        "lod1ReductionPct": 63.6,
+        "lod2ReductionPct": 75.6,
+        "entityNodes": 36,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 61.7
+      }
+    },
+    {
+      "index": 30,
+      "id": "won_mod_olympic_stadium",
+      "name": "奇观：都会穹顶奥林匹克体育场",
+      "en": "Wonder: Grand Olympic ETFE Dome Stadium",
+      "category": "mod_wonder",
+      "techIds": [
+        "e3_plastic",
+        "e3_titanium"
+      ],
+      "techLabel": "现代奇观 · 都会体育殿堂",
+      "roleId": "r29_road_tbm",
+      "footprint": [
+        39.6,
+        31.6
+      ],
+      "dynamicHooks": [
+        "olympic_stadium/roof"
+      ],
+      "desc": "参考鸟巢与安联球场：28斜肋钢构外罩、青色LED腰带、半透明ETFE悬挑膜结构顶棚、双跨巨拱与标准绿茵赛场。",
+      "files": {
+        "sculta": "sculta/won_mod_olympic_stadium.sculta",
+        "lod0": "models/lod0/won_mod_olympic_stadium.glb",
+        "lod1": "models/lod1/won_mod_olympic_stadium.glb",
+        "lod2": "models/lod2/won_mod_olympic_stadium.glb",
+        "preview": "previews/won_mod_olympic_stadium.png"
+      },
+      "lod": {
+        "lod0Tris": 3580,
+        "lod1Tris": 812,
+        "lod2Tris": 388,
+        "lod1ReductionPct": 77.3,
+        "lod2ReductionPct": 89.2,
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 97.8
+      }
+    },
+    {
+      "index": 31,
+      "id": "won_mod_particle_collider",
+      "name": "奇观：国际高能粒子科研中心",
+      "en": "Wonder: CERN-Style Large Particle Accelerator",
+      "category": "mod_wonder",
+      "techIds": [
+        "t_hep",
+        "t_quantum",
+        "e3_ai_llm"
+      ],
+      "techLabel": "现代奇观 · 高能粒子物理",
+      "roleId": "r38_nuclear_eng",
+      "footprint": [
+        37.6,
+        31.6
+      ],
+      "dynamicHooks": [
+        "particle_collider/globe",
+        "particle_collider/ring_tunnel"
+      ],
+      "desc": "对应科技树 t_hep：26m环形超导加速管廊露头、中央球形科学博览穹顶、东西大型探测器大厅与液氦低温球罐群。",
+      "files": {
+        "sculta": "sculta/won_mod_particle_collider.sculta",
+        "lod0": "models/lod0/won_mod_particle_collider.glb",
+        "lod1": "models/lod1/won_mod_particle_collider.glb",
+        "lod2": "models/lod2/won_mod_particle_collider.glb",
+        "preview": "previews/won_mod_particle_collider.png"
+      },
+      "lod": {
+        "lod0Tris": 4864,
+        "lod1Tris": 1476,
+        "lod2Tris": 816,
+        "lod1ReductionPct": 69.7,
+        "lod2ReductionPct": 83.2,
+        "entityNodes": 95,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 99.8
+      }
+    }
+  ]
+}

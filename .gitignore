@@ -156,3 +156,6 @@ code/unity/Assets/StreamingAssets/IsometricCity/*.json
 code/unity/Assets/Models/*.fbx.meta
 # 反重力02：renders/ 为多轮迭代生成的验收截图与中间快照（本机保留，不入库）
 code/js_demo/城市生成/反重力02/renders/
+
+# --- 离线手机单文件打包版（由 build_standalone 脚本临时生成，不入库；只保留分文件 PC 工程源码）---
+**/*standalone*.html

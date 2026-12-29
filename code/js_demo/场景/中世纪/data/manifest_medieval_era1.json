@@ -1,0 +1,2611 @@
+{
+  "title": "星纪工厂 · 时代一中世纪拓荒 53 套 Sculta 建筑与奇观库 (V1.2)",
+  "era": "era1",
+  "style": "Manor Lords / Foundation / Farthest Frontier / Anno 1404 Stylized Warm Matte Medieval",
+  "scultaVersion": "0.4.7",
+  "humanReferenceHeightM": 1.79,
+  "generatedAt": "2026-12-29 09:56:52",
+  "categories": [
+    {
+      "id": "all",
+      "label": "全部 (68)"
+    },
+    {
+      "id": "wonder",
+      "label": "🏛️ 中世纪奇观 (5)"
+    },
+    {
+      "id": "res_item",
+      "label": "📦 中世纪原料产物 (15)"
+    },
+    {
+      "id": "residential",
+      "label": "拓荒民居 (5)"
+    },
+    {
+      "id": "food",
+      "label": "农林渔猎粮油 (9)"
+    },
+    {
+      "id": "livestock",
+      "label": "畜牧养殖 (3)"
+    },
+    {
+      "id": "resource",
+      "label": "采伐矿窑 (7)"
+    },
+    {
+      "id": "industry",
+      "label": "手工冶炼精工 (6)"
+    },
+    {
+      "id": "logistics",
+      "label": "仓储物流港口 (5)"
+    },
+    {
+      "id": "civic",
+      "label": "市政信仰民生 (6)"
+    },
+    {
+      "id": "military",
+      "label": "城防城堡 (2)"
+    },
+    {
+      "id": "entity",
+      "label": "静态实体套件 (5)"
+    }
+  ],
+  "summary": {
+    "totalBuildings": 68,
+    "lod0TotalTris": 89696,
+    "lod1TotalTris": 35766,
+    "lod2TotalTris": 23296,
+    "lod1ReductionPct": 60.1,
+    "lod2ReductionPct": 74.0,
+    "entityRetentionPct": 100.0,
+    "buildingsLod1Ge50": 49,
+    "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
+  },
+  "assets": [
+    {
+      "index": 1,
+      "id": "res_pioneer_tent_hut",
+      "name": "拓荒者营帐木棚",
+      "en": "Pioneer Tent Shelter",
+      "category": "residential",
+      "techIds": [
+        "e1_build1"
+      ],
+      "techLabel": "建造技术 I：木制建筑",
+      "roleId": "r02_carpenter",
+      "footprint": [
+        7.4,
+        6.2
+      ],
+      "dynamicHooks": [
+        "pioneer_hut/fire_flame",
+        "pioneer_hut/flags"
+      ],
+      "desc": "拓荒开局首批定居营帐与木框柴棚，配有石圈篝火、原木座凳与补给木箱。",
+      "files": {
+        "sculta": "sculta/res_pioneer_tent_hut.sculta",
+        "lod0": "models/lod0/res_pioneer_tent_hut.glb",
+        "lod1": "models/lod1/res_pioneer_tent_hut.glb",
+        "lod2": "models/lod2/res_pioneer_tent_hut.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1456,
+        "lod1Tris": 480,
+        "lod2Tris": 280,
+        "lod1ReductionPct": 67.0,
+        "lod2ReductionPct": 80.8,
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 47.0
+      }
+    },
+    {
+      "index": 2,
+      "id": "res_thatch_cottage",
+      "name": "1层拓荒茅草木屋",
+      "en": "Pioneer Thatch Cottage",
+      "category": "residential",
+      "techIds": [
+        "e1_build1"
+      ],
+      "techLabel": "建造技术 I：木制建筑",
+      "roleId": "r02_carpenter",
+      "footprint": [
+        9.4,
+        8.2
+      ],
+      "dynamicHooks": [
+        "cottage/chimney_top"
+      ],
+      "desc": "参考《庄园领主》1级农舍：块石基座、灰泥木筋墙体、厚实茅草双坡顶、外置石烟囱与后院菜畦。",
+      "files": {
+        "sculta": "sculta/res_thatch_cottage.sculta",
+        "lod0": "models/lod0/res_thatch_cottage.glb",
+        "lod1": "models/lod1/res_thatch_cottage.glb",
+        "lod2": "models/lod2/res_thatch_cottage.glb",
+        "preview": "previews/res_thatch_cottage.png"
+      },
+      "lod": {
+        "lod0Tris": 1920,
+        "lod1Tris": 734,
+        "lod2Tris": 380,
+        "lod1ReductionPct": 61.8,
+        "lod2ReductionPct": 80.2,
+        "entityNodes": 99,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 58.8
+      }
+    },
+    {
+      "index": 3,
+      "id": "res_timber_burgage",
+      "name": "2层半木构瓦顶镇屋",
+      "en": "Fachwerk Burgage Townhouse",
+      "category": "residential",
+      "techIds": [
+        "e1_build2"
+      ],
+      "techLabel": "建造技术 II：石质砖瓦",
+      "roleId": "r02_carpenter",
+      "footprint": [
+        10.2,
+        9.0
+      ],
+      "dynamicHooks": [
+        "burgage/chimney_top"
+      ],
+      "desc": "中世纪城镇主力中密度住宅：石砌底层、悬挑托架二层 Fachwerk 露明木筋斜撑、陶橙坡顶与双老虎窗。",
+      "files": {
+        "sculta": "sculta/res_timber_burgage.sculta",
+        "lod0": "models/lod0/res_timber_burgage.glb",
+        "lod1": "models/lod1/res_timber_burgage.glb",
+        "lod2": "models/lod2/res_timber_burgage.glb",
+        "preview": "previews/res_timber_burgage.png"
+      },
+      "lod": {
+        "lod0Tris": 1860,
+        "lod1Tris": 820,
+        "lod2Tris": 518,
+        "lod1ReductionPct": 55.9,
+        "lod2ReductionPct": 72.2,
+        "entityNodes": 130,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 69.0
+      }
+    },
+    {
+      "index": 4,
+      "id": "res_merchant_house",
+      "name": "3层富商石木大宅",
+      "en": "Three-Story Merchant House",
+      "category": "residential",
+      "techIds": [
+        "e1_build2"
+      ],
+      "techLabel": "建造技术 II：石质砖瓦",
+      "roleId": "r12_weaver",
+      "footprint": [
+        10.8,
+        9.6
+      ],
+      "dynamicHooks": [
+        "merchant/sign_swing",
+        "merchant/chimney_top"
+      ],
+      "desc": "老城核心商住三层逐级悬挑大宅，配转角六角凸窗小塔、临街蓝白遮阳篷与铁艺悬挑商号牌。",
+      "files": {
+        "sculta": "sculta/res_merchant_house.sculta",
+        "lod0": "models/lod0/res_merchant_house.glb",
+        "lod1": "models/lod1/res_merchant_house.glb",
+        "lod2": "models/lod2/res_merchant_house.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2000,
+        "lod1Tris": 730,
+        "lod2Tris": 440,
+        "lod1ReductionPct": 63.5,
+        "lod2ReductionPct": 78.0,
+        "entityNodes": 147,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 77.6
+      }
+    },
+    {
+      "index": 5,
+      "id": "res_stone_manor_villa",
+      "name": "乡绅石砌双翼宅邸",
+      "en": "L-Shaped Noble Stone Villa",
+      "category": "residential",
+      "techIds": [
+        "e1_build2"
+      ],
+      "techLabel": "建造技术 II：石质砖瓦",
+      "roleId": "r02_carpenter",
+      "footprint": [
+        14.0,
+        12.0
+      ],
+      "dynamicHooks": [
+        "manor_villa/chimney_top"
+      ],
+      "desc": "双翼 L 形石木乡绅府邸，围合私家石墙庭院与拱形大门，体现二级石砖建筑最高居住品质。",
+      "files": {
+        "sculta": "sculta/res_stone_manor_villa.sculta",
+        "lod0": "models/lod0/res_stone_manor_villa.glb",
+        "lod1": "models/lod1/res_stone_manor_villa.glb",
+        "lod2": "models/lod2/res_stone_manor_villa.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1452,
+        "lod1Tris": 566,
+        "lod2Tris": 364,
+        "lod1ReductionPct": 61.0,
+        "lod2ReductionPct": 74.9,
+        "entityNodes": 109,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 60.3
+      }
+    },
+    {
+      "index": 6,
+      "id": "food_forager_hut",
+      "name": "浆果采集小屋",
+      "en": "Berry Forager Hut",
+      "category": "food",
+      "techIds": [
+        "e1_berry"
+      ],
+      "techLabel": "浆果采集",
+      "roleId": "r01_gatherer",
+      "footprint": [
+        7.6,
+        6.6
+      ],
+      "dynamicHooks": [
+        "forager/entry"
+      ],
+      "desc": "林缘拓荒采集小屋：茅草木屋配敞开分拣侧棚、盛满红浆果的编织篓与屋畔野生浆果灌木丛。",
+      "files": {
+        "sculta": "sculta/food_forager_hut.sculta",
+        "lod0": "models/lod0/food_forager_hut.glb",
+        "lod1": "models/lod1/food_forager_hut.glb",
+        "lod2": "models/lod2/food_forager_hut.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1444,
+        "lod1Tris": 706,
+        "lod2Tris": 572,
+        "lod1ReductionPct": 51.1,
+        "lod2ReductionPct": 60.4,
+        "entityNodes": 58,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 47.4
+      }
+    },
+    {
+      "index": 7,
+      "id": "food_hunter_camp",
+      "name": "猎人狩猎营地",
+      "en": "Forest Hunter Camp",
+      "category": "food",
+      "techIds": [
+        "e1_hunt"
+      ],
+      "techLabel": "野猪狩猎与肉铺",
+      "roleId": "r08_hunter",
+      "footprint": [
+        9.0,
+        7.8
+      ],
+      "dynamicHooks": [
+        "hunter/fire_flame",
+        "hunter/chimney_top"
+      ],
+      "desc": "森林狩猎木屋与鞣皮晒架、悬挂熏肉篝火三脚架、草垛箭靶，保障早期肉食与毛皮供给。",
+      "files": {
+        "sculta": "sculta/food_hunter_camp.sculta",
+        "lod0": "models/lod0/food_hunter_camp.glb",
+        "lod1": "models/lod1/food_hunter_camp.glb",
+        "lod2": "models/lod2/food_hunter_camp.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1508,
+        "lod1Tris": 482,
+        "lod2Tris": 304,
+        "lod1ReductionPct": 68.0,
+        "lod2ReductionPct": 79.8,
+        "entityNodes": 48,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 57.7
+      }
+    },
+    {
+      "index": 8,
+      "id": "food_butcher_shop",
+      "name": "屠夫肉铺与熏肉房",
+      "en": "Butcher & Smokehouse",
+      "category": "food",
+      "techIds": [
+        "e1_hunt"
+      ],
+      "techLabel": "野猪狩猎与肉铺",
+      "roleId": "r08_hunter",
+      "footprint": [
+        10.0,
+        8.2
+      ],
+      "dynamicHooks": [
+        "butcher/chimney_top"
+      ],
+      "desc": "临街红白遮阳篷肉铺与砖砌高烟囱熏肉塔一体建筑，配有切肉原木砧台与肉品挂架。",
+      "files": {
+        "sculta": "sculta/food_butcher_shop.sculta",
+        "lod0": "models/lod0/food_butcher_shop.glb",
+        "lod1": "models/lod1/food_butcher_shop.glb",
+        "lod2": "models/lod2/food_butcher_shop.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1216,
+        "lod1Tris": 518,
+        "lod2Tris": 370,
+        "lod1ReductionPct": 57.4,
+        "lod2ReductionPct": 69.6,
+        "entityNodes": 74,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 59.5
+      }
+    },
+    {
+      "index": 9,
+      "id": "food_fisherman_wharf",
+      "name": "临水渔夫小屋与栈桥",
+      "en": "Fisherman Wharf & Hut",
+      "category": "food",
+      "techIds": [
+        "e1_fish"
+      ],
+      "techLabel": "渔屋",
+      "roleId": "r07_fisher",
+      "footprint": [
+        11.0,
+        8.8
+      ],
+      "dynamicHooks": [
+        "fisherman/boat",
+        "fisherman/chimney_top"
+      ],
+      "desc": "木桩架空伸入河湖水面的渔夫栈桥、木板渔屋、晾晒鱼网架、鱼桶与泊岸小木舟。",
+      "files": {
+        "sculta": "sculta/food_fisherman_wharf.sculta",
+        "lod0": "models/lod0/food_fisherman_wharf.glb",
+        "lod1": "models/lod1/food_fisherman_wharf.glb",
+        "lod2": "models/lod2/food_fisherman_wharf.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1448,
+        "lod1Tris": 558,
+        "lod2Tris": 336,
+        "lod1ReductionPct": 61.5,
+        "lod2ReductionPct": 76.8,
+        "entityNodes": 67,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 50.3
+      }
+    },
+    {
+      "index": 10,
+      "id": "food_farmhouse_barn",
+      "name": "农庄谷仓与麦田棚",
+      "en": "Farmhouse Barn",
+      "category": "food",
+      "techIds": [
+        "e1_wheat",
+        "e1_plow"
+      ],
+      "techLabel": "小麦面包 / 牛耕耕地",
+      "roleId": "r05_farmer",
+      "footprint": [
+        13.2,
+        10.4
+      ],
+      "dynamicHooks": [
+        "barn/barn_doors"
+      ],
+      "desc": "宽大双开仓门的中世纪麦田谷仓，含干草阁楼吊梁、侧翼牛棚、金黄麦垛与铁犁农具。",
+      "files": {
+        "sculta": "sculta/food_farmhouse_barn.sculta",
+        "lod0": "models/lod0/food_farmhouse_barn.glb",
+        "lod1": "models/lod1/food_farmhouse_barn.glb",
+        "lod2": "models/lod2/food_farmhouse_barn.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1324,
+        "lod1Tris": 620,
+        "lod2Tris": 422,
+        "lod1ReductionPct": 53.2,
+        "lod2ReductionPct": 68.1,
+        "entityNodes": 66,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 48.3
+      }
+    },
+    {
+      "index": 11,
+      "id": "food_windmill",
+      "name": "中世纪柱式风车磨坊",
+      "en": "Medieval Smock Windmill",
+      "category": "food",
+      "techIds": [
+        "e1_wheat"
+      ],
+      "techLabel": "小麦、面粉与面包",
+      "roleId": "r05_farmer",
+      "footprint": [
+        9.4,
+        9.4
+      ],
+      "dynamicHooks": [
+        "windmill/sails",
+        "windmill/cap"
+      ],
+      "desc": "《庄园领主/奠基》核心农业地标：八角石基、木廊塔身、四叶白帆大风车翼、后置尾舵轮与石磨面袋。",
+      "files": {
+        "sculta": "sculta/food_windmill.sculta",
+        "lod0": "models/lod0/food_windmill.glb",
+        "lod1": "models/lod1/food_windmill.glb",
+        "lod2": "models/lod2/food_windmill.glb",
+        "preview": "previews/food_windmill.png"
+      },
+      "lod": {
+        "lod0Tris": 1956,
+        "lod1Tris": 688,
+        "lod2Tris": 388,
+        "lod1ReductionPct": 64.8,
+        "lod2ReductionPct": 80.2,
+        "entityNodes": 62,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 83.3
+      }
+    },
+    {
+      "index": 12,
+      "id": "food_bakery_oven",
+      "name": "公共石窑烘焙面包房",
+      "en": "Communal Stone Bakery",
+      "category": "food",
+      "techIds": [
+        "e1_wheat"
+      ],
+      "techLabel": "小麦、面粉与面包",
+      "roleId": "r06_baker",
+      "footprint": [
+        10.2,
+        8.2
+      ],
+      "dynamicHooks": [
+        "bakery/oven_fire",
+        "bakery/chimney_top"
+      ],
+      "desc": "半木构面包工坊与外凸大圆拱砖砌烤窑，窑口炭火余烬发光，门前设金黄面包展示木柜。",
+      "files": {
+        "sculta": "sculta/food_bakery_oven.sculta",
+        "lod0": "models/lod0/food_bakery_oven.glb",
+        "lod1": "models/lod1/food_bakery_oven.glb",
+        "lod2": "models/lod2/food_bakery_oven.glb",
+        "preview": "previews/food_bakery_oven.png"
+      },
+      "lod": {
+        "lod0Tris": 1644,
+        "lod1Tris": 574,
+        "lod2Tris": 370,
+        "lod1ReductionPct": 65.1,
+        "lod2ReductionPct": 77.5,
+        "entityNodes": 73,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 63.0
+      }
+    },
+    {
+      "index": 13,
+      "id": "food_brewery_malthouse",
+      "name": "麦芽烘烤与酿酒坊",
+      "en": "Malthouse & Brewery",
+      "category": "food",
+      "techIds": [
+        "e1_ferment"
+      ],
+      "techLabel": "小麦发酵与酒馆",
+      "roleId": "r06_baker",
+      "footprint": [
+        12.0,
+        9.2
+      ],
+      "dynamicHooks": [
+        "brewery/kiln_vent"
+      ],
+      "desc": "石木酿造长屋与高耸圆锥烘麦窑塔，院外置铜质糖化煮锅与成排重型橡木发酵酒桶。",
+      "files": {
+        "sculta": "sculta/food_brewery_malthouse.sculta",
+        "lod0": "models/lod0/food_brewery_malthouse.glb",
+        "lod1": "models/lod1/food_brewery_malthouse.glb",
+        "lod2": "models/lod2/food_brewery_malthouse.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1784,
+        "lod1Tris": 640,
+        "lod2Tris": 426,
+        "lod1ReductionPct": 64.1,
+        "lod2ReductionPct": 76.1,
+        "entityNodes": 65,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 59.2
+      }
+    },
+    {
+      "index": 14,
+      "id": "food_village_well",
+      "name": "村口木顶石水井",
+      "en": "Village Stone Well",
+      "category": "food",
+      "techIds": [
+        "e1_stone_tool"
+      ],
+      "techLabel": "石制工具（挖水井）",
+      "roleId": "r01_gatherer",
+      "footprint": [
+        4.5,
+        4.5
+      ],
+      "dynamicHooks": [
+        "well/winch"
+      ],
+      "desc": "石制工具附加解锁的聚落核心水源：块石圆井栏、手摇木辘轳吊桶、石砌饮水槽与橙瓦陡顶。",
+      "files": {
+        "sculta": "sculta/food_village_well.sculta",
+        "lod0": "models/lod0/food_village_well.glb",
+        "lod1": "models/lod1/food_village_well.glb",
+        "lod2": "models/lod2/food_village_well.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 628,
+        "lod1Tris": 270,
+        "lod2Tris": 162,
+        "lod1ReductionPct": 57.0,
+        "lod2ReductionPct": 74.2,
+        "entityNodes": 18,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 36.6
+      }
+    },
+    {
+      "index": 15,
+      "id": "live_sheepfold",
+      "name": "牧羊场与剪毛棚",
+      "en": "Sheepfold & Wool Shed",
+      "category": "livestock",
+      "techIds": [
+        "e1_livestock"
+      ],
+      "techLabel": "畜牧业（牧羊）",
+      "roleId": "r11_herder",
+      "footprint": [
+        13.0,
+        10.8
+      ],
+      "dynamicHooks": [
+        "sheepfold/sheep"
+      ],
+      "desc": "木栏围合牧羊草场、茅草羊舍、羊毛仓库与成堆白羊毛包，内含风格化静态绵羊群。",
+      "files": {
+        "sculta": "sculta/live_sheepfold.sculta",
+        "lod0": "models/lod0/live_sheepfold.glb",
+        "lod1": "models/lod1/live_sheepfold.glb",
+        "lod2": "models/lod2/live_sheepfold.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1600,
+        "lod1Tris": 734,
+        "lod2Tris": 430,
+        "lod1ReductionPct": 54.1,
+        "lod2ReductionPct": 73.1,
+        "entityNodes": 91,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 50.0
+      }
+    },
+    {
+      "index": 16,
+      "id": "live_cattle_barn",
+      "name": "牧牛棚与耕牛畜栏",
+      "en": "Cattle Barn & Ox Pen",
+      "category": "livestock",
+      "techIds": [
+        "e1_livestock",
+        "e1_plow"
+      ],
+      "techLabel": "畜牧业 / 牛耕耕地",
+      "roleId": "r11_herder",
+      "footprint": [
+        14.0,
+        11.0
+      ],
+      "dynamicHooks": [
+        "cattle_barn/oxen"
+      ],
+      "desc": "重木构三跨敞开式牛棚、干草阁楼、石砌饮水槽与厚木围栏，饲养耕牛与肉牛。",
+      "files": {
+        "sculta": "sculta/live_cattle_barn.sculta",
+        "lod0": "models/lod0/live_cattle_barn.glb",
+        "lod1": "models/lod1/live_cattle_barn.glb",
+        "lod2": "models/lod2/live_cattle_barn.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1356,
+        "lod1Tris": 690,
+        "lod2Tris": 428,
+        "lod1ReductionPct": 49.1,
+        "lod2ReductionPct": 68.4,
+        "entityNodes": 91,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 46.0
+      }
+    },
+    {
+      "index": 17,
+      "id": "live_horse_stable",
+      "name": "牧马场与石木马厩",
+      "en": "Horse Stable & Paddock",
+      "category": "livestock",
+      "techIds": [
+        "e1_livestock",
+        "e1_cloth"
+      ],
+      "techLabel": "畜牧业（牧马）",
+      "roleId": "r13_coachman",
+      "footprint": [
+        14.0,
+        10.4
+      ],
+      "dynamicHooks": [
+        "stable/horses"
+      ],
+      "desc": "三联半高马厩门长屋与遮雨挑檐廊、围栏训练场与挽马实体，支撑马车物流与骑兵。",
+      "files": {
+        "sculta": "sculta/live_horse_stable.sculta",
+        "lod0": "models/lod0/live_horse_stable.glb",
+        "lod1": "models/lod1/live_horse_stable.glb",
+        "lod2": "models/lod2/live_horse_stable.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1340,
+        "lod1Tris": 662,
+        "lod2Tris": 408,
+        "lod1ReductionPct": 50.6,
+        "lod2ReductionPct": 69.6,
+        "entityNodes": 91,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 45.4
+      }
+    },
+    {
+      "index": 18,
+      "id": "res_logging_camp",
+      "name": "森林伐木营地",
+      "en": "Forest Logging Camp",
+      "category": "resource",
+      "techIds": [
+        "e1_wood"
+      ],
+      "techLabel": "伐木与木板",
+      "roleId": "r04_lumberjack",
+      "footprint": [
+        11.0,
+        9.0
+      ],
+      "dynamicHooks": [
+        "logging/saw_trestle"
+      ],
+      "desc": "林区原木采伐据点：敞开木工棚、架空存木台、原木垛、伐木桩与锯木支架。",
+      "files": {
+        "sculta": "sculta/res_logging_camp.sculta",
+        "lod0": "models/lod0/res_logging_camp.glb",
+        "lod1": "models/lod1/res_logging_camp.glb",
+        "lod2": "models/lod2/res_logging_camp.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 916,
+        "lod1Tris": 358,
+        "lod2Tris": 206,
+        "lod1ReductionPct": 60.9,
+        "lod2ReductionPct": 77.5,
+        "entityNodes": 38,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 30.6
+      }
+    },
+    {
+      "index": 19,
+      "id": "res_forester_lodge",
+      "name": "护林人育苗小屋",
+      "en": "Forester's Lodge & Nursery",
+      "category": "resource",
+      "techIds": [
+        "e1_wood"
+      ],
+      "techLabel": "伐木与木板（护林补齐）",
+      "roleId": "r04_lumberjack",
+      "footprint": [
+        9.4,
+        8.2
+      ],
+      "dynamicHooks": [
+        "forester/chimney_top"
+      ],
+      "desc": "按科技树备注补齐的护林人小屋：暖绿灰泥林中小屋配三排木框育苗苗圃，保障森林永续轮伐。",
+      "files": {
+        "sculta": "sculta/res_forester_lodge.sculta",
+        "lod0": "models/lod0/res_forester_lodge.glb",
+        "lod1": "models/lod1/res_forester_lodge.glb",
+        "lod2": "models/lod2/res_forester_lodge.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1472,
+        "lod1Tris": 716,
+        "lod2Tris": 494,
+        "lod1ReductionPct": 51.4,
+        "lod2ReductionPct": 66.4,
+        "entityNodes": 81,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 47.0
+      }
+    },
+    {
+      "index": 20,
+      "id": "res_sawmill",
+      "name": "水力锯木厂",
+      "en": "Water-Powered Sawmill",
+      "category": "resource",
+      "techIds": [
+        "e1_wood"
+      ],
+      "techLabel": "伐木与木板",
+      "roleId": "r04_lumberjack",
+      "footprint": [
+        12.2,
+        9.0
+      ],
+      "dynamicHooks": [
+        "sawmill/wheel"
+      ],
+      "desc": "临溪水渠驱动的木板锯切工坊：大型八辐上击木水车轮、架空输水槽、锯床长廊与金黄木板垛。",
+      "files": {
+        "sculta": "sculta/res_sawmill.sculta",
+        "lod0": "models/lod0/res_sawmill.glb",
+        "lod1": "models/lod1/res_sawmill.glb",
+        "lod2": "models/lod2/res_sawmill.glb",
+        "preview": "previews/res_sawmill.png"
+      },
+      "lod": {
+        "lod0Tris": 916,
+        "lod1Tris": 374,
+        "lod2Tris": 226,
+        "lod1ReductionPct": 59.2,
+        "lod2ReductionPct": 75.3,
+        "entityNodes": 55,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 35.4
+      }
+    },
+    {
+      "index": 21,
+      "id": "res_stonecutter_camp",
+      "name": "石匠采石与抛光营地",
+      "en": "Stonecutter Quarry Camp",
+      "category": "resource",
+      "techIds": [
+        "e1_stone_tool"
+      ],
+      "techLabel": "石制工具与抛光技术",
+      "roleId": "r09_miner1",
+      "footprint": [
+        11.2,
+        9.0
+      ],
+      "dynamicHooks": [
+        "stonecutter/crane_arm"
+      ],
+      "desc": "露天岩壁采石与打磨营地：A字木臂吊石机、石匠棚与整齐码放的方石荒料。",
+      "files": {
+        "sculta": "sculta/res_stonecutter_camp.sculta",
+        "lod0": "models/lod0/res_stonecutter_camp.glb",
+        "lod1": "models/lod1/res_stonecutter_camp.glb",
+        "lod2": "models/lod2/res_stonecutter_camp.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 596,
+        "lod1Tris": 246,
+        "lod2Tris": 170,
+        "lod1ReductionPct": 58.7,
+        "lod2ReductionPct": 71.5,
+        "entityNodes": 23,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 30.0
+      }
+    },
+    {
+      "index": 22,
+      "id": "res_charcoal_kiln",
+      "name": "闷烧木炭窑场",
+      "en": "Charcoal Burner's Kiln",
+      "category": "resource",
+      "techIds": [
+        "e1_charcoal"
+      ],
+      "techLabel": "烧炭窑与砖坯",
+      "roleId": "r10_blacksmith",
+      "footprint": [
+        11.0,
+        9.0
+      ],
+      "dynamicHooks": [
+        "charcoal/kiln_vent"
+      ],
+      "desc": "中世纪时代一核心能源枢纽：双座经典覆土圆顶闷烧炭堆（Meiler），配检修木梯与炭袋棚。",
+      "files": {
+        "sculta": "sculta/res_charcoal_kiln.sculta",
+        "lod0": "models/lod0/res_charcoal_kiln.glb",
+        "lod1": "models/lod1/res_charcoal_kiln.glb",
+        "lod2": "models/lod2/res_charcoal_kiln.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1164,
+        "lod1Tris": 410,
+        "lod2Tris": 244,
+        "lod1ReductionPct": 64.8,
+        "lod2ReductionPct": 79.0,
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 36.1
+      }
+    },
+    {
+      "index": 23,
+      "id": "res_brick_kiln",
+      "name": "粘土坑与低温红砖窑",
+      "en": "Clay Pit & Brick Kiln",
+      "category": "resource",
+      "techIds": [
+        "e1_smelt",
+        "e1_charcoal"
+      ],
+      "techLabel": "冶炼技术 I（低温烧砖）",
+      "roleId": "r10_blacksmith",
+      "footprint": [
+        12.2,
+        9.8
+      ],
+      "dynamicHooks": [
+        "brick_kiln/kiln_fire",
+        "brick_kiln/chimney_top"
+      ],
+      "desc": "粘土采坑、泥砖晾晒架与厚实拱顶双火口砖窑一体，产出支撑二级石屋与城墙的红砖/石砖。",
+      "files": {
+        "sculta": "sculta/res_brick_kiln.sculta",
+        "lod0": "models/lod0/res_brick_kiln.glb",
+        "lod1": "models/lod1/res_brick_kiln.glb",
+        "lod2": "models/lod2/res_brick_kiln.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 392,
+        "lod1Tris": 194,
+        "lod2Tris": 158,
+        "lod1ReductionPct": 50.5,
+        "lod2ReductionPct": 59.7,
+        "entityNodes": 31,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 24.6
+      }
+    },
+    {
+      "index": 24,
+      "id": "res_shaft_mine",
+      "name": "一级石镐矿井口",
+      "en": "Pickaxe Shaft Mine",
+      "category": "resource",
+      "techIds": [
+        "e1_mine1"
+      ],
+      "techLabel": "一级挖掘技术（石镐）",
+      "roleId": "r09_miner1",
+      "footprint": [
+        13.0,
+        10.0
+      ],
+      "dynamicHooks": [
+        "mine/hoist",
+        "mine/cart"
+      ],
+      "desc": "解锁铁/煤/铜/石灰石/硫/锂/金/沙全基础矿脉：重木支护矿洞、轨道矿车与木绞盘提升井架。",
+      "files": {
+        "sculta": "sculta/res_shaft_mine.sculta",
+        "lod0": "models/lod0/res_shaft_mine.glb",
+        "lod1": "models/lod1/res_shaft_mine.glb",
+        "lod2": "models/lod2/res_shaft_mine.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 900,
+        "lod1Tris": 548,
+        "lod2Tris": 470,
+        "lod1ReductionPct": 39.1,
+        "lod2ReductionPct": 47.8,
+        "entityNodes": 43,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 38.4
+      }
+    },
+    {
+      "index": 25,
+      "id": "ind_bloomery_furnace",
+      "name": "中世纪石砌炼铁高炉",
+      "en": "Stone Bloomery Blast Furnace",
+      "category": "industry",
+      "techIds": [
+        "e1_smelt2"
+      ],
+      "techLabel": "冶炼技术 II（铁器与高炉）",
+      "roleId": "r10_blacksmith",
+      "footprint": [
+        12.2,
+        10.0
+      ],
+      "dynamicHooks": [
+        "bloomery/bellows",
+        "bloomery/furnace_fire"
+      ],
+      "desc": "梯形截锥厚重石砌鼓风炉，配铁箍加固、水轮木风箱房、高架上料坡与炽红出铁口。",
+      "files": {
+        "sculta": "sculta/ind_bloomery_furnace.sculta",
+        "lod0": "models/lod0/ind_bloomery_furnace.glb",
+        "lod1": "models/lod1/ind_bloomery_furnace.glb",
+        "lod2": "models/lod2/ind_bloomery_furnace.glb",
+        "preview": "previews/ind_bloomery_furnace.png"
+      },
+      "lod": {
+        "lod0Tris": 644,
+        "lod1Tris": 284,
+        "lod2Tris": 210,
+        "lod1ReductionPct": 55.9,
+        "lod2ReductionPct": 67.4,
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 37.8
+      }
+    },
+    {
+      "index": 26,
+      "id": "ind_blacksmith",
+      "name": "铁匠铺与锻造坊",
+      "en": "Blacksmith Forge & Armorer",
+      "category": "industry",
+      "techIds": [
+        "e1_smelt2"
+      ],
+      "techLabel": "冶炼技术 II（铁器与高炉）",
+      "roleId": "r10_blacksmith",
+      "footprint": [
+        10.2,
+        8.4
+      ],
+      "dynamicHooks": [
+        "blacksmith/forge_fire",
+        "blacksmith/chimney_top"
+      ],
+      "desc": "石壁高烟囱锻铁坊，敞开廊棚内含炽热炭火锻炉、重型铁砧、淬火木桶与成品武器工具架。",
+      "files": {
+        "sculta": "sculta/ind_blacksmith.sculta",
+        "lod0": "models/lod0/ind_blacksmith.glb",
+        "lod1": "models/lod1/ind_blacksmith.glb",
+        "lod2": "models/lod2/ind_blacksmith.glb",
+        "preview": "previews/ind_blacksmith.png"
+      },
+      "lod": {
+        "lod0Tris": 732,
+        "lod1Tris": 298,
+        "lod2Tris": 230,
+        "lod1ReductionPct": 59.3,
+        "lod2ReductionPct": 68.6,
+        "entityNodes": 40,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 44.4
+      }
+    },
+    {
+      "index": 27,
+      "id": "ind_weaver_tailor",
+      "name": "织布坊与裁缝铺",
+      "en": "Weaver & Tailor Workshop",
+      "category": "industry",
+      "techIds": [
+        "e1_cloth"
+      ],
+      "techLabel": "手工业：织布与棉衣",
+      "roleId": "r12_weaver",
+      "footprint": [
+        11.0,
+        9.0
+      ],
+      "dynamicHooks": [
+        "weaver/cloth_banners"
+      ],
+      "desc": "宽大采光老虎窗的二层木筋织坊，院外立有三色染缸与垂挂红蓝金绿多彩布匹的长晒架。",
+      "files": {
+        "sculta": "sculta/ind_weaver_tailor.sculta",
+        "lod0": "models/lod0/ind_weaver_tailor.glb",
+        "lod1": "models/lod1/ind_weaver_tailor.glb",
+        "lod2": "models/lod2/ind_weaver_tailor.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1432,
+        "lod1Tris": 568,
+        "lod2Tris": 374,
+        "lod1ReductionPct": 60.3,
+        "lod2ReductionPct": 73.9,
+        "entityNodes": 87,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 59.1
+      }
+    },
+    {
+      "index": 28,
+      "id": "ind_glassworks",
+      "name": "中世纪高温玻璃工坊",
+      "en": "Medieval Glassworks",
+      "category": "industry",
+      "techIds": [
+        "e1_glass"
+      ],
+      "techLabel": "沙子冶炼与玻璃（含窗户）",
+      "roleId": "r10_blacksmith",
+      "footprint": [
+        11.2,
+        9.2
+      ],
+      "dynamicHooks": [
+        "glassworks/kiln_fire"
+      ],
+      "desc": "标志性砖砌锥顶熔玻璃蜂巢窑，配石英砂仓、退火车间与成品镶铅玻璃窗展示架。",
+      "files": {
+        "sculta": "sculta/ind_glassworks.sculta",
+        "lod0": "models/lod0/ind_glassworks.glb",
+        "lod1": "models/lod1/ind_glassworks.glb",
+        "lod2": "models/lod2/ind_glassworks.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 796,
+        "lod1Tris": 274,
+        "lod2Tris": 178,
+        "lod1ReductionPct": 65.6,
+        "lod2ReductionPct": 77.6,
+        "entityNodes": 51,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.2
+      }
+    },
+    {
+      "index": 29,
+      "id": "ind_gold_refinery",
+      "name": "黄金精炼坊与铸币局",
+      "en": "Gold Refinery & Royal Mint",
+      "category": "industry",
+      "techIds": [
+        "e1_gold"
+      ],
+      "techLabel": "黄金冶炼与高权重贸易",
+      "roleId": "r10_blacksmith",
+      "footprint": [
+        11.0,
+        9.2
+      ],
+      "dynamicHooks": [
+        "gold_mint/chimney_top",
+        "gold_mint/flags"
+      ],
+      "desc": "坚固方石金库式贵金属精炼局，镀金小穹顶、高烟囱灰吹坩埚室与门前护卫金锭货箱。",
+      "files": {
+        "sculta": "sculta/ind_gold_refinery.sculta",
+        "lod0": "models/lod0/ind_gold_refinery.glb",
+        "lod1": "models/lod1/ind_gold_refinery.glb",
+        "lod2": "models/lod2/ind_gold_refinery.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 552,
+        "lod1Tris": 216,
+        "lod2Tris": 158,
+        "lod1ReductionPct": 60.9,
+        "lod2ReductionPct": 71.4,
+        "entityNodes": 38,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 35.7
+      }
+    },
+    {
+      "index": 30,
+      "id": "ind_builders_guild",
+      "name": "建造工棚与泥瓦匠行会",
+      "en": "Builder's Guild Yard",
+      "category": "industry",
+      "techIds": [
+        "e1_build1",
+        "e1_build2"
+      ],
+      "techLabel": "建造技术 I / II",
+      "roleId": "r02_carpenter",
+      "footprint": [
+        11.2,
+        9.2
+      ],
+      "dynamicHooks": [
+        "guild/crane_arm"
+      ],
+      "desc": "统筹城镇施工的泥瓦匠与木匠行会：二层行会小屋、A字起重吊架与木板红砖石料堆场。",
+      "files": {
+        "sculta": "sculta/ind_builders_guild.sculta",
+        "lod0": "models/lod0/ind_builders_guild.glb",
+        "lod1": "models/lod1/ind_builders_guild.glb",
+        "lod2": "models/lod2/ind_builders_guild.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 640,
+        "lod1Tris": 266,
+        "lod2Tris": 184,
+        "lod1ReductionPct": 58.4,
+        "lod2ReductionPct": 71.2,
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 36.2
+      }
+    },
+    {
+      "index": 31,
+      "id": "log_storehouse",
+      "name": "一级固体木结构仓库",
+      "en": "Solid Timber Storehouse",
+      "category": "logistics",
+      "techIds": [
+        "e1_storage1"
+      ],
+      "techLabel": "一级存储技术（固体仓库）",
+      "roleId": "r03_porter",
+      "footprint": [
+        14.0,
+        10.2
+      ],
+      "dynamicHooks": [
+        "storehouse/hoist_beam"
+      ],
+      "desc": "区域大宗固体物资集散仓库：宽大双坡重木构库房、装卸廊檐、阁楼吊货梁与室外建材货场。",
+      "files": {
+        "sculta": "sculta/log_storehouse.sculta",
+        "lod0": "models/lod0/log_storehouse.glb",
+        "lod1": "models/lod1/log_storehouse.glb",
+        "lod2": "models/lod2/log_storehouse.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1512,
+        "lod1Tris": 566,
+        "lod2Tris": 366,
+        "lod1ReductionPct": 62.6,
+        "lod2ReductionPct": 75.8,
+        "entityNodes": 71,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 52.9
+      }
+    },
+    {
+      "index": 32,
+      "id": "log_granary",
+      "name": "防潮架空木质粮仓",
+      "en": "Elevated Timber Granary",
+      "category": "logistics",
+      "techIds": [
+        "e1_storage1",
+        "e1_wheat"
+      ],
+      "techLabel": "一级存储技术（粮仓）",
+      "roleId": "r03_porter",
+      "footprint": [
+        11.0,
+        9.0
+      ],
+      "dynamicHooks": [
+        "granary/entry"
+      ],
+      "desc": "参考《庄园领主》防鼠防潮石柱架空粮仓：12根蘑菇石墩托举厚重木仓、外置木梯与满堆麦袋。",
+      "files": {
+        "sculta": "sculta/log_granary.sculta",
+        "lod0": "models/lod0/log_granary.glb",
+        "lod1": "models/lod1/log_granary.glb",
+        "lod2": "models/lod2/log_granary.glb",
+        "preview": "previews/log_granary.png"
+      },
+      "lod": {
+        "lod0Tris": 1696,
+        "lod1Tris": 588,
+        "lod2Tris": 350,
+        "lod1ReductionPct": 65.3,
+        "lod2ReductionPct": 79.4,
+        "entityNodes": 77,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 42.1
+      }
+    },
+    {
+      "index": 33,
+      "id": "log_wagon_post",
+      "name": "马车作坊与车马驿站",
+      "en": "Wagonwright & Coach Post",
+      "category": "logistics",
+      "techIds": [
+        "e1_cloth"
+      ],
+      "techLabel": "马车与驿站（备注拆分）",
+      "roleId": "r13_coachman",
+      "footprint": [
+        13.2,
+        10.0
+      ],
+      "dynamicHooks": [
+        "wagon_post/sign_swing",
+        "wagon_post/wagon"
+      ],
+      "desc": "陆路马车物流核心节点：二层木筋驿站旅舍、敞开篷车停靠棚、备件大木轮与马匹饮水槽。",
+      "files": {
+        "sculta": "sculta/log_wagon_post.sculta",
+        "lod0": "models/lod0/log_wagon_post.glb",
+        "lod1": "models/lod1/log_wagon_post.glb",
+        "lod2": "models/lod2/log_wagon_post.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2152,
+        "lod1Tris": 940,
+        "lod2Tris": 688,
+        "lod1ReductionPct": 56.3,
+        "lod2ReductionPct": 68.0,
+        "entityNodes": 106,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 66.5
+      }
+    },
+    {
+      "index": 34,
+      "id": "log_shipyard",
+      "name": "海湾木质造船厂",
+      "en": "Medieval Coastal Shipyard",
+      "category": "logistics",
+      "techIds": [
+        "e1_sail"
+      ],
+      "techLabel": "帆船",
+      "roleId": "r14_sailor",
+      "footprint": [
+        16.0,
+        11.4
+      ],
+      "dynamicHooks": [
+        "shipyard/crane_arm"
+      ],
+      "desc": "倾斜入海的木质龙骨滑道船台，呈现正在铺装肋骨船壳的帆船、双侧脚手架与风帆工棚。",
+      "files": {
+        "sculta": "sculta/log_shipyard.sculta",
+        "lod0": "models/lod0/log_shipyard.glb",
+        "lod1": "models/lod1/log_shipyard.glb",
+        "lod2": "models/lod2/log_shipyard.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 876,
+        "lod1Tris": 300,
+        "lod2Tris": 160,
+        "lod1ReductionPct": 65.8,
+        "lod2ReductionPct": 81.7,
+        "entityNodes": 58,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 36.2
+      }
+    },
+    {
+      "index": 35,
+      "id": "log_harbor_pier",
+      "name": "海港石木码头与踏轮吊",
+      "en": "Harbor Pier & Treadwheel Crane",
+      "category": "logistics",
+      "techIds": [
+        "e1_port"
+      ],
+      "techLabel": "港口与航海",
+      "roleId": "r14_sailor",
+      "footprint": [
+        18.0,
+        12.2
+      ],
+      "dynamicHooks": [
+        "harbor/crane",
+        "harbor/beacon_fire",
+        "harbor/flags"
+      ],
+      "desc": "跨大洲航海贸易枢纽：石堤深水木栈桥、经典中世纪双踏轮人力木吊车、海关货栈与烽火引航灯塔。",
+      "files": {
+        "sculta": "sculta/log_harbor_pier.sculta",
+        "lod0": "models/lod0/log_harbor_pier.glb",
+        "lod1": "models/lod1/log_harbor_pier.glb",
+        "lod2": "models/lod2/log_harbor_pier.glb",
+        "preview": "previews/log_harbor_pier.png"
+      },
+      "lod": {
+        "lod0Tris": 2072,
+        "lod1Tris": 866,
+        "lod2Tris": 580,
+        "lod1ReductionPct": 58.2,
+        "lod2ReductionPct": 72.0,
+        "entityNodes": 88,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 75.0
+      }
+    },
+    {
+      "index": 36,
+      "id": "civ_tavern_inn",
+      "name": "中世纪酒馆与旅店",
+      "en": "Medieval Tavern & Inn",
+      "category": "civic",
+      "techIds": [
+        "e1_ferment"
+      ],
+      "techLabel": "小麦发酵与酒馆",
+      "roleId": "r06_baker",
+      "footprint": [
+        12.2,
+        10.0
+      ],
+      "dynamicHooks": [
+        "tavern/sign_swing",
+        "tavern/chimney_top"
+      ],
+      "desc": "提升聚落精神度的核心社交建筑：大悬挑木筋酒馆、铁艺招牌、露天木桌长凳与成排橡木酒桶。",
+      "files": {
+        "sculta": "sculta/civ_tavern_inn.sculta",
+        "lod0": "models/lod0/civ_tavern_inn.glb",
+        "lod1": "models/lod1/civ_tavern_inn.glb",
+        "lod2": "models/lod2/civ_tavern_inn.glb",
+        "preview": "previews/civ_tavern_inn.png"
+      },
+      "lod": {
+        "lod0Tris": 1860,
+        "lod1Tris": 796,
+        "lod2Tris": 528,
+        "lod1ReductionPct": 57.2,
+        "lod2ReductionPct": 71.6,
+        "entityNodes": 124,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 65.5
+      }
+    },
+    {
+      "index": 37,
+      "id": "civ_trading_post",
+      "name": "集市贸易站与交易大厅",
+      "en": "Market Hall & Trading Post",
+      "category": "civic",
+      "techIds": [
+        "e1_regime",
+        "e1_gold"
+      ],
+      "techLabel": "社会体制（贸易站）",
+      "roleId": "r03_porter",
+      "footprint": [
+        14.0,
+        11.0
+      ],
+      "dynamicHooks": [
+        "trading/flags"
+      ],
+      "desc": "欧陆经典敞开石拱底层交易大厅、二层商会厅、钟塔与广场两侧彩条纹布篷摊位及货秤架。",
+      "files": {
+        "sculta": "sculta/civ_trading_post.sculta",
+        "lod0": "models/lod0/civ_trading_post.glb",
+        "lod1": "models/lod1/civ_trading_post.glb",
+        "lod2": "models/lod2/civ_trading_post.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1416,
+        "lod1Tris": 552,
+        "lod2Tris": 350,
+        "lod1ReductionPct": 61.0,
+        "lod2ReductionPct": 75.3,
+        "entityNodes": 93,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 58.1
+      }
+    },
+    {
+      "index": 38,
+      "id": "civ_manor_hall",
+      "name": "领主庄园与市政厅",
+      "en": "Lord's Manor & Town Hall",
+      "category": "civic",
+      "techIds": [
+        "e1_regime"
+      ],
+      "techLabel": "社会体制（政府）",
+      "roleId": "r02_carpenter",
+      "footprint": [
+        16.0,
+        12.2
+      ],
+      "dynamicHooks": [
+        "manor_hall/flags",
+        "manor_hall/belfry"
+      ],
+      "desc": "时代一政府与社会体制中枢地标：高台石基、双跑迎宾石阶、二层木筋议事厅与高耸八角钟楼尖塔。",
+      "files": {
+        "sculta": "sculta/civ_manor_hall.sculta",
+        "lod0": "models/lod0/civ_manor_hall.glb",
+        "lod1": "models/lod1/civ_manor_hall.glb",
+        "lod2": "models/lod2/civ_manor_hall.glb",
+        "preview": "previews/civ_manor_hall.png"
+      },
+      "lod": {
+        "lod0Tris": 1580,
+        "lod1Tris": 618,
+        "lod2Tris": 396,
+        "lod1ReductionPct": 60.9,
+        "lod2ReductionPct": 74.9,
+        "entityNodes": 124,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 55.8
+      }
+    },
+    {
+      "index": 39,
+      "id": "civ_monastery_school",
+      "name": "修道院学堂（早期学校）",
+      "en": "Monastery School & Scriptorium",
+      "category": "civic",
+      "techIds": [
+        "e1_regime"
+      ],
+      "techLabel": "社会体制（学校·开启理论轨）",
+      "roleId": "r12_weaver",
+      "footprint": [
+        15.0,
+        12.0
+      ],
+      "dynamicHooks": [
+        "school/bell_tower",
+        "school/flags"
+      ],
+      "desc": "修建后正式开启顶部【理论科学轨】研究！石砌讲堂、抄经室、钟塔与带喷泉的静谧回廊庭院。",
+      "files": {
+        "sculta": "sculta/civ_monastery_school.sculta",
+        "lod0": "models/lod0/civ_monastery_school.glb",
+        "lod1": "models/lod1/civ_monastery_school.glb",
+        "lod2": "models/lod2/civ_monastery_school.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 832,
+        "lod1Tris": 372,
+        "lod2Tris": 270,
+        "lod1ReductionPct": 55.3,
+        "lod2ReductionPct": 67.5,
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 46.1
+      }
+    },
+    {
+      "index": 40,
+      "id": "civ_parish_church",
+      "name": "乡间石砌木顶教堂",
+      "en": "Village Stone Parish Church",
+      "category": "civic",
+      "techIds": [
+        "e1_regime",
+        "e1_build2"
+      ],
+      "techLabel": "社会体制 / 聚落信仰",
+      "roleId": "r02_carpenter",
+      "footprint": [
+        14.2,
+        10.4
+      ],
+      "dynamicHooks": [
+        "church/bell_tower"
+      ],
+      "desc": "《庄园领主/奠基》城镇灵魂地标：扶壁石中殿、多边形圣坛、18.6m 高方形钟楼尖顶与玫瑰圆窗。",
+      "files": {
+        "sculta": "sculta/civ_parish_church.sculta",
+        "lod0": "models/lod0/civ_parish_church.glb",
+        "lod1": "models/lod1/civ_parish_church.glb",
+        "lod2": "models/lod2/civ_parish_church.glb",
+        "preview": "previews/civ_parish_church.png"
+      },
+      "lod": {
+        "lod0Tris": 688,
+        "lod1Tris": 308,
+        "lod2Tris": 224,
+        "lod1ReductionPct": 55.2,
+        "lod2ReductionPct": 67.4,
+        "entityNodes": 53,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 38.5
+      }
+    },
+    {
+      "index": 41,
+      "id": "civ_apothecary",
+      "name": "草药医馆与疗养屋",
+      "en": "Apothecary & Healer's Hut",
+      "category": "civic",
+      "techIds": [
+        "e1_berry",
+        "e1_regime"
+      ],
+      "techLabel": "草药疗养（遥远边陲拓展）",
+      "roleId": "r01_gatherer",
+      "footprint": [
+        10.0,
+        8.2
+      ],
+      "dynamicHooks": [
+        "apothecary/chimney_top"
+      ],
+      "desc": "补齐中世纪民生医疗：暖绿灰泥半木构医馆、三排药草花圃、石药臼与高烟囱熬药室。",
+      "files": {
+        "sculta": "sculta/civ_apothecary.sculta",
+        "lod0": "models/lod0/civ_apothecary.glb",
+        "lod1": "models/lod1/civ_apothecary.glb",
+        "lod2": "models/lod2/civ_apothecary.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1856,
+        "lod1Tris": 662,
+        "lod2Tris": 432,
+        "lod1ReductionPct": 64.3,
+        "lod2ReductionPct": 76.7,
+        "entityNodes": 80,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 59.8
+      }
+    },
+    {
+      "index": 42,
+      "id": "mil_frontier_outpost",
+      "name": "边疆前哨站与木堡兵营",
+      "en": "Frontier Outpost & Barracks",
+      "category": "military",
+      "techIds": [
+        "e1_regime",
+        "e1_smelt2"
+      ],
+      "techLabel": "社会体制（前哨站）",
+      "roleId": "r08_hunter",
+      "footprint": [
+        14.2,
+        12.0
+      ],
+      "dynamicHooks": [
+        "outpost/flags",
+        "outpost/fire_flame"
+      ],
+      "desc": "削尖原木栅栏围墙、石基木构箭楼瞭望哨塔、驻军营房长屋与院内训练假人篝火。",
+      "files": {
+        "sculta": "sculta/mil_frontier_outpost.sculta",
+        "lod0": "models/lod0/mil_frontier_outpost.glb",
+        "lod1": "models/lod1/mil_frontier_outpost.glb",
+        "lod2": "models/lod2/mil_frontier_outpost.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 5952,
+        "lod1Tris": 2114,
+        "lod2Tris": 1146,
+        "lod1ReductionPct": 64.5,
+        "lod2ReductionPct": 80.7,
+        "entityNodes": 291,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 75.0
+      }
+    },
+    {
+      "index": 43,
+      "id": "mil_stone_keep",
+      "name": "中世纪石砌城堡主堡",
+      "en": "Medieval Stone Castle Keep",
+      "category": "military",
+      "techIds": [
+        "e1_regime",
+        "e1_build2"
+      ],
+      "techLabel": "社会体制（城堡攻防）",
+      "roleId": "r09_miner1",
+      "footprint": [
+        16.0,
+        15.0
+      ],
+      "dynamicHooks": [
+        "keep/flags",
+        "keep/gate"
+      ],
+      "desc": "时代一终极防御奇观：斜坡护脚石主堡、女儿墙雉堞垛口、四角红顶圆塔、铁吊栅拱门与领主旌旗。",
+      "files": {
+        "sculta": "sculta/mil_stone_keep.sculta",
+        "lod0": "models/lod0/mil_stone_keep.glb",
+        "lod1": "models/lod1/mil_stone_keep.glb",
+        "lod2": "models/lod2/mil_stone_keep.glb",
+        "preview": "previews/mil_stone_keep.png"
+      },
+      "lod": {
+        "lod0Tris": 1368,
+        "lod1Tris": 598,
+        "lod2Tris": 474,
+        "lod1ReductionPct": 56.3,
+        "lod2ReductionPct": 65.4,
+        "entityNodes": 78,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.5
+      }
+    },
+    {
+      "index": 44,
+      "id": "ent_trade_wagon",
+      "name": "四轮篷布贸易马车",
+      "en": "Covered Trade Wagon",
+      "category": "entity",
+      "techIds": [
+        "e1_cloth"
+      ],
+      "techLabel": "手工业：马车物流",
+      "roleId": "r13_coachman",
+      "footprint": [
+        4.9,
+        2.2
+      ],
+      "dynamicHooks": [
+        "wagon/wheels"
+      ],
+      "desc": "静态陆路物流核心实体：四只八辐木车轮（独立组预留滚动）、拱形帆布车篷、车辕与货箱提灯。",
+      "files": {
+        "sculta": "sculta/ent_trade_wagon.sculta",
+        "lod0": "models/lod0/ent_trade_wagon.glb",
+        "lod1": "models/lod1/ent_trade_wagon.glb",
+        "lod2": "models/lod2/ent_trade_wagon.glb",
+        "preview": "previews/ent_trade_wagon.png"
+      },
+      "lod": {
+        "lod0Tris": 1500,
+        "lod1Tris": 582,
+        "lod2Tris": 422,
+        "lod1ReductionPct": 61.2,
+        "lod2ReductionPct": 71.9,
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 34.0
+      }
+    },
+    {
+      "index": 45,
+      "id": "ent_oxcart_barrow",
+      "name": "农用牛车与木手推车组",
+      "en": "Ox Cart & Wheelbarrow Pack",
+      "category": "entity",
+      "techIds": [
+        "e1_storage1",
+        "e1_wood"
+      ],
+      "techLabel": "一级存储 / 伐木搬运",
+      "roleId": "r03_porter",
+      "footprint": [
+        4.4,
+        3.2
+      ],
+      "dynamicHooks": [
+        "oxcart/wheels",
+        "oxcart/barrow_wheel"
+      ],
+      "desc": "中世纪工地与农场短途搬运双实体：满载原木的两轮牛车（带牛轭）与满载粮袋的木制独轮手推车。",
+      "files": {
+        "sculta": "sculta/ent_oxcart_barrow.sculta",
+        "lod0": "models/lod0/ent_oxcart_barrow.glb",
+        "lod1": "models/lod1/ent_oxcart_barrow.glb",
+        "lod2": "models/lod2/ent_oxcart_barrow.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1180,
+        "lod1Tris": 458,
+        "lod2Tris": 306,
+        "lod1ReductionPct": 61.2,
+        "lod2ReductionPct": 74.1,
+        "entityNodes": 37,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 35.1
+      }
+    },
+    {
+      "index": 46,
+      "id": "ent_medieval_cog",
+      "name": "中世纪单桅柯克帆船",
+      "en": "Medieval Hanseatic Cog Ship",
+      "category": "entity",
+      "techIds": [
+        "e1_sail",
+        "e1_port"
+      ],
+      "techLabel": "帆船 / 港口航海",
+      "roleId": "r14_sailor",
+      "footprint": [
+        12.6,
+        4.6
+      ],
+      "dynamicHooks": [
+        "cog_ship/sail",
+        "cog_ship/flags"
+      ],
+      "desc": "时代一毕业级远洋贸易木帆船：多截面放样橡木船体、前后高耸战楼、主桅瞭望斗与红十字鼓风白帆。",
+      "files": {
+        "sculta": "sculta/ent_medieval_cog.sculta",
+        "lod0": "models/lod0/ent_medieval_cog.glb",
+        "lod1": "models/lod1/ent_medieval_cog.glb",
+        "lod2": "models/lod2/ent_medieval_cog.glb",
+        "preview": "previews/ent_medieval_cog.png"
+      },
+      "lod": {
+        "lod0Tris": 1048,
+        "lod1Tris": 324,
+        "lod2Tris": 194,
+        "lod1ReductionPct": 69.1,
+        "lod2ReductionPct": 81.5,
+        "entityNodes": 27,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 39.6
+      }
+    },
+    {
+      "index": 47,
+      "id": "ent_livestock_herd",
+      "name": "中世纪农牧家畜群组",
+      "en": "Medieval Livestock Entity Pack",
+      "category": "entity",
+      "techIds": [
+        "e1_livestock",
+        "e1_hunt"
+      ],
+      "techLabel": "畜牧业 / 野猪狩猎",
+      "roleId": "r11_herder",
+      "footprint": [
+        5.4,
+        4.2
+      ],
+      "dynamicHooks": [
+        "livestock/horse",
+        "livestock/ox",
+        "livestock/sheep",
+        "livestock/boar"
+      ],
+      "desc": "严格匹配 1.79m 方块人比例的静态畜群实体包：挽马、带角耕牛、双绵羊与林中野猪。",
+      "files": {
+        "sculta": "sculta/ent_livestock_herd.sculta",
+        "lod0": "models/lod0/ent_livestock_herd.glb",
+        "lod1": "models/lod1/ent_livestock_herd.glb",
+        "lod2": "models/lod2/ent_livestock_herd.glb",
+        "preview": "previews/ent_livestock_herd.png"
+      },
+      "lod": {
+        "lod0Tris": 420,
+        "lod1Tris": 230,
+        "lod2Tris": 174,
+        "lod1ReductionPct": 45.2,
+        "lod2ReductionPct": 58.6,
+        "entityNodes": 35,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 19.3
+      }
+    },
+    {
+      "index": 48,
+      "id": "ent_ore_quarry_nodes",
+      "name": "矿脉露头与浆果资源组",
+      "en": "Natural Resource Nodes Pack",
+      "category": "entity",
+      "techIds": [
+        "e1_mine1",
+        "e1_berry",
+        "e1_stone_tool"
+      ],
+      "techLabel": "一级挖掘 / 浆果 / 拾石",
+      "roleId": "r09_miner1",
+      "footprint": [
+        6.6,
+        4.6
+      ],
+      "dynamicHooks": [
+        "resources/berry_bush"
+      ],
+      "desc": "地表天然采集资源实体合集：赤褐铁矿脉、闪光金矿脉、石灰岩露头、石英砂堆与挂果野生浆果丛。",
+      "files": {
+        "sculta": "sculta/ent_ore_quarry_nodes.sculta",
+        "lod0": "models/lod0/ent_ore_quarry_nodes.glb",
+        "lod1": "models/lod1/ent_ore_quarry_nodes.glb",
+        "lod2": "models/lod2/ent_ore_quarry_nodes.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1196,
+        "lod1Tris": 404,
+        "lod2Tris": 268,
+        "lod1ReductionPct": 66.2,
+        "lod2ReductionPct": 77.6,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 44.6
+      }
+    },
+    {
+      "index": 49,
+      "id": "won_gothic_cathedral",
+      "name": "奇观：帝国哥特式大教堂",
+      "en": "Wonder: Imperial Gothic Cathedral",
+      "category": "wonder",
+      "techIds": [
+        "e1_stone_proc",
+        "e1_glass",
+        "e1_regime"
+      ],
+      "techLabel": "中世纪奇观 · 宗教建筑巅峰",
+      "roleId": "r13_noble_guard",
+      "footprint": [
+        24.0,
+        34.0
+      ],
+      "dynamicHooks": [
+        "gothic_cathedral/flags"
+      ],
+      "desc": "参考《纪元1404》《文明6》《帝国时代4》：34m双尖塔西立面、巨型彩绘玫瑰花窗、三连尖拱圣门、10对飞扶壁、十字耳堂与铜绿交叉塔尖。",
+      "files": {
+        "sculta": "sculta/won_gothic_cathedral.sculta",
+        "lod0": "models/lod0/won_gothic_cathedral.glb",
+        "lod1": "models/lod1/won_gothic_cathedral.glb",
+        "lod2": "models/lod2/won_gothic_cathedral.glb",
+        "preview": "previews/won_gothic_cathedral.png"
+      },
+      "lod": {
+        "lod0Tris": 3732,
+        "lod1Tris": 1548,
+        "lod2Tris": 934,
+        "lod1ReductionPct": 58.5,
+        "lod2ReductionPct": 75.0,
+        "entityNodes": 154,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 109.1
+      }
+    },
+    {
+      "index": 50,
+      "id": "won_grand_colosseum",
+      "name": "奇观：巨型石砌圆形斗兽场",
+      "en": "Wonder: Grand Stone Colosseum",
+      "category": "wonder",
+      "techIds": [
+        "e1_stone_proc",
+        "e1_regime"
+      ],
+      "techLabel": "中世纪奇观 · 史诗竞技丰碑",
+      "roleId": "r13_noble_guard",
+      "footprint": [
+        34.0,
+        28.0
+      ],
+      "dynamicHooks": [
+        "grand_colosseum/brazier_l_flame",
+        "grand_colosseum/brazier_r_flame",
+        "grand_colosseum/flags"
+      ],
+      "desc": "参考《文明6》经典奇观：24柱廊四层椭圆洞石拱廊外墙、顶层遮阳桅杆、五阶环形看台、黄沙竞技场木质机关与皇家猩红观礼台。",
+      "files": {
+        "sculta": "sculta/won_grand_colosseum.sculta",
+        "lod0": "models/lod0/won_grand_colosseum.glb",
+        "lod1": "models/lod1/won_grand_colosseum.glb",
+        "lod2": "models/lod2/won_grand_colosseum.glb",
+        "preview": "previews/won_grand_colosseum.png"
+      },
+      "lod": {
+        "lod0Tris": 6064,
+        "lod1Tris": 2142,
+        "lod2Tris": 1144,
+        "lod1ReductionPct": 64.7,
+        "lod2ReductionPct": 81.1,
+        "entityNodes": 157,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 97.3
+      }
+    },
+    {
+      "index": 51,
+      "id": "won_classical_grand_theater",
+      "name": "奇观：皇家古典大歌剧院",
+      "en": "Wonder: Grand Classical Royal Theater",
+      "category": "wonder",
+      "techIds": [
+        "e1_stone_proc",
+        "e1_glass",
+        "e1_paper"
+      ],
+      "techLabel": "中世纪奇观 · 艺术文化殿堂",
+      "roleId": "r14_sage_scholar",
+      "footprint": [
+        28.0,
+        24.0
+      ],
+      "dynamicHooks": [
+        "grand_theater/brazier_l_flame",
+        "grand_theater/brazier_r_flame",
+        "grand_theater/flags"
+      ],
+      "desc": "参考古典文艺复兴歌剧殿堂：八柱科林斯柱廊门厅与山花徽记、十二柱采光鼓座、氧化铜绿大穹顶、红瓦舞台塔楼与广场火盆。",
+      "files": {
+        "sculta": "sculta/won_classical_grand_theater.sculta",
+        "lod0": "models/lod0/won_classical_grand_theater.glb",
+        "lod1": "models/lod1/won_classical_grand_theater.glb",
+        "lod2": "models/lod2/won_classical_grand_theater.glb",
+        "preview": "previews/won_classical_grand_theater.png"
+      },
+      "lod": {
+        "lod0Tris": 3664,
+        "lod1Tris": 1174,
+        "lod2Tris": 648,
+        "lod1ReductionPct": 68.0,
+        "lod2ReductionPct": 82.3,
+        "entityNodes": 92,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 84.0
+      }
+    },
+    {
+      "index": 52,
+      "id": "won_bronze_guardian_colossus",
+      "name": "奇观：巨型青铜守护神雕像",
+      "en": "Wonder: Bronze Guardian Colossus",
+      "category": "wonder",
+      "techIds": [
+        "e1_copper_smelt",
+        "e1_iron_smelt",
+        "e1_regime"
+      ],
+      "techLabel": "中世纪奇观 · 青铜铸造巨像",
+      "roleId": "r07_blacksmith",
+      "footprint": [
+        18.0,
+        18.0
+      ],
+      "dynamicHooks": [
+        "bronze_colossus/brazier_flames",
+        "bronze_colossus/flags"
+      ],
+      "desc": "参考《帝国时代》《文明6》海港巨像：八角石砌堡垒台基、四角长明火盆圣座、35m高氧化铜绿甲胄骑士巨像，手擎金十字大盾与擎天巨剑。",
+      "files": {
+        "sculta": "sculta/won_bronze_guardian_colossus.sculta",
+        "lod0": "models/lod0/won_bronze_guardian_colossus.glb",
+        "lod1": "models/lod1/won_bronze_guardian_colossus.glb",
+        "lod2": "models/lod2/won_bronze_guardian_colossus.glb",
+        "preview": "previews/won_bronze_guardian_colossus.png"
+      },
+      "lod": {
+        "lod0Tris": 1536,
+        "lod1Tris": 792,
+        "lod2Tris": 642,
+        "lod1ReductionPct": 48.4,
+        "lod2ReductionPct": 58.2,
+        "entityNodes": 57,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 64.8
+      }
+    },
+    {
+      "index": 53,
+      "id": "won_royal_citadel",
+      "name": "奇观：宏伟皇家城堡要塞",
+      "en": "Wonder: Grand Concentric Royal Citadel",
+      "category": "wonder",
+      "techIds": [
+        "e1_stone_proc",
+        "e1_regime",
+        "e1_iron_smelt"
+      ],
+      "techLabel": "中世纪奇观 · 封建王权要塞",
+      "roleId": "r13_noble_guard",
+      "footprint": [
+        34.0,
+        30.0
+      ],
+      "dynamicHooks": [
+        "royal_citadel/flags"
+      ],
+      "desc": "参考《庄园领主》《奠基》《帝国时代4》：护城河石桥、双塔瓮城吊闸、四圆角女巫帽塔楼外城墙、内堡宴会大殿与28m五层四角悬挑塔王室大主堡。",
+      "files": {
+        "sculta": "sculta/won_royal_citadel.sculta",
+        "lod0": "models/lod0/won_royal_citadel.glb",
+        "lod1": "models/lod1/won_royal_citadel.glb",
+        "lod2": "models/lod2/won_royal_citadel.glb",
+        "preview": "previews/won_royal_citadel.png"
+      },
+      "lod": {
+        "lod0Tris": 2560,
+        "lod1Tris": 1256,
+        "lod2Tris": 1004,
+        "lod1ReductionPct": 50.9,
+        "lod2ReductionPct": 60.8,
+        "entityNodes": 121,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 70.6
+      }
+    },
+    {
+      "index": 54,
+      "id": "res_e1_wood",
+      "name": "捆扎原木垛",
+      "en": "Bundled Timber Logs",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "带树皮与切面年轮、双麻绳捆扎的中世纪伐木场原木垛。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_wood.glb",
+        "lod1": "models/resources/lod1/res_e1_wood.glb",
+        "lod2": "models/resources/lod2/res_e1_wood.glb"
+      },
+      "lod": {
+        "lod0Tris": 528,
+        "lod1Tris": 160,
+        "lod2Tris": 76,
+        "lod1ReductionPct": 69.7,
+        "lod2ReductionPct": 85.6,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 12.4
+      }
+    },
+    {
+      "index": 55,
+      "id": "res_e1_plank",
+      "name": "标准锯切木板垛",
+      "en": "Sawn Timber Plank Stack",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "带隔条通风垫木的四层标准锯木板栈板。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_plank.glb",
+        "lod1": "models/resources/lod1/res_e1_plank.glb",
+        "lod2": "models/resources/lod2/res_e1_plank.glb"
+      },
+      "lod": {
+        "lod0Tris": 312,
+        "lod1Tris": 104,
+        "lod2Tris": 52,
+        "lod1ReductionPct": 66.7,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 26,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 11.1
+      }
+    },
+    {
+      "index": 56,
+      "id": "res_e1_charcoal",
+      "name": "炭篓高热木炭",
+      "en": "Woven Charcoal Basket",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "木箍编织篓满载不规则乌黑块炭，中世纪冶炼能源总阀。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_charcoal.glb",
+        "lod1": "models/resources/lod1/res_e1_charcoal.glb",
+        "lod2": "models/resources/lod2/res_e1_charcoal.glb"
+      },
+      "lod": {
+        "lod0Tris": 416,
+        "lod1Tris": 172,
+        "lod2Tris": 130,
+        "lod1ReductionPct": 58.7,
+        "lod2ReductionPct": 68.8,
+        "entityNodes": 11,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 9.0
+      }
+    },
+    {
+      "index": 57,
+      "id": "res_e1_stone",
+      "name": "凿毛方石料垛",
+      "en": "Dressed Ashlar Stone Stack",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "采石场规整切割的灰白砌筑方石栈板。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_stone.glb",
+        "lod1": "models/resources/lod1/res_e1_stone.glb",
+        "lod2": "models/resources/lod2/res_e1_stone.glb"
+      },
+      "lod": {
+        "lod0Tris": 168,
+        "lod1Tris": 86,
+        "lod2Tris": 76,
+        "lod1ReductionPct": 48.8,
+        "lod2ReductionPct": 54.8,
+        "entityNodes": 14,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 9.0
+      }
+    },
+    {
+      "index": 58,
+      "id": "res_e1_clay",
+      "name": "木框湿粘土",
+      "en": "Molded Red Clay Crate",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "加固木箱盛装赤褐可塑粘土与坯块。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_clay.glb",
+        "lod1": "models/resources/lod1/res_e1_clay.glb",
+        "lod2": "models/resources/lod2/res_e1_clay.glb"
+      },
+      "lod": {
+        "lod0Tris": 252,
+        "lod1Tris": 84,
+        "lod2Tris": 44,
+        "lod1ReductionPct": 66.7,
+        "lod2ReductionPct": 82.5,
+        "entityNodes": 8,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 11.9
+      }
+    },
+    {
+      "index": 59,
+      "id": "res_e1_brick",
+      "name": "窑烧红砖垛",
+      "en": "Kiln-Fired Red Brick Stack",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "四层交错码放的高温烧制红砖立方垛。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_brick.glb",
+        "lod1": "models/resources/lod1/res_e1_brick.glb",
+        "lod2": "models/resources/lod2/res_e1_brick.glb"
+      },
+      "lod": {
+        "lod0Tris": 672,
+        "lod1Tris": 506,
+        "lod2Tris": 496,
+        "lod1ReductionPct": 24.7,
+        "lod2ReductionPct": 26.2,
+        "entityNodes": 56,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 12.3
+      }
+    },
+    {
+      "index": 60,
+      "id": "res_e1_iron_ore",
+      "name": "赤铁矿石筐",
+      "en": "Raw Hematite Iron Ore Crate",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "铁箍矿箱盛装赤铁矿晶簇与围岩矿块。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_iron_ore.glb",
+        "lod1": "models/resources/lod1/res_e1_iron_ore.glb",
+        "lod2": "models/resources/lod2/res_e1_iron_ore.glb"
+      },
+      "lod": {
+        "lod0Tris": 664,
+        "lod1Tris": 188,
+        "lod2Tris": 108,
+        "lod1ReductionPct": 71.7,
+        "lod2ReductionPct": 83.7,
+        "entityNodes": 10,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 16.9
+      }
+    },
+    {
+      "index": 61,
+      "id": "res_e1_iron_ingot",
+      "name": "熟铁锭金字塔",
+      "en": "Forged Iron Ingot Stack",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "块炼炉冶炼后交错叠放的金属熟铁锭。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_iron_ingot.glb",
+        "lod1": "models/resources/lod1/res_e1_iron_ingot.glb",
+        "lod2": "models/resources/lod2/res_e1_iron_ingot.glb"
+      },
+      "lod": {
+        "lod0Tris": 204,
+        "lod1Tris": 80,
+        "lod2Tris": 52,
+        "lod1ReductionPct": 60.8,
+        "lod2ReductionPct": 74.5,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 9.7
+      }
+    },
+    {
+      "index": 62,
+      "id": "res_e1_iron_tool",
+      "name": "铁器工具木箱",
+      "en": "Blacksmith Iron Tool Crate",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "插放锻铁镐头、铁锤与硬木手柄的工匠工具箱。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_iron_tool.glb",
+        "lod1": "models/resources/lod1/res_e1_iron_tool.glb",
+        "lod2": "models/resources/lod2/res_e1_iron_tool.glb"
+      },
+      "lod": {
+        "lod0Tris": 144,
+        "lod1Tris": 60,
+        "lod2Tris": 36,
+        "lod1ReductionPct": 58.3,
+        "lod2ReductionPct": 75.0,
+        "entityNodes": 8,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 8.5
+      }
+    },
+    {
+      "index": 63,
+      "id": "res_e1_sand",
+      "name": "石英白砂麻袋",
+      "en": "Quartz Silica Sand Sacks",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "三联敞口粗麻袋装满洁白玻璃熔砂。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_sand.glb",
+        "lod1": "models/resources/lod1/res_e1_sand.glb",
+        "lod2": "models/resources/lod2/res_e1_sand.glb"
+      },
+      "lod": {
+        "lod0Tris": 552,
+        "lod1Tris": 174,
+        "lod2Tris": 102,
+        "lod1ReductionPct": 68.5,
+        "lod2ReductionPct": 81.5,
+        "entityNodes": 9,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.3
+      }
+    },
+    {
+      "index": 64,
+      "id": "res_e1_glass",
+      "name": "木框铅条玻璃架",
+      "en": "A-Frame Leaded Glass Rack",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "A字木运架斜倚双面透蓝铅框平板玻璃。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_glass.glb",
+        "lod1": "models/resources/lod1/res_e1_glass.glb",
+        "lod2": "models/resources/lod2/res_e1_glass.glb"
+      },
+      "lod": {
+        "lod0Tris": 204,
+        "lod1Tris": 68,
+        "lod2Tris": 38,
+        "lod1ReductionPct": 66.7,
+        "lod2ReductionPct": 81.4,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.6
+      }
+    },
+    {
+      "index": 65,
+      "id": "res_e1_gold_bar",
+      "name": "金库精炼金条箱",
+      "en": "Treasury Gold Bullion Chest",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "铁箍橡木箱内金字塔堆叠的高纯度铸造金条。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_gold_bar.glb",
+        "lod1": "models/resources/lod1/res_e1_gold_bar.glb",
+        "lod2": "models/resources/lod2/res_e1_gold_bar.glb"
+      },
+      "lod": {
+        "lod0Tris": 156,
+        "lod1Tris": 106,
+        "lod2Tris": 106,
+        "lod1ReductionPct": 32.1,
+        "lod2ReductionPct": 32.1,
+        "entityNodes": 13,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 7.4
+      }
+    },
+    {
+      "index": 66,
+      "id": "res_e1_wheat",
+      "name": "束腰金黄麦捆",
+      "en": "Bound Golden Wheat Sheaves",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "三束饱满金黄麦穗捆，农耕与磨坊核心原料。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_wheat.glb",
+        "lod1": "models/resources/lod1/res_e1_wheat.glb",
+        "lod2": "models/resources/lod2/res_e1_wheat.glb"
+      },
+      "lod": {
+        "lod0Tris": 456,
+        "lod1Tris": 234,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 48.7,
+        "lod2ReductionPct": 56.6,
+        "entityNodes": 9,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 10.0
+      }
+    },
+    {
+      "index": 67,
+      "id": "res_e1_flour_bread",
+      "name": "面粉袋与面包筐",
+      "en": "Flour Sack & Bread Basket",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "绑口白面粉袋配柳条烤盘香脆金黄面包。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_flour_bread.glb",
+        "lod1": "models/resources/lod1/res_e1_flour_bread.glb",
+        "lod2": "models/resources/lod2/res_e1_flour_bread.glb"
+      },
+      "lod": {
+        "lod0Tris": 592,
+        "lod1Tris": 184,
+        "lod2Tris": 118,
+        "lod1ReductionPct": 68.9,
+        "lod2ReductionPct": 80.1,
+        "entityNodes": 7,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 15.9
+      }
+    },
+    {
+      "index": 68,
+      "id": "res_e1_cloth_garment",
+      "name": "染色毛呢布卷垛",
+      "en": "Dyed Wool Cloth Bolts",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一原料/产物 · LOD0-2",
+      "roleId": "r03_carpenter",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "绯红、靛蓝与本白木轴布匹卷叠栈。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_cloth_garment.glb",
+        "lod1": "models/resources/lod1/res_e1_cloth_garment.glb",
+        "lod2": "models/resources/lod2/res_e1_cloth_garment.glb"
+      },
+      "lod": {
+        "lod0Tris": 528,
+        "lod1Tris": 146,
+        "lod2Tris": 64,
+        "lod1ReductionPct": 72.3,
+        "lod2ReductionPct": 87.9,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 15.9
+      }
+    }
+  ]
+}

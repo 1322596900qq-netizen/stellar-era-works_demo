@@ -1,0 +1,16 @@
+# Era 2 Cast-Iron Steam Piston Motor & Flywheel Skid
+
+bx_1 = box(1.24, 0.14, 0.078, z0=0) | move(0, -0.426, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e2_steam_motor/pallet")
+bx_2 = box(1.24, 0.14, 0.078, z0=0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e2_steam_motor/pallet")
+bx_3 = box(1.24, 0.14, 0.078, z0=0) | move(0, 0.426, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e2_steam_motor/pallet")
+bx_4 = box(0.18, 1.12, 0.046, z0=0.078) | move(-0.546, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e2_steam_motor/pallet")
+bx_5 = box(0.18, 1.12, 0.046, z0=0.078) | move(-0.273, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e2_steam_motor/pallet")
+bx_6 = box(0.18, 1.12, 0.046, z0=0.078) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e2_steam_motor/pallet")
+bx_7 = box(0.18, 1.12, 0.046, z0=0.078) | move(0.273, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e2_steam_motor/pallet")
+bx_8 = box(0.18, 1.12, 0.046, z0=0.078) | move(0.546, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e2_steam_motor/pallet")
+bx_9 = box(0.86, 0.52, 0.44, z0=0.12) | move(-0.12, 0, 0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e2_steam_motor/motor")
+cy_10 = cyl(0.24, 0.72, segs=12, axis="x") | move(-0.12, 0, 0.58) | mat("ind_green", color=(0.24, 0.58, 0.34), metallic=0.22, roughness=0.48) | group("res_e2_steam_motor/motor")
+cy_11 = cyl(0.14, 0.34, segs=10, z0=0.78) | move(-0.32, 0, 0) | mat("copper_bus", color=(0.84, 0.48, 0.24), metallic=0.82, roughness=0.28) | group("res_e2_steam_motor/motor")
+pp_12 = pipe(0.42, 0.32, 0.12, segs=16) | rot(0, 90, 0) | move(0.38, 0, 0.56) | mat("hazard_red", color=(0.80, 0.20, 0.18), metallic=0.18, roughness=0.46) | group("res_e2_steam_motor/flywheel")
+bx_13 = box(0.1, 0.74, 0.08, z0=0.52) | move(0.38, 0, 0) | mat("hazard_red", color=(0.80, 0.20, 0.18), metallic=0.18, roughness=0.46) | group("res_e2_steam_motor/flywheel")
+bx_14 = box(0.1, 0.08, 0.74, z0=0.19) | move(0.38, 0, 0) | mat("hazard_red", color=(0.80, 0.20, 0.18), metallic=0.18, roughness=0.46) | group("res_e2_steam_motor/flywheel")

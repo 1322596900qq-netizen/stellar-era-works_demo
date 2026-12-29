@@ -1,0 +1,14 @@
+# Era 3 12-Inch Monocrystalline Silicon Wafer FOUP Cleanroom Pod
+
+bx_1 = box(1.16, 1.06, 0.14, z0=0) | mat("clean_white", color=(0.92, 0.94, 0.97), metallic=0.14, roughness=0.32) | group("res_e3_silicon_wafer/foup")
+bx_2 = box(1.16, 1.06, 0.14, z0=0.72) | mat("clean_white", color=(0.92, 0.94, 0.97), metallic=0.14, roughness=0.32) | group("res_e3_silicon_wafer/foup")
+bx_3 = box(0.12, 0.12, 0.72, z0=0.06) | move(-0.52, -0.46, 0) | mat("clean_blue", color=(0.24, 0.52, 0.78), metallic=0.26, roughness=0.38) | group("res_e3_silicon_wafer/foup")
+bx_4 = box(0.12, 0.12, 0.72, z0=0.06) | move(-0.52, 0.46, 0) | mat("clean_blue", color=(0.24, 0.52, 0.78), metallic=0.26, roughness=0.38) | group("res_e3_silicon_wafer/foup")
+bx_5 = box(0.12, 0.12, 0.72, z0=0.06) | move(0.52, -0.46, 0) | mat("clean_blue", color=(0.24, 0.52, 0.78), metallic=0.26, roughness=0.38) | group("res_e3_silicon_wafer/foup")
+bx_6 = box(0.12, 0.12, 0.72, z0=0.06) | move(0.52, 0.46, 0) | mat("clean_blue", color=(0.24, 0.52, 0.78), metallic=0.26, roughness=0.38) | group("res_e3_silicon_wafer/foup")
+cy_7 = cyl(0.44, 0.045, segs=20, z0=0.18) | mat("wafer_irid", color=(0.34, 0.48, 0.84), metallic=0.82, roughness=0.10) | group("res_e3_silicon_wafer/wafers")
+cy_8 = cyl(0.44, 0.045, segs=20, z0=0.29) | mat("wafer_irid", color=(0.34, 0.48, 0.84), metallic=0.82, roughness=0.10) | group("res_e3_silicon_wafer/wafers")
+cy_9 = cyl(0.44, 0.045, segs=20, z0=0.4) | mat("wafer_irid", color=(0.34, 0.48, 0.84), metallic=0.82, roughness=0.10) | group("res_e3_silicon_wafer/wafers")
+cy_10 = cyl(0.44, 0.045, segs=20, z0=0.51) | mat("wafer_irid", color=(0.34, 0.48, 0.84), metallic=0.82, roughness=0.10) | group("res_e3_silicon_wafer/wafers")
+cy_11 = cyl(0.44, 0.045, segs=20, z0=0.62) | mat("wafer_irid", color=(0.34, 0.48, 0.84), metallic=0.82, roughness=0.10) | group("res_e3_silicon_wafer/wafers")
+bx_12 = box(0.42, 0.18, 0.1, z0=0.86) | mat("led_cyan", color=(0.22, 0.92, 0.98), emissive=(0.16, 0.82, 0.92), roughness=0.22) | group("res_e3_silicon_wafer/foup")

@@ -1,0 +1,9 @@
+# Era 2 Steel Mesh Quench Cage of Porous Metallurgical Coke
+
+bx_1 = box(1.16, 1.16, 0.52, z0=0) | mat("steel_slate", color=(0.40, 0.45, 0.52), metallic=0.48, roughness=0.44) | group("res_e2_coke/cage")
+bx_2 = box(0.1, 0.1, 0.72, z0=0) | move(-0.54, -0.54, 0) | mat("safety_orange", color=(0.90, 0.42, 0.14), metallic=0.18, roughness=0.44) | group("res_e2_coke/cage")
+bx_3 = box(0.1, 0.1, 0.72, z0=0) | move(-0.54, 0.54, 0) | mat("safety_orange", color=(0.90, 0.42, 0.14), metallic=0.18, roughness=0.44) | group("res_e2_coke/cage")
+bx_4 = box(0.1, 0.1, 0.72, z0=0) | move(0.54, -0.54, 0) | mat("safety_orange", color=(0.90, 0.42, 0.14), metallic=0.18, roughness=0.44) | group("res_e2_coke/cage")
+bx_5 = box(0.1, 0.1, 0.72, z0=0) | move(0.54, 0.54, 0) | mat("safety_orange", color=(0.90, 0.42, 0.14), metallic=0.18, roughness=0.44) | group("res_e2_coke/cage")
+_ck_6 = icosphere(0.24, subdiv=1) | mat("conc_dark", color=(0.38, 0.40, 0.44), roughness=0.88)
+ck_6 = inst(_ck_6, at=[(0, 0, 0.64), (-0.24, -0.22, 0.58), (0.26, -0.18, 0.58), (-0.2, 0.24, 0.58), (0.22, 0.22, 0.58), (0, 0.04, 0.84)], group="res_e2_coke/coke", name="ck_6")

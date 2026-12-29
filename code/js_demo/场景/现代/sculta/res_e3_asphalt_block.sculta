@@ -1,0 +1,14 @@
+# Era 3 Bitumen Asphalt Drum & Graded Aggregate Bin
+
+bx_1 = box(1.22, 0.14, 0.078, z0=0) | move(0, -0.433, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_asphalt_block/pallet")
+bx_2 = box(1.22, 0.14, 0.078, z0=0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_asphalt_block/pallet")
+bx_3 = box(1.22, 0.14, 0.078, z0=0) | move(0, 0.433, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_asphalt_block/pallet")
+bx_4 = box(0.18, 1.14, 0.046, z0=0.078) | move(-0.537, 0, 0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_asphalt_block/pallet")
+bx_5 = box(0.18, 1.14, 0.046, z0=0.078) | move(-0.268, 0, 0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_asphalt_block/pallet")
+bx_6 = box(0.18, 1.14, 0.046, z0=0.078) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_asphalt_block/pallet")
+bx_7 = box(0.18, 1.14, 0.046, z0=0.078) | move(0.268, 0, 0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_asphalt_block/pallet")
+bx_8 = box(0.18, 1.14, 0.046, z0=0.078) | move(0.537, 0, 0) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_asphalt_block/pallet")
+cy_9 = cyl(0.28, 0.78, segs=14, z0=0.12) | move(-0.3, 0, 0) | mat("fl_heavy", color=(0.29, 0.18, 0.11), metallic=0.12, roughness=0.24) | group("res_e3_asphalt_block/bitumen")
+pp_10 = pipe(0.3, 0.27, 0.1, segs=14, z0=0.48) | move(-0.3, 0, 0) | mat("safety_orange", color=(0.90, 0.42, 0.14), metallic=0.18, roughness=0.44) | group("res_e3_asphalt_block/bitumen")
+bx_11 = box(0.56, 0.86, 0.56, z0=0.12) | move(0.28, 0, 0) | mat("asphalt_dark", color=(0.24, 0.26, 0.29), roughness=0.92) | group("res_e3_asphalt_block/aggregate")
+bx_12 = box(0.52, 0.8, 0.1, z0=0.66) | move(0.28, 0, 0) | mat("asphalt_line", color=(0.92, 0.88, 0.72), roughness=0.75) | group("res_e3_asphalt_block/aggregate")

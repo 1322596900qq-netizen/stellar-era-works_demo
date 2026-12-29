@@ -1,0 +1,16 @@
+# Era 3 Retail Consumer Electronics & Appliance Pallet
+
+bx_1 = box(1.24, 0.14, 0.078, z0=0) | move(0, -0.441, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_appliance_box/pallet")
+bx_2 = box(1.24, 0.14, 0.078, z0=0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_appliance_box/pallet")
+bx_3 = box(1.24, 0.14, 0.078, z0=0) | move(0, 0.441, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_appliance_box/pallet")
+bx_4 = box(0.18, 1.16, 0.046, z0=0.078) | move(-0.546, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e3_appliance_box/pallet")
+bx_5 = box(0.18, 1.16, 0.046, z0=0.078) | move(-0.273, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e3_appliance_box/pallet")
+bx_6 = box(0.18, 1.16, 0.046, z0=0.078) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e3_appliance_box/pallet")
+bx_7 = box(0.18, 1.16, 0.046, z0=0.078) | move(0.273, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e3_appliance_box/pallet")
+bx_8 = box(0.18, 1.16, 0.046, z0=0.078) | move(0.546, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e3_appliance_box/pallet")
+bx_9 = box(0.56, 0.52, 0.72, z0=0.12) | move(-0.28, -0.24, 0) | mat("cardboard", color=(0.72, 0.56, 0.36), roughness=0.86) | group("res_e3_appliance_box/boxes")
+bx_10 = box(0.56, 0.52, 0.72, z0=0.12) | move(0.28, -0.24, 0) | mat("clean_white", color=(0.92, 0.94, 0.97), metallic=0.14, roughness=0.32) | group("res_e3_appliance_box/boxes")
+bx_11 = box(0.56, 0.52, 0.62, z0=0.12) | move(-0.28, 0.28, 0) | mat("clean_white", color=(0.92, 0.94, 0.97), metallic=0.14, roughness=0.32) | group("res_e3_appliance_box/boxes")
+bx_12 = box(0.56, 0.52, 0.62, z0=0.12) | move(0.28, 0.28, 0) | mat("cardboard", color=(0.72, 0.56, 0.36), roughness=0.86) | group("res_e3_appliance_box/boxes")
+bx_13 = box(0.28, 0.04, 0.18, z0=0.54) | move(-0.28, -0.51, 0) | mat("ind_blue", color=(0.18, 0.44, 0.72), metallic=0.28, roughness=0.42) | group("res_e3_appliance_box/labels")
+bx_14 = box(0.28, 0.04, 0.18, z0=0.54) | move(0.28, -0.51, 0) | mat("ind_teal", color=(0.16, 0.56, 0.58), metallic=0.28, roughness=0.42) | group("res_e3_appliance_box/labels")

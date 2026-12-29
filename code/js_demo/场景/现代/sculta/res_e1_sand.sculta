@@ -1,0 +1,11 @@
+# Era 1 Open Burlap Sacks of White Quartz Silica Sand
+
+cy_1 = cyl(0.32, 0.72, segs=12, z0=0) | move(-0.3, -0.18, 0) | mat("burlap_tan", color=(0.78, 0.68, 0.50), roughness=0.92) | group("res_e1_sand/sacks")
+pp_2 = pipe(0.34, 0.28, 0.12, segs=12, z0=0.64) | move(-0.3, -0.18, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_sand/sacks")
+cn_3 = cone(0.3, 0.08, 0.26, segs=12, z0=0.68) | move(-0.3, -0.18, 0) | mat("sand_white", color=(0.90, 0.84, 0.62), roughness=0.92) | group("res_e1_sand/sand")
+cy_4 = cyl(0.32, 0.68, segs=12, z0=0) | move(0.28, -0.16, 0) | mat("burlap_tan", color=(0.78, 0.68, 0.50), roughness=0.92) | group("res_e1_sand/sacks")
+pp_5 = pipe(0.34, 0.28, 0.12, segs=12, z0=0.6) | move(0.28, -0.16, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_sand/sacks")
+cn_6 = cone(0.3, 0.08, 0.26, segs=12, z0=0.64) | move(0.28, -0.16, 0) | mat("sand_white", color=(0.90, 0.84, 0.62), roughness=0.92) | group("res_e1_sand/sand")
+cy_7 = cyl(0.32, 0.76, segs=12, z0=0) | move(0, 0.26, 0) | mat("burlap_tan", color=(0.78, 0.68, 0.50), roughness=0.92) | group("res_e1_sand/sacks")
+pp_8 = pipe(0.34, 0.28, 0.12, segs=12, z0=0.68) | move(0, 0.26, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_sand/sacks")
+cn_9 = cone(0.3, 0.08, 0.26, segs=12, z0=0.72) | move(0, 0.26, 0) | mat("sand_white", color=(0.90, 0.84, 0.62), roughness=0.92) | group("res_e1_sand/sand")

@@ -1,0 +1,16 @@
+# Era 3 Stacked Synthetic Rubber Treaded Heavy Vehicle Tires
+
+bx_1 = box(1.2, 0.14, 0.078, z0=0) | move(0, -0.456, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_rubber_tire/pallet")
+bx_2 = box(1.2, 0.14, 0.078, z0=0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_rubber_tire/pallet")
+bx_3 = box(1.2, 0.14, 0.078, z0=0) | move(0, 0.456, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e3_rubber_tire/pallet")
+bx_4 = box(0.18, 1.2, 0.046, z0=0.078) | move(-0.528, 0, 0) | mat("steel_slate", color=(0.40, 0.45, 0.52), metallic=0.48, roughness=0.44) | group("res_e3_rubber_tire/pallet")
+bx_5 = box(0.18, 1.2, 0.046, z0=0.078) | move(-0.264, 0, 0) | mat("steel_slate", color=(0.40, 0.45, 0.52), metallic=0.48, roughness=0.44) | group("res_e3_rubber_tire/pallet")
+bx_6 = box(0.18, 1.2, 0.046, z0=0.078) | mat("steel_slate", color=(0.40, 0.45, 0.52), metallic=0.48, roughness=0.44) | group("res_e3_rubber_tire/pallet")
+bx_7 = box(0.18, 1.2, 0.046, z0=0.078) | move(0.264, 0, 0) | mat("steel_slate", color=(0.40, 0.45, 0.52), metallic=0.48, roughness=0.44) | group("res_e3_rubber_tire/pallet")
+bx_8 = box(0.18, 1.2, 0.046, z0=0.078) | move(0.528, 0, 0) | mat("steel_slate", color=(0.40, 0.45, 0.52), metallic=0.48, roughness=0.44) | group("res_e3_rubber_tire/pallet")
+pp_9 = pipe(0.5, 0.26, 0.25, segs=16, z0=0.12) | mat("rubber_belt", color=(0.15, 0.17, 0.20), roughness=0.86) | group("res_e3_rubber_tire/tires")
+pp_10 = pipe(0.52, 0.48, 0.14, segs=16, z0=0.17) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_rubber_tire/tires")
+pp_11 = pipe(0.5, 0.26, 0.25, segs=16, z0=0.4) | mat("rubber_belt", color=(0.15, 0.17, 0.20), roughness=0.86) | group("res_e3_rubber_tire/tires")
+pp_12 = pipe(0.52, 0.48, 0.14, segs=16, z0=0.45) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_rubber_tire/tires")
+pp_13 = pipe(0.5, 0.26, 0.25, segs=16, z0=0.68) | mat("rubber_belt", color=(0.15, 0.17, 0.20), roughness=0.86) | group("res_e3_rubber_tire/tires")
+pp_14 = pipe(0.52, 0.48, 0.14, segs=16, z0=0.73) | mat("steel_dark", color=(0.24, 0.27, 0.32), metallic=0.62, roughness=0.42) | group("res_e3_rubber_tire/tires")

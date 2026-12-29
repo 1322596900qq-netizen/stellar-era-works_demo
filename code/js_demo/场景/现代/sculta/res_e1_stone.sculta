@@ -1,0 +1,16 @@
+# Era 1 Dressed Ashlar Cut Stone Blocks
+
+bx_1 = box(1.24, 0.14, 0.078, z0=0) | move(0, -0.426, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_stone/pallet")
+bx_2 = box(1.24, 0.14, 0.078, z0=0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_stone/pallet")
+bx_3 = box(1.24, 0.14, 0.078, z0=0) | move(0, 0.426, 0) | mat("wood_bark", color=(0.40, 0.26, 0.15), roughness=0.88) | group("res_e1_stone/pallet")
+bx_4 = box(0.18, 1.12, 0.046, z0=0.078) | move(-0.546, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_stone/pallet")
+bx_5 = box(0.18, 1.12, 0.046, z0=0.078) | move(-0.273, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_stone/pallet")
+bx_6 = box(0.18, 1.12, 0.046, z0=0.078) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_stone/pallet")
+bx_7 = box(0.18, 1.12, 0.046, z0=0.078) | move(0.273, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_stone/pallet")
+bx_8 = box(0.18, 1.12, 0.046, z0=0.078) | move(0.546, 0, 0) | mat("wood_plank", color=(0.70, 0.52, 0.29), roughness=0.78) | group("res_e1_stone/pallet")
+bx_9 = box(0.56, 0.48, 0.34, z0=0.12) | move(-0.32, -0.26, 0) | mat("conc_light", color=(0.76, 0.78, 0.80), roughness=0.84) | group("res_e1_stone/stones")
+bx_10 = box(0.56, 0.48, 0.34, z0=0.12) | move(0.32, -0.26, 0) | mat("conc_mid", color=(0.62, 0.64, 0.67), roughness=0.86) | group("res_e1_stone/stones")
+bx_11 = box(0.56, 0.48, 0.34, z0=0.12) | move(-0.32, 0.26, 0) | mat("conc_mid", color=(0.62, 0.64, 0.67), roughness=0.86) | group("res_e1_stone/stones")
+bx_12 = box(0.56, 0.48, 0.34, z0=0.12) | move(0.32, 0.26, 0) | mat("conc_light", color=(0.76, 0.78, 0.80), roughness=0.84) | group("res_e1_stone/stones")
+bx_13 = box(0.52, 0.72, 0.32, z0=0.46) | move(-0.26, 0, 0) | mat("conc_light", color=(0.76, 0.78, 0.80), roughness=0.84) | group("res_e1_stone/stones")
+bx_14 = box(0.52, 0.7, 0.32, z0=0.46) | move(0.3, 0.02, 0) | mat("conc_mid", color=(0.62, 0.64, 0.67), roughness=0.86) | group("res_e1_stone/stones")
