@@ -1,15 +1,15 @@
 {
-  "title": "星纪工厂 · 全三代（中世纪/工业/现代）46 种原料与产物精细模型库",
+  "title": "星纪工厂 · 全三代（中世纪/工业/现代）55 种原料、重工装备与产物精细模型库 (V2.0 照片级重做版)",
   "scultaVersion": "0.4.7",
-  "generatedAt": "2026-12-29 11:37:31",
+  "generatedAt": "2026-12-29 14:40:51",
   "categories": [
     {
       "id": "all",
-      "label": "全部物资 (46)"
+      "label": "全部物资 (55)"
     },
     {
       "id": "era1",
-      "label": "🏰 中世纪物资 (15)"
+      "label": "🏰 中世纪物资 (16)"
     },
     {
       "id": "era2",
@@ -17,18 +17,18 @@
     },
     {
       "id": "era3",
-      "label": "🏙️ 现代高精物资 (17)"
+      "label": "🏙️ 现代高精产物 (25)"
     }
   ],
   "summary": {
-    "totalBuildings": 46,
-    "lod0TotalTris": 18524,
-    "lod1TotalTris": 6790,
-    "lod2TotalTris": 4598,
-    "lod1ReductionPct": 63.3,
-    "lod2ReductionPct": 75.2,
+    "totalBuildings": 55,
+    "lod0TotalTris": 50056,
+    "lod1TotalTris": 18332,
+    "lod2TotalTris": 11565,
+    "lod1ReductionPct": 63.4,
+    "lod2ReductionPct": 76.9,
     "entityRetentionPct": 100.0,
-    "buildingsLod1Ge50": 37,
+    "buildingsLod1Ge50": 46,
     "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
   },
   "assets": [
@@ -268,6 +268,32 @@
     },
     {
       "index": 10,
+      "id": "res_e1_weapons_armor",
+      "era": "era1",
+      "category": "era1",
+      "name": "铁质刀剑长戟与板甲架",
+      "en": "Medieval Weapons & Plate Armor",
+      "desc": "补齐 e1_smelt2 兵推军械：锻钢骑士长剑、长柄战戟、纹章盾牌与全身板甲头盔架。",
+      "files": {
+        "sculta": "sculta/res_e1_weapons_armor.sculta",
+        "lod0": "models/resources/lod0/res_e1_weapons_armor.glb",
+        "lod1": "models/resources/lod1/res_e1_weapons_armor.glb",
+        "lod2": "models/resources/lod2/res_e1_weapons_armor.glb",
+        "preview": "previews/res_e1_weapons_armor.png"
+      },
+      "lod": {
+        "lod0Tris": 1208,
+        "lod1Tris": 382,
+        "lod2Tris": 210,
+        "lod1ReductionPct": 68.4,
+        "lod2ReductionPct": 82.6,
+        "entityNodes": 42,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 47.6
+      }
+    },
+    {
+      "index": 11,
       "id": "res_e1_sand",
       "era": "era1",
       "category": "era1",
@@ -293,7 +319,7 @@
       }
     },
     {
-      "index": 11,
+      "index": 12,
       "id": "res_e1_glass",
       "era": "era1",
       "category": "era1",
@@ -305,7 +331,7 @@
         "lod0": "models/resources/lod0/res_e1_glass.glb",
         "lod1": "models/resources/lod1/res_e1_glass.glb",
         "lod2": "models/resources/lod2/res_e1_glass.glb",
-        "preview": "previews/res_e1_glass.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 204,
@@ -319,7 +345,7 @@
       }
     },
     {
-      "index": 12,
+      "index": 13,
       "id": "res_e1_gold_bar",
       "era": "era1",
       "category": "era1",
@@ -331,7 +357,7 @@
         "lod0": "models/resources/lod0/res_e1_gold_bar.glb",
         "lod1": "models/resources/lod1/res_e1_gold_bar.glb",
         "lod2": "models/resources/lod2/res_e1_gold_bar.glb",
-        "preview": "previews/res_e1_gold_bar.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 156,
@@ -345,7 +371,7 @@
       }
     },
     {
-      "index": 13,
+      "index": 14,
       "id": "res_e1_wheat",
       "era": "era1",
       "category": "era1",
@@ -371,7 +397,7 @@
       }
     },
     {
-      "index": 14,
+      "index": 15,
       "id": "res_e1_flour_bread",
       "era": "era1",
       "category": "era1",
@@ -383,7 +409,7 @@
         "lod0": "models/resources/lod0/res_e1_flour_bread.glb",
         "lod1": "models/resources/lod1/res_e1_flour_bread.glb",
         "lod2": "models/resources/lod2/res_e1_flour_bread.glb",
-        "preview": "previews/res_e1_flour_bread.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 592,
@@ -397,7 +423,7 @@
       }
     },
     {
-      "index": 15,
+      "index": 16,
       "id": "res_e1_cloth_garment",
       "era": "era1",
       "category": "era1",
@@ -423,7 +449,7 @@
       }
     },
     {
-      "index": 16,
+      "index": 17,
       "id": "res_e2_coal",
       "era": "era2",
       "category": "era2",
@@ -449,7 +475,7 @@
       }
     },
     {
-      "index": 17,
+      "index": 18,
       "id": "res_e2_coke",
       "era": "era2",
       "category": "era2",
@@ -475,7 +501,7 @@
       }
     },
     {
-      "index": 18,
+      "index": 19,
       "id": "res_e2_steel_beam",
       "era": "era2",
       "category": "era2",
@@ -501,7 +527,7 @@
       }
     },
     {
-      "index": 19,
+      "index": 20,
       "id": "res_e2_steel_coil",
       "era": "era2",
       "category": "era2",
@@ -527,7 +553,7 @@
       }
     },
     {
-      "index": 20,
+      "index": 21,
       "id": "res_e2_cement",
       "era": "era2",
       "category": "era2",
@@ -553,7 +579,7 @@
       }
     },
     {
-      "index": 21,
+      "index": 22,
       "id": "res_e2_concrete",
       "era": "era2",
       "category": "era2",
@@ -579,7 +605,7 @@
       }
     },
     {
-      "index": 22,
+      "index": 23,
       "id": "res_e2_copper_ingot",
       "era": "era2",
       "category": "era2",
@@ -605,7 +631,7 @@
       }
     },
     {
-      "index": 23,
+      "index": 24,
       "id": "res_e2_copper_wire",
       "era": "era2",
       "category": "era2",
@@ -631,7 +657,7 @@
       }
     },
     {
-      "index": 24,
+      "index": 25,
       "id": "res_e2_gear",
       "era": "era2",
       "category": "era2",
@@ -643,7 +669,7 @@
         "lod0": "models/resources/lod0/res_e2_gear.glb",
         "lod1": "models/resources/lod1/res_e2_gear.glb",
         "lod2": "models/resources/lod2/res_e2_gear.glb",
-        "preview": "previews/res_e2_gear.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 544,
@@ -657,7 +683,7 @@
       }
     },
     {
-      "index": 25,
+      "index": 26,
       "id": "res_e2_steam_motor",
       "era": "era2",
       "category": "era2",
@@ -683,7 +709,7 @@
       }
     },
     {
-      "index": 26,
+      "index": 27,
       "id": "res_e2_saltpeter_sulfur",
       "era": "era2",
       "category": "era2",
@@ -709,7 +735,7 @@
       }
     },
     {
-      "index": 27,
+      "index": 28,
       "id": "res_e2_gunpowder",
       "era": "era2",
       "category": "era2",
@@ -735,7 +761,7 @@
       }
     },
     {
-      "index": 28,
+      "index": 29,
       "id": "res_e2_lightbulb",
       "era": "era2",
       "category": "era2",
@@ -747,7 +773,7 @@
         "lod0": "models/resources/lod0/res_e2_lightbulb.glb",
         "lod1": "models/resources/lod1/res_e2_lightbulb.glb",
         "lod2": "models/resources/lod2/res_e2_lightbulb.glb",
-        "preview": "previews/res_e2_lightbulb.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 828,
@@ -761,7 +787,7 @@
       }
     },
     {
-      "index": 29,
+      "index": 30,
       "id": "res_e2_fertilizer",
       "era": "era2",
       "category": "era2",
@@ -787,429 +813,13 @@
       }
     },
     {
-      "index": 30,
-      "id": "res_e3_oil_barrel",
-      "era": "era3",
-      "category": "era3",
-      "name": "200L 钢制石油桶组",
-      "en": "200L Steel Oil & Diesel Drums",
-      "desc": "蓝/黑/黄/红四色带加强筋标准工业油桶托盘。",
-      "files": {
-        "sculta": "sculta/res_e3_oil_barrel.sculta",
-        "lod0": "models/resources/lod0/res_e3_oil_barrel.glb",
-        "lod1": "models/resources/lod1/res_e3_oil_barrel.glb",
-        "lod2": "models/resources/lod2/res_e3_oil_barrel.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 1200,
-        "lod1Tris": 290,
-        "lod2Tris": 168,
-        "lod1ReductionPct": 75.8,
-        "lod2ReductionPct": 86.0,
-        "entityNodes": 20,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 28.7
-      }
-    },
-    {
       "index": 31,
-      "id": "res_e3_ibc_tote",
-      "era": "era3",
-      "category": "era3",
-      "name": "IBC 镀锌笼化工吨桶",
-      "en": "Caged 1000L Chemical IBC Tote",
-      "desc": "镀锌钢管笼包裹透明液胆，清晰可见紫色化工酸液与排液阀。",
-      "files": {
-        "sculta": "sculta/res_e3_ibc_tote.sculta",
-        "lod0": "models/resources/lod0/res_e3_ibc_tote.glb",
-        "lod1": "models/resources/lod1/res_e3_ibc_tote.glb",
-        "lod2": "models/resources/lod2/res_e3_ibc_tote.glb",
-        "preview": "previews/res_e3_ibc_tote.png"
-      },
-      "lod": {
-        "lod0Tris": 292,
-        "lod1Tris": 156,
-        "lod2Tris": 128,
-        "lod1ReductionPct": 46.6,
-        "lod2ReductionPct": 56.2,
-        "entityNodes": 21,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 16.8
-      }
-    },
-    {
-      "index": 32,
-      "id": "res_e3_plastic_pellets",
-      "era": "era3",
-      "category": "era3",
-      "name": "聚合塑料颗粒栈板",
-      "en": "Polymer PE Pellet Bags",
-      "desc": "蓝色欧标托盘码放白色聚乙烯塑料粒料袋。",
-      "files": {
-        "sculta": "sculta/res_e3_plastic_pellets.sculta",
-        "lod0": "models/resources/lod0/res_e3_plastic_pellets.glb",
-        "lod1": "models/resources/lod1/res_e3_plastic_pellets.glb",
-        "lod2": "models/resources/lod2/res_e3_plastic_pellets.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 480,
-        "lod1Tris": 196,
-        "lod2Tris": 122,
-        "lod1ReductionPct": 59.2,
-        "lod2ReductionPct": 74.6,
-        "entityNodes": 40,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 15.8
-      }
-    },
-    {
-      "index": 33,
-      "id": "res_e3_rubber_tire",
-      "era": "era3",
-      "category": "era3",
-      "name": "合成橡胶轮胎栈",
-      "en": "Synthetic Rubber Tire Stack",
-      "desc": "三层带胎纹重型工程车辆橡胶轮胎叠柱。",
-      "files": {
-        "sculta": "sculta/res_e3_rubber_tire.sculta",
-        "lod0": "models/resources/lod0/res_e3_rubber_tire.glb",
-        "lod1": "models/resources/lod1/res_e3_rubber_tire.glb",
-        "lod2": "models/resources/lod2/res_e3_rubber_tire.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 864,
-        "lod1Tris": 242,
-        "lod2Tris": 136,
-        "lod1ReductionPct": 72.0,
-        "lod2ReductionPct": 84.3,
-        "entityNodes": 14,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 15.0
-      }
-    },
-    {
-      "index": 34,
-      "id": "res_e3_asphalt_block",
-      "era": "era3",
-      "category": "era3",
-      "name": "改性沥青与骨料箱",
-      "en": "Bitumen Drum & Asphalt Bin",
-      "desc": "深棕重油沥青桶配热拌沥青碎石料槽。",
-      "files": {
-        "sculta": "sculta/res_e3_asphalt_block.sculta",
-        "lod0": "models/resources/lod0/res_e3_asphalt_block.glb",
-        "lod1": "models/resources/lod1/res_e3_asphalt_block.glb",
-        "lod2": "models/resources/lod2/res_e3_asphalt_block.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 284,
-        "lod1Tris": 78,
-        "lod2Tris": 50,
-        "lod1ReductionPct": 72.5,
-        "lod2ReductionPct": 82.4,
-        "entityNodes": 12,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 14.9
-      }
-    },
-    {
-      "index": 35,
-      "id": "res_e3_tnt_crate",
-      "era": "era3",
-      "category": "era3",
-      "name": "工业 TNT 爆破军规箱",
-      "en": "Industrial TNT Blasting Crate",
-      "desc": "红黑钢箍配黄黑爆炸菱形警示标的爆破箱。",
-      "files": {
-        "sculta": "sculta/res_e3_tnt_crate.sculta",
-        "lod0": "models/resources/lod0/res_e3_tnt_crate.glb",
-        "lod1": "models/resources/lod1/res_e3_tnt_crate.glb",
-        "lod2": "models/resources/lod2/res_e3_tnt_crate.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 60,
-        "lod1Tris": 20,
-        "lod2Tris": 18,
-        "lod1ReductionPct": 66.7,
-        "lod2ReductionPct": 70.0,
-        "entityNodes": 5,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 5.7
-      }
-    },
-    {
-      "index": 36,
-      "id": "res_e3_medicine_box",
-      "era": "era3",
-      "category": "era3",
-      "name": "冷链无菌医药箱",
-      "en": "Cold-Chain Pharma Box",
-      "desc": "白蓝恒温医疗箱体带立体红十字徽标。",
-      "files": {
-        "sculta": "sculta/res_e3_medicine_box.sculta",
-        "lod0": "models/resources/lod0/res_e3_medicine_box.glb",
-        "lod1": "models/resources/lod1/res_e3_medicine_box.glb",
-        "lod2": "models/resources/lod2/res_e3_medicine_box.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 72,
-        "lod1Tris": 28,
-        "lod2Tris": 20,
-        "lod1ReductionPct": 61.1,
-        "lod2ReductionPct": 72.2,
-        "entityNodes": 6,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 5.9
-      }
-    },
-    {
-      "index": 37,
-      "id": "res_e3_silicon_wafer",
-      "era": "era3",
-      "category": "era3",
-      "name": "12寸单晶硅晶圆提篮",
-      "en": "300mm Silicon Wafer FOUP",
-      "desc": "洁净室 FOUP 载具，内部五片蓝紫金属光泽单晶硅晶圆清晰可见。",
-      "files": {
-        "sculta": "sculta/res_e3_silicon_wafer.sculta",
-        "lod0": "models/resources/lod0/res_e3_silicon_wafer.glb",
-        "lod1": "models/resources/lod1/res_e3_silicon_wafer.glb",
-        "lod2": "models/resources/lod2/res_e3_silicon_wafer.glb",
-        "preview": "previews/res_e3_silicon_wafer.png"
-      },
-      "lod": {
-        "lod0Tris": 464,
-        "lod1Tris": 160,
-        "lod2Tris": 82,
-        "lod1ReductionPct": 65.5,
-        "lod2ReductionPct": 82.3,
-        "entityNodes": 12,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 10.2
-      }
-    },
-    {
-      "index": 38,
-      "id": "res_e3_pcb_board",
-      "era": "era3",
-      "category": "era3",
-      "name": "SMT 精密 PCB 电路板",
-      "en": "SMT Gold-Finger PCB Board",
-      "desc": "防静电托盘承托翠绿阻焊板、金色金手指、黑色主控IC、金铜走线与铝电容。",
-      "files": {
-        "sculta": "sculta/res_e3_pcb_board.sculta",
-        "lod0": "models/resources/lod0/res_e3_pcb_board.glb",
-        "lod1": "models/resources/lod1/res_e3_pcb_board.glb",
-        "lod2": "models/resources/lod2/res_e3_pcb_board.glb",
-        "preview": "previews/res_e3_pcb_board.png"
-      },
-      "lod": {
-        "lod0Tris": 288,
-        "lod1Tris": 88,
-        "lod2Tris": 46,
-        "lod1ReductionPct": 69.4,
-        "lod2ReductionPct": 84.0,
-        "entityNodes": 20,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 12.8
-      }
-    },
-    {
-      "index": 39,
-      "id": "res_e3_microchip",
-      "era": "era3",
-      "category": "era3",
-      "name": "微芯片与 TPU 载盘",
-      "en": "Microchip & AI TPU Tray",
-      "desc": "四颗陶瓷基板+金引脚+金属散热盖+青光核心标微处理器载盘。",
-      "files": {
-        "sculta": "sculta/res_e3_microchip.sculta",
-        "lod0": "models/resources/lod0/res_e3_microchip.glb",
-        "lod1": "models/resources/lod1/res_e3_microchip.glb",
-        "lod2": "models/resources/lod2/res_e3_microchip.glb",
-        "preview": "previews/res_e3_microchip.png"
-      },
-      "lod": {
-        "lod0Tris": 252,
-        "lod1Tris": 82,
-        "lod2Tris": 42,
-        "lod1ReductionPct": 67.5,
-        "lod2ReductionPct": 83.3,
-        "entityNodes": 21,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 12.4
-      }
-    },
-    {
-      "index": 40,
-      "id": "res_e3_lithium_battery",
-      "era": "era3",
-      "category": "era3",
-      "name": "动力锂电池模组包",
-      "en": "EV Lithium Battery Module",
-      "desc": "六联蓝铝方形电芯、双排铜母排与橙色高压接插件。",
-      "files": {
-        "sculta": "sculta/res_e3_lithium_battery.sculta",
-        "lod0": "models/resources/lod0/res_e3_lithium_battery.glb",
-        "lod1": "models/resources/lod1/res_e3_lithium_battery.glb",
-        "lod2": "models/resources/lod2/res_e3_lithium_battery.glb",
-        "preview": "previews/res_e3_lithium_battery.png"
-      },
-      "lod": {
-        "lod0Tris": 204,
-        "lod1Tris": 70,
-        "lod2Tris": 44,
-        "lod1ReductionPct": 65.7,
-        "lod2ReductionPct": 78.4,
-        "entityNodes": 17,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 12.6
-      }
-    },
-    {
-      "index": 41,
-      "id": "res_e3_solar_panel",
-      "era": "era3",
-      "category": "era3",
-      "name": "单晶硅光伏板栈架",
-      "en": "Solar Photovoltaic Panel Rack",
-      "desc": "铝框倾斜运输架叠装三片深蓝单晶硅太阳能电池板。",
-      "files": {
-        "sculta": "sculta/res_e3_solar_panel.sculta",
-        "lod0": "models/resources/lod0/res_e3_solar_panel.glb",
-        "lod1": "models/resources/lod1/res_e3_solar_panel.glb",
-        "lod2": "models/resources/lod2/res_e3_solar_panel.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 168,
-        "lod1Tris": 38,
-        "lod2Tris": 28,
-        "lod1ReductionPct": 77.4,
-        "lod2ReductionPct": 83.3,
-        "entityNodes": 14,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 8.8
-      }
-    },
-    {
-      "index": 42,
-      "id": "res_e3_titanium_alloy",
-      "era": "era3",
-      "category": "era3",
-      "name": "航空钛合金与涡轮件",
-      "en": "Aerospace Titanium Alloy",
-      "desc": "银紫光泽钛合金棒坯与精密数控涡轮叶盘。",
-      "files": {
-        "sculta": "sculta/res_e3_titanium_alloy.sculta",
-        "lod0": "models/resources/lod0/res_e3_titanium_alloy.glb",
-        "lod1": "models/resources/lod1/res_e3_titanium_alloy.glb",
-        "lod2": "models/resources/lod2/res_e3_titanium_alloy.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 416,
-        "lod1Tris": 96,
-        "lod2Tris": 48,
-        "lod1ReductionPct": 76.9,
-        "lod2ReductionPct": 88.5,
-        "entityNodes": 13,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 15.0
-      }
-    },
-    {
-      "index": 43,
-      "id": "res_e3_precision_cnc",
-      "era": "era3",
-      "category": "era3",
-      "name": "工业机器人与数控模块",
-      "en": "CNC Robotics Actuator Unit",
-      "desc": "白橙涂装精密机械臂与自动化执行器总成。",
-      "files": {
-        "sculta": "sculta/res_e3_precision_cnc.sculta",
-        "lod0": "models/resources/lod0/res_e3_precision_cnc.glb",
-        "lod1": "models/resources/lod1/res_e3_precision_cnc.glb",
-        "lod2": "models/resources/lod2/res_e3_precision_cnc.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 236,
-        "lod1Tris": 130,
-        "lod2Tris": 116,
-        "lod1ReductionPct": 44.9,
-        "lod2ReductionPct": 50.8,
-        "entityNodes": 13,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 14.2
-      }
-    },
-    {
-      "index": 44,
-      "id": "res_e3_appliance_box",
-      "era": "era3",
-      "category": "era3",
-      "name": "现代消费电子包装栈",
-      "en": "Consumer Electronics Pallet",
-      "desc": "带蓝色条码标签的现代家电与消费品标准纸箱栈板。",
-      "files": {
-        "sculta": "sculta/res_e3_appliance_box.sculta",
-        "lod0": "models/resources/lod0/res_e3_appliance_box.glb",
-        "lod1": "models/resources/lod1/res_e3_appliance_box.glb",
-        "lod2": "models/resources/lod2/res_e3_appliance_box.glb",
-        "preview": null
-      },
-      "lod": {
-        "lod0Tris": 168,
-        "lod1Tris": 70,
-        "lod2Tris": 60,
-        "lod1ReductionPct": 58.3,
-        "lod2ReductionPct": 64.3,
-        "entityNodes": 14,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 11.8
-      }
-    },
-    {
-      "index": 45,
-      "id": "res_e3_uranium_rod",
-      "era": "era3",
-      "category": "era3",
-      "name": "核燃料棒栅格组件",
-      "en": "Enriched Uranium Fuel Rods",
-      "desc": "黄黑防辐射基座+九根翠绿发光锆合金核燃料棒束。",
-      "files": {
-        "sculta": "sculta/res_e3_uranium_rod.sculta",
-        "lod0": "models/resources/lod0/res_e3_uranium_rod.glb",
-        "lod1": "models/resources/lod1/res_e3_uranium_rod.glb",
-        "lod2": "models/resources/lod2/res_e3_uranium_rod.glb",
-        "preview": "previews/res_e3_uranium_rod.png"
-      },
-      "lod": {
-        "lod0Tris": 384,
-        "lod1Tris": 100,
-        "lod2Tris": 46,
-        "lod1ReductionPct": 74.0,
-        "lod2ReductionPct": 88.0,
-        "entityNodes": 14,
-        "entityRetentionPct": 100.0,
-        "lod0SizeKB": 8.9
-      }
-    },
-    {
-      "index": 46,
       "id": "res_e3_container_20ft",
       "era": "era3",
       "category": "era3",
-      "name": "20尺标准海运集装箱",
-      "en": "ISO 20ft Shipping Container",
-      "desc": "真实瓦楞波纹侧壁、八角锁孔、双开门锁定杆的现代海运标准集装箱。",
+      "name": "20尺ISO海运集装箱",
+      "en": "ISO 20ft Corrugated Container",
+      "desc": "查图重做：18道梯形深瓦楞侧板/顶板、8角三孔标准角件、双开箱门与4根外置门锁杆把手。",
       "files": {
         "sculta": "sculta/res_e3_container_20ft.sculta",
         "lod0": "models/resources/lod0/res_e3_container_20ft.glb",
@@ -1218,14 +828,638 @@
         "preview": "previews/res_e3_container_20ft.png"
       },
       "lod": {
-        "lod0Tris": 512,
-        "lod1Tris": 238,
-        "lod2Tris": 160,
-        "lod1ReductionPct": 53.5,
-        "lod2ReductionPct": 68.8,
-        "entityNodes": 40,
+        "lod0Tris": 1324,
+        "lod1Tris": 546,
+        "lod2Tris": 354,
+        "lod1ReductionPct": 58.8,
+        "lod2ReductionPct": 73.3,
+        "entityNodes": 105,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 12.6
+        "lod0SizeKB": 32.8
+      }
+    },
+    {
+      "index": 32,
+      "id": "res_e3_ibc_tote",
+      "era": "era3",
+      "category": "era3",
+      "name": "1000L镀锌管笼IBC吨桶",
+      "en": "Caged 1000L Chemical IBC Tote",
+      "desc": "查图重做：纵横圆管焊接镀锌网格护笼、半透明内胆可见紫酸液位、红透气盖与底部S60蝶阀。",
+      "files": {
+        "sculta": "sculta/res_e3_ibc_tote.sculta",
+        "lod0": "models/resources/lod0/res_e3_ibc_tote.glb",
+        "lod1": "models/resources/lod1/res_e3_ibc_tote.glb",
+        "lod2": "models/resources/lod2/res_e3_ibc_tote.glb",
+        "preview": "previews/res_e3_ibc_tote.png"
+      },
+      "lod": {
+        "lod0Tris": 1424,
+        "lod1Tris": 578,
+        "lod2Tris": 328,
+        "lod1ReductionPct": 59.4,
+        "lod2ReductionPct": 77.0,
+        "entityNodes": 58,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 35.4
+      }
+    },
+    {
+      "index": 33,
+      "id": "res_e3_oil_barrel",
+      "era": "era3",
+      "category": "era3",
+      "name": "200L滚筋钢制石油桶组",
+      "en": "200L Ribbed Steel Oil Drums",
+      "desc": "查图重做：双道冲压滚筋、卷边顶底凸缘、大小双透气注油螺塞与打包钢带托盘。",
+      "files": {
+        "sculta": "sculta/res_e3_oil_barrel.sculta",
+        "lod0": "models/resources/lod0/res_e3_oil_barrel.glb",
+        "lod1": "models/resources/lod1/res_e3_oil_barrel.glb",
+        "lod2": "models/resources/lod2/res_e3_oil_barrel.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 3772,
+        "lod1Tris": 1228,
+        "lod2Tris": 554,
+        "lod1ReductionPct": 67.4,
+        "lod2ReductionPct": 85.3,
+        "entityNodes": 45,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 63.5
+      }
+    },
+    {
+      "index": 34,
+      "id": "res_e3_silicon_wafer",
+      "era": "era3",
+      "category": "era3",
+      "name": "300mm晶圆FOUP统集盒",
+      "en": "300mm Cleanroom Wafer FOUP",
+      "desc": "查图重做：半透明洁净盒、顶部AMHS天车蘑菇抓取法兰、侧提手、梳齿槽与8片12寸单晶硅圆片。",
+      "files": {
+        "sculta": "sculta/res_e3_silicon_wafer.sculta",
+        "lod0": "models/resources/lod0/res_e3_silicon_wafer.glb",
+        "lod1": "models/resources/lod1/res_e3_silicon_wafer.glb",
+        "lod2": "models/resources/lod2/res_e3_silicon_wafer.glb",
+        "preview": "previews/res_e3_silicon_wafer.png"
+      },
+      "lod": {
+        "lod0Tris": 3044,
+        "lod1Tris": 966,
+        "lod2Tris": 480,
+        "lod1ReductionPct": 68.3,
+        "lod2ReductionPct": 84.2,
+        "entityNodes": 49,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.4
+      }
+    },
+    {
+      "index": 35,
+      "id": "res_e3_pcb_board",
+      "era": "era3",
+      "category": "era3",
+      "name": "高精显卡/主板级PCB",
+      "en": "Multi-Layer GPU Gold-Finger PCB",
+      "desc": "查图重做：18pin防呆PCIe金手指、镜面BGA核心+6颗显存、6相供电电感电容、铜热管散热鳍片与I/O挡板。",
+      "files": {
+        "sculta": "sculta/res_e3_pcb_board.sculta",
+        "lod0": "models/resources/lod0/res_e3_pcb_board.glb",
+        "lod1": "models/resources/lod1/res_e3_pcb_board.glb",
+        "lod2": "models/resources/lod2/res_e3_pcb_board.glb",
+        "preview": "previews/res_e3_pcb_board.png"
+      },
+      "lod": {
+        "lod0Tris": 976,
+        "lod1Tris": 488,
+        "lod2Tris": 396,
+        "lod1ReductionPct": 50.0,
+        "lod2ReductionPct": 59.4,
+        "entityNodes": 60,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 29.0
+      }
+    },
+    {
+      "index": 36,
+      "id": "res_e3_microchip",
+      "era": "era3",
+      "category": "era3",
+      "name": "CoWoS张量芯片/TPU盘",
+      "en": "CoWoS AI TPU Chiplet Tray",
+      "desc": "查图重做：JEDEC防静电格栅盘、硅中介层、双AI计算核环绕4组HBM3显存堆叠与金属加固框。",
+      "files": {
+        "sculta": "sculta/res_e3_microchip.sculta",
+        "lod0": "models/resources/lod0/res_e3_microchip.glb",
+        "lod1": "models/resources/lod1/res_e3_microchip.glb",
+        "lod2": "models/resources/lod2/res_e3_microchip.glb",
+        "preview": "previews/res_e3_microchip.png"
+      },
+      "lod": {
+        "lod0Tris": 660,
+        "lod1Tris": 244,
+        "lod2Tris": 142,
+        "lod1ReductionPct": 63.0,
+        "lod2ReductionPct": 78.5,
+        "entityNodes": 55,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 26.5
+      }
+    },
+    {
+      "index": 37,
+      "id": "res_e3_lithium_battery",
+      "era": "era3",
+      "category": "era3",
+      "name": "CTP液冷动力锂电池包",
+      "en": "CTP Liquid-Cooled EV Battery",
+      "desc": "查图重做：挤压铝水冷底板、12联蓝铝方壳电芯、激光焊紫铜串联母排、BMS软板与HVIL橙色高压插头。",
+      "files": {
+        "sculta": "sculta/res_e3_lithium_battery.sculta",
+        "lod0": "models/resources/lod0/res_e3_lithium_battery.glb",
+        "lod1": "models/resources/lod1/res_e3_lithium_battery.glb",
+        "lod2": "models/resources/lod2/res_e3_lithium_battery.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1760,
+        "lod1Tris": 856,
+        "lod2Tris": 696,
+        "lod1ReductionPct": 51.4,
+        "lod2ReductionPct": 60.5,
+        "entityNodes": 84,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.4
+      }
+    },
+    {
+      "index": 38,
+      "id": "res_e3_precision_cnc",
+      "era": "era3",
+      "category": "era3",
+      "name": "五轴联动数控加工中心",
+      "en": "5-Axis CNC Machining Center",
+      "desc": "查图重做：斜视玻璃推拉门防护舱、内部双轴摇篮转台与高速电主轴、圆盘自动刀库与悬臂数控操作台。",
+      "files": {
+        "sculta": "sculta/res_e3_precision_cnc.sculta",
+        "lod0": "models/resources/lod0/res_e3_precision_cnc.glb",
+        "lod1": "models/resources/lod1/res_e3_precision_cnc.glb",
+        "lod2": "models/resources/lod2/res_e3_precision_cnc.glb",
+        "preview": "previews/res_e3_precision_cnc.png"
+      },
+      "lod": {
+        "lod0Tris": 436,
+        "lod1Tris": 190,
+        "lod2Tris": 155,
+        "lod1ReductionPct": 56.4,
+        "lod2ReductionPct": 64.4,
+        "entityNodes": 17,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 30.2
+      }
+    },
+    {
+      "index": 39,
+      "id": "res_e3_tnt_crate",
+      "era": "era3",
+      "category": "era3",
+      "name": "开盖军规TNT爆破箱",
+      "en": "Military TNT Dynamite Crate",
+      "desc": "查图重做（淘汰原60面盒）：棱筋军规防爆箱、包钢护角锁扣、开盖内露圆柱TNT药柱捆与黄铜雷管排。",
+      "files": {
+        "sculta": "sculta/res_e3_tnt_crate.sculta",
+        "lod0": "models/resources/lod0/res_e3_tnt_crate.glb",
+        "lod1": "models/resources/lod1/res_e3_tnt_crate.glb",
+        "lod2": "models/resources/lod2/res_e3_tnt_crate.glb",
+        "preview": "previews/res_e3_tnt_crate.png"
+      },
+      "lod": {
+        "lod0Tris": 1244,
+        "lod1Tris": 368,
+        "lod2Tris": 190,
+        "lod1ReductionPct": 70.4,
+        "lod2ReductionPct": 84.7,
+        "entityNodes": 49,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 25.1
+      }
+    },
+    {
+      "index": 40,
+      "id": "res_e3_medicine_box",
+      "era": "era3",
+      "category": "era3",
+      "name": "主动温控疫苗医药冷链箱",
+      "en": "Active Cold-Chain Pharma Box",
+      "desc": "查图重做（淘汰原72面盒）：嵌入式数字温控屏与制冷百叶、开盖内露蓝冰冷排与15支玻璃抗生素西林瓶。",
+      "files": {
+        "sculta": "sculta/res_e3_medicine_box.sculta",
+        "lod0": "models/resources/lod0/res_e3_medicine_box.glb",
+        "lod1": "models/resources/lod1/res_e3_medicine_box.glb",
+        "lod2": "models/resources/lod2/res_e3_medicine_box.glb",
+        "preview": "previews/res_e3_medicine_box.png"
+      },
+      "lod": {
+        "lod0Tris": 1980,
+        "lod1Tris": 1068,
+        "lod2Tris": 956,
+        "lod1ReductionPct": 46.1,
+        "lod2ReductionPct": 51.7,
+        "entityNodes": 65,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 28.3
+      }
+    },
+    {
+      "index": 41,
+      "id": "res_e3_solar_panel",
+      "era": "era3",
+      "category": "era3",
+      "name": "双玻单晶光伏板A字架",
+      "en": "PERC Solar PV A-Frame Rack",
+      "desc": "查图重做：阳极铝框、单晶硅电池矩阵银色主栅线分格、背面IP68接线盒与镀锌A字防倾运输架。",
+      "files": {
+        "sculta": "sculta/res_e3_solar_panel.sculta",
+        "lod0": "models/resources/lod0/res_e3_solar_panel.glb",
+        "lod1": "models/resources/lod1/res_e3_solar_panel.glb",
+        "lod2": "models/resources/lod2/res_e3_solar_panel.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 408,
+        "lod1Tris": 130,
+        "lod2Tris": 78,
+        "lod1ReductionPct": 68.1,
+        "lod2ReductionPct": 80.9,
+        "entityNodes": 34,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 21.0
+      }
+    },
+    {
+      "index": 42,
+      "id": "res_e3_appliance_box",
+      "era": "era3",
+      "category": "era3",
+      "name": "现代滚筒洗衣机与智能家电",
+      "en": "Smart Drum Washer & Fridge",
+      "desc": "查图重做：告别纯纸箱，直现镀铬玻璃圆窗滚筒洗衣机、变频空调外机风扇与双开门智能冰箱实物。",
+      "files": {
+        "sculta": "sculta/res_e3_appliance_box.sculta",
+        "lod0": "models/resources/lod0/res_e3_appliance_box.glb",
+        "lod1": "models/resources/lod1/res_e3_appliance_box.glb",
+        "lod2": "models/resources/lod2/res_e3_appliance_box.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 904,
+        "lod1Tris": 242,
+        "lod2Tris": 140,
+        "lod1ReductionPct": 73.2,
+        "lod2ReductionPct": 84.5,
+        "entityNodes": 23,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 39.3
+      }
+    },
+    {
+      "index": 43,
+      "id": "res_e3_titanium_alloy",
+      "era": "era3",
+      "category": "era3",
+      "name": "海绵钛铸锭与航发叶盘",
+      "en": "VAR Titanium Ingot & Blisk",
+      "desc": "查图重做：真空电弧重熔钛合金大圆锭 + 18叶片五轴铣削航空发动机宽弦整体叶盘（Blisk）。",
+      "files": {
+        "sculta": "sculta/res_e3_titanium_alloy.sculta",
+        "lod0": "models/resources/lod0/res_e3_titanium_alloy.glb",
+        "lod1": "models/resources/lod1/res_e3_titanium_alloy.glb",
+        "lod2": "models/resources/lod2/res_e3_titanium_alloy.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 964,
+        "lod1Tris": 302,
+        "lod2Tris": 152,
+        "lod1ReductionPct": 68.7,
+        "lod2ReductionPct": 84.2,
+        "entityNodes": 35,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 29.1
+      }
+    },
+    {
+      "index": 44,
+      "id": "res_e3_uranium_rod",
+      "era": "era3",
+      "category": "era3",
+      "name": "压水堆核燃料组件与铅罐",
+      "en": "PWR Fuel Assembly & Lead Cask",
+      "desc": "查图重做：5×5锆合金核燃料棒束+4层定位格架+压紧弹簧管座，配带8道散热鳍片的防辐射铅转运罐。",
+      "files": {
+        "sculta": "sculta/res_e3_uranium_rod.sculta",
+        "lod0": "models/resources/lod0/res_e3_uranium_rod.glb",
+        "lod1": "models/resources/lod1/res_e3_uranium_rod.glb",
+        "lod2": "models/resources/lod2/res_e3_uranium_rod.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2864,
+        "lod1Tris": 834,
+        "lod2Tris": 382,
+        "lod1ReductionPct": 70.9,
+        "lod2ReductionPct": 86.7,
+        "entityNodes": 63,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 38.2
+      }
+    },
+    {
+      "index": 45,
+      "id": "res_e3_rubber_tire",
+      "era": "era3",
+      "category": "era3",
+      "name": "人字胎纹工程巨胎总成",
+      "en": "Off-Road Chevron Radial Tires",
+      "desc": "查图重做：立体交错人字越野胎面花纹块、黄色合金轮毂与10孔轮毂紧固螺栓细节。",
+      "files": {
+        "sculta": "sculta/res_e3_rubber_tire.sculta",
+        "lod0": "models/resources/lod0/res_e3_rubber_tire.glb",
+        "lod1": "models/resources/lod1/res_e3_rubber_tire.glb",
+        "lod2": "models/resources/lod2/res_e3_rubber_tire.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1664,
+        "lod1Tris": 660,
+        "lod2Tris": 350,
+        "lod1ReductionPct": 60.3,
+        "lod2ReductionPct": 79.0,
+        "entityNodes": 75,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 43.6
+      }
+    },
+    {
+      "index": 46,
+      "id": "res_e3_plastic_pellets",
+      "era": "era3",
+      "category": "era3",
+      "name": "太空吨袋与透明仓塑料粒",
+      "en": "FIBC Jumbo Bag & Pellet Hopper",
+      "desc": "查图重做：四角吊环工业FIBC太空吨袋 + 不锈钢支架透明亚克力抽检料仓内见白色聚合物颗粒。",
+      "files": {
+        "sculta": "sculta/res_e3_plastic_pellets.sculta",
+        "lod0": "models/resources/lod0/res_e3_plastic_pellets.glb",
+        "lod1": "models/resources/lod1/res_e3_plastic_pellets.glb",
+        "lod2": "models/resources/lod2/res_e3_plastic_pellets.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1240,
+        "lod1Tris": 374,
+        "lod2Tris": 204,
+        "lod1ReductionPct": 69.8,
+        "lod2ReductionPct": 83.5,
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 37.8
+      }
+    },
+    {
+      "index": 47,
+      "id": "res_e3_asphalt_block",
+      "era": "era3",
+      "category": "era3",
+      "name": "伴热夹套改性沥青罐箱",
+      "en": "Thermal-Jacketed Bitumen Tank",
+      "desc": "查图重做：橙色ISO罐式集装箱框架、不锈钢保温沥青罐体、顶部人孔法兰、爬梯与排料阀。",
+      "files": {
+        "sculta": "sculta/res_e3_asphalt_block.sculta",
+        "lod0": "models/resources/lod0/res_e3_asphalt_block.glb",
+        "lod1": "models/resources/lod1/res_e3_asphalt_block.glb",
+        "lod2": "models/resources/lod2/res_e3_asphalt_block.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 896,
+        "lod1Tris": 282,
+        "lod2Tris": 126,
+        "lod1ReductionPct": 68.5,
+        "lod2ReductionPct": 85.9,
+        "entityNodes": 25,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 28.1
+      }
+    },
+    {
+      "index": 48,
+      "id": "res_e3_v8_diesel_engine",
+      "era": "era3",
+      "category": "era3",
+      "name": "双涡轮V8重柴内燃机总成",
+      "en": "Twin-Turbo V8 Diesel Engine",
+      "desc": "补齐科技树 e3_ice：V型八缸缸体、红色气门室盖、双废气涡轮增压器、中冷管、水箱风扇与飞轮。",
+      "files": {
+        "sculta": "sculta/res_e3_v8_diesel_engine.sculta",
+        "lod0": "models/resources/lod0/res_e3_v8_diesel_engine.glb",
+        "lod1": "models/resources/lod1/res_e3_v8_diesel_engine.glb",
+        "lod2": "models/resources/lod2/res_e3_v8_diesel_engine.glb",
+        "preview": "previews/res_e3_v8_diesel_engine.png"
+      },
+      "lod": {
+        "lod0Tris": 668,
+        "lod1Tris": 176,
+        "lod2Tris": 106,
+        "lod1ReductionPct": 73.7,
+        "lod2ReductionPct": 84.1,
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 28.8
+      }
+    },
+    {
+      "index": 49,
+      "id": "res_e3_hydraulic_excavator",
+      "era": "era3",
+      "category": "era3",
+      "name": "现代履带式液压挖掘机",
+      "en": "Tracked Hydraulic Excavator",
+      "desc": "补齐科技树 e3_mine2：履带行走底盘、全景驾驶室、铰接动臂斗杆、镀铬液压油缸与五齿岩石铲斗。",
+      "files": {
+        "sculta": "sculta/res_e3_hydraulic_excavator.sculta",
+        "lod0": "models/resources/lod0/res_e3_hydraulic_excavator.glb",
+        "lod1": "models/resources/lod1/res_e3_hydraulic_excavator.glb",
+        "lod2": "models/resources/lod2/res_e3_hydraulic_excavator.glb",
+        "preview": "previews/res_e3_hydraulic_excavator.png"
+      },
+      "lod": {
+        "lod0Tris": 1012,
+        "lod1Tris": 330,
+        "lod2Tris": 172,
+        "lod1ReductionPct": 67.4,
+        "lod2ReductionPct": 83.0,
+        "entityNodes": 31,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 33.5
+      }
+    },
+    {
+      "index": 50,
+      "id": "res_e3_mining_dump_truck",
+      "era": "era3",
+      "category": "era3",
+      "name": "百吨级矿用自卸巨卡",
+      "en": "100-Ton Mining Haul Truck",
+      "desc": "补齐科技树 e3_mine2：双后轮工程巨胎、散热格栅登车梯、偏置防滚驾驶室与加强筋满载矿石举升斗。",
+      "files": {
+        "sculta": "sculta/res_e3_mining_dump_truck.sculta",
+        "lod0": "models/resources/lod0/res_e3_mining_dump_truck.glb",
+        "lod1": "models/resources/lod1/res_e3_mining_dump_truck.glb",
+        "lod2": "models/resources/lod2/res_e3_mining_dump_truck.glb",
+        "preview": "previews/res_e3_mining_dump_truck.png"
+      },
+      "lod": {
+        "lod0Tris": 800,
+        "lod1Tris": 292,
+        "lod2Tris": 168,
+        "lod1ReductionPct": 63.5,
+        "lod2ReductionPct": 79.0,
+        "entityNodes": 24,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 22.4
+      }
+    },
+    {
+      "index": 51,
+      "id": "res_e3_heavy_tbm",
+      "era": "era3",
+      "category": "era3",
+      "name": "全断面硬岩穿山盾构机",
+      "en": "Full-Face Tunnel Boring Machine",
+      "desc": "补齐科技树 e3_tbm：镶嵌24把合金滚刀的旋转大刀盘（独立子节点）、盾体、12组推进液压缸与螺旋出土机。",
+      "files": {
+        "sculta": "sculta/res_e3_heavy_tbm.sculta",
+        "lod0": "models/resources/lod0/res_e3_heavy_tbm.glb",
+        "lod1": "models/resources/lod1/res_e3_heavy_tbm.glb",
+        "lod2": "models/resources/lod2/res_e3_heavy_tbm.glb",
+        "preview": "previews/res_e3_heavy_tbm.png"
+      },
+      "lod": {
+        "lod0Tris": 1984,
+        "lod1Tris": 1170,
+        "lod2Tris": 966,
+        "lod1ReductionPct": 41.0,
+        "lod2ReductionPct": 51.3,
+        "entityNodes": 54,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 43.6
+      }
+    },
+    {
+      "index": 52,
+      "id": "res_e3_passenger_airliner",
+      "era": "era3",
+      "category": "era3",
+      "name": "现代双发宽体干线客机",
+      "en": "Widebody Twin-Jet Airliner",
+      "desc": "补齐科技树 e3_aviation：流线机头风挡、翼下双大涵道比涡扇发动机、融合翼梢小翼与前三点起落架。",
+      "files": {
+        "sculta": "sculta/res_e3_passenger_airliner.sculta",
+        "lod0": "models/resources/lod0/res_e3_passenger_airliner.glb",
+        "lod1": "models/resources/lod1/res_e3_passenger_airliner.glb",
+        "lod2": "models/resources/lod2/res_e3_passenger_airliner.glb",
+        "preview": "previews/res_e3_passenger_airliner.png"
+      },
+      "lod": {
+        "lod0Tris": 1500,
+        "lod1Tris": 382,
+        "lod2Tris": 192,
+        "lod1ReductionPct": 74.5,
+        "lod2ReductionPct": 87.2,
+        "entityNodes": 24,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 43.1
+      }
+    },
+    {
+      "index": 53,
+      "id": "res_e3_cargo_drone",
+      "era": "era3",
+      "category": "era3",
+      "name": "八旋翼重载工业无人机",
+      "en": "Heavy Octocopter Cargo Drone",
+      "desc": "补齐科技树 e3_drone_net：八轴碳纤机臂、护圈螺旋桨、前视激光雷达球与腹部快拆智能货箱。",
+      "files": {
+        "sculta": "sculta/res_e3_cargo_drone.sculta",
+        "lod0": "models/resources/lod0/res_e3_cargo_drone.glb",
+        "lod1": "models/resources/lod1/res_e3_cargo_drone.glb",
+        "lod2": "models/resources/lod2/res_e3_cargo_drone.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2316,
+        "lod1Tris": 666,
+        "lod2Tris": 336,
+        "lod1ReductionPct": 71.2,
+        "lod2ReductionPct": 85.5,
+        "entityNodes": 44,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 40.7
+      }
+    },
+    {
+      "index": 54,
+      "id": "res_e3_omnic_robot",
+      "era": "era3",
+      "category": "era3",
+      "name": "世界模型双足智械机器人",
+      "en": "Bipedal World-Model Omnic",
+      "desc": "补齐科技树 e3_world_model：1.82m钛白仿生双足机体、胸口环形青光核心、多自由度机械臂与传感器面罩。",
+      "files": {
+        "sculta": "sculta/res_e3_omnic_robot.sculta",
+        "lod0": "models/resources/lod0/res_e3_omnic_robot.glb",
+        "lod1": "models/resources/lod1/res_e3_omnic_robot.glb",
+        "lod2": "models/resources/lod2/res_e3_omnic_robot.glb",
+        "preview": "previews/res_e3_omnic_robot.png"
+      },
+      "lod": {
+        "lod0Tris": 1972,
+        "lod1Tris": 564,
+        "lod2Tris": 290,
+        "lod1ReductionPct": 71.4,
+        "lod2ReductionPct": 85.3,
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 57.9
+      }
+    },
+    {
+      "index": 55,
+      "id": "res_e3_gps_satellite",
+      "era": "era3",
+      "category": "era3",
+      "name": "金色隔热膜GPS导航卫星",
+      "en": "Gold-MLI GPS Satellite",
+      "desc": "补齐科技树 e3_rocket：金色聚酰亚胺隔热膜八角星体、12单元L波段螺旋导航天线阵、高增益锅与双太阳翼。",
+      "files": {
+        "sculta": "sculta/res_e3_gps_satellite.sculta",
+        "lod0": "models/resources/lod0/res_e3_gps_satellite.glb",
+        "lod1": "models/resources/lod1/res_e3_gps_satellite.glb",
+        "lod2": "models/resources/lod2/res_e3_gps_satellite.glb",
+        "preview": "previews/res_e3_gps_satellite.png"
+      },
+      "lod": {
+        "lod0Tris": 856,
+        "lod1Tris": 306,
+        "lod2Tris": 158,
+        "lod1ReductionPct": 64.3,
+        "lod2ReductionPct": 81.5,
+        "entityNodes": 30,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 24.9
       }
     }
   ]

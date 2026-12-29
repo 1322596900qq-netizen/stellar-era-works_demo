@@ -15,6 +15,10 @@
       "label": "🏛️ 工业奇观 (5)"
     },
     {
+      "id": "military",
+      "label": "⚔️ 维多利亚兵推军工 (0)"
+    },
+    {
       "id": "res_item",
       "label": "📦 工业原料产物 (14)"
     },
@@ -1986,10 +1990,11 @@
       "name": "动力原煤铁斗",
       "en": "Bituminous Coal Hopper",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2021,10 +2026,11 @@
       "name": "冶金焦炭淬火笼",
       "en": "Metallurgical Coke Cage",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2056,10 +2062,11 @@
       "name": "轧制工字钢梁束",
       "en": "Rolled Steel H-Beam Bundle",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2091,10 +2098,11 @@
       "name": "冷轧工业大钢卷",
       "en": "Cold-Rolled Steel Coil",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2126,10 +2134,11 @@
       "name": "波特兰水泥袋垛",
       "en": "Portland Cement Pallet",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2161,10 +2170,11 @@
       "name": "预制钢筋混凝土板",
       "en": "Precast Reinforced Concrete",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2196,10 +2206,11 @@
       "name": "电解紫铜锭栈",
       "en": "Electrolytic Copper Ingots",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2231,10 +2242,11 @@
       "name": "木轴工业铜导线盘",
       "en": "Wooden Copper Cable Drum",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2266,10 +2278,11 @@
       "name": "精密机械齿轮组",
       "en": "Machined Steel Cogwheel Set",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2301,10 +2314,11 @@
       "name": "蒸汽马达总成",
       "en": "Cast-Iron Steam Motor Skid",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2336,10 +2350,11 @@
       "name": "硝石与硫磺化工桶",
       "en": "Sulfur & Saltpeter Drums",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2371,10 +2386,11 @@
       "name": "铁箍黑火药木桶",
       "en": "Hazard Black Powder Kegs",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2406,10 +2422,11 @@
       "name": "电灯泡防震木箱",
       "en": "Incandescent Lightbulb Crate",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,
@@ -2441,10 +2458,11 @@
       "name": "化肥麻袋栈板",
       "en": "Agricultural Fertilizer Bags",
       "category": "res_item",
+      "isWonder": false,
       "techIds": [
         "era2_resource"
       ],
-      "techLabel": "时代二工业物资 · LOD0-2",
+      "techLabel": "时代二精模工业物资 · LOD0-2",
       "roleId": "r18_machinist",
       "footprint": [
         1.8,

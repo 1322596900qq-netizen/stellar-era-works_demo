@@ -21,10 +21,12 @@ from res_assets_3eras import RESOURCES_3ERAS_SPECS
 SCULTA_EXE = shutil.which("sculta") or r"C:\Users\13225\sculta\sculta.exe"
 
 PREVIEW_IDS = {
-    "res_e1_wood", "res_e1_flour_bread", "res_e1_gold_bar", "res_e1_glass",
-    "res_e2_steel_coil", "res_e2_gear", "res_e2_steam_motor", "res_e2_lightbulb",
-    "res_e3_ibc_tote", "res_e3_silicon_wafer", "res_e3_pcb_board", "res_e3_microchip",
-    "res_e3_lithium_battery", "res_e3_uranium_rod", "res_e3_container_20ft",
+    "res_e1_wood", "res_e1_weapons_armor",
+    "res_e2_steel_coil", "res_e2_steam_motor",
+    "res_e3_ibc_tote", "res_e3_tnt_crate", "res_e3_medicine_box", "res_e3_silicon_wafer",
+    "res_e3_pcb_board", "res_e3_microchip", "res_e3_precision_cnc", "res_e3_container_20ft",
+    "res_e3_v8_diesel_engine", "res_e3_hydraulic_excavator", "res_e3_mining_dump_truck",
+    "res_e3_heavy_tbm", "res_e3_passenger_airliner", "res_e3_omnic_robot", "res_e3_gps_satellite",
 }
 
 
@@ -123,15 +125,18 @@ def main():
             },
         })
 
+    e1_cnt = sum(1 for a in assets if a["era"] == "era1")
+    e2_cnt = sum(1 for a in assets if a["era"] == "era2")
+    e3_cnt = sum(1 for a in assets if a["era"] == "era3")
     manifest = {
-        "title": "星纪工厂 · 全三代（中世纪/工业/现代）46 种原料与产物精细模型库",
+        "title": f"星纪工厂 · 全三代（中世纪/工业/现代）{len(assets)} 种原料、重工装备与产物精细模型库 (V2.0 照片级重做版)",
         "scultaVersion": "0.4.7",
         "generatedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
         "categories": [
-            {"id": "all",  "label": "全部物资 (46)"},
-            {"id": "era1", "label": "🏰 中世纪物资 (15)"},
-            {"id": "era2", "label": "🏭 工业时代物资 (14)"},
-            {"id": "era3", "label": "🏙️ 现代高精物资 (17)"},
+            {"id": "all",  "label": f"全部物资 ({len(assets)})"},
+            {"id": "era1", "label": f"🏰 中世纪物资 ({e1_cnt})"},
+            {"id": "era2", "label": f"🏭 工业时代物资 ({e2_cnt})"},
+            {"id": "era3", "label": f"🏙️ 现代高精产物 ({e3_cnt})"},
         ],
         "summary": {
             "totalBuildings": len(assets),

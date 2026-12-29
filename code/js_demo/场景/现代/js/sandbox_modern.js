@@ -13,15 +13,16 @@
   'use strict';
 
   const SANDBOX_PRESETS = [
-    { id: 'overview',   label: '🌐 现代都会总览',   target: [4, 16, 12],     dist: 245, yaw: 0.48, pitch: 0.50 },
+    { id: 'overview',   label: '🌐 现代都会总览',     target: [18, 16, 16],    dist: 275, yaw: 0.46, pitch: 0.50 },
+    { id: 'hsr_line',   label: '🚄 复兴号高架高铁',   target: [-22, 11, 62],   dist: 66,  yaw: 0.38, pitch: 0.38 },
+    { id: 'mil_base',   label: '🪖 陆海空军工基地',   target: [188, 8, 22],    dist: 128, yaw: -0.44,pitch: 0.46 },
+    { id: 'carrier_csg',label: '⚓ 航母打击群与深水港', target: [84, 6, 148],   dist: 96,  yaw: 0.28, pitch: 0.38 },
     { id: 'pipelines',  label: '➰ 自动化流水线核心', target: [66, 6, 18],     dist: 96,  yaw: 0.46, pitch: 0.48 },
-    { id: 'fluids10',   label: '🧪 10色流体管网',   target: [58, 5, -24],    dist: 52,  yaw: 0.34, pitch: 0.40 },
-    { id: 'semicon',    label: '💻 芯片/PCB传送带', target: [94, 4, 42],     dist: 58,  yaw: 0.54, pitch: 0.42 },
-    { id: 'ev_port',    label: '🚢 EV总装与深水港', target: [76, 6, 94],     dist: 88,  yaw: 0.38, pitch: 0.42 },
+    { id: 'fluids10',   label: '🧪 10色流体管网',     target: [58, 5, -24],    dist: 52,  yaw: 0.34, pitch: 0.40 },
+    { id: 'semicon',    label: '💻 芯片/PCB传送带',   target: [94, 4, 42],     dist: 58,  yaw: 0.54, pitch: 0.42 },
     { id: 'cbd_sky',    label: '🏙️ CBD摩天群与云巅塔', target: [-84, 34, -64], dist: 155, yaw: 0.58, pitch: 0.36 },
-    { id: 'wonders',    label: '🌉 跨海大桥与帆影歌剧院', target: [-48, 12, 134], dist: 130, yaw: 0.30, pitch: 0.34 },
-    { id: 'science',    label: '⚛️ 科研环与清洁能源', target: [42, 10, -96],  dist: 122, yaw: 0.42, pitch: 0.46 },
-    { id: 'orbit',      label: '⟳ 环绕巡礼',       orbit: true },
+    { id: 'wonders',    label: '🌉 跨海大桥与歌剧院', target: [-48, 12, 134],  dist: 130, yaw: 0.30, pitch: 0.34 },
+    { id: 'orbit',      label: '⟳ 环绕巡礼',         orbit: true },
   ];
 
   // Reused CBD50 parametric skyscraper placements (exact IDs from CBDLab.CATALOG!)
@@ -91,8 +92,8 @@
     { id: 'pipe_belt_balancer',        x: 64,   z: 28,   ry: 0.0,           scale: 1.0  },
     { id: 'pipe_belt_straight',        x: 94,   z: 28,   ry: 0.0,           scale: 1.0  },
     { id: 'pipe_belt_curve',           x: 102,  z: 28,   ry: 0.0,           scale: 1.0  },
-    { id: 'pipe_belt_ramp',            x: 64,   z: 60,   ry: 0.0,           scale: 1.0  },
-    { id: 'pipe_belt_bulk_u',          x: 30,   z: 60,   ry: 0.0,           scale: 1.0  },
+    { id: 'pipe_belt_ramp',            x: 64,   z: 36,   ry: 0.0,           scale: 1.0  },
+    { id: 'pipe_belt_bulk_u',          x: 30,   z: 36,   ry: 0.0,           scale: 1.0  },
     { id: 'pipe_fluid_rack',           x: 61,   z: -32,  ry: 0.0,           scale: 1.0  },
     { id: 'pipe_fluid_port_dock',      x: 52,   z: -32,  ry: 0.0,           scale: 1.0  },
     { id: 'pipe_fluid_straight',       x: 70,   z: -32,  ry: 0.0,           scale: 1.0  },
@@ -110,35 +111,87 @@
     { id: 'tech_water_sewage',         x: 138,  z: 78,   ry: 0.0,           scale: 0.90 },
     { id: 'tech_uranium_centrifuge',   x: 152,  z: -16,  ry: 0.0,           scale: 0.90 },
 
-    // ==================== WESTERN CIVIC, TRANSIT & URBAN RESIDENTIAL ====================
+    // ==================== WESTERN CIVIC, URBAN RESIDENTIAL & 330m ELEVATED HSR CORRIDOR ====================
     { id: 'com_times_megaboard',       x: -24,  z: 4,    ry: 0.0,           scale: 0.88 },
     { id: 'com_high_mall',             x: -144, z: 14,   ry: 0.0,           scale: 0.90 },
-    { id: 'civic_city_hall',           x: -66,  z: 48,   ry: 0.0,           scale: 0.92 },
-    { id: 'civic_hospital',            x: -108, z: 44,   ry: 0.0,           scale: 0.90 },
-    { id: 'civic_police_fire',         x: -144, z: 46,   ry: 0.0,           scale: 0.92 },
-    { id: 'uni_train_station',         x: -26,  z: 48,   ry: 0.0,           scale: 0.92 },
-    { id: 'park_fountain_plaza',       x: -66,  z: 84,   ry: 0.0,           scale: 0.95 },
-    { id: 'cbd_civic_gallery',         x: -26,  z: 86,   ry: 0.0,           scale: 0.92 },
-    { id: 'res_high_point_tower',      x: -148, z: 82,   ry: 0.0,           scale: 0.92 },
-    { id: 'res_high_twin_slab',        x: -148, z: 108,  ry: 0.0,           scale: 0.90 },
-    { id: 'res_mid_courtyard',         x: -64,  z: 108,  ry: 0.0,           scale: 0.90 },
+    { id: 'civic_city_hall',           x: -66,  z: 36,   ry: 0.0,           scale: 0.92 },
+    { id: 'civic_hospital',            x: -108, z: 36,   ry: 0.0,           scale: 0.90 },
+    { id: 'civic_police_fire',         x: -144, z: 36,   ry: 0.0,           scale: 0.92 },
+    { id: 'park_fountain_plaza',       x: -66,  z: 88,   ry: 0.0,           scale: 0.95 },
+    { id: 'cbd_civic_gallery',         x: -26,  z: 90,   ry: 0.0,           scale: 0.92 },
+    { id: 'res_high_point_tower',      x: -148, z: 88,   ry: 0.0,           scale: 0.92 },
+    { id: 'res_high_twin_slab',        x: -148, z: 110,  ry: 0.0,           scale: 0.90 },
+    { id: 'res_mid_courtyard',         x: -64,  z: 110,  ry: 0.0,           scale: 0.90 },
     { id: 'ped_times_tower',           x: -26,  z: -16,  ry: 0.0,           scale: 0.90 },
+
+    // Modern Large-Span Wave-Wing Glass-Dome HSR Hub + 18 Continuous CRTS III Ballastless Elevated Viaduct Spans (z = 62)!
+    { id: 'mod_hsr_terminal_station',  x: -26,  z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: -156, z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: -140, z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: -124, z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: -108, z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: -92,  z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: -76,  z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: -60,  z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 8,    z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 24,   z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 40,   z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 56,   z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 72,   z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 88,   z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 104,  z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 120,  z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 136,  z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 152,  z: 62,   ry: 0.0,           scale: 1.0  },
+    { id: 'mod_hsr_viaduct_module',    x: 168,  z: 62,   ry: 0.0,           scale: 1.0  },
+
+    // ==================== EASTERN MODERN DEFENSE, AIRBASE & WARGAME PROVING GROUND ====================
+    { id: 'mil_e3_missile_radar_site', x: 192,  z: -90,  ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_transport_aircraft', x: 192,  z: -54,  ry: -Math.PI / 2,  scale: 1.0  },
+    { id: 'mil_e3_military_airbase',   x: 194,  z: -14,  ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_stealth_fighter',    x: 184,  z: -20,  ry: -Math.PI / 2,  scale: 1.0  },
+    { id: 'mil_e3_attack_heli',        x: 205,  z: -20,  ry: -0.35,         scale: 1.0  },
+    { id: 'mil_e3_arsenal_plant',      x: 184,  z: 36,   ry: 0.0,           scale: 1.0  },
+
+    // Armored Land Wargame Brigade Formation (Tanks, 155mm/L52 SPH, 8x8 IFV, HQ-9/S-400 SAM TELAR & Ammo Skids)
+    { id: 'mil_e3_mbt_tank',           x: 174,  z: 82,   ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_mbt_tank',           x: 182,  z: 82,   ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_ifv_apc',            x: 191,  z: 82,   ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_ifv_apc',            x: 199,  z: 82,   ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_sph_artillery',      x: 176,  z: 98,   ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_sph_artillery',      x: 185,  z: 98,   ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_sam_launcher',       x: 198,  z: 99,   ry: 0.0,           scale: 1.0  },
+    { id: 'mil_e3_ammo_parts_pallet',  x: 168,  z: 88,   ry: 0.0,           scale: 1.15 },
+    { id: 'mil_e3_ammo_parts_pallet',  x: 168,  z: 93,   ry: 0.2,           scale: 1.15 },
+
+    // Offshore Modern Carrier Strike Group (EMALS Aircraft Carrier + Twin Type 055 Aegis Destroyers at Waterline y=-1.32m!)
+    { id: 'mil_e3_aircraft_carrier',   x: 84,   y: -1.32, z: 172, ry: Math.PI / 2, scale: 1.05 },
+    { id: 'mil_e3_aegis_destroyer',    x: 32,   y: -1.32, z: 158, ry: Math.PI / 2, scale: 1.0  },
+    { id: 'mil_e3_aegis_destroyer',    x: 138,  y: -1.32, z: 162, ry: Math.PI / 2, scale: 1.0  },
   ];
 
-  // Static Freight Yard & Port Apron Resource Stacks (showcasing detailed 3D products right on docks & factory pads)
+  // Static Freight Yard, Heavy Equipment & Port Apron Resource Stacks (showcasing reworked photo-real 3D products!)
   const PORT_RESOURCE_STACKS = [
-    { id: 'res_e3_container_20ft', x: 64,  z: 112, ry: 0.0, scale: 1.0 },
-    { id: 'res_e3_container_20ft', x: 64,  z: 108, ry: 0.0, scale: 1.0 },
-    { id: 'res_e3_container_20ft', x: 102, z: 112, ry: 0.0, scale: 1.0 },
-    { id: 'res_e3_container_20ft', x: 102, z: 108, ry: 0.0, scale: 1.0 },
-    { id: 'res_e3_oil_barrel',     x: 70,  z: -48, ry: 0.3, scale: 1.35 },
-    { id: 'res_e3_ibc_tote',       x: 30,  z: 14,  ry: 0.0, scale: 1.35 },
-    { id: 'res_e3_ibc_tote',       x: 32,  z: 14,  ry: 0.4, scale: 1.35 },
-    { id: 'res_e3_solar_panel',    x: 108, z: -68, ry: 0.0, scale: 1.4 },
-    { id: 'res_e3_uranium_rod',    x: 136, z: -98, ry: 0.0, scale: 1.4 },
-    { id: 'res_e3_asphalt_block',  x: 32,  z: -16, ry: 0.2, scale: 1.35 },
-    { id: 'res_e3_tnt_crate',      x: 28,  z: 44,  ry: 0.0, scale: 1.35 },
-    { id: 'res_e3_titanium_alloy', x: 56,  z: -94, ry: 0.0, scale: 1.4 },
+    { id: 'res_e3_container_20ft',      x: 64,  z: 112, ry: 0.0,  scale: 1.0  },
+    { id: 'res_e3_container_20ft',      x: 64,  z: 108, ry: 0.0,  scale: 1.0  },
+    { id: 'res_e3_container_20ft',      x: 102, z: 112, ry: 0.0,  scale: 1.0  },
+    { id: 'res_e3_container_20ft',      x: 102, z: 108, ry: 0.0,  scale: 1.0  },
+    { id: 'res_e3_oil_barrel',          x: 70,  z: -48, ry: 0.3,  scale: 1.35 },
+    { id: 'res_e3_ibc_tote',            x: 30,  z: 14,  ry: 0.0,  scale: 1.35 },
+    { id: 'res_e3_ibc_tote',            x: 32,  z: 14,  ry: 0.4,  scale: 1.35 },
+    { id: 'res_e3_solar_panel',         x: 108, z: -68, ry: 0.0,  scale: 1.4  },
+    { id: 'res_e3_uranium_rod',         x: 136, z: -98, ry: 0.0,  scale: 1.4  },
+    { id: 'res_e3_asphalt_block',       x: 32,  z: -16, ry: 0.2,  scale: 1.35 },
+    { id: 'res_e3_tnt_crate',           x: 28,  z: 44,  ry: 0.0,  scale: 1.35 },
+    { id: 'res_e3_medicine_box',        x: -96, z: 36,  ry: 0.0,  scale: 1.4  },
+    { id: 'res_e3_titanium_alloy',      x: 56,  z: -94, ry: 0.0,  scale: 1.4  },
+    { id: 'res_e3_heavy_tbm',           x: 158, z: 84,  ry: 0.0,  scale: 1.0  },
+    { id: 'res_e3_hydraulic_excavator', x: 158, z: 96,  ry: 0.4,  scale: 1.0  },
+    { id: 'res_e3_mining_dump_truck',   x: 158, z: 106, ry: -0.3, scale: 1.0  },
+    { id: 'res_e3_passenger_airliner',  x: 96,  z: -98, ry: 0.25, scale: 1.0  },
+    { id: 'res_e3_gps_satellite',       x: 54,  z: -102,ry: 0.0,  scale: 1.25 },
+    { id: 'res_e3_omnic_robot',         x: 92,  z: 76,  ry: 0.0,  scale: 1.25 },
+    { id: 'res_e3_v8_diesel_engine',    x: 168, z: 38,  ry: 0.0,  scale: 1.25 },
   ];
 
   class ModernSandboxCity {
@@ -171,6 +224,8 @@
       this.treeDataCache = new Map();
       this.treeStats = { count: 0, trisPerLod: [0, 0, 0, 0, 0, 0] };
       this.pipelineSys = null;
+      this.hsrTrains = [];
+      this.flowEnabled = true;
     }
 
     setVisible(v) { this.root.visible = v; }
@@ -182,8 +237,8 @@
       // 1. Build 16 Reused CBD50 Parametric Skyscrapers (LOD0-LOD2 procedural!)
       this._buildCbd50District();
 
-      // 2. Load & Place all GLB Buildings (New 31 + Reused M83)
-      const uniqueIds = [...new Set(GLB_PLACEMENTS.map((p) => p.id))];
+      // 2. Load & Place all GLB Buildings (New 47 incl. HSR/Military + Reused M83)
+      const uniqueIds = [...new Set([...GLB_PLACEMENTS.map((p) => p.id), 'mod_hsr_fuxing_trainset'])];
       let loaded = 0;
       for (const id of uniqueIds) {
         const asset = this.assetMap.get(id);
@@ -199,7 +254,7 @@
         if (!asset || !asset.files || !asset.files.lod0) continue;
         const model = await window.ModernGLBLoader.load(asset.files.lod0);
         const holder = new THREE.Group();
-        holder.position.set(p.x, 0, p.z);
+        holder.position.set(p.x, p.y || 0, p.z);
         holder.rotation.y = p.ry || 0;
         const sc = p.scale || 1.0;
         model.scale.setScalar(sc);
@@ -215,6 +270,29 @@
           activeLod: 'lod0',
           scale: sc,
         });
+      }
+
+      // 2b. Spawn Twin Animated CR400AF "Fuxing" High-Speed Bullet Trainsets gliding on the 330m Elevated HSR Viaduct (y = 8.48m)!
+      const hsrAsset = this.assetMap.get('mod_hsr_fuxing_trainset');
+      if (hsrAsset && hsrAsset.files && hsrAsset.files.lod0) {
+        const trainCfgs = [
+          { trackZ: 59.5, dir: -1, ry: 0.0,       phase: 0.18, speed: 24.0 }, // Westbound (-X nose leading!)
+          { trackZ: 64.5, dir:  1, ry: Math.PI,   phase: 0.68, speed: 22.0 }, // Eastbound (+X nose leading!)
+        ];
+        for (const tc of trainCfgs) {
+          const tm = await window.ModernGLBLoader.load(hsrAsset.files.lod0);
+          const th = new THREE.Group();
+          th.position.set(0, 8.53, tc.trackZ);
+          th.rotation.y = tc.ry;
+          th.add(tm);
+          th.userData.asset = hsrAsset;
+          th.traverse((c) => { if (c.isMesh) c.userData.pickAsset = hsrAsset; });
+          this.root.add(th);
+          this.pickables.push(th);
+          const instObj = { group: th, asset: hsrAsset, lodCache: { lod0: tm }, activeLod: 'lod0', scale: 1.0 };
+          this.glbInstances.push(instObj);
+          this.hsrTrains.push(Object.assign({ holder: th }, tc));
+        }
       }
 
       // 3. Static Freight Yard & Port Apron Resource Stacks
@@ -251,17 +329,17 @@
       horizonGrass.position.set(0, -0.18, -600);
       this.root.add(horizonGrass);
 
-      // Urban Land Mass (z from -190 to +120)
+      // Urban Land Mass (z from -190 to +120, expanded East to +235 for Defense & Military Airbase District!)
       const landMat = new THREE.MeshStandardMaterial({ color: lin(0x637959), roughness: 0.92 });
-      const land = new THREE.Mesh(new THREE.BoxGeometry(360, 2.2, 310), landMat);
-      land.position.set(6, -1.12, -35);
+      const land = new THREE.Mesh(new THREE.BoxGeometry(416, 2.2, 310), landMat);
+      land.position.set(28, -1.12, -35);
       land.receiveShadow = true;
       this.root.add(land);
 
       // Concrete Harbor Quay Seawall along z = 120
       const wallMat = new THREE.MeshStandardMaterial({ color: lin(0x88919a), roughness: 0.84 });
-      const seawall = new THREE.Mesh(new THREE.BoxGeometry(360, 2.5, 2.2), wallMat);
-      seawall.position.set(6, -1.15, 120.5);
+      const seawall = new THREE.Mesh(new THREE.BoxGeometry(416, 2.5, 2.2), wallMat);
+      seawall.position.set(28, -1.15, 120.5);
       seawall.receiveShadow = true;
       this.root.add(seawall);
 
@@ -301,9 +379,9 @@
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xeaf0f6 });
       const yellowLine = new THREE.MeshBasicMaterial({ color: 0xf0be32 });
 
-      // Concrete Industrial Park Apron (under all 3 Captain-of-Industry pipelines)
-      const indPad = new THREE.Mesh(new THREE.BoxGeometry(156, 0.08, 162), padMat);
-      indPad.position.set(78, 0.01, 20);
+      // Concrete Industrial Park & Eastern Military Proving Ground Apron
+      const indPad = new THREE.Mesh(new THREE.BoxGeometry(224, 0.08, 196), padMat);
+      indPad.position.set(112, 0.01, 10);
       indPad.receiveShadow = true;
       this.root.add(indPad);
 
@@ -473,6 +551,11 @@
       // Precision CNC & Home Appliances: Auto Assembly & Belt Warehouse -> Deep-Water Container Terminal!
       await sys.addConveyorLine([[80, 1.5, 85], [80, 1.5, 99]], 'res_e3_precision_cnc', { spacing: 3.6, speed: 2.6, itemScale: 1.12 });
       await sys.addConveyorLine([[106, 1.5, 84], [106, 1.5, 94], [92, 1.5, 94], [92, 1.5, 100]], 'res_e3_appliance_box', { spacing: 3.8, speed: 2.7, itemScale: 1.15 });
+
+      // Defense Ordnance Line: TNT Plant & Steel BOF -> Heavy Defense Arsenal + JP-8 Aviation Fuel Pipe -> Military Airbase!
+      await sys.addConveyorLine([[122, 1.5, 76], [164, 1.5, 76], [164, 1.5, 39], [171, 1.5, 39]], 'res_e2_steel_coil', { spacing: 4.4, speed: 2.8, itemScale: 1.05 });
+      await sys.addConveyorLine([[24, 3.8, 44], [24, 3.8, 33], [171, 3.8, 33]], 'res_e3_tnt_crate', { spacing: 5.5, speed: 3.1, itemScale: 1.15 });
+      sys.addFluidPipeLine([[112, 3.2, -48], [162, 3.2, -48], [162, 3.2, -8], [178, 3.2, -8]], 'diesel', { radius: 0.36 });
     }
 
     _generateTreeSpots() {
@@ -497,10 +580,10 @@
         const z = -124 - rand() * 62;
         specs.push({ x, z, species: types[Math.floor(rand() * types.length)], scale: 0.85 + rand() * 0.45, rotY: rand() * 6.28 });
       }
-      // Outer Horizon Forest Ring (West & East hills) for rich 790m / 1875m LOD4-5 overview!
+      // Outer Horizon Forest Ring (West & East hills, outside x=-178..+232) for rich 790m / 1875m LOD4-5 overview!
       for (let i = 0; i < 105; i++) {
         const side = i % 2 === 0 ? -1 : 1;
-        const x = side < 0 ? (-178 - rand() * 135) : (176 + rand() * 135);
+        const x = side < 0 ? (-178 - rand() * 135) : (234 + rand() * 135);
         const z = -175 + rand() * 285;
         specs.push({ x, z, species: types[Math.floor(rand() * types.length)], scale: 0.90 + rand() * 0.50, rotY: rand() * 6.28 });
       }
@@ -662,6 +745,7 @@
     }
 
     setFlowEnabled(flag) {
+      this.flowEnabled = !!flag;
       if (this.pipelineSys) this.pipelineSys.setFlowEnabled(flag);
     }
 
@@ -708,6 +792,14 @@
     update(dt, timeSec) {
       if (!this.root.visible) return;
       if (this.pipelineSys) this.pipelineSys.update(dt);
+      if (this.flowEnabled && this.hsrTrains.length > 0) {
+        const span = 324; // x from -156 to +168
+        for (const tr of this.hsrTrains) {
+          tr.phase = (tr.phase + (dt * tr.speed) / span) % 1;
+          const u = tr.dir > 0 ? tr.phase : (1.0 - tr.phase);
+          tr.holder.position.x = -156 + u * span;
+        }
+      }
       if (window.ModernWorkerHelper) {
         for (const w of this.workers) {
           window.ModernWorkerHelper.updateWorkerPose(w, timeSec);

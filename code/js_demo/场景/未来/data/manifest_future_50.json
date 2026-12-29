@@ -1,0 +1,1996 @@
+{
+  "title": "星纪工厂 · 第四时代（未来硬科幻）50 套建筑、奇观、星际舰队与量子产物精模库 (V1.0)",
+  "era": "era4",
+  "scultaVersion": "0.4.7",
+  "generatedAt": "2026-12-29 15:06:47",
+  "categories": [
+    {
+      "id": "all",
+      "label": "全部科幻资产 (50)"
+    },
+    {
+      "id": "fut_wonder",
+      "label": "🌌 终极巨构奇观 (5)"
+    },
+    {
+      "id": "fut_city",
+      "label": "🏙️ 生态城与穹顶 (8)"
+    },
+    {
+      "id": "fut_industry",
+      "label": "⚛️ 聚变与戴森工业 (10)"
+    },
+    {
+      "id": "fut_pipeline",
+      "label": "➰ 磁浮与等离子管 (6)"
+    },
+    {
+      "id": "fut_military",
+      "label": "🚀 星际兵推舰队 (7)"
+    },
+    {
+      "id": "fut_product",
+      "label": "💎 第四代科幻产物 (14)"
+    }
+  ],
+  "summary": {
+    "totalBuildings": 50,
+    "lod0TotalTris": 145832,
+    "lod1TotalTris": 38574,
+    "lod2TotalTris": 19244,
+    "lod1ReductionPct": 73.5,
+    "lod2ReductionPct": 86.8,
+    "entityRetentionPct": 100.0,
+    "buildingsLod1Ge50": 49,
+    "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
+  },
+  "assets": [
+    {
+      "index": 1,
+      "id": "fut_arcology_lifetree",
+      "era": "era4",
+      "name": "四代生命之树垂直生态城",
+      "en": "4th-Gen Vertical Lifetree Arcology",
+      "category": "fut_city",
+      "techIds": [
+        "e4_eden",
+        "e4_terra_bio"
+      ],
+      "techLabel": "未来都市 · 垂直生态巨构",
+      "roleId": "r48_eden_citizen",
+      "footprint": [
+        30.4,
+        30.4
+      ],
+      "dynamicHooks": [
+        "lifetree/crown"
+      ],
+      "desc": "参考《纪元2205》生态城：六根流线钛白外骨骼根系拱卫核心玻璃井，五层螺旋悬挑15座空中花园居住舱与量子集露塔冠。",
+      "files": {
+        "sculta": "sculta/fut_arcology_lifetree.sculta",
+        "lod0": "models/lod0/fut_arcology_lifetree.glb",
+        "lod1": "models/lod1/fut_arcology_lifetree.glb",
+        "lod2": "models/lod2/fut_arcology_lifetree.glb",
+        "preview": "previews/fut_arcology_lifetree.png"
+      },
+      "lod": {
+        "lod0Tris": 11712,
+        "lod1Tris": 3322,
+        "lod2Tris": 1915,
+        "lod1ReductionPct": 71.6,
+        "lod2ReductionPct": 83.6,
+        "entityNodes": 161,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 139.3
+      }
+    },
+    {
+      "index": 2,
+      "id": "fut_holo_quantum_nexus",
+      "era": "era4",
+      "name": "全息科研与量子超算中枢",
+      "en": "Holographic Lab & Cryo-Quantum Nexus",
+      "category": "fut_city",
+      "techIds": [
+        "e3_quantum",
+        "e4_silicon_life"
+      ],
+      "techLabel": "未来科研 · 极低温量子计算",
+      "roleId": "r44_quantum_tech",
+      "footprint": [
+        24.4,
+        24.4
+      ],
+      "dynamicHooks": [
+        "quantum_nexus/holo_rings"
+      ],
+      "desc": "中央透明极低温杜瓦腔内悬吊四层镀金稀释制冷量子吊灯与双轨全息光环，外围配四翼石墨烯散热阵列与磁悬浮接口。",
+      "files": {
+        "sculta": "sculta/fut_holo_quantum_nexus.sculta",
+        "lod0": "models/lod0/fut_holo_quantum_nexus.glb",
+        "lod1": "models/lod1/fut_holo_quantum_nexus.glb",
+        "lod2": "models/lod2/fut_holo_quantum_nexus.glb",
+        "preview": "previews/fut_holo_quantum_nexus.png"
+      },
+      "lod": {
+        "lod0Tris": 4252,
+        "lod1Tris": 1148,
+        "lod2Tris": 516,
+        "lod1ReductionPct": 73.0,
+        "lod2ReductionPct": 87.9,
+        "entityNodes": 86,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 111.0
+      }
+    },
+    {
+      "index": 3,
+      "id": "fut_maglev_transit_hub",
+      "era": "era4",
+      "name": "超导磁悬浮无接触交通枢纽",
+      "en": "Contactless Superconducting Maglev Hub",
+      "category": "fut_city",
+      "techIds": [
+        "e4_rt_super",
+        "e4_eden"
+      ],
+      "techLabel": "未来交通 · 无接触超导磁浮",
+      "roleId": "r48_eden_citizen",
+      "footprint": [
+        37.6,
+        23.6
+      ],
+      "dynamicHooks": [
+        "maglev_hub/maglev_train"
+      ],
+      "desc": "椭圆钛白肋拱+蓝玻天幕覆盖二层无接触迈斯纳青光磁悬浮导轨，一列流线型钛白磁浮胶囊列车悬浮0.24m静谧停靠。",
+      "files": {
+        "sculta": "sculta/fut_maglev_transit_hub.sculta",
+        "lod0": "models/lod0/fut_maglev_transit_hub.glb",
+        "lod1": "models/lod1/fut_maglev_transit_hub.glb",
+        "lod2": "models/lod2/fut_maglev_transit_hub.glb",
+        "preview": "previews/fut_maglev_transit_hub.png"
+      },
+      "lod": {
+        "lod0Tris": 3732,
+        "lod1Tris": 900,
+        "lod2Tris": 494,
+        "lod1ReductionPct": 75.9,
+        "lod2ReductionPct": 86.8,
+        "entityNodes": 77,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 61.8
+      }
+    },
+    {
+      "index": 4,
+      "id": "fut_exo_geodesic_dome",
+      "era": "era4",
+      "name": "六边形测地线外星生态穹顶",
+      "en": "Planetary Geodesic Biosphere Dome",
+      "category": "fut_city",
+      "techIds": [
+        "e4_terra_bio",
+        "e4_eden"
+      ],
+      "techLabel": "行星改造 · 封闭生物圈穹顶",
+      "roleId": "r45_terraformer",
+      "footprint": [
+        32.8,
+        32.8
+      ],
+      "dynamicHooks": [
+        "geodesic_dome/crown"
+      ],
+      "desc": "参考《火星求生》《艾文殖民地》：三角测地线钛白刚架与高透玻璃球壳，内见微缩生态林地、湖泊、科研尖塔与双气闸舱。",
+      "files": {
+        "sculta": "sculta/fut_exo_geodesic_dome.sculta",
+        "lod0": "models/lod0/fut_exo_geodesic_dome.glb",
+        "lod1": "models/lod1/fut_exo_geodesic_dome.glb",
+        "lod2": "models/lod2/fut_exo_geodesic_dome.glb",
+        "preview": "previews/fut_exo_geodesic_dome.png"
+      },
+      "lod": {
+        "lod0Tris": 8564,
+        "lod1Tris": 2124,
+        "lod2Tris": 1010,
+        "lod1ReductionPct": 75.2,
+        "lod2ReductionPct": 88.2,
+        "entityNodes": 153,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 197.6
+      }
+    },
+    {
+      "index": 5,
+      "id": "fut_sf6_atmo_processor",
+      "era": "era4",
+      "name": "行星大气与温室气体调节塔",
+      "en": "Planetary SF6 Atmosphere Processor",
+      "category": "fut_city",
+      "techIds": [
+        "e4_terra_atmo"
+      ],
+      "techLabel": "行星改造 · SF6 温室增温",
+      "roleId": "r45_terraformer",
+      "footprint": [
+        23.6,
+        21.6
+      ],
+      "dynamicHooks": [
+        "atmo_processor/plume_ring"
+      ],
+      "desc": "对应 e4_terra_atmo：三联涡轮吸气洗涤器、双液态SF6球罐与29m双曲热羽流电离排放巨塔（顶冠琥珀等离子环）。",
+      "files": {
+        "sculta": "sculta/fut_sf6_atmo_processor.sculta",
+        "lod0": "models/lod0/fut_sf6_atmo_processor.glb",
+        "lod1": "models/lod1/fut_sf6_atmo_processor.glb",
+        "lod2": "models/lod2/fut_sf6_atmo_processor.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 3536,
+        "lod1Tris": 1108,
+        "lod2Tris": 626,
+        "lod1ReductionPct": 68.7,
+        "lod2ReductionPct": 82.3,
+        "entityNodes": 69,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 88.5
+      }
+    },
+    {
+      "index": 6,
+      "id": "fut_drone_swarm_spaceport",
+      "era": "era4",
+      "name": "无人蜂群亚轨道垂直起降港",
+      "en": "Automated Drone Swarm VTOL Spaceport",
+      "category": "fut_city",
+      "techIds": [
+        "e4_swarm"
+      ],
+      "techLabel": "未来物流 · 亚轨道蜂群穿梭",
+      "roleId": "r42_astronaut",
+      "footprint": [
+        25.6,
+        21.6
+      ],
+      "dynamicHooks": [
+        "drone_spaceport/swarm_drones"
+      ],
+      "desc": "对应 e4_swarm：屋顶双八角形青光电磁起降台停靠两架倾转涵道重型科幻穿梭无人机，后立全息空管塔与地面磁浮接口。",
+      "files": {
+        "sculta": "sculta/fut_drone_swarm_spaceport.sculta",
+        "lod0": "models/lod0/fut_drone_swarm_spaceport.glb",
+        "lod1": "models/lod1/fut_drone_swarm_spaceport.glb",
+        "lod2": "models/lod2/fut_drone_swarm_spaceport.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2820,
+        "lod1Tris": 848,
+        "lod2Tris": 468,
+        "lod1ReductionPct": 69.9,
+        "lod2ReductionPct": 83.4,
+        "entityNodes": 67,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 63.3
+      }
+    },
+    {
+      "index": 7,
+      "id": "fut_gene_ascension_clinic",
+      "era": "era4",
+      "name": "基因飞升与生物打印医疗院",
+      "en": "Genetic Ascension & Bioprinting Center",
+      "category": "fut_city",
+      "techIds": [
+        "e4_gene_opt",
+        "e4_silicon_life"
+      ],
+      "techLabel": "未来民生 · 基因优化与长寿",
+      "roleId": "r48_eden_citizen",
+      "footprint": [
+        21.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "gene_clinic/dna_helix"
+      ],
+      "desc": "对应 e4_gene_opt：钛白复合洁净院区上方耸立透明生物再生中庭塔，内部悬浮双螺旋发光DNA基因链雕塑与纳米输入管口。",
+      "files": {
+        "sculta": "sculta/fut_gene_ascension_clinic.sculta",
+        "lod0": "models/lod0/fut_gene_ascension_clinic.glb",
+        "lod1": "models/lod1/fut_gene_ascension_clinic.glb",
+        "lod2": "models/lod2/fut_gene_ascension_clinic.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2012,
+        "lod1Tris": 558,
+        "lod2Tris": 290,
+        "lod1ReductionPct": 72.3,
+        "lod2ReductionPct": 85.6,
+        "entityNodes": 53,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 72.2
+      }
+    },
+    {
+      "index": 8,
+      "id": "fut_hydro_cycle_station",
+      "era": "era4",
+      "name": "行星水循环与静电凝水阵列",
+      "en": "Planetary Hydro-Cycle Condenser Array",
+      "category": "fut_city",
+      "techIds": [
+        "e4_terra_water"
+      ],
+      "techLabel": "行星改造 · 水汽循环净化",
+      "roleId": "r45_terraformer",
+      "footprint": [
+        23.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "hydro_station/condensers"
+      ],
+      "desc": "对应 e4_terra_water：三座15m静电云雾捕集翼塔搭配双圆形生态净水沉淀池与超导输水管口。",
+      "files": {
+        "sculta": "sculta/fut_hydro_cycle_station.sculta",
+        "lod0": "models/lod0/fut_hydro_cycle_station.glb",
+        "lod1": "models/lod1/fut_hydro_cycle_station.glb",
+        "lod2": "models/lod2/fut_hydro_cycle_station.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1724,
+        "lod1Tris": 584,
+        "lod2Tris": 352,
+        "lod1ReductionPct": 66.1,
+        "lod2ReductionPct": 79.6,
+        "entityNodes": 42,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 45.2
+      }
+    },
+    {
+      "index": 9,
+      "id": "fut_tokamak_fusion_plant",
+      "era": "era4",
+      "name": "托卡马克可控核聚变发电站",
+      "en": "Tokamak Magnetic-Confinement Fusion Plant",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_fusion_power",
+        "e4_lunar_he3"
+      ],
+      "techLabel": "终极能源 · 氦-3/氘氚可控聚变",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        28.4,
+        28.4
+      ],
+      "dynamicHooks": [
+        "tokamak/plasma_ring"
+      ],
+      "desc": "对应 e4_fusion_power：半透真空环形室直显内部1.5亿度电光青聚变等离子体环，12组D型超导环向场磁体线圈与四翼石墨烯散热阵。",
+      "files": {
+        "sculta": "sculta/fut_tokamak_fusion_plant.sculta",
+        "lod0": "models/lod0/fut_tokamak_fusion_plant.glb",
+        "lod1": "models/lod1/fut_tokamak_fusion_plant.glb",
+        "lod2": "models/lod2/fut_tokamak_fusion_plant.glb",
+        "preview": "previews/fut_tokamak_fusion_plant.png"
+      },
+      "lod": {
+        "lod0Tris": 6672,
+        "lod1Tris": 1644,
+        "lod2Tris": 696,
+        "lod1ReductionPct": 75.4,
+        "lod2ReductionPct": 89.6,
+        "entityNodes": 78,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 173.8
+      }
+    },
+    {
+      "index": 10,
+      "id": "fut_xray_cracker_cnt",
+      "era": "era4",
+      "name": "X射线裂解与碳纳米管合成厂",
+      "en": "X-Ray Cracker & CNT/Graphene CVD Plant",
+      "category": "fut_industry",
+      "techIds": [
+        "e3_x_crack",
+        "e4_graphene"
+      ],
+      "techLabel": "四代材料 · 碳纳米管与石墨烯",
+      "roleId": "r40_nano_eng",
+      "footprint": [
+        23.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "xray_cnt/cvd_towers"
+      ],
+      "desc": "对应 e3_x_crack / e4_graphene：同步辐射X射线束流室衔接双座透明紫青等离子体CVD碳纳米管垂直生长塔。",
+      "files": {
+        "sculta": "sculta/fut_xray_cracker_cnt.sculta",
+        "lod0": "models/lod0/fut_xray_cracker_cnt.glb",
+        "lod1": "models/lod1/fut_xray_cracker_cnt.glb",
+        "lod2": "models/lod2/fut_xray_cracker_cnt.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1784,
+        "lod1Tris": 626,
+        "lod2Tris": 386,
+        "lod1ReductionPct": 64.9,
+        "lod2ReductionPct": 78.4,
+        "entityNodes": 58,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 55.8
+      }
+    },
+    {
+      "index": 11,
+      "id": "fut_superheavy_foundry",
+      "era": "era4",
+      "name": "稳定岛超重元素常温超导厂",
+      "en": "Superheavy Element & RT-Superconductor Fab",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_superheavy",
+        "e4_rt_super"
+      ],
+      "techLabel": "四代材料 · 稳定岛常温超导",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        23.6,
+        19.6
+      ],
+      "dynamicHooks": [
+        "superheavy_fab/ion_dome"
+      ],
+      "desc": "对应 e4_superheavy / e4_rt_super：重离子束轰击同位素靶穹顶、外露紫铜超导悬浮环与九联石墨烯散热翅片组。",
+      "files": {
+        "sculta": "sculta/fut_superheavy_foundry.sculta",
+        "lod0": "models/lod0/fut_superheavy_foundry.glb",
+        "lod1": "models/lod1/fut_superheavy_foundry.glb",
+        "lod2": "models/lod2/fut_superheavy_foundry.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1640,
+        "lod1Tris": 456,
+        "lod2Tris": 252,
+        "lod1ReductionPct": 72.2,
+        "lod2ReductionPct": 84.6,
+        "entityNodes": 57,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 51.7
+      }
+    },
+    {
+      "index": 12,
+      "id": "fut_nano_universal_fab",
+      "era": "era4",
+      "name": "纳米机器人分子通用重构厂",
+      "en": "Nanobot Molecular Universal Printer",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_nanobot"
+      ],
+      "techLabel": "后稀缺工业 · 原子级通用打印",
+      "roleId": "r40_nano_eng",
+      "footprint": [
+        23.6,
+        17.6
+      ],
+      "dynamicHooks": [
+        "nano_fab/printer_head"
+      ],
+      "desc": "对应 e4_nanobot /《幸福工厂》T9：双翼洁净舱拱卫中央全透明原子重构室，内设四轴激光纳米沉积机械臂与翡翠光束。",
+      "files": {
+        "sculta": "sculta/fut_nano_universal_fab.sculta",
+        "lod0": "models/lod0/fut_nano_universal_fab.glb",
+        "lod1": "models/lod1/fut_nano_universal_fab.glb",
+        "lod2": "models/lod2/fut_nano_universal_fab.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1544,
+        "lod1Tris": 590,
+        "lod2Tris": 400,
+        "lod1ReductionPct": 61.8,
+        "lod2ReductionPct": 74.1,
+        "entityNodes": 75,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 58.3
+      }
+    },
+    {
+      "index": 13,
+      "id": "fut_giant_hadron_ring",
+      "era": "era4",
+      "name": "强子环形加速器（奇异子工厂）",
+      "en": "Industrial Hadron Ring Collider",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_giant_acc",
+        "e4_qgp"
+      ],
+      "techLabel": "高能物理 · 夸克胶子与奇异子",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        30.4,
+        30.4
+      ],
+      "dynamicHooks": [
+        "hadron_ring/beam_glow"
+      ],
+      "desc": "参考《戴森球计划》微型粒子对撞机：22m直径架空超导加速环配16组蓝铜二极磁体箍环、金黄QGP束流视窗与中央金球探测器。",
+      "files": {
+        "sculta": "sculta/fut_giant_hadron_ring.sculta",
+        "lod0": "models/lod0/fut_giant_hadron_ring.glb",
+        "lod1": "models/lod1/fut_giant_hadron_ring.glb",
+        "lod2": "models/lod2/fut_giant_hadron_ring.glb",
+        "preview": "previews/fut_giant_hadron_ring.png"
+      },
+      "lod": {
+        "lod0Tris": 3408,
+        "lod1Tris": 938,
+        "lod2Tris": 468,
+        "lod1ReductionPct": 72.5,
+        "lod2ReductionPct": 86.3,
+        "entityNodes": 51,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 83.1
+      }
+    },
+    {
+      "index": 14,
+      "id": "fut_mini_antimatter_collider",
+      "era": "era4",
+      "name": "反物质潘宁磁阱合成器",
+      "en": "Positron & Antimatter Penning-Trap Plant",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_mini_acc",
+        "e4_antimatter"
+      ],
+      "techLabel": "反物质工业 · 正电子磁约束捕获",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        23.6,
+        19.6
+      ],
+      "dynamicHooks": [
+        "antimatter_trap/core"
+      ],
+      "desc": "对应 e4_mini_acc / e4_antimatter：尾波场激光直线加速器注入高耸透明潘宁超导磁阱塔，内部悬浮紫粉发光反物质球核。",
+      "files": {
+        "sculta": "sculta/fut_mini_antimatter_collider.sculta",
+        "lod0": "models/lod0/fut_mini_antimatter_collider.glb",
+        "lod1": "models/lod1/fut_mini_antimatter_collider.glb",
+        "lod2": "models/lod2/fut_mini_antimatter_collider.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2364,
+        "lod1Tris": 746,
+        "lod2Tris": 462,
+        "lod1ReductionPct": 68.4,
+        "lod2ReductionPct": 80.5,
+        "entityNodes": 64,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 65.5
+      }
+    },
+    {
+      "index": 15,
+      "id": "fut_em_rail_ejector",
+      "era": "era4",
+      "name": "戴森云电磁轨道太阳帆弹射器",
+      "en": "DSP EM-Rail Solar-Sail Mass-Driver Ejector",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_dyson_sail"
+      ],
+      "techLabel": "戴森工程 · 电磁轨道弹射炮",
+      "roleId": "r41_megastruct",
+      "footprint": [
+        21.6,
+        21.6
+      ],
+      "dynamicHooks": [
+        "em_ejector/turret_yoke",
+        "em_ejector/rail_barrel"
+      ],
+      "desc": "致敬《戴森球计划》核心地标：全向方位转台与双耳轴支座托举42°仰角19m双轨七磁轭电磁质量投射炮，膛内待发金箔太阳帆。",
+      "files": {
+        "sculta": "sculta/fut_em_rail_ejector.sculta",
+        "lod0": "models/lod0/fut_em_rail_ejector.glb",
+        "lod1": "models/lod1/fut_em_rail_ejector.glb",
+        "lod2": "models/lod2/fut_em_rail_ejector.glb",
+        "preview": "previews/fut_em_rail_ejector.png"
+      },
+      "lod": {
+        "lod0Tris": 1612,
+        "lod1Tris": 542,
+        "lod2Tris": 292,
+        "lod1ReductionPct": 66.4,
+        "lod2ReductionPct": 81.9,
+        "entityNodes": 39,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 59.2
+      }
+    },
+    {
+      "index": 16,
+      "id": "fut_vertical_launch_silo",
+      "era": "era4",
+      "name": "戴森球组件垂直火箭发射井",
+      "en": "DSP Vertical Launching Silo & Carrier Rocket",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_dyson_swarm",
+        "e4_dyson_sphere"
+      ],
+      "techLabel": "戴森工程 · 运载火箭垂直发射",
+      "roleId": "r41_megastruct",
+      "footprint": [
+        22.8,
+        22.8
+      ],
+      "dynamicHooks": [
+        "dyson_silo/carrier_rocket"
+      ],
+      "desc": "致敬《戴森球计划》垂直发射井：六角装甲导流井座与三座脐带勤务塔环抱24m可回收栅格翼戴森框架重型运载火箭。",
+      "files": {
+        "sculta": "sculta/fut_vertical_launch_silo.sculta",
+        "lod0": "models/lod0/fut_vertical_launch_silo.glb",
+        "lod1": "models/lod1/fut_vertical_launch_silo.glb",
+        "lod2": "models/lod2/fut_vertical_launch_silo.glb",
+        "preview": "previews/fut_vertical_launch_silo.png"
+      },
+      "lod": {
+        "lod0Tris": 2604,
+        "lod1Tris": 774,
+        "lod2Tris": 368,
+        "lod1ReductionPct": 70.3,
+        "lod2ReductionPct": 85.9,
+        "entityNodes": 52,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 80.0
+      }
+    },
+    {
+      "index": 17,
+      "id": "fut_vacuum_radiator_array",
+      "era": "era4",
+      "name": "深空巨型石墨烯热辐射阵列",
+      "en": "Megawatt Graphene Thermal Radiator Array",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_graphene",
+        "e4_fusion_power"
+      ],
+      "techLabel": "热控设施 · 兆瓦级真空散热翼",
+      "roleId": "r41_megastruct",
+      "footprint": [
+        25.6,
+        15.6
+      ],
+      "dynamicHooks": [
+        "radiator_array/wings"
+      ],
+      "desc": "参考《IXION》太空散热翼：中央换热母管耸立三对展开式暗红石墨烯高温辐射帆翼与橙光热管支路。",
+      "files": {
+        "sculta": "sculta/fut_vacuum_radiator_array.sculta",
+        "lod0": "models/lod0/fut_vacuum_radiator_array.glb",
+        "lod1": "models/lod1/fut_vacuum_radiator_array.glb",
+        "lod2": "models/lod2/fut_vacuum_radiator_array.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2508,
+        "lod1Tris": 854,
+        "lod2Tris": 544,
+        "lod1ReductionPct": 65.9,
+        "lod2ReductionPct": 78.3,
+        "entityNodes": 100,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 57.5
+      }
+    },
+    {
+      "index": 18,
+      "id": "fut_interstellar_logistics_tower",
+      "era": "era4",
+      "name": "自动化星际物流塔（带运输船）",
+      "en": "DSP Interstellar Logistics Station Tower",
+      "category": "fut_industry",
+      "techIds": [
+        "e4_swarm",
+        "e4_rt_super"
+      ],
+      "techLabel": "星际物流 · 行星际货运中枢",
+      "roleId": "r42_astronaut",
+      "footprint": [
+        23.2,
+        23.2
+      ],
+      "dynamicHooks": [
+        "ils_tower/vessels"
+      ],
+      "desc": "致敬《戴森球计划》星际物流塔：底层四路磁悬浮货物收发港，42m三柱超导感应充电高塔顶部环泊3艘星际物流运输船。",
+      "files": {
+        "sculta": "sculta/fut_interstellar_logistics_tower.sculta",
+        "lod0": "models/lod0/fut_interstellar_logistics_tower.glb",
+        "lod1": "models/lod1/fut_interstellar_logistics_tower.glb",
+        "lod2": "models/lod2/fut_interstellar_logistics_tower.glb",
+        "preview": "previews/fut_interstellar_logistics_tower.png"
+      },
+      "lod": {
+        "lod0Tris": 2264,
+        "lod1Tris": 706,
+        "lod2Tris": 406,
+        "lod1ReductionPct": 68.8,
+        "lod2ReductionPct": 82.1,
+        "entityNodes": 51,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 64.8
+      }
+    },
+    {
+      "index": 19,
+      "id": "fut_pipe_maglev_straight",
+      "era": "era4",
+      "name": "超导无接触磁悬浮物流轨(直段)",
+      "en": "Contactless Superconducting Maglev Rail",
+      "category": "fut_pipeline",
+      "techIds": [
+        "e4_rt_super"
+      ],
+      "techLabel": "四代物流 · 迈斯纳悬浮导轨",
+      "roleId": "r40_nano_eng",
+      "footprint": [
+        8.0,
+        2.1
+      ],
+      "dynamicHooks": [
+        "maglev_rail/hover_sled"
+      ],
+      "desc": "钛白护边与碳黑直线电机定子床嵌双道青光超导悬浮线圈，磁浮载物托盘无接触悬空0.16m高速滑行。",
+      "files": {
+        "sculta": "sculta/fut_pipe_maglev_straight.sculta",
+        "lod0": "models/lod0/fut_pipe_maglev_straight.glb",
+        "lod1": "models/lod1/fut_pipe_maglev_straight.glb",
+        "lod2": "models/lod2/fut_pipe_maglev_straight.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 432,
+        "lod1Tris": 108,
+        "lod2Tris": 58,
+        "lod1ReductionPct": 75.0,
+        "lod2ReductionPct": 86.6,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 15.4
+      }
+    },
+    {
+      "index": 20,
+      "id": "fut_pipe_maglev_curve",
+      "era": "era4",
+      "name": "90°超导无接触磁悬浮弯轨",
+      "en": "90-Degree Superconducting Maglev Curve",
+      "category": "fut_pipeline",
+      "techIds": [
+        "e4_rt_super"
+      ],
+      "techLabel": "四代物流 · 磁悬浮转向弯道",
+      "roleId": "r40_nano_eng",
+      "footprint": [
+        5.2,
+        5.2
+      ],
+      "dynamicHooks": [
+        "maglev_curve/coils"
+      ],
+      "desc": "90度弧形超导矢量导向磁悬浮轨道，内嵌紫铜同步定子母排与双侧青光磁约束导轨。",
+      "files": {
+        "sculta": "sculta/fut_pipe_maglev_curve.sculta",
+        "lod0": "models/lod0/fut_pipe_maglev_curve.glb",
+        "lod1": "models/lod1/fut_pipe_maglev_curve.glb",
+        "lod2": "models/lod2/fut_pipe_maglev_curve.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1068,
+        "lod1Tris": 256,
+        "lod2Tris": 118,
+        "lod1ReductionPct": 76.0,
+        "lod2ReductionPct": 89.0,
+        "entityNodes": 31,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 29.6
+      }
+    },
+    {
+      "index": 21,
+      "id": "fut_pipe_maglev_splitter",
+      "era": "era4",
+      "name": "量子磁悬浮分流/合流门",
+      "en": "Quantum Maglev 2-to-2 Diverter Gate",
+      "category": "fut_pipeline",
+      "techIds": [
+        "e3_quantum",
+        "e4_rt_super"
+      ],
+      "techLabel": "四代物流 · 电磁矢量分流器",
+      "roleId": "r44_quantum_tech",
+      "footprint": [
+        4.5,
+        4.5
+      ],
+      "dynamicHooks": [
+        "maglev_splitter/leds"
+      ],
+      "desc": "双进双出无机械磨损电磁偏转分流门，顶部蓝玻天窗内露双超导矢量线圈，两侧配青/琥珀流向灯条。",
+      "files": {
+        "sculta": "sculta/fut_pipe_maglev_splitter.sculta",
+        "lod0": "models/lod0/fut_pipe_maglev_splitter.glb",
+        "lod1": "models/lod1/fut_pipe_maglev_splitter.glb",
+        "lod2": "models/lod2/fut_pipe_maglev_splitter.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1080,
+        "lod1Tris": 238,
+        "lod2Tris": 104,
+        "lod1ReductionPct": 78.0,
+        "lod2ReductionPct": 90.4,
+        "entityNodes": 28,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 32.7
+      }
+    },
+    {
+      "index": 22,
+      "id": "fut_pipe_plasma_straight",
+      "era": "era4",
+      "name": "磁约束透明等离子能量管(直段)",
+      "en": "Magnetic-Confinement Transparent Plasma Pipe",
+      "category": "fut_pipeline",
+      "techIds": [
+        "e4_fusion_power",
+        "e4_antimatter"
+      ],
+      "techLabel": "四代管网 · 磁约束发光导管",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        8.0,
+        1.4
+      ],
+      "dynamicHooks": [
+        "plasma_pipe/conduit"
+      ],
+      "desc": "高硼硅真空透明外管内悬浮紫粉/电青发光等离子体束流，外箍五道暗色亥姆霍兹超导箍缩磁环。",
+      "files": {
+        "sculta": "sculta/fut_pipe_plasma_straight.sculta",
+        "lod0": "models/lod0/fut_pipe_plasma_straight.glb",
+        "lod1": "models/lod1/fut_pipe_plasma_straight.glb",
+        "lod2": "models/lod2/fut_pipe_plasma_straight.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 532,
+        "lod1Tris": 176,
+        "lod2Tris": 110,
+        "lod1ReductionPct": 66.9,
+        "lod2ReductionPct": 79.3,
+        "entityNodes": 15,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 17.1
+      }
+    },
+    {
+      "index": 23,
+      "id": "fut_pipe_plasma_elbow",
+      "era": "era4",
+      "name": "90°磁偏转透明等离子弯管",
+      "en": "90-Degree Magnetic-Confinement Plasma Elbow",
+      "category": "fut_pipeline",
+      "techIds": [
+        "e4_fusion_power"
+      ],
+      "techLabel": "四代管网 · 磁偏转弯头",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        3.6,
+        3.6
+      ],
+      "dynamicHooks": [
+        "plasma_elbow/knuckle"
+      ],
+      "desc": "配备球形超导偏转磁节与发光环的90度透明磁约束等离子体/极低温流体转向管。",
+      "files": {
+        "sculta": "sculta/fut_pipe_plasma_elbow.sculta",
+        "lod0": "models/lod0/fut_pipe_plasma_elbow.glb",
+        "lod1": "models/lod1/fut_pipe_plasma_elbow.glb",
+        "lod2": "models/lod2/fut_pipe_plasma_elbow.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1320,
+        "lod1Tris": 318,
+        "lod2Tris": 162,
+        "lod1ReductionPct": 75.9,
+        "lod2ReductionPct": 87.7,
+        "entityNodes": 16,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 38.0
+      }
+    },
+    {
+      "index": 24,
+      "id": "fut_pipe_manifold_rack",
+      "era": "era4",
+      "name": "双层六色磁约束等离子架空管廊",
+      "en": "Overhead 6-Color Plasma Conduit Bridge",
+      "category": "fut_pipeline",
+      "techIds": [
+        "e4_fusion_power",
+        "e4_antimatter"
+      ],
+      "techLabel": "四代管网 · 六介质跨路管桥",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        10.0,
+        5.4
+      ],
+      "dynamicHooks": [
+        "plasma_rack/conduits"
+      ],
+      "desc": "双层钛白龙门架空管桥并行承载氦-3(冰蓝)、氘氚(电青)、反物质(紫粉)、QGP等离子(金珀)、纳米胶体(翠银)、SF6(暖橙)六路发光导管。",
+      "files": {
+        "sculta": "sculta/fut_pipe_manifold_rack.sculta",
+        "lod0": "models/lod0/fut_pipe_manifold_rack.glb",
+        "lod1": "models/lod1/fut_pipe_manifold_rack.glb",
+        "lod2": "models/lod2/fut_pipe_manifold_rack.glb",
+        "preview": "previews/fut_pipe_manifold_rack.png"
+      },
+      "lod": {
+        "lod0Tris": 2384,
+        "lod1Tris": 824,
+        "lod2Tris": 516,
+        "lod1ReductionPct": 65.4,
+        "lod2ReductionPct": 78.4,
+        "entityNodes": 60,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 38.8
+      }
+    },
+    {
+      "index": 25,
+      "id": "won_e4_space_elevator",
+      "era": "era4",
+      "name": "奇观 · 太空电梯赤道基座与天梯塔",
+      "en": "Equatorial Space Elevator & CNT Tether",
+      "category": "fut_wonder",
+      "techIds": [
+        "e4_space_elevator",
+        "e4_graphene"
+      ],
+      "techLabel": "终极奇观 · 地轨同步天梯",
+      "roleId": "r41_megastruct",
+      "footprint": [
+        44.8,
+        44.8
+      ],
+      "dynamicHooks": [
+        "elevator/climber_pod",
+        "elevator/focus_rings"
+      ],
+      "desc": "对应 e4_space_elevator：六飞扶壁钛白锚定要塞、三层电磁聚能导环、直刺云霄116m多股碳纳米管编织缆索与半空双层轨道爬升舱。",
+      "files": {
+        "sculta": "sculta/won_e4_space_elevator.sculta",
+        "lod0": "models/lod0/won_e4_space_elevator.glb",
+        "lod1": "models/lod1/won_e4_space_elevator.glb",
+        "lod2": "models/lod2/won_e4_space_elevator.glb",
+        "preview": "previews/won_e4_space_elevator.png"
+      },
+      "lod": {
+        "lod0Tris": 4028,
+        "lod1Tris": 1214,
+        "lod2Tris": 634,
+        "lod1ReductionPct": 69.9,
+        "lod2ReductionPct": 84.3,
+        "entityNodes": 77,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 112.3
+      }
+    },
+    {
+      "index": 26,
+      "id": "won_e4_dyson_hub",
+      "era": "era4",
+      "name": "奇观 · 戴森球能量枢纽与人造恒星",
+      "en": "Dyson Sphere Shell & Ray-Receiver Wonder",
+      "category": "fut_wonder",
+      "techIds": [
+        "e4_dyson_sphere",
+        "e4_dyson_swarm"
+      ],
+      "techLabel": "终极奇观 · 恒星级戴森巨构",
+      "roleId": "r41_megastruct",
+      "footprint": [
+        42.8,
+        42.8
+      ],
+      "dynamicHooks": [
+        "dyson_hub/dyson_shell",
+        "dyson_hub/star_core"
+      ],
+      "desc": "对应 e4_dyson_sphere /《戴森球计划》：八瓣镀金抛物面接收阵列与四道磁约束巨拱托举炽热人造恒星及外层二十面体金黑戴森球壳。",
+      "files": {
+        "sculta": "sculta/won_e4_dyson_hub.sculta",
+        "lod0": "models/lod0/won_e4_dyson_hub.glb",
+        "lod1": "models/lod1/won_e4_dyson_hub.glb",
+        "lod2": "models/lod2/won_e4_dyson_hub.glb",
+        "preview": "previews/won_e4_dyson_hub.png"
+      },
+      "lod": {
+        "lod0Tris": 5916,
+        "lod1Tris": 1462,
+        "lod2Tris": 646,
+        "lod1ReductionPct": 75.3,
+        "lod2ReductionPct": 89.1,
+        "entityNodes": 55,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 146.7
+      }
+    },
+    {
+      "index": 27,
+      "id": "won_e4_laplace_nexus",
+      "era": "era4",
+      "name": "奇观 · 拉普拉斯超算脑与信息虫洞",
+      "en": "Laplace Quantum Brain & Info-Wormhole",
+      "category": "fut_wonder",
+      "techIds": [
+        "e4_info_wormhole",
+        "e4_silicon_life"
+      ],
+      "techLabel": "终极奇观 · 行星级俄罗斯套娃脑",
+      "roleId": "r47_silicon_asc",
+      "footprint": [
+        38.8,
+        38.8
+      ],
+      "dynamicHooks": [
+        "laplace/wormhole_rings"
+      ],
+      "desc": "对应 e4_info_wormhole / e4_silicon_life：八座内倾黑曜石金脉量子刀片巨碑合围极低温液氦池，中央悬浮紫光信息虫洞与三轴金环。",
+      "files": {
+        "sculta": "sculta/won_e4_laplace_nexus.sculta",
+        "lod0": "models/lod0/won_e4_laplace_nexus.glb",
+        "lod1": "models/lod1/won_e4_laplace_nexus.glb",
+        "lod2": "models/lod2/won_e4_laplace_nexus.glb",
+        "preview": "previews/won_e4_laplace_nexus.png"
+      },
+      "lod": {
+        "lod0Tris": 6296,
+        "lod1Tris": 1416,
+        "lod2Tris": 562,
+        "lod1ReductionPct": 77.5,
+        "lod2ReductionPct": 91.1,
+        "entityNodes": 47,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 131.3
+      }
+    },
+    {
+      "index": 28,
+      "id": "won_e4_equatorial_eden_ring",
+      "era": "era4",
+      "name": "奇观 · 赤道轨道星环与伊甸园巨构",
+      "en": "Equatorial Ringworld & Project Eden",
+      "category": "fut_wonder",
+      "techIds": [
+        "e4_eden",
+        "e4_terra_bio"
+      ],
+      "techLabel": "终极奇观 · 科技树通关伊甸星环",
+      "roleId": "r48_eden_citizen",
+      "footprint": [
+        44.4,
+        44.4
+      ],
+      "dynamicHooks": [
+        "eden_ring/orbital_ring",
+        "eden_ring/eden_planet"
+      ],
+      "desc": "对应科技树终极节点 e4_eden /《群星》《IXION》：34m赤道轨道环形世界（内侧翠绿生态陆地）通过6条太空电梯辐条环抱蔚蓝伊甸母星。",
+      "files": {
+        "sculta": "sculta/won_e4_equatorial_eden_ring.sculta",
+        "lod0": "models/lod0/won_e4_equatorial_eden_ring.glb",
+        "lod1": "models/lod1/won_e4_equatorial_eden_ring.glb",
+        "lod2": "models/lod2/won_e4_equatorial_eden_ring.glb",
+        "preview": "previews/won_e4_equatorial_eden_ring.png"
+      },
+      "lod": {
+        "lod0Tris": 5972,
+        "lod1Tris": 1362,
+        "lod2Tris": 486,
+        "lod1ReductionPct": 77.2,
+        "lod2ReductionPct": 91.9,
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 124.2
+      }
+    },
+    {
+      "index": 29,
+      "id": "won_e4_l1_magnetic_shield",
+      "era": "era4",
+      "name": "奇观 · L1 行星磁盾偶极发生器",
+      "en": "L1 Lagrange Planetary Magnetic Shield",
+      "category": "fut_wonder",
+      "techIds": [
+        "e4_l1_shield",
+        "e4_rt_super"
+      ],
+      "techLabel": "终极奇观 · 行星级人造磁层盾",
+      "roleId": "r45_terraformer",
+      "footprint": [
+        40.4,
+        40.4
+      ],
+      "dynamicHooks": [
+        "l1_shield/gyro_rings"
+      ],
+      "desc": "对应 e4_l1_shield：四翼深空量子光伏阵列与四座万向支座托举三层正交旋转超导偶极巨环，核心迸发抵御太阳风的青蓝磁盾等离子核。",
+      "files": {
+        "sculta": "sculta/won_e4_l1_magnetic_shield.sculta",
+        "lod0": "models/lod0/won_e4_l1_magnetic_shield.glb",
+        "lod1": "models/lod1/won_e4_l1_magnetic_shield.glb",
+        "lod2": "models/lod2/won_e4_l1_magnetic_shield.glb",
+        "preview": "previews/won_e4_l1_magnetic_shield.png"
+      },
+      "lod": {
+        "lod0Tris": 5380,
+        "lod1Tris": 1170,
+        "lod2Tris": 376,
+        "lod1ReductionPct": 78.3,
+        "lod2ReductionPct": 93.0,
+        "entityNodes": 30,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 112.0
+      }
+    },
+    {
+      "index": 30,
+      "id": "mil_e4_hover_railgun_tank",
+      "era": "era4",
+      "name": "反重力悬浮双联电磁重型坦克",
+      "en": "Anti-Gravity Hover Dual-Railgun Tank",
+      "category": "fut_military",
+      "techIds": [
+        "e4_rt_super",
+        "e4_poly_mat"
+      ],
+      "techLabel": "行星兵推 · 悬浮电磁主战坦克",
+      "roleId": "r46_warp_captain",
+      "footprint": [
+        4.8,
+        10.8
+      ],
+      "dynamicHooks": [
+        "hover_tank/turret",
+        "hover_tank/twin_railgun",
+        "hover_tank/hover_pods"
+      ],
+      "desc": "四具青光矢量反重力浮空荚舱离地0.48m无接触悬浮，流线钛白复合倾斜装甲、紫铜超容尾舱、激光主动防御球与双联电磁轨道主炮。",
+      "files": {
+        "sculta": "sculta/mil_e4_hover_railgun_tank.sculta",
+        "lod0": "models/lod0/mil_e4_hover_railgun_tank.glb",
+        "lod1": "models/lod1/mil_e4_hover_railgun_tank.glb",
+        "lod2": "models/lod2/mil_e4_hover_railgun_tank.glb",
+        "preview": "previews/mil_e4_hover_railgun_tank.png"
+      },
+      "lod": {
+        "lod0Tris": 2284,
+        "lod1Tris": 742,
+        "lod2Tris": 486,
+        "lod1ReductionPct": 67.5,
+        "lod2ReductionPct": 78.7,
+        "entityNodes": 52,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 54.9
+      }
+    },
+    {
+      "index": 31,
+      "id": "mil_e4_orbital_defense_tower",
+      "era": "era4",
+      "name": "近地轨道粒子束与激光防御塔",
+      "en": "Surface-to-Orbit Particle-Beam Bastion",
+      "category": "fut_military",
+      "techIds": [
+        "e4_giant_acc",
+        "e3_x_crack"
+      ],
+      "techLabel": "行星防空 · 对轨粒子束巨炮",
+      "roleId": "r46_warp_captain",
+      "footprint": [
+        16.4,
+        16.4
+      ],
+      "dynamicHooks": [
+        "orbital_tower/azimuth_mount",
+        "orbital_tower/particle_cannon"
+      ],
+      "desc": "六角超容基座配三翼石墨烯散热鳍片，全向双耳轴炮塔托举52°仰角五道紫铜聚焦磁环同步辐射粒子束/X射线激光巨炮。",
+      "files": {
+        "sculta": "sculta/mil_e4_orbital_defense_tower.sculta",
+        "lod0": "models/lod0/mil_e4_orbital_defense_tower.glb",
+        "lod1": "models/lod1/mil_e4_orbital_defense_tower.glb",
+        "lod2": "models/lod2/mil_e4_orbital_defense_tower.glb",
+        "preview": "previews/mil_e4_orbital_defense_tower.png"
+      },
+      "lod": {
+        "lod0Tris": 1096,
+        "lod1Tris": 412,
+        "lod2Tris": 222,
+        "lod1ReductionPct": 62.4,
+        "lod2ReductionPct": 79.7,
+        "entityNodes": 38,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 44.0
+      }
+    },
+    {
+      "index": 32,
+      "id": "mil_e4_hypersonic_fighter",
+      "era": "era4",
+      "name": "高超音速乘波体空天截击战机",
+      "en": "Mach-12 Hypersonic Aerospace Interceptor",
+      "category": "fut_military",
+      "techIds": [
+        "e4_fusion_power",
+        "e4_poly_mat"
+      ],
+      "techLabel": "空天兵推 · 跨大气层制空战机",
+      "roleId": "r42_astronaut",
+      "footprint": [
+        13.0,
+        18.0
+      ],
+      "dynamicHooks": [
+        "hypersonic/gear",
+        "hypersonic/ordnance"
+      ],
+      "desc": "黑碳热防护乘波体尖锐前缘+钛白升力体机身、镀金等离子防护座舱、65°曲柄箭形三角翼配下折翼尖、腹部超燃冲压道与二维聚变喷口。",
+      "files": {
+        "sculta": "sculta/mil_e4_hypersonic_fighter.sculta",
+        "lod0": "models/lod0/mil_e4_hypersonic_fighter.glb",
+        "lod1": "models/lod1/mil_e4_hypersonic_fighter.glb",
+        "lod2": "models/lod2/mil_e4_hypersonic_fighter.glb",
+        "preview": "previews/mil_e4_hypersonic_fighter.png"
+      },
+      "lod": {
+        "lod0Tris": 1476,
+        "lod1Tris": 396,
+        "lod2Tris": 208,
+        "lod1ReductionPct": 73.2,
+        "lod2ReductionPct": 85.9,
+        "entityNodes": 36,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 48.3
+      }
+    },
+    {
+      "index": 33,
+      "id": "mil_e4_armed_dropship",
+      "era": "era4",
+      "name": "大气层内外四倾转重装突击艇",
+      "en": "Quad-Tilt-Fusion Orbital Assault Dropship",
+      "category": "fut_military",
+      "techIds": [
+        "e4_swarm",
+        "e4_fusion_power"
+      ],
+      "techLabel": "轨道兵推 · 两栖重装登陆穿梭机",
+      "roleId": "r42_astronaut",
+      "footprint": [
+        15.0,
+        17.0
+      ],
+      "dynamicHooks": [
+        "dropship/tilt_engines",
+        "dropship/chin_turret"
+      ],
+      "desc": "配备四具可倾转青光聚变涵道推进荚舱、机鼻旋转等离子加特林炮塔、短翼微型导弹巢与尾部装甲登陆跳板的全天候突击穿梭机。",
+      "files": {
+        "sculta": "sculta/mil_e4_armed_dropship.sculta",
+        "lod0": "models/lod0/mil_e4_armed_dropship.glb",
+        "lod1": "models/lod1/mil_e4_armed_dropship.glb",
+        "lod2": "models/lod2/mil_e4_armed_dropship.glb",
+        "preview": "previews/mil_e4_armed_dropship.png"
+      },
+      "lod": {
+        "lod0Tris": 1880,
+        "lod1Tris": 574,
+        "lod2Tris": 314,
+        "lod1ReductionPct": 69.5,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 37,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 43.3
+      }
+    },
+    {
+      "index": 34,
+      "id": "mil_e4_neutron_sheath_shuttle",
+      "era": "era4",
+      "name": "强相互作用中子护套水滴穿梭舰",
+      "en": "Strong-Interaction Neutron-Sheath Droplet",
+      "category": "fut_military",
+      "techIds": [
+        "e4_droplet",
+        "e4_qgp"
+      ],
+      "techLabel": "终极兵推 · 镜面水滴强互作用舰",
+      "roleId": "r46_warp_captain",
+      "footprint": [
+        6.8,
+        20.8
+      ],
+      "dynamicHooks": [
+        "droplet/plasma_rings",
+        "droplet/mirror_hull"
+      ],
+      "desc": "严格还原科技树 e4_droplet（中子护套水滴穿梭机）：100%全反射液态铬镜面无缝水滴曲线船体悬空浮于电磁底座，尾部环绕双道无接触蓝紫等离子推进光环。",
+      "files": {
+        "sculta": "sculta/mil_e4_neutron_sheath_shuttle.sculta",
+        "lod0": "models/lod0/mil_e4_neutron_sheath_shuttle.glb",
+        "lod1": "models/lod1/mil_e4_neutron_sheath_shuttle.glb",
+        "lod2": "models/lod2/mil_e4_neutron_sheath_shuttle.glb",
+        "preview": "previews/mil_e4_neutron_sheath_shuttle.png"
+      },
+      "lod": {
+        "lod0Tris": 9016,
+        "lod1Tris": 1730,
+        "lod2Tris": 506,
+        "lod1ReductionPct": 80.8,
+        "lod2ReductionPct": 94.4,
+        "entityNodes": 26,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 65.2
+      }
+    },
+    {
+      "index": 35,
+      "id": "mil_e4_interstellar_frigate",
+      "era": "era4",
+      "name": "行星际轴向电磁主炮护卫舰",
+      "en": "Interstellar Spinal-Railgun Escort Frigate",
+      "category": "fut_military",
+      "techIds": [
+        "e4_fusion_power",
+        "e4_rt_super"
+      ],
+      "techLabel": "星际兵推 · 远征主力护卫舰",
+      "roleId": "r46_warp_captain",
+      "footprint": [
+        10.8,
+        36.0
+      ],
+      "dynamicHooks": [
+        "frigate/dorsal_turrets",
+        "frigate/drives"
+      ],
+      "desc": "参考《IXION》《X4》硬科幻战舰：双颚分叉轴向14m青光重型质量投射主炮舰首、装甲舰桥、两座双联近防炮塔、四翼石墨烯散热帆与三台巨型聚变火炬钟形喷口。",
+      "files": {
+        "sculta": "sculta/mil_e4_interstellar_frigate.sculta",
+        "lod0": "models/lod0/mil_e4_interstellar_frigate.glb",
+        "lod1": "models/lod1/mil_e4_interstellar_frigate.glb",
+        "lod2": "models/lod2/mil_e4_interstellar_frigate.glb",
+        "preview": "previews/mil_e4_interstellar_frigate.png"
+      },
+      "lod": {
+        "lod0Tris": 2204,
+        "lod1Tris": 626,
+        "lod2Tris": 355,
+        "lod1ReductionPct": 71.6,
+        "lod2ReductionPct": 83.9,
+        "entityNodes": 50,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 47.4
+      }
+    },
+    {
+      "index": 36,
+      "id": "mil_e4_alcubierre_warp_ship",
+      "era": "era4",
+      "name": "阿库别瑞双环负能量曲率星舰",
+      "en": "Alcubierre Twin-Ring FTL Warp Starship",
+      "category": "fut_military",
+      "techIds": [
+        "e4_warp",
+        "e4_antimatter"
+      ],
+      "techLabel": "星际兵推 · 超光速曲率旗舰",
+      "roleId": "r46_warp_captain",
+      "footprint": [
+        18.5,
+        42.0
+      ],
+      "dynamicHooks": [
+        "warp_ship/warp_rings",
+        "warp_ship/fuel_pods"
+      ],
+      "desc": "严格对应 e4_warp / NASA IXS Enterprise 构型：镀金微陨石偏转盾舰首、流线钛白指令舱与6组金球反物质燃料荚，对称悬浮于两道16.8m直径紫青奇异物质负能量曲率巨环中央！",
+      "files": {
+        "sculta": "sculta/mil_e4_alcubierre_warp_ship.sculta",
+        "lod0": "models/lod0/mil_e4_alcubierre_warp_ship.glb",
+        "lod1": "models/lod1/mil_e4_alcubierre_warp_ship.glb",
+        "lod2": "models/lod2/mil_e4_alcubierre_warp_ship.glb",
+        "preview": "previews/mil_e4_alcubierre_warp_ship.png"
+      },
+      "lod": {
+        "lod0Tris": 8776,
+        "lod1Tris": 1882,
+        "lod2Tris": 732,
+        "lod1ReductionPct": 78.6,
+        "lod2ReductionPct": 91.7,
+        "entityNodes": 58,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 109.1
+      }
+    },
+    {
+      "index": 37,
+      "id": "res_e4_cnt_graphene",
+      "era": "era4",
+      "name": "碳纳米管卷材与单晶石墨烯",
+      "en": "CNT Spools & Graphene Lattice",
+      "category": "fut_product",
+      "techIds": [
+        "e4_graphene"
+      ],
+      "techLabel": "四代材料 · 纳米碳材",
+      "roleId": "r40_nano_eng",
+      "footprint": [
+        1.85,
+        1.55
+      ],
+      "dynamicHooks": [
+        "res_cnt/spools"
+      ],
+      "desc": "对应 cnt / graphene：双钛白法兰碳纳米管缆索线轴搭配透明真空夹具内的六方石墨烯晶格薄片。",
+      "files": {
+        "sculta": "sculta/res_e4_cnt_graphene.sculta",
+        "lod0": "models/lod0/res_e4_cnt_graphene.glb",
+        "lod1": "models/lod1/res_e4_cnt_graphene.glb",
+        "lod2": "models/lod2/res_e4_cnt_graphene.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1140,
+        "lod1Tris": 362,
+        "lod2Tris": 178,
+        "lod1ReductionPct": 68.2,
+        "lod2ReductionPct": 84.4,
+        "entityNodes": 27,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 28.9
+      }
+    },
+    {
+      "index": 38,
+      "id": "res_e4_polymer_composite",
+      "era": "era4",
+      "name": "超材料复合装甲板与蜂窝芯",
+      "en": "Metamaterial Composite Armor Rack",
+      "category": "fut_product",
+      "techIds": [
+        "e4_poly_mat"
+      ],
+      "techLabel": "四代材料 · 超分子装甲",
+      "roleId": "r40_nano_eng",
+      "footprint": [
+        1.85,
+        1.5
+      ],
+      "dynamicHooks": [
+        "res_polymat/plates"
+      ],
+      "desc": "对应 poly_mat：运输托架上斜列三层钛白复合外壳、金箔超材料蜂窝吸能芯与青光传感器边条。",
+      "files": {
+        "sculta": "sculta/res_e4_polymer_composite.sculta",
+        "lod0": "models/lod0/res_e4_polymer_composite.glb",
+        "lod1": "models/lod1/res_e4_polymer_composite.glb",
+        "lod2": "models/lod2/res_e4_polymer_composite.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 252,
+        "lod1Tris": 60,
+        "lod2Tris": 42,
+        "lod1ReductionPct": 76.2,
+        "lod2ReductionPct": 83.3,
+        "entityNodes": 21,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 17.7
+      }
+    },
+    {
+      "index": 39,
+      "id": "res_e4_supercond_coil",
+      "era": "era4",
+      "name": "常温超导磁悬浮环形线圈",
+      "en": "Room-Temp Superconducting Floating Coil",
+      "category": "fut_product",
+      "techIds": [
+        "e4_rt_super",
+        "e4_superheavy"
+      ],
+      "techLabel": "四代超导 · 迈斯纳自悬浮",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        1.96,
+        1.96
+      ],
+      "dynamicHooks": [
+        "res_supercond/floating_coil"
+      ],
+      "desc": "对应 rt_super / superheavy：紫铜铌钛超导环形螺线管凭借迈斯纳效应无接触悬浮于底座青光磁环上方。",
+      "files": {
+        "sculta": "sculta/res_e4_supercond_coil.sculta",
+        "lod0": "models/lod0/res_e4_supercond_coil.glb",
+        "lod1": "models/lod1/res_e4_supercond_coil.glb",
+        "lod2": "models/lod2/res_e4_supercond_coil.glb",
+        "preview": "previews/res_e4_supercond_coil.png"
+      },
+      "lod": {
+        "lod0Tris": 1568,
+        "lod1Tris": 440,
+        "lod2Tris": 252,
+        "lod1ReductionPct": 71.9,
+        "lod2ReductionPct": 83.9,
+        "entityNodes": 16,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 43.5
+      }
+    },
+    {
+      "index": 40,
+      "id": "res_e4_quantum_chip",
+      "era": "era4",
+      "name": "极低温拓扑量子芯片核心",
+      "en": "Topological Quantum & Photonic Chip",
+      "category": "fut_product",
+      "techIds": [
+        "e3_quantum"
+      ],
+      "techLabel": "四代算力 · 光子量子核心",
+      "roleId": "r44_quantum_tech",
+      "footprint": [
+        1.75,
+        1.75
+      ],
+      "dynamicHooks": [
+        "res_qchip/core"
+      ],
+      "desc": "对应 q_chip /《戴森球计划》量子芯片：镀金约瑟夫森引脚基板、四象限蓝宝石光波导阵列、青光量子阱与透明封装盖。",
+      "files": {
+        "sculta": "sculta/res_e4_quantum_chip.sculta",
+        "lod0": "models/lod0/res_e4_quantum_chip.glb",
+        "lod1": "models/lod1/res_e4_quantum_chip.glb",
+        "lod2": "models/lod2/res_e4_quantum_chip.glb",
+        "preview": "previews/res_e4_quantum_chip.png"
+      },
+      "lod": {
+        "lod0Tris": 724,
+        "lod1Tris": 378,
+        "lod2Tris": 334,
+        "lod1ReductionPct": 47.8,
+        "lod2ReductionPct": 53.9,
+        "entityNodes": 47,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 25.2
+      }
+    },
+    {
+      "index": 41,
+      "id": "res_e4_nanobot_capsule",
+      "era": "era4",
+      "name": "分子纳米机器人蜂群胶囊",
+      "en": "Molecular Nanobot Swarm Capsule",
+      "category": "fut_product",
+      "techIds": [
+        "e4_nanobot"
+      ],
+      "techLabel": "后稀缺 · 纳米重构蜂群",
+      "roleId": "r40_nano_eng",
+      "footprint": [
+        1.76,
+        1.76
+      ],
+      "dynamicHooks": [
+        "res_nanobot/swarm_core"
+      ],
+      "desc": "对应 nanobot：三联装甲拉杆锁固的高透密封舱，内部可见银翠色发光纳米机器人胶体螺旋涡流。",
+      "files": {
+        "sculta": "sculta/res_e4_nanobot_capsule.sculta",
+        "lod0": "models/lod0/res_e4_nanobot_capsule.glb",
+        "lod1": "models/lod1/res_e4_nanobot_capsule.glb",
+        "lod2": "models/lod2/res_e4_nanobot_capsule.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 764,
+        "lod1Tris": 224,
+        "lod2Tris": 126,
+        "lod1ReductionPct": 70.7,
+        "lod2ReductionPct": 83.5,
+        "entityNodes": 12,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 32.1
+      }
+    },
+    {
+      "index": 42,
+      "id": "res_e4_he3_deuterium_tank",
+      "era": "era4",
+      "name": "氦-3与氘氚极低温超导储罐",
+      "en": "Lunar He-3 & D-T Twin Cryo-Dewars",
+      "category": "fut_product",
+      "techIds": [
+        "e4_lunar_he3",
+        "e4_fusion_power"
+      ],
+      "techLabel": "聚变燃料 · 氦-3与重氢",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        1.9,
+        1.45
+      ],
+      "dynamicHooks": [
+        "res_he3_tank/dewars"
+      ],
+      "desc": "对应 he3 / deuterium：并排双极低温透明视窗杜瓦罐，左盛冰蓝液态氦-3、右盛电光青氘氚聚变燃料，顶配镀金超导阀桥。",
+      "files": {
+        "sculta": "sculta/res_e4_he3_deuterium_tank.sculta",
+        "lod0": "models/lod0/res_e4_he3_deuterium_tank.glb",
+        "lod1": "models/lod1/res_e4_he3_deuterium_tank.glb",
+        "lod2": "models/lod2/res_e4_he3_deuterium_tank.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1424,
+        "lod1Tris": 392,
+        "lod2Tris": 226,
+        "lod1ReductionPct": 72.5,
+        "lod2ReductionPct": 84.1,
+        "entityNodes": 24,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 37.3
+      }
+    },
+    {
+      "index": 43,
+      "id": "res_e4_antimatter_bottle",
+      "era": "era4",
+      "name": "反物质潘宁磁约束透明容器",
+      "en": "Penning Magnetic Antimatter Bottle",
+      "category": "fut_product",
+      "techIds": [
+        "e4_antimatter",
+        "e4_mini_acc"
+      ],
+      "techLabel": "反物质 · 真空悬浮约束瓶",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        1.84,
+        1.84
+      ],
+      "dynamicHooks": [
+        "res_antimatter/antimatter_core"
+      ],
+      "desc": "对应 antimatter /《戴森球计划》反物质燃料棒：上下紫铜超导磁极与高透真空腔内，无接触悬浮一颗紫粉发光反物质核与双磁环！",
+      "files": {
+        "sculta": "sculta/res_e4_antimatter_bottle.sculta",
+        "lod0": "models/lod0/res_e4_antimatter_bottle.glb",
+        "lod1": "models/lod1/res_e4_antimatter_bottle.glb",
+        "lod2": "models/lod2/res_e4_antimatter_bottle.glb",
+        "preview": "previews/res_e4_antimatter_bottle.png"
+      },
+      "lod": {
+        "lod0Tris": 3280,
+        "lod1Tris": 756,
+        "lod2Tris": 306,
+        "lod1ReductionPct": 77.0,
+        "lod2ReductionPct": 90.7,
+        "entityNodes": 20,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 72.7
+      }
+    },
+    {
+      "index": 44,
+      "id": "res_e4_solar_sail_pack",
+      "era": "era4",
+      "name": "戴森云金箔光子太阳帆模块",
+      "en": "Dyson Swarm Hexagonal Photon Sail",
+      "category": "fut_product",
+      "techIds": [
+        "e4_dyson_sail"
+      ],
+      "techLabel": "戴森工程 · 光子太阳帆",
+      "roleId": "r41_megastruct",
+      "footprint": [
+        2.1,
+        2.1
+      ],
+      "dynamicHooks": [
+        "res_sail/sail"
+      ],
+      "desc": "对应 solar_sail：金箔边框镶嵌深蓝量子点吸光帆面与中央琥珀激光回射核的六角形太阳帆单元。",
+      "files": {
+        "sculta": "sculta/res_e4_solar_sail_pack.sculta",
+        "lod0": "models/lod0/res_e4_solar_sail_pack.glb",
+        "lod1": "models/lod1/res_e4_solar_sail_pack.glb",
+        "lod2": "models/lod2/res_e4_solar_sail_pack.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 352,
+        "lod1Tris": 160,
+        "lod2Tris": 114,
+        "lod1ReductionPct": 54.5,
+        "lod2ReductionPct": 67.6,
+        "entityNodes": 8,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 22.0
+      }
+    },
+    {
+      "index": 45,
+      "id": "res_e4_dyson_frame_node",
+      "era": "era4",
+      "name": "戴森球二十面体碳纳米框架节",
+      "en": "Dyson Sphere Structural Frame Node",
+      "category": "fut_product",
+      "techIds": [
+        "e4_dyson_swarm",
+        "e4_dyson_sphere"
+      ],
+      "techLabel": "戴森工程 · 巨构骨架节点",
+      "roleId": "r41_megastruct",
+      "footprint": [
+        2.04,
+        2.04
+      ],
+      "dynamicHooks": [
+        "res_dyson_node/core"
+      ],
+      "desc": "对应 dyson_part：八顶点镀金对接球节、钛白碳纳米管三维空间桁架与中央青光能量中继核。",
+      "files": {
+        "sculta": "sculta/res_e4_dyson_frame_node.sculta",
+        "lod0": "models/lod0/res_e4_dyson_frame_node.glb",
+        "lod1": "models/lod1/res_e4_dyson_frame_node.glb",
+        "lod2": "models/lod2/res_e4_dyson_frame_node.glb",
+        "preview": "previews/res_e4_dyson_frame_node.png"
+      },
+      "lod": {
+        "lod0Tris": 2360,
+        "lod1Tris": 616,
+        "lod2Tris": 334,
+        "lod1ReductionPct": 73.9,
+        "lod2ReductionPct": 85.8,
+        "entityNodes": 33,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 31.6
+      }
+    },
+    {
+      "index": 46,
+      "id": "res_e4_strangelet_core",
+      "era": "era4",
+      "name": "夸克胶子与奇异子磁约束球",
+      "en": "Strangelet & QGP Containment Sphere",
+      "category": "fut_product",
+      "techIds": [
+        "e4_qgp",
+        "e4_giant_acc"
+      ],
+      "techLabel": "高能物质 · 奇异物质核",
+      "roleId": "r43_fusion_phys",
+      "footprint": [
+        1.9,
+        1.9
+      ],
+      "dynamicHooks": [
+        "res_strangelet/gimbals"
+      ],
+      "desc": "对应 qgp / strange /《戴森球计划》奇异物质：三轴正交超导磁环精密锁固高能金珀色夸克胶子奇异物质球。",
+      "files": {
+        "sculta": "sculta/res_e4_strangelet_core.sculta",
+        "lod0": "models/lod0/res_e4_strangelet_core.glb",
+        "lod1": "models/lod1/res_e4_strangelet_core.glb",
+        "lod2": "models/lod2/res_e4_strangelet_core.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2196,
+        "lod1Tris": 468,
+        "lod2Tris": 190,
+        "lod1ReductionPct": 78.7,
+        "lod2ReductionPct": 91.3,
+        "entityNodes": 9,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 51.8
+      }
+    },
+    {
+      "index": 47,
+      "id": "res_e4_warp_engine_core",
+      "era": "era4",
+      "name": "阿库别瑞负能量曲率泡核心",
+      "en": "Alcubierre Negative-Energy Warp Core",
+      "category": "fut_product",
+      "techIds": [
+        "e4_warp"
+      ],
+      "techLabel": "超光速 · 空间翘曲器",
+      "roleId": "r46_warp_captain",
+      "footprint": [
+        1.75,
+        1.95
+      ],
+      "dynamicHooks": [
+        "res_warp_core/rings"
+      ],
+      "desc": "对应 warp_core /《戴森球计划》空间翘曲器：镀金中轴串联紫光奇异物质奇点与前后双道青光卡西米尔负能量环。",
+      "files": {
+        "sculta": "sculta/res_e4_warp_engine_core.sculta",
+        "lod0": "models/lod0/res_e4_warp_engine_core.glb",
+        "lod1": "models/lod1/res_e4_warp_engine_core.glb",
+        "lod2": "models/lod2/res_e4_warp_engine_core.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2636,
+        "lod1Tris": 528,
+        "lod2Tris": 198,
+        "lod1ReductionPct": 80.0,
+        "lod2ReductionPct": 92.5,
+        "entityNodes": 19,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.2
+      }
+    },
+    {
+      "index": 48,
+      "id": "res_e4_info_wormhole_beacon",
+      "era": "era4",
+      "name": "信息虫洞量子纠缠引力透镜",
+      "en": "Info-Wormhole Beacon & Graviton Lens",
+      "category": "fut_product",
+      "techIds": [
+        "e4_info_wormhole"
+      ],
+      "techLabel": "超距通信 · 引力透镜信标",
+      "roleId": "r47_silicon_asc",
+      "footprint": [
+        1.9,
+        1.9
+      ],
+      "dynamicHooks": [
+        "res_wormhole/lens"
+      ],
+      "desc": "对应 wormhole_node /《戴森球计划》引力透镜：双凸高透引力晶体透镜环内嵌紫光微观可穿越信息虫洞奇点。",
+      "files": {
+        "sculta": "sculta/res_e4_info_wormhole_beacon.sculta",
+        "lod0": "models/lod0/res_e4_info_wormhole_beacon.glb",
+        "lod1": "models/lod1/res_e4_info_wormhole_beacon.glb",
+        "lod2": "models/lod2/res_e4_info_wormhole_beacon.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1464,
+        "lod1Tris": 330,
+        "lod2Tris": 156,
+        "lod1ReductionPct": 77.5,
+        "lod2ReductionPct": 89.3,
+        "entityNodes": 10,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.0
+      }
+    },
+    {
+      "index": 49,
+      "id": "res_e4_terra_bio_seed",
+      "era": "era4",
+      "name": "行星生态改造基因种子培养舱",
+      "en": "Terraforming Genesis Bio-Seed Pod",
+      "category": "fut_product",
+      "techIds": [
+        "e4_terra_bio",
+        "e4_gene_opt"
+      ],
+      "techLabel": "行星改造 · 创世生物圈舱",
+      "roleId": "r45_terraformer",
+      "footprint": [
+        1.84,
+        1.84
+      ],
+      "dynamicHooks": [
+        "res_bio_seed/biome"
+      ],
+      "desc": "对应行星生态改造工程：翡翠能量箍环密封的高透生态球罩内培育鲜活创世树苗与基因工程土壤。",
+      "files": {
+        "sculta": "sculta/res_e4_terra_bio_seed.sculta",
+        "lod0": "models/lod0/res_e4_terra_bio_seed.glb",
+        "lod1": "models/lod1/res_e4_terra_bio_seed.glb",
+        "lod2": "models/lod2/res_e4_terra_bio_seed.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 1012,
+        "lod1Tris": 272,
+        "lod2Tris": 144,
+        "lod1ReductionPct": 73.1,
+        "lod2ReductionPct": 85.8,
+        "entityNodes": 10,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 35.5
+      }
+    },
+    {
+      "index": 50,
+      "id": "res_e4_antimatter_warhead",
+      "era": "era4",
+      "name": "反物质与中子护套战略战斗部",
+      "en": "Strategic Antimatter & Chrome Warhead",
+      "category": "fut_product",
+      "techIds": [
+        "e4_antimatter",
+        "e4_droplet"
+      ],
+      "techLabel": "星际兵推 · 反物质鱼雷弹头",
+      "roleId": "r46_warp_captain",
+      "footprint": [
+        1.45,
+        2.35
+      ],
+      "dynamicHooks": [
+        "res_warhead/warhead"
+      ],
+      "desc": "星际兵推核心弹药：液态铬镜面中子护套锥头、中段透明潘宁紫光反物质视窗、绯红警戒环与十字钛白尾翼。",
+      "files": {
+        "sculta": "sculta/res_e4_antimatter_warhead.sculta",
+        "lod0": "models/lod0/res_e4_antimatter_warhead.glb",
+        "lod1": "models/lod1/res_e4_antimatter_warhead.glb",
+        "lod2": "models/lod2/res_e4_antimatter_warhead.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 768,
+        "lod1Tris": 214,
+        "lod2Tris": 104,
+        "lod1ReductionPct": 72.1,
+        "lod2ReductionPct": 86.5,
+        "entityNodes": 22,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 32.2
+      }
+    }
+  ]
+}

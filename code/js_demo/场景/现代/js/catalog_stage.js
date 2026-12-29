@@ -92,14 +92,41 @@
       this.scaleFigure = null;
       this.bboxHelper = null;
       this._activeCbdBuilt = null;
-      this.stageMode = 'catalog'; // 'catalog' | 'resources'
+      this.stageMode = 'catalog'; // 'catalog' | 'wargame' | 'resources'
+      this.wargameAssets = [];
       this.currentAsset = this.catalogAssets.find((a) => a.id === 'mod_coi_distillation_tower') || this.catalogAssets[0];
+      this.currentWargame = this.catalogAssets.find((a) => a.id === 'mil_e3_mbt_tank') || this.catalogAssets[0];
       this.currentResource = this.resourceAssets.find((a) => a.id === 'res_e3_pcb_board') || this.resourceAssets[0];
       this.lodMode = 'lod0';
       this.showScaleHuman = true;
       this.showGrid = true;
       this.showWireframe = false;
       this._loadToken = 0;
+    }
+
+    setWargamePool(list) {
+      this.wargameAssets = list || [];
+      if (this.wargameAssets.length > 0) {
+        this.currentWargame = this.wargameAssets.find((a) => a.id === 'mil_e3_mbt_tank') || this.wargameAssets[0];
+      }
+    }
+
+    _getActivePool() {
+      if (this.stageMode === 'resources') return this.resourceAssets;
+      if (this.stageMode === 'wargame') return this.wargameAssets.length ? this.wargameAssets : this.catalogAssets;
+      return this.catalogAssets;
+    }
+
+    _getActiveItem() {
+      if (this.stageMode === 'resources') return this.currentResource;
+      if (this.stageMode === 'wargame') return this.currentWargame;
+      return this.currentAsset;
+    }
+
+    _setActiveItem(item) {
+      if (this.stageMode === 'resources') this.currentResource = item;
+      else if (this.stageMode === 'wargame') this.currentWargame = item;
+      else this.currentAsset = item;
     }
 
     _build10FluidShowcaseRack() {
@@ -191,7 +218,7 @@
       this.root.visible = v;
       if (stageMode) this.stageMode = stageMode;
       if (!v) return;
-      const target = this.stageMode === 'resources' ? this.currentResource : this.currentAsset;
+      const target = this._getActiveItem();
       this.showItem(target.id, true, this.stageMode);
     }
 
@@ -237,18 +264,17 @@
 
     async setLodMode(mode) {
       this.lodMode = mode;
-      const cur = this.stageMode === 'resources' ? this.currentResource : this.currentAsset;
+      const cur = this._getActiveItem();
       return this.showItem(cur.id, mode === 'compare', this.stageMode);
     }
 
     async showItem(itemId, reframeCamera, forceStageMode) {
       if (forceStageMode) this.stageMode = forceStageMode;
-      const pool = this.stageMode === 'resources' ? this.resourceAssets : this.catalogAssets;
+      const pool = this._getActivePool();
       const item = pool.find((a) => a.id === itemId) || pool[0];
-      const prev = this.stageMode === 'resources' ? this.currentResource : this.currentAsset;
+      const prev = this._getActiveItem();
       const changed = !prev || prev.id !== item.id;
-      if (this.stageMode === 'resources') this.currentResource = item;
-      else this.currentAsset = item;
+      this._setActiveItem(item);
 
       const token = ++this._loadToken;
       const L = window.ModernGLBLoader;

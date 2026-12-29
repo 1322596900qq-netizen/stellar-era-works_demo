@@ -1,0 +1,12 @@
+# Era 4 Planetary Terraforming Genesis Bio-Seed Terrarium Pod
+
+cy_1 = cyl(1.27, 0.077, segs=6, z0=0) | mat("base_dark", color=(0.18, 0.21, 0.26), metallic=0.36, roughness=0.68) | group("res_bio_seed/base")
+cy_2 = cyl(0.92, 0.14, segs=6, z0=0) | mat("base_mid", color=(0.34, 0.38, 0.44), metallic=0.28, roughness=0.62) | group("res_bio_seed/base")
+cy_3 = cyl(0.27, 0.05, segs=6, z0=0.14) | mat("plaza_tile", color=(0.74, 0.78, 0.83), metallic=0.18, roughness=0.46) | group("res_bio_seed/base")
+pp_4 = pipe(0.57, 0.42, 0.06, segs=6, z0=0.14) | mat("em_emerald", color=(0.22, 0.96, 0.58), emissive=(0.12, 0.82, 0.44), roughness=0.18) | group("res_bio_seed/base")
+cy_5 = cyl(0.62, 0.26, segs=16, z0=0.14) | mat("ti_white", color=(0.89, 0.92, 0.95), metallic=0.24, roughness=0.28) | group("res_bio_seed/pod")
+cy_6 = cyl(0.52, 0.14, segs=16, z0=0.4) | mat("bio_turf", color=(0.22, 0.62, 0.34), roughness=0.82) | group("res_bio_seed/biome")
+cy_7 = cyl(0.08, 0.48, segs=8, z0=0.52) | mat("base_dark", color=(0.18, 0.21, 0.26), metallic=0.36, roughness=0.68) | group("res_bio_seed/biome")
+sp_8 = sphere(0.34, segs=12, rings=10) | scale(1, 1, 0.82) | move(0, 0, 1.08) | mat("bio_canopy", color=(0.18, 0.54, 0.32), roughness=0.76) | group("res_bio_seed/biome")
+sp_9 = sphere(0.58, segs=18, rings=12) | scale(1, 1, 1.25) | move(0, 0, 0.92) | mat("cryo_glass", color=(0.76, 0.93, 1.00), metallic=0.14, roughness=0.05) | group("res_bio_seed/pod")
+pp_10 = pipe(0.64, 0.56, 0.12, segs=18, z0=0.4) | mat("em_emerald", color=(0.22, 0.96, 0.58), emissive=(0.12, 0.82, 0.44), roughness=0.18) | group("res_bio_seed/pod")

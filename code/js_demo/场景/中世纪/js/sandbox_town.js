@@ -100,6 +100,7 @@
     { id: 'res_e1_wheat',         x: -36, z:  13, rot: 0.1,  zone: '谷仓小麦麻袋' },
     { id: 'res_e1_flour_bread',   x:  -7, z:  10, rot: 0.0,  zone: '集市面粉面包' },
     { id: 'res_e1_cloth_garment', x:   7, z:  10, rot: 0.3,  zone: '商贸布匹成衣' },
+    { id: 'res_e1_weapons_armor', x:  35, z: -53, rot: 0.15, zone: '城防兵械甲胄架' },
   ];
 
   // Camera sightseeing presets for the Sandbox Territory

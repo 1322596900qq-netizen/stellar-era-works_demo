@@ -8,7 +8,7 @@
   "categories": [
     {
       "id": "all",
-      "label": "全部 (68)"
+      "label": "全部 (69)"
     },
     {
       "id": "wonder",
@@ -16,7 +16,7 @@
     },
     {
       "id": "res_item",
-      "label": "📦 中世纪原料产物 (15)"
+      "label": "📦 中世纪原料产物 (16)"
     },
     {
       "id": "residential",
@@ -56,12 +56,12 @@
     }
   ],
   "summary": {
-    "totalBuildings": 68,
-    "lod0TotalTris": 89696,
-    "lod1TotalTris": 35766,
-    "lod2TotalTris": 23296,
-    "lod1ReductionPct": 60.1,
-    "lod2ReductionPct": 74.0,
+    "totalBuildings": 69,
+    "lod0TotalTris": 90904,
+    "lod1TotalTris": 36148,
+    "lod2TotalTris": 23506,
+    "lod1ReductionPct": 60.2,
+    "lod2ReductionPct": 74.1,
     "entityRetentionPct": 100.0,
     "buildingsLod1Ge50": 49,
     "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
@@ -2091,7 +2091,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2126,7 +2126,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2161,7 +2161,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2196,7 +2196,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2231,7 +2231,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2266,7 +2266,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2301,8 +2301,8 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
-      "roleId": "r03_carpenter",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
+      "roleId": "r07_blacksmith",
       "footprint": [
         1.8,
         1.8
@@ -2336,8 +2336,8 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
-      "roleId": "r03_carpenter",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
+      "roleId": "r07_blacksmith",
       "footprint": [
         1.8,
         1.8
@@ -2371,8 +2371,8 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
-      "roleId": "r03_carpenter",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
+      "roleId": "r07_blacksmith",
       "footprint": [
         1.8,
         1.8
@@ -2399,6 +2399,41 @@
     },
     {
       "index": 63,
+      "id": "res_e1_weapons_armor",
+      "name": "铁质刀剑长戟与板甲架",
+      "en": "Medieval Weapons & Plate Armor",
+      "category": "res_item",
+      "techIds": [
+        "era1_resource"
+      ],
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
+      "roleId": "r07_blacksmith",
+      "footprint": [
+        1.8,
+        1.8
+      ],
+      "dynamicHooks": [
+        "resource_lod_item"
+      ],
+      "desc": "补齐 e1_smelt2 兵推军械：锻钢骑士长剑、长柄战戟、纹章盾牌与全身板甲头盔架。",
+      "files": {
+        "lod0": "models/resources/lod0/res_e1_weapons_armor.glb",
+        "lod1": "models/resources/lod1/res_e1_weapons_armor.glb",
+        "lod2": "models/resources/lod2/res_e1_weapons_armor.glb"
+      },
+      "lod": {
+        "lod0Tris": 1208,
+        "lod1Tris": 382,
+        "lod2Tris": 210,
+        "lod1ReductionPct": 68.4,
+        "lod2ReductionPct": 82.6,
+        "entityNodes": 42,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 47.6
+      }
+    },
+    {
+      "index": 64,
       "id": "res_e1_sand",
       "name": "石英白砂麻袋",
       "en": "Quartz Silica Sand Sacks",
@@ -2406,7 +2441,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2433,7 +2468,7 @@
       }
     },
     {
-      "index": 64,
+      "index": 65,
       "id": "res_e1_glass",
       "name": "木框铅条玻璃架",
       "en": "A-Frame Leaded Glass Rack",
@@ -2441,7 +2476,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2468,7 +2503,7 @@
       }
     },
     {
-      "index": 65,
+      "index": 66,
       "id": "res_e1_gold_bar",
       "name": "金库精炼金条箱",
       "en": "Treasury Gold Bullion Chest",
@@ -2476,7 +2511,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2503,7 +2538,7 @@
       }
     },
     {
-      "index": 66,
+      "index": 67,
       "id": "res_e1_wheat",
       "name": "束腰金黄麦捆",
       "en": "Bound Golden Wheat Sheaves",
@@ -2511,7 +2546,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2538,7 +2573,7 @@
       }
     },
     {
-      "index": 67,
+      "index": 68,
       "id": "res_e1_flour_bread",
       "name": "面粉袋与面包筐",
       "en": "Flour Sack & Bread Basket",
@@ -2546,7 +2581,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,
@@ -2573,7 +2608,7 @@
       }
     },
     {
-      "index": 68,
+      "index": 69,
       "id": "res_e1_cloth_garment",
       "name": "染色毛呢布卷垛",
       "en": "Dyed Wool Cloth Bolts",
@@ -2581,7 +2616,7 @@
       "techIds": [
         "era1_resource"
       ],
-      "techLabel": "时代一原料/产物 · LOD0-2",
+      "techLabel": "时代一精模原料/产物 · LOD0-2",
       "roleId": "r03_carpenter",
       "footprint": [
         1.8,

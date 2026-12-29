@@ -99,8 +99,8 @@ def build_standalone(use_gzip=True):
     html = re.sub(r'<script\s+src="([^"]+)"></script>', inline_js, html)
 
     html = html.replace(
-        "<title>星纪工厂 · 时代三现代都会、自动化流水线与全三代物资库 (164建筑 + 46物资)</title>",
-        "<title>星纪工厂 · 时代三现代都会与自动化流水线 (单文件双击离线版 · 164建筑 + 46三代物资)</title>",
+        "<title>星纪工厂 · 时代三现代都会、高架高铁、陆海空兵推与全三代精模物资库 (180建筑载具 + 55物资)</title>",
+        "<title>星纪工厂 · 时代三现代都会、高铁与陆海空军工 (单文件双击离线版 · 180建筑载具 + 55三代精模物资)</title>",
     )
 
     with open(out_path, "w", encoding="utf-8") as fp:

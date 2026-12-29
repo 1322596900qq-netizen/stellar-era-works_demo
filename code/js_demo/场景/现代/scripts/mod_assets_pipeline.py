@@ -96,38 +96,66 @@ def build_pipe_belt_ramp():
 
 
 def build_pipe_belt_balancer():
-    b = ModernBuilder("belt_balancer", "CoI 2-to-2 Automated Belt Splitter & Merger Balancer (~4.5m x 4.5m x 3.2m)")
+    b = ModernBuilder("belt_balancer", "CoI 2-to-2 Automated Belt Splitter & Merger Balancer (~4.5m x 4.5m x 3.4m)")
     b.pad(4.4, 4.4, 0.24, mat="conc_pad", curb="conc_dark", hazard_strip=False)
-    # Dual parallel belt decks passing cleanly through central automated gantry housing
+    # Dual parallel roller belt decks with entry/exit steel portal flanges & side rollers
     for sy in (-1.1, 1.1):
-        b.box(4.4, 1.42, 0.22, x=0, y=sy, z0=1.08, mat="rubber_belt", grp="belts")
-        b.box(4.4, 1.62, 0.16, x=0, y=sy, z0=0.92, mat="steel_slate", grp="frame")
-    # Heavy overhead robotic diverter gantry box with safety yellow stripes & LED telemetry!
-    b.box(2.2, 4.2, 2.65, x=0, y=0, z0=0.24, mat="steel_dark", grp="housing")
-    b.box(2.34, 4.34, 0.42, x=0, y=0, z0=2.55, mat="safety_yellow", grp="housing")
-    b.box(1.9, 3.8, 0.45, x=0, y=0, z0=2.95, mat="ind_blue", grp="housing")
-    # Glowing cyan/amber split-priority indicator bars on both sides + top status beacon
-    for sx in (-1.14, 1.14):
-        b.box(0.08, 1.25, 0.22, x=sx, y=-1.1, z0=2.12, mat="led_cyan", grp="leds")
-        b.box(0.08, 1.25, 0.22, x=sx, y=1.1, z0=2.12, mat="led_amber", grp="leds")
-    b.cyl(0.24, 0.36, x=0, y=0, z0=3.40, segs=10, mat="led_green", grp="leds")
+        b.box(4.4, 1.42, 0.18, x=0, y=sy, z0=1.08, mat="rubber_belt", grp="belts")
+        b.box(4.4, 1.66, 0.16, x=0, y=sy, z0=0.92, mat="steel_slate", grp="frame")
+        for rx in (-1.8, -1.2, 1.2, 1.8):
+            b.cyl(0.07, 1.54, x=rx, y=sy, z0=1.04, segs=8, axis="y", mat="alu_silver", grp="belts")
+        for sx_l in (-1.8, 1.8):
+            for sy_l in (-0.72, 0.72):
+                b.box(0.14, 0.14, 0.68, x=sx_l, y=sy + sy_l, z0=0.24, mat="steel_dark", grp="frame")
+    # Heavy Automated Robotic Diverter Gantry Housing with Side Sight Windows revealing Internal Pneumatic Diverter Arms!
+    b.box(2.3, 4.2, 0.86, x=0, y=0, z0=0.24, mat="steel_dark", grp="housing")
+    for sx_p in (-1.02, 1.02):
+        for sy_p in (-1.98, 0.0, 1.98):
+            b.box(0.24, 0.24, 1.68, x=sx_p, y=sy_p, z0=1.10, mat="steel_dark", grp="housing")
+    # Internal yellow pneumatic diverter blades + optical scanner bar visible through side glass windows!
+    b.box(1.15, 0.14, 0.42, x=-0.2, y=-0.45, z0=1.30, mat="safety_yellow", grp="diverter", rot=(0, 0, 28))
+    b.box(1.15, 0.14, 0.42, x=0.2, y=0.45, z0=1.30, mat="safety_orange", grp="diverter", rot=(0, 0, -28))
+    for sy_w in (-2.08, 2.08):
+        b.box(1.75, 0.08, 1.18, x=0, y=sy_w, z0=1.35, mat="glass_sight", grp="windows")
+    # Upper Servo Gearbox Deck + PLC Control Cabinet + Cyan/Amber Priority Bars & Tower Stack Light!
+    b.box(2.36, 4.34, 0.36, x=0, y=0, z0=2.68, mat="safety_yellow", grp="housing")
+    b.box(1.92, 3.85, 0.42, x=0, y=0, z0=3.04, mat="ind_blue", grp="housing")
+    b.box(0.65, 0.36, 0.95, x=0, y=-2.22, z0=1.42, mat="steel_light", grp="plc_box")
+    b.cyl(0.08, 0.08, x=0.14, y=-2.42, z0=1.95, segs=8, axis="y", mat="hazard_red", grp="plc_box")
+    for sx in (-1.18, 1.18):
+        b.box(0.08, 1.28, 0.20, x=sx, y=-1.1, z0=2.36, mat="led_cyan", grp="leds")
+        b.box(0.08, 1.28, 0.20, x=sx, y=1.1, z0=2.36, mat="led_amber", grp="leds")
+    for lz, lm in [(3.46, "led_red"), (3.62, "led_amber"), (3.78, "led_green")]:
+        b.cyl(0.16, 0.15, x=0, y=0, z0=lz, segs=10, mat=lm, grp="leds")
     return b.build()
 
 
 def build_pipe_belt_bulk_u():
     b = ModernBuilder("belt_bulk_u", "CoI Dust-Sealed U-Shape Bulk Material Conveyor Trough (8m)")
     for sx in (-3.2, 0.0, 3.2):
-        for sy in (-0.88, 0.88):
+        for sy in (-0.92, 0.92):
             b.box(0.16, 0.16, 1.18, x=sx, y=sy, z0=0, mat="steel_dark", grp="frame")
-        b.box(0.16, 1.92, 0.16, x=sx, y=0, z0=0.52, mat="steel_slate", grp="frame")
-    # Deep U-trough sheet metal channel + sloped side skirts + translucent top dust hood!
-    b.box(8.0, 1.65, 0.16, x=0, y=0, z0=1.14, mat="rubber_belt", grp="trough")
-    for sy in (-0.82, 0.82):
-        b.box(8.0, 0.16, 0.62, x=0, y=sy, z0=1.14, mat="safety_orange", grp="trough")
-    # Ribbed translucent inspection dust hood arches along the top
-    b.box(7.8, 1.48, 0.34, x=0, y=0, z0=1.74, mat="glass_sight", grp="hood")
-    ribs = [(-3.6 + i * 1.44, 0, 1.72) for i in range(6)]
-    b.inst(f"box(0.14, 1.74, 0.42, z0=0) | {b.m('steel_dark')}", ribs, grp="hood", tag="rb")
+        b.box(0.24, 2.0, 0.10, x=sx, y=0, z0=0, mat="conc_dark", grp="frame")
+        b.box(0.16, 1.96, 0.16, x=sx, y=0, z0=0.52, mat="steel_slate", grp="frame")
+    # 3-Roller Angled Garland Trough Idler Cradles under the U-Belt!
+    for ix in (-3.4, -1.7, 0.0, 1.7, 3.4):
+        b.cyl(0.07, 0.85, x=ix, y=0, z0=1.08, segs=8, axis="y", mat="alu_silver", grp="idlers")
+        b.box(0.12, 0.55, 0.12, x=ix, y=-0.62, z0=1.16, mat="alu_silver", grp="idlers", rot=(-28, 0, 0))
+        b.box(0.12, 0.55, 0.12, x=ix, y=0.62, z0=1.16, mat="alu_silver", grp="idlers", rot=(28, 0, 0))
+    # Deep U-trough sheet metal channel + sloped side skirts + visible crushed ore/aggregate stream inside!
+    b.box(8.0, 1.15, 0.14, x=0, y=0, z0=1.14, mat="rubber_belt", grp="trough")
+    for sy, ang in [(-0.72, -26), (0.72, 26)]:
+        b.box(8.0, 0.14, 0.58, x=0, y=sy, z0=1.16, mat="safety_orange", grp="trough", rot=(ang, 0, 0))
+    b.box(7.9, 0.86, 0.22, x=0, y=0, z0=1.28, mat="ore_iron", grp="bulk_load")
+    lumps = [(-3.2 + i * 0.92, (-0.18 if i % 2 == 0 else 0.18), 1.50) for i in range(8)]
+    b.inst(f"sphere(0.18, segs=7, rings=5) | scale(1.3, 0.9, 0.7) | {b.m('ore_iron')}", lumps, grp="bulk_load", tag="lm")
+    # Arched Translucent Polycarbonate Dust Hood with Steel Clamping Ribs & Side Inspection Latches!
+    b.cyl(0.84, 7.85, x=0, y=0, z0=1.68, segs=12, axis="x", mat="glass_sight", grp="hood")
+    ribs = [(-3.6 + i * 1.44, 0, 1.68) for i in range(6)]
+    b.inst(f"pipe(0.90, 0.82, 0.14, segs=12) | rot(0, 90, 0) | {b.m('steel_dark')}", ribs, grp="hood", tag="rb")
+    for lx in (-2.16, 0.72, 2.16):
+        for sy_l in (-0.90, 0.90):
+            b.box(0.24, 0.10, 0.20, x=lx, y=sy_l, z0=1.58, mat="safety_yellow", grp="hood")
     return b.build()
 
 

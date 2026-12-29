@@ -81,9 +81,31 @@ MATS = {
     "sulfur_yel":     'mat("sulfur_yel", color=(0.94, 0.86, 0.20), roughness=0.64)',
     "pcb_green":      'mat("pcb_green", color=(0.10, 0.48, 0.24), metallic=0.14, roughness=0.36)',
     "wafer_irid":     'mat("wafer_irid", color=(0.34, 0.48, 0.84), metallic=0.82, roughness=0.10)',
-    "titanium_ sheen":'mat("titanium_sheen", color=(0.74, 0.76, 0.84), metallic=0.84, roughness=0.22)',
     "titanium_sheen": 'mat("titanium_sheen", color=(0.74, 0.76, 0.84), metallic=0.84, roughness=0.22)',
     "cardboard":      'mat("cardboard", color=(0.72, 0.56, 0.36), roughness=0.86)',
+    "pcb_black":      'mat("pcb_black", color=(0.11, 0.13, 0.16), metallic=0.18, roughness=0.34)',
+    "nickel_fin":     'mat("nickel_fin", color=(0.78, 0.81, 0.86), metallic=0.88, roughness=0.20)',
+    "poly_foup":      'mat("poly_foup", color=(0.24, 0.28, 0.34), metallic=0.14, roughness=0.18)',
+    "mli_gold":       'mat("mli_gold", color=(0.95, 0.72, 0.14), metallic=0.92, roughness=0.22)',
+
+    # Modern Military, Aviation, Naval & High-Speed Rail (HSR) Calibrated PBR Swatches
+    "mil_olive":      'mat("mil_olive", color=(0.27, 0.33, 0.22), metallic=0.14, roughness=0.68)',
+    "mil_forest":     'mat("mil_forest", color=(0.19, 0.25, 0.17), metallic=0.12, roughness=0.72)',
+    "mil_tan":        'mat("mil_tan", color=(0.64, 0.56, 0.42), metallic=0.10, roughness=0.72)',
+    "mil_era":        'mat("mil_era", color=(0.22, 0.27, 0.20), metallic=0.24, roughness=0.58)',
+    "mil_gunmetal":   'mat("mil_gunmetal", color=(0.20, 0.22, 0.25), metallic=0.76, roughness=0.34)',
+    "brass_shell":    'mat("brass_shell", color=(0.88, 0.68, 0.24), metallic=0.88, roughness=0.22)',
+    "stealth_ram":    'mat("stealth_ram", color=(0.26, 0.30, 0.36), metallic=0.46, roughness=0.32)',
+    "stealth_edge":   'mat("stealth_edge", color=(0.42, 0.46, 0.52), metallic=0.42, roughness=0.36)',
+    "canopy_gold":    'mat("canopy_gold", color=(0.76, 0.62, 0.26), metallic=0.62, roughness=0.08)',
+    "navy_hull":      'mat("navy_hull", color=(0.54, 0.58, 0.63), metallic=0.26, roughness=0.48)',
+    "navy_dark":      'mat("navy_dark", color=(0.32, 0.36, 0.41), metallic=0.30, roughness=0.54)',
+    "navy_red_boot":  'mat("navy_red_boot", color=(0.56, 0.18, 0.16), metallic=0.14, roughness=0.62)',
+    "flight_deck":    'mat("flight_deck", color=(0.23, 0.25, 0.28), roughness=0.86)',
+    "hsr_white":      'mat("hsr_white", color=(0.93, 0.95, 0.97), metallic=0.24, roughness=0.22)',
+    "hsr_crimson":    'mat("hsr_crimson", color=(0.80, 0.12, 0.15), metallic=0.32, roughness=0.26)',
+    "hsr_window":     'mat("hsr_window", color=(0.10, 0.13, 0.18), metallic=0.45, roughness=0.10)',
+    "hsr_barrier":    'mat("hsr_barrier", color=(0.36, 0.64, 0.82), metallic=0.18, roughness=0.14)',
 }
 
 

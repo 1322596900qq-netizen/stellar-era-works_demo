@@ -81,6 +81,9 @@
     { id: 'ind_steel_drydock',           x:  68, z:  82, y: -0.09, rot: 0,    zone: '蒸汽船造船干坞' },
     { id: 'ent_steamships_pack',         x: -38, z: 102, y: -0.28, rot: 0.28, zone: '蒸汽货轮舰队' },
     { id: 'ent_steamships_pack',         x:  38, z: 104, y: -0.28, rot:-0.36, zone: '蒸汽货轮舰队' },
+    { id: 'mil_e2_field_artillery',      x: -14, z:  70, rot: 0,              zone: '海防克虏伯炮台' },
+    { id: 'mil_e2_field_artillery',      x:  14, z:  70, rot: 0,              zone: '海防克虏伯炮台' },
+    { id: 'mil_e2_ironclad_battleship',  x: -64, z: 108, y: -0.42, rot: 0.22, zone: '蒸汽铁甲战列舰' },
 
     // === 7. Era 2 Synced Industrial Resources & Products Freight/Wharf Yard Stacks (All 14 Models!) ===
     { id: 'res_e2_coal',                 x:  80, z: -76, rot: 0.2,  zone: '煤矿燃煤堆场' },

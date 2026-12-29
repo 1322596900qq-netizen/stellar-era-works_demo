@@ -1,12 +1,20 @@
 {
-  "title": "星纪工厂 · 时代三现代增量 31 套 Sculta 工业、流水线与奇观库 (V1.0)",
+  "title": "星纪工厂 · 时代三现代增量 47 套 Sculta 工业、高铁、军工兵推与奇观精模库 (V2.0)",
   "era": "era3",
   "scultaVersion": "0.4.7",
-  "generatedAt": "2026-12-29 11:37:24",
+  "generatedAt": "2026-12-29 14:45:02",
   "categories": [
     {
       "id": "all",
-      "label": "全部新增 (31)"
+      "label": "全部新增 (47)"
+    },
+    {
+      "id": "mod_military",
+      "label": "🪖 陆海空军工兵推 (13)"
+    },
+    {
+      "id": "mod_hsr",
+      "label": "🚄 现代高速铁路 (3)"
     },
     {
       "id": "mod_wonder",
@@ -38,14 +46,14 @@
     }
   ],
   "summary": {
-    "totalBuildings": 31,
-    "lod0TotalTris": 60548,
-    "lod1TotalTris": 19660,
-    "lod2TotalTris": 12052,
-    "lod1ReductionPct": 67.5,
-    "lod2ReductionPct": 80.1,
+    "totalBuildings": 47,
+    "lod0TotalTris": 126996,
+    "lod1TotalTris": 41080,
+    "lod2TotalTris": 24507,
+    "lod1ReductionPct": 67.7,
+    "lod2ReductionPct": 80.7,
     "entityRetentionPct": 100.0,
-    "buildingsLod1Ge50": 30,
+    "buildingsLod1Ge50": 46,
     "pipelineVersion": "v2.1-silhouette-safe-obb-cone-prism-qem"
   },
   "assets": [
@@ -67,23 +75,23 @@
       "dynamicHooks": [
         "chlor_alkali/pipe_ports"
       ],
-      "desc": "补齐 e3_electrolysis：直流整流器室、铜母排桥、黄绿氯气与青白氢气干燥塔及标准化盐水/双气视窗管口。",
+      "desc": "补齐 e3_electrolysis：散热翅片整流变、三路大截面铜母排桥、黄绿氯气与青白氢气干燥塔、半球封头卧罐及视窗管口。",
       "files": {
         "sculta": "sculta/mod_chlor_alkali_plant.sculta",
         "lod0": "models/lod0/mod_chlor_alkali_plant.glb",
         "lod1": "models/lod1/mod_chlor_alkali_plant.glb",
         "lod2": "models/lod2/mod_chlor_alkali_plant.glb",
-        "preview": "previews/mod_chlor_alkali_plant.png"
+        "preview": null
       },
       "lod": {
-        "lod0Tris": 4548,
-        "lod1Tris": 1586,
-        "lod2Tris": 1052,
-        "lod1ReductionPct": 65.1,
-        "lod2ReductionPct": 76.9,
-        "entityNodes": 126,
+        "lod0Tris": 5604,
+        "lod1Tris": 1806,
+        "lod2Tris": 1072,
+        "lod1ReductionPct": 67.8,
+        "lod2ReductionPct": 80.9,
+        "entityNodes": 140,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 117.7
+        "lod0SizeKB": 132.7
       }
     },
     {
@@ -105,23 +113,23 @@
         "lithium_fab/ports",
         "lithium_fab/pipe_ports"
       ],
-      "desc": "补齐 e2_libattery：白蓝洁净干燥车间、屋顶除湿与光伏板、紫酸电解液罐及双传送带模组出货口。",
+      "desc": "补齐 e2_libattery：白蓝洁净干燥车间、NMP溶剂回收精馏塔、屋顶转轮除湿风管与光伏阵、紫酸电解液罐及发光电量标牌。",
       "files": {
         "sculta": "sculta/mod_lithium_battery_fab.sculta",
         "lod0": "models/lod0/mod_lithium_battery_fab.glb",
         "lod1": "models/lod1/mod_lithium_battery_fab.glb",
         "lod2": "models/lod2/mod_lithium_battery_fab.glb",
-        "preview": "previews/mod_lithium_battery_fab.png"
+        "preview": null
       },
       "lod": {
-        "lod0Tris": 1504,
-        "lod1Tris": 632,
-        "lod2Tris": 474,
-        "lod1ReductionPct": 58.0,
-        "lod2ReductionPct": 68.5,
-        "entityNodes": 79,
+        "lod0Tris": 3468,
+        "lod1Tris": 1206,
+        "lod2Tris": 752,
+        "lod1ReductionPct": 65.2,
+        "lod2ReductionPct": 78.3,
+        "entityNodes": 124,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 54.1
+        "lod0SizeKB": 101.0
       }
     },
     {
@@ -142,7 +150,7 @@
       "dynamicHooks": [
         "rubber_plant/ports"
       ],
-      "desc": "补齐 e3_rubber：石脑油聚合反应釜、压延硫化厂房、轮胎堆场与硫磺U型散料口+轮胎传送带出口。",
+      "desc": "补齐 e3_rubber：带顶置搅拌电机的石脑油聚合反应釜、压延硫化厂房、子午线轮胎钢托架与硫磺U型散料口。",
       "files": {
         "sculta": "sculta/mod_synthetic_rubber_plant.sculta",
         "lod0": "models/lod0/mod_synthetic_rubber_plant.glb",
@@ -151,14 +159,14 @@
         "preview": null
       },
       "lod": {
-        "lod0Tris": 4556,
-        "lod1Tris": 1442,
-        "lod2Tris": 878,
-        "lod1ReductionPct": 68.3,
-        "lod2ReductionPct": 80.7,
-        "entityNodes": 119,
+        "lod0Tris": 5568,
+        "lod1Tris": 1762,
+        "lod2Tris": 1128,
+        "lod1ReductionPct": 68.4,
+        "lod2ReductionPct": 79.7,
+        "entityNodes": 129,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 93.3
+        "lod0SizeKB": 99.7
       }
     },
     {
@@ -179,7 +187,7 @@
       "dynamicHooks": [
         "tnt_plant/beacon"
       ],
-      "desc": "补齐 e3_tnt：钢筋混凝土防爆挡墙、三联不锈钢硝化反应釜、双酸/甲苯管道口与防爆传送带出口。",
+      "desc": "补齐 e3_tnt：斜撑钢筋混凝土防爆挡墙、四角独立避雷针塔、盘管夹套三联不锈钢硝化釜、消防雨淋红管与防爆出料口。",
       "files": {
         "sculta": "sculta/mod_nitration_tnt_plant.sculta",
         "lod0": "models/lod0/mod_nitration_tnt_plant.glb",
@@ -188,14 +196,14 @@
         "preview": null
       },
       "lod": {
-        "lod0Tris": 1752,
-        "lod1Tris": 656,
-        "lod2Tris": 424,
-        "lod1ReductionPct": 62.6,
-        "lod2ReductionPct": 75.8,
-        "entityNodes": 54,
+        "lod0Tris": 4188,
+        "lod1Tris": 1172,
+        "lod2Tris": 660,
+        "lod1ReductionPct": 72.0,
+        "lod2ReductionPct": 84.2,
+        "entityNodes": 99,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 52.1
+        "lod0SizeKB": 80.1
       }
     },
     {
@@ -216,23 +224,23 @@
       "dynamicHooks": [
         "asphalt_plant/dryer"
       ],
-      "desc": "补齐 e3_asphalt：冷骨料三联料斗、倾斜回转烘干滚筒、重油保温储罐与高架热料装车塔。",
+      "desc": "补齐 e3_asphalt：三联冷骨料斗、双托轮滚圈倾斜烘干滚筒、布袋除尘器群、斗式提升机、高架筛分拌合楼与主控室。",
       "files": {
         "sculta": "sculta/mod_asphalt_batch_plant.sculta",
         "lod0": "models/lod0/mod_asphalt_batch_plant.glb",
         "lod1": "models/lod1/mod_asphalt_batch_plant.glb",
         "lod2": "models/lod2/mod_asphalt_batch_plant.glb",
-        "preview": null
+        "preview": "previews/mod_asphalt_batch_plant.png"
       },
       "lod": {
-        "lod0Tris": 856,
-        "lod1Tris": 346,
-        "lod2Tris": 258,
-        "lod1ReductionPct": 59.6,
-        "lod2ReductionPct": 69.9,
-        "entityNodes": 33,
+        "lod0Tris": 1456,
+        "lod1Tris": 560,
+        "lod2Tris": 374,
+        "lod1ReductionPct": 61.5,
+        "lod2ReductionPct": 74.3,
+        "entityNodes": 66,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 43.9
+        "lod0SizeKB": 63.8
       }
     },
     {
@@ -261,7 +269,7 @@
         "lod0": "models/lod0/mod_coi_distillation_tower.glb",
         "lod1": "models/lod1/mod_coi_distillation_tower.glb",
         "lod2": "models/lod2/mod_coi_distillation_tower.glb",
-        "preview": "previews/mod_coi_distillation_tower.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 5440,
@@ -292,23 +300,23 @@
       "dynamicHooks": [
         "coi_cracker/pipe_ports"
       ],
-      "desc": "外骨骼钢架双高压反应器 + 气体分离塔，接收重油与氢气双管，产出高标号柴油与清洁燃料气。",
+      "desc": "交叉斜撑外骨骼钢架双高压反应器 + 气体分离塔，接收重油与氢气双管，产出高标号柴油与清洁燃料气。",
       "files": {
         "sculta": "sculta/mod_coi_hydrocracker_unit.sculta",
         "lod0": "models/lod0/mod_coi_hydrocracker_unit.glb",
         "lod1": "models/lod1/mod_coi_hydrocracker_unit.glb",
         "lod2": "models/lod2/mod_coi_hydrocracker_unit.glb",
-        "preview": "previews/mod_coi_hydrocracker_unit.png"
+        "preview": null
       },
       "lod": {
-        "lod0Tris": 2880,
-        "lod1Tris": 836,
-        "lod2Tris": 436,
-        "lod1ReductionPct": 71.0,
-        "lod2ReductionPct": 84.9,
-        "entityNodes": 68,
+        "lod0Tris": 3408,
+        "lod1Tris": 956,
+        "lod2Tris": 484,
+        "lod1ReductionPct": 71.9,
+        "lod2ReductionPct": 85.8,
+        "entityNodes": 80,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 73.9
+        "lod0SizeKB": 79.2
       }
     },
     {
@@ -336,7 +344,7 @@
         "lod0": "models/lod0/mod_coi_tank_farm.glb",
         "lod1": "models/lod1/mod_coi_tank_farm.glb",
         "lod2": "models/lod2/mod_coi_tank_farm.glb",
-        "preview": "previews/mod_coi_tank_farm.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 3236,
@@ -353,37 +361,38 @@
       "index": 9,
       "id": "mod_coi_belt_warehouse",
       "name": "衔接式自动化智能立库",
-      "en": "CoI Automated High-Bay Buffer Warehouse",
+      "en": "CoI Automated AS/RS High-Bay Warehouse",
       "category": "mod_coi",
       "techIds": [
         "e3_conveyor"
       ],
-      "techLabel": "工业巨头接口 · 自动缓冲仓",
+      "techLabel": "工业巨头接口 · 自动缓冲立库",
       "roleId": "r28_assembler",
       "footprint": [
         17.6,
         13.6
       ],
       "dynamicHooks": [
-        "coi_warehouse/ports"
+        "coi_warehouse/ports",
+        "coi_warehouse/asrs_shuttle"
       ],
-      "desc": "左右双侧标配平板传送带与U型散料双接口，正面配三联货运装卸月台与琥珀LED库存屏。",
+      "desc": "正面设通透玻璃高架立体货架视窗（内见三层托盘与堆垛机）、挑出雨棚、三联卷帘防撞装卸月台及双侧四传送带口。",
       "files": {
         "sculta": "sculta/mod_coi_belt_warehouse.sculta",
         "lod0": "models/lod0/mod_coi_belt_warehouse.glb",
         "lod1": "models/lod1/mod_coi_belt_warehouse.glb",
         "lod2": "models/lod2/mod_coi_belt_warehouse.glb",
-        "preview": null
+        "preview": "previews/mod_coi_belt_warehouse.png"
       },
       "lod": {
-        "lod0Tris": 816,
-        "lod1Tris": 408,
-        "lod2Tris": 306,
-        "lod1ReductionPct": 50.0,
-        "lod2ReductionPct": 62.5,
-        "entityNodes": 62,
+        "lod0Tris": 1380,
+        "lod1Tris": 608,
+        "lod2Tris": 434,
+        "lod1ReductionPct": 55.9,
+        "lod2ReductionPct": 68.6,
+        "entityNodes": 105,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 34.2
+        "lod0SizeKB": 56.5
       }
     },
     {
@@ -404,7 +413,7 @@
       "dynamicHooks": [
         "coi_pump_hub/pumps"
       ],
-      "desc": "钢棚下方并排三套离心加压泵组与透明观察视窗管道，支持净水、柴油与强酸干线增压。",
+      "desc": "钢棚下方并排三套离心加压泵组、红手轮阀门与透明观察视窗管道，支持净水、柴油与强酸干线增压。",
       "files": {
         "sculta": "sculta/mod_coi_fluid_pump_hub.sculta",
         "lod0": "models/lod0/mod_coi_fluid_pump_hub.glb",
@@ -413,14 +422,14 @@
         "preview": null
       },
       "lod": {
-        "lod0Tris": 2724,
-        "lod1Tris": 788,
-        "lod2Tris": 486,
-        "lod1ReductionPct": 71.1,
-        "lod2ReductionPct": 82.2,
-        "entityNodes": 73,
+        "lod0Tris": 3060,
+        "lod1Tris": 854,
+        "lod2Tris": 490,
+        "lod1ReductionPct": 72.1,
+        "lod2ReductionPct": 84.0,
+        "entityNodes": 76,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 56.7
+        "lod0SizeKB": 61.6
       }
     },
     {
@@ -442,7 +451,7 @@
       "dynamicHooks": [
         "gas_ccgt/stacks"
       ],
-      "desc": "高效现代清洁调峰电厂：隔音燃机主厂房、双余热锅炉高烟囱、空气过滤室、高压升压站与燃料气管口。",
+      "desc": "高效现代清洁调峰电厂：隔音燃机主厂房、带膨胀节双余热锅炉高烟囱、百叶空气过滤室与三相瓷瓶高压升压开关站。",
       "files": {
         "sculta": "sculta/mod_gas_turbine_ccgt.sculta",
         "lod0": "models/lod0/mod_gas_turbine_ccgt.glb",
@@ -451,14 +460,14 @@
         "preview": null
       },
       "lod": {
-        "lod0Tris": 1504,
-        "lod1Tris": 672,
-        "lod2Tris": 540,
-        "lod1ReductionPct": 55.3,
-        "lod2ReductionPct": 64.1,
-        "entityNodes": 62,
+        "lod0Tris": 2312,
+        "lod1Tris": 982,
+        "lod2Tris": 720,
+        "lod1ReductionPct": 57.5,
+        "lod2ReductionPct": 68.9,
+        "entityNodes": 98,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 49.7
+        "lod0SizeKB": 65.8
       }
     },
     {
@@ -480,7 +489,7 @@
       "dynamicHooks": [
         "wind_turbine/rotor_blades"
       ],
-      "desc": "36m高锥形白色钢塔、航空红白警示涂装三叶片独立旋转风轮与箱式升压站。",
+      "desc": "38m高法兰分段锥形白钢塔、尾顶散热器与双风速仪机舱、五段扭转渐缩翼型红白三叶片风轮与散热翅片箱变。",
       "files": {
         "sculta": "sculta/mod_wind_turbine_array.sculta",
         "lod0": "models/lod0/mod_wind_turbine_array.glb",
@@ -489,14 +498,14 @@
         "preview": "previews/mod_wind_turbine_array.png"
       },
       "lod": {
-        "lod0Tris": 276,
-        "lod1Tris": 112,
-        "lod2Tris": 82,
-        "lod1ReductionPct": 59.4,
-        "lod2ReductionPct": 70.3,
-        "entityNodes": 15,
+        "lod0Tris": 1900,
+        "lod1Tris": 696,
+        "lod2Tris": 402,
+        "lod1ReductionPct": 63.4,
+        "lod2ReductionPct": 78.8,
+        "entityNodes": 51,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 21.4
+        "lod0SizeKB": 77.9
       }
     },
     {
@@ -518,23 +527,23 @@
       "dynamicHooks": [
         "telecom_5g/beacon"
       ],
-      "desc": "补齐 t_mobile / e3_server_station：32m镀锌四脚钢桁架塔、双层5G扇区天线阵、微波锅与核心机房。",
+      "desc": "补齐 t_mobile / e3_server_station：五层交叉斜撑镀锌角钢塔、馈线桥架、双层三扇区64T64R Massive MIMO AAU+RRU与微波鼓。",
       "files": {
         "sculta": "sculta/mod_telecom_5g_tower.sculta",
         "lod0": "models/lod0/mod_telecom_5g_tower.glb",
         "lod1": "models/lod1/mod_telecom_5g_tower.glb",
         "lod2": "models/lod2/mod_telecom_5g_tower.glb",
-        "preview": null
+        "preview": "previews/mod_telecom_5g_tower.png"
       },
       "lod": {
-        "lod0Tris": 1008,
-        "lod1Tris": 340,
-        "lod2Tris": 202,
-        "lod1ReductionPct": 66.3,
-        "lod2ReductionPct": 80.0,
-        "entityNodes": 44,
+        "lod0Tris": 3628,
+        "lod1Tris": 1170,
+        "lod2Tris": 718,
+        "lod1ReductionPct": 67.8,
+        "lod2ReductionPct": 80.2,
+        "entityNodes": 126,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 37.0
+        "lod0SizeKB": 94.5
       }
     },
     {
@@ -556,23 +565,23 @@
       "dynamicHooks": [
         "drone_hub/drones"
       ],
-      "desc": "补齐 e3_drone_net：屋顶四格青色发光无人机停机坪、四架货运四旋翼无人机、玻璃空管塔与地面传送带口。",
+      "desc": "补齐 e3_drone_net：屋顶四格青色发光停机坪、四架带滑橇与涵道桨的重载货运四旋翼无人机、玻璃空管塔与地面传送带口。",
       "files": {
         "sculta": "sculta/mod_drone_logistics_hub.sculta",
         "lod0": "models/lod0/mod_drone_logistics_hub.glb",
         "lod1": "models/lod1/mod_drone_logistics_hub.glb",
         "lod2": "models/lod2/mod_drone_logistics_hub.glb",
-        "preview": "previews/mod_drone_logistics_hub.png"
+        "preview": null
       },
       "lod": {
-        "lod0Tris": 2540,
-        "lod1Tris": 838,
-        "lod2Tris": 460,
-        "lod1ReductionPct": 67.0,
-        "lod2ReductionPct": 81.9,
-        "entityNodes": 77,
+        "lod0Tris": 3612,
+        "lod1Tris": 1092,
+        "lod2Tris": 584,
+        "lod1ReductionPct": 69.8,
+        "lod2ReductionPct": 83.8,
+        "entityNodes": 101,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 47.4
+        "lod0SizeKB": 58.0
       }
     },
     {
@@ -594,7 +603,7 @@
       "dynamicHooks": [
         "container_hub/rmg_crane"
       ],
-      "desc": "参考《狂热运输2》现代港口：双红白轨道式龙门吊、多色三层集装箱堆场、双货运铁轨与两侧传送带接驳口。",
+      "desc": "参考《狂热运输2》现代港：双悬臂A字门腿RMG轨道龙门吊（含玻璃司机室与吊具）、带瓦楞肋/角件/锁杆集装箱堆场与集卡。",
       "files": {
         "sculta": "sculta/mod_container_terminal_hub.sculta",
         "lod0": "models/lod0/mod_container_terminal_hub.glb",
@@ -603,14 +612,14 @@
         "preview": "previews/mod_container_terminal_hub.png"
       },
       "lod": {
-        "lod0Tris": 792,
-        "lod1Tris": 528,
-        "lod2Tris": 472,
-        "lod1ReductionPct": 33.3,
-        "lod2ReductionPct": 40.4,
-        "entityNodes": 66,
+        "lod0Tris": 6524,
+        "lod1Tris": 2736,
+        "lod2Tris": 1808,
+        "lod1ReductionPct": 58.1,
+        "lod2ReductionPct": 72.3,
+        "entityNodes": 481,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 37.9
+        "lod0SizeKB": 129.3
       }
     },
     {
@@ -632,23 +641,23 @@
       "dynamicHooks": [
         "freight_hub/ports"
       ],
-      "desc": "参考《天际线2》现代立体物流：六连半挂卡车月台分拨中心背靠四车道混凝土高架高速桥与绿牌龙门架。",
+      "desc": "参考《天际线2》立体物流：停靠三辆铰接半挂重卡的六门分拨中心，背靠中央防撞墙+路灯+绿牌龙门架的四车道高架高速桥。",
       "files": {
         "sculta": "sculta/mod_freight_interchange.sculta",
         "lod0": "models/lod0/mod_freight_interchange.glb",
         "lod1": "models/lod1/mod_freight_interchange.glb",
         "lod2": "models/lod2/mod_freight_interchange.glb",
-        "preview": null
+        "preview": "previews/mod_freight_interchange.png"
       },
       "lod": {
-        "lod0Tris": 1092,
-        "lod1Tris": 508,
-        "lod2Tris": 360,
-        "lod1ReductionPct": 53.5,
-        "lod2ReductionPct": 67.0,
-        "entityNodes": 75,
+        "lod0Tris": 1628,
+        "lod1Tris": 736,
+        "lod2Tris": 542,
+        "lod1ReductionPct": 54.8,
+        "lod2ReductionPct": 66.7,
+        "entityNodes": 103,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 41.3
+        "lod0SizeKB": 57.0
       }
     },
     {
@@ -676,7 +685,7 @@
         "lod0": "models/lod0/pipe_belt_straight.glb",
         "lod1": "models/lod1/pipe_belt_straight.glb",
         "lod2": "models/lod2/pipe_belt_straight.glb",
-        "preview": "previews/pipe_belt_straight.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 564,
@@ -791,14 +800,14 @@
         "preview": "previews/pipe_belt_balancer.png"
       },
       "lod": {
-        "lod0Tris": 192,
-        "lod1Tris": 68,
-        "lod2Tris": 62,
-        "lod1ReductionPct": 64.6,
-        "lod2ReductionPct": 67.7,
-        "entityNodes": 14,
+        "lod0Tris": 744,
+        "lod1Tris": 324,
+        "lod2Tris": 238,
+        "lod1ReductionPct": 56.5,
+        "lod2ReductionPct": 68.0,
+        "entityNodes": 44,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 18.5
+        "lod0SizeKB": 40.4
       }
     },
     {
@@ -825,17 +834,17 @@
         "lod0": "models/lod0/pipe_belt_bulk_u.glb",
         "lod1": "models/lod1/pipe_belt_bulk_u.glb",
         "lod2": "models/lod2/pipe_belt_bulk_u.glb",
-        "preview": null
+        "preview": "previews/pipe_belt_bulk_u.png"
       },
       "lod": {
-        "lod0Tris": 228,
-        "lod1Tris": 100,
-        "lod2Tris": 68,
-        "lod1ReductionPct": 56.1,
-        "lod2ReductionPct": 70.2,
-        "entityNodes": 19,
+        "lod0Tris": 1592,
+        "lod1Tris": 438,
+        "lod2Tris": 232,
+        "lod1ReductionPct": 72.5,
+        "lod2ReductionPct": 85.4,
+        "entityNodes": 52,
         "entityRetentionPct": 100.0,
-        "lod0SizeKB": 11.0
+        "lod0SizeKB": 32.5
       }
     },
     {
@@ -863,7 +872,7 @@
         "lod0": "models/lod0/pipe_fluid_straight.glb",
         "lod1": "models/lod1/pipe_fluid_straight.glb",
         "lod2": "models/lod2/pipe_fluid_straight.glb",
-        "preview": "previews/pipe_fluid_straight.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 664,
@@ -975,7 +984,7 @@
         "lod0": "models/lod0/pipe_fluid_rack.glb",
         "lod1": "models/lod1/pipe_fluid_rack.glb",
         "lod2": "models/lod2/pipe_fluid_rack.glb",
-        "preview": "previews/pipe_fluid_rack.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 1848,
@@ -1013,7 +1022,7 @@
         "lod0": "models/lod0/pipe_fluid_port_dock.glb",
         "lod1": "models/lod1/pipe_fluid_port_dock.glb",
         "lod2": "models/lod2/pipe_fluid_port_dock.glb",
-        "preview": "previews/pipe_fluid_port_dock.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 948,
@@ -1052,7 +1061,7 @@
         "lod0": "models/lod0/won_mod_sky_needle.glb",
         "lod1": "models/lod1/won_mod_sky_needle.glb",
         "lod2": "models/lod2/won_mod_sky_needle.glb",
-        "preview": "previews/won_mod_sky_needle.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 4904,
@@ -1091,7 +1100,7 @@
         "lod0": "models/lod0/won_mod_cable_bridge.glb",
         "lod1": "models/lod1/won_mod_cable_bridge.glb",
         "lod2": "models/lod2/won_mod_cable_bridge.glb",
-        "preview": "previews/won_mod_cable_bridge.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 3024,
@@ -1129,7 +1138,7 @@
         "lod0": "models/lod0/won_mod_sail_opera.glb",
         "lod1": "models/lod1/won_mod_sail_opera.glb",
         "lod2": "models/lod2/won_mod_sail_opera.glb",
-        "preview": "previews/won_mod_sail_opera.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 1328,
@@ -1167,7 +1176,7 @@
         "lod0": "models/lod0/won_mod_olympic_stadium.glb",
         "lod1": "models/lod1/won_mod_olympic_stadium.glb",
         "lod2": "models/lod2/won_mod_olympic_stadium.glb",
-        "preview": "previews/won_mod_olympic_stadium.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 3580,
@@ -1207,7 +1216,7 @@
         "lod0": "models/lod0/won_mod_particle_collider.glb",
         "lod1": "models/lod1/won_mod_particle_collider.glb",
         "lod2": "models/lod2/won_mod_particle_collider.glb",
-        "preview": "previews/won_mod_particle_collider.png"
+        "preview": null
       },
       "lod": {
         "lod0Tris": 4864,
@@ -1218,6 +1227,635 @@
         "entityNodes": 95,
         "entityRetentionPct": 100.0,
         "lod0SizeKB": 99.8
+      }
+    },
+    {
+      "index": 32,
+      "id": "mod_hsr_fuxing_trainset",
+      "name": "复兴号 CR400AF 高速动车组",
+      "en": "CR400AF Fuxing Bullet Trainset",
+      "category": "mod_hsr",
+      "techIds": [
+        "e3_dtrain",
+        "e3_grid"
+      ],
+      "techLabel": "现代高铁 · 350km/h 动车组",
+      "roleId": "r37_pilot",
+      "footprint": [
+        28.4,
+        3.8
+      ],
+      "dynamicHooks": [
+        "fuxing/pantograph",
+        "fuxing/bogies"
+      ],
+      "desc": "现代铁路全面升级：多级流线飞龙车头、中国红飘带涂装、黑色齐平连续车窗带、转向架裙板与独立DSA380受电弓子节点。",
+      "files": {
+        "sculta": "sculta/mod_hsr_fuxing_trainset.sculta",
+        "lod0": "models/lod0/mod_hsr_fuxing_trainset.glb",
+        "lod1": "models/lod1/mod_hsr_fuxing_trainset.glb",
+        "lod2": "models/lod2/mod_hsr_fuxing_trainset.glb",
+        "preview": "previews/mod_hsr_fuxing_trainset.png"
+      },
+      "lod": {
+        "lod0Tris": 6536,
+        "lod1Tris": 1538,
+        "lod2Tris": 680,
+        "lod1ReductionPct": 76.5,
+        "lod2ReductionPct": 89.6,
+        "entityNodes": 148,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 105.8
+      }
+    },
+    {
+      "index": 33,
+      "id": "mod_hsr_viaduct_module",
+      "name": "无砟轨道高铁高架桥与接触网",
+      "en": "CRTS III Ballastless HSR Viaduct & Catenary",
+      "category": "mod_hsr",
+      "techIds": [
+        "e3_dtrain",
+        "e3_asphalt"
+      ],
+      "techLabel": "现代高铁 · 无砟高架与声屏障",
+      "roleId": "r29_road_tbm",
+      "footprint": [
+        16.0,
+        13.2
+      ],
+      "dynamicHooks": [
+        "hsr_viaduct/catenary_wires"
+      ],
+      "desc": "花瓶式混凝土双线桥墩、预应力箱梁、CRTS III型无砟轨道板、半透明弧形蓝色声屏障及25kV电气化接触网腕臂与承力索。",
+      "files": {
+        "sculta": "sculta/mod_hsr_viaduct_module.sculta",
+        "lod0": "models/lod0/mod_hsr_viaduct_module.glb",
+        "lod1": "models/lod1/mod_hsr_viaduct_module.glb",
+        "lod2": "models/lod2/mod_hsr_viaduct_module.glb",
+        "preview": "previews/mod_hsr_viaduct_module.png"
+      },
+      "lod": {
+        "lod0Tris": 1916,
+        "lod1Tris": 724,
+        "lod2Tris": 434,
+        "lod1ReductionPct": 62.2,
+        "lod2ReductionPct": 77.3,
+        "entityNodes": 133,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 46.5
+      }
+    },
+    {
+      "index": 34,
+      "id": "mod_hsr_terminal_station",
+      "name": "大跨度钢结构玻璃穹顶高铁站",
+      "en": "Wave-Wing Steel & Glass Dome HSR Terminal",
+      "category": "mod_hsr",
+      "techIds": [
+        "e3_dtrain",
+        "e3_grid"
+      ],
+      "techLabel": "现代高铁 · 旗舰综合枢纽站",
+      "roleId": "r37_pilot",
+      "footprint": [
+        43.6,
+        29.6
+      ],
+      "dynamicHooks": [
+        "hsr_station/signage"
+      ],
+      "desc": "三波浪大跨度树状Y型钢柱+菱形天窗玻璃穹顶，二层8.5m高架双岛四线无砟站台无缝衔接高架桥走廊，底层通透玻璃候车厅。",
+      "files": {
+        "sculta": "sculta/mod_hsr_terminal_station.sculta",
+        "lod0": "models/lod0/mod_hsr_terminal_station.glb",
+        "lod1": "models/lod1/mod_hsr_terminal_station.glb",
+        "lod2": "models/lod2/mod_hsr_terminal_station.glb",
+        "preview": "previews/mod_hsr_terminal_station.png"
+      },
+      "lod": {
+        "lod0Tris": 4460,
+        "lod1Tris": 1484,
+        "lod2Tris": 876,
+        "lod1ReductionPct": 66.7,
+        "lod2ReductionPct": 80.4,
+        "entityNodes": 219,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 100.1
+      }
+    },
+    {
+      "index": 35,
+      "id": "mil_e3_mbt_tank",
+      "name": "99A / M1A2 第三代主战坦克",
+      "en": "3rd-Gen Main Battle Tank (99A / M1A2)",
+      "category": "mod_military",
+      "techIds": [
+        "e3_tank",
+        "e3_steel_alloy"
+      ],
+      "techLabel": "陆军兵推 · 主战坦克",
+      "roleId": "r33_soldier",
+      "footprint": [
+        3.8,
+        9.8
+      ],
+      "dynamicHooks": [
+        "mbt/turret",
+        "mbt/main_gun",
+        "mbt/tracks"
+      ],
+      "desc": "七对负重轮+诱导轮/主动轮履带、披挂楔形ERA反应装甲首上与炮塔、车长周视镜/炮长热像仪、烟幕弹、高射机枪与抽气装置125mm滑膛炮。",
+      "files": {
+        "sculta": "sculta/mil_e3_mbt_tank.sculta",
+        "lod0": "models/lod0/mil_e3_mbt_tank.glb",
+        "lod1": "models/lod1/mil_e3_mbt_tank.glb",
+        "lod2": "models/lod2/mil_e3_mbt_tank.glb",
+        "preview": "previews/mil_e3_mbt_tank.png"
+      },
+      "lod": {
+        "lod0Tris": 3228,
+        "lod1Tris": 1094,
+        "lod2Tris": 608,
+        "lod1ReductionPct": 66.1,
+        "lod2ReductionPct": 81.2,
+        "entityNodes": 103,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 79.8
+      }
+    },
+    {
+      "index": 36,
+      "id": "mil_e3_sph_artillery",
+      "name": "155mm 52倍径自行榴弹炮",
+      "en": "155mm/L52 Self-Propelled Howitzer",
+      "category": "mod_military",
+      "techIds": [
+        "e3_artillery",
+        "e3_tnt"
+      ],
+      "techLabel": "陆军兵推 · 远程重装火炮",
+      "roleId": "r33_soldier",
+      "footprint": [
+        4.0,
+        11.4
+      ],
+      "dynamicHooks": [
+        "sph/turret",
+        "sph/howitzer_gun"
+      ],
+      "desc": "六轮履带式底盘配车尾液压驻锄与行军固定器，后置全自动大容积炮塔、初速多普勒雷达与三室开槽制退器52倍径155mm加榴炮管。",
+      "files": {
+        "sculta": "sculta/mil_e3_sph_artillery.sculta",
+        "lod0": "models/lod0/mil_e3_sph_artillery.glb",
+        "lod1": "models/lod1/mil_e3_sph_artillery.glb",
+        "lod2": "models/lod2/mil_e3_sph_artillery.glb",
+        "preview": "previews/mil_e3_sph_artillery.png"
+      },
+      "lod": {
+        "lod0Tris": 1596,
+        "lod1Tris": 538,
+        "lod2Tris": 282,
+        "lod1ReductionPct": 66.3,
+        "lod2ReductionPct": 82.3,
+        "entityNodes": 49,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.8
+      }
+    },
+    {
+      "index": 37,
+      "id": "mil_e3_ifv_apc",
+      "name": "8×8 轮式步兵战车 / 装甲车",
+      "en": "8x8 Wheeled Infantry Fighting Vehicle",
+      "category": "mod_military",
+      "techIds": [
+        "e3_tank",
+        "e3_rubber"
+      ],
+      "techLabel": "陆军兵推 · 轮式装甲突击",
+      "roleId": "r33_soldier",
+      "footprint": [
+        3.1,
+        7.8
+      ],
+      "dynamicHooks": [
+        "ifv/turret",
+        "ifv/wheels"
+      ],
+      "desc": "八轮越野防弹轮胎、防雷V型底盘、车首防浪板、侧挂陶瓷附加装甲、车尾喷水推进器与30mm机炮+双联反坦克导弹无人炮塔。",
+      "files": {
+        "sculta": "sculta/mil_e3_ifv_apc.sculta",
+        "lod0": "models/lod0/mil_e3_ifv_apc.glb",
+        "lod1": "models/lod1/mil_e3_ifv_apc.glb",
+        "lod2": "models/lod2/mil_e3_ifv_apc.glb",
+        "preview": "previews/mil_e3_ifv_apc.png"
+      },
+      "lod": {
+        "lod0Tris": 2416,
+        "lod1Tris": 828,
+        "lod2Tris": 446,
+        "lod1ReductionPct": 65.7,
+        "lod2ReductionPct": 81.5,
+        "entityNodes": 60,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 54.9
+      }
+    },
+    {
+      "index": 38,
+      "id": "mil_e3_sam_launcher",
+      "name": "远程防空导弹发射车 (TELAR)",
+      "en": "HQ-9 / S-400 Long-Range SAM Launcher",
+      "category": "mod_military",
+      "techIds": [
+        "e3_missile",
+        "e3_radar"
+      ],
+      "techLabel": "防空兵推 · 战略防空导弹",
+      "roleId": "r33_soldier",
+      "footprint": [
+        4.2,
+        12.2
+      ],
+      "dynamicHooks": [
+        "sam/erector_tubes",
+        "sam/engagement_radar"
+      ],
+      "desc": "重型8×8双驾驶室越野导弹底盘、四支展开液压支腿、桅杆火控相控阵雷达与78°起竖的四联装加强筋冷发射防空导弹筒。",
+      "files": {
+        "sculta": "sculta/mil_e3_sam_launcher.sculta",
+        "lod0": "models/lod0/mil_e3_sam_launcher.glb",
+        "lod1": "models/lod1/mil_e3_sam_launcher.glb",
+        "lod2": "models/lod2/mil_e3_sam_launcher.glb",
+        "preview": "previews/mil_e3_sam_launcher.png"
+      },
+      "lod": {
+        "lod0Tris": 3384,
+        "lod1Tris": 1106,
+        "lod2Tris": 576,
+        "lod1ReductionPct": 67.3,
+        "lod2ReductionPct": 83.0,
+        "entityNodes": 74,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 55.5
+      }
+    },
+    {
+      "index": 39,
+      "id": "mil_e3_ammo_parts_pallet",
+      "name": "军工弹药箱与重炮弹备件组",
+      "en": "Military Ordnance, 155mm Shells & Missile Skid",
+      "category": "mod_military",
+      "techIds": [
+        "e3_tnt",
+        "e3_artillery"
+      ],
+      "techLabel": "军工物流 · 弹药与备件",
+      "roleId": "r33_soldier",
+      "footprint": [
+        2.8,
+        2.4
+      ],
+      "dynamicHooks": [
+        "mil_ammo/missile"
+      ],
+      "desc": "叉车钢托盘装载双层军绿黄标弹药箱、6枚黄铜药筒+紫铜弹带155mm榴弹立架与带镀金导引头战术导弹。",
+      "files": {
+        "sculta": "sculta/mil_e3_ammo_parts_pallet.sculta",
+        "lod0": "models/lod0/mil_e3_ammo_parts_pallet.glb",
+        "lod1": "models/lod1/mil_e3_ammo_parts_pallet.glb",
+        "lod2": "models/lod2/mil_e3_ammo_parts_pallet.glb",
+        "preview": null
+      },
+      "lod": {
+        "lod0Tris": 2016,
+        "lod1Tris": 472,
+        "lod2Tris": 256,
+        "lod1ReductionPct": 76.6,
+        "lod2ReductionPct": 87.3,
+        "entityNodes": 49,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 43.2
+      }
+    },
+    {
+      "index": 40,
+      "id": "mil_e3_stealth_fighter",
+      "name": "第五代隐身喷气战斗机",
+      "en": "5th-Gen Stealth Jet Fighter (J-20 / F-35)",
+      "category": "mod_military",
+      "techIds": [
+        "e3_jet",
+        "e3_radar"
+      ],
+      "techLabel": "空军兵推 · 制空隐身战机",
+      "roleId": "r37_pilot",
+      "footprint": [
+        11.5,
+        16.5
+      ],
+      "dynamicHooks": [
+        "fighter/landing_gear",
+        "fighter/weapons"
+      ],
+      "desc": "菱形棱线隐身机头、ITO镀金水滴座舱盖、机腹EOTS光电窗、DSI鼓包进气道、鸭翼+切尖三角翼、外倾双垂尾、锯齿加力尾喷口与腹部弹舱。",
+      "files": {
+        "sculta": "sculta/mil_e3_stealth_fighter.sculta",
+        "lod0": "models/lod0/mil_e3_stealth_fighter.glb",
+        "lod1": "models/lod1/mil_e3_stealth_fighter.glb",
+        "lod2": "models/lod2/mil_e3_stealth_fighter.glb",
+        "preview": "previews/mil_e3_stealth_fighter.png"
+      },
+      "lod": {
+        "lod0Tris": 3484,
+        "lod1Tris": 1266,
+        "lod2Tris": 891,
+        "lod1ReductionPct": 63.7,
+        "lod2ReductionPct": 74.4,
+        "entityNodes": 68,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 94.1
+      }
+    },
+    {
+      "index": 41,
+      "id": "mil_e3_attack_heli",
+      "name": "长弓重型武装直升机",
+      "en": "Tandem-Cockpit Attack Helicopter (WZ-10 / AH-64D)",
+      "category": "mod_military",
+      "techIds": [
+        "e3_heli",
+        "e3_missile"
+      ],
+      "techLabel": "陆航兵推 · 反坦武装直升机",
+      "roleId": "r37_pilot",
+      "footprint": [
+        12.0,
+        13.8
+      ],
+      "dynamicHooks": [
+        "heli/main_rotor",
+        "heli/tail_rotor",
+        "heli/chin_gun"
+      ],
+      "desc": "阶梯串列防弹平板玻璃座舱、机鼻光电球+23/30mm链炮、红外抑制尾喷口、短翼火箭巢+四联反坦克导弹及顶置长弓毫米波雷达四叶主旋翼。",
+      "files": {
+        "sculta": "sculta/mil_e3_attack_heli.sculta",
+        "lod0": "models/lod0/mil_e3_attack_heli.glb",
+        "lod1": "models/lod1/mil_e3_attack_heli.glb",
+        "lod2": "models/lod2/mil_e3_attack_heli.glb",
+        "preview": "previews/mil_e3_attack_heli.png"
+      },
+      "lod": {
+        "lod0Tris": 2724,
+        "lod1Tris": 914,
+        "lod2Tris": 600,
+        "lod1ReductionPct": 66.4,
+        "lod2ReductionPct": 78.0,
+        "entityNodes": 70,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 77.4
+      }
+    },
+    {
+      "index": 42,
+      "id": "mil_e3_transport_aircraft",
+      "name": "四发大型战略军用运输机",
+      "en": "4-Turbofan Heavy Military Airlifter (Y-20 / C-17)",
+      "category": "mod_military",
+      "techIds": [
+        "e3_airliner",
+        "e3_jet"
+      ],
+      "techLabel": "空军兵推 · 战略空投运输机",
+      "roleId": "r37_pilot",
+      "footprint": [
+        24.2,
+        23.0
+      ],
+      "dynamicHooks": [
+        "airlifter/cargo_ramp",
+        "airlifter/engines"
+      ],
+      "desc": "宽体增压货舱机身、多轮整流罩主起落架、高置超临界后掠机翼配翼梢小翼、四台大涵道比涡扇发动机、高耸T型尾翼与开启式尾跳板。",
+      "files": {
+        "sculta": "sculta/mil_e3_transport_aircraft.sculta",
+        "lod0": "models/lod0/mil_e3_transport_aircraft.glb",
+        "lod1": "models/lod1/mil_e3_transport_aircraft.glb",
+        "lod2": "models/lod2/mil_e3_transport_aircraft.glb",
+        "preview": "previews/mil_e3_transport_aircraft.png"
+      },
+      "lod": {
+        "lod0Tris": 4208,
+        "lod1Tris": 1222,
+        "lod2Tris": 672,
+        "lod1ReductionPct": 71.0,
+        "lod2ReductionPct": 84.0,
+        "entityNodes": 63,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 89.9
+      }
+    },
+    {
+      "index": 43,
+      "id": "mil_e3_aegis_destroyer",
+      "name": "万吨级宙斯盾导弹驱逐舰",
+      "en": "Type 055 / Burke III Stealth Guided-Missile Destroyer",
+      "category": "mod_military",
+      "techIds": [
+        "e3_carrier",
+        "e3_radar",
+        "e3_missile"
+      ],
+      "techLabel": "海军兵推 · 区域防空大驱",
+      "roleId": "r36_captain",
+      "footprint": [
+        5.2,
+        34.0
+      ],
+      "dynamicHooks": [
+        "destroyer/main_gun",
+        "destroyer/integrated_mast"
+      ],
+      "desc": "球鼻艏防污红水线船体、130mm隐身舰炮、前后共112单元齐平垂发VLS阵列、1130近防炮、一体化四面双波段相控阵隐身桅杆与舰尾直升机甲板。",
+      "files": {
+        "sculta": "sculta/mil_e3_aegis_destroyer.sculta",
+        "lod0": "models/lod0/mil_e3_aegis_destroyer.glb",
+        "lod1": "models/lod1/mil_e3_aegis_destroyer.glb",
+        "lod2": "models/lod2/mil_e3_aegis_destroyer.glb",
+        "preview": "previews/mil_e3_aegis_destroyer.png"
+      },
+      "lod": {
+        "lod0Tris": 1580,
+        "lod1Tris": 624,
+        "lod2Tris": 428,
+        "lod1ReductionPct": 60.5,
+        "lod2ReductionPct": 72.9,
+        "entityNodes": 74,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 59.5
+      }
+    },
+    {
+      "index": 44,
+      "id": "mil_e3_aircraft_carrier",
+      "name": "现代电磁弹射航空母舰",
+      "en": "Type 003 Fujian / Ford EMALS Aircraft Carrier",
+      "category": "mod_military",
+      "techIds": [
+        "e3_carrier",
+        "e3_nuclear",
+        "e3_jet"
+      ],
+      "techLabel": "海军兵推 · 远洋航母打击群",
+      "roleId": "r36_captain",
+      "footprint": [
+        15.4,
+        48.0
+      ],
+      "dynamicHooks": [
+        "carrier/radar_mast",
+        "carrier/elevators",
+        "carrier/air_wing"
+      ],
+      "desc": "48m微缩旗舰：斜角降落跑道与四道拦阻索、三条EMALS电磁弹射轨道与偏流板、右舷双升降机、四面相控阵隐身舰岛及4架折叠翼隐身舰载机+预警机。",
+      "files": {
+        "sculta": "sculta/mil_e3_aircraft_carrier.sculta",
+        "lod0": "models/lod0/mil_e3_aircraft_carrier.glb",
+        "lod1": "models/lod1/mil_e3_aircraft_carrier.glb",
+        "lod2": "models/lod2/mil_e3_aircraft_carrier.glb",
+        "preview": "previews/mil_e3_aircraft_carrier.png"
+      },
+      "lod": {
+        "lod0Tris": 2092,
+        "lod1Tris": 704,
+        "lod2Tris": 442,
+        "lod1ReductionPct": 66.3,
+        "lod2ReductionPct": 78.9,
+        "entityNodes": 85,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 78.6
+      }
+    },
+    {
+      "index": 45,
+      "id": "mil_e3_arsenal_plant",
+      "name": "现代重型兵工厂与总装车间",
+      "en": "Modern Heavy Defense Arsenal & Tank Plant",
+      "category": "mod_military",
+      "techIds": [
+        "e3_tank",
+        "e3_artillery",
+        "e3_conveyor"
+      ],
+      "techLabel": "军工设施 · 陆战重装总装",
+      "roleId": "r28_assembler",
+      "footprint": [
+        27.6,
+        19.6
+      ],
+      "dynamicHooks": [
+        "arsenal/ports",
+        "arsenal/test_gantry"
+      ],
+      "desc": "锯齿采光防爆总装车间、双装甲卷帘出厂大门、门外龙门吊装中的主战坦克车体/炮塔工装台、弹道试射隧道及钢材/TNT双传送带接口。",
+      "files": {
+        "sculta": "sculta/mil_e3_arsenal_plant.sculta",
+        "lod0": "models/lod0/mil_e3_arsenal_plant.glb",
+        "lod1": "models/lod1/mil_e3_arsenal_plant.glb",
+        "lod2": "models/lod2/mil_e3_arsenal_plant.glb",
+        "preview": "previews/mil_e3_arsenal_plant.png"
+      },
+      "lod": {
+        "lod0Tris": 932,
+        "lod1Tris": 440,
+        "lod2Tris": 304,
+        "lod1ReductionPct": 52.8,
+        "lod2ReductionPct": 67.4,
+        "entityNodes": 73,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 41.1
+      }
+    },
+    {
+      "index": 46,
+      "id": "mil_e3_military_airbase",
+      "name": "军用机场硬化机堡与空管塔",
+      "en": "Military Airbase Hardened Shelter & Radar ATC",
+      "category": "mod_military",
+      "techIds": [
+        "e3_jet",
+        "e3_radar",
+        "e3_asphalt"
+      ],
+      "techLabel": "军工设施 · 空军战备机场",
+      "roleId": "r37_pilot",
+      "footprint": [
+        33.6,
+        23.6
+      ],
+      "dynamicHooks": [
+        "airbase/asr_radar",
+        "airbase/blast_doors"
+      ],
+      "desc": "钢筋混凝土拱形防爆机堡（双开厚重防爆钢门与尾喷导流槽）、带琴键标线与助航灯战术跑道、军用油库及带旋转空管雷达的控制塔台。",
+      "files": {
+        "sculta": "sculta/mil_e3_military_airbase.sculta",
+        "lod0": "models/lod0/mil_e3_military_airbase.glb",
+        "lod1": "models/lod1/mil_e3_military_airbase.glb",
+        "lod2": "models/lod2/mil_e3_military_airbase.glb",
+        "preview": "previews/mil_e3_military_airbase.png"
+      },
+      "lod": {
+        "lod0Tris": 1460,
+        "lod1Tris": 756,
+        "lod2Tris": 624,
+        "lod1ReductionPct": 48.2,
+        "lod2ReductionPct": 57.3,
+        "entityNodes": 59,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 57.4
+      }
+    },
+    {
+      "index": 47,
+      "id": "mil_e3_missile_radar_site",
+      "name": "洲际导弹发射井与战略相控阵雷达",
+      "en": "ICBM Silo & PAVE PAWS Phased-Array Radar Site",
+      "category": "mod_military",
+      "techIds": [
+        "e3_missile",
+        "e3_radar",
+        "e3_nuclear"
+      ],
+      "techLabel": "军工设施 · 战略威慑与预警",
+      "roleId": "r33_soldier",
+      "footprint": [
+        25.6,
+        21.6
+      ],
+      "dynamicHooks": [
+        "missile_radar/blast_door",
+        "missile_radar/icbm_missile"
+      ],
+      "desc": "半滑开80吨八角形防爆井盖露出井内多级洲际导弹弹头与四座避雷塔，旁立双巨型圆阵面金字塔式PAVE PAWS远程战略预警相控阵雷达。",
+      "files": {
+        "sculta": "sculta/mil_e3_missile_radar_site.sculta",
+        "lod0": "models/lod0/mil_e3_missile_radar_site.glb",
+        "lod1": "models/lod1/mil_e3_missile_radar_site.glb",
+        "lod2": "models/lod2/mil_e3_missile_radar_site.glb",
+        "preview": "previews/mil_e3_missile_radar_site.png"
+      },
+      "lod": {
+        "lod0Tris": 1612,
+        "lod1Tris": 472,
+        "lod2Tris": 258,
+        "lod1ReductionPct": 70.7,
+        "lod2ReductionPct": 84.0,
+        "entityNodes": 29,
+        "entityRetentionPct": 100.0,
+        "lod0SizeKB": 64.5
       }
     }
   ]

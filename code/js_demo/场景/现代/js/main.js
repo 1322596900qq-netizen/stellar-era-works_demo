@@ -159,7 +159,53 @@
   const allCatalogAssets = [...new31Entries, ...cbdEntries, ...reused83Entries];
   const allGlbAssetsMap = new Map([...new31Entries, ...reused83Entries, ...cbdEntries].map((a) => [a.id, a]));
 
-  // Resource Stage Entries (10-Fluid Showcase Rack + 46 3-Era Resources)
+  // Dedicated Wargame, HSR & Heavy Vehicle Close-Up Inspection Pool (24 high-detail models!)
+  const WARGAME_CAT_MAP = {
+    mil_e3_mbt_tank: 'wg_land',
+    mil_e3_sph_artillery: 'wg_land',
+    mil_e3_ifv_apc: 'wg_land',
+    mil_e3_sam_launcher: 'wg_land',
+    mil_e3_ammo_parts_pallet: 'wg_land',
+    mil_e3_stealth_fighter: 'wg_air_sea',
+    mil_e3_attack_heli: 'wg_air_sea',
+    mil_e3_transport_aircraft: 'wg_air_sea',
+    mil_e3_aegis_destroyer: 'wg_air_sea',
+    mil_e3_aircraft_carrier: 'wg_air_sea',
+    mil_e3_arsenal_plant: 'wg_facility',
+    mil_e3_military_airbase: 'wg_facility',
+    mil_e3_missile_radar_site: 'wg_facility',
+    mod_hsr_fuxing_trainset: 'wg_hsr',
+    mod_hsr_viaduct_module: 'wg_hsr',
+    mod_hsr_terminal_station: 'wg_hsr',
+    res_e3_v8_diesel_engine: 'wg_heavy',
+    res_e3_hydraulic_excavator: 'wg_heavy',
+    res_e3_mining_dump_truck: 'wg_heavy',
+    res_e3_heavy_tbm: 'wg_heavy',
+    res_e3_passenger_airliner: 'wg_heavy',
+    res_e3_cargo_drone: 'wg_heavy',
+    res_e3_omnic_robot: 'wg_heavy',
+    res_e3_gps_satellite: 'wg_heavy',
+  };
+  const allWargameAssets = [];
+  new31Entries.forEach((a) => {
+    if (WARGAME_CAT_MAP[a.id]) {
+      a.wargameCat = WARGAME_CAT_MAP[a.id];
+      allWargameAssets.push(Object.assign({}, a, { category: WARGAME_CAT_MAP[a.id] }));
+    }
+  });
+  mRes46.assets.forEach((a) => {
+    if (WARGAME_CAT_MAP[a.id]) {
+      allWargameAssets.push(Object.assign({}, a, {
+        category: WARGAME_CAT_MAP[a.id],
+        wargameCat: WARGAME_CAT_MAP[a.id],
+        techLabel: '现代重工 / 航天载具精模',
+        roleId: 'r37_pilot',
+        source: 'new31',
+      }));
+    }
+  });
+
+  // Resource Stage Entries (10-Fluid Showcase Rack + 55 3-Era Resources)
   const fluidRackItem = {
     id: 'coi_fluid_rack_10',
     era: 'era3',
@@ -181,10 +227,11 @@
     }).join('');
   }
 
-  // 4. Build Sandbox & Dual Showcase Stage
+  // 4. Build Sandbox & Triple Showcase Stage
   const mats = window.MedievalAssets.createMaterials();
   const sandbox = new window.ModernSandboxCity(scene, mats, allGlbAssetsMap, mRes46, cbdMats);
   const catalogStage = new window.ModernCatalogStage(scene, controller, allCatalogAssets, allResourceAssets, cbdMats);
+  catalogStage.setWargamePool(allWargameAssets);
 
   await sandbox.build((done, total, name) => {
     const pct = Math.round((done / total) * 100);
@@ -246,21 +293,29 @@
     if (activeMode === 'sandbox') {
       const t = sandbox.getTelemetry();
       kpiEl.innerHTML =
-        `建筑/CBD/奇观: <b>${t.placements}</b> 座 (CBD50×${t.cbdCount} + GLB×${t.glbCount} · 含5奇观) · <b>${t.bldgLod}</b> (<b>${t.bldgTris.toLocaleString()}</b>面)<br>` +
-        `流水线/在运物资: <b>${t.activeItems}</b> 件实体物资 · 10色流体管网 · <b>${t.pipeResTris.toLocaleString()}</b>面<br>` +
+        `建筑/高铁/兵推: <b>${t.placements}</b> 座 (CBD50×${t.cbdCount} + GLB×${t.glbCount} · 含高架高铁与航母编队) · <b>${t.bldgLod}</b> (<b>${t.bldgTris.toLocaleString()}</b>面)<br>` +
+        `流水线/在运精模: <b>${t.activeItems}</b> 件实体物资 · 10色视窗流体管网 · <b>${t.pipeResTris.toLocaleString()}</b>面<br>` +
         `tree.js 绿化: <b>${t.trees}</b> 棵 (<b>LOD${t.worldLod}</b> · ${t.treeTris.toLocaleString()}面) · 现代工人: <b>${t.workers}</b> 人`;
+    } else if (activeMode === 'wargame') {
+      const wgL0 = allWargameAssets.reduce((s, a) => s + (a.lod.lod0Tris || 0), 0);
+      const wgL1 = allWargameAssets.reduce((s, a) => s + (a.lod.lod1Tris || 0), 0);
+      const wgL2 = allWargameAssets.reduce((s, a) => s + (a.lod.lod2Tris || 0), 0);
+      kpiEl.innerHTML =
+        `陆海空军工兵推 & 现代高铁精模展台: <b>${allWargameAssets.length}</b> 套 (陆军5 · 空海5 · 设施3 · 高铁3 · 重工载具8)<br>` +
+        `精模总面数: <b>${wgL0.toLocaleString()}</b> → <b>${wgL1.toLocaleString()}</b> → <b>${wgL2.toLocaleString()}</b> 面 (100%保留炮管/机翼/雷达/受电弓子节点)<br>` +
+        `支持 <b>LOD0/1/2 三联并排对比</b> · 比例参照: 1.79m 现代士兵/飞行员`;
     } else if (activeMode === 'catalog') {
       const s = mNew31.summary;
       kpiEl.innerHTML =
-        `现代全建筑库: <b>164</b> 套 (新增31含5奇观 + 复用CBD50 + 复用现代83)<br>` +
-        `新增31套面数: <b>${s.lod0TotalTris.toLocaleString()}</b> → <b>${s.lod1TotalTris.toLocaleString()}</b> (-${s.lod1ReductionPct}%) → <b>${s.lod2TotalTris.toLocaleString()}</b> (-${s.lod2ReductionPct}%)<br>` +
+        `现代全建筑与载具库: <b>${allCatalogAssets.length}</b> 套 (新增${mNew31.assets.length}含高铁/军工/5奇观 + 复用CBD50 + 复用现代83)<br>` +
+        `新增${mNew31.assets.length}套面数: <b>${s.lod0TotalTris.toLocaleString()}</b> → <b>${s.lod1TotalTris.toLocaleString()}</b> (-${s.lod1ReductionPct}%) → <b>${s.lod2TotalTris.toLocaleString()}</b> (-${s.lod2ReductionPct}%)<br>` +
         `特征节点零损保留率: <b>${s.entityRetentionPct}%</b> · 比例参照: 1.79m 时代三工人`;
     } else {
       const s = mRes46.summary;
       kpiEl.innerHTML =
-        `三时代全量物资库: <b>46</b> 种精细实体 (中世纪15 · 工业14 · 现代17) + <b>10色流体管道架</b><br>` +
+        `三时代全量精模物资库: <b>${mRes46.assets.length}</b> 种写真级实体 (中世纪16 · 工业14 · 现代25) + <b>10色流体管道架</b><br>` +
         `全库面数: <b>${s.lod0TotalTris.toLocaleString()}</b> → <b>${s.lod1TotalTris.toLocaleString()}</b> (-${s.lod1ReductionPct}%) → <b>${s.lod2TotalTris.toLocaleString()}</b> (-${s.lod2ReductionPct}%)<br>` +
-        `零纯色方块 · 全物资均含 <b>LOD0–LOD2</b> 三层抽稀`;
+        `逐项查图重做零色块 · 全物资均含 <b>LOD0–LOD2</b> 三层抽稀`;
     }
   }
 
@@ -278,25 +333,36 @@
     controller.goalPitch = p.pitch;
   }
 
-  // 6. Mode Switching (3 Modes: Sandbox / Modern Catalog 164 / 3-Era Resources 46+10Fluids)
+  // 6. Mode Switching (4 Modes: Sandbox / Modern Catalog 180 / Wargame & HSR 24 / 3-Era Resources 55+10Fluids)
   const CATALOG_CATS = [
-    { id: 'all',          label: '全部 (164)' },
+    { id: 'all',          label: `全部 (${allCatalogAssets.length})` },
+    { id: 'mod_military', label: '🪖 陆海空军工 (13)' },
+    { id: 'mod_hsr',      label: '🚄 现代高铁 (3)' },
     { id: 'mod_wonder',   label: '✨ 现代奇观 (5)' },
-    { id: 'mod_coi',      label: '🏭 CoI石化/仓储 (5)' },
+    { id: 'mod_coi',      label: '🏭 CoI石化/立库 (5)' },
     { id: 'pipeline',     label: '➰ 管线模块 (10)' },
     { id: 'mod_chem',     label: '⚗️ 现代化工 (4)' },
-    { id: 'mod_hitech',   label: '🔋 电池/5G/物流 (3)' },
+    { id: 'mod_hitech',   label: '🔋 锂电/5G/无人机 (3)' },
     { id: 'mod_energy',   label: '⚡ 清洁能源 (2)' },
-    { id: 'mod_logistics',label: '🚢 港口/立交 (2)' },
+    { id: 'mod_logistics',label: '🚢 集装箱港/立交 (2)' },
     { id: 'reused_cbd50', label: '🏙️ 复用CBD50 (50)' },
     { id: 'reused_m83',   label: '🏢 复用现代83 (83)' },
   ];
 
+  const WARGAME_CATS = [
+    { id: 'all',         label: `全部兵推与高铁 (${allWargameAssets.length})` },
+    { id: 'wg_land',     label: '🛡️ 陆军坦克/重炮/防空 (5)' },
+    { id: 'wg_air_sea',  label: '✈️ 隐身战机/航母/大驱 (5)' },
+    { id: 'wg_facility', label: '🏭 兵工厂/机场/导弹井 (3)' },
+    { id: 'wg_hsr',      label: '🚄 复兴号与高架高铁 (3)' },
+    { id: 'wg_heavy',    label: '🚜 盾构机/矿卡/卫星/智械 (8)' },
+  ];
+
   const RESOURCE_CATS = [
-    { id: 'all',  label: '全部三代 (47)' },
-    { id: 'era1', label: '⚔️ 中世纪 (15)' },
+    { id: 'all',  label: `全部三代 (${allResourceAssets.length})` },
+    { id: 'era1', label: '⚔️ 中世纪 (16)' },
     { id: 'era2', label: '🏭 工业时代 (14)' },
-    { id: 'era3', label: '💻 现代与10色管道 (18)' },
+    { id: 'era3', label: '💻 现代精模与10色管道 (26)' },
   ];
 
   const drawerTitleEl = document.getElementById('drawer-title');
@@ -305,14 +371,22 @@
   const assetSearchEl = document.getElementById('asset-search');
   const catalogInfoEl = document.getElementById('catalog-info');
 
+  function getActivePoolForMode(mode) {
+    if (mode === 'resources') return allResourceAssets;
+    if (mode === 'wargame') return allWargameAssets;
+    return allCatalogAssets;
+  }
+
   function switchMode(mode, focusItemId) {
     activeMode = mode;
     const isSandbox = mode === 'sandbox';
     sandbox.setVisible(isSandbox);
-    catalogStage.setVisible(!isSandbox, mode === 'resources' ? 'resources' : 'catalog');
+    catalogStage.setVisible(!isSandbox, mode === 'resources' ? 'resources' : (mode === 'wargame' ? 'wargame' : 'catalog'));
 
     document.getElementById('tab-sandbox').classList.toggle('active', mode === 'sandbox');
     document.getElementById('tab-catalog').classList.toggle('active', mode === 'catalog');
+    const wgTab = document.getElementById('tab-wargame');
+    if (wgTab) wgTab.classList.toggle('active', mode === 'wargame');
     document.getElementById('tab-resources').classList.toggle('active', mode === 'resources');
 
     document.getElementById('sandbox-controls').style.display = isSandbox ? 'block' : 'none';
@@ -332,22 +406,28 @@
       activeCategory = 'all';
       searchQuery = '';
       assetSearchEl.value = '';
-      drawerTitleEl.textContent = mode === 'resources'
-        ? '三时代原料与产物展台 (46实体 + 10色流体管网)'
-        : '时代三现代科技树 · 164 套建筑与奇观';
-      assetSearchEl.placeholder = mode === 'resources'
-        ? '搜索三代物资（如 PCB、芯片、硅片、锂电池、钢卷、面包、流体）...'
-        : '搜索建筑/奇观（如 云巅塔、跨海大桥、炼油、CBD、核电站）...';
+      if (mode === 'resources') {
+        drawerTitleEl.textContent = `三时代写真级原料与产物展台 (${mRes46.assets.length}实体 + 10色流体管网)`;
+        assetSearchEl.placeholder = '搜索三代物资（如 集装箱、IBC吨桶、PCB、盾构机、矿卡、刀剑）...';
+      } else if (mode === 'wargame') {
+        drawerTitleEl.textContent = `现代军工兵推 & 复兴号高铁精模展台 (${allWargameAssets.length}套)`;
+        assetSearchEl.placeholder = '搜索装备（如 主战坦克、自行榴弹炮、隐身战机、武直、航母、复兴号）...';
+      } else {
+        drawerTitleEl.textContent = `时代三现代科技树 · ${allCatalogAssets.length} 套建筑、高铁、军工与奇观`;
+        assetSearchEl.placeholder = '搜索建筑/奇观（如 高铁站、兵工厂、导弹井、云巅塔、炼油）...';
+      }
       renderCategoryFilters();
       renderAssetList();
-      const defItem = mode === 'resources' ? catalogStage.currentResource : catalogStage.currentAsset;
+      const defItem = mode === 'resources'
+        ? catalogStage.currentResource
+        : (mode === 'wargame' ? catalogStage.currentWargame : catalogStage.currentAsset);
       selectStageItem(focusItemId || defItem.id, true);
     }
     updateKPI();
   }
 
   function renderCategoryFilters() {
-    const cats = activeMode === 'resources' ? RESOURCE_CATS : CATALOG_CATS;
+    const cats = activeMode === 'resources' ? RESOURCE_CATS : (activeMode === 'wargame' ? WARGAME_CATS : CATALOG_CATS);
     catFiltersEl.innerHTML = '';
     cats.forEach((c) => {
       const btn = document.createElement('button');
@@ -363,8 +443,10 @@
   }
 
   function renderAssetList() {
-    const pool = activeMode === 'resources' ? allResourceAssets : allCatalogAssets;
-    const cur = activeMode === 'resources' ? catalogStage.currentResource : catalogStage.currentAsset;
+    const pool = getActivePoolForMode(activeMode);
+    const cur = activeMode === 'resources'
+      ? catalogStage.currentResource
+      : (activeMode === 'wargame' ? catalogStage.currentWargame : catalogStage.currentAsset);
     const q = searchQuery.trim().toLowerCase();
     const list = pool.filter((a) => {
       if (activeCategory !== 'all' && a.category !== activeCategory) return false;
@@ -387,7 +469,8 @@
   }
 
   async function selectStageItem(itemId, reframe) {
-    const res = await catalogStage.showItem(itemId, reframe, activeMode === 'resources' ? 'resources' : 'catalog');
+    const stageType = activeMode === 'resources' ? 'resources' : (activeMode === 'wargame' ? 'wargame' : 'catalog');
+    const res = await catalogStage.showItem(itemId, reframe, stageType);
     if (!res) return;
     const { asset, stats, dim } = res;
     assetListEl.querySelectorAll('.asset-item').forEach((el) => {
@@ -508,6 +591,8 @@
 
   document.getElementById('tab-sandbox').addEventListener('click', () => switchMode('sandbox'));
   document.getElementById('tab-catalog').addEventListener('click', () => switchMode('catalog'));
+  const tabWgBtn = document.getElementById('tab-wargame');
+  if (tabWgBtn) tabWgBtn.addEventListener('click', () => switchMode('wargame'));
   document.getElementById('tab-resources').addEventListener('click', () => switchMode('resources'));
 
   document.getElementById('btn-collapse-hud').addEventListener('click', () => {
@@ -584,7 +669,10 @@
   });
 
   document.getElementById('btn-inspect-picked').addEventListener('click', () => {
-    if (pickedAsset) switchMode('catalog', pickedAsset.id);
+    if (pickedAsset) {
+      const dstMode = WARGAME_CAT_MAP[pickedAsset.id] ? 'wargame' : 'catalog';
+      switchMode(dstMode, pickedAsset.id);
+    }
   });
   document.getElementById('btn-close-picked').addEventListener('click', () => {
     sandboxPickCard.classList.remove('visible');

@@ -1,0 +1,14 @@
+# Era 4 Molecular Nanobot Swarm Containment Capsule
+
+cy_1 = cyl(1.23, 0.066, segs=6, z0=0) | mat("base_dark", color=(0.18, 0.21, 0.26), metallic=0.36, roughness=0.68) | group("res_nanobot/base")
+cy_2 = cyl(0.88, 0.12, segs=6, z0=0) | mat("base_mid", color=(0.34, 0.38, 0.44), metallic=0.28, roughness=0.62) | group("res_nanobot/base")
+cy_3 = cyl(0.23, 0.05, segs=6, z0=0.12) | mat("plaza_tile", color=(0.74, 0.78, 0.83), metallic=0.18, roughness=0.46) | group("res_nanobot/base")
+pp_4 = pipe(0.53, 0.38, 0.06, segs=6, z0=0.12) | mat("em_emerald", color=(0.22, 0.96, 0.58), emissive=(0.12, 0.82, 0.44), roughness=0.18) | group("res_nanobot/base")
+cy_5 = cyl(0.58, 0.28, segs=18, z0=0.12) | mat("ti_white", color=(0.89, 0.92, 0.95), metallic=0.24, roughness=0.28) | group("res_nanobot/caps")
+cy_6 = cyl(0.46, 1.15, segs=18, z0=0.4) | mat("cryo_glass", color=(0.76, 0.93, 1.00), metallic=0.14, roughness=0.05) | group("res_nanobot/vessel")
+cy_7 = cyl(0.32, 1.02, segs=16, z0=0.46) | mat("pl_nano", color=(0.26, 0.92, 0.66), emissive=(0.12, 0.64, 0.44), metallic=0.45, roughness=0.16) | group("res_nanobot/swarm_core")
+tb_8 = tube([(0.36, 0, 0.48), (0.275, 0.232, 0.57), (0.061, 0.355, 0.66), (-0.182, 0.311, 0.75), (-0.339, 0.121, 0.84), (-0.337, -0.126, 0.93), (-0.176, -0.314, 1.02), (0.067, -0.354, 1.11), (0.279, -0.227, 1.2), (0.36, 0.006, 1.29), (0.271, 0.237, 1.38)], r=0.035) | mat("em_emerald", color=(0.22, 0.96, 0.58), emissive=(0.12, 0.82, 0.44), roughness=0.18) | group("res_nanobot/swarm_core")
+cy_9 = cyl(0.58, 0.28, segs=18, z0=1.55) | mat("ti_white", color=(0.89, 0.92, 0.95), metallic=0.24, roughness=0.28) | group("res_nanobot/caps")
+tb_10 = tube([(0.54, 0, 0.25), (0.54, 0, 1.68)], r=0.055) | mat("armor_slate", color=(0.31, 0.36, 0.43), metallic=0.54, roughness=0.36) | group("res_nanobot/caps")
+tb_11 = tube([(-0.27, 0.468, 0.25), (-0.27, 0.468, 1.68)], r=0.055) | mat("armor_slate", color=(0.31, 0.36, 0.43), metallic=0.54, roughness=0.36) | group("res_nanobot/caps")
+tb_12 = tube([(-0.27, -0.468, 0.25), (-0.27, -0.468, 1.68)], r=0.055) | mat("armor_slate", color=(0.31, 0.36, 0.43), metallic=0.54, roughness=0.36) | group("res_nanobot/caps")
