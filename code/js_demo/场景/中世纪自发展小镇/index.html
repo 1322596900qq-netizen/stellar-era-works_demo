@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 · 中世纪自发展小镇（Foundation 闭环 + 全建筑蓝图渐进建造 + 20km 6/3/3 LOD）</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="world-labels"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="loading-title">🏰 中世纪自发展小镇 · Foundation 闭环与蓝图建造引擎</div>
+    <div class="loading-bar-wrap"><div id="loading-bar"></div></div>
+    <div id="loading-sub">正在复用 Sculta 中世纪 LOD0–LOD2 资产、20km 草原地形、tree.js 6层森林与 53职业方块人...</div>
+  </div>
+
+  <!-- Top Resource Stockpile & Time Multiplier Bar -->
+  <div class="top-resource-bar">
+    <span class="res-pill" id="res-clock">📅 <b>第1年 第1日</b></span>
+    <div class="res-sep"></div>
+    <span class="res-pill" title="原木（伐木工砍伐）">🌳 原木 <b id="res-log">0</b></span>
+    <span class="res-pill" title="木板（锯木厂加工）">🧱 木板 <b id="res-plank">0</b></span>
+    <span class="res-pill" title="原石（采石场开采）">⛰️ 原石 <b id="res-stone">0</b></span>
+    <span class="res-pill" title="石板（石匠小屋将原石加工成石板，用于铺设石板路）">⬜ 石板 <b id="res-flagstone">0</b></span>
+    <span class="res-pill" title="浆果（野生浆果采集）">🍇 浆果 <b id="res-berry">0</b></span>
+    <span class="res-pill" title="小麦（农田种植）">🌾 小麦 <b id="res-wheat">0</b></span>
+    <span class="res-pill" title="面包（风车磨面+面包房）">🍞 面包 <b id="res-bread">0</b></span>
+    <span class="res-pill" title="麦芽酒（酿酒坊→酒馆）">🍺 麦酒 <b id="res-ale">0</b></span>
+    <span class="res-pill" title="铁器工具（铁匠铺）">⚒️ 工具 <b id="res-tool">0</b></span>
+    <span class="res-pill" title="金币（集市与酒馆税收）">💰 金币 <b id="res-gold">0</b></span>
+    <div class="res-sep"></div>
+    <div class="speed-group">
+      <button class="speed-btn" data-speed="0">⏸ 暂停</button>
+      <button class="speed-btn active" data-speed="1">1×</button>
+      <button class="speed-btn" data-speed="5">5×</button>
+      <button class="speed-btn" data-speed="20">20×</button>
+      <button class="speed-btn" id="btn-reset-town" title="重置小镇从第1日零建筑重新演化">🔄 重置</button>
+    </div>
+  </div>
+
+  <!-- Left HUD: Town Autonomy, Professions, Active Blueprints & AI Event Log -->
+  <div id="hud-left" class="hud-left">
+    <div class="hud-head">
+      <div>
+        <div class="hud-title">🏡 橡木谷自治镇 · Foundation 自发展</div>
+        <div class="hud-sub">零瞬刷 · 全建筑蓝图配料渐进施工 · 永续林业闭环</div>
+      </div>
+      <button id="btn-collapse-left" class="btn-ghost">收起</button>
+    </div>
+
+    <div class="hud-body">
+      <!-- Town KPI -->
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-val" id="kpi-pop">10 / 0</div>
+          <div class="kpi-lbl">人口 / 住房</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="kpi-happy">68%</div>
+          <div class="kpi-lbl">小镇满意度</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="kpi-bldgs">0 / 6</div>
+          <div class="kpi-lbl">已建 / 蓝图在建</div>
+        </div>
+      </div>
+
+      <!-- Professions Breakdown -->
+      <div class="hud-card">
+        <div class="sec-label">
+          <span>👷 Foundation 写死职业编成</span>
+          <span id="lbl-wagons" style="color:#fcd34d;">马车/牛车: 0 辆</span>
+        </div>
+        <div class="job-grid" id="job-grid"></div>
+      </div>
+
+      <!-- Active Blueprints & Construction Sites (click to focus camera!) -->
+      <div class="hud-card">
+        <div class="sec-label">
+          <span>📐 活跃蓝图与在建工地（点击飞往特写）</span>
+          <span id="lbl-site-cnt" style="color:#7dd3fc;">0 处</span>
+        </div>
+        <div class="site-list" id="active-sites-list"></div>
+      </div>
+
+      <!-- Forestry & Multi-AI Controls -->
+      <div class="hud-card">
+        <div class="sec-label">
+          <span>🌲 林业永续循环与多 AI 文明底座</span>
+          <span id="lbl-factions" style="color:#a3e635;">1 个文明</span>
+        </div>
+        <div id="forestry-summary" style="font-size:10.5px;color:#c9d6be;margin-bottom:6px;font-variant-numeric:tabular-nums;">
+          成林 -- 棵 · 树桩 -- · 补种幼苗 -- · 累计砍伐 --
+        </div>
+        <div class="btn-row">
+          <button id="btn-spawn-ai" class="btn-ghost green">⚔️ +生成第2个AI文明(480m外)</button>
+          <button id="btn-toggle-labels" class="btn-ghost blue active">🏷️ 工地浮标</button>
+          <button id="btn-light-toggle" class="btn-ghost">☀️ 晴昼/黄昏</button>
+        </div>
+      </div>
+
+      <!-- Autonomous AI Expansion Log -->
+      <div class="hud-card">
+        <div class="sec-label">
+          <span>📜 小镇无干涉自发展日志</span>
+          <span style="color:#a3e635;">自动规划中</span>
+        </div>
+        <div class="ai-log" id="ai-log"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right HUD: Real-time FPS, DrawCall, 6-Tier Tree LOD & 3-Tier Building/Character LOD -->
+  <div id="hud-right" class="hud-right">
+    <div class="hud-head">
+      <div>
+        <div class="hud-title">📊 20km 超大地图 · 6/3/3 LOD 性能监控</div>
+        <div class="hud-sub">中键/左键旋转 · 右键平移 · 滚轮缩放 · 实测渲染管线</div>
+      </div>
+      <button id="btn-collapse-right" class="btn-ghost">收起</button>
+    </div>
+
+    <div class="hud-body">
+      <!-- Real-Time Renderer Telemetry -->
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-val" id="perf-fps">--</div>
+          <div class="kpi-lbl">实时 FPS</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="perf-dc">--</div>
+          <div class="kpi-lbl">DrawCalls</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="perf-tris">--</div>
+          <div class="kpi-lbl">渲染三角面</div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#bae6fd;padding:2px 4px;">
+        <span>相机高度 AGL: <b id="perf-alt">-- m</b></span>
+        <span>世界尺度: <b>20km × 20km</b></span>
+      </div>
+
+      <!-- 1. Trees 6-Tier LOD0-LOD5 -->
+      <div class="hud-card">
+        <div class="sec-label">
+          <span>🌲 树木 6 层抽稀（LOD0–LOD5）</span>
+          <span id="lod-tree-summary">-- 棵</span>
+        </div>
+        <table class="lod-table">
+          <thead>
+            <tr><th>层级</th><th>可见棵数</th><th>三角面</th><th>阈值</th><th>定位</th></tr>
+          </thead>
+          <tbody id="lod-tree-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- 2. Buildings 3-Tier LOD0-LOD2 -->
+      <div class="hud-card">
+        <div class="sec-label">
+          <span>🏛️ 建筑 3 层抽稀（LOD0–LOD2）</span>
+          <span id="lod-bldg-summary">-- 栋</span>
+        </div>
+        <table class="lod-table">
+          <thead>
+            <tr><th>层级</th><th>可见栋数</th><th>三角面</th><th>阈值</th><th>定位</th></tr>
+          </thead>
+          <tbody id="lod-bldg-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- 3. Characters 3-Tier LOD0-LOD2 -->
+      <div class="hud-card">
+        <div class="sec-label">
+          <span>🧍 人物 3 层抽稀（LOD0–LOD2）</span>
+          <span id="lod-char-summary">-- 人</span>
+        </div>
+        <table class="lod-table">
+          <thead>
+            <tr><th>层级</th><th>可见人数</th><th>渲染方式</th><th>三角面</th><th>阈值</th></tr>
+          </thead>
+          <tbody id="lod-char-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Collapsible Camera Presets Sheet -->
+  <div id="bottom-presets"></div>
+
+  <!-- ==================== REUSED REPOSITORY MODULES (ZERO DUPLICATION) ==================== -->
+  <!-- 1. Three.js + Medieval Core Palette, Roads, 6-Tier Tree.js & Camera Controller -->
+  <script src="../中世纪/vendor/three.min.js"></script>
+  <script src="../中世纪/vendor/medieval_core/palette_and_textures.js"></script>
+  <script src="../中世纪/vendor/medieval_core/terrain_and_roads.js"></script>
+  <script src="../中世纪/vendor/medieval_core/road_network_builder.js"></script>
+  <script src="../中世纪/vendor/medieval_core/tree_js_textures.js"></script>
+  <script src="../中世纪/vendor/medieval_core/tree_js_core.js"></script>
+  <script src="../中世纪/vendor/medieval_core/tree_js_engine.js"></script>
+  <script src="../中世纪/vendor/medieval_core/camera_controller.js"></script>
+
+  <!-- 2. 20km x 20km Clipmap Mega-Grassland + 6-Tier Optimized Planet Forest Engine -->
+  <script src="../../城市生成/转3D/中世纪/中世纪建筑实验V4.5/js/mega_grassland_20km.js"></script>
+
+  <!-- 3. Official Entity-Preserving 3-Tier Building GLB LOD0-LOD2 Loader -->
+  <script src="../../城市生成/转3D/Gemini03_V7.8_CrossEra_v21_AllBright/rendering3d/glb_lod3_loader.js"></script>
+
+  <!-- 4. Town Character v3.0 (53-Role Blockman + 5-Joint Procedural Animator) -->
+  <script src="../../城镇人物v3.0/js/util/geom.js"></script>
+  <script src="../../城镇人物v3.0/js/util/pixel.js"></script>
+  <script src="../../城镇人物v3.0/js/character/roles.js"></script>
+  <script src="../../城镇人物v3.0/js/character/blockman.js"></script>
+  <script src="../../城镇人物v3.0/js/character/animator.js"></script>
+
+  <!-- ==================== MEDIEVAL SELF-DEVELOPING TOWN MODULES ==================== -->
+  <script src="js/config_medieval.js?v=8"></script>
+  <script src="js/world_map_forest.js?v=8"></script>
+  <script src="js/building_construction_system.js?v=8"></script>
+  <script src="js/villager_crowd_lod3.js?v=8"></script>
+  <script src="js/settlement_faction_sim.js?v=8"></script>
+  <script src="js/main.js?v=8"></script>
+</body>
+</html>
