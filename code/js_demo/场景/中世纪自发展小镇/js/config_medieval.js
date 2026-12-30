@@ -213,7 +213,149 @@
       jobs: {}, housing: 4, happinessBonus: 16,
       zone: 'core', priority: 48,
     },
+    res_stone_manor_villa: {
+      id: 'res_stone_manor_villa', name: '乡绅石砌双翼宅邸', category: 'residential',
+      footprint: [14.0, 12.0], radius: 8.6,
+      cost: { log: 6, plank: 12, stone: 12, tool: 2 }, buildTime: 22,
+      jobs: {}, housing: 14, happinessBonus: 7,
+      zone: 'residential', priority: 46, poolCap: 900,
+    },
+    food_butcher_shop: {
+      id: 'food_butcher_shop', name: '屠夫肉铺与熏肉房', category: 'food',
+      footprint: [10.35, 8.55], radius: 6.8,
+      cost: { log: 5, plank: 6, stone: 4 }, buildTime: 14,
+      jobs: { artisan: 2 }, housing: 2, happinessBonus: 4,
+      zone: 'core', priority: 64, poolCap: 160,
+    },
+    ind_weaver_tailor: {
+      id: 'ind_weaver_tailor', name: '织布裁缝工坊', category: 'industry',
+      footprint: [11.35, 9.35], radius: 7.2,
+      cost: { log: 5, plank: 7, stone: 5 }, buildTime: 15,
+      jobs: { artisan: 2 }, housing: 2, happinessBonus: 4,
+      zone: 'core', priority: 62, poolCap: 160,
+    },
+    civ_apothecary: {
+      id: 'civ_apothecary', name: '草药医馆与疗养屋', category: 'civic',
+      footprint: [10.0, 8.2], radius: 6.6,
+      cost: { log: 5, plank: 6, stone: 6 }, buildTime: 16,
+      jobs: {}, housing: 2, happinessBonus: 8,
+      zone: 'core', priority: 58, poolCap: 120,
+    },
+    civ_monastery_school: {
+      id: 'civ_monastery_school', name: '修道院学堂', category: 'civic',
+      footprint: [15.35, 12.35], radius: 9.4,
+      cost: { log: 8, plank: 12, stone: 14, tool: 2 }, buildTime: 24,
+      jobs: {}, housing: 4, happinessBonus: 12,
+      zone: 'core', priority: 52, poolCap: 64,
+    },
+    // ==================== PLAYER LARGE INTERVENTION LANDMARKS (Trigger Organic Local Rebake!) ====================
+    mil_stone_keep: {
+      id: 'mil_stone_keep', name: '石砌城堡主堡', category: 'landmark',
+      footprint: [16.35, 15.35], radius: 11.2,
+      cost: { log: 12, plank: 12, stone: 24, tool: 4 }, buildTime: 22,
+      jobs: {}, housing: 10, happinessBonus: 18,
+      zone: 'landmark', priority: 40, isPlayerLandmark: true, rebakeRadius: 150, poolCap: 24,
+    },
+    won_gothic_cathedral: {
+      id: 'won_gothic_cathedral', name: '帝国哥特大教堂', category: 'landmark',
+      footprint: [24.0, 34.0], radius: 20.5,
+      cost: { log: 16, plank: 20, stone: 36, tool: 6 }, buildTime: 28,
+      jobs: {}, housing: 8, happinessBonus: 26,
+      zone: 'landmark', priority: 35, isPlayerLandmark: true, rebakeRadius: 175, poolCap: 16,
+    },
+    won_royal_citadel: {
+      id: 'won_royal_citadel', name: '领主皇家城堡', category: 'landmark',
+      footprint: [34.35, 30.35], radius: 22.8,
+      cost: { log: 20, plank: 24, stone: 42, tool: 8 }, buildTime: 30,
+      jobs: {}, housing: 16, happinessBonus: 28,
+      zone: 'landmark', priority: 30, isPlayerLandmark: true, rebakeRadius: 185, poolCap: 16,
+    },
   };
+
+  // Every verified Sculta Era-1 GLB has its front door / shop awning / portal / barbican facing local +Z!
+  // Also enlarge GPU InstancedMesh capacities for dense Stage-3 old town (1,000–2,800+ buildings @ 60fps).
+  const DENSE_POOL_CAPS = {
+    res_pioneer_tent_hut: 420,
+    res_thatch_cottage: 1800,
+    res_timber_burgage: 2800,
+    res_merchant_house: 2000,
+    res_stone_manor_villa: 900,
+    food_bakery_oven: 260,
+    food_butcher_shop: 240,
+    food_brewery_malthouse: 220,
+    food_farmhouse_barn: 280,
+    food_windmill: 120,
+    food_village_well: 180,
+    food_forager_hut: 140,
+    ind_blacksmith: 240,
+    ind_weaver_tailor: 240,
+    ind_builders_guild: 140,
+    res_stonecutter_camp: 240,
+    res_shaft_mine: 120,
+    res_sawmill: 140,
+    res_logging_camp: 160,
+    res_forester_lodge: 140,
+    civ_apothecary: 200,
+    civ_tavern_inn: 220,
+    civ_trading_post: 240,
+    civ_parish_church: 120,
+    civ_manor_hall: 80,
+    log_storehouse: 220,
+    log_granary: 200,
+    log_wagon_post: 180,
+  };
+  for (const [id, b] of Object.entries(BUILDINGS)) {
+    b.doorLocalDir = [0, 1]; // Verified local +Z = front door / gate!
+    if (!b.poolCap) b.poolCap = DENSE_POOL_CAPS[id] || 96;
+  }
+
+  // Player-placeable large landmark blueprints (clicking terrain triggers real-time local skeleton rebake!)
+  const PLAYER_LANDMARK_TOOLS = [
+    {
+      toolId: 'won_royal_citadel',
+      typeId: 'won_royal_citadel',
+      icon: '🏰',
+      label: '领主城堡',
+      w: 34.4,
+      d: 30.4,
+      scale: 1.0,
+      rebakeRadius: 185,
+      desc: '宏伟皇家城堡要塞（34×30m，触发周边185m暗线有机重算）',
+    },
+    {
+      toolId: 'won_gothic_cathedral',
+      typeId: 'won_gothic_cathedral',
+      icon: '⛪',
+      label: '帝国大教堂',
+      w: 24.0,
+      d: 34.0,
+      scale: 1.0,
+      rebakeRadius: 175,
+      desc: '哥特双塔大教堂（24×34m，正门三联拱门直通主街广场）',
+    },
+    {
+      toolId: 'grand_market',
+      typeId: 'civ_trading_post',
+      icon: '🏛️',
+      label: '皇家大集市',
+      w: 22.8,
+      d: 18.2,
+      scale: 1.58,
+      rebakeRadius: 155,
+      desc: '大型石柱集市交易大厅（23×18m，沿街重排商业街墙）',
+    },
+    {
+      toolId: 'mil_stone_keep',
+      typeId: 'mil_stone_keep',
+      icon: '🛡️',
+      label: '石砌主堡',
+      w: 18.0,
+      d: 17.0,
+      scale: 1.1,
+      rebakeRadius: 150,
+      desc: '领主石砌城堡主堡（18×17m，轻度局部绕行重算）',
+    },
+  ];
 
   // Extra non-building GLBs we load via the same 3-tier LOD0-LOD2 loader!
   const EXTRA_GLBS = [
@@ -261,6 +403,7 @@
     RESOURCES,
     PROFESSIONS,
     BUILDINGS,
+    PLAYER_LANDMARK_TOOLS,
     EXTRA_GLBS,
     RESOURCE_GLBS,
     LOD_CONFIG,
