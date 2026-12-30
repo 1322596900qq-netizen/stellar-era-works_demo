@@ -20,6 +20,16 @@
       this.catalog = {}; // assetId -> { baseW, baseH, baseD, triCounts:[t0,t1,t2], lods:[{solid,accent}x3], edgeGeo }
       this.builtPools = new Map(); // assetId -> { lodMeshes: [ { solidInst, accentInst, cap } x3 ] }
       this.plinthInst = null; // Grounding stone plinth under every completed building so slopes never float!
+      this.plinthCap = 3600;
+      this.doorArrowInst = null; // Optional 1-DC verification arrow showing exact +Z front door direction!
+      this.doorArrowCap = 3600;
+      this.showDoorArrows = false;
+
+      this.previewRoot = new THREE.Group();
+      this.previewRoot.name = 'PlayerLandmarkPreview_3D';
+      this.previewRoot.visible = false;
+      this.root.add(this.previewRoot);
+      this._previewState = null;
 
       this.siteVisuals = new Map(); // buildingInstanceId -> ConstructionSiteVisual
       this.wheatFields = new Map(); // buildingInstanceId -> THREE.Group
@@ -80,6 +90,39 @@
         roughness: 0.3,
         depthWrite: false,
         side: THREE.DoubleSide,
+      });
+      this.matPreviewValid = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#34d399').convertSRGBToLinear(),
+        emissive: new THREE.Color('#059669').convertSRGBToLinear(),
+        emissiveIntensity: 0.85,
+        transparent: true,
+        opacity: 0.44,
+        roughness: 0.26,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      this.matPreviewInvalid = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#f87171').convertSRGBToLinear(),
+        emissive: new THREE.Color('#dc2626').convertSRGBToLinear(),
+        emissiveIntensity: 0.90,
+        transparent: true,
+        opacity: 0.48,
+        roughness: 0.26,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      this.matDoorArrow = new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#10b981'),
+        side: THREE.DoubleSide,
+      });
+      this.matGateArrow = new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#facc15'),
+        side: THREE.DoubleSide,
+      });
+      this.matPreviewRing = new THREE.LineBasicMaterial({
+        color: new THREE.Color('#c084fc'),
+        transparent: true,
+        opacity: 0.92,
       });
       this.matBpWire = new THREE.LineBasicMaterial({
         color: new THREE.Color('#7ceeff'),
@@ -186,12 +229,13 @@
         onProgress
       );
 
-      // Build crisp blueprint EdgesGeometry for every building asset + GPU InstancedMesh pools for LOD0-LOD2!
-      const maxPerType = 48;
+      // Build crisp blueprint EdgesGeometry + scaled GPU InstancedMesh pools for dense Stage-3 old town!
       for (const id of Object.keys(cfg.BUILDINGS)) {
         const asset = this.catalog[id];
         if (!asset) continue;
-        // Precompute crisp architectural silhouette edges from LOD1 (cleaner blueprint lines, zero clutter!)
+        const def = cfg.BUILDINGS[id];
+        const maxPerType = (def && def.poolCap) || 128;
+
         const edgeSrc = (asset.lods[1] && asset.lods[1].solid) || asset.lods[0].solid;
         asset.edgeGeo = edgeSrc ? new THREE.EdgesGeometry(edgeSrc, 26) : null;
 
@@ -226,15 +270,36 @@
         this.builtPools.set(id, { lodMeshes, asset });
       }
 
-      // Shared terrain-grounding stone plinth InstancedMesh (prevents any slope corner floating!)
+      // Shared terrain-grounding stone plinth InstancedMesh (capacity 3600 for dense metropolis!)
       const plinthGeo = new THREE.BoxGeometry(1, 2.2, 1);
       plinthGeo.translate(0, -1.04, 0);
-      this.plinthInst = new THREE.InstancedMesh(plinthGeo, this.matStoneFooting, 360);
+      this.plinthInst = new THREE.InstancedMesh(plinthGeo, this.matStoneFooting, this.plinthCap);
       this.plinthInst.count = 0;
       this.plinthInst.frustumCulled = false;
       this.plinthInst.receiveShadow = true;
       this.plinthInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.root.add(this.plinthInst);
+
+      // 1-DrawCall Door-Direction Verification Arrow pointing cleanly along local +Z (from threshold -> street!)
+      const arrowShape = new THREE.Shape();
+      arrowShape.moveTo(-0.35, 0.0);
+      arrowShape.lineTo(0.35, 0.0);
+      arrowShape.lineTo(0.35, 1.55);
+      arrowShape.lineTo(0.95, 1.55);
+      arrowShape.lineTo(0.0, 2.95);
+      arrowShape.lineTo(-0.95, 1.55);
+      arrowShape.lineTo(-0.35, 1.55);
+      arrowShape.closePath();
+      const arrowGeo = new THREE.ShapeGeometry(arrowShape);
+      arrowGeo.rotateX(Math.PI * 0.5); // Shape +Y maps to Three.js +Z!
+      arrowGeo.translate(0, 0.42, 0);
+      this.doorArrowInst = new THREE.InstancedMesh(arrowGeo, this.matDoorArrow, this.doorArrowCap);
+      this.doorArrowInst.count = 0;
+      this.doorArrowInst.visible = false;
+      this.doorArrowInst.frustumCulled = false;
+      this.doorArrowInst.renderOrder = 8;
+      this.doorArrowInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.root.add(this.doorArrowInst);
     }
 
     /**
@@ -316,6 +381,7 @@
       const root = new THREE.Group();
       root.position.set(b.x, b.y, b.z);
       root.rotation.y = b.rot || 0;
+      root.scale.set(b.scaleX || 1, b.scaleY || 1, b.scaleZ || 1);
 
       // 1. Blueprint 1m x 1m Grid Pad + Glowing White Border + Corner Stakes
       const bpGroup = new THREE.Group();
@@ -582,6 +648,113 @@
       this.wheatFields.set(b.uid, g);
     }
 
+    /**
+     * Show interactive 3D placement ghost for a Player Large Landmark:
+     *  - Real GLB hologram scaled to tool.scale
+     *  - Prominent gold arrow at +Z Main Gate / Front Door so player always knows door orientation!
+     *  - Violet R_rebake ring projected directly onto fractal terrain!
+     */
+    setPlacementPreview(tool, x, z, rot, isValid) {
+      if (!tool) {
+        this.clearPlacementPreview();
+        return;
+      }
+      const asset = this.catalog[tool.typeId];
+      if (!asset) return;
+
+      if (!this._previewState || this._previewState.toolId !== tool.toolId) {
+        this.clearPlacementPreview();
+        const holder = new THREE.Group();
+        const sc = tool.scale || 1.0;
+
+        const ghostSolid = asset.lods[0].solid
+          ? new THREE.Mesh(asset.lods[0].solid, this.matPreviewValid)
+          : null;
+        if (ghostSolid) {
+          ghostSolid.scale.setScalar(sc);
+          ghostSolid.renderOrder = 5;
+          holder.add(ghostSolid);
+        }
+        const ghostWire = asset.edgeGeo
+          ? new THREE.LineSegments(asset.edgeGeo, this.matBpWire)
+          : null;
+        if (ghostWire) {
+          ghostWire.scale.setScalar(sc);
+          ghostWire.renderOrder = 6;
+          holder.add(ghostWire);
+        }
+
+        // Prominent Main Gate (+Z) arrow right outside front door!
+        const arrowShape = new THREE.Shape();
+        arrowShape.moveTo(-1.4, 0.0);
+        arrowShape.lineTo(1.4, 0.0);
+        arrowShape.lineTo(1.4, 6.2);
+        arrowShape.lineTo(3.4, 6.2);
+        arrowShape.lineTo(0.0, 11.4);
+        arrowShape.lineTo(-3.4, 6.2);
+        arrowShape.lineTo(-1.4, 6.2);
+        arrowShape.closePath();
+        const gateGeo = new THREE.ShapeGeometry(arrowShape);
+        gateGeo.rotateX(Math.PI * 0.5);
+        const gateArrow = new THREE.Mesh(gateGeo, this.matGateArrow);
+        gateArrow.position.set(0, 0.65, (tool.d * 0.5) + 1.2);
+        gateArrow.renderOrder = 9;
+        holder.add(gateArrow);
+
+        // Local rebake radius ring (updated to terrain height per move)
+        const segs = 72;
+        const ringGeo = new THREE.BufferGeometry();
+        ringGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(segs * 2 * 3), 3));
+        const ringLines = new THREE.LineSegments(ringGeo, this.matPreviewRing);
+        ringLines.renderOrder = 7;
+
+        this.previewRoot.add(holder);
+        this.previewRoot.add(ringLines);
+        this._previewState = { toolId: tool.toolId, holder, ghostSolid, ringLines, segs, radius: tool.rebakeRadius || 165 };
+      }
+
+      const st = this._previewState;
+      const y = this.worldMap.getHeight(x, z);
+      st.holder.position.set(x, y, z);
+      st.holder.rotation.y = rot || 0;
+      if (st.ghostSolid) {
+        st.ghostSolid.material = isValid ? this.matPreviewValid : this.matPreviewInvalid;
+      }
+
+      // Project rebake radius ring onto exact fractal terrain height
+      const posAttr = st.ringLines.geometry.attributes.position;
+      const r = st.radius;
+      let cursor = 0;
+      for (let k = 0; k < st.segs; k++) {
+        const a0 = (k / st.segs) * Math.PI * 2;
+        const a1 = ((k + 0.65) / st.segs) * Math.PI * 2;
+        const x0 = x + Math.cos(a0) * r, z0 = z + Math.sin(a0) * r;
+        const x1 = x + Math.cos(a1) * r, z1 = z + Math.sin(a1) * r;
+        posAttr.setXYZ(cursor++, x0, this.worldMap.getHeight(x0, z0) + 1.1, z0);
+        posAttr.setXYZ(cursor++, x1, this.worldMap.getHeight(x1, z1) + 1.1, z1);
+      }
+      posAttr.needsUpdate = true;
+      st.ringLines.geometry.computeBoundingSphere();
+      this.previewRoot.visible = true;
+    }
+
+    clearPlacementPreview() {
+      while (this.previewRoot.children.length > 0) {
+        const c = this.previewRoot.children[0];
+        this.previewRoot.remove(c);
+        c.traverse((ch) => {
+          if (ch.geometry && ch !== this.doorArrowInst) {
+            // Do not dispose shared catalog asset geometries!
+            if (!ch.userData || !ch.userData.sharedCatalogGeo) {
+              if (ch.type === 'LineSegments' && ch.material === this.matPreviewRing) ch.geometry.dispose();
+            }
+          }
+        });
+      }
+      this._previewState = null;
+      this.previewRoot.visible = false;
+    }
+
     resetVisuals() {
       for (const uid of Array.from(this.siteVisuals.keys())) {
         this._disposeSiteVisual(uid);
@@ -594,12 +767,13 @@
         this.root.remove(cd);
       }
       this.campDecorations.clear();
+      this.clearPlacementPreview();
     }
 
     /**
      * Synchronize all buildings across all Factions:
      *  - Blueprint & Constructing sites -> animated 4-stage ConstructionSiteVisual + DOM badge
-     *  - Built buildings -> GPU-Instanced strict 3-Tier LOD0-LOD2 + Frustum Culling!
+     *  - Built buildings -> GPU-Instanced strict 3-Tier LOD0-LOD2 + Frustum Culling + Lot-Fitted Scaling!
      */
     update(factions, camera, timeSec) {
       const cfg = global.MedievalTownConfig;
@@ -610,7 +784,6 @@
       this._projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       this._frustum.setFromProjectionMatrix(this._projScreen);
 
-      // Animate pioneer camp banners & warm campfires
       for (const f of factions) {
         this.ensureCampClearing(f);
         const cd = this.campDecorations.get(f.id);
@@ -622,21 +795,27 @@
         }
       }
 
-      // Per-type per-LOD counters for completed buildings
       const poolCounters = new Map();
       for (const id of this.builtPools.keys()) poolCounters.set(id, [0, 0, 0]);
       let plinthCount = 0;
+      let doorArrowCount = 0;
 
       const lodCounts = [0, 0, 0];
       const lodTris = [0, 0, 0];
       let builtCount = 0, blueprintCount = 0, constructingCount = 0;
       const activeSiteIds = new Set();
+      const liveBuildingIds = new Set();
 
       const dummy = this._dummy;
       const minHeightLod = agl >= 420 ? 2 : (agl >= 160 ? 1 : 0);
 
       for (const f of factions) {
         for (const b of f.buildings) {
+          liveBuildingIds.add(b.uid);
+          const sx = b.scaleX || 1.0;
+          const sy = b.scaleY || 1.0;
+          const sz = b.scaleZ || 1.0;
+
           if (b.state === 'built') {
             builtCount++;
             if (this.siteVisuals.has(b.uid)) this._disposeSiteVisual(b.uid);
@@ -646,8 +825,9 @@
             const pool = this.builtPools.get(b.typeId);
             if (!pool) continue;
 
-            this._tmpSphere.center.set(b.x, b.y + pool.asset.baseH * 0.5, b.z);
-            this._tmpSphere.radius = Math.max(pool.asset.baseW, pool.asset.baseD, pool.asset.baseH) * 0.85;
+            const maxS = Math.max(sx, sy, sz);
+            this._tmpSphere.center.set(b.x, b.y + pool.asset.baseH * sy * 0.5, b.z);
+            this._tmpSphere.radius = Math.max(pool.asset.baseW, pool.asset.baseD, pool.asset.baseH) * maxS * 0.85;
             if (!this._frustum.intersectsSphere(this._tmpSphere)) continue;
 
             const dist = Math.hypot(b.x - camPos.x, b.y - camPos.y, b.z - camPos.z);
@@ -661,24 +841,36 @@
               cntArr[lod]++;
               dummy.position.set(b.x, b.y, b.z);
               dummy.rotation.set(0, b.rot || 0, 0);
-              dummy.scale.setScalar(1.0);
+              dummy.scale.set(sx, sy, sz);
               dummy.updateMatrix();
               if (lm.solidInst) lm.solidInst.setMatrixAt(slot, dummy.matrix);
               if (lm.accentInst) lm.accentInst.setMatrixAt(slot, dummy.matrix);
               lodCounts[lod]++;
               lodTris[lod] += lm.tris;
 
-              // Grounding stone skirt under built buildings for seamless hilly terrain placement
-              if (plinthCount < 360) {
+              // Grounding stone plinth under built buildings (prevents slope floating!)
+              if (plinthCount < this.plinthCap) {
                 dummy.position.set(b.x, b.y, b.z);
                 dummy.rotation.set(0, b.rot || 0, 0);
-                dummy.scale.set(pool.asset.baseW * 0.96, 1.0, pool.asset.baseD * 0.96);
+                dummy.scale.set(pool.asset.baseW * sx * 0.96, 1.0, pool.asset.baseD * sz * 0.96);
                 dummy.updateMatrix();
                 this.plinthInst.setMatrixAt(plinthCount++, dummy.matrix);
               }
+
+              // Optional 1-DC green arrow at +Z front door pointing directly onto abutting road!
+              if (this.showDoorArrows && this.doorArrowInst && doorArrowCount < this.doorArrowCap) {
+                const halfD = pool.asset.baseD * sz * 0.5;
+                const ax = b.x + Math.sin(b.rot || 0) * halfD;
+                const az = b.z + Math.cos(b.rot || 0) * halfD;
+                dummy.position.set(ax, this.worldMap.getHeight(ax, az), az);
+                dummy.rotation.set(0, b.rot || 0, 0);
+                const asc = b.isPlayerLandmark ? 2.4 : 1.0;
+                dummy.scale.set(asc, 1.0, asc);
+                dummy.updateMatrix();
+                this.doorArrowInst.setMatrixAt(doorArrowCount++, dummy.matrix);
+              }
             }
           } else {
-            // Active Blueprint or Gradual Construction site!
             activeSiteIds.add(b.uid);
             if (b.state === 'blueprint') blueprintCount++;
             else constructingCount++;
@@ -695,9 +887,15 @@
         }
       }
 
-      // Clean up any stale site visuals (e.g. after town reset)
+      // Clean up stale construction sites & relocated farm wheat fields
       for (const uid of Array.from(this.siteVisuals.keys())) {
         if (!activeSiteIds.has(uid)) this._disposeSiteVisual(uid);
+      }
+      for (const [uid, wf] of Array.from(this.wheatFields.entries())) {
+        if (!liveBuildingIds.has(uid)) {
+          this.root.remove(wf);
+          this.wheatFields.delete(uid);
+        }
       }
 
       // Commit GPU InstancedMesh counts
@@ -722,6 +920,12 @@
       this.plinthInst.count = plinthCount;
       this.plinthInst.visible = plinthCount > 0;
       this.plinthInst.instanceMatrix.needsUpdate = true;
+
+      if (this.doorArrowInst) {
+        this.doorArrowInst.count = doorArrowCount;
+        this.doorArrowInst.visible = this.showDoorArrows && doorArrowCount > 0;
+        if (this.doorArrowInst.visible) this.doorArrowInst.instanceMatrix.needsUpdate = true;
+      }
 
       this.telemetry.builtCount = builtCount;
       this.telemetry.blueprintCount = blueprintCount;

@@ -1,15 +1,13 @@
 // js/world_map_forest.js
-// 20km x 20km Clipmap Mega-Grassland Terrain (reusing mega_grassland_20km.js)
-// + Dual-Layer Strict 6-Tier LOD0-LOD5 Forest:
-//     Layer A: 5,200+ Wilderness Mega-Map Forest Trees across 4.2km x 4.2km (reusing createOptimizedLodForest)
-//     Layer B: ~420 Interactive Settlement Timber Grove Trees (mature -> felling -> stump -> sapling -> mature!)
-//              built from the EXACT same @casmo/tree.js 6-tier LOD0-LOD5 prototypes!
-// + Wild Berry Groves, Granite Stone Outcrops & Dynamic Organic Dirt/Flagstone Road Network
+// Real 3D Gemini06 Native BayTerrainField Fractal Mountains + Natural Lakes (3.6km High-Res Basin + 20km Horizon)
+// + Dual-Layer Strict 6-Tier LOD0-LOD5 Forest with Dynamic Urban Expansion Deforestation
+// + Foothill Quarries, Meadow Berry Groves & 3-Tier Medieval Roads (Wide Stone Major / Narrow Stone Arterial / Dirt Minor)
+// + Toggleable 3D Latent Masterplan & Player Local-Rebake Ring Overlay
 (function (global) {
   'use strict';
 
   function mulberry32(seed) {
-    let a = seed >>> 0;
+    let a = (seed >>> 0) || 1;
     return function () {
       a |= 0;
       a = (a + 0x6d2b79f5) | 0;
@@ -17,6 +15,15 @@
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function smoothstep(e0, e1, x) {
+    const t = clamp((x - e0) / ((e1 - e0) || 1e-6), 0, 1);
+    return t * t * (3 - 2 * t);
   }
 
   class MegaWorldAndForest {
@@ -27,7 +34,19 @@
       this.root.name = 'MegaWorld20km_Root';
       this.scene.add(this.root);
 
-      this.terrain = null;
+      this.seed = 1388;
+      this.worldSizeM = 3600;
+      this.halfM = 1800;
+      this.waterLevel = -1.2;
+      this.bayField = null;
+
+      this.terrainGroup = new THREE.Group();
+      this.terrainGroup.name = 'FractalBayTerrain_3D';
+      this.root.add(this.terrainGroup);
+      this.terrainMesh = null;
+      this.outerHorizonMesh = null;
+      this.waterMesh = null;
+
       this.outerForest = null;
       this.interactiveGroup = new THREE.Group();
       this.interactiveGroup.name = 'InteractiveHarvestableForest_6LOD';
@@ -41,15 +60,22 @@
       this.roadGroup.name = 'OrganicRoadNetwork_Dynamic';
       this.root.add(this.roadGroup);
 
-      // Interactive trees inside settlement timber zones (supports multi-faction zones!)
-      this.trees = []; // { id, factionId, x, y, z, species, baseScale, rotY, state, hp, fallT, fallAng, growth, reservedBy, speciesIdx }
-      this.speciesProtos = []; // { species, lodMeshes: [ { bark, leaf, trisPerTree } x6 ] }
+      this.latentOverlayGroup = new THREE.Group();
+      this.latentOverlayGroup.name = 'LatentMasterplanOverlay_3D';
+      this.latentOverlayGroup.visible = false;
+      this.root.add(this.latentOverlayGroup);
+      this.showLatentOverlay = false;
+
+      // Interactive trees inside settlement timber zones + expandable basin ring
+      this.trees = [];
+      this.speciesProtos = [];
+      this.maxPerSpecies = 420;
       this.stumpInst = null;
       this.logDropInst = null;
 
       // Natural resource nodes (berry bushes & stone quarry boulders)
-      this.berryBushes = []; // { id, factionId, x, y, z, berries, maxBerries, group, berryMesh }
-      this.quarryNodes = []; // { id, factionId, x, y, z, group }
+      this.berryBushes = [];
+      this.quarryNodes = [];
 
       this.telemetry = {
         totalTrees: 0,
@@ -62,6 +88,7 @@
         saplingCount: 0,
         totalFelled: 0,
         totalPlanted: 0,
+        urbanClearedTrees: 0,
       };
 
       this._frustum = new THREE.Frustum();
@@ -70,77 +97,338 @@
       this._tmpSphere = new THREE.Sphere(new THREE.Vector3(), 10.5);
       this._dirtyTrees = true;
       this._lastLodCam = new THREE.Vector3(1e9, 1e9, 1e9);
-      this._roadMatDirt = null;
-      this._roadMatCobble = null;
+      this._grassDetailTex = null;
+      this._roadUiMats = null;
+      this._protosInitialized = false;
+    }
+
+    /**
+     * Exact bilinear elevation from native BayTerrainField heightMap:
+     *  - Natural lakes carved cleanly below waterLevel (-1.2m)
+     *  - Valley plains kept gently undulating (0.0m .. 2.8m) so dense co-wall medieval rowhouses sit cleanly
+     *  - Irregular ridged+fbm fractal mountain ridges rising dramatically to ~95..125m!
+     */
+    _sampleBayHeight(x, z) {
+      const bf = this.bayField;
+      if (!bf || !bf.heightMap) return 0;
+      const dim = bf.dim;
+      const fx = clamp(((x + bf.originX + bf.halfM) / bf.worldSizeM) * (dim - 1), 0, dim - 1.001);
+      const fz = clamp(((z + bf.originY + bf.halfM) / bf.worldSizeM) * (dim - 1), 0, dim - 1.001);
+      const x0 = Math.floor(fx), z0 = Math.floor(fz);
+      const tx = fx - x0, tz = fz - z0;
+      const i00 = z0 * dim + x0;
+      const i10 = i00 + 1;
+      const i01 = i00 + dim;
+      const i11 = i01 + 1;
+
+      const hRaw =
+        (bf.heightMap[i00] * (1 - tx) + bf.heightMap[i10] * tx) * (1 - tz) +
+        (bf.heightMap[i01] * (1 - tx) + bf.heightMap[i11] * tx) * tz;
+
+      const mRaw =
+        (bf.mountainMask[i00] * (1 - tx) + bf.mountainMask[i10] * tx) * (1 - tz) +
+        (bf.mountainMask[i01] * (1 - tx) + bf.mountainMask[i11] * tx) * tz;
+
+      const wRaw =
+        (bf.waterMask[i00] * (1 - tx) + bf.waterMask[i10] * tx) * (1 - tz) +
+        (bf.waterMask[i01] * (1 - tx) + bf.waterMask[i11] * tx) * tz;
+
+      // Protect central pioneer plaza (r < 76m) as gently leveled buildable basin
+      const rCenter = Math.hypot(x, z);
+      const centerCalm = smoothstep(32, 92, rCenter);
+
+      if (hRaw <= 0.0 || wRaw > 0.55) {
+        const depth = Math.min(0, hRaw) * 34.0 - wRaw * 2.2;
+        return Math.max(-14.0, depth * centerCalm);
+      }
+
+      // Plain gentle micro-undulation (0..2.8m)
+      const plainH = clamp(hRaw, 0, 0.145) * 18.0 * centerCalm;
+      // Fractal mountain relief rising organically where hRaw > 0.145 or mountainMask active
+      const mtnExcess = Math.max(0, hRaw - 0.142);
+      const mtnRelief = Math.pow(mtnExcess / 0.56, 1.28) * 112.0 + mRaw * 4.8;
+      return plainH + mtnRelief * centerCalm;
+    }
+
+    _sampleOuterHorizonHeight(x, z) {
+      const h1 = Math.sin(x * 0.00062 + 0.5) * Math.cos(z * 0.00058 - 0.3) * 28.0;
+      const h2 = Math.sin((x * 0.65 + z * 0.76) * 0.0014 + 1.1) * 14.0;
+      const ridge = Math.abs(Math.sin((x * 0.42 - z * 0.90) * 0.00048)) * 22.0;
+      return Math.max(2.0, 12.0 + h1 + h2 + ridge);
     }
 
     getHeight(x, z) {
-      const A = global.MedievalAssets;
-      if (A && A.sampleMegaGrassHeight) {
-        return A.sampleMegaGrassHeight(x, z);
+      if (!this.bayField) return 0;
+      const ax = Math.abs(x), az = Math.abs(z);
+      const edge = Math.max(ax, az);
+      if (edge <= this.halfM - 180) {
+        return this._sampleBayHeight(x, z);
       }
-      return 0;
+      if (edge >= this.halfM) {
+        return this._sampleOuterHorizonHeight(x, z);
+      }
+      const t = smoothstep(this.halfM - 180, this.halfM, edge);
+      return this._sampleBayHeight(x, z) * (1 - t) + this._sampleOuterHorizonHeight(x, z) * t;
     }
 
-    buildTerrainAndWilderness(seedTownCenters) {
+    isBlockedTerrain(x, z, pad) {
+      const bf = this.bayField;
+      if (!bf) return false;
+      if (x * x + z * z < 76 * 76) return false;
+      return bf.isRoadBlocked(x, z, pad || 0);
+    }
+
+    _createPainterlyGrassTexture() {
+      if (this._grassDetailTex) return this._grassDetailTex;
       const A = global.MedievalAssets;
-      // 1. Reuse 20km x 20km 6-Ring Clipmap Grassland directly from mega_grassland_20km.js
-      // Disable V4.5 hardcoded shader dirt roads so our self-growing town roads shine cleanly!
-      if (A && A.getMegaGrassMaterial) {
-        const baseMat = A.getMegaGrassMaterial();
-        if (baseMat && !baseMat._patchedNoBakedRoads) {
-          const origCompile = baseMat.onBeforeCompile;
-          baseMat.onBeforeCompile = (shader) => {
-            origCompile(shader);
-            shader.uniforms.uEnableDirtRoads = { value: 0.0 };
-          };
-          baseMat._patchedNoBakedRoads = true;
+      if (A && A.createNoisyGrassTexture) {
+        const tex = A.createNoisyGrassTexture({ size: 512, repeat: 180, seed: 202612, withBlades: true });
+        this._grassDetailTex = tex;
+        return tex;
+      }
+      const S = 256;
+      const c = document.createElement('canvas');
+      c.width = S; c.height = S;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#dcdcdc';
+      ctx.fillRect(0, 0, S, S);
+      const rng = mulberry32(4211);
+      for (let i = 0; i < 6000; i++) {
+        const v = Math.floor(195 + (rng() - 0.5) * 44);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(rng() * S, rng() * S, 2, 4);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(160, 160);
+      tex.encoding = THREE.sRGBEncoding;
+      this._grassDetailTex = tex;
+      return tex;
+    }
+
+    _clearTerrainGroup() {
+      while (this.terrainGroup.children.length > 0) {
+        const ch = this.terrainGroup.children[0];
+        this.terrainGroup.remove(ch);
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) {
+          if (Array.isArray(ch.material)) ch.material.forEach((m) => m.dispose());
+          else ch.material.dispose();
         }
-        if (A.setMegaGrassNoiseMode) A.setMegaGrassNoiseMode(5); // Village Dual-Layer Painterly Grass
-        this.terrain = A.createMegaGrassland20km(this.mats, { detail: 'high' });
-        this.root.add(this.terrain);
+      }
+      this.terrainMesh = null;
+      this.outerHorizonMesh = null;
+      this.waterMesh = null;
+    }
+
+    _buildFractalBasinTerrainMesh() {
+      this._clearTerrainGroup();
+      const bf = this.bayField;
+      const size = this.worldSizeM; // 3600m x 3600m
+      const segs = 144;
+      const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+      geo.rotateX(-Math.PI * 0.5);
+
+      const pos = geo.attributes.position;
+      const count = pos.count;
+      for (let i = 0; i < count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        pos.setY(i, this.getHeight(x, z));
+      }
+      geo.computeVertexNormals();
+
+      const norm = geo.attributes.normal;
+      const colors = new Float32Array(count * 3);
+
+      // Rich biome palette (sRGB -> linear for ACESFilmic lighting!)
+      const cDeepWater = new THREE.Color(0x3a5b5f).convertSRGBToLinear();
+      const cShore     = new THREE.Color(0xcab991).convertSRGBToLinear();
+      const cMeadowA   = new THREE.Color(0x88ae52).convertSRGBToLinear();
+      const cMeadowB   = new THREE.Color(0x749c42).convertSRGBToLinear();
+      const cMeadowDry = new THREE.Color(0x9fb25c).convertSRGBToLinear();
+      const cFoothill  = new THREE.Color(0x6f8444).convertSRGBToLinear();
+      const cCliffRock = new THREE.Color(0x686b6d).convertSRGBToLinear();
+      const cHighRock  = new THREE.Color(0x8e9296).convertSRGBToLinear();
+      const cAlpine    = new THREE.Color(0xd2d8dc).convertSRGBToLinear();
+      const tmp = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const ny = norm.getY(i);
+        const idx = bf._toIdx(x, z);
+        const isWater = idx >= 0 && bf.waterMask[idx] >= 1;
+        const isMtn = idx >= 0 && bf.mountainMask[idx] === 1;
+
+        const patch = 0.5 + 0.5 * Math.sin(x * 0.009 + Math.cos(z * 0.008) * 1.4) * Math.cos(z * 0.0085 - 0.6);
+        const micro = 0.5 + 0.5 * Math.sin(x * 0.031 + z * 0.027);
+
+        if (y < this.waterLevel + 0.15 || isWater) {
+          const tShore = smoothstep(-7.0, this.waterLevel + 0.15, y);
+          tmp.copy(cDeepWater).lerp(cShore, tShore * 0.85);
+        } else if (y < 0.75 && idx >= 0) {
+          const nearW = bf.isRoadBlocked(x, z, 18) && !isMtn;
+          tmp.copy(cMeadowA).lerp(cMeadowB, patch);
+          if (nearW) tmp.lerp(cShore, smoothstep(0.75, -0.3, y) * 0.65);
+        } else if (!isMtn && y < 7.5) {
+          tmp.copy(cMeadowB).lerp(cMeadowA, patch).lerp(cMeadowDry, micro * 0.24);
+        } else {
+          const elevT = smoothstep(5.0, 42.0, y);
+          const slopeRock = smoothstep(0.90, 0.68, ny);
+          tmp.copy(cFoothill).lerp(cCliffRock, Math.max(slopeRock, elevT * 0.82));
+          if (y > 42.0) tmp.lerp(cHighRock, smoothstep(42.0, 78.0, y));
+          if (y > 82.0) tmp.lerp(cAlpine, smoothstep(82.0, 112.0, y) * (0.5 + 0.5 * ny));
+        }
+
+        colors[i * 3] = tmp.r;
+        colors[i * 3 + 1] = tmp.g;
+        colors[i * 3 + 2] = tmp.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const detailTex = this._createPainterlyGrassTexture();
+      const terrainMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: detailTex,
+        roughness: 0.94,
+        metalness: 0.02,
+      });
+
+      this.terrainMesh = new THREE.Mesh(geo, terrainMat);
+      this.terrainMesh.name = 'FractalBayTerrainMesh';
+      this.terrainMesh.receiveShadow = true;
+      this.terrainMesh.castShadow = false;
+      this.terrainGroup.add(this.terrainMesh);
+
+      // Outer 20km seamless rolling horizon skirt (48x48 = 4.6k tris, depressed under 3.6km basin!)
+      const outerGeo = new THREE.PlaneGeometry(20000, 20000, 48, 48);
+      outerGeo.rotateX(-Math.PI * 0.5);
+      const oPos = outerGeo.attributes.position;
+      const oCol = new Float32Array(oPos.count * 3);
+      for (let i = 0; i < oPos.count; i++) {
+        const ox = oPos.getX(i);
+        const oz = oPos.getZ(i);
+        const edge = Math.max(Math.abs(ox), Math.abs(oz));
+        let oy = this._sampleOuterHorizonHeight(ox, oz);
+        if (edge < this.halfM - 25) {
+          oy = -28.0;
+        } else if (edge < this.halfM + 60) {
+          const blend = smoothstep(this.halfM - 25, this.halfM + 40, edge);
+          oy = -28.0 * (1 - blend) + this.getHeight(ox, oz) * blend;
+        }
+        oPos.setY(i, oy);
+        const tH = smoothstep(6.0, 52.0, oy);
+        tmp.copy(cMeadowB).lerp(cFoothill, tH * 0.7).lerp(cCliffRock, smoothstep(38, 72, oy) * 0.5);
+        oCol[i * 3] = tmp.r;
+        oCol[i * 3 + 1] = tmp.g;
+        oCol[i * 3 + 2] = tmp.b;
+      }
+      outerGeo.computeVertexNormals();
+      outerGeo.setAttribute('color', new THREE.BufferAttribute(oCol, 3));
+      const outerMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.96,
+        metalness: 0.0,
+      });
+      this.outerHorizonMesh = new THREE.Mesh(outerGeo, outerMat);
+      this.outerHorizonMesh.receiveShadow = false;
+      this.terrainGroup.add(this.outerHorizonMesh);
+
+      // Sparkling natural lake water plane at y = waterLevel (-1.2m) — flat plane only needs 12x12 segs!
+      const waterGeo = new THREE.PlaneGeometry(size, size, 12, 12);
+      waterGeo.rotateX(-Math.PI * 0.5);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0x3a8ec4).convertSRGBToLinear(),
+        emissive: new THREE.Color(0x0c2d48).convertSRGBToLinear(),
+        emissiveIntensity: 0.25,
+        roughness: 0.16,
+        metalness: 0.22,
+        transparent: true,
+        opacity: 0.86,
+      });
+      this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      this.waterMesh.position.y = this.waterLevel;
+      this.waterMesh.receiveShadow = false;
+      this.waterMesh.renderOrder = 1;
+      this.terrainGroup.add(this.waterMesh);
+    }
+
+    /**
+     * Build native BayTerrainField fractal mountains + lakes + 6-tier LOD wilderness forest!
+     */
+    buildTerrainAndWilderness(seedTownCenters, opts) {
+      const o = opts || {};
+      this.seed = o.seed != null ? Number(o.seed) : 1388;
+
+      // 1. Generate or reuse native Gemini06 BayTerrainField(512, 3600) ('inland_hills')
+      if (o.bayField) {
+        this.bayField = o.bayField;
+      } else if (global.BayTerrainField) {
+        this.bayField = new global.BayTerrainField(512, this.worldSizeM);
+        this.bayField.generate('inland_hills', this.seed, o.mtnRatio != null ? o.mtnRatio : 34);
       }
 
-      // 2. Build Outer 4.4km x 4.4km Wilderness Mega-Forest (~5,200 trees) using createOptimizedLodForest!
-      const rng = mulberry32(20261229);
+      // 2. Construct high-res 3D fractal terrain + natural lakes + 20km outer horizon
+      this._buildFractalBasinTerrainMesh();
+
+      // 3. Remove previous outer forest if rebuilding on seed change
+      if (this.outerForest && this.outerForest.group) {
+        this.root.remove(this.outerForest.group);
+        this.outerForest = null;
+      }
+
+      // 4. Build Outer 4.4km Wilderness Mega-Forest (~4,400 trees) strictly avoiding lakes, steep peaks & central town core!
+      const A = global.MedievalAssets;
+      const rng = mulberry32(this.seed * 197 + 20261);
       const speciesPool = ['oak', 'spruce', 'pine', 'birch', 'maple'];
-      const centers = seedTownCenters || [{ x: 0, z: 0, clearR: 165 }];
+      const centers = seedTownCenters || [{ x: 0, z: 0, clearR: 460 }];
       const outerPlacements = [];
 
-      // Ring 1 (170m..650m): rich lush belts visible around the settlement & second AI valley
+      // Ring 1 (440m..1050m): rich forested mountain foothills & meadow fringes surrounding the medieval basin!
       for (let i = 0; i < 2400; i++) {
         const ang = rng() * Math.PI * 2;
-        const r = 175 + Math.pow(rng(), 0.78) * 520;
+        const r = 420 + Math.pow(rng(), 0.85) * 720;
         const x = Math.cos(ang) * r;
         const z = Math.sin(ang) * r;
         let blocked = false;
         for (const c of centers) {
-          if (Math.hypot(x - c.x, z - c.z) < (c.clearR || 150)) { blocked = true; break; }
+          if (Math.hypot(x - c.x, z - c.z) < (c.clearR || 440)) { blocked = true; break; }
         }
         if (blocked) continue;
-        // Organic woodland cluster noise (leaves sunlit meadows between woods!)
+        // Skip water and high barren mountain peaks (allow foothill trees up to y=32m!)
+        const idx = this.bayField ? this.bayField._toIdx(x, z) : -1;
+        if (idx >= 0 && this.bayField.waterMask[idx] >= 1) continue;
+        const y = this.getHeight(x, z);
+        if (y < this.waterLevel + 1.0 || y > 34.0) continue;
         const clump = Math.sin(x * 0.0085 + 0.6) * Math.cos(z * 0.0082 - 0.4) + Math.sin((x + z) * 0.005) * 0.5;
-        if (clump < -0.25 && rng() < 0.72) continue;
+        if (clump < -0.22 && rng() < 0.72) continue;
         outerPlacements.push({
           x, z,
           species: speciesPool[Math.floor(rng() * speciesPool.length)],
-          scale: 0.88 + rng() * 0.45,
+          scale: 0.90 + rng() * 0.48,
           rotY: rng() * Math.PI * 2,
         });
       }
 
-      // Ring 2 (650m..2200m): sweeping 4.4km regional timberlands for LOD3-LOD5 aerial sweeps
-      for (let i = 0; i < 3400; i++) {
+      // Ring 2 (1050m..2300m): sweeping regional timberlands for LOD3-LOD5 aerial views
+      for (let i = 0; i < 2600; i++) {
         const ang = rng() * Math.PI * 2;
-        const r = 640 + Math.sqrt(rng()) * 1580;
+        const r = 1020 + Math.sqrt(rng()) * 1300;
         const x = Math.cos(ang) * r;
         const z = Math.sin(ang) * r;
+        const idx = this.bayField ? this.bayField._toIdx(x, z) : -1;
+        if (idx >= 0 && this.bayField.waterMask[idx] >= 1) continue;
+        const y = this.getHeight(x, z);
+        if (y < this.waterLevel + 1.2 || y > 40.0) continue;
         const clump = Math.sin(x * 0.0042) * Math.cos(z * 0.0046) + Math.cos((x - z) * 0.0028) * 0.45;
         if (clump < -0.18 && rng() < 0.7) continue;
         outerPlacements.push({
           x, z,
           species: speciesPool[Math.floor(rng() * speciesPool.length)],
-          scale: 0.95 + rng() * 0.52,
+          scale: 0.98 + rng() * 0.52,
           rotY: rng() * Math.PI * 2,
         });
       }
@@ -153,21 +441,23 @@
           name: 'WildernessMegaForest_4km_6LOD',
           chunkSize: 120,
           groundHeightFn: (x, z) => this.getHeight(x, z),
-          seedBase: 6100,
+          seedBase: 6100 + this.seed,
         });
         this.root.add(this.outerForest.group);
       }
 
-      // 3. Prepare Interactive 6-Tier LOD0-LOD5 Instanced Prototypes (Oak, Spruce, Pine, Birch)
-      this._initInteractiveTreePrototypes();
-      this._initRoadMaterials();
+      if (!this._protosInitialized) {
+        this._initInteractiveTreePrototypes();
+        this._initRoadMaterials();
+        this._protosInitialized = true;
+      }
     }
 
     _initInteractiveTreePrototypes() {
       const A = global.MedievalAssets;
       if (!A || !A.buildTreeInstancedData) return;
 
-      const maxPerSpecies = 220;
+      const maxPerSpecies = this.maxPerSpecies;
       const speciesList = [
         { key: 'oak',    h: 8.6 },
         { key: 'spruce', h: 10.4 },
@@ -213,14 +503,13 @@
         return { species: sp.key, lodMeshes };
       });
 
-      // Cut tree stump InstancedMesh (visible whenever woodcutter fells a tree!)
       const stumpGeo = new THREE.CylinderGeometry(0.32, 0.48, 0.68, 7);
       stumpGeo.translate(0, 0.34, 0);
       const stumpMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(0x6e4b2c).convertSRGBToLinear(),
         roughness: 0.92,
       });
-      this.stumpInst = new THREE.InstancedMesh(stumpGeo, stumpMat, 450);
+      this.stumpInst = new THREE.InstancedMesh(stumpGeo, stumpMat, 600);
       this.stumpInst.count = 0;
       this.stumpInst.frustumCulled = false;
       this.stumpInst.castShadow = true;
@@ -228,7 +517,6 @@
       this.stumpInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.interactiveGroup.add(this.stumpInst);
 
-      // Felled raw log stack right next to fresh stump
       const logGeo = new THREE.CylinderGeometry(0.16, 0.17, 1.9, 6);
       logGeo.rotateZ(Math.PI * 0.5);
       logGeo.translate(0, 0.18, 0);
@@ -236,7 +524,7 @@
         color: new THREE.Color(0x8d5b31).convertSRGBToLinear(),
         roughness: 0.88,
       });
-      this.logDropInst = new THREE.InstancedMesh(logGeo, logMat, 260);
+      this.logDropInst = new THREE.InstancedMesh(logGeo, logMat, 360);
       this.logDropInst.count = 0;
       this.logDropInst.frustumCulled = false;
       this.logDropInst.castShadow = true;
@@ -245,57 +533,75 @@
     }
 
     /**
-     * Spawn interactive harvestable woodland groves + berry bushes + stone quarry outcrops
-     * around any SettlementFaction center (supports multi-AI civilizations on the same 20km map!).
+     * Spawn interactive harvestable woodland groves + dynamic basin forest belt (cleared as the town expands!)
+     * + foothill granite stone quarries + meadow berry bushes anchored directly to the Latent Masterplan!
      */
-    populateFactionNaturalResources(factionId, cx, cz, seed) {
+    populateFactionNaturalResources(factionId, cx, cz, seed, masterplan) {
       const rng = mulberry32(seed || 1409);
       const speciesCount = Math.max(1, this.speciesProtos.length);
 
-      // 1. Two dense interactive forestry groves (North-East & North-West of settlement center)
-      //    Plus a scenic green woodland ring around 65..155m so Woodcutters & Foresters stay busy!
-      const groveCenters = [
-        { x: cx + 48, z: cz - 52, r: 34, count: 68 },  // Primary Timber Forestry Zone
-        { x: cx - 54, z: cz - 46, r: 32, count: 52 },  // Secondary Timber Grove
-        { x: cx + 76, z: cz + 38, r: 36, count: 44 },  // South-East Woodland
-      ];
+      const addTreeIfClear = (tx, tz, groveIdx, minSep) => {
+        if (this.isBlockedTerrain(tx, tz, 4.0)) return false;
+        const y = this.getHeight(tx, tz);
+        if (y < this.waterLevel + 0.8 || y > 24.0) return false;
+        if (masterplan && masterplan.isResourceBlocked && masterplan.isResourceBlocked(tx, tz, 6.0)) return false;
+        const sep = minSep || 4.8;
+        for (let k = Math.max(0, this.trees.length - 260); k < this.trees.length; k++) {
+          if (Math.hypot(this.trees[k].x - tx, this.trees[k].z - tz) < sep) return false;
+        }
+        const spIdx = Math.floor(rng() * speciesCount);
+        this.trees.push({
+          id: `tree_${factionId}_${this.trees.length}`,
+          factionId,
+          groveIdx,
+          x: tx,
+          y,
+          z: tz,
+          speciesIdx: spIdx,
+          baseScale: 0.85 + rng() * 0.44,
+          rotY: rng() * Math.PI * 2,
+          state: 'mature',
+          fallT: 0,
+          fallAng: rng() * Math.PI * 2,
+          growth: 1.0,
+          hasLogs: false,
+          reservedBy: null,
+        });
+        return true;
+      };
+
+      // 1A. Primary interactive forestry groves anchored from masterplan (or fallback)
+      const groveCenters = (masterplan && masterplan.forestryGroves && masterplan.forestryGroves.length)
+        ? masterplan.forestryGroves.map((g) => ({ x: g.x, z: g.z, r: g.r || 36, count: 56 }))
+        : [
+            { x: cx + 52, z: cz - 54, r: 34, count: 60 },
+            { x: cx - 58, z: cz - 48, r: 32, count: 48 },
+            { x: cx + 78, z: cz + 40, r: 36, count: 42 },
+          ];
 
       for (let gi = 0; gi < groveCenters.length; gi++) {
         const g = groveCenters[gi];
         for (let i = 0; i < g.count; i++) {
           const ang = rng() * Math.PI * 2;
           const rad = Math.sqrt(rng()) * g.r;
-          const tx = g.x + Math.cos(ang) * rad;
-          const tz = g.z + Math.sin(ang) * rad;
-          // Avoid overlapping other interactive trees too tightly
-          let tooClose = false;
-          for (let k = Math.max(0, this.trees.length - 180); k < this.trees.length; k++) {
-            if (Math.hypot(this.trees[k].x - tx, this.trees[k].z - tz) < 4.4) { tooClose = true; break; }
-          }
-          if (tooClose) continue;
-
-          const spIdx = Math.floor(rng() * speciesCount);
-          this.trees.push({
-            id: `tree_${factionId}_${this.trees.length}`,
-            factionId,
-            groveIdx: gi,
-            x: tx,
-            y: this.getHeight(tx, tz),
-            z: tz,
-            speciesIdx: spIdx,
-            baseScale: 0.85 + rng() * 0.40,
-            rotY: rng() * Math.PI * 2,
-            state: 'mature', // 'mature' | 'felling' | 'stump' | 'sapling'
-            fallT: 0,
-            fallAng: rng() * Math.PI * 2,
-            growth: 1.0,
-            hasLogs: false,
-            reservedBy: null,
-          });
+          addTreeIfClear(g.x + Math.cos(ang) * rad, g.z + Math.sin(ang) * rad, gi, 4.6);
         }
       }
 
-      // 2. Wild Berry Bush Cluster (West-North-West of camp: cx - 44, cz + 14)
+      // 1B. Basin Original Forest (75m .. 440m) that stands organically around the Stage-1 sparse village
+      //     and gets DYNAMICALLY CLEARED as Stage-2 & Stage-3 wards expand outward!
+      for (let i = 0; i < 680; i++) {
+        const ang = rng() * Math.PI * 2;
+        const rad = 78 + Math.sqrt(rng()) * 365;
+        const tx = cx + Math.cos(ang) * rad;
+        const tz = cz + Math.sin(ang) * rad;
+        // Organic glade & woodland clusters
+        const n = Math.sin(tx * 0.012 + 0.7) * Math.cos(tz * 0.011 - 0.3);
+        if (n < -0.18 && rng() < 0.70) continue;
+        addTreeIfClear(tx, tz, 99, 6.2);
+      }
+
+      // 2. Meadow Berry Groves — GPU InstancedMesh (2 DrawCalls total instead of 364!)
       const bushGreenMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(0x2f6b2e).convertSRGBToLinear(),
         roughness: 0.90,
@@ -305,109 +611,148 @@
         roughness: 0.45,
       });
 
-      const berryCenter = { x: cx - 42, z: cz + 12 };
-      for (let b = 0; b < 14; b++) {
-        const ang = (b / 14) * Math.PI * 2 + rng() * 0.4;
-        const rad = 2.5 + rng() * 11.5;
-        const bx = berryCenter.x + Math.cos(ang) * rad;
-        const bz = berryCenter.z + Math.sin(ang) * rad;
-        const by = this.getHeight(bx, bz);
+      const berrySpots = (masterplan && masterplan.berries && masterplan.berries.length)
+        ? masterplan.berries
+        : [{ x: cx - 54, z: cz + 18, r: 28 }];
 
-        const bg = new THREE.Group();
-        bg.position.set(bx, by, bz);
-        for (let p = 0; p < 3; p++) {
-          const r = 0.72 + rng() * 0.35;
-          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), bushGreenMat);
-          puff.position.set((p - 1) * 0.55, r * 0.65, (rng() - 0.5) * 0.55);
-          puff.scale.set(1.15, 0.82, 1.1);
-          puff.castShadow = true;
-          puff.receiveShadow = true;
-          bg.add(puff);
-        }
-        const berryDots = new THREE.Group();
-        for (let d = 0; d < 10; d++) {
-          const da = rng() * Math.PI * 2;
-          const bm = new THREE.Mesh(new THREE.SphereGeometry(0.11, 5, 4), berryRedMat);
-          bm.position.set(Math.cos(da) * (0.55 + rng() * 0.4), 0.55 + rng() * 0.55, Math.sin(da) * (0.45 + rng() * 0.4));
-          berryDots.add(bm);
-        }
-        bg.add(berryDots);
-        this.propsGroup.add(bg);
+      const bushPuffMats = [];
+      const berryDotMats = [];
+      const dummy = this._dummy;
 
-        this.berryBushes.push({
-          id: `berry_${factionId}_${b}`,
-          factionId,
-          x: bx, y: by, z: bz,
-          berries: 12,
-          maxBerries: 12,
-          group: bg,
-          berryDots,
-        });
+      for (let bi = 0; bi < berrySpots.length; bi++) {
+        const bc = berrySpots[bi];
+        for (let b = 0; b < 14; b++) {
+          const ang = (b / 14) * Math.PI * 2 + rng() * 0.4;
+          const rad = 3.0 + rng() * 14.0;
+          const bx = bc.x + Math.cos(ang) * rad;
+          const bz = bc.z + Math.sin(ang) * rad;
+          const by = this.getHeight(bx, bz);
+
+          for (let p = 0; p < 2; p++) {
+            const r = 0.85 + rng() * 0.35;
+            dummy.position.set(bx + (p - 0.5) * 0.65, by + r * 0.62, bz + (rng() - 0.5) * 0.5);
+            dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+            dummy.scale.set(r * 1.15, r * 0.82, r * 1.1);
+            dummy.updateMatrix();
+            bushPuffMats.push(dummy.matrix.clone());
+          }
+          for (let d = 0; d < 6; d++) {
+            const da = rng() * Math.PI * 2;
+            dummy.position.set(bx + Math.cos(da) * (0.55 + rng() * 0.4), by + 0.58 + rng() * 0.52, bz + Math.sin(da) * (0.45 + rng() * 0.4));
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.setScalar(1.0);
+            dummy.updateMatrix();
+            berryDotMats.push(dummy.matrix.clone());
+          }
+
+          this.berryBushes.push({
+            id: `berry_${factionId}_${bi}_${b}`,
+            factionId,
+            x: bx, y: by, z: bz,
+            berries: 12,
+            maxBerries: 12,
+            group: null,
+            berryDots: null,
+          });
+        }
       }
 
-      // 3. Granite Stone Quarry Outcrop (East of camp: cx + 62, cz + 4)
-      const rockMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(0x888d92).convertSRGBToLinear(),
-        roughness: 0.90,
-        flatShading: true,
-      });
-      const rockDarkMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(0x646a70).convertSRGBToLinear(),
-        roughness: 0.94,
-        flatShading: true,
-      });
-      const quarryCenter = { x: cx + 64, z: cz + 4 };
-      for (let q = 0; q < 10; q++) {
-        const ang = (q / 10) * Math.PI * 2 + rng() * 0.35;
-        const rad = 2.0 + rng() * 11.0;
-        const qx = quarryCenter.x + Math.cos(ang) * rad;
-        const qz = quarryCenter.z + Math.sin(ang) * rad;
-        const qy = this.getHeight(qx, qz);
-        const sz = 1.2 + rng() * 1.65;
-        const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), q % 2 === 0 ? rockMat : rockDarkMat);
-        boulder.position.set(qx, qy + sz * 0.36, qz);
-        boulder.scale.set(1.2 + rng() * 0.4, 0.72 + rng() * 0.3, 1.0 + rng() * 0.4);
-        boulder.rotation.set(rng() * 0.4, rng() * Math.PI * 2, rng() * 0.4);
-        boulder.castShadow = true;
-        boulder.receiveShadow = true;
-        this.propsGroup.add(boulder);
+      if (bushPuffMats.length > 0) {
+        const puffInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.0, 1), bushGreenMat, bushPuffMats.length);
+        for (let i = 0; i < bushPuffMats.length; i++) puffInst.setMatrixAt(i, bushPuffMats[i]);
+        puffInst.instanceMatrix.needsUpdate = true;
+        puffInst.castShadow = true;
+        puffInst.receiveShadow = true;
+        this.propsGroup.add(puffInst);
+      }
+      if (berryDotMats.length > 0) {
+        const dotInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 5, 4), berryRedMat, berryDotMats.length);
+        for (let i = 0; i < berryDotMats.length; i++) dotInst.setMatrixAt(i, berryDotMats[i]);
+        dotInst.instanceMatrix.needsUpdate = true;
+        this.propsGroup.add(dotInst);
+      }
 
-        this.quarryNodes.push({
-          id: `quarry_${factionId}_${q}`,
-          factionId,
-          x: qx, y: qy, z: qz,
-          group: boulder,
-        });
+      // 3. Foothill Granite Stone Quarry Outcrops — GPU InstancedMesh (1 DrawCall total!)
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0x7c8187).convertSRGBToLinear(),
+        roughness: 0.92,
+        flatShading: true,
+      });
+
+      const quarrySpots = (masterplan && masterplan.quarries && masterplan.quarries.length)
+        ? masterplan.quarries
+        : [{ x: cx + 78, z: cz + 8, r: 34 }];
+
+      const rockMats = [];
+      for (let qi = 0; qi < quarrySpots.length; qi++) {
+        const qc = quarrySpots[qi];
+        for (let q = 0; q < 12; q++) {
+          const ang = (q / 12) * Math.PI * 2 + rng() * 0.35;
+          const rad = 3.0 + rng() * 14.5;
+          const qx = qc.x + Math.cos(ang) * rad;
+          const qz = qc.z + Math.sin(ang) * rad;
+          const qy = this.getHeight(qx, qz);
+          const sz = 1.4 + rng() * 2.0;
+          dummy.position.set(qx, qy + sz * 0.36, qz);
+          dummy.rotation.set(rng() * 0.4, rng() * Math.PI * 2, rng() * 0.4);
+          dummy.scale.set(sz * (1.25 + rng() * 0.4), sz * (0.72 + rng() * 0.3), sz * (1.0 + rng() * 0.38));
+          dummy.updateMatrix();
+          rockMats.push(dummy.matrix.clone());
+
+          this.quarryNodes.push({
+            id: `quarry_${factionId}_${qi}_${q}`,
+            factionId,
+            x: qx, y: qy, z: qz,
+            group: null,
+          });
+        }
+      }
+      if (rockMats.length > 0) {
+        const rockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.0, 0), rockMat, rockMats.length);
+        for (let i = 0; i < rockMats.length; i++) rockInst.setMatrixAt(i, rockMats[i]);
+        rockInst.instanceMatrix.needsUpdate = true;
+        rockInst.castShadow = true;
+        rockInst.receiveShadow = true;
+        this.propsGroup.add(rockInst);
       }
 
       this._dirtyTrees = true;
       return {
         forestryCenter: { x: groveCenters[0].x, z: groveCenters[0].z, r: groveCenters[0].r + 12 },
-        berryCenter,
-        quarryCenter,
+        berryCenter: { x: berrySpots[0].x, z: berrySpots[0].z },
+        quarryCenter: { x: quarrySpots[0].x, z: quarrySpots[0].z },
+        quarries: quarrySpots,
+        berries: berrySpots,
+        forestryGroves: groveCenters,
       };
     }
 
-    /** Clear any interactive tree right underneath a newly planned building footprint */
+    /** Dynamically clear trees underneath newly built houses/roads (urban deforestation!) */
     clearTreesNear(x, z, radius) {
       let cleared = 0;
-      for (const tr of this.trees) {
-        if (tr.state === 'stump' && !tr.hasLogs) continue;
-        if (Math.hypot(tr.x - x, tr.z - z) < radius) {
+      const r2 = radius * radius;
+      for (let i = 0; i < this.trees.length; i++) {
+        const tr = this.trees[i];
+        if (tr.state === 'cleared') continue;
+        if ((tr.x - x) ** 2 + (tr.z - z) ** 2 < r2) {
           tr.state = 'cleared';
           tr.reservedBy = null;
           tr.hasLogs = false;
           cleared++;
         }
       }
-      if (cleared > 0) this._dirtyTrees = true;
+      if (cleared > 0) {
+        this.telemetry.urbanClearedTrees += cleared;
+        this._dirtyTrees = true;
+      }
       return cleared;
     }
 
     findNearestMatureTree(factionId, x, z, maxDist) {
       let best = null;
-      let bestD = maxDist || 220;
-      for (const tr of this.trees) {
+      let bestD = maxDist || 280;
+      for (let i = 0; i < this.trees.length; i++) {
+        const tr = this.trees[i];
         if (tr.factionId !== factionId || tr.state !== 'mature' || tr.reservedBy) continue;
         const d = Math.hypot(tr.x - x, tr.z - z);
         if (d < bestD) { bestD = d; best = tr; }
@@ -417,8 +762,9 @@
 
     findNearestStumpForForester(factionId, x, z, maxDist) {
       let best = null;
-      let bestD = maxDist || 160;
-      for (const tr of this.trees) {
+      let bestD = maxDist || 220;
+      for (let i = 0; i < this.trees.length; i++) {
+        const tr = this.trees[i];
         if (tr.factionId !== factionId || tr.state !== 'stump' || tr.reservedBy) continue;
         const d = Math.hypot(tr.x - x, tr.z - z);
         if (d < bestD) { bestD = d; best = tr; }
@@ -446,7 +792,7 @@
         this._dirtyTrees = true;
         return treeOrPos;
       }
-      // Or plant brand new sapling inside forestry zone
+      if (this.isBlockedTerrain(treeOrPos.x, treeOrPos.z, 4.0)) return null;
       const spIdx = Math.floor(Math.random() * Math.max(1, this.speciesProtos.length));
       const nt = {
         id: `tree_${factionId}_${this.trees.length}`,
@@ -483,16 +829,12 @@
           }
           changed = true;
         } else if (tr.state === 'sapling') {
-          // Sapling visibly grows to mature harvestable tree over ~55 sim seconds!
           tr.growth = Math.min(1.0, tr.growth + simDt * 0.018);
-          if (tr.growth >= 1.0) {
-            tr.state = 'mature';
-          }
+          if (tr.growth >= 1.0) tr.state = 'mature';
           changed = true;
         }
       }
 
-      // Regenerate berry bushes smoothly
       for (let i = 0; i < this.berryBushes.length; i++) {
         const b = this.berryBushes[i];
         if (b.berries < b.maxBerries) {
@@ -506,9 +848,6 @@
     }
 
     _initRoadMaterials() {
-      // Road materials & seamless Voronoi flagstone / warm dirt textures are provided directly
-      // by window.MedievalAssets.createRoadNetwork (road_network_builder.js)!
-      // Pre-create reusable materials for Dirt Road Grass-Clearing & Flagstone Paving visuals (zero per-rebuild leak!)
       this._roadUiMats = {
         clearGuide: new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }),
         clearedFreshDirt: new THREE.MeshStandardMaterial({ color: new THREE.Color(0x9b7952).convertSRGBToLinear(), roughness: 0.96, side: THREE.DoubleSide }),
@@ -519,14 +858,17 @@
         paveActive: new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide }),
         slabPile: new THREE.MeshStandardMaterial({ color: new THREE.Color(0xd5d0c3).convertSRGBToLinear(), roughness: 0.82 }),
         slabLaid: new THREE.MeshStandardMaterial({ color: new THREE.Color(0xcbc6ba).convertSRGBToLinear(), roughness: 0.86 }),
+        latentMajor: new THREE.LineBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.72 }),
+        latentArterial: new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.62 }),
+        latentMinor: new THREE.LineBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.42 }),
+        rebakeRing: new THREE.LineBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.90 }),
       };
     }
 
-    /** Helper: build a terrain-conforming flat ribbon mesh between (ax, az) and (bx, bz) with half-width hw */
     _createTerrainRibbonMesh(ax, az, bx, bz, hw, yLift, mat) {
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.25) return null;
-      const segs = Math.max(2, Math.ceil(len / 2.6));
+      const segs = Math.max(2, Math.ceil(len / 3.0));
       const nx = -(bz - az) / len;
       const nz = (bx - ax) / len;
       const positions = new Float32Array((segs + 1) * 2 * 3);
@@ -557,9 +899,79 @@
     }
 
     /**
-     * Rebuild organic medieval road network directly reusing
-     * `window.MedievalAssets.createRoadNetwork(mats, graph, opts)` from `road_network_builder.js`!
-     * Conforms all vertices & instanced stepping-stone/tuft props cleanly to the 20km terrain height.
+     * Rebuild optional 3D Latent Masterplan overlay (shows unbuilt latent streets + player rebake rings on terrain)
+     */
+    rebuildLatentOverlay(faction) {
+      while (this.latentOverlayGroup.children.length > 0) {
+        const c = this.latentOverlayGroup.children[0];
+        this.latentOverlayGroup.remove(c);
+        if (c.geometry) c.geometry.dispose();
+      }
+      if (!faction || !faction.masterplan || !this._roadUiMats) return;
+
+      const mp = faction.masterplan;
+      const buckets = { major: [], arterial: [], minor: [] };
+
+      for (let i = 0; i < mp.roads.length; i++) {
+        const r = mp.roads[i];
+        const arr = buckets[r.tier] || buckets.minor;
+        const steps = Math.max(1, Math.ceil((r.len || 10) / 8));
+        for (let s = 0; s < steps; s++) {
+          const t0 = s / steps;
+          const t1 = (s + 1) / steps;
+          const x0 = r.ax + (r.bx - r.ax) * t0;
+          const z0 = r.az + (r.bz - r.az) * t0;
+          const x1 = r.ax + (r.bx - r.ax) * t1;
+          const z1 = r.az + (r.bz - r.az) * t1;
+          arr.push(x0, this.getHeight(x0, z0) + 0.55, z0);
+          arr.push(x1, this.getHeight(x1, z1) + 0.55, z1);
+        }
+      }
+
+      const addLines = (pts, mat) => {
+        if (!pts.length) return;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+        const ls = new THREE.LineSegments(g, mat);
+        ls.renderOrder = 6;
+        this.latentOverlayGroup.add(ls);
+      };
+      addLines(buckets.major, this._roadUiMats.latentMajor);
+      addLines(buckets.arterial, this._roadUiMats.latentArterial);
+      addLines(buckets.minor, this._roadUiMats.latentMinor);
+
+      // Player local-rebake rings on terrain
+      const pbs = mp.playerBuildings || [];
+      for (let i = 0; i < pbs.length; i++) {
+        const pb = pbs[i];
+        const r = pb.rebakeRadius || 165;
+        const segs = 72;
+        const rPts = [];
+        for (let k = 0; k < segs; k++) {
+          const a0 = (k / segs) * Math.PI * 2;
+          const a1 = ((k + 1) / segs) * Math.PI * 2;
+          if (k % 2 === 1) continue; // dashed circle
+          const x0 = pb.cx + Math.cos(a0) * r, z0 = pb.cz + Math.sin(a0) * r;
+          const x1 = pb.cx + Math.cos(a1) * r, z1 = pb.cz + Math.sin(a1) * r;
+          rPts.push(x0, this.getHeight(x0, z0) + 0.9, z0, x1, this.getHeight(x1, z1) + 0.9, z1);
+        }
+        addLines(rPts, this._roadUiMats.rebakeRing);
+      }
+
+      this.latentOverlayGroup.visible = this.showLatentOverlay;
+    }
+
+    setLatentOverlayVisible(flag) {
+      this.showLatentOverlay = !!flag;
+      this.latentOverlayGroup.visible = this.showLatentOverlay;
+    }
+
+    /**
+     * Rebuild organic 3-tier medieval road network:
+     *  - major (7.6m wide cobblestone)
+     *  - arterial (4.4m narrow cobblestone)
+     *  - minor (2.1m compacted dirt lane — NEVER stone-paved!)
+     * Renders all cleared/paved roads in 1 DrawCall via road_network_builder.js!
      */
     rebuildRoadsFromFactions(factions) {
       while (this.roadGroup.children.length > 0) {
@@ -583,27 +995,44 @@
         const f = factions[fi];
         if (!f.roadNodes.length || !f.roadEdges.length) continue;
 
-        // Only pass ALREADY-CLEARED roads (roadState === 'dirt' | 'flagstone') to createRoadNetwork!
-        // Unfinished clearing_blueprint / clearing segments stay grassy with weed tufts & clearing stakes until workers physically weed them!
         const builtEdges = f.roadEdges.filter((e) => e.roadState === 'dirt' || e.roadState === 'flagstone');
         if (builtEdges.length > 0) {
+          // Only include nodes referenced by builtEdges so createRoadNetwork stays ultra-fast even at 1,200+ edges!
+          const usedNodeSet = new Set();
+          for (let i = 0; i < builtEdges.length; i++) {
+            usedNodeSet.add(builtEdges[i].a);
+            usedNodeSet.add(builtEdges[i].b);
+          }
+          const nodesArr = [];
+          usedNodeSet.forEach((ni) => {
+            const n = f.roadNodes[ni];
+            if (n) nodesArr.push({ id: `n_${ni}`, x: n.x, z: n.z });
+          });
+
           const graph = {
-            nodes: f.roadNodes.map((n, idx) => ({ id: `n_${idx}`, x: n.x, z: n.z })),
-            edges: builtEdges.map((e) => ({
-              a: `n_${e.a}`,
-              b: `n_${e.b}`,
-              width: e.width || 3.4,
-              type: e.roadState === 'flagstone' ? 'flagstone' : 'dirt',
-            })),
+            nodes: nodesArr,
+            edges: builtEdges.map((e) => {
+              // STRICT 3-TIER SURFACE ENFORCEMENT: minor lanes NEVER get flagstone!
+              const isStone = e.tier !== 'minor' && e.roadState === 'flagstone';
+              const w = e.width || (e.tier === 'major' ? 7.6 : (e.tier === 'arterial' ? 4.4 : 2.1));
+              return {
+                a: `n_${e.a}`,
+                b: `n_${e.b}`,
+                width: w,
+                type: isStone ? 'flagstone' : 'dirt',
+              };
+            }),
           };
 
+          const denseMode = builtEdges.length > 220;
           const netGroup = A.createRoadNetwork(this.mats, graph, {
-            yOffset: 0.14,
-            detail: 'high',
+            yOffset: 0.16,
+            detail: denseMode ? 'medium' : 'high',
+            scatterTransitionStones: !denseMode,
+            scatterEdgeGrassTufts: false,
             seed: 1609 + fi * 97,
           });
 
-          // Conform flat-y road mesh vertices & instanced stepping stones / tufts to 20km rolling terrain height!
           netGroup.traverse((obj) => {
             if (obj.isInstancedMesh) {
               for (let i = 0; i < obj.count; i++) {
@@ -630,10 +1059,19 @@
           this.roadGroup.add(netGroup);
         }
 
-        // Render terrain-conforming 3D visual overlays for:
-        //  (A) Dirt Road Grass-Clearing Construction (fresh cleared dirt strip advancing behind worker + uncut weed tufts & wooden surveyor stakes ahead!)
-        //  (B) Flagstone Road Paving Construction (cyan blueprint waiting for dressed flagstones + stacked stone slabs -> progressive laid flagstones -> Voronoi flagstone!)
+        // Render 3D roadwork visuals using GPU InstancedMeshes (3 DrawCalls total instead of 300+!)
+        const stakeMatrices = [];
+        const weedMatrices = [];
+        const slabMatrices = [];
+        const dummy = this._dummy;
+        let activeVisuals = 0;
+
         for (const e of f.roadEdges) {
+          const isClearing = e.roadState === 'clearing_blueprint' || e.roadState === 'clearing';
+          const isPaving = e.paveState === 'pave_blueprint' || e.paveState === 'paving';
+          if (!isClearing && !isPaving) continue;
+          if (++activeVisuals > 14) break;
+
           const a = f.roadNodes[e.a], b = f.roadNodes[e.b];
           if (!a || !b) continue;
           const len = Math.hypot(b.x - a.x, b.z - a.z);
@@ -645,98 +1083,61 @@
           const nz = (b.x - a.x) / len;
           const hw = (e.width || 3.4) * 0.5;
 
-          // Case A: Uncleared grassy path undergoing weed-clearing to carve out a Dirt Road!
-          if (e.roadState === 'clearing_blueprint' || e.roadState === 'clearing') {
-            const prog = Math.max(0, Math.min(1, e.clearProgress || 0));
+          if (isClearing) {
+            const prog = clamp(e.clearProgress || 0, 0, 1);
             const pxMid = a.x + (b.x - a.x) * prog;
             const pzMid = a.z + (b.z - a.z) * prog;
-
-            // Already weeded portion shows freshly exposed dirt trail!
             if (prog > 0.04) {
-              const clearedStrip = this._createTerrainRibbonMesh(a.x, a.z, pxMid, pzMid, hw * 0.88, 0.14, uiMats.clearedFreshDirt);
+              const clearedStrip = this._createTerrainRibbonMesh(a.x, a.z, pxMid, pzMid, hw * 0.88, 0.16, uiMats.clearedFreshDirt);
               if (clearedStrip) this.roadGroup.add(clearedStrip);
             }
-            // Remaining un-cleared portion shows green grass-clearing guide ribbon
             if (prog < 0.98) {
-              const guideStrip = this._createTerrainRibbonMesh(pxMid, pzMid, b.x, b.z, hw * 0.92, 0.16, uiMats.clearGuide);
+              const guideStrip = this._createTerrainRibbonMesh(pxMid, pzMid, b.x, b.z, hw * 0.90, 0.18, uiMats.clearGuide);
               if (guideStrip) this.roadGroup.add(guideStrip);
             }
-
-            // Wooden surveyor stakes along edges + dense uncut 3D grass/weed clumps on un-cleared portion (t >= prog)!
-            const steps = Math.max(3, Math.floor(len / 3.4));
+            const steps = Math.max(2, Math.min(6, Math.floor(len / 5.0)));
             for (let s = 0; s <= steps; s++) {
               const t = s / steps;
               const px = a.x + (b.x - a.x) * t;
               const pz = a.z + (b.z - a.z) * t;
-              const py = this.getHeight(px, pz);
               if (s % 2 === 0 || s === steps) {
                 for (const side of [-1, 1]) {
                   const sx = px + nx * side * (hw + 0.18);
                   const sz = pz + nz * side * (hw + 0.18);
-                  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.92, 5), uiMats.stake);
-                  st.position.set(sx, this.getHeight(sx, sz) + 0.44, sz);
-                  st.castShadow = true;
-                  this.roadGroup.add(st);
+                  dummy.position.set(sx, this.getHeight(sx, sz) + 0.44, sz);
+                  dummy.rotation.set(0, 0, 0);
+                  dummy.scale.setScalar(1.0);
+                  dummy.updateMatrix();
+                  stakeMatrices.push(dummy.matrix.clone());
                 }
               }
-              // Uncut weed/grass tufts remain ONLY on the un-cleared section (t >= prog) — visibly cleared away!
               if (t >= prog) {
-                for (let wj = -1; wj <= 1; wj++) {
-                  const lat = wj * (hw * 0.46) + (((s + wj) % 2) ? 0.18 : -0.18);
-                  const wx = px + nx * lat;
-                  const wz = pz + nz * lat;
-                  const wy = this.getHeight(wx, wz);
-                  const h = 0.56 + ((s * 7 + wj * 3) & 3) * 0.11;
-                  const weed = new THREE.Mesh(
-                    new THREE.ConeGeometry(0.38, h, 5),
-                    ((s + wj) & 1) ? uiMats.weed : uiMats.weedLight
-                  );
-                  weed.position.set(wx, wy + h * 0.48, wz);
-                  weed.rotation.y = (s + wj) * 1.1;
-                  this.roadGroup.add(weed);
-                }
+                const wx = px + nx * (((s % 2) ? 0.25 : -0.25) * hw);
+                const wz = pz + nz * (((s % 2) ? 0.25 : -0.25) * hw);
+                const h = 0.56 + (s & 3) * 0.10;
+                dummy.position.set(wx, this.getHeight(wx, wz) + h * 0.48, wz);
+                dummy.rotation.set(0, s * 1.1, 0);
+                dummy.scale.set(1.0, h / 0.65, 1.0);
+                dummy.updateMatrix();
+                weedMatrices.push(dummy.matrix.clone());
               }
             }
           }
 
-          // Case B: Dirt road queued/actively being paved with dressed Flagstones (from Stonemason's Hut) into Voronoi Flagstone Road!
-          if (e.paveState === 'pave_blueprint' || e.paveState === 'paving') {
-            const prog = Math.max(0, Math.min(1, e.paveProgress || 0));
+          if (isPaving) {
+            const prog = clamp(e.paveProgress || 0, 0, 1);
             const pxMid = a.x + (b.x - a.x) * prog;
             const pzMid = a.z + (b.z - a.z) * prog;
-
-            // Active paving blueprint / work strip ahead of current paving front
             const overlayStrip = this._createTerrainRibbonMesh(
               e.paveState === 'paving' ? pxMid : a.x,
               e.paveState === 'paving' ? pzMid : a.z,
               b.x, b.z,
               hw * 0.96,
-              0.20,
+              0.22,
               e.paveState === 'paving' ? uiMats.paveActive : uiMats.paveBp
             );
             if (overlayStrip) this.roadGroup.add(overlayStrip);
 
-            // Progressive newly-laid 3D dressed flagstone slabs appearing along already-paved portion (0 .. prog)!
-            if (e.paveState === 'paving' && prog > 0.04) {
-              const pavedLen = len * prog;
-              const rows = Math.max(1, Math.floor(pavedLen / 1.55));
-              for (let r = 0; r < rows; r++) {
-                const t = ((r + 0.5) / Math.max(1, Math.floor(len / 1.55))) * 0.98;
-                if (t > prog) break;
-                for (const side of [-0.48, 0.48]) {
-                  const sx = a.x + (b.x - a.x) * t + nx * side * hw;
-                  const sz = a.z + (b.z - a.z) * t + nz * side * hw;
-                  const sy = this.getHeight(sx, sz) + 0.19;
-                  const laid = new THREE.Mesh(new THREE.BoxGeometry(hw * 0.82, 0.12, 1.25), uiMats.slabLaid);
-                  laid.position.set(sx, sy, sz);
-                  laid.rotation.y = yaw;
-                  laid.receiveShadow = true;
-                  this.roadGroup.add(laid);
-                }
-              }
-            }
-
-            // Stacked dressed flagstone slabs piled beside road shoulder as workers haul them from Stonemason's Hut / Storehouse!
             const delivered = e.paveFlagstoneDelivered || 0;
             const pileX = mx + nx * (hw + 0.95);
             const pileZ = mz + nz * (hw + 0.95);
@@ -744,39 +1145,55 @@
             for (let k = 0; k < Math.min(6, delivered); k++) {
               const col = k % 2;
               const layer = Math.floor(k / 2);
-              const slab = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.72), uiMats.slabPile);
-              slab.position.set(
-                pileX + nx * col * 0.98,
-                pileY + 0.10 + layer * 0.19,
-                pileZ + nz * col * 0.98
-              );
-              slab.rotation.y = yaw + (k % 2 ? 0.08 : -0.06);
-              slab.castShadow = true;
-              slab.receiveShadow = true;
-              this.roadGroup.add(slab);
+              dummy.position.set(pileX + nx * col * 0.98, pileY + 0.10 + layer * 0.19, pileZ + nz * col * 0.98);
+              dummy.rotation.set(0, yaw + (k % 2 ? 0.08 : -0.06), 0);
+              dummy.scale.setScalar(1.0);
+              dummy.updateMatrix();
+              slabMatrices.push(dummy.matrix.clone());
             }
           }
+        }
+
+        if (stakeMatrices.length > 0) {
+          const stInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.055, 0.065, 0.92, 5), uiMats.stake, stakeMatrices.length);
+          for (let i = 0; i < stakeMatrices.length; i++) stInst.setMatrixAt(i, stakeMatrices[i]);
+          stInst.instanceMatrix.needsUpdate = true;
+          this.roadGroup.add(stInst);
+        }
+        if (weedMatrices.length > 0) {
+          const wdInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.36, 0.65, 5), uiMats.weed, weedMatrices.length);
+          for (let i = 0; i < weedMatrices.length; i++) wdInst.setMatrixAt(i, weedMatrices[i]);
+          wdInst.instanceMatrix.needsUpdate = true;
+          this.roadGroup.add(wdInst);
+        }
+        if (slabMatrices.length > 0) {
+          const slInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.95, 0.18, 0.72), uiMats.slabPile, slabMatrices.length);
+          for (let i = 0; i < slabMatrices.length; i++) slInst.setMatrixAt(i, slabMatrices[i]);
+          slInst.instanceMatrix.needsUpdate = true;
+          this.roadGroup.add(slInst);
         }
       }
     }
 
-    /**
-     * Update 20km Clipmap Focus + Outer 6-Tier Wilderness Forest + Interactive 6-Tier Grove LOD0-LOD5
-     */
     update(timeSec, focusTarget, camera) {
       const A = global.MedievalAssets;
       const camPos = camera.position;
       const camDir = new THREE.Vector3();
       camera.getWorldDirection(camDir);
 
-      // 1. Update 20km Clipmap & Outer Wilderness Forest (reused mega_grassland_20km.js)
+      // Gentle animated lake water shimmer
+      if (this.waterMesh) {
+        this.waterMesh.position.y = this.waterLevel + Math.sin(timeSec * 1.1) * 0.04;
+      }
+
+      // Update outer 6-tier wilderness forest LODs
       if (A && A.updateMegaGrassWind) {
         A.updateMegaGrassWind(timeSec, focusTarget, camPos, camDir, camera, false);
       }
 
-      // 2. Update Interactive Harvestable 6-Tier LOD0-LOD5 Forest
+      // Update interactive + basin 6-tier LOD0-LOD5 forest
       const moved = camPos.distanceTo(this._lastLodCam);
-      if (this._dirtyTrees || moved > 1.8) {
+      if (this._dirtyTrees || moved > 2.2) {
         this._lastLodCam.copy(camPos);
         this._dirtyTrees = false;
         this._rebuildInteractiveLodInstances(camera);
@@ -791,7 +1208,6 @@
       this._projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       this._frustum.setFromProjectionMatrix(this._projScreen);
 
-      // Exact same 6-tier height thresholds as mega_grassland_20km.js
       let heightLod = 5;
       if (agl < 80) heightLod = 0;
       else if (agl < 180) heightLod = 1;
@@ -821,14 +1237,14 @@
         if (!this._frustum.intersectsSphere(this._tmpSphere)) continue;
 
         if (tr.state === 'stump') {
-          if (stumpCnt < 450) {
+          if (stumpCnt < 600) {
             dummy.position.set(tr.x, tr.y - 0.05, tr.z);
             dummy.rotation.set(0, tr.rotY, 0);
             dummy.scale.setScalar(tr.baseScale);
             dummy.updateMatrix();
             this.stumpInst.setMatrixAt(stumpCnt++, dummy.matrix);
           }
-          if (tr.hasLogs && logCnt < 260) {
+          if (tr.hasLogs && logCnt < 360) {
             dummy.position.set(tr.x + Math.cos(tr.fallAng) * 1.6, tr.y, tr.z + Math.sin(tr.fallAng) * 1.6);
             dummy.rotation.set(0, tr.fallAng, 0);
             dummy.scale.setScalar(1.0);
@@ -851,13 +1267,12 @@
         if (!sp) continue;
         const lm = sp.lodMeshes[lod];
         const slot = spCounts[tr.speciesIdx][lod];
-        if (slot >= 220) continue;
+        if (slot >= this.maxPerSpecies) continue;
         spCounts[tr.speciesIdx][lod]++;
 
         const sc = tr.baseScale * (tr.state === 'sapling' ? tr.growth : 1.0);
         dummy.position.set(tr.x, tr.y - 0.06, tr.z);
         if (tr.state === 'felling') {
-          // Smooth gravity-accelerated falling tilt (0 -> 82 deg)
           const ease = tr.fallT * tr.fallT;
           dummy.rotation.set(Math.sin(tr.fallAng) * ease * 1.42, tr.rotY, Math.cos(tr.fallAng) * ease * 1.42);
         } else {
@@ -895,7 +1310,6 @@
       this.logDropInst.visible = logCnt > 0;
       this.logDropInst.instanceMatrix.needsUpdate = true;
 
-      // Merge telemetry from Outer 4km Wilderness Forest + Interactive Groves!
       const A = global.MedievalAssets;
       const outerStats = (A && A.getPlanetForestStats) ? A.getPlanetForestStats() : null;
       const approxOuterTrisPerLod = [2200, 620, 260, 95, 36, 14];

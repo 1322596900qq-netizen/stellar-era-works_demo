@@ -1,5 +1,6 @@
 // js/main.js
-// Master Bootstrap for 中世纪自发展小镇（Foundation 闭环 + 全建筑蓝图渐进建造 + 20km 6/3/3 LOD）
+// Master Bootstrap for 中世纪自发展小镇 V2.0
+// (Latent Masterplan Sparse->Dense Evolution + Native BayTerrainField Fractal Mountains/Lakes + 100% Door-to-Road + Live Player Local Rebake)
 (async function () {
   'use strict';
 
@@ -10,24 +11,29 @@
   const loadingBar = document.getElementById('loading-bar');
   const loadingSub = document.getElementById('loading-sub');
   const bottomPresetsEl = document.getElementById('bottom-presets');
+  const placementBanner = document.getElementById('placement-banner');
+  const placementHint = document.getElementById('placement-hint');
+  const minimapPanel = document.getElementById('minimap-panel');
+  const minimapCanvas = document.getElementById('minimap-canvas');
+  const minimapCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
 
   const linColor = (hex) => new THREE.Color(hex).convertSRGBToLinear();
 
-  // 1. WebGL Renderer (ACESFilmic + sRGB + Soft Shadows + Local Clipping Planes for Bottom-Up Gradual Construction!)
+  // 1. WebGL Renderer (ACESFilmic + sRGB + Soft Shadows + Local Clipping Planes)
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.02;
+  renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.localClippingEnabled = true; // Enables smooth bottom-up GLB construction reveal!
+  renderer.localClippingEnabled = true;
   viewport.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = linColor(0xb6d6e8);
-  scene.fog = new THREE.FogExp2(0xc4dfee, 0.00052); // Gentle aerial perspective suited for 20km mega-map
+  scene.fog = new THREE.FogExp2(0xc4dfee, 0.00042);
 
   const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.8, 28000);
   const controller = new window.MedievalAssets.DioramaCameraController(camera, renderer.domElement);
@@ -35,9 +41,9 @@
   controller.maxDistance = 4200;
   controller.panLimit = 4500;
   controller.goalTarget.set(0, 2, 0);
-  controller.goalDistance = 86;
+  controller.goalDistance = 112;
   controller.goalYaw = 0.56;
-  controller.goalPitch = 0.54;
+  controller.goalPitch = 0.58;
   controller.applyImmediate();
 
   // 2. Offline Procedural Sky IBL (Day & Dusk)
@@ -72,16 +78,16 @@
   const duskEnv = buildEnv('dusk');
   scene.environment = dayEnv.texture;
 
-  const hemiLight = new THREE.HemisphereLight(linColor(0xeef6ff), linColor(0x557543), 0.65);
+  const hemiLight = new THREE.HemisphereLight(linColor(0xeef6ff), linColor(0x557543), 0.68);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(linColor(0xfff1d6), 1.48);
-  sunLight.position.set(85, 128, 76);
+  sunLight.position.set(85, 138, 76);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 420;
-  const sc = 135;
+  sunLight.shadow.camera.far = 520;
+  const sc = 175;
   sunLight.shadow.camera.left = -sc; sunLight.shadow.camera.right = sc;
   sunLight.shadow.camera.top = sc; sunLight.shadow.camera.bottom = -sc;
   sunLight.shadow.bias = -0.0005;
@@ -98,19 +104,17 @@
     scene.fog.color.copy(linColor(isDusk ? 0x51586e : 0xc4dfee));
     sunLight.color.copy(linColor(isDusk ? 0xffa04a : 0xfff1d6));
     sunLight.intensity = isDusk ? 1.15 : 1.48;
-    sunLight.position.set(isDusk ? -96 : 85, isDusk ? 46 : 128, isDusk ? 64 : 76);
-    hemiLight.intensity = isDusk ? 0.38 : 0.65;
+    hemiLight.intensity = isDusk ? 0.38 : 0.68;
   }
 
-  // 3. Initialize 20km Mega-Map + 6-Tier Forest + 3-Tier Building & Blueprint Engine + 3-Tier Character Crowd
+  // 3. Initialize 3D Fractal BayTerrainField + 6-Tier Forest + 3-Tier Buildings + 3-Tier Characters
+  let currentSeed = 1388;
   const mats = window.MedievalAssets.createMaterials();
   const worldMap = new window.MegaWorldAndForest(scene, mats);
-  loadingSub.textContent = '构建 20km × 20km Clipmap 草原与 5,200+ 棵 6 层 LOD 森林...';
+
+  loadingSub.textContent = '构建原生 Gemini06 BayTerrainField 分形山脉、自然湖泊与 6 层 LOD 森林...';
   loadingBar.style.width = '18%';
-  worldMap.buildTerrainAndWilderness([
-    { x: 0, z: 0, clearR: 165 },
-    { x: 480, z: -220, clearR: 135 }, // Pre-cleared valley ready for optional 2nd AI Civilization!
-  ]);
+  worldMap.buildTerrainAndWilderness([{ x: 0, z: 0, clearR: 440 }], { seed: currentSeed });
 
   const buildingSys = new window.BuildingConstructionSystem(scene, worldMap, labelsLayer);
   await buildingSys.preloadAssets((done, total, id) => {
@@ -119,14 +123,23 @@
     loadingSub.textContent = `加载 Sculta 中世纪 LOD0–LOD2 GLB (${done}/${total}): ${id}`;
   });
 
-  loadingSub.textContent = '初始化 城镇人物v3.0 3层 LOD 职业角色与牛车马车池...';
+  loadingSub.textContent = '初始化城镇人物 v3.0 3层 LOD 职业角色与暗线骨架模拟...';
   loadingBar.style.width = '94%';
   const crowdSys = new window.VillagerAndWagonRendererLOD3(scene, worldMap, buildingSys);
   crowdSys.init();
 
-  // 4. Create WorldSimulation & Spawn Primary Self-Developing Medieval Town ("橡木谷自治镇")
   let worldSim = new window.WorldSimulation(worldMap);
-  function initPrimaryTown() {
+  let activeLandmarkTool = null;
+  let manualRotOffset = 0;
+  let lastHoverWorld = null;
+  let pointerDownPos = null;
+
+  function initPrimaryTown(seed) {
+    const targetSeed = seed != null ? Number(seed) : currentSeed;
+    const seedChanged = targetSeed !== currentSeed;
+    currentSeed = targetSeed;
+
+    cancelPlacementMode();
     buildingSys.resetVisuals();
     worldMap.trees.length = 0;
     worldMap.berryBushes.length = 0;
@@ -136,6 +149,11 @@
     }
     worldMap.telemetry.totalFelled = 0;
     worldMap.telemetry.totalPlanted = 0;
+    worldMap.telemetry.urbanClearedTrees = 0;
+
+    if (seedChanged) {
+      worldMap.buildTerrainAndWilderness([{ x: 0, z: 0, clearR: 440 }], { seed: currentSeed });
+    }
 
     worldSim = new window.WorldSimulation(worldMap);
     worldSim.spawnFaction({
@@ -144,27 +162,34 @@
       color: '#d97724',
       centerX: 0,
       centerZ: 0,
-      seed: 1388,
+      seed: currentSeed,
       isAI: true,
     });
+    updateStageButtons(1);
+    updateRebakeStatus();
   }
-  initPrimaryTown();
+  try {
+    initPrimaryTown(currentSeed);
+  } catch (err) {
+    console.error('[MedievalTown] Startup initialization error:', err);
+    loadingSub.textContent = `初始化失败: ${err && err.message ? err.message : err}`;
+    throw err;
+  }
 
-  // Hide loader smoothly
   loadingBar.style.width = '100%';
   setTimeout(() => {
     loadingOverlay.classList.add('hidden');
     setTimeout(() => { loadingOverlay.style.display = 'none'; }, 400);
   }, 150);
 
-  // 5. Camera Presets & Smart Focus Helpers (with Mobile-Friendly Pull-Up Bottom Sheet)
+  // 4. Camera Helpers & Presets
   function flyTo(x, z, dist, yaw, pitch) {
     controller.autoOrbit = false;
     const y = worldMap.getHeight(x, z) + 2.5;
     controller.goalTarget.set(x, y, z);
     controller.goalDistance = dist;
-    controller.goalYaw = yaw;
-    controller.goalPitch = pitch;
+    if (yaw != null) controller.goalYaw = yaw;
+    if (pitch != null) controller.goalPitch = pitch;
   }
 
   function jumpToAltitude(altM) {
@@ -174,43 +199,54 @@
     const cz = f ? f.centerZ : 0;
     const gy = worldMap.getHeight(cx, cz);
     controller.goalTarget.set(cx, gy + 2, cz);
-    const pitch = altM >= 1200 ? 0.96 : (altM >= 500 ? 0.85 : (altM >= 180 ? 0.72 : 0.56));
+    const pitch = altM >= 1000 ? 1.05 : (altM >= 450 ? 0.92 : (altM >= 180 ? 0.76 : 0.56));
     const dist = Math.max(12, Math.min(controller.maxDistance, altM / Math.sin(pitch)));
     controller.goalPitch = pitch;
     controller.goalDistance = dist;
     controller.goalYaw = 0.55;
   }
 
+  function focusStreetDoors() {
+    const f = worldSim.getPrimaryFaction();
+    if (!f) return;
+    // Fly right down to a lively street with built rowhouses facing a cobblestone street!
+    const house = f.buildings.find((b) => b.state === 'built' && b.frontTier === 'major' && !b.isPlayerLandmark)
+      || f.buildings.find((b) => b.state === 'built')
+      || f.buildings[0];
+    if (house) {
+      const fx = house.x + Math.sin(house.rot || 0) * 6;
+      const fz = house.z + Math.cos(house.rot || 0) * 6;
+      flyTo(fx, fz, 34, (house.rot || 0) + 0.55, 0.42);
+    } else {
+      flyTo(0, 0, 52, 0.52, 0.44);
+    }
+  }
+
   function focusActiveSite() {
     const f = worldSim.getPrimaryFaction();
     if (!f) return;
-    // Prefer an actively clearing/paving road or constructing site, else first blueprint, else center
-    const roadWork = f.roadEdges.find((e) => e.paveState === 'paving' || e.paveState === 'pave_blueprint' || e.roadState === 'clearing' || e.roadState === 'clearing_blueprint');
-    const site = f.buildings.find((b) => b.state === 'constructing')
+    const site = f.buildings.find((b) => b.isPlayerLandmark)
+      || f.buildings.find((b) => b.state === 'constructing')
       || f.buildings.find((b) => b.state === 'blueprint')
       || f.buildings[0];
-    if (site) flyTo(site.x, site.z, 26, 0.52, 0.44);
-    else if (roadWork) {
-      const a = f.roadNodes[roadWork.a], b = f.roadNodes[roadWork.b];
-      flyTo((a.x + b.x) * 0.5, (a.z + b.z) * 0.5, 28, 0.52, 0.44);
-    } else flyTo(f.centerX, f.centerZ, 52, 0.52, 0.48);
+    if (site) flyTo(site.x, site.z, site.isPlayerLandmark ? 85 : 28, 0.52, 0.46);
+    else flyTo(0, 0, 62, 0.52, 0.48);
   }
 
   function focusQuarryMasonry() {
     const f = worldSim.getPrimaryFaction();
     if (!f) return;
-    const mason = f.buildings.find((b) => b.typeId === 'res_stonecutter_camp')
-      || f.buildings.find((b) => b.typeId === 'res_shaft_mine');
-    if (mason) flyTo(mason.x, mason.z, 38, 0.54, 0.46);
-    else flyTo(f.anchors.quarryCenter.x, f.anchors.quarryCenter.z, 46, 0.54, 0.46);
+    const mason = f.buildings.find((b) => b.typeId === 'res_stonecutter_camp' || b.typeId === 'res_shaft_mine');
+    if (mason) flyTo(mason.x, mason.z, 46, 0.54, 0.46);
+    else flyTo(f.anchors.quarryCenter.x, f.anchors.quarryCenter.z, 68, 0.54, 0.52);
   }
 
   function focusForestry() {
     const f = worldSim.getPrimaryFaction();
     if (!f) return;
     const camp = f.buildings.find((b) => b.typeId === 'res_logging_camp' || b.typeId === 'res_forester_lodge');
-    if (camp) flyTo(camp.x + 8, camp.z - 8, 44, 0.48, 0.46);
-    else flyTo(f.anchors.forestryCenter.x, f.anchors.forestryCenter.z, 54, 0.48, 0.48);
+    if (camp) flyTo(camp.x, camp.z, 48, 0.48, 0.46);
+    else flyTo(f.anchors.forestryCenter.x, f.anchors.forestryCenter.z, 68, 0.48, 0.48);
   }
 
   function focusLogisticsWagon() {
@@ -218,32 +254,22 @@
     if (!f) return;
     if (f.wagons.length > 0) {
       const w = f.wagons[0];
-      flyTo(w.x, w.z, 28, 0.58, 0.42);
+      flyTo(w.x, w.z, 30, 0.58, 0.42);
       return;
     }
     const hub = f.buildings.find((b) => b.typeId === 'log_wagon_post' || b.typeId === 'log_storehouse');
-    if (hub) flyTo(hub.x, hub.z, 34, 0.52, 0.46);
-    else flyTo(f.centerX, f.centerZ, 48, 0.52, 0.48);
-  }
-
-  function focusFarmTavern() {
-    const f = worldSim.getPrimaryFaction();
-    if (!f) return;
-    const tgt = f.buildings.find((b) => b.typeId === 'civ_tavern_inn')
-      || f.buildings.find((b) => b.typeId === 'food_windmill')
-      || f.buildings.find((b) => b.typeId === 'food_farmhouse_barn');
-    if (tgt) flyTo(tgt.x, tgt.z, 40, 0.50, 0.46);
-    else flyTo(f.centerX - 16, f.centerZ + 38, 58, 0.50, 0.48);
+    if (hub) flyTo(hub.x, hub.z, 38, 0.52, 0.46);
+    else flyTo(0, 0, 56, 0.52, 0.48);
   }
 
   const PRESETS = [
-    { id: 'overview', label: '🗺️ 小镇全景',      fn: () => flyTo(0, 0, 118, 0.56, 0.58) },
-    { id: 'site',     label: '📐 蓝图/施工特写', fn: focusActiveSite },
-    { id: 'quarry',   label: '⛏️ 采石与石匠小屋', fn: focusQuarryMasonry },
-    { id: 'forest',   label: '🪓 伐木与护林林区', fn: focusForestry },
-    { id: 'wagon',    label: '🛒 货栈与马车物流', fn: focusLogisticsWagon },
-    { id: 'tavern',   label: '🍺 麦田风车与酒馆', fn: focusFarmTavern },
-    { id: 'mega',     label: '🌍 20km大地图高空', fn: () => jumpToAltitude(460) },
+    { id: 'overview', label: '🗺️ 小镇全景',      fn: () => flyTo(0, 0, 195, 0.56, 0.68) },
+    { id: 'aerial',   label: '🦅 老城高空俯瞰',  fn: () => flyTo(0, 0, 580, 0.25, 1.06) },
+    { id: 'doors',    label: '🚪 临街门向特写',  fn: focusStreetDoors },
+    { id: 'site',     label: '📐 地标/施工特写', fn: focusActiveSite },
+    { id: 'quarry',   label: '⛏️ 山麓采石场',    fn: focusQuarryMasonry },
+    { id: 'forest',   label: '🪓 伐木林区',      fn: focusForestry },
+    { id: 'wagon',    label: '🛒 马车物流',      fn: focusLogisticsWagon },
     { id: 'orbit',    label: '⟳ 环绕巡礼',       fn: () => { controller.autoOrbit = !controller.autoOrbit; } },
   ];
 
@@ -275,7 +301,227 @@
     presetsBody.appendChild(b);
   });
 
-  // 6. Build Static LOD Telemetry Table Skeletons (Tree 6-Tier, Building 3-Tier, Character 3-Tier)
+  // 5. Interactive Player Large-Building Intervention Mode (Real-time Terrain Raycast + Local Rebake!)
+  const raycaster = new THREE.Raycaster();
+  const mouseNdc = new THREE.Vector2();
+
+  const landmarkToolsEl = document.getElementById('landmark-tools');
+  if (landmarkToolsEl && cfg.PLAYER_LANDMARK_TOOLS) {
+    cfg.PLAYER_LANDMARK_TOOLS.forEach((tool) => {
+      const btn = document.createElement('button');
+      btn.className = 'landmark-btn';
+      btn.dataset.toolId = tool.toolId;
+      btn.title = tool.desc;
+      btn.innerHTML = `<span>${tool.icon} ${tool.label}</span><small>${Math.round(tool.w)}×${Math.round(tool.d)}m</small>`;
+      btn.addEventListener('click', () => {
+        if (activeLandmarkTool && activeLandmarkTool.toolId === tool.toolId) {
+          cancelPlacementMode();
+        } else {
+          enterPlacementMode(tool);
+        }
+      });
+      landmarkToolsEl.appendChild(btn);
+    });
+  }
+
+  function enterPlacementMode(tool) {
+    activeLandmarkTool = tool;
+    manualRotOffset = 0;
+    document.querySelectorAll('.landmark-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.toolId === tool.toolId);
+    });
+    if (placementBanner) {
+      placementBanner.classList.remove('hidden');
+      placementHint.innerHTML = `${tool.icon} 正在选址 <b>${tool.label}</b>（${Math.round(tool.w)}×${Math.round(tool.d)}m）· <b>按 R 旋转正门（金色箭头）</b> · 左键落子触发局部重算`;
+    }
+    renderer.domElement.style.cursor = 'crosshair';
+  }
+
+  function cancelPlacementMode() {
+    activeLandmarkTool = null;
+    lastHoverWorld = null;
+    buildingSys.clearPlacementPreview();
+    document.querySelectorAll('.landmark-btn').forEach((b) => b.classList.remove('active'));
+    if (placementBanner) placementBanner.classList.add('hidden');
+    renderer.domElement.style.cursor = 'default';
+  }
+
+  function raycastTerrainAtClient(clientX, clientY) {
+    if (!worldMap.terrainMesh) return null;
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouseNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    mouseNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouseNdc, camera);
+    const hits = raycaster.intersectObject(worldMap.terrainMesh, false);
+    if (hits && hits.length > 0) return hits[0].point;
+    return null;
+  }
+
+  function refreshPlacementPreview() {
+    if (!activeLandmarkTool || !lastHoverWorld) return;
+    const f = worldSim.getPrimaryFaction();
+    if (!f) return;
+    const x = lastHoverWorld.x;
+    const z = lastHoverWorld.z;
+    const rot = f.computeSuggestedLandmarkRot(x, z) + manualRotOffset;
+    const valid = f.canPlacePlayerLandmark(activeLandmarkTool, x, z, rot);
+    buildingSys.setPlacementPreview(activeLandmarkTool, x, z, rot, valid);
+  }
+
+  renderer.domElement.addEventListener('pointermove', (ev) => {
+    if (!activeLandmarkTool) return;
+    const pt = raycastTerrainAtClient(ev.clientX, ev.clientY);
+    if (pt) {
+      lastHoverWorld = pt;
+      refreshPlacementPreview();
+    }
+  });
+
+  renderer.domElement.addEventListener('pointerdown', (ev) => {
+    if (!activeLandmarkTool) return;
+    if (ev.button === 2) {
+      cancelPlacementMode();
+      return;
+    }
+    if (ev.button === 0) {
+      pointerDownPos = { x: ev.clientX, y: ev.clientY };
+    }
+  });
+
+  renderer.domElement.addEventListener('pointerup', (ev) => {
+    if (!activeLandmarkTool || ev.button !== 0 || !pointerDownPos) return;
+    const moveDist = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
+    pointerDownPos = null;
+    if (moveDist > 6) return; // User was orbiting the camera, not clicking to place!
+
+    const pt = raycastTerrainAtClient(ev.clientX, ev.clientY);
+    if (!pt) return;
+    const f = worldSim.getPrimaryFaction();
+    if (!f) return;
+    const rot = f.computeSuggestedLandmarkRot(pt.x, pt.z) + manualRotOffset;
+    if (!f.canPlacePlayerLandmark(activeLandmarkTool, pt.x, pt.z, rot)) {
+      f.pushLog('⚠️ 此处位于山体/湖泊/资源禁建区或距离其他地标过近，请移至平地落子！', worldSim.simDay);
+      return;
+    }
+
+    const placed = f.placePlayerLandmark(activeLandmarkTool, pt.x, pt.z, rot, worldSim.simDay);
+    if (placed) {
+      worldMap.rebuildRoadsFromFactions(worldSim.factions);
+      f.roadsDirty = false;
+      updateRebakeStatus();
+      cancelPlacementMode();
+      flyTo(placed.x, placed.z, 95, (placed.rot || 0) + 0.55, 0.52);
+    }
+  });
+
+  window.addEventListener('keydown', (ev) => {
+    if (!activeLandmarkTool) return;
+    if (ev.key === 'r' || ev.key === 'R') {
+      manualRotOffset += Math.PI * 0.25;
+      refreshPlacementPreview();
+    } else if (ev.key === 'Escape') {
+      cancelPlacementMode();
+    }
+  });
+
+  document.getElementById('btn-rotate-preview')?.addEventListener('click', () => {
+    manualRotOffset += Math.PI * 0.25;
+    refreshPlacementPreview();
+  });
+  document.getElementById('btn-cancel-preview')?.addEventListener('click', cancelPlacementMode);
+
+  // 6. Stage Evolution Buttons, Seed Switcher & Inspection Toggles
+  function updateStageButtons(stage) {
+    document.querySelectorAll('.stage-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.stage) === stage);
+    });
+    const badge = document.getElementById('lbl-stage-badge');
+    if (badge) {
+      badge.textContent = stage === 1 ? '阶段1·稀疏小村' : (stage === 2 ? '阶段2·半紧密集镇' : '阶段3·致密中世纪老城');
+    }
+  }
+
+  function updateRebakeStatus() {
+    const f = worldSim.getPrimaryFaction();
+    const el = document.getElementById('rebake-status');
+    const cntEl = document.getElementById('lbl-landmark-cnt');
+    if (!f) return;
+    if (cntEl) cntEl.textContent = `已放 ${f.playerLandmarks.length} 座`;
+    if (el) {
+      if (f.lastRebakeSummary) {
+        const s = f.lastRebakeSummary;
+        el.innerHTML = `最近重算【${s.landmarkName}】：圈外冻结 <b>${s.retentionPct}%</b> · 拆旧路 ${s.removedCount} · 新建绕行 ${s.addedCount} · 重排临街屋 ${s.repackedCount}（100%门朝路）`;
+      } else {
+        el.textContent = '点击上方奇观→悬停地形选址→左键落子，仅局部重算圈内路网与临街屋！';
+      }
+    }
+  }
+
+  document.querySelectorAll('.stage-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetStage = Number(btn.dataset.stage);
+      const f = worldSim.getPrimaryFaction();
+      if (!f) return;
+      if (targetStage < f.morphologyStage) {
+        // Rewind cleanly to requested earlier stage on same seed
+        initPrimaryTown(currentSeed);
+        const nf = worldSim.getPrimaryFaction();
+        if (targetStage >= 1) nf.advanceToStage(targetStage, worldSim.simDay);
+      } else {
+        f.advanceToStage(targetStage, worldSim.simDay);
+      }
+      worldMap.rebuildRoadsFromFactions(worldSim.factions);
+      worldSim.getPrimaryFaction().roadsDirty = false;
+      updateStageButtons(targetStage);
+      flyTo(0, 0, targetStage === 1 ? 125 : (targetStage === 2 ? 235 : 460), 0.52, targetStage === 3 ? 0.92 : 0.66);
+    });
+  });
+
+  document.getElementById('seed-select')?.addEventListener('change', (ev) => {
+    const newSeed = Number(ev.target.value);
+    const curSp = worldSim.speed;
+    initPrimaryTown(newSeed);
+    worldSim.speed = curSp;
+    flyTo(0, 0, 140, 0.56, 0.62);
+  });
+
+  document.getElementById('btn-finish-landmarks')?.addEventListener('click', () => {
+    const f = worldSim.getPrimaryFaction();
+    if (f) f.finishPlayerLandmarks(worldSim.simDay);
+  });
+
+  document.getElementById('btn-toggle-latent')?.addEventListener('click', (e) => {
+    const next = !worldMap.showLatentOverlay;
+    worldMap.setLatentOverlayVisible(next);
+    e.currentTarget.classList.toggle('active', next);
+  });
+
+  document.getElementById('btn-toggle-door-arrows')?.addEventListener('click', (e) => {
+    buildingSys.showDoorArrows = !buildingSys.showDoorArrows;
+    e.currentTarget.classList.toggle('active', buildingSys.showDoorArrows);
+  });
+
+  let showMinimap = true;
+  document.getElementById('btn-toggle-minimap')?.addEventListener('click', (e) => {
+    showMinimap = !showMinimap;
+    if (minimapPanel) minimapPanel.classList.toggle('hidden', !showMinimap);
+    e.currentTarget.classList.toggle('active', showMinimap);
+  });
+
+  // Minimap click-to-fly!
+  const MINIMAP_HALF_SPAN = 640; // covers [-640m .. +640m] around center
+  if (minimapCanvas) {
+    minimapCanvas.addEventListener('click', (ev) => {
+      const rect = minimapCanvas.getBoundingClientRect();
+      const nx = (ev.clientX - rect.left) / rect.width;
+      const nz = (ev.clientY - rect.top) / rect.height;
+      const wx = (nx * 2 - 1) * MINIMAP_HALF_SPAN;
+      const wz = (nz * 2 - 1) * MINIMAP_HALF_SPAN;
+      flyTo(wx, wz, Math.min(260, Math.max(48, controller.distance)), controller.yaw, Math.max(0.45, controller.pitch));
+    });
+  }
+
+  // 7. Build Static LOD Telemetry Tables
   const treeTbody = document.getElementById('lod-tree-tbody');
   treeTbody.innerHTML = cfg.LOD_CONFIG.treeTiers.map((t) => `
     <tr data-tlod="${t.lod}">
@@ -313,7 +559,7 @@
     btn.addEventListener('click', () => jumpToAltitude(parseFloat(btn.dataset.jumpAlt)));
   });
 
-  // 7. Wire Speed, Reset, Multi-AI Faction Spawn & Collapse Controls
+  // 8. Speed, Reset & HUD Collapse Wiring
   document.querySelectorAll('[data-speed]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const sp = Number(btn.dataset.speed);
@@ -324,31 +570,9 @@
 
   document.getElementById('btn-reset-town').addEventListener('click', () => {
     const curSp = worldSim.speed;
-    initPrimaryTown();
+    initPrimaryTown(currentSeed);
     worldSim.speed = curSp;
-    flyTo(0, 0, 96, 0.56, 0.56);
-  });
-
-  let aiCivSeq = 1;
-  document.getElementById('btn-spawn-ai').addEventListener('click', () => {
-    const spots = [
-      { name: '松林领地（AI文明#2）', color: '#2563eb', x: 480, z: -220 },
-      { name: '白桦河谷（AI文明#3）', color: '#7c3aed', x: -460, z: 260 },
-      { name: '赤岩高地（AI文明#4）', color: '#dc2626', x: 420, z: 380 },
-    ];
-    const sp = spots[(aiCivSeq - 1) % spots.length];
-    aiCivSeq++;
-    const nf = worldSim.spawnFaction({
-      id: `ai_civ_${aiCivSeq}`,
-      name: sp.name,
-      color: sp.color,
-      centerX: sp.x,
-      centerZ: sp.z,
-      seed: 2000 + aiCivSeq * 331,
-      isAI: true,
-    });
-    worldSim.getPrimaryFaction().pushLog(`⚔️ 远方出现独立 AI 竞争文明：${nf.name} (${sp.x}m, ${sp.z}m)`, worldSim.simDay);
-    flyTo(sp.x, sp.z, 110, 0.55, 0.56);
+    flyTo(0, 0, 112, 0.56, 0.58);
   });
 
   document.getElementById('btn-toggle-labels').addEventListener('click', (e) => {
@@ -373,7 +597,120 @@
     e.currentTarget.textContent = c ? '展开' : '收起';
   });
 
-  // Expose debug handle for automated verification & inspection
+  // 9. Live 2D Tactical Minimap Renderer (throttled ~3 Hz!)
+  function renderTacticalMinimap(f) {
+    if (!showMinimap || !minimapCtx || !f) return;
+    const W = minimapCanvas.width;
+    const H = minimapCanvas.height;
+    const ctx = minimapCtx;
+    const span = MINIMAP_HALF_SPAN;
+    const toX = (wx) => ((wx + span) / (span * 2)) * W;
+    const toY = (wz) => ((wz + span) / (span * 2)) * H;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // 1) Draw native BayTerrainField fractal mountains + natural lakes background!
+    const bf = worldMap.bayField;
+    if (bf && bf._offCanvas) {
+      const bfHalf = bf.halfM;
+      const sx = ((bfHalf - span) / (bfHalf * 2)) * bf.dim;
+      const sy = ((bfHalf - span) / (bfHalf * 2)) * bf.dim;
+      const sw = ((span * 2) / (bfHalf * 2)) * bf.dim;
+      ctx.drawImage(bf._offCanvas, sx, sy, sw, sw, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = '#a4c882';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 2) Draw faint unbuilt Latent Masterplan roads
+    const mp = f.masterplan;
+    if (mp && mp.roads) {
+      ctx.strokeStyle = 'rgba(40, 48, 56, 0.24)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      for (let i = 0; i < mp.roads.length; i++) {
+        const r = mp.roads[i];
+        if (Math.abs(r.mx) > span && Math.abs(r.mz) > span) continue;
+        ctx.moveTo(toX(r.ax), toY(r.az));
+        ctx.lineTo(toX(r.bx), toY(r.bz));
+      }
+      ctx.stroke();
+    }
+
+    // 3) Draw active 3-tier roads (Orange wide major, Blue narrow arterial, Ivory dirt minor)
+    const tiers = [
+      { tier: 'minor', color: '#f3efe2', lw: 0.9 },
+      { tier: 'arterial', color: '#2b63b8', lw: 1.5 },
+      { tier: 'major', color: '#ef7c1a', lw: 2.3 },
+    ];
+    for (const tc of tiers) {
+      ctx.strokeStyle = tc.color;
+      ctx.lineWidth = tc.lw;
+      ctx.beginPath();
+      for (let i = 0; i < f.roadEdges.length; i++) {
+        const e = f.roadEdges[i];
+        if (e.roadState === 'latent' || e.tier !== tc.tier) continue;
+        const a = f.roadNodes[e.a], b = f.roadNodes[e.b];
+        if (!a || !b) continue;
+        ctx.moveTo(toX(a.x), toY(a.z));
+        ctx.lineTo(toX(b.x), toY(b.z));
+      }
+      ctx.stroke();
+    }
+
+    // 4) Draw built houses, blueprints & player landmarks
+    for (let i = 0; i < f.buildings.length; i++) {
+      const b = f.buildings[i];
+      const px = toX(b.x), py = toY(b.z);
+      if (px < -4 || px > W + 4 || py < -4 || py > H + 4) continue;
+      if (b.isPlayerLandmark) {
+        ctx.fillStyle = '#9333ea';
+        ctx.fillRect(px - 4.5, py - 4.5, 9, 9);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(px - 4.5, py - 4.5, 9, 9);
+      } else {
+        ctx.fillStyle = b.state === 'built' ? '#d96b27' : '#38bdf8';
+        ctx.fillRect(px - 1.3, py - 1.3, 2.6, 2.6);
+      }
+    }
+
+    // 5) Draw player landmark violet dashed local-rebake rings
+    if (f.playerLandmarks && f.playerLandmarks.length) {
+      ctx.save();
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      for (const pl of f.playerLandmarks) {
+        ctx.beginPath();
+        ctx.arc(toX(pl.cx), toY(pl.cz), (pl.rebakeRadius / (span * 2)) * W, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 6) Draw quarry / berry dots + camera target crosshair
+    if (f.anchors) {
+      for (const q of (f.anchors.quarries || [])) {
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath(); ctx.arc(toX(q.x), toY(q.z), 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const b of (f.anchors.berries || [])) {
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath(); ctx.arc(toX(b.x), toY(b.z), 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    const tx = toX(controller.target.x);
+    const ty = toY(controller.target.z);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(tx, ty, 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Expose full debug & verification handle for automated inspection
   window.__MEDIEVAL_TOWN_APP__ = {
     getSim: () => worldSim,
     worldMap,
@@ -383,22 +720,65 @@
     renderer,
     flyTo,
     jumpToAltitude,
+    focusStreetDoors,
     focusActiveSite,
     focusQuarryMasonry,
     focusForestry,
     focusLogisticsWagon,
-    focusFarmTavern,
+    advanceToStage: (stage) => {
+      const f = worldSim.getPrimaryFaction();
+      if (!f) return null;
+      f.advanceToStage(stage, worldSim.simDay);
+      worldMap.rebuildRoadsFromFactions(worldSim.factions);
+      f.roadsDirty = false;
+      updateStageButtons(stage);
+      return f.auditLiveTown();
+    },
+    placeLandmarkAt: (toolId, x, z, rot) => {
+      const f = worldSim.getPrimaryFaction();
+      const tool = cfg.PLAYER_LANDMARK_TOOLS.find((t) => t.toolId === toolId) || cfg.PLAYER_LANDMARK_TOOLS[0];
+      if (!f || !tool) return null;
+      const useRot = rot != null ? rot : f.computeSuggestedLandmarkRot(x, z);
+      const b = f.placePlayerLandmark(tool, x, z, useRot, worldSim.simDay, { instantBuilt: true });
+      if (b) {
+        worldMap.rebuildRoadsFromFactions(worldSim.factions);
+        f.roadsDirty = false;
+        updateRebakeStatus();
+      }
+      return b ? { placed: b, summary: f.lastRebakeSummary, audit: f.auditLiveTown() } : null;
+    },
+    setDoorArrows: (flag) => {
+      buildingSys.showDoorArrows = !!flag;
+      document.getElementById('btn-toggle-door-arrows')?.classList.toggle('active', buildingSys.showDoorArrows);
+    },
+    setLatentOverlay: (flag) => {
+      worldMap.setLatentOverlayVisible(!!flag);
+      document.getElementById('btn-toggle-latent')?.classList.toggle('active', worldMap.showLatentOverlay);
+    },
+    auditLive: () => {
+      const f = worldSim.getPrimaryFaction();
+      if (!f) return null;
+      return {
+        live: f.auditLiveTown(),
+        masterplan: f.masterplan ? window.MedievalLatentSkeletonEngine.auditMasterplan(f.masterplan) : null,
+      };
+    },
   };
 
-  // 8. Live HUD Refresh (throttled to ~4 Hz so DOM overhead stays < 0.2ms!)
+  // 10. Live HUD Refresh (throttled + cached audit so Stage-3 1,300+ buildings stay ultra-responsive!)
   let fpsFrames = 0;
   let fpsAccum = 0;
   let measuredFps = 60;
   let lastHudSync = 0;
+  let lastAuditTs = 0;
+  let lastMinimapTs = 0;
+  let cachedAudit = null;
+  let cachedAuditBldgCount = -1;
 
   function syncHud(nowMs) {
     const f = worldSim.getPrimaryFaction();
     if (!f) return;
+    const now = nowMs || performance.now();
 
     const yr = Math.floor(worldSim.simDay / 120) + 1;
     const dy = Math.floor(worldSim.simDay % 120) + 1;
@@ -406,8 +786,7 @@
     document.getElementById('res-log').textContent = Math.floor(f.stock.log || 0);
     document.getElementById('res-plank').textContent = Math.floor(f.stock.plank || 0);
     document.getElementById('res-stone').textContent = Math.floor(f.stock.stone || 0);
-    const flagEl = document.getElementById('res-flagstone');
-    if (flagEl) flagEl.textContent = Math.floor(f.stock.flagstone || 0);
+    document.getElementById('res-flagstone').textContent = Math.floor(f.stock.flagstone || 0);
     document.getElementById('res-berry').textContent = Math.floor(f.stock.berry || 0);
     document.getElementById('res-wheat').textContent = Math.floor(f.stock.wheat || 0);
     document.getElementById('res-bread').textContent = Math.floor(f.stock.bread || 0);
@@ -423,49 +802,58 @@
     document.getElementById('lbl-wagons').textContent = `马车/牛车: ${f.wagons.length} 辆`;
     document.getElementById('lbl-factions').textContent = `${worldSim.factions.length} 个独立文明`;
 
+    updateStageButtons(f.morphologyStage);
+    if (!cachedAudit || cachedAuditBldgCount !== f.buildings.length || (now - lastAuditTs > 2200)) {
+      cachedAudit = f.auditLiveTown();
+      cachedAuditBldgCount = f.buildings.length;
+      lastAuditTs = now;
+    }
+    const morphEl = document.getElementById('morph-metrics');
+    if (morphEl && cachedAudit) {
+      morphEl.innerHTML =
+        `覆盖率 <b>${cachedAudit.coveragePct}%</b> · 门朝道路 <b style="color:#4ade80;">${cachedAudit.doorFacingPct}%</b>（均偏 ${cachedAudit.meanDoorAngleErrDeg}°）<br>` +
+        `已展三级路：宽石板主干 <b>${cachedAudit.tierCounts.major}</b> · 窄石板次干 <b>${cachedAudit.tierCounts.arterial}</b> · 土路街巷 <b>${cachedAudit.tierCounts.minor}</b>`;
+    }
+
     // Professions grid
     const pCounts = f.getProfessionCounts();
     document.getElementById('job-grid').innerHTML = Object.values(cfg.PROFESSIONS).map((p) => (
       `<div class="job-row"><span>${p.icon} ${p.label}</span><b>${pCounts[p.id] || 0}</b></div>`
     )).join('');
 
-    // Active blueprint & construction list + Road Grass-Clearing & Flagstone Paving projects (clickable to jump camera straight to site!)
-    const activeSites = f.buildings.filter((b) => b.state !== 'built');
+    // Active sites & roadworks
+    const activeSites = f.buildings.filter((b) => b.state !== 'built').slice(0, 8);
     const activeRoads = f.roadEdges.filter((e) =>
       e.roadState === 'clearing_blueprint' || e.roadState === 'clearing' || e.paveState === 'pave_blueprint' || e.paveState === 'paving'
     );
-    document.getElementById('lbl-site-cnt').textContent = `${activeSites.length} 建 · ${activeRoads.length} 路`;
+    document.getElementById('lbl-site-cnt').textContent = `${f.getActiveSiteCount()} 建 · ${activeRoads.length} 路`;
     const listEl = document.getElementById('active-sites-list');
     const siteCards = activeSites.map((b) => {
       const def = cfg.BUILDINGS[b.typeId];
       if (b.state === 'blueprint') {
-        const gaps = Object.entries(def.cost || {}).map(([rk, need]) => {
+        const gaps = Object.entries((def && def.cost) || {}).map(([rk, need]) => {
           const rm = cfg.RESOURCES[rk];
           return `${rm ? rm.name : rk}${Math.floor(b.delivered[rk] || 0)}/${need}`;
         }).join(' ');
-        return `<div class="site-item" data-focus-bldg="${b.uid}"><b>📐 ${def.name}</b> · 备料: ${gaps}</div>`;
+        return `<div class="site-item" data-focus-bldg="${b.uid}"><b>📐 ${def ? def.name : b.typeId}</b> · 备料: ${gaps}</div>`;
       }
-      return `<div class="site-item constructing" data-focus-bldg="${b.uid}"><b>🔨 ${def.name}</b> · 施工进度 ${Math.round(b.buildProgress * 100)}%</div>`;
+      return `<div class="site-item constructing" data-focus-bldg="${b.uid}"><b>🔨 ${def ? def.name : b.typeId}</b> · 施工 ${Math.round(b.buildProgress * 100)}%</div>`;
     });
-    const roadCards = activeRoads.slice(0, 4).map((e) => {
+    const roadCards = activeRoads.slice(0, 3).map((e) => {
       const idx = f.roadEdges.indexOf(e);
       if (e.roadState === 'clearing_blueprint' || e.roadState === 'clearing') {
-        const pct = Math.round((e.clearProgress || 0) * 100);
-        return `<div class="site-item" data-focus-road="${idx}"><b>🌿 除草修土路</b> · ${e.roadState === 'clearing' ? `除草中 ${pct}%` : '待工人除草'}</div>`;
+        return `<div class="site-item" data-focus-road="${idx}"><b>🌿 除草修路</b> · ${e.roadState === 'clearing' ? `${Math.round((e.clearProgress || 0) * 100)}%` : '待施工'}</div>`;
       }
-      if (e.paveState === 'pave_blueprint') {
-        return `<div class="site-item" data-focus-road="${idx}"><b>⬜ 铺设石板路</b> · 待运石板 ${e.paveFlagstoneDelivered || 0}/${e.paveFlagstoneNeed || 3}</div>`;
-      }
-      return `<div class="site-item constructing" data-focus-road="${idx}"><b>🔨 铺设石板路</b> · 铺砌中 ${Math.round((e.paveProgress || 0) * 100)}%</div>`;
+      return `<div class="site-item constructing" data-focus-road="${idx}"><b>⬜ 铺设石板路</b> · ${e.paveState === 'paving' ? `${Math.round((e.paveProgress || 0) * 100)}%` : `石板 ${e.paveFlagstoneDelivered || 0}/${e.paveFlagstoneNeed || 3}`}</div>`;
     });
-    const allCards = [...roadCards, ...siteCards];
+    const allCards = [...siteCards, ...roadCards];
     listEl.innerHTML = allCards.length === 0
-      ? '<div style="font-size:10.5px;color:#94a3b8;">当前批次已全部竣工，等待下一轮自发展规划...</div>'
+      ? '<div style="font-size:10.5px;color:#94a3b8;">当前批次已竣工，等待下一轮自演化规划...</div>'
       : allCards.join('');
     listEl.querySelectorAll('[data-focus-bldg]').forEach((el) => {
       el.addEventListener('click', () => {
         const b = f.buildings.find((x) => x.uid === el.dataset.focusBldg);
-        if (b) flyTo(b.x, b.z, 26, 0.52, 0.44);
+        if (b) flyTo(b.x, b.z, b.isPlayerLandmark ? 85 : 28, (b.rot || 0) + 0.5, 0.44);
       });
     });
     listEl.querySelectorAll('[data-focus-road]').forEach((el) => {
@@ -473,29 +861,26 @@
         const e = f.roadEdges[Number(el.dataset.focusRoad)];
         if (e) {
           const a = f.roadNodes[e.a], b = f.roadNodes[e.b];
-          if (a && b) flyTo((a.x + b.x) * 0.5, (a.z + b.z) * 0.5, 28, 0.52, 0.44);
+          if (a && b) flyTo((a.x + b.x) * 0.5, (a.z + b.z) * 0.5, 32, 0.52, 0.44);
         }
       });
     });
 
-    // Forestry telemetry
     const tm = worldMap.telemetry;
     document.getElementById('forestry-summary').textContent =
-      `林区成树 ${tm.matureCount} · 树桩 ${tm.stumpCount} · 补种幼苗 ${tm.saplingCount} · 累计砍伐 ${tm.totalFelled} / 补种 ${tm.totalPlanted}`;
+      `盆地成林 ${tm.matureCount} · 树桩 ${tm.stumpCount} · 幼苗 ${tm.saplingCount} · 扩城动态伐林 ${tm.urbanClearedTrees} 棵`;
 
-    // AI event log
     document.getElementById('ai-log').innerHTML = f.logs.slice(0, 12).map((line) => (
       `<div class="ai-log-line">${line}</div>`
     )).join('');
 
-    // Right Performance & 6/3/3 LOD Telemetry Panel
+    // Right Telemetry Panel
     const agl = Math.max(0, camera.position.y - worldMap.getHeight(camera.position.x, camera.position.z));
     document.getElementById('perf-fps').textContent = Math.round(measuredFps);
     document.getElementById('perf-dc').textContent = renderer.info.render.calls;
     document.getElementById('perf-tris').textContent = (renderer.info.render.triangles / 1000).toFixed(1) + 'k';
     document.getElementById('perf-alt').textContent = agl >= 1000 ? `${agl.toFixed(0)} m` : `${agl.toFixed(1)} m`;
 
-    // Trees 6-tier LOD0..LOD5
     const activeTreeLod = agl < 80 ? 0 : (agl < 180 ? 1 : (agl < 360 ? 2 : (agl < 750 ? 3 : (agl < 1800 ? 4 : 5))));
     document.getElementById('lod-tree-summary').textContent = `可见 ${tm.activeTrees} / 总计 ${tm.totalTrees} 棵`;
     for (let l = 0; l < 6; l++) {
@@ -505,7 +890,6 @@
       if (row) row.classList.toggle('active-lod', l === activeTreeLod);
     }
 
-    // Buildings 3-tier LOD0..LOD2
     const bm = buildingSys.telemetry;
     document.getElementById('lod-bldg-summary').textContent = `已建 ${bm.builtCount} · 蓝图 ${bm.blueprintCount} · 施工 ${bm.constructingCount}`;
     for (let l = 0; l < 3; l++) {
@@ -515,7 +899,6 @@
       if (row) row.classList.toggle('active-lod', l === bm.activeLod);
     }
 
-    // Characters 3-tier LOD0..LOD2
     const cm = crowdSys.telemetry;
     const activeCharLod = agl >= 260 ? 2 : (agl >= 95 ? 1 : 0);
     document.getElementById('lod-char-summary').textContent = `可见 ${cm.visiblePeople} / 总计 ${cm.totalPeople} 人`;
@@ -525,46 +908,75 @@
       const row = charTbody.querySelector(`[data-clod="${l}"]`);
       if (row) row.classList.toggle('active-lod', l === activeCharLod);
     }
+
+    if (now - lastMinimapTs > 850 || cachedAuditBldgCount !== f.buildings.length) {
+      lastMinimapTs = now;
+      renderTacticalMinimap(f);
+    }
   }
 
-  // 9. Main Render Loop
+  // 11. Main Render Loop (Full-speed while simulating/moving/placing; clean GPU idle-rest when paused & settled)
   let lastTs = performance.now();
+  let dirtyFrames = 14;
+  const prevCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+  const prevCamTarget = new THREE.Vector3(1e9, 1e9, 1e9);
+  const markSceneDirty = (frames) => {
+    dirtyFrames = Math.max(dirtyFrames, frames || 10);
+  };
+
+  window.addEventListener('pointerdown', () => markSceneDirty(14), { passive: true });
+  window.addEventListener('pointerup', () => markSceneDirty(12), { passive: true });
+  window.addEventListener('pointermove', () => {
+    if (controller._dragging || activeLandmarkTool) markSceneDirty(8);
+  }, { passive: true });
+  window.addEventListener('wheel', () => markSceneDirty(16), { passive: true });
+  window.addEventListener('keydown', () => markSceneDirty(12), { passive: true });
+  document.addEventListener('click', () => markSceneDirty(18), true);
+  document.addEventListener('change', () => markSceneDirty(18), true);
+
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
 
-    fpsFrames++;
-    fpsAccum += dt;
-    if (fpsAccum >= 0.45) {
-      measuredFps = fpsFrames / fpsAccum;
-      fpsFrames = 0;
-      fpsAccum = 0;
-    }
-
     const timeSec = now * 0.001;
     controller.update(dt);
 
-    // Move shadow camera centered on camera target so shadows stay razor-sharp wherever you pan on the 20km map!
-    sunLight.target.position.set(controller.target.x, controller.target.y, controller.target.z);
-    sunLight.position.set(
-      controller.target.x + (isDusk ? -96 : 85),
-      controller.target.y + (isDusk ? 46 : 128),
-      controller.target.z + (isDusk ? 64 : 76)
-    );
-    sunLight.target.updateMatrixWorld();
+    const camDelta =
+      camera.position.distanceToSquared(prevCamPos) +
+      controller.target.distanceToSquared(prevCamTarget);
+    const needRender = worldSim.speed > 0 || camDelta > 1e-5 || !!activeLandmarkTool || dirtyFrames > 0;
 
-    // Advance autonomous medieval town simulation
-    worldSim.step(dt);
+    if (needRender) {
+      fpsFrames++;
+      fpsAccum += dt;
+      if (fpsAccum >= 0.45) {
+        measuredFps = fpsFrames / fpsAccum;
+        fpsFrames = 0;
+        fpsAccum = 0;
+      }
 
-    // Sync 3D visual subsystems (20km terrain + 6-tier forest + 3-tier buildings/blueprints + 3-tier characters/wagons)
-    worldMap.update(timeSec, controller.target, camera);
-    buildingSys.update(worldSim.factions, camera, timeSec);
-    crowdSys.update(worldSim.factions, camera, timeSec);
+      sunLight.target.position.set(controller.target.x, controller.target.y, controller.target.z);
+      sunLight.position.set(
+        controller.target.x + (isDusk ? -96 : 85),
+        controller.target.y + (isDusk ? 46 : 138),
+        controller.target.z + (isDusk ? 64 : 76)
+      );
+      sunLight.target.updateMatrixWorld();
 
-    renderer.render(scene, camera);
+      worldSim.step(dt);
+      worldMap.update(timeSec, controller.target, camera);
+      buildingSys.update(worldSim.factions, camera, timeSec);
+      crowdSys.update(worldSim.factions, camera, timeSec);
 
-    if (now - lastHudSync > 240) {
+      renderer.render(scene, camera);
+
+      prevCamPos.copy(camera.position);
+      prevCamTarget.copy(controller.target);
+      if (dirtyFrames > 0) dirtyFrames--;
+    }
+
+    if (now - lastHudSync > (needRender ? 420 : 900)) {
       lastHudSync = now;
       syncHud(now);
     }
@@ -574,6 +986,7 @@
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    markSceneDirty(10);
   });
 
   requestAnimationFrame(animate);
