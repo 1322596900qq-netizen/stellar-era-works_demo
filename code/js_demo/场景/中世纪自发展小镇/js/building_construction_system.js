@@ -20,7 +20,7 @@
       this.catalog = {}; // assetId -> { baseW, baseH, baseD, triCounts:[t0,t1,t2], lods:[{solid,accent}x3], edgeGeo }
       this.builtPools = new Map(); // assetId -> { lodMeshes: [ { solidInst, accentInst, cap } x3 ] }
       this.plinthInst = null; // Grounding stone plinth under every completed building so slopes never float!
-      this.plinthCap = 3600;
+      this.plinthCap = 6000;
       this.doorArrowInst = null; // Optional 1-DC verification arrow showing exact +Z front door direction!
       this.doorArrowCap = 3600;
       this.showDoorArrows = false;

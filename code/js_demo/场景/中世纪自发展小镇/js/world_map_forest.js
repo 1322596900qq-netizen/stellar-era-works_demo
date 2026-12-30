@@ -69,7 +69,7 @@
       // Interactive trees inside settlement timber zones + expandable basin ring
       this.trees = [];
       this.speciesProtos = [];
-      this.maxPerSpecies = 420;
+      this.maxPerSpecies = 950;
       this.stumpInst = null;
       this.logDropInst = null;
 
@@ -588,17 +588,16 @@
         }
       }
 
-      // 1B. Basin Original Forest (75m .. 440m) that stands organically around the Stage-1 sparse village
-      //     and gets DYNAMICALLY CLEARED as Stage-2 & Stage-3 wards expand outward!
-      for (let i = 0; i < 680; i++) {
+      // 1B. Virgin Basin Forest (12m .. 440m) so at Day 0 there are ONLY trees across the valley,
+      //     and trees get DYNAMICALLY CLEARED as roads and buildings expand outward!
+      for (let i = 0; i < 1950; i++) {
         const ang = rng() * Math.PI * 2;
-        const rad = 78 + Math.sqrt(rng()) * 365;
+        const rad = 12 + Math.sqrt(rng()) * 430;
         const tx = cx + Math.cos(ang) * rad;
         const tz = cz + Math.sin(ang) * rad;
-        // Organic glade & woodland clusters
         const n = Math.sin(tx * 0.012 + 0.7) * Math.cos(tz * 0.011 - 0.3);
-        if (n < -0.18 && rng() < 0.70) continue;
-        addTreeIfClear(tx, tz, 99, 6.2);
+        if (n < -0.35 && rng() < 0.45) continue;
+        addTreeIfClear(tx, tz, 99, 5.4);
       }
 
       // 2. Meadow Berry Groves — GPU InstancedMesh (2 DrawCalls total instead of 364!)
@@ -1044,6 +1043,29 @@
               }
               obj.instanceMatrix.needsUpdate = true;
             } else if (obj.isMesh && obj.geometry && obj.geometry.attributes.position) {
+              if (obj.material && !obj.material.userData._tonedDown) {
+                obj.material.userData._tonedDown = true;
+                const darkenCanvasTex = (tex, multR, multG, multB) => {
+                  if (!tex || !tex.image || !tex.image.getContext) return;
+                  const c = tex.image;
+                  const ctx = c.getContext('2d');
+                  if (!ctx) return;
+                  const imgD = ctx.getImageData(0, 0, c.width, c.height);
+                  const d = imgD.data;
+                  for (let k = 0; k < d.length; k += 4) {
+                    d[k]     = Math.min(255, Math.round(d[k] * multR));
+                    d[k + 1] = Math.min(255, Math.round(d[k + 1] * multG));
+                    d[k + 2] = Math.min(255, Math.round(d[k + 2] * multB));
+                  }
+                  ctx.putImageData(imgD, 0, 0);
+                  tex.needsUpdate = true;
+                };
+                // Weathered warm grey-stone for major/arterial flagstones, warm earthy brown for minor dirt lanes
+                darkenCanvasTex(obj.material.map, 0.72, 0.70, 0.65);
+                if (obj.material.userData && obj.material.userData.uDirtMap && obj.material.userData.uDirtMap.value) {
+                  darkenCanvasTex(obj.material.userData.uDirtMap.value, 0.78, 0.70, 0.58);
+                }
+              }
               const posAttr = obj.geometry.attributes.position;
               const bx = obj.position.x, bz = obj.position.z;
               for (let i = 0; i < posAttr.count; i++) {

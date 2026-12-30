@@ -282,9 +282,9 @@
       const baseW = (def.footprint && def.footprint[0]) || 10.0;
       const baseD = (def.footprint && def.footprint[1]) || 8.8;
       // Keep natural architectural proportions while letting dense lots lock neatly shoulder-to-shoulder
-      const sx = clamp((lot.w * 0.96) / baseW, 0.72, 1.14);
-      const sz = clamp((lot.d * 0.90) / baseD, 0.72, 1.10);
-      const sy = clamp((sx + sz) * 0.5, 0.84, 1.14);
+      const sx = clamp((lot.w * 1.06) / baseW, 0.80, 1.52);
+      const sz = clamp((lot.d * 1.02) / baseD, 0.78, 1.44);
+      const sy = clamp(0.88 + ((sx + sz) * 0.5 - 0.88) * 0.55, 0.88, 1.24);
       return {
         scaleX: Number(sx.toFixed(3)),
         scaleY: Number(sy.toFixed(3)),
@@ -714,32 +714,219 @@
       return lmBldg;
     }
 
-    /** Pick an authentic medieval building type suited to lot frontage tier & urban stage */
+    /** Pick an authentic medieval building type from the original 27 Sculta Era-1 catalog using urban zoning */
     _pickDenseBuildingTypeForLot(lot, stage) {
       const r = this.rng();
       if (stage <= 1) {
-        return r < 0.52 ? 'res_pioneer_tent_hut' : 'res_thatch_cottage';
+        if (r < 0.46) return 'res_pioneer_tent_hut';
+        if (r < 0.86) return 'res_thatch_cottage';
+        return r < 0.93 ? 'res_logging_camp' : 'food_forager_hut';
       }
-      if (lot.frontTier === 'major' && lot.dist < 190) {
-        if (r < 0.34) return 'res_merchant_house';
-        if (r < 0.62) return 'res_timber_burgage';
-        if (r < 0.72) return 'res_stone_manor_villa';
-        if (r < 0.79) return 'food_bakery_oven';
-        if (r < 0.86) return 'food_butcher_shop';
-        if (r < 0.93) return 'ind_weaver_tailor';
-        return 'civ_apothecary';
+
+      const dx = (lot.cx || 0) - this.centerX;
+      const dz = (lot.cz || 0) - this.centerZ;
+      const dist = lot.dist != null ? lot.dist : Math.hypot(dx, dz);
+      const angle = ((Math.atan2(dz, dx) + Math.PI + ((this.seed || 1388) % 17) * 0.37) % (Math.PI * 2));
+      const isCraftSector = (angle >= 0.45 && angle <= 1.65) || (angle >= 3.65 && angle <= 4.55);
+      const isLargeLot = (lot.w || 10) >= 11.2 && (lot.d || 8.5) >= 9.2;
+
+      // Zone 1: Civic Plaza & Market Heart (dist < 105m)
+      if (dist < 105) {
+        if (lot.frontTier === 'major') {
+          if (r < 0.14) return 'civ_trading_post';
+          if (r < 0.26) return 'civ_tavern_inn';
+          if (r < 0.32 && isLargeLot) return 'civ_manor_hall';
+          if (r < 0.39 && isLargeLot) return 'civ_parish_church';
+          if (r < 0.45) return 'civ_monastery_school';
+          if (r < 0.54) return 'food_bakery_oven';
+          if (r < 0.62) return 'food_butcher_shop';
+          if (r < 0.69) return 'civ_apothecary';
+          if (r < 0.76) return 'ind_weaver_tailor';
+          if (r < 0.90) return 'res_merchant_house';
+          return 'res_stone_manor_villa';
+        }
+        if (r < 0.08) return 'civ_trading_post';
+        if (r < 0.16) return 'civ_tavern_inn';
+        if (r < 0.23) return 'food_bakery_oven';
+        if (r < 0.30) return 'food_butcher_shop';
+        if (r < 0.36) return 'ind_weaver_tailor';
+        if (r < 0.41) return 'civ_apothecary';
+        if (r < 0.45) return 'food_village_well';
+        if (r < 0.72) return 'res_merchant_house';
+        return 'res_timber_burgage';
       }
-      if (lot.frontTier === 'arterial' || lot.dist < 280) {
-        if (r < 0.44) return 'res_timber_burgage';
-        if (r < 0.68) return 'res_merchant_house';
-        if (r < 0.84) return 'res_thatch_cottage';
-        if (r < 0.92) return 'res_stone_manor_villa';
-        return r < 0.96 ? 'ind_weaver_tailor' : 'food_butcher_shop';
+
+      // Zone 2: Craftsman / Blacksmith / Stonemason Quarter (original catalog workshops)
+      if (isCraftSector && dist >= 105 && dist < 330) {
+        if (lot.frontTier === 'major' || lot.frontTier === 'arterial') {
+          if (r < 0.14) return 'ind_blacksmith';
+          if (r < 0.26) return 'res_stonecutter_camp';
+          if (r < 0.35) return 'food_brewery_malthouse';
+          if (r < 0.43) return 'log_storehouse';
+          if (r < 0.50) return 'log_wagon_post';
+          if (r < 0.56) return 'ind_builders_guild';
+          if (r < 0.62) return 'res_sawmill';
+          if (r < 0.66 && dist > 180) return 'res_shaft_mine';
+          if (r < 0.86) return 'res_timber_burgage';
+          return 'res_merchant_house';
+        }
+        if (r < 0.10) return 'ind_blacksmith';
+        if (r < 0.19) return 'res_stonecutter_camp';
+        if (r < 0.26) return 'ind_weaver_tailor';
+        if (r < 0.68) return 'res_timber_burgage';
+        return 'res_thatch_cottage';
       }
-      // Minor tertiary dirt alleys & outer burgage fringe
-      if (r < 0.48) return 'res_thatch_cottage';
-      if (r < 0.84) return 'res_timber_burgage';
+
+      // Zone 3: Major Commercial High Streets (105m ~ 285m)
+      if (lot.frontTier === 'major' && dist < 285) {
+        if (r < 0.10) return 'civ_trading_post';
+        if (r < 0.18) return 'civ_tavern_inn';
+        if (r < 0.26) return 'food_bakery_oven';
+        if (r < 0.33) return 'food_butcher_shop';
+        if (r < 0.40) return 'ind_weaver_tailor';
+        if (r < 0.46) return 'food_brewery_malthouse';
+        if (r < 0.51) return 'civ_apothecary';
+        if (r < 0.56) return 'ind_blacksmith';
+        if (r < 0.60) return 'log_storehouse';
+        if (r < 0.64) return 'log_wagon_post';
+        if (r < 0.68 && isLargeLot) return 'civ_parish_church';
+        if (r < 0.82) return 'res_merchant_house';
+        if (r < 0.92) return 'res_timber_burgage';
+        return 'res_stone_manor_villa';
+      }
+
+      // Zone 4: Arterial Neighborhoods (105m ~ 295m)
+      if (lot.frontTier === 'arterial' && dist < 295) {
+        if (r < 0.06) return 'civ_tavern_inn';
+        if (r < 0.11) return 'food_bakery_oven';
+        if (r < 0.16) return 'food_butcher_shop';
+        if (r < 0.21) return 'ind_weaver_tailor';
+        if (r < 0.25) return 'ind_blacksmith';
+        if (r < 0.29) return 'civ_trading_post';
+        if (r < 0.32) return 'civ_apothecary';
+        if (r < 0.35 && isLargeLot) return 'civ_parish_church';
+        if (r < 0.38) return 'civ_monastery_school';
+        if (r < 0.41) return 'food_village_well';
+        if (r < 0.50) return 'res_stone_manor_villa';
+        if (r < 0.74) return 'res_timber_burgage';
+        if (r < 0.90) return 'res_merchant_house';
+        return 'res_thatch_cottage';
+      }
+
+      // Zone 5: Outer Suburbs, Agrarian Barns, Windmills (moderate ratio) & Forestry Belt (dist >= 275m)
+      if (dist >= 275) {
+        if (r < 0.14) return 'food_farmhouse_barn';
+        if (r < 0.165) return 'food_windmill';
+        if (r < 0.24) return 'log_granary';
+        if (r < 0.30) return 'res_logging_camp';
+        if (r < 0.35) return 'res_forester_lodge';
+        if (r < 0.39) return 'res_stonecutter_camp';
+        if (r < 0.43) return 'food_forager_hut';
+        if (r < 0.76) return 'res_thatch_cottage';
+        return 'res_timber_burgage';
+      }
+
+      // Inner minor dirt alleys
+      if (r < 0.04) return 'food_village_well';
+      if (r < 0.09) return 'ind_weaver_tailor';
+      if (r < 0.14) return 'food_bakery_oven';
+      if (r < 0.18) return 'ind_blacksmith';
+      if (r < 0.52) return 'res_thatch_cottage';
+      if (r < 0.86) return 'res_timber_burgage';
       return 'res_merchant_house';
+    }
+
+    /** Wake ONLY road segments that actually serve built buildings (shortest path back to town center, zero empty tentacles!) */
+    wakeServedRoads(allowStoneRadius) {
+      if (!this.roadNodes.length || !this.roadEdges.length) return 0;
+      for (let i = 0; i < this.roadEdges.length; i++) {
+        const e = this.roadEdges[i];
+        e.roadState = 'latent';
+        e.type = 'dirt';
+        e.paveState = null;
+        e.clearProgress = 0;
+      }
+      if (!this.buildings.length) return 0;
+
+      const adj = new Map();
+      for (let i = 0; i < this.roadEdges.length; i++) {
+        const e = this.roadEdges[i];
+        if (!adj.has(e.a)) adj.set(e.a, []);
+        if (!adj.has(e.b)) adj.set(e.b, []);
+        adj.get(e.a).push({ to: e.b, edge: e });
+        adj.get(e.b).push({ to: e.a, edge: e });
+      }
+      let rootNode = 0, bestD = Infinity;
+      for (let i = 0; i < this.roadNodes.length; i++) {
+        const n = this.roadNodes[i];
+        const d = Math.hypot(n.x - this.centerX, n.z - this.centerZ);
+        if (d < bestD) { bestD = d; rootNode = i; }
+      }
+      const dist = new Float64Array(this.roadNodes.length).fill(Infinity);
+      const prevNode = new Int32Array(this.roadNodes.length).fill(-1);
+      const prevEdge = new Array(this.roadNodes.length).fill(null);
+      dist[rootNode] = 0;
+      const q = [rootNode];
+      while (q.length) {
+        let bestIdx = 0;
+        for (let i = 1; i < q.length; i++) if (dist[q[i]] < dist[q[bestIdx]]) bestIdx = i;
+        const u = q.splice(bestIdx, 1)[0];
+        const nbs = adj.get(u) || [];
+        for (let j = 0; j < nbs.length; j++) {
+          const nb = nbs[j];
+          const na = this.roadNodes[u], nbn = this.roadNodes[nb.to];
+          const wMult = nb.edge.tier === 'major' ? 1.0 : (nb.edge.tier === 'arterial' ? 1.35 : 2.1);
+          const nd = dist[u] + Math.hypot(nbn.x - na.x, nbn.z - na.z) * wMult;
+          if (nd < dist[nb.to]) {
+            dist[nb.to] = nd;
+            prevNode[nb.to] = u;
+            prevEdge[nb.to] = nb.edge;
+            q.push(nb.to);
+          }
+        }
+      }
+      const wakeEdge = (e) => {
+        if (!e || e.roadState !== 'latent') return;
+        e.clearProgress = 1.0;
+        const na = this.roadNodes[e.a], nb = this.roadNodes[e.b];
+        if (na && nb && this.worldMap) {
+          this.worldMap.clearTreesNear((na.x + nb.x) * 0.5, (na.z + nb.z) * 0.5, (e.width || 4) * 0.75 + 2.5);
+        }
+        const midD = (na && nb) ? Math.hypot((na.x + nb.x) * 0.5 - this.centerX, (na.z + nb.z) * 0.5 - this.centerZ) : (e.dist || 999);
+        if (e.tier !== 'minor' && midD <= allowStoneRadius) {
+          e.roadState = 'flagstone';
+          e.type = 'flagstone';
+          e.paveState = 'done';
+          e.paveProgress = 1.0;
+        } else {
+          e.roadState = 'dirt';
+          e.type = 'dirt';
+          e.paveState = null;
+        }
+      };
+      for (let i = 0; i < this.buildings.length; i++) {
+        const b = this.buildings[i];
+        if (this.worldMap) this.worldMap.clearTreesNear(b.x, b.z, 9.5);
+        let bestE = null, bestED = Infinity;
+        for (let j = 0; j < this.roadEdges.length; j++) {
+          const e = this.roadEdges[j];
+          const na = this.roadNodes[e.a], nb = this.roadNodes[e.b];
+          if (!na || !nb) continue;
+          const d = Math.hypot((na.x + nb.x) * 0.5 - b.x, (na.z + nb.z) * 0.5 - b.z);
+          if (d < bestED) { bestED = d; bestE = e; }
+        }
+        if (bestE) {
+          wakeEdge(bestE);
+          for (const startN of [bestE.a, bestE.b]) {
+            let cur = startN, guard = 0;
+            while (prevEdge[cur] && guard++ < 100) {
+              wakeEdge(prevEdge[cur]);
+              cur = prevNode[cur];
+            }
+          }
+        }
+      }
+      return this.roadEdges.filter((e) => e.roadState !== 'latent').length;
     }
 
     /**
@@ -752,7 +939,7 @@
       if (!this.masterplan) return;
 
       this.morphologyStage = stage;
-      const targetBuildings = stage === 1 ? 26 : (stage === 2 ? 175 : Math.min(1380, Math.floor(this.masterplan.buildings.length * 0.58)));
+      const targetBuildings = stage === 1 ? 36 : (stage === 2 ? 320 : Math.min(4800, Math.floor(this.masterplan.buildings.length * 0.95)));
       const targetPop = stage === 1 ? 24 : (stage === 2 ? 78 : 165);
       const targetWagons = stage === 1 ? 2 : (stage === 2 ? 4 : 6);
 
@@ -819,31 +1006,34 @@
         this.placeBlueprint(bType, simDay || 0, { lot, instantBuilt, maxStage: stage, silent: true });
       }
 
-      // Wake & surface-grade all roads within active urban radius strictly obeying 3-tier road spec!
-      let maxBldgDist = 85;
-      for (let i = 0; i < this.buildings.length; i++) {
-        const d = Math.hypot(this.buildings[i].x - this.centerX, this.buildings[i].z - this.centerZ);
-        if (d > maxBldgDist) maxBldgDist = d;
-      }
-      for (let i = 0; i < this.roadEdges.length; i++) {
-        const e = this.roadEdges[i];
-        const allowTier = stage === 1 ? e.tier === 'major' : (stage === 2 ? e.tier !== 'minor' : true);
-        if (!allowTier && e.roadState === 'latent') continue;
-        const maxR = e.tier === 'major' ? maxBldgDist + 40 : (e.tier === 'arterial' ? maxBldgDist + 16 : maxBldgDist - 4);
-        if (e.dist <= maxR || e.roadState !== 'latent') {
-          e.clearProgress = 1.0;
-          const na = this.roadNodes[e.a], nb = this.roadNodes[e.b];
-          if (na && nb) this.worldMap.clearTreesNear((na.x + nb.x) * 0.5, (na.z + nb.z) * 0.5, (e.width || 4) * 0.65 + 2.0);
-          // STRICT 3-TIER SURFACE SPEC: major (7.6m stone) & arterial (4.4m stone) get flagstone; minor (2.1m) ALWAYS stays dirt!
-          if (e.tier !== 'minor' && (stage >= 2 || e.dist < 62)) {
-            e.roadState = 'flagstone';
-            e.type = 'flagstone';
-            e.paveState = 'done';
-            e.paveProgress = 1.0;
-          } else {
-            e.roadState = 'dirt';
-            e.type = 'dirt';
-            e.paveState = null;
+      // Wake & surface-grade roads strictly obeying 3-tier road spec (Stage 1-2 wake ONLY served roads so zero empty tentacles!)
+      if (stage <= 2) {
+        this.wakeServedRoads(stage === 1 ? 55 : 220);
+      } else {
+        let maxBldgDist = 85;
+        for (let i = 0; i < this.buildings.length; i++) {
+          const b = this.buildings[i];
+          if (this.worldMap) this.worldMap.clearTreesNear(b.x, b.z, 9.5);
+          const d = Math.hypot(b.x - this.centerX, b.z - this.centerZ);
+          if (d > maxBldgDist) maxBldgDist = d;
+        }
+        for (let i = 0; i < this.roadEdges.length; i++) {
+          const e = this.roadEdges[i];
+          const maxR = e.tier === 'major' ? maxBldgDist + 36 : (e.tier === 'arterial' ? maxBldgDist + 14 : maxBldgDist - 2);
+          if (e.dist <= maxR || e.roadState !== 'latent') {
+            e.clearProgress = 1.0;
+            const na = this.roadNodes[e.a], nb = this.roadNodes[e.b];
+            if (na && nb && this.worldMap) this.worldMap.clearTreesNear((na.x + nb.x) * 0.5, (na.z + nb.z) * 0.5, (e.width || 4) * 0.65 + 2.0);
+            if (e.tier !== 'minor') {
+              e.roadState = 'flagstone';
+              e.type = 'flagstone';
+              e.paveState = 'done';
+              e.paveProgress = 1.0;
+            } else {
+              e.roadState = 'dirt';
+              e.type = 'dirt';
+              e.paveState = null;
+            }
           }
         }
       }

@@ -497,19 +497,19 @@
         if (lz < minLZ) minLZ = lz;
         if (lz > maxLZ) maxLZ = lz;
       }
-      lotW = clamp((maxLX - minLX) * 0.92, 6.4, 13.8);
-      lotD = clamp((maxLZ - minLZ) * 0.86, 5.8, 11.4);
+      lotW = clamp((maxLX - minLX) * 0.92, 6.4, 14.2);
+      lotD = clamp((maxLZ - minLZ) * 0.86, 5.8, 11.8);
     }
 
     // 4. Snap front wall cleanly to road curb (prevent road encroachment while keeping crisp street walls!)
-    const setback = bestRoad.tier === 'minor' ? 0.55 : 0.72;
+    const setback = bestRoad.tier === 'minor' ? 0.26 : 0.38;
     const desiredCenterDist = bestRoad.halfW + lotD * 0.5 + setback;
     const curPerpDist = (cx0 - bestProj.x) * (-doorX) + (cz0 - bestProj.z) * (-doorZ);
     let cx = cx0;
     let cz = cz0;
     if (curPerpDist < desiredCenterDist) {
       const push = desiredCenterDist - curPerpDist;
-      if (push > 4.5) return null;
+      if (push > 6.8) return null;
       cx -= doorX * push;
       cz -= doorZ * push;
     } else if (curPerpDist > desiredCenterDist + 3.0 && curPerpDist < desiredCenterDist + 7.5) {
@@ -544,9 +544,9 @@
         nearestRoad = r;
         nearestProj = cp;
       }
-      if (cp.dist < r.halfW + Math.min(lotW, lotD) * 0.42 + 0.15) return null;
+      if (cp.dist < r.halfW + Math.min(lotW, lotD) * 0.30 + 0.04) return null;
       for (let k = 0; k < 4; k++) {
-        if (distPtToSeg(poly[k][0], poly[k][1], r.ax, r.az, r.bx, r.bz) < r.halfW + 0.12) {
+        if (distPtToSeg(poly[k][0], poly[k][1], r.ax, r.az, r.bx, r.bz) < r.halfW + 0.02) {
           return null;
         }
       }
@@ -579,7 +579,7 @@
       for (let i = 0; i < checkRoads.length; i++) {
         const r = checkRoads[i];
         for (let k = 0; k < 4; k++) {
-          if (distPtToSeg(finalPoly[k][0], finalPoly[k][1], r.ax, r.az, r.bx, r.bz) < r.halfW + 0.08) {
+          if (distPtToSeg(finalPoly[k][0], finalPoly[k][1], r.ax, r.az, r.bx, r.bz) < r.halfW + 0.02) {
             return null;
           }
         }
@@ -590,7 +590,7 @@
     const padQuery = Math.max(lotW, lotD) + 4;
     const nearLots = existingGrid.query(cx - padQuery, cz - padQuery, cx + padQuery, cz + padQuery);
     for (let i = 0; i < nearLots.length; i++) {
-      if (obbOverlap(obb, nearLots[i], 0.25)) return null;
+      if (obbOverlap(obb, nearLots[i], -0.25)) return null;
     }
 
     const distCenter = Math.hypot(cx, cz);
