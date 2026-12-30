@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星纪工厂 · 中世纪多城邦国家 × 动态势力范围 × 真 1人1点 兵推 V1.0</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="css/styles.css?v=1" />
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="world-labels"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="loading-title">⚔️ 中世纪多城邦国家 · 动态势力范围 · 真 1人1点 兵推 V1.0</div>
+    <div class="loading-bar-wrap"><div id="loading-bar"></div></div>
+    <div id="loading-sub">正在生成原生 BayTerrainField 分形山水、三国 9 座城邦与跨城大道...</div>
+  </div>
+
+  <!-- Top Grand Strategy Resource, Conscription & Time Bar -->
+  <div class="top-bar">
+    <select id="nation-select" class="select-ctrl" title="切换操控国家或进入全 AI 观战模式">
+      <option value="0" selected>🔴 铁冠王国（玩家）</option>
+      <option value="1">🔵 蔚蓝公国（玩家）</option>
+      <option value="2">🟢 翠林联邦（玩家）</option>
+      <option value="-1">👁️ 全 AI 三国混战观战</option>
+    </select>
+    <span class="stat-pill" id="top-clock">📅 <b>Y1 D1</b></span>
+    <div class="top-sep"></div>
+    <span class="stat-pill" title="本国总人口 / 可动员壮丁池">👥 人口 <b id="top-pop">--</b> · 壮丁 <b id="top-manpower">--</b></span>
+    <span class="stat-pill" title="本国现役 1人1点 实兵总计">⚔️ 现役 <b id="top-troops">--</b></span>
+    <div class="top-sep"></div>
+    <span class="stat-pill" title="军粮：维持行军与士气，断粮溃散">🍞 粮 <b id="res-food">--</b> <span id="rate-food" class="rate-pos">+0</span></span>
+    <span class="stat-pill" title="铁剑：步兵编组与近战补员">⚔️ 剑 <b id="res-sword">--</b> <span id="rate-sword" class="rate-pos">+0</span></span>
+    <span class="stat-pill" title="弓箭：长弓手编组与箭雨消耗">🏹 箭 <b id="res-bow">--</b> <span id="rate-bow" class="rate-pos">+0</span></span>
+    <span class="stat-pill" title="战马：高速骑兵编组、包抄与截粮">🐎 马 <b id="res-horse">--</b> <span id="rate-horse" class="rate-pos">+0</span></span>
+    <div class="top-sep"></div>
+    <div class="speed-group">
+      <button class="btn-sm" data-speed="0">⏸</button>
+      <button class="btn-sm active" data-speed="1">1×</button>
+      <button class="btn-sm" data-speed="3">3×</button>
+      <button class="btn-sm" data-speed="8">8×</button>
+    </div>
+    <select id="seed-select" class="select-ctrl" title="切换原生分形山水大陆种子">
+      <option value="1388" selected>🏔️ Seed 1388</option>
+      <option value="2026">⛰️ Seed 2026</option>
+      <option value="4096">🏞️ Seed 4096</option>
+    </select>
+  </div>
+
+  <!-- Left War-Room Drawer: Conscription Law, 9 City-States, Drafting & Mount&Blade Army Orders -->
+  <div id="hud-left" class="hud-panel hud-left">
+    <div class="hud-head">
+      <div>
+        <div class="hud-title" id="left-kingdom-title">👑 铁冠王国 · 军政总署</div>
+        <div class="hud-sub">钢四征兵权衡 × 骑砍军团补给 × 多城邦联动</div>
+      </div>
+      <button id="btn-collapse-left" class="btn-sm">收起</button>
+    </div>
+    <div class="hud-body">
+      <!-- 1. HOI4 Conscription Policy -->
+      <div class="card gold">
+        <div class="sec-row">
+          <span>📜 征兵法案与民力权衡</span>
+          <span class="pill-tag" id="lbl-law-badge">常规 16%</span>
+        </div>
+        <div class="law-grid" id="law-grid"></div>
+        <div class="law-desc" id="law-desc">均衡战时征兵：拉出数千主力，轻度抽调农夫与工匠。</div>
+      </div>
+
+      <!-- 2. City-State Roster & Army Drafting -->
+      <div class="card">
+        <div class="sec-row">
+          <span>🏰 大陆城邦名录（点击飞往 / 征兵）</span>
+          <span style="font-size:10px;color:#94a3b8;" id="lbl-city-summary">9 座城邦</span>
+        </div>
+        <div class="city-list" id="city-list"></div>
+        <div style="margin-top:6px;font-size:10.5px;color:#fde68a;" id="draft-city-hint">选中己方城邦可消耗 壮丁+剑/弓/马+军粮 编组新军：</div>
+        <div class="draft-grid" id="draft-grid"></div>
+      </div>
+
+      <!-- 3. Selected Army Inspector & Mount&Blade Orders -->
+      <div class="card crimson">
+        <div class="sec-row">
+          <span>🐎 军团调度（点兵推球选中 · 右键地图下令）</span>
+          <span class="pill-tag" id="lbl-army-order">待命</span>
+        </div>
+        <div class="army-box" id="army-inspector">
+          点击地图上任意己方 <b>兵推球</b> 即可查看步/弓/骑编成、随军口粮天数、机动倍率，并下达行军、围城或骑兵截粮指令！
+        </div>
+        <div class="btn-wrap" style="margin-top:6px;" id="army-order-btns">
+          <button class="btn-sm amber" id="btn-order-raid">🐎 骑兵截粮</button>
+          <button class="btn-sm danger" id="btn-order-besiege">🏰 攻最近敌城</button>
+          <button class="btn-sm blue" id="btn-order-supply">🛒 回城补粮</button>
+          <button class="btn-sm" id="btn-order-focus">🎯 镜头跟随</button>
+        </div>
+      </div>
+
+      <!-- 4. Live Campaign Events -->
+      <div class="card">
+        <div class="sec-row">
+          <span>📯 战报与粮道情报</span>
+          <span style="font-size:10px;color:#4ade80;" id="lbl-convoy-cnt">运粮车队 0</span>
+        </div>
+        <div class="event-log" id="event-log"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Strategic Telemetry, 3-Tier Zoom Monitor, 30k Stress Test & War Attrition Curve -->
+  <div id="hud-right" class="hud-panel hud-right">
+    <div class="hud-head">
+      <div>
+        <div class="hud-title">📊 P社三级缩放 × 3万人兵推监控</div>
+        <div class="hud-sub" id="zoom-tier-label">🌍 战略远景 · 势力版图 + 兵推球</div>
+      </div>
+      <button id="btn-collapse-right" class="btn-sm">收起</button>
+    </div>
+    <div class="hud-body">
+      <div class="kpi-3">
+        <div class="kpi-cell"><div class="kpi-val" id="perf-fps">--</div><div class="kpi-lbl">实时 FPS</div></div>
+        <div class="kpi-cell"><div class="kpi-val" id="perf-dc">--</div><div class="kpi-lbl">DrawCalls</div></div>
+        <div class="kpi-cell"><div class="kpi-val" id="perf-sim">--</div><div class="kpi-lbl">兵推 Sim</div></div>
+      </div>
+      <div class="kpi-3">
+        <div class="kpi-cell"><div class="kpi-val" id="perf-soldiers" style="color:#f5c451;">--</div><div class="kpi-lbl">全图实兵(1人1点)</div></div>
+        <div class="kpi-cell"><div class="kpi-val" id="perf-3d">--</div><div class="kpi-lbl">视锥3D单兵</div></div>
+        <div class="kpi-cell"><div class="kpi-val" id="perf-alt">--</div><div class="kpi-lbl">相机高度 AGL</div></div>
+      </div>
+
+      <!-- War Attrition & Remaining Force Dual Curve (Gemini01 Inspired!) -->
+      <div class="card">
+        <div class="sec-row">
+          <span>📈 三国现役兵力 & 累计战损曲线</span>
+          <span style="font-size:10px;color:#cbd5e1;" id="lbl-casualties">战损 0</span>
+        </div>
+        <canvas id="attrition-chart" width="276" height="92"></canvas>
+      </div>
+
+      <!-- Map Layers & Audit Toggles -->
+      <div class="card">
+        <div class="sec-row">
+          <span>🗺️ 势力图层与几何红线核验</span>
+          <span style="font-size:10px;color:#4ade80;" id="lbl-audit-badge">0穿山 0跨湖</span>
+        </div>
+        <div class="btn-wrap">
+          <button class="btn-sm active" id="btn-toggle-nation">🗺 国家势力</button>
+          <button class="btn-sm active" id="btn-toggle-city">🏘 城邦界</button>
+          <button class="btn-sm active" id="btn-toggle-supply">🛒 补给线</button>
+          <button class="btn-sm active" id="btn-toggle-front">🔥 战线</button>
+          <button class="btn-sm green" id="btn-toggle-doors">🚪 门向校验箭</button>
+          <button class="btn-sm" id="btn-toggle-ai-player">🤖 AI托管我方</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Click-to-Fly Grand Strategy Minimap -->
+  <div class="minimap-wrap">
+    <div class="minimap-head">
+      <span>🗺️ 战略沙盘（点击飞往）</span>
+      <span>国界 · 城邦 · 粮道</span>
+    </div>
+    <canvas id="minimap-canvas" width="198" height="198"></canvas>
+  </div>
+
+  <!-- Bottom Paradox 3-Tier Zoom & War Scenario Dock -->
+  <div class="bottom-bar">
+    <button class="btn-sm active" data-zoom="strategic" title="EU4/HOI4 战略远景：国界版图 + 城邦界 + 兵推球 + 进军箭头">🌍 战略远景·兵推球</button>
+    <button class="btn-sm" data-zoom="tactical" title="战术中景：兵推球打散为真实 1人1点 潮汐与骑兵包抄">⚔️ 战术中景·1人1点</button>
+    <button class="btn-sm" data-zoom="street" title="街头近景：视锥内渲染 3D 剑盾/长弓/骑兵单兵 + Sculta 实景城邦">🏰 街头近景·3D单兵</button>
+    <div class="top-sep"></div>
+    <button class="btn-sm amber" id="btn-scenario-raid" title="一键演习：高机动重骑迂回截杀敌方运粮车队！">🐎 骑兵断粮演习</button>
+    <button class="btn-sm danger" id="btn-stress-30k" title="一键压测：全图实装 30,000 名真 1人1点 士兵三国大决战！">⚡ 3万人会战压测</button>
+  </div>
+
+  <!-- ==================== REUSED REPOSITORY MODULES (STRICT ZERO DUPLICATION) ==================== -->
+  <script src="../中世纪/vendor/three.min.js"></script>
+  <script src="../中世纪/vendor/medieval_core/palette_and_textures.js"></script>
+  <script src="../中世纪/vendor/medieval_core/terrain_and_roads.js"></script>
+  <script src="../中世纪/vendor/medieval_core/road_network_builder.js"></script>
+  <script src="../中世纪/vendor/medieval_core/tree_js_textures.js"></script>
+  <script src="../中世纪/vendor/medieval_core/tree_js_core.js"></script>
+  <script src="../中世纪/vendor/medieval_core/tree_js_engine.js"></script>
+  <script src="../中世纪/vendor/medieval_core/camera_controller.js"></script>
+
+  <!-- Native Gemini06 Fractal BayTerrainField + Medieval TownGenerator -->
+  <script src="../../城市生成/Gemini06_CrossEra_Exp/src/vendor_g02/bay_terrain_field.js"></script>
+  <script src="../../城市生成/Gemini06_CrossEra_Exp/src/medieval/geometry.js"></script>
+  <script src="../../城市生成/Gemini06_CrossEra_Exp/src/medieval/town_generator.js"></script>
+
+  <!-- Official 3-Tier Sculta GLB Loader + 城镇人物v3.0 Voxel Primitives -->
+  <script src="../../城市生成/转3D/Gemini03_V7.8_CrossEra_v21_AllBright/rendering3d/glb_lod3_loader.js"></script>
+  <script src="../../城镇人物v3.0/js/util/geom.js"></script>
+  <script src="../../城镇人物v3.0/js/util/pixel.js"></script>
+
+  <!-- ==================== MEDIEVAL MULTI-CITY-STATE WARGAME V1.0 (DATA / SIM / VIEW) ==================== -->
+  <script src="js/era_schema.js?v=1"></script>
+  <script src="js/world_geopolitics.js?v=1"></script>
+  <script src="js/soldier_swarm_sim.js?v=1"></script>
+  <script src="js/economy_logistics_sim.js?v=1"></script>
+  <script src="js/wargame_view_3d.js?v=1"></script>
+  <script src="js/main.js?v=1"></script>
+</body>
+</html>
