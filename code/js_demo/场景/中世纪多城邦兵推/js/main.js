@@ -159,16 +159,25 @@
 
       await view.init((pct, msg) => setLoading(pct, msg));
 
-      selectedCityId = sim.cities[0] ? sim.cities[0].id : 0;
-      const firstPlayerArmy = sim.armies.find((a) => a.kingdomId === sim.playerKingdomId) || sim.armies[0];
+      const firstPlayerCity = sim.cities.find((c) => c.kingdomId === sim.playerKingdomId) || sim.cities[0];
+      selectedCityId = firstPlayerCity ? firstPlayerCity.id : 0;
+      const firstPlayerArmy = sim.armies.find((a) => a.kingdomId === sim.playerKingdomId && a.order !== 'garrison')
+        || sim.armies.find((a) => a.kingdomId === sim.playerKingdomId)
+        || sim.armies[0];
       selectedArmyId = firstPlayerArmy ? firstPlayerArmy.id : -1;
       view.selectedCityId = selectedCityId;
       view.selectedArmyId = selectedArmyId;
+
+      const techSel = document.getElementById('tech-select');
+      if (techSel) techSel.value = sim.techAsymmetry || 'blue_masterwork';
+      const natSel = document.getElementById('nation-select');
+      if (natSel) natSel.value = String(sim.playerKingdomId);
 
       document.getElementById('lbl-audit-badge').textContent =
         `${worldAudit.mtnRoadCross}穿山 ${worldAudit.lakeRoadCross}跨湖 · 门朝路${worldAudit.doorFacingPct}%`;
 
       buildLawButtons();
+      buildProdModeButtons();
       buildDraftButtons();
       renderMinimap();
       syncHud(true);
@@ -202,6 +211,32 @@
       btn.addEventListener('click', () => {
         if (!sim) return;
         sim.setKingdomConscriptionLaw(activeKingdomId(), law.id);
+        syncHud(true);
+        markDirty(12);
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function buildProdModeButtons() {
+    const grid = document.getElementById('prod-mode-grid');
+    if (!grid || !schema.CITY_PROD_MODES) return;
+    grid.innerHTML = '';
+    schema.CITY_PROD_MODES.forEach((mode) => {
+      const btn = document.createElement('button');
+      btn.className = 'prod-btn';
+      btn.dataset.prodId = mode.id;
+      btn.title = mode.desc;
+      btn.textContent = mode.name.replace(' ', '');
+      btn.addEventListener('click', () => {
+        if (!sim) return;
+        const kId = activeKingdomId();
+        const c = sim.cities[selectedCityId];
+        const targetC = (c && (c.kingdomId === kId || sim.playerKingdomId < 0))
+          ? c
+          : sim.cities.find((x) => x.kingdomId === kId);
+        if (!targetC) return;
+        sim.setCityProdMode(targetC.id, mode.id);
         syncHud(true);
         markDirty(12);
       });
@@ -269,6 +304,17 @@
     markDirty(12);
   });
 
+  // Tech Asymmetry Switcher (Blue Masterwork vs Balanced vs Red Ironclad)
+  const techSelectEl = document.getElementById('tech-select');
+  if (techSelectEl) {
+    techSelectEl.addEventListener('change', (ev) => {
+      if (!sim) return;
+      sim.setTechAsymmetry(ev.target.value);
+      syncHud(true);
+      markDirty(16);
+    });
+  }
+
   // Seed switcher
   document.getElementById('seed-select').addEventListener('change', (ev) => {
     bootCampaign(Number(ev.target.value));
@@ -284,7 +330,39 @@
     });
   });
 
-  // Army order buttons
+  // Army order buttons (including HOI4 Frontline Allocation & Offensive Push!)
+  const btnFrontline = document.getElementById('btn-order-frontline');
+  if (btnFrontline) {
+    btnFrontline.addEventListener('click', () => {
+      if (!sim) return;
+      const kid = activeKingdomId();
+      sim.assignKingdomFrontlines(kid, false);
+      const frontA = sim.armies.find((a) => a.kingdomId === kid && a.order === 'frontline' && a.frontPostCount > 0);
+      if (frontA) {
+        selectArmy(frontA.id);
+        flyTo(frontA.frontSectorMidX, frontA.frontSectorMidZ, 480, 0.25, 0.80);
+      }
+      syncHud(true);
+      markDirty(24);
+    });
+  }
+
+  const btnPush = document.getElementById('btn-order-push');
+  if (btnPush) {
+    btnPush.addEventListener('click', () => {
+      if (!sim) return;
+      const kid = activeKingdomId();
+      sim.assignKingdomFrontlines(kid, true);
+      const frontA = sim.armies.find((a) => a.kingdomId === kid && a.order === 'frontline' && a.frontPostCount > 0);
+      if (frontA) {
+        selectArmy(frontA.id);
+        flyTo(frontA.frontSectorMidX, frontA.frontSectorMidZ, 460, 0.25, 0.78);
+      }
+      syncHud(true);
+      markDirty(24);
+    });
+  }
+
   document.getElementById('btn-order-raid').addEventListener('click', () => {
     if (!sim || selectedArmyId <= 0) return;
     sim.orderArmyRaidConvoys(selectedArmyId);
@@ -311,16 +389,14 @@
     if (!sim || selectedArmyId <= 0) return;
     const a = sim.armiesById[selectedArmyId];
     if (!a) return;
-    const friendly = sim.cities
-      .filter((c) => c.kingdomId === a.kingdomId && !c.underSiege)
-      .sort((c1, c2) => Math.hypot(c1.x - a.x, c1.z - a.z) - Math.hypot(c2.x - a.x, c2.z - a.z));
-    if (friendly.length > 0) {
-      sim.orderArmyMarch(a.id, friendly[0].x, friendly[0].z, 'retreat');
-      sim.dispatchSupplyConvoy(a);
-      sim.pushEvent(`🛒 ${a.name} 撤往【${friendly[0].name}】整补军粮与箭矢！`, 'info');
-      syncHud(true);
-      markDirty(16);
+    const w = sim.dispatchSupplyConvoy(a);
+    if (w) {
+      sim.pushEvent(`✚ 已紧急调度白十字拉货马车（载粮 ${Math.round(w.cargo)}）疾驰前线为 ${a.name} 补满黄条与箭矢！`, 'info');
+    } else {
+      sim.pushEvent(`⚠️ 己方仓库暂无多余补给车可用，请切换城邦为「🌾全力产粮」！`, 'loss');
     }
+    syncHud(true);
+    markDirty(16);
   });
 
   document.getElementById('btn-order-focus').addEventListener('click', () => {
@@ -382,13 +458,15 @@
       if (mode === 'strategic') {
         flyTo(0, 0, 2760, 0.08, 1.08);
       } else if (mode === 'tactical') {
-        // Focus on the hottest active combat / front army for dramatic 1-soldier=1-point tide!
-        const combatArmy = sim.armies.find((a) => a.inCombat)
-          || sim.armies.find((a) => a.order === 'raid_convoy' || a.order === 'flank' || a.order === 'besiege')
+        // Focus right on the active HOI4 Frontline battleline showing continuous 1-soldier=1-point deployment!
+        const combatArmy = sim.armies.find((a) => a.stance === 'FRONTLINE_HOLD' || a.stance === 'FRONTLINE_PUSH' || a.inCombat)
+          || sim.armies.find((a) => a.order === 'frontline' && a.frontPostCount > 0)
           || sim.armies[0];
         if (combatArmy) {
           selectArmy(combatArmy.id);
-          flyTo(combatArmy.x, combatArmy.z, 380, 0.42, 0.72);
+          const tx = combatArmy.frontPostCount > 0 ? combatArmy.frontSectorMidX : combatArmy.x;
+          const tz = combatArmy.frontPostCount > 0 ? combatArmy.frontSectorMidZ : combatArmy.z;
+          flyTo(tx, tz, 410, 0.35, 0.78);
         } else {
           flyTo(0, 0, 420, 0.42, 0.72);
         }
@@ -403,7 +481,36 @@
     });
   });
 
-  // Scenario Buttons: Cavalry Supply Raid & 30,000-Soldier Full Continent Stress Test!
+  // Scenario Buttons: M4 Frontline Clash, M3 Wall Gate Siege, M2 Cavalry Supply Raid & 30,000-Soldier Stress Test!
+  const btnFront = document.getElementById('btn-scenario-front');
+  if (btnFront) {
+    btnFront.addEventListener('click', () => {
+      if (!sim) return;
+      const res = sim.triggerFrontlineClashScenario();
+      if (res && res.a0) {
+        selectArmy(res.a0.id);
+        flyTo(res.center.x, res.center.z, 250, 0.35, 0.72);
+      }
+      syncHud(true);
+      markDirty(24);
+    });
+  }
+
+  const btnSiege = document.getElementById('btn-scenario-siege');
+  if (btnSiege) {
+    btnSiege.addEventListener('click', () => {
+      if (!sim) return;
+      const res = sim.triggerWallSiegeScenario();
+      if (res && res.gate) {
+        selectArmy(res.siegeForce.id);
+        selectCity(res.city.id, false);
+        flyTo(res.gate.x, res.gate.z, 132, 0.48, 0.54);
+      }
+      syncHud(true);
+      markDirty(24);
+    });
+  }
+
   document.getElementById('btn-scenario-raid').addEventListener('click', () => {
     if (!sim) return;
     const res = sim.triggerCavalryRaidScenario();
@@ -439,6 +546,7 @@
   bindToggle('btn-toggle-nation', (v) => { if (view) { view.showNationBorders = v; view.forceTerritoryRefresh(); } });
   bindToggle('btn-toggle-city',   (v) => { if (view) { view.showCityBorders = v; view.forceTerritoryRefresh(); } });
   bindToggle('btn-toggle-supply', (v) => { if (view) view.showSupplyRoutes = v; });
+  bindToggle('btn-toggle-supply-map', (v) => { if (view) { view.showSupplyHeatmap = v; view.forceTerritoryRefresh(); } });
   bindToggle('btn-toggle-front',  (v) => { if (view) { view.showFrontlines = v; view.forceTerritoryRefresh(); } });
   bindToggle('btn-toggle-doors',  (v) => { if (view) view.setDoorArrowsVisible(v); });
   bindToggle('btn-toggle-ai-player', (v) => { if (sim) sim.aiControlPlayer = v; });
@@ -618,24 +726,29 @@
     setRes('res-bow',   'rate-bow',   kd.stock.bow,   kd.netRate.bow);
     setRes('res-horse', 'rate-horse', kd.stock.horse, kd.netRate.horse);
 
-    // Left Drawer: Kingdom Title + Conscription Law
-    document.getElementById('left-kingdom-title').textContent = `👑 ${kd.name} · 军政总署（${kd.cityCount}城 · ${kd.areaKm2.toFixed(2)}km²）`;
+    // Left Drawer: Kingdom Title + Gear Quality + Theater Commander Target
+    const cmd = sim.commanders && sim.commanders[kId];
+    const tgtTxt = (cmd && cmd.targetCityName) ? ` · 🎯主攻【${cmd.targetCityName}】` : '';
+    document.getElementById('left-kingdom-title').textContent = `👑 ${kd.name}（${kd.cityCount}城 · ${kd.gearLabel || '工厂后勤'}）`;
     document.getElementById('lbl-law-badge').textContent = law.short;
     document.getElementById('law-desc').textContent =
-      `${law.desc}（当前产粮 ${Math.round(law.foodProdMult * 100)}% · 军备 ${Math.round(law.armsProdMult * 100)}% · 士气 ${law.moraleBonus >= 0 ? '+' : ''}${law.moraleBonus}）`;
+      `${law.desc}（产粮 ${Math.round(law.foodProdMult * 100)}% · 军备 ${Math.round(law.armsProdMult * 100)}%${tgtTxt}）`;
     document.querySelectorAll('.law-btn').forEach((b) => b.classList.toggle('active', b.dataset.lawId === law.id));
 
     // City-State Roster
     const cityListEl = document.getElementById('city-list');
-    document.getElementById('lbl-city-summary').textContent = `${kd.cityCount}/${sim.cities.length} 城邦`;
+    document.getElementById('lbl-city-summary').textContent = `${kd.cityCount}/${sim.cities.length} 城 · 夺城 ${sim.totalCitiesCaptured || 0}`;
     cityListEl.innerHTML = sim.cities.map((c) => {
       const ck = schema.KINGDOMS[c.kingdomId];
       const icon = c.role === 'capital' ? '👑' : (c.role === 'town' ? '🏘️' : '🛡️');
       const cls = `city-row${c.id === selectedCityId ? ' selected' : ''}${c.underSiege ? ' siege' : ''}`;
-      const siegeTxt = c.siegeProgress > 0 ? ` 🔥围城${Math.round(c.siegeProgress)}%` : '';
+      const siegeTxt = c.anyGateBreached
+        ? ` 💥破门·街${c.capturedStreetNodes || 0}/${c.totalStreetNodes || 1}`
+        : (c.underSiege ? ` 🚪门${c.gateHpPct != null ? c.gateHpPct : 100}%` : '');
+      const civTxt = c.activeCivilians != null ? ` · 👷${c.activeCivilians}` : '';
       return `<div class="${cls}" data-cid="${c.id}">
         <span style="display:flex;align-items:center;gap:5px;"><span class="city-dot" style="background:${ck.colorHex}"></span><b>${icon}${c.name}</b></span>
-        <span class="city-meta">${Math.round(c.pop)}人 · 🍞${Math.round(c.stock.food)} · 🐎${Math.round(c.stock.horse)}${siegeTxt}</span>
+        <span class="city-meta">${Math.round(c.pop)}人${civTxt} · 🍞${Math.round(c.stock.food)}${siegeTxt}</span>
       </div>`;
     }).join('');
     cityListEl.querySelectorAll('[data-cid]').forEach((el) => {
@@ -645,40 +758,51 @@
     const selCity = sim.cities[selectedCityId];
     if (selCity) {
       const ownerName = schema.KINGDOMS[selCity.kingdomId].name;
+      const pModeMeta = schema.getCityProdMode ? schema.getCityProdMode(selCity.prodMode) : null;
+      const prodHintEl = document.getElementById('prod-mode-hint');
+      if (prodHintEl) {
+        prodHintEl.textContent = `🏭 【${selCity.name}】工厂产线：${pModeMeta ? pModeMeta.name : '均衡'}（日产 粮${Math.round(selCity.prodRate.food)} 剑+${Math.round(selCity.prodRate.sword)} 弓+${Math.round(selCity.prodRate.bow)} 马+${Math.round(selCity.prodRate.horse)}）`;
+      }
+      document.querySelectorAll('.prod-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.prodId === selCity.prodMode);
+      });
       document.getElementById('draft-city-hint').textContent = selCity.kingdomId === kId
         ? `当前征兵城邦：【${selCity.name}】（壮丁 ${Math.round(selCity.manpowerPool)} · 剑${Math.round(selCity.stock.sword)} 弓${Math.round(selCity.stock.bow)} 马${Math.round(selCity.stock.horse)}）`
         : `正在查看敌城【${selCity.name}】（${ownerName}）· 编组将自动从己方主城出兵`;
     }
 
-    // Selected Army Inspector
+    // Selected Army Inspector (Dual Bars: Green HP Bar + Yellow Supply/Org Bar!)
     const army = sim.armiesById[selectedArmyId];
     const inspEl = document.getElementById('army-inspector');
     const orderBadge = document.getElementById('lbl-army-order');
     if (army && army.liveCount > 0) {
       const ak = schema.KINGDOMS[army.kingdomId];
-      const supPct = Math.round(army.supplyRatio * 100);
-      const supCol = supPct < 20 ? '#ef4444' : (supPct < 55 ? '#f59e0b' : '#22c55e');
-      const ordMap = { garrison: '驻防', march: '行军', attack_army: '接战', flank: '骑兵包抄', raid_convoy: '截杀粮道', besiege: '围城攻坚', retreat: '回城补给' };
-      orderBadge.textContent = army.inCombat ? '⚔️激战中' : (ordMap[army.order] || army.order);
+      const hpPct = Math.round(Math.min(1, army.liveCount / Math.max(1, army.initialCount || army.liveCount)) * 100);
+      const yelPct = Math.round(Math.min(1, army.supplyRatio * 0.65 + (army.avgMorale / 100) * 0.35) * 100);
+      const yelCol = yelPct < 20 ? '#ef4444' : (yelPct < 45 ? '#f97316' : '#facc15');
+      const roleMap = { spearhead: '🗡️主攻破城', frontline: '🛡️前线推线', flank: '🐎侧翼截粮', garrison: '🏰城墙守备' };
+      const stanceMeta = (schema.TACTICAL_STANCE && schema.TACTICAL_STANCE[army.stance]) || null;
+      orderBadge.textContent = stanceMeta ? `${stanceMeta.icon}${stanceMeta.label}` : (roleMap[army.tacticRole] || '前线作战');
       inspEl.innerHTML = `
         <div style="display:flex;justify-content:space-between;">
           <b style="color:${ak.colorLight};">${army.name}</b>
-          <b>${army.liveCount.toLocaleString()} 人</b>
+          <b>${army.liveCount.toLocaleString()}/${(army.initialCount || army.liveCount).toLocaleString()} 人</b>
         </div>
         <div style="font-size:10.5px;color:#cbd5e1;margin-top:2px;">
-          ⚔️步 <b>${army.infCount}</b> · 🏹弓 <b>${army.arcCount}</b> · 🐎骑 <b>${army.cavCount}</b>（机动 <b>${army.speedFactor}×</b>）
+          ${roleMap[army.tacticRole] || '⚔️主力'} · 步<b>${army.infCount}</b> 弓<b>${army.arcCount}</b> 骑<b>${army.cavCount}</b>（机动<b>${army.speedFactor}×</b>）
         </div>
-        <div style="font-size:10.5px;color:#cbd5e1;margin-top:2px;">
-          随军军粮 <b>${Math.round(army.foodCarried)}/${Math.round(army.foodCap)}</b>（可撑 <b>${army.daysOfSupply}</b> 天）· 士气 <b>${Math.round(army.avgMorale)}%</b>
-        </div>
-        <div class="bar-track"><div class="bar-fill" style="width:${supPct}%;background:${supCol};"></div></div>
+        <div style="font-size:10px;color:#86efac;margin-top:3px;">💚 血条（兵力完整度）<b>${hpPct}%</b></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${hpPct}%;background:#22c55e;"></div></div>
+        <div style="font-size:10px;color:#fde047;margin-top:3px;">💛 黄条（粮草补给 ${Math.round(army.supplyRatio * 100)}% · 组织 ${Math.round(army.avgMorale)}% · ${army.daysOfSupply}天）</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${yelPct}%;background:${yelCol};"></div></div>
       `;
     } else {
       orderBadge.textContent = '未选中';
     }
 
-    // Event Log
-    document.getElementById('lbl-convoy-cnt').textContent = `运粮车队 ${sim.convoys.length} · 截粮 ${kd.convoysRaided}`;
+    // Event Log + White-Cross Supply Wagon Fleet Status
+    const kWagons = sim.convoys.filter((w) => w.alive && w.kingdomId === kId).length;
+    document.getElementById('lbl-convoy-cnt').textContent = `✚ 马车 ${kWagons}/${sim.convoys.length} · 投送 ${sim.totalSupplyDeliveries || 0}次`;
     document.getElementById('event-log').innerHTML = sim.events.slice(0, 8).map((e) => (
       `<div class="ev-line ${e.kind}">[${e.time}] ${e.text}</div>`
     )).join('');

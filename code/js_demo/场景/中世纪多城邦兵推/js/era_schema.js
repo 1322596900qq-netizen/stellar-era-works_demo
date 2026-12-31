@@ -25,7 +25,13 @@
       colorRgb: [220, 38, 38],
       sectorAngle: -Math.PI * 0.72, // Northwest highlands
       defaultLaw: 'regular_levy',
-      doctrine: { infBonus: 1.12, arcBonus: 1.0, cavBonus: 0.98, swordProd: 1.25 },
+      gearLabel: '标准铁甲步阵',
+      doctrine: {
+        infBonus: 1.08, arcBonus: 0.90, cavBonus: 0.94,
+        armorBonus: 0.04, arcRangeBonus: 1.00, armorPierce: 0.0,
+        swordProd: 1.25, bowProd: 0.92, horseProd: 0.95, foodProd: 1.00,
+        wagonSpeed: 30, wagonCargo: 1050, wagonCount: 3,
+      },
       cities: [
         { key: 'ironhearth', name: '铁炉堡',   role: 'capital',  specialty: 'forge',    targetBldgs: 165, basePop: 4200, landmark: 'won_royal_citadel' },
         { key: 'wheatvale',  name: '麦穗谷',   role: 'town',     specialty: 'granary',  targetBldgs: 76,  basePop: 2400, landmark: 'civ_manor_hall' },
@@ -37,18 +43,24 @@
       key: 'azure_duchy',
       name: '蔚蓝公国',
       shortName: '蔚蓝',
-      motto: '星镜与长弓',
+      motto: '精良复合长弓 · 精钢锻甲 · 强盛马车后勤',
       colorHex: '#2563eb',
       colorLight: '#93c5fd',
       colorDark: '#1e3a8a',
       colorRgb: [37, 99, 235],
       sectorAngle: -Math.PI * 0.14, // East / Northeast lakeshore
       defaultLaw: 'regular_levy',
-      doctrine: { infBonus: 1.02, arcBonus: 1.15, cavBonus: 1.03, bowProd: 1.25 },
+      gearLabel: '⭐ 精良长弓 + 精钢锻甲',
+      doctrine: {
+        infBonus: 1.38, arcBonus: 1.78, cavBonus: 1.32,
+        armorBonus: 0.18, arcRangeBonus: 1.32, armorPierce: 0.24,
+        swordProd: 1.42, bowProd: 1.75, horseProd: 1.25, foodProd: 1.28,
+        wagonSpeed: 42, wagonCargo: 1600, wagonCount: 5,
+      },
       cities: [
-        { key: 'mirrorlake', name: '镜湖城',   role: 'capital',  specialty: 'trade',    targetBldgs: 165, basePop: 4100, landmark: 'won_gothic_cathedral' },
-        { key: 'longbow',    name: '长弓林镇', role: 'town',     specialty: 'fletcher', targetBldgs: 76,  basePop: 2300, landmark: 'civ_trading_post' },
-        { key: 'bluestone',  name: '蓝石关',   role: 'fortress', specialty: 'garrison', targetBldgs: 56,  basePop: 1700, landmark: 'mil_stone_keep' },
+        { key: 'mirrorlake', name: '镜湖城',   role: 'capital',  specialty: 'forge',    targetBldgs: 165, basePop: 4450, landmark: 'won_gothic_cathedral' },
+        { key: 'longbow',    name: '长弓林镇', role: 'town',     specialty: 'fletcher', targetBldgs: 76,  basePop: 2550, landmark: 'civ_trading_post' },
+        { key: 'bluestone',  name: '蓝石关',   role: 'fortress', specialty: 'granary',  targetBldgs: 56,  basePop: 1850, landmark: 'mil_stone_keep' },
       ],
     },
     {
@@ -63,13 +75,34 @@
       colorRgb: [22, 163, 74],
       sectorAngle: Math.PI * 0.52, // South plains & meadows
       defaultLaw: 'regular_levy',
-      doctrine: { infBonus: 0.98, arcBonus: 1.02, cavBonus: 1.18, horseProd: 1.32 },
+      gearLabel: '原野轻骑游击',
+      doctrine: {
+        infBonus: 0.88, arcBonus: 0.90, cavBonus: 1.12,
+        armorBonus: 0.00, arcRangeBonus: 1.00, armorPierce: 0.0,
+        swordProd: 0.92, bowProd: 0.92, horseProd: 1.30, foodProd: 1.22,
+        wagonSpeed: 28, wagonCargo: 950, wagonCount: 3,
+      },
       cities: [
         { key: 'goldpasture', name: '金牧都',   role: 'capital',  specialty: 'stables',  targetBldgs: 165, basePop: 4050, landmark: 'won_royal_citadel' },
         { key: 'windmill',    name: '风车原镇', role: 'town',     specialty: 'granary',  targetBldgs: 76,  basePop: 2550, landmark: 'civ_parish_church' },
         { key: 'southford',   name: '南渡堡',   role: 'fortress', specialty: 'garrison', targetBldgs: 56,  basePop: 1650, landmark: 'mil_stone_keep' },
       ],
     },
+  ];
+
+  // Factory Resource Production Focus Modes (Player controls factory/resource dispatch, NOT tactical micro!)
+  const CITY_PROD_MODES = [
+    { id: 'balanced',    name: '⚖️ 均衡生产', mult: { food: 1.00, sword: 1.00, bow: 1.00, horse: 1.00 }, desc: '农田、铁匠铺、制弓坊与马厩均衡运转' },
+    { id: 'food_focus',  name: '🌾 全力产粮', mult: { food: 1.65, sword: 0.82, bow: 0.82, horse: 0.90 }, desc: '增派农夫抢收麦田，确保前线拉货马车粮草满仓' },
+    { id: 'arms_focus',  name: '⚔️ 精钢锻兵', mult: { food: 0.85, sword: 1.72, bow: 0.95, horse: 0.85 }, desc: '矿工与铁匠满负荷锻造铁剑与重甲' },
+    { id: 'bow_focus',   name: '🏹 精良长弓', mult: { food: 0.88, sword: 0.90, bow: 1.80, horse: 0.85 }, desc: '制弓工坊全力赶制复合长弓与破甲箭矢' },
+    { id: 'horse_focus', name: '🐎 繁育战马', mult: { food: 0.85, sword: 0.88, bow: 0.88, horse: 1.75 }, desc: '扩大牧场马厩，持续供应高速突击骑兵战马' },
+  ];
+
+  const TECH_ASYMMETRY_MODES = [
+    { id: 'blue_masterwork', label: '🔵 蔚蓝精良弓械优势' },
+    { id: 'balanced',        label: '⚖️ 三国装备均衡' },
+    { id: 'red_ironclad',    label: '🔴 铁冠精钢重甲优势' },
   ];
 
   // ==================== 2. HOI4-STYLE CONSCRIPTION LAWS (MANPOWER vs ECONOMY TRADE-OFF) ====================
@@ -295,10 +328,50 @@
     res_pioneer_tent_hut: { w: 7.4,  d: 6.2,  scale: 1.0 },
   };
 
+  // ==================== 7. V1.1 CIVILIAN ROLES, WALL SPECS, SUPPLY CONSTANTS & TACTICAL STANCES ====================
+  const CIVILIAN_ROLES = {
+    farmer:     { id: 'farmer',     roleId: 'r05_farmer',     label: '麦田农夫',   good: 'food',  speed: 7.4, shirt: '#d97706', hat: '#e8c85a', pants: '#78350f' },
+    miner:      { id: 'miner',      roleId: 'r09_miner1',     label: '铁矿矿工',   good: 'sword', speed: 6.8, shirt: '#64748b', hat: '#475569', pants: '#334155' },
+    blacksmith: { id: 'blacksmith', roleId: 'r10_blacksmith', label: '锻铁匠人',   good: 'sword', speed: 6.6, shirt: '#991b1b', hat: '#27272a', pants: '#3f3f46' },
+    fletcher:   { id: 'fletcher',   roleId: 'r08_hunter',     label: '制弓猎户',   good: 'bow',   speed: 7.8, shirt: '#15803d', hat: '#166534', pants: '#44403c' },
+    herder:     { id: 'herder',     roleId: 'r11_herder',     label: '马厩牧民',   good: 'horse', speed: 8.0, shirt: '#a16207', hat: '#713f12', pants: '#57534e' },
+    porter:     { id: 'porter',     roleId: 'r03_porter',     label: '军械搬运工', good: 'food',  speed: 7.5, shirt: '#a8a29e', hat: '#78716c', pants: '#57534e' },
+  };
+
+  const WALL_SPECS = {
+    capital:  { style: 'stone',   radius: 158, minRadius: 128, height: 10.4, thickness: 4.0, gateWidth: 12.0, gateHp: 1400, maxSlots: 42 },
+    fortress: { style: 'stone',   radius: 96,  minRadius: 76,  height: 11.2, thickness: 4.4, gateWidth: 11.0, gateHp: 1650, maxSlots: 36 },
+    town:     { style: 'rampart', radius: 112, minRadius: 88,  height: 6.8,  thickness: 3.0, gateWidth: 11.0, gateHp: 820,  maxSlots: 28 },
+  };
+
+  const SUPPLY_CONSTANTS = {
+    hubLevels: { capital: 1.0, town: 0.96, fortress: 0.94 },
+    decayRoad: 0.0085,
+    decayPlain: 0.022,
+    decayFoothill: 0.052,
+    enemyBlockRadiusM: 72,
+    goodThreshold: 0.45,
+    lowThreshold: 0.14,
+  };
+
+  const TACTICAL_STANCE = {
+    MARCH:          { id: 'MARCH',          label: '行军纵队', icon: '🚶', color: '#94a3b8' },
+    FRONTLINE_HOLD: { id: 'FRONTLINE_HOLD', label: '前线驻防', icon: '🛡️', color: '#22d3ee' },
+    FRONTLINE_PUSH: { id: 'FRONTLINE_PUSH', label: '前线推进', icon: '⚔️', color: '#fb923c' },
+    DEPLOY:         { id: 'DEPLOY',         label: '展开战线', icon: '📐', color: '#38bdf8' },
+    ENGAGE:         { id: 'ENGAGE',         label: '战线迎击', icon: '⚔️', color: '#f97316' },
+    FLANK_EXPLOIT:  { id: 'FLANK_EXPLOIT',  label: '两翼迂回', icon: '🐎', color: '#facc15' },
+    SIEGE_GATE:     { id: 'SIEGE_GATE',     label: '攻打城门', icon: '🪨', color: '#ef4444' },
+    STREET_ASSAULT: { id: 'STREET_ASSAULT', label: '巷战夺街', icon: '🏰', color: '#dc2626' },
+    RETREAT:        { id: 'RETREAT',        label: '有序撤退', icon: '🏳️', color: '#a855f7' },
+  };
+
   return {
     WORLD_SIZE_M,
     WORLD_HALF_M,
     KINGDOMS,
+    CITY_PROD_MODES,
+    TECH_ASYMMETRY_MODES,
     CONSCRIPTION_LAWS,
     UNIT_TYPE,
     ERA1_WAR_GOODS,
@@ -306,8 +379,13 @@
     ERA_REGISTRY,
     ARMY_TEMPLATES,
     BUILDING_FOOTPRINTS,
+    CIVILIAN_ROLES,
+    WALL_SPECS,
+    SUPPLY_CONSTANTS,
+    TACTICAL_STANCE,
     ASSET_BASE_URL: '../中世纪',
     getActiveEra: (eraId) => ERA_REGISTRY[eraId || 'era1_medieval'] || ERA_REGISTRY.era1_medieval,
     getConscriptionLaw: (id) => CONSCRIPTION_LAWS.find((l) => l.id === id) || CONSCRIPTION_LAWS[2],
+    getCityProdMode: (id) => CITY_PROD_MODES.find((m) => m.id === id) || CITY_PROD_MODES[0],
   };
 });
